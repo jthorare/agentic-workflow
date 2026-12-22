@@ -74,7 +74,7 @@ public sealed class AgentNodeTerraformClaimTests
         Assert.Equal(before.Node, after.Node);
         Assert.Equal("codex", after.Agent.Value);
         Assert.Null(after.Step!.Model);
-        Assert.Contains("stopped on its usage limit", after.Task!.Brief, StringComparison.Ordinal);
+        Assert.Contains("usage limit or a switch", after.Task!.Brief, StringComparison.Ordinal);
         Assert.EndsWith(before.Task!.Brief, after.Task.Brief, StringComparison.Ordinal);
     }
 
@@ -89,7 +89,17 @@ public sealed class AgentNodeTerraformClaimTests
         Assert.Empty(launcher.Requests);
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null)
+    [Fact]
+    public async Task A_continuation_stops_the_session_that_hit_the_limit()
+    {
+        var followUp = LaunchId.From("LCH-" + new string('b', 32));
+
+        var (launcher, _) = await Launch(claims: null, pivot: true, after: followUp);
+
+        Assert.Equal(followUp, Assert.Single(launcher.Stops));
+    }
+
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null, LaunchId? after = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -116,7 +126,7 @@ public sealed class AgentNodeTerraformClaimTests
             claims,
             launcher);
 
-        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot, pivot ? "claude-code" : null), Token));
+        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot, pivot ? "claude-code" : null, after?.Value), Token));
     }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile

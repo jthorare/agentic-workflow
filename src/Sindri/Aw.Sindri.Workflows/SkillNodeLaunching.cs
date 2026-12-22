@@ -91,7 +91,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var agentConfig = new RunAgentConfig(config.Repo, [], config.Agent, Prompt: string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), config.Timeout, config.Connections, Wall: null);
         if (prepared.Node.Pivot)
         {
-            if (await placing.StopFirst(address, cancellationToken).ConfigureAwait(false) is { } running)
+            if (await placing.StopFirst(prepared.Node, address, cancellationToken).ConfigureAwait(false) is { } running)
             {
                 return Failed(input, running);
             }

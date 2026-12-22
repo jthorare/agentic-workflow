@@ -426,3 +426,14 @@ The `view_inbox_triage` table (views.db migration 0021, view `inbox-triage`) hol
 `pr_wait` (#5511 PR 1, page `docs/workflows/blocks/pr_wait.md`) parks a run until a pull request's checks finish, it merges or closes, or it needs attention. The block activity reads the pull request through `IPullRequests` and answers `met`; while `met` is false, `GraphWorkflow.PrWait` sleeps on `Workflow.DelayAsync` for `intervalSeconds` (30 to 600) and runs the block activity again, until `timeoutSeconds` (at most 12 hours, which keeps the history small) passes and the node ends `met: false, timedOut: true`. The deadline reads `Workflow.UtcNow` only. A test run reads the pull request for real and does not park. The interactive twin is the `pr_wait` MCP tool (`WaitForPullRequestService`): the same `PrWaitCondition` decision, one call blocks at most 10 minutes and answers `timedOut: true` for the agent to call again.
 
 PR event filtering (#5511 PR 1): `GitHubFeed` drops a bot's comment that is an ack or noise (`PrWatchEventFilter`: only a login ending in `[bot]` can be noise) but still moves the cursor. `GitHubEventPoller.Finish` holds a pull request's `updated`, review and comment events until it has been quiet for 90 seconds (`PrBurstDebounce`; merge and close are never held). A held event is not lost: each poll re-reads the 6 hour overlap, so the event goes out on the first poll after the quiet period. The window is the `burstWindow` constructor argument; there is no profile key yet.
+
+## Command receipts and agent timers (issue 5555)
+
+`command_gate` writes a row in `command_gate_receipts` (ledger.db, one per run, node and item) with status `started` before the process starts, then `succeeded`, `failed` or `timed_out`.
+A row still `started` when serve starts, or when the node fails, becomes `unknown_interrupted` and the node's error says so: the command may or may not have run. A node run with a receipt never runs its command again. Test runs write none.
+
+An agent arms a timer on its `run_agent` node with the MCP tool `workflow_schedule_once`, `POST /sindri/workflow-runs/{run}/timers` or `sindri wf timer`: `delay` or `at`, a `note` and an idempotency `key`.
+The same node and key give the same timer. When it fires, a live session that can be typed into gets one line; a session that ended while the timer was pending left the node open, and Sindri resumes it once with its saved context, policy and model.
+A run or step that ended only records it. With no saved context the timer is `failed` and posted as a notification. `run_skill` nodes take no timers, and there is no cancel yet.
+
+While a person holds a step (takeover), its fired timers are neither typed nor resumed; they are delivered after the handback. A resume runs under the card's lock, so a hands-off card starts no agent and the timer is recorded as failed.

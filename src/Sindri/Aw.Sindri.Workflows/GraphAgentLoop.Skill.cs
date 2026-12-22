@@ -142,7 +142,7 @@ internal sealed partial class GraphAgentLoop
 
     private async Task<GraphBlockOutcome> SuperviseSkill(StrongBox<string> launch, SkillNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
     {
-        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch.Value);
+        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
         var startHead = started.Started.Launched.StartHead;
         var (ending, outcome, closed) = await WatchSkillSession(wait, started, reference, events).ConfigureAwait(true);
         var spent = 0;
@@ -150,7 +150,7 @@ internal sealed partial class GraphAgentLoop
         {
             spent = closed.Tokens;
             await Announce(wait: null).ConfigureAwait(true);
-            reference = reference with { Pivot = true, From = started.Started.Launched.Agent };
+            reference = reference with { Pivot = true, From = started.Started.Launched.Agent, After = wait.Launch };
             launch.Value = address.PivotLaunch().Value;
             events.Launched(address.PivotLaunch(), address.WorkBranch);
             var stopped = $"switch: {reference.From} was stopped and the continuation did not start";
@@ -170,7 +170,7 @@ internal sealed partial class GraphAgentLoop
                 return Failed(started.Started.Input, $"{stopped}: {started.Started.Launched.Failure?.Text ?? "no result watch"}") with { Tokens = spent };
             }
 
-            wait = new AgentWait(reference.Node, reference.ItemIndex, launch.Value);
+            wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
             started = started with { Started = started.Started with { Timeout = ending.Left } };
             (ending, outcome, closed) = await WatchSkillSession(wait, started, reference, events, startHead).ConfigureAwait(true);
         }

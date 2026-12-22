@@ -152,7 +152,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
 
     private async Task<GraphBlockOutcome> Supervise(StrongBox<string> launch, AgentNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
     {
-        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch.Value);
+        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
         var startHead = started.Launched.StartHead;
         var (ending, closed) = await WatchSession(wait, started, reference, events).ConfigureAwait(true);
         var spent = 0;
@@ -162,7 +162,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         {
             spent = closed.Tokens;
             await Announce(wait: null).ConfigureAwait(true);   // a report has no session to come from until the next one is up
-            reference = reference with { Pivot = true, From = started.Launched.Agent };
+            reference = reference with { Pivot = true, From = started.Launched.Agent, After = wait.Launch };
             launch.Value = address.PivotLaunch().Value;
             events.Launched(address.PivotLaunch(), address.WorkBranch);
             var stopped = $"switch: {reference.From} was stopped and the continuation did not start";
@@ -182,7 +182,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
                 return Failed(started.Input, $"{stopped}: {failure.Text}") with { Tokens = spent };
             }
 
-            wait = new AgentWait(reference.Node, reference.ItemIndex, launch.Value);
+            wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
             started = started with { Timeout = ending.Left };   // why: the switch does not restart the node's clock
             (ending, closed) = await WatchSession(wait, started, reference, events, startHead).ConfigureAwait(true);
         }
@@ -202,8 +202,50 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     // Waits on one session and closes it. startHead is the node's start when an earlier session already worked in the worktree, so the diff signal covers both.
     private async Task<(AgentNodeEnding Ending, AgentNodeClosed Closed)> WatchSession(AgentWait wait, AgentNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events, string? startHead = null)
     {
+        wait.Left = started.Timeout;
+        var launched = started.Launched;
+        var tokens = 0;
+        AgentNodeEnding ending;
+        AgentNodeClosed? parkedClose = null;
+        var from = startHead ?? started.Launched.StartHead;
+        while (true)
+        {
+            ending = await Attend(wait, started with { Launched = launched }, reference, events).ConfigureAwait(true);
+            if (!ending.Park)
+            {
+                break;
+            }
+
+            // why: the ended session is measured and stopped before another is started, so a node never has two
+            parkedClose = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, launched.Worktree, from, Measure: true)), _agentRead).ConfigureAwait(true);
+            tokens += parkedClose.Tokens;
+            var parked = await Park(wait, reference).ConfigureAwait(true);
+            if (parked.Resumed is not { } resumed)
+            {
+                ending = parked.Ending!;
+                break;
+            }
+
+            parkedClose = null;
+            wait.Launch = resumed.Launch;
+            launched = resumed.Launched.Launched;
+        }
+
+        if (wait.TakenOver)
+        {
+            await Hold(wait, held: false).ConfigureAwait(true);   // the human's report ended the node while it was held
+        }
+
+        var closed = parkedClose ?? await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, launched.Worktree, from, Measure: true)), _agentRead).ConfigureAwait(true);
+        tokens += parkedClose is null ? closed.Tokens : 0;
+        return (ending, closed with { Tokens = tokens });
+    }
+
+    // Waits on one session of the node: its report, its end, or its time limit.
+    private async Task<AgentNodeEnding> Attend(AgentWait wait, AgentNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events)
+    {
         await Announce(wait).ConfigureAwait(true);
-        events.DeadlineAt(new DateTimeOffset(Workflow.UtcNow) + started.Timeout);
+        events.DeadlineAt(new DateTimeOffset(Workflow.UtcNow) + wait.Left);
         await events.Record(NodeAgentStates.Working).ConfigureAwait(true);
         using var stop = new CancellationTokenSource();
         var watch = Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.WatchAsync(wait.Launch), WatchOptions(stop.Token));
@@ -225,14 +267,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         }
 
         await Observe(watch).ConfigureAwait(true);
-
-        if (wait.TakenOver)
-        {
-            await Hold(wait, held: false).ConfigureAwait(true);   // the human's report ended the node while it was held
-        }
-
-        var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Launched.Worktree, startHead ?? started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
-        return (ending, closed);
+        return ending;
     }
 
     // The agent's reported outputs plus what closing the run measured, as the node's succeeded outcome.
@@ -254,9 +289,9 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
 
     // Waits for the report, the end of the session or the timeout, whichever comes first. The timeout runs only while nobody holds the node: a takeover stops its clock and a handback
     // starts it again with what was left.
-    private static async Task<AgentNodeEnding> WaitForAgent(AgentWait wait, Task<AgentSessionState> watch, TimeSpan timeout, Session session)
+    private async Task<AgentNodeEnding> WaitForAgent(AgentWait wait, Task<AgentSessionState> watch, TimeSpan timeout, Session session)
     {
-        var remaining = timeout;
+        var remaining = wait.Left;
         while (true)
         {
             var held = wait.TakenOver;
@@ -268,10 +303,11 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             await (session.Poll?.Sync(wait, held) ?? Task.CompletedTask).ConfigureAwait(true);   // why: a permission prompt shows only in the fleet state file, so while the clock runs one long call watches it (#3151)
 
             var began = Workflow.UtcNow;
-            var met = await Round(wait, watch, held, remaining, session.Poll).ConfigureAwait(true);
+            var met = await Round(wait, watch, held, remaining, session.Poll, () => !wait.TakenOver && Due(wait, typing: true) is not null).ConfigureAwait(true);
             if (!held)
             {
                 remaining -= Workflow.UtcNow - began;
+                wait.Left = remaining;
             }
 
             if (wait.Report is { } report)
@@ -281,7 +317,13 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
 
             if (watch.IsCompleted)
             {
-                var ended = await Ended(watch, session.Reference, session.Launched).ConfigureAwait(true);
+                // why: a timer keeps the step, also after a usage limit: the switch waits until the step has run again. A switch asked by hand happens at once; the timers are the node's, so the next session gets them.
+                if (watch.IsCompletedSuccessfully && HasTimers(wait) && await watch.ConfigureAwait(true) is var state && state.EndedAs != AgentSessionEnd.SwitchRequested && Unrecoverable(state) is null)
+                {
+                    return new AgentNodeEnding(Outputs: null, Failure: null) { Park = true };
+                }
+
+                var ended = await Ended(watch, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true);
                 return ended.Continuable ? ended with { Left = remaining } : ended;
             }
 
@@ -290,14 +332,19 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
                 return TimedOut(timeout);
             }
 
+            if (!wait.TakenOver && Due(wait, typing: true) is { } due)
+            {
+                await Prompt(wait, due).ConfigureAwait(true);
+            }
+
             await Settle(wait, held, remaining, session).ConfigureAwait(true);
         }
     }
 
     // One round of the wait: until a report, the session's end a change of the permission prompt or of who holds the node; with the clock running (nobody holds it) also until the time left is up. False when the time ran out.
-    private static async Task<bool> Round(AgentWait wait, Task watch, bool held, TimeSpan remaining, AgentAskPoll? poll)
+    private static async Task<bool> Round(AgentWait wait, Task watch, bool held, TimeSpan remaining, AgentAskPoll? poll, Func<bool> fired)
     {
-        bool Ready() => wait.Report is not null || watch.IsCompleted || wait.TakenOver != held || poll?.Done == true;
+        bool Ready() => wait.Report is not null || watch.IsCompleted || wait.TakenOver != held || poll?.Done == true || fired();
         if (held)
         {
             await Workflow.WaitConditionAsync(Ready).ConfigureAwait(true);
@@ -308,7 +355,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     }
 
     // The session ended with no report: an exit, a lost heartbeat or an idle agent may still have left every declared output in its output folder; a sandbox limit or a refused report may not.
-    private static async Task<AgentNodeEnding> Ended(Task<AgentSessionState> watch, AgentNodeRef reference, AgentLaunched launched)
+    private static async Task<AgentNodeEnding> Ended(Task<AgentSessionState> watch, AgentNodeRef reference, AgentLaunched launched, string launch)
     {
         AgentSessionState state;
         try
@@ -325,7 +372,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             return new AgentNodeEnding(Outputs: null, failure, state.Refused ? FailureOutputOf(state.Detail, files: null) : null);
         }
 
-        var recovered = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.RecoverAsync(new AgentNodeRecover(reference, launched.Worktree ?? string.Empty, launched.RunDirectory)), _agentRead).ConfigureAwait(true);
+        var recovered = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.RecoverAsync(new AgentNodeRecover(reference, launched.Worktree ?? string.Empty, launched.RunDirectory, launch)), _agentRead).ConfigureAwait(true);
         if (recovered.Outputs is not null)
         {
             return new AgentNodeEnding(recovered.Outputs, Failure: null);

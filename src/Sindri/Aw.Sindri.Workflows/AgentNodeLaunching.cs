@@ -68,7 +68,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         var run = parsed.Value;
         if (node.Pivot)
         {
-            if (await StopFirst(address, cancellationToken).ConfigureAwait(false) is { } running)
+            if (await StopFirst(node, address, cancellationToken).ConfigureAwait(false) is { } running)
             {
                 return Failed(input, running);
             }
@@ -95,15 +95,46 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 
+    /// <summary>Starts an ended node's agent again with its saved context (issue 5555): the same worktree, policy and model as its launch, under the follow-up launch id.</summary>
+    /// <param name="node">The node run.</param>
+    /// <param name="launch">The follow-up launch id.</param>
+    /// <param name="session">The ended session to resume.</param>
+    /// <param name="line">What the agent is told.</param>
+    /// <param name="cancellationToken">Cancels the launch.</param>
+    /// <returns>The launch's outcome.</returns>
+    public async Task<AgentLaunched> Resume(AgentNodeRef node, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
+        var parsed = RunAgentConfig.Parse(read.Config);
+        var run = parsed.IsError || !node.Pivot ? parsed : parsed.Value with { Agent = PivotAgent(node.From) };   // why: a timer resume of the continuation resumes the continuation's agent
+        var placed = run.IsError ? run.Error : await Place(run.Value, read.Run, cancellationToken).ConfigureAwait(false);
+        if (placed.IsError)
+        {
+            return new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, placed.Error.Code, placed.Error.Message));
+        }
+
+        var request = BuildRequest(read, node, NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex), run.Value, placed.Value);
+        request = request with
+        {
+            Launch = launch,
+            Mode = LaunchMode.Resume,
+            Resume = session,
+            Step = request.Step is { } step ? step with { Brief = line } : null,
+            Task = request.Task is { } task ? task with { Brief = line } : null,
+        };
+        return await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+    }
+
     // why: one agent per step. The close already stopped the first session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
-    internal async ValueTask<Error?> StopFirst(NodeRunAddress address, CancellationToken cancellationToken)
+    internal async ValueTask<Error?> StopFirst(AgentNodeRef node, NodeRunAddress address, CancellationToken cancellationToken)
     {
         if (launcher is null)
         {
             return SindriErrors.LaunchAgentMissing.With("this build can't confirm the first session is stopped, so no second one starts");
         }
 
-        var stopped = await launcher.Stop(address.Launch(), cancellationToken).ConfigureAwait(false);
+        var stopped = await launcher.Stop(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false);
         return stopped.IsError ? stopped.Error : null;
     }
 

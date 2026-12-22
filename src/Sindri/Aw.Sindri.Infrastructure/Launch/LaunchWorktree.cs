@@ -147,7 +147,7 @@ internal static class LaunchWorktree
             return;
         }
 
-        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
+        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "-c", "status.showUntrackedFiles=all", "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
         if (removed is null && Directory.Exists(worktree))
         {
             warn($"warn: the skill trial's worktree {worktree} was kept: git would not remove it (changes in it?); remove it by hand with git worktree remove --force when you have looked");

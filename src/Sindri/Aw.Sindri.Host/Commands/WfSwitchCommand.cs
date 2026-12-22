@@ -40,7 +40,8 @@ internal static class WfSwitchCommand
             return await output.Error(SindriErrors.InvalidInput.With($"node '{node}' already continues on another agent, and a node continues once")).ConfigureAwait(false);
         }
 
-        return files.RequestSwitch(address.Launch())
+        // why: the marker is per launch, and a timer follow-up has its own; say so instead of asking a closed session
+        return files.IsOpen(address.Launch()) && files.RequestSwitch(address.Launch())
             ? await output.Text($"asked: node '{node}' continues on another agent once its session is closed\n", 0).ConfigureAwait(false)
             : await output.Error(SindriErrors.InvalidInput.With($"run '{run}' has no open session for node '{node}' (fix: check 'sindri wf run-show {run}')")).ConfigureAwait(false);
     }
