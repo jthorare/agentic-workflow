@@ -20,17 +20,8 @@ public sealed class BugfixPreflightTests
         var previousTree = Environment.GetEnvironmentVariable(worktreeKey);
         var previousSkill = Environment.GetEnvironmentVariable(skillKey);
         var tree = Directory.GetCurrentDirectory();
-        var settings = new FakeEvidenceSettings
-        {
-            ApiPort = 5002,
-            Slots = new SlotSettings(".stack-slot.env", "STACK_SLOT", Count: 3, PortStep: 10, Database: "app_{slot}"),
-        };
+        var (settings, probe) = ReadyStackWithoutTitle(tree);
         var files = new InMemoryRunFiles();
-        var probe = new FakeStackProbe();
-        _ = probe.Databases.Add("app_2");
-        _ = probe.OpenPorts.Add("localhost:5022");
-        probe.ListenerDirectories[3020] = tree;
-        probe.ListenerDirectories[5022] = tree;
         var browser = new RecordingRunner();
         await using var services = new ServiceCollection()
             .AddSingleton<IEvidenceSettings>(settings)
@@ -64,6 +55,21 @@ public sealed class BugfixPreflightTests
             Environment.SetEnvironmentVariable(worktreeKey, previousTree);
             Environment.SetEnvironmentVariable(skillKey, previousSkill);
         }
+    }
+
+    private static (FakeEvidenceSettings Settings, FakeStackProbe Probe) ReadyStackWithoutTitle(string tree)
+    {
+        var settings = new FakeEvidenceSettings
+        {
+            ApiPort = 5002,
+            Slots = new SlotSettings(".stack-slot.env", "STACK_SLOT", Count: 3, PortStep: 10, Database: "app_{slot}"),
+        };
+        var probe = new FakeStackProbe();
+        _ = probe.Databases.Add("app_2");
+        _ = probe.OpenPorts.Add("localhost:5022");
+        probe.ListenerDirectories[3020] = tree;
+        probe.ListenerDirectories[5022] = tree;
+        return (settings, probe);
     }
 
     private sealed class RecordingRunner : IService<RunScriptRequest, RunScriptResponse>
