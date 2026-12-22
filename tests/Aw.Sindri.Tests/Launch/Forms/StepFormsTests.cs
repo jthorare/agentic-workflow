@@ -137,7 +137,7 @@ public sealed class StepFormsTests
         var argv = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Model("sonnet"))).Value;
 
         Assert.Equal(["--model", "opus"], argv.Skip(5).Take(2), StringComparer.Ordinal);
-        Assert.Equal(["--model", "sonnet"], argv.TakeLast(2), StringComparer.Ordinal);
+        Assert.Equal(["--model", "sonnet"], argv.Skip(argv.ToList().LastIndexOf("--model")).Take(2), StringComparer.Ordinal);
         Assert.Equal(2, argv.Count(static a => a == "--model"));
     }
 

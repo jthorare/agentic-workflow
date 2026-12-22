@@ -31536,3 +31536,5 @@ const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Prompted = "prompted" -> string!
 const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Resumed = "resumed" -> string!
 const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Recorded = "recorded" -> string!
 const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Failed = "failed" -> string!
+Aw.Sindri.Core.Launch.Argv.BypassFlags
+static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
