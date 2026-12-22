@@ -129,6 +129,15 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
             }
         }
 
+        if (composed.Removed is { } removed)
+        {
+            _ = text.AppendLine("Removed (sindri board card restore <card>)");
+            foreach (var card in removed)
+            {
+                _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {card.Id.Value}  {card.Title}{(card.IssueKey is null ? string.Empty : " " + card.IssueKey)}  {card.Column}");
+            }
+        }
+
         return text.Append(CultureInfo.InvariantCulture, $"PRs left behind ({composed.LeftBehind})").ToString();
     }
 

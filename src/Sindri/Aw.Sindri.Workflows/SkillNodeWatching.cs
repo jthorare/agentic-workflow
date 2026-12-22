@@ -17,7 +17,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="recorder">Records 'launch.owner-waiting'.</param>
 /// <param name="options">The poll interval.</param>
 /// <param name="clock">The time now.</param>
-internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock)
+/// <param name="signals">Says when to close the session and continue on another agent. Null never does.</param>
+internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock, AgentSwitchSignals? signals = null)
 {
     /// <summary>Waits for a finished result, a block-author bug or the session's end.</summary>
     /// <param name="watch">The skill launch.</param>
@@ -51,6 +52,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             }
 
             first = false;
+            if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
+            {
+                var written = FinalResult(watch, resultFile, handled, prompted);   // why: a finished result stands, whatever stopped the session
+                return written.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed
+                    ? Ended(state.Value, written, watch.Block)
+                    : new SkillNodeEnded(new AgentSessionState(why), Outcome: null, Outputs: null, Failure: null);
+            }
+
             if (files.TurnEndedAt(id) is { } turn && turn != handled && !files.ToolRunning(id) && clock.GetUtcNow() - turn >= SkillStepWatching.Settle)
             {
                 if (await TurnEnded(watch, resultFile, turn, handled, cancellationToken).ConfigureAwait(false) is { } decision)
@@ -74,7 +83,6 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         var file = SkillResultFiles.Read(resultFile);
         var prompt = handled is null || file is null ? null : prompted;   // why: as at a turn end, with none handled yet a prompt says nothing about the file
         return SkillResultReader.Decide(Input(watch, file, lastHandled: null, prompt));
-    }
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.

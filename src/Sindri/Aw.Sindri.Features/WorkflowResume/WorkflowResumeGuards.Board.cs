@@ -92,7 +92,7 @@ internal sealed partial class WorkflowResumeGuards
         var cards = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.IssueKey, alias.Value, cancellationToken).ConfigureAwait(false);
         return cards.IsError
             ? cards.Error
-            : cards.Value.Count > 0 ? cards.Value[0] : null;
+            : cards.Value.OrderBy(static c => c.Removed).FirstOrDefault();
     }
 
     private static Result<BoardCardRow?> ValidateCard(BoardCardRow? card, long? expectedCardVersion)
@@ -102,6 +102,11 @@ internal sealed partial class WorkflowResumeGuards
             return expectedCardVersion is not null
                 ? SindriErrors.GraphResumeCardPaused.With("no linked board card was found for the expected card version; reload and retry")
                 : (BoardCardRow?)null;
+        }
+
+        if (card.Removed)
+        {
+            return SindriErrors.GraphResumeCardPaused.With($"card '{card.Id.Value}' ('{card.Title}') was removed from its board; restore it before resuming");
         }
 
         if (card.HandsOff)

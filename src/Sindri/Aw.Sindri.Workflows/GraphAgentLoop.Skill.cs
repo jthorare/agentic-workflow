@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
@@ -43,7 +44,7 @@ internal sealed partial class GraphAgentLoop
     {
         var reference = new AgentNodeRef(_run, node.Id, itemIndex);
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
-        var launch = address.Launch().Value;
+        var launch = new StrongBox<string>(address.Launch().Value);
         var events = Recorder(address);
         try
         {
@@ -68,11 +69,11 @@ internal sealed partial class GraphAgentLoop
                 return Failed(started.Started.Input, started.Started.Launched.Failure?.Text ?? "the skill session started without a result watch");
             }
 
-            return await SuperviseSkill(new AgentWait(node.Id, itemIndex, launch), started with { Watch = watch }, address, reference, events).ConfigureAwait(true);
+            return await SuperviseSkill(launch, started with { Watch = watch }, address, reference, events).ConfigureAwait(true);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
-            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
+            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch.Value, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
             await events.RecordCancelled().ConfigureAwait(true);
             throw;
         }
@@ -140,7 +141,47 @@ internal sealed partial class GraphAgentLoop
         }
     }
 
-    private async Task<GraphBlockOutcome> SuperviseSkill(AgentWait wait, SkillNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    private async Task<GraphBlockOutcome> SuperviseSkill(StrongBox<string> launch, SkillNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    {
+        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+        var startHead = started.Started.Launched.StartHead;
+        var (ending, outcome, closed) = await WatchSkillSession(wait, started, reference, events).ConfigureAwait(true);
+        var spent = 0;
+        if (MayContinue(wait, ending, reference) && Workflow.Patched("multi-sub-turn-skill-1"))
+        {
+            spent = closed.Tokens;
+            await Announce(wait: null).ConfigureAwait(true);
+            reference = reference with { Pivot = true, From = started.Started.Launched.Agent, After = wait.Launch };
+            launch.Value = address.PivotLaunch().Value;
+            events.Launched(address.PivotLaunch(), address.WorkBranch);
+            var stopped = $"switch: {reference.From} was stopped and the continuation did not start";
+            try
+            {
+                started = await LaunchSkill(reference, events).ConfigureAwait(true);
+            }
+            catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
+            {
+                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+                return Failed(input: null, $"{stopped}: {e.InnerException?.Message ?? e.Message}") with { Tokens = spent };
+            }
+
+            if (started.Watch is null)
+            {
+                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+                return Failed(started.Started.Input, $"{stopped}: {started.Started.Launched.Failure?.Text ?? "no result watch"}") with { Tokens = spent };
+            }
+
+            wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+            // why: the node's start commit, so the publication check counts what the first session committed
+            started = started with { Started = started.Started with { Timeout = ending.Left, Launched = started.Started.Launched with { StartHead = startHead } } };
+            (ending, outcome, closed) = await WatchSkillSession(wait, started, reference, events, startHead).ConfigureAwait(true);
+        }
+
+        return await Conclude(started, (ending, outcome), closed with { Tokens = spent + closed.Tokens }, address, events).ConfigureAwait(true);
+    }
+
+    // Waits on one skill session and closes it.
+    private async Task<(AgentNodeEnding Ending, string? Outcome, AgentNodeClosed Closed)> WatchSkillSession(AgentWait wait, SkillNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events, string? startHead = null)
     {
         await Announce(wait).ConfigureAwait(true);
         events.DeadlineAt(new DateTimeOffset(Workflow.UtcNow) + started.Started.Timeout);
@@ -169,8 +210,8 @@ internal sealed partial class GraphAgentLoop
             await Hold(wait, held: false).ConfigureAwait(true);
         }
 
-        var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
-        return await Conclude(started, (ending, outcome), closed, address, events).ConfigureAwait(true);
+        var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, startHead ?? started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
+        return (ending, outcome, closed);
     }
 
     // The node's outcome once the session is closed: an address-review node first waits for its fix to reach the PR.
@@ -257,7 +298,7 @@ internal sealed partial class GraphAgentLoop
 
             await (session.Poll?.Sync(wait, held) ?? Task.CompletedTask).ConfigureAwait(true);
             var began = Workflow.UtcNow;
-            var met = await Round(wait, watch, held, remaining, session.Poll).ConfigureAwait(true);
+            var met = await Round(wait, watch, held, remaining, session.Poll, static () => false).ConfigureAwait(true);
             if (!held)
             {
                 remaining -= Workflow.UtcNow - began;
@@ -265,7 +306,8 @@ internal sealed partial class GraphAgentLoop
 
             if (watch.IsCompleted)
             {
-                return await SkillEnded(watch, session.Reference).ConfigureAwait(true);
+                var (ended, outcome) = await SkillEnded(watch, session.Reference).ConfigureAwait(true);
+                return (ended.Continuable ? ended with { Left = remaining } : ended, outcome);
             }
 
             if (!met)
@@ -299,6 +341,11 @@ internal sealed partial class GraphAgentLoop
             return (new AgentNodeEnding(ended.Outputs ?? "{}", Failure: null), outcome);
         }
 
+        if (ended.Session.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested)
+        {
+            return (new AgentNodeEnding(Outputs: null, NoResult(ended.Session), Continuable: true), null);
+        }
+
         if (ended.LostDetail is { } detail && Unrecoverable(ended.Session) is null)
         {
             var address = NodeRunAddress.Of(reference.Run, reference.Node, reference.ItemIndex);
@@ -316,6 +363,8 @@ internal sealed partial class GraphAgentLoop
         AgentSessionEnd.Lost => "lost: the session stopped heartbeating before the skill wrote a finished result",
         AgentSessionEnd.Interrupted => "interrupted: Sindri stopped before the skill wrote a finished result",
         AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no finished result",
+        AgentSessionEnd.UsageLimit => "usage limit: the agent stopped on its usage limit before the skill wrote a finished result",
+        AgentSessionEnd.SwitchRequested => "switch: the session was closed for a switch before the skill wrote a finished result",
         AgentSessionEnd.Exit or AgentSessionEnd.Limit or null or _ => "exit: the agent exited without a finished result in its result file",
     };
 }

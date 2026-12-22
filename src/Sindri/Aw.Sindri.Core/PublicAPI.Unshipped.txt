@@ -12425,10 +12425,10 @@ Aw.Sindri.Core.Profile.RecipeStateRef.Recipe.init -> void
 Aw.Sindri.Core.Profile.RecipeStateRef.RecipeStateRef(string! Recipe, string! State) -> void
 Aw.Sindri.Core.Profile.RecipeStateRef.State.get -> string!
 Aw.Sindri.Core.Profile.RecipeStateRef.State.init -> void
-Aw.Sindri.Core.Profile.WorkflowAgentSettings.Deconstruct(out Aw.Sindri.Core.Launch.AgentId? Target, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap, out string? Pick) -> void
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.Deconstruct(out Aw.Sindri.Core.Launch.AgentId? Target, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap, out string? Pick, out string? SwitchOnLimit) -> void
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.Models.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.Models.init -> void
-Aw.Sindri.Core.Profile.WorkflowAgentSettings.WorkflowAgentSettings(Aw.Sindri.Core.Launch.AgentId? Target = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap = null, string? Pick = null) -> void
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.WorkflowAgentSettings(Aw.Sindri.Core.Launch.AgentId? Target = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap = null, string? Pick = null, string? SwitchOnLimit = null) -> void
 override Aw.Sindri.Core.Profile.AgentModels.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Profile.AgentModels.GetHashCode() -> int
 override Aw.Sindri.Core.Profile.AgentModels.ToString() -> string!
@@ -31501,6 +31501,50 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardArchiving
+Aw.Sindri.Core.Boards.BoardCardArchiving.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardArchiving!
+Aw.Sindri.Core.Boards.BoardCardArchiving.Archived.get -> bool
+Aw.Sindri.Core.Boards.BoardCardArchiving.Archived.init -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.BoardCardArchiving(Aw.Sindri.Core.Ids.BoardCardId Card, bool Archived, long? Version = null, string? Hold = null) -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardArchiving.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out bool Archived, out long? Version, out string? Hold) -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Equals(Aw.Sindri.Core.Boards.BoardCardArchiving? other) -> bool
+Aw.Sindri.Core.Boards.BoardCardArchiving.Hold.get -> string?
+Aw.Sindri.Core.Boards.BoardCardArchiving.Hold.init -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Version.get -> long?
+Aw.Sindri.Core.Boards.BoardCardArchiving.Version.init -> void
+Aw.Sindri.Core.Boards.BoardCardChange.Removed = 9 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Restored = 10 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardRow.Removed.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRow.Removed.init -> void
+Aw.Sindri.Core.Boards.ComposedBoard.Removed.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>?
+Aw.Sindri.Core.Boards.ComposedBoard.Removed.init -> void
+Aw.Sindri.Core.Boards.IBoardCards.SetRemoved(Aw.Sindri.Core.Boards.BoardCardArchiving! archiving, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.BoardCardWritten!>!>
+Aw.Sindri.Core.Events.BoardCardArchiveSet
+Aw.Sindri.Core.Events.BoardCardArchiveSet.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardArchiveSet!
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Archived.get -> bool
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Archived.init -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.BoardCardArchiveSet(Aw.Sindri.Core.Ids.BoardCardId Card, bool Archived, long Version) -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out bool Archived, out long Version) -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Equals(Aw.Sindri.Core.Events.BoardCardArchiveSet? other) -> bool
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Hold.get -> string?
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Hold.init -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Version.get -> long
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Version.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardCardArchiveSet = "board.card.archive.set" -> string!
+override Aw.Sindri.Core.Boards.BoardCardArchiving.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardArchiving.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardArchiving.ToString() -> string!
+override Aw.Sindri.Core.Events.BoardCardArchiveSet.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardArchiveSet.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardArchiveSet.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardArchiving.operator !=(Aw.Sindri.Core.Boards.BoardCardArchiving? left, Aw.Sindri.Core.Boards.BoardCardArchiving? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardArchiving.operator ==(Aw.Sindri.Core.Boards.BoardCardArchiving? left, Aw.Sindri.Core.Boards.BoardCardArchiving? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator !=(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator ==(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.DoneWithoutCode = "done-without-code" -> string!
 Aw.Sindri.Core.Skills.SkillReport
 override Aw.Sindri.Core.Skills.SkillReport.ToString() -> string!
@@ -31737,6 +31781,30 @@ static Aw.Sindri.Core.Boards.BoardRunOrigin.Of(string? trigger) -> System.Text.J
 Aw.Sindri.Core.Connections.ConnectionEvents.PrObserved(Aw.Sindri.Core.Events.BoardPrObserved! observed, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Connections.Polling.IEventPoller.Repos(Aw.Sindri.Core.Connections.Connection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
 static readonly Aw.Sindri.Core.SindriErrors.MateScanFailed -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.UsageLimit = 6 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
+Aw.Sindri.Core.Launches.ILaunchFiles.TurnLimitAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+const Aw.Sindri.Core.Launch.LaunchFiles.TurnLimitMark = "limit" -> string!
+Aw.Sindri.Core.Launch.NodeRunAddress.PivotLaunch() -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.SwitchRequested = 7 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
+const Aw.Sindri.Core.Launch.LaunchFiles.SwitchSuffix = ".switch" -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.SessionNoteSuffix = ".session-note" -> string!
+Aw.Sindri.Core.Launches.ICodexLimits
+Aw.Sindri.Core.Launches.ICodexLimits.Stopped(string! worktree, System.DateTimeOffset since) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.RequestSwitch(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.SwitchRequested(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.IsOpen(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.NoteSession(Aw.Sindri.Core.Launch.LaunchId launch, string! agent, string! worktree) -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.SessionNote(Aw.Sindri.Core.Launch.LaunchId launch) -> Aw.Sindri.Core.Launches.LaunchSessionNote?
+Aw.Sindri.Core.Launches.LaunchSessionNote
+Aw.Sindri.Core.Launches.LaunchSessionNote.LaunchSessionNote(string! Agent, string! Worktree, System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Launches.LaunchSessionNote.Agent.get -> string!
+Aw.Sindri.Core.Launches.LaunchSessionNote.Agent.init -> void
+Aw.Sindri.Core.Launches.LaunchSessionNote.Worktree.get -> string!
+Aw.Sindri.Core.Launches.LaunchSessionNote.Worktree.init -> void
+Aw.Sindri.Core.Launches.LaunchSessionNote.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Launches.LaunchSessionNote.Since.init -> void
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.SwitchOnLimit.get -> string?
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.SwitchOnLimit.init -> void
 Aw.Sindri.Core.Launch.Argv.BypassFlags
 static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
 const Aw.Sindri.Core.Events.EventTypes.BoardCardReplyRequested = "board.card.reply.requested" -> string!

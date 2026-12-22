@@ -34,6 +34,7 @@ internal static partial class Labels
         ["SetBoardSettings"] = "Update board settings",
         ["ArchiveBoard"] = "Archive board",
         ["MoveBoardCard"] = "Move board card",
+        ["ArchiveBoardCard"] = "Remove or restore board card",
         ["SetBoardCardHandsOff"] = "Set card hands-off",
         ["ActOnDecision"] = "Settle decision",
         ["UpsertBoardCard"] = "Add or update board card",
