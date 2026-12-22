@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
@@ -65,47 +64,32 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         Assert.Equal(before + 1, await CountLinesContainingAsync(logPath, "capture-pane"));
     }
 
-    [Fact]
-    public async Task SendKey_wakes_capture_immediately_without_waiting_for_poll_interval()
+    [Theory]
+    [InlineData(PaneAttention.Hidden, 1)]
+    [InlineData(PaneAttention.Visible, 2)]
+    public async Task SendKey_wakes_an_unchanged_pane_and_retries_once_only_when_visible(PaneAttention attention, int expectedCaptures)
     {
         var logPath = Path.Combine(_scratch, "tmux.log");
         await using var pane = await OpenFakePane(logPath);
-
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         stop.CancelAfter(TimeSpan.FromSeconds(5));
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
 
-        var firstFrame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pump = Task.Run(async () =>
-        {
-            await foreach (var frame in pane.Frames(stop.Token))
-            {
-                _ = firstFrame.TrySetResult();
-            }
-        }, stop.Token);
+        // Consume the attention wake. The fake repeats this second frame for every subsequent capture.
+        await File.WriteAllTextAsync(logPath + ".frozen", string.Empty, Token);
+        pane.Attend(attention);
+        Assert.True(await frames.MoveNextAsync());
+        var before = await CountLinesContainingAsync(logPath, "capture-pane");
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
 
-        await firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(2), Token);
-
-        // Pause polling so only an explicit _kick.Release() can trigger another capture.
-        pane.Attend(PaneAttention.Hidden);
-        await Task.Delay(TimeSpan.FromMilliseconds(150), Token);
-
-        var capturesBefore = await CountLinesContainingAsync(logPath, "capture-pane");
-        var sent = await pane.SendKey("Enter", Token);
-        Assert.True(sent.IsSuccess);
-
-        var capturesAfter = await WaitForCaptureIncreaseAsync(logPath, capturesBefore);
-        await stop.CancelAsync();
-        try
-        {
-            await pump;
-        }
-        catch (OperationCanceledException)
-        {
-        }
-
-        Assert.True(
-            capturesAfter > capturesBefore,
-            string.Create(CultureInfo.InvariantCulture, $"Expected SendKey to wake capture immediately, but capture-pane count stayed at {capturesBefore}."));
+        // Give the retry time to finish even when starting the fake tmux process is slow.
+        // Check for extra reads before the visible pane's next 200 ms periodic poll.
+        var pending = frames.MoveNextAsync().AsTask();
+        _ = await WaitForCaptureIncreaseAsync(logPath, before + expectedCaptures - 1);
+        stop.CancelAfter(TimeSpan.FromMilliseconds(attention == PaneAttention.Hidden ? 500 : 100));
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.Equal(before + expectedCaptures, await CountLinesContainingAsync(logPath, "capture-pane"));
     }
 
     [Fact]
@@ -203,7 +187,7 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
 
     private static async ValueTask<int> WaitForCaptureIncreaseAsync(string logPath, int capturesBefore)
     {
-        for (var i = 0; i < 25; i++)
+        for (var i = 0; i < 100; i++)
         {
             var current = await CountLinesContainingAsync(logPath, "capture-pane");
             if (current > capturesBefore)
@@ -229,8 +213,7 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
             "    exit 0",
             "    ;;",
             "  *\" capture-pane \"*)",
-            // Make each capture distinct so even redundant sweeps yield an observable frame.
-            $"    wc -l < '{logPath}'",
+            $"    if [ -f '{logPath}.frozen' ]; then echo unchanged; else wc -l < '{logPath}'; fi",
             "    exit 0",
             "    ;;",
             "  *)",
