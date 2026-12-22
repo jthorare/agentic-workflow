@@ -75,18 +75,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
         public bool ReadOnly => false;
 
-        // Every producer shares this gate. Only the frame pump consumes the pending refresh.
-        private void WakeCapture()
-        {
-            lock (_view)
-            {
-                if (_kick.CurrentCount == 0)
-                {
-                    _ = _kick.Release();
-                }
-            }
-        }
-
         public void Attend(PaneAttention attention)
         {
             if (Interlocked.Exchange(ref _attention, (int)attention) != (int)attention)
@@ -240,18 +228,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             }
 
             return resized;
-        }
-
-        /// <summary>A key, text or paste that went through returns the view to the live screen and wakes capture.</summary>
-        private Result<Unit> Live(Result<Unit> sent)
-        {
-            if (sent.IsSuccess)
-            {
-                lock (_view) { _back = 0; }
-                WakeCapture();
-            }
-
-            return sent;
         }
 
         /// <summary>
