@@ -58,9 +58,40 @@ public sealed class PrHeadFetchTests : IAsyncLifetime
         Assert.Matches("^sindri/.+/1/pr$", fetched.Value.Branch);
     }
 
+    private async Task ConfigureApiOrigin()
+    {
+        // Keep the real SSH repository identity but serve its refs locally, without any network access.
+        _ = await _work.Git("config", "ssh.variant", "ssh");
+        _ = await _work.Git("config", "core.sshCommand", "sh -c 'git upload-pack \"$0\"' '" + _origin.Path.Replace("'", "'\\''", StringComparison.Ordinal) + "'");
+        _ = await _work.Git("remote", "set-url", "origin", "git@github.com:acme/api.git");
+    }
+
+    [Theory]
+    [InlineData("https://github.com/acme/web/pull/7")]
+    [InlineData("another/api#7")]
+    public async Task A_different_repositorys_PR_cannot_fetch_the_same_number_from_origin(string input)
+    {
+        await ConfigureApiOrigin();
+
+        var fetched = await PrHeadFetch.For(Request(input), Token);
+
+        Assert.True(fetched.IsError);
+        Assert.Empty(await _work.Git("for-each-ref", "refs/heads/sindri"));
+    }
+
+    [Fact]
+    public async Task A_qualified_PR_requires_an_identifiable_origin()
+    {
+        var fetched = await PrHeadFetch.For(Request("acme/api#7"), Token);
+
+        Assert.True(fetched.IsError);
+        Assert.Empty(await _work.Git("for-each-ref", "refs/heads/sindri"));
+    }
+
     [Fact]
     public async Task A_PR_link_is_fetched_like_its_number()
     {
+        await ConfigureApiOrigin();
         var fetched = await PrHeadFetch.For(Request("https://github.com/acme/api/pull/7"), Token);
 
         Assert.Equal(_prSha, fetched.Value!.Head);
@@ -95,6 +126,7 @@ public sealed class PrHeadFetchTests : IAsyncLifetime
     [Fact]
     public async Task A_graph_run_skill_node_fetches_the_PR_head_resolves_unique_branch_and_starts_worktree_at_PR_commit()
     {
+        await ConfigureApiOrigin();
         var node = NodeRunAddress.Of(WorkflowRunId.Of(WorkflowSlug.From("champion"), 3, 1), NodeId.From("champion"));
         var worktree = Path.Combine(_work.Path, ".claude", "worktrees", "wf-champion-pr7");
         var siblingWorktree = Path.Combine(_work.Path, ".claude", "worktrees", "other-pr7");
