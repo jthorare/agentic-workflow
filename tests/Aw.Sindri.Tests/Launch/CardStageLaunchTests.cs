@@ -49,6 +49,36 @@ public sealed class CardStageLaunchTests
         await CheckOwners(home.Path, connection, host, new Launcher(parts, stages), stages);
     }
 
+    // Why the product launcher gets no CardStageLaunches yet: nothing sends a later turn to the stage's session, so a second
+    // agent node of one bound run waits on a slot that never frees, even after the first agent exited. The follow-up that
+    // delivers turns changes this expectation and wires the check in.
+    [Fact]
+    public async Task A_second_agent_node_of_a_bound_run_has_no_way_in_yet()
+    {
+        using var home = new TempHome();
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var settings = new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml"));
+        using var database = new LedgerDatabase(settings, clock);
+        var cancellation = TestContext.Current.CancellationToken;
+        Assert.True((await database.Writable(cancellation)).IsSuccess);
+        using var connection = new SqliteConnection($"Data Source={settings.LedgerPath};Pooling=False");
+        connection.Open();
+        Seed(connection);
+        var parts = new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), static _ => new FakeSessionHost(), new FakeTerminalViewer(), new LauncherOptions(home.Path), clock)
+        {
+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
+        };
+        var launcher = new Launcher(parts, new CardStageLaunches(database));
+        var first = Request(home.Path, "flow@1:2");
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(first, cancellation));
+        CheckLifecycleStarted(connection, first);
+        Append(connection, "ended", "session.ended", "json_object('launchId',$launch,'reason','exit')", first);
+
+        var second = await launcher.Launch(Request(home.Path, "flow@1:2", node: "review"), cancellation);
+
+        Assert.Equal("SND-LAUNCH-020", Assert.IsType<FailedLaunch>(second).Error.Code);
+    }
+
     private static ValueTask<AgentSettings?> MoveDuringApproval(SqliteConnection connection)
     {
         Move(connection, 3, "In Progress");
@@ -83,12 +113,25 @@ public sealed class CardStageLaunchTests
         command.CommandText = "SELECT stage_id FROM card_stage_session WHERE launch_id=$launch";
         _ = command.Parameters.AddWithValue("$launch", exit.Launch.Value);
         Assert.Equal("In Progress", command.ExecuteScalar());
-        command.CommandText = "INSERT INTO events(id,type,schema_version,occurred_at,actor,tenant,ring,correlation_id,epoch,idempotency_key,payload_json) " +
-            "VALUES ('started','launch.started',1,'2026-11-01T08:00:00.0000000Z','service:host','local',0,'launch',1,'launch.outcome:'||$launch," +
-            "json_object('launchId',$launch,'sessionId','provider-1'))";
-        _ = command.ExecuteNonQuery();
+        CheckLifecycleStarted(connection, exit);
+    }
+
+    private static void CheckLifecycleStarted(SqliteConnection connection, LaunchRequest launch)
+    {
+        Append(connection, "started", "launch.started", "json_object('launchId',$launch,'sessionId','provider-1')", launch);
+        using var command = connection.CreateCommand();
         command.CommandText = "SELECT state || '/' || provider_session FROM card_stage_session WHERE launch_id=$launch";
+        _ = command.Parameters.AddWithValue("$launch", launch.Launch.Value);
         Assert.Equal("live/provider-1", command.ExecuteScalar());
+    }
+
+    private static void Append(SqliteConnection connection, string id, string type, string payload, LaunchRequest launch)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO events(id,type,schema_version,occurred_at,actor,tenant,ring,correlation_id,epoch,idempotency_key,payload_json) " +
+            $"VALUES ('{id}','{type}',1,'2026-11-01T08:00:00.0000000Z','service:host','local',0,'launch',1,'{id}:'||$launch,{payload})";
+        _ = command.Parameters.AddWithValue("$launch", launch.Launch.Value);
+        _ = command.ExecuteNonQuery();
     }
 
     private static async Task Refused(Launcher launcher, LaunchRequest request)
@@ -97,10 +140,10 @@ public sealed class CardStageLaunchTests
         Assert.Equal("SND-CARD-409", refused.Error.Code);
     }
 
-    private static LaunchRequest Request(string home, string run)
+    private static LaunchRequest Request(string home, string run, string node = "build")
     {
-        var node = NodeRunAddress.Of(WorkflowRunId.From(run), NodeId.From("build"));
-        return A.LaunchRequest().WithLaunch(node.Launch()).InDirectory(home).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build() with { Node = node };
+        var address = NodeRunAddress.Of(WorkflowRunId.From(run), NodeId.From(node));
+        return A.LaunchRequest().WithLaunch(address.Launch()).InDirectory(home).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build() with { Node = address };
     }
 
     private static void Seed(SqliteConnection connection)
