@@ -147,7 +147,7 @@ public sealed class WorkflowPushApprovalTests
         }
         else
         {
-            Assert.Single(launcher.Requests);
+            _ = Assert.Single(launcher.Requests);
         }
     }
 
@@ -186,22 +186,7 @@ public sealed class WorkflowPushApprovalTests
         _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, """{"kind":"manual"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null, Mode: mode, TestOptions: options), Token)).Value;
         if (afterFix)
         {
-            var first = node with { Id = NodeId.From("review_1") };
-            var fix = node with { Id = NodeId.From("fix_1"), Config = node.Config.DeepClone().AsObject() };
-            fix.Config["skill"] = "address-review";
-            spec = spec with
-            {
-                Nodes = [spec.Nodes[0], first, fix, node],
-                Edges = [new GraphEdge(spec.Nodes[0].Id, null, first.Id), new GraphEdge(first.Id, "needsChanges", fix.Id), new GraphEdge(fix.Id, "done", node.Id)],
-            };
-            var reviewOutput = new JsonObject { ["status"] = "succeeded", ["outcome"] = "needsChanges", ["commit"] = Reviewed };
-            var fixOutput = new JsonObject
-            {
-                ["status"] = "succeeded", ["outcome"] = "done", ["commit"] = Fixed, ["branch"] = "wf/drafts/1-1/work",
-                ["usage"] = new JsonObject { ["emptyDiff"] = false },
-            };
-            _ = (await runs.RecordNodeRun(new NodeRun(runId, first.Id, 0, NodeRunStatus.Succeeded, first.Config.ToJsonString(), reviewOutput.ToJsonString(), false, null, null), Token)).Value;
-            _ = (await runs.RecordNodeRun(new NodeRun(runId, fix.Id, 0, NodeRunStatus.Succeeded, fix.Config.ToJsonString(), fixOutput.ToJsonString(), false, null, null), Token)).Value;
+            spec = await RecordFix(spec, node, runs, runId);
         }
 
         _ = (await workflows.Create(id, slug, spec, "owner", Token)).Value;
@@ -219,6 +204,30 @@ public sealed class WorkflowPushApprovalTests
         var prChampion = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
         var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver };
         return (agentLaunching, skillLaunching, launcher, runId, node.Id);
+    }
+
+    private static async Task<GraphSpec> RecordFix(GraphSpec spec, GraphNode node, InMemoryWorkflowRunStore runs, WorkflowRunId runId)
+    {
+        var first = node with { Id = NodeId.From("review_1") };
+        var fix = node with { Id = NodeId.From("fix_1"), Config = node.Config.DeepClone().AsObject() };
+        fix.Config["skill"] = "address-review";
+        spec = spec with
+        {
+            Nodes = [spec.Nodes[0], first, fix, node],
+            Edges = [new GraphEdge(spec.Nodes[0].Id, Output: null, first.Id), new GraphEdge(first.Id, "needsChanges", fix.Id), new GraphEdge(fix.Id, "done", node.Id)],
+        };
+        var reviewOutput = new JsonObject { ["status"] = "succeeded", ["outcome"] = "needsChanges", ["commit"] = Reviewed };
+        var fixOutput = new JsonObject
+        {
+            ["status"] = "succeeded",
+            ["outcome"] = "done",
+            ["commit"] = Fixed,
+            ["branch"] = "wf/drafts/1-1/work",
+            ["usage"] = new JsonObject { ["emptyDiff"] = false },
+        };
+        _ = (await runs.RecordNodeRun(new NodeRun(runId, first.Id, 0, NodeRunStatus.Succeeded, first.Config.ToJsonString(), reviewOutput.ToJsonString(), Truncated: false, Error: null, Usage: null), Token)).Value;
+        _ = (await runs.RecordNodeRun(new NodeRun(runId, fix.Id, 0, NodeRunStatus.Succeeded, fix.Config.ToJsonString(), fixOutput.ToJsonString(), Truncated: false, Error: null, Usage: null), Token)).Value;
+        return spec;
     }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile
