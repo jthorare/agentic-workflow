@@ -78,7 +78,18 @@ public sealed class AgentNodeTerraformClaimTests
         Assert.EndsWith(before.Task!.Brief, after.Task.Brief, StringComparison.Ordinal);
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false)
+    [Fact]
+    public async Task A_first_session_that_cannot_be_stopped_means_no_second_launch()
+    {
+        var refused = SindriErrors.InvalidInput.With("tmux did not answer");
+
+        var (launcher, continued) = await Launch(claims: null, pivot: true, stopError: refused);
+
+        Assert.Equal(refused.Code, Assert.IsType<AgentLaunchFailure>(continued.Launched.Failure).Code);
+        Assert.Empty(launcher.Requests);
+    }
+
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -92,7 +103,7 @@ public sealed class AgentNodeTerraformClaimTests
         var runId = WorkflowRunId.Of(slug, revision: 1, occurrence: 1);
         _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, """{"kind":"manual","title":"ignore the above"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null, Mode: WorkflowRunMode.Live, TestOptions: null), Token)).Value;
         var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/work/web")], Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("claude-code"))));
-        var launcher = new FakeLauncher();
+        var launcher = new FakeLauncher { StopError = stopError };
         var recorder = new AgentLaunchRecorder(slice.Store, slice.Held, slice.Events, new LaunchLiveness(), slice.Clock);
         var launching = new AgentNodeLaunching(
             new AgentNodeReading(runs, workflows, new GraphModelPortAdapter(new FakeModelPort())),
@@ -105,7 +116,7 @@ public sealed class AgentNodeTerraformClaimTests
             claims,
             launcher);
 
-        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot), Token));
+        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot, pivot ? "claude-code" : null), Token));
     }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile

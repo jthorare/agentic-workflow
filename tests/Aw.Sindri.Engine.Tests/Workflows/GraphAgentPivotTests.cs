@@ -34,6 +34,23 @@ public sealed class GraphAgentPivotTests
     }
 
     [Fact]
+    public async Task A_requested_switch_closes_the_session_and_starts_the_continuation()
+    {
+        var runtime = new FakeAgentNodeRuntime();
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await AgentNodeRig.Start(rig);
+        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        runtime.End(new(AgentSessionEnd.SwitchRequested));
+        await runtime.ContinuationWatching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        runtime.EndContinuation(Limit);
+        _ = await rig.Final(run);
+
+        Assert.Equal([null, "claude-code"], runtime.Launches.Select(static l => l.From));
+        Assert.Equal(["launch-returned", "close", "launch-returned", "close"], runtime.Order);
+    }
+
+    [Fact]
     public async Task A_continuation_that_does_not_start_fails_the_node_with_both_reasons()
     {
         var runtime = new FakeAgentNodeRuntime { ContinuationFailure = new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, "SND-LAUNCH-003", "codex is not set up") };
