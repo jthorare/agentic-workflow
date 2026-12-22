@@ -12,7 +12,7 @@ public sealed class PrTriggerEligibilityTests
 {
     private static string Filter(string slug, string node)
     {
-        var path = Path.Combine(LibraryValidateTests.RepoRoot(), "tests", "Aw.Sindri.Tests", "PollConnections", "Fixtures", slug + ".ops.json");
+        var path = Path.Combine(LibraryValidateTests.RepoRoot(), "docs", "sindri", "workflows", "pr-event-filters", slug + ".ops.json");
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         var edit = Assert.Single(document.RootElement.EnumerateArray());
         Assert.Equal("set_config", edit.GetProperty("op").GetString());

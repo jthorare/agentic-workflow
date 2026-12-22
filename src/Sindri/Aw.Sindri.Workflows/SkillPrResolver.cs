@@ -1,3 +1,5 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Launch;
 
@@ -8,19 +10,31 @@ internal sealed class SkillPrResolver(IPullRequests? pulls, IForgeRepos? forgeRe
 {
     internal async ValueTask<string?> ResolveHeadBranch(string repoPath, IReadOnlyDictionary<string, string> inputs, CancellationToken cancellationToken)
     {
-        if (pulls is null || !inputs.TryGetValue(PrReference.InputKey, out var prInput))
+        var result = await ResolveForLaunch(repoPath, inputs, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? result.Value : null;
+    }
+
+    // A qualified PR needs a verified checkout even when head branch lookup is unavailable.
+    internal async ValueTask<Result<string?>> ResolveForLaunch(string repoPath, IReadOnlyDictionary<string, string> inputs, CancellationToken cancellationToken)
+    {
+        if (!inputs.TryGetValue(PrReference.InputKey, out var prInput))
         {
-            return null;
+            return Results.Success<string?>(value: null);
         }
 
         var link = await ResolveLink(repoPath, prInput, cancellationToken).ConfigureAwait(false);
-        if (link is null)
+        if (link is null && PrReference.PullLink(prInput) is not null)
         {
-            return null;
+            return SindriErrors.SkillPrInputInvalid.With("the PR repository does not match a verified checkout origin (fix: check the workflow repo and its configured origin)");
+        }
+
+        if (link is null || pulls is null)
+        {
+            return Results.Success<string?>(value: null);
         }
 
         var view = await pulls.Get(link, cancellationToken).ConfigureAwait(false);
-        return view.IsSuccess && IsSameRepoPushTarget(link, view.Value) ? view.Value.HeadRef : null;
+        return Results.Success<string?>(view.IsSuccess && IsSameRepoPushTarget(link, view.Value) ? view.Value.HeadRef : null);
     }
 
     private async ValueTask<string?> ResolveLink(string repoPath, string prInput, CancellationToken cancellationToken)
