@@ -31556,13 +31556,11 @@ Aw.Sindri.Core.Mate.MateScanSlot
 Aw.Sindri.Core.Mate.MateScanSlot.Run = 0 -> Aw.Sindri.Core.Mate.MateScanSlot
 Aw.Sindri.Core.Mate.MateScanSlot.Launch = 1 -> Aw.Sindri.Core.Mate.MateScanSlot
 Aw.Sindri.Core.Mate.MateScanSlot.Link = 2 -> Aw.Sindri.Core.Mate.MateScanSlot
-Aw.Sindri.Core.Mate.MateScanSlot.Primary = 3 -> Aw.Sindri.Core.Mate.MateScanSlot
 Aw.Sindri.Core.Mate.IMateScanIndex
 Aw.Sindri.Core.Mate.IMateScanIndex.Failure.get -> Aw.Kernel.Error?
 Aw.Sindri.Core.Mate.IMateScanIndex.Set(Aw.Sindri.Core.Mate.MateScanSlot slot, string! key, string! value) -> void
 Aw.Sindri.Core.Mate.IMateScanIndex.Get(Aw.Sindri.Core.Mate.MateScanSlot slot, string! key) -> string?
 Aw.Sindri.Core.Mate.IMateScanIndex.FirstWithPrefix(Aw.Sindri.Core.Mate.MateScanSlot slot, string! prefix) -> string?
-Aw.Sindri.Core.Mate.IMateScanIndex.KeyOf(Aw.Sindri.Core.Mate.MateScanSlot slot, string! value) -> string?
 Aw.Sindri.Core.Mate.IMateScanIndex.Remove(Aw.Sindri.Core.Mate.MateScanSlot slot, string! key) -> void
 Aw.Sindri.Core.Mate.IMateScanIndex.RemoveValue(Aw.Sindri.Core.Mate.MateScanSlot slot, string! value) -> void
 Aw.Sindri.Core.Mate.IMateScanIndex.Count(Aw.Sindri.Core.Mate.MateScanSlot slot) -> long

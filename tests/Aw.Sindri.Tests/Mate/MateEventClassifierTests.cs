@@ -101,15 +101,39 @@ public sealed class MateEventClassifierTests
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task A_replaced_primary_pull_request_stops_waking()
+    public async Task A_replaced_primary_pull_request_stays_linked_to_its_card()
     {
         using var world = new MateScanWorld();
         _ = await world.Add(EventTypes.BoardCardPrBound, new BoardCardPrBound(Card, "acme/web#7", 2));
-        _ = await world.Add(EventTypes.BoardCardPrBound, new BoardCardPrBound(Card, "acme/web#8", 3));
-        var cursor = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d1", "merged"));
+        var cursor = await world.Add(EventTypes.BoardCardPrBound, new BoardCardPrBound(Card, "acme/web#8", 3));
+        _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d1", "merged"));
         _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 8, "review", "d2", "approved"));
 
-        Assert.Equal(["acme/web#8"], (await world.Scan(cursor - 1)).Select(static e => e.Subject));
+        Assert.Equal(["acme/web#7", "acme/web#8"], (await world.Scan(cursor)).Select(static e => e.Subject));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_run_linked_after_its_agent_started_still_wakes_when_the_agent_waits()
+    {
+        using var world = new MateScanWorld();
+        var launch = LaunchId.From("LCH-" + new string('1', 32));
+        _ = await world.Add(EventTypes.LaunchStarted, MateLaunches.Started(launch, MateScanWorld.Run(1)));
+        _ = await world.Add(EventTypes.BoardCardLinked, new BoardCardLinked(Card, BoardCardLinkKind.Run, MateScanWorld.Run(1).Value, From: null));
+        _ = await world.Add(EventTypes.LaunchOwnerWaiting, new LaunchOwnerWaiting(launch, MatePending.Item(1), "question", ResultPath: "r"));
+
+        Assert.Equal(launch.Value, Assert.Single(await world.Scan()).Subject);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_pull_request_record_of_an_unknown_kind_offers_nothing()
+    {
+        using var world = new MateScanWorld();
+        _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "renamed", "d1", "other"));
+
+        var found = await world.Classifier().Classify(0, 1, Cancel);
+
+        Assert.True(found.IsError);
+        Assert.Equal("SND-MATE-004", found.Error.Code);
     }
 
     [Fact, Trait("Lane", "integration")]

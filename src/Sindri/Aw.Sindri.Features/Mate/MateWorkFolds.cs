@@ -30,7 +30,7 @@ internal static class MateWorkFolds
 
     internal static Error? LaunchStarted(MateScanFold fold) => fold.With<LaunchStarted>(static (p, f) =>
     {
-        if (p.Run is { } run && f.Index.Get(MateScanSlot.Run, run) is not null)
+        if (p.Run is { } run)   // why: a card may link the run after its agent started; the run's end removes the entry
         {
             f.Index.Set(MateScanSlot.Launch, p.Launch.Value, run);
         }

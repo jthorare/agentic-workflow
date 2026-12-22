@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -9,11 +10,12 @@ namespace Aw.Sindri.Features.Mate;
 /// <summary>Cards and their links as they stood when each event arrived, and the board events that wake the Mate.</summary>
 internal static class MateCardFolds
 {
+    // why: a card holds every pull request it was added with, bound to or linked to, a replaced one too, as its history shows (BoardCardHistoryRow.IsHold)
     internal static Error? Added(MateScanFold fold) => fold.With<BoardCardAdded>(static (p, f) =>
     {
         if (p.PrimaryPr is { } pr)
         {
-            f.Index.Set(MateScanSlot.Primary, p.Card.Value, BoardCardTarget.OfPr(pr));
+            Hold(f, BoardCardTarget.OfPr(pr), p.Card);
         }
     });
 
@@ -21,11 +23,7 @@ internal static class MateCardFolds
     {
         if (p.PrimaryPr is { } pr)
         {
-            f.Index.Set(MateScanSlot.Primary, p.Card.Value, BoardCardTarget.OfPr(pr));
-        }
-        else
-        {
-            f.Index.Remove(MateScanSlot.Primary, p.Card.Value);
+            Hold(f, BoardCardTarget.OfPr(pr), p.Card);
         }
 
         f.Offer(MateEventKind.PrBound, p.Card, p.PrimaryPr, p.PrimaryPr is null ? "unbound" : "bound");
@@ -40,7 +38,7 @@ internal static class MateCardFolds
 
         if (p.Kind == BoardCardLinkKind.Pr)
         {
-            f.Index.Set(MateScanSlot.Link, target + "\n" + p.Card.Value, p.Card.Value);
+            Hold(f, target, p.Card);
         }
         else if (p.Kind == BoardCardLinkKind.Run && f.Index.Get(MateScanSlot.Run, p.Reference) is null)
         {
@@ -50,7 +48,6 @@ internal static class MateCardFolds
 
     internal static Error? Removed(MateScanFold fold) => fold.With<BoardCardRemoved>(static (p, f) =>
     {
-        f.Index.Remove(MateScanSlot.Primary, p.Card.Value);
         f.Index.RemoveValue(MateScanSlot.Link, p.Card.Value);
         f.Index.RemoveValue(MateScanSlot.Run, p.Card.Value);
     });
@@ -90,14 +87,19 @@ internal static class MateCardFolds
             "conflict" => MateEventKind.PrConflict,
             _ => null,
         };
+        if (kind is not { } known)
+        {
+            return SindriErrors.MateScanFailed.With($"the record at {fold.Recorded.Sequence} names an unknown pull request change");
+        }
+
         var pr = BoardPr.Format(p.Repo, p.Number);
-        var target = BoardCardTarget.OfPr(pr);
-        var card = fold.Index.FirstWithPrefix(MateScanSlot.Link, target + "\n") ?? fold.Index.KeyOf(MateScanSlot.Primary, target);
-        if (kind is { } known && card is not null)
+        if (fold.Index.FirstWithPrefix(MateScanSlot.Link, BoardCardTarget.OfPr(pr) + "\n") is { } card)
         {
             fold.Offer(known, BoardCardId.From(card), pr, p.Outcome);
         }
 
         return null;
     }
+
+    private static void Hold(MateScanFold fold, string target, BoardCardId card) => fold.Index.Set(MateScanSlot.Link, target + "\n" + card.Value, card.Value);
 }

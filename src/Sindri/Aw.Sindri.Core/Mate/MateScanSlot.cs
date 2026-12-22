@@ -11,7 +11,4 @@ public enum MateScanSlot
 
     /// <summary>A card's PR link: key 'target' newline 'card', value the card.</summary>
     Link,
-
-    /// <summary>Card to its primary PR target.</summary>
-    Primary,
 }

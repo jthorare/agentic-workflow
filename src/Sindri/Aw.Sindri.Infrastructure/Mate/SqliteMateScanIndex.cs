@@ -26,7 +26,6 @@ internal sealed class SqliteMateScanIndex : IMateScanIndex
     private const string SetSql = "INSERT INTO lookup (slot, k, v) VALUES ($slot, $k, $v) ON CONFLICT (slot, k) DO UPDATE SET v = excluded.v";
     private const string GetSql = "SELECT v FROM lookup WHERE slot = $slot AND k = $k";
     private const string PrefixSql = "SELECT v FROM lookup WHERE slot = $slot AND k >= $k AND k < $end ORDER BY rowid LIMIT 1";
-    private const string KeySql = "SELECT k FROM lookup WHERE slot = $slot AND v = $v ORDER BY rowid LIMIT 1";
     private const string RemoveSql = "DELETE FROM lookup WHERE slot = $slot AND k = $k";
     private const string RemoveValueSql = "DELETE FROM lookup WHERE slot = $slot AND v = $v";
     private const string CountSql = "SELECT COUNT(*) FROM lookup WHERE slot = $slot";
@@ -54,8 +53,6 @@ internal sealed class SqliteMateScanIndex : IMateScanIndex
     public string? Get(MateScanSlot slot, string key) => Scalar(GetSql, ("$slot", (int)slot), ("$k", key)) as string;
 
     public string? FirstWithPrefix(MateScanSlot slot, string prefix) => Scalar(PrefixSql, ("$slot", (int)slot), ("$k", prefix), ("$end", prefix + '\uffff')) as string;
-
-    public string? KeyOf(MateScanSlot slot, string value) => Scalar(KeySql, ("$slot", (int)slot), ("$v", value)) as string;
 
     public void Remove(MateScanSlot slot, string key) => Write(RemoveSql, ("$slot", (int)slot), ("$k", key));
 

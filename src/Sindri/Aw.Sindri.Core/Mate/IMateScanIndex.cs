@@ -30,12 +30,6 @@ public interface IMateScanIndex : IDisposable
     /// <returns>The value, or null.</returns>
     public string? FirstWithPrefix(MateScanSlot slot, string prefix);
 
-    /// <summary>The oldest key that holds <paramref name="value"/>.</summary>
-    /// <param name="slot">The lookup.</param>
-    /// <param name="value">The value.</param>
-    /// <returns>The key, or null.</returns>
-    public string? KeyOf(MateScanSlot slot, string value);
-
     /// <summary>Removes a key.</summary>
     /// <param name="slot">The lookup.</param>
     /// <param name="key">The key.</param>
