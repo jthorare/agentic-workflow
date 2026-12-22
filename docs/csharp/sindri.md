@@ -856,7 +856,7 @@ A `run_agent` launch fails with `SND-WT-011` when its worktree changes a Terrafo
 
 One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb (no caller gets `SND-AUTH-002`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
 
-MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
+MCP exposes full human/agent parity through these `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, `board_card_remove`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
 
 | Verb | Route | What it does |
 |---|---|---|
@@ -865,9 +865,25 @@ MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, 
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
+| `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
+| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a removed card back in its column. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
-`--version <n>` on `link`, `reopen`, `hands-off` and `move` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+`--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+
+### Remove from board and restore
+
+The card menu's **Remove from board** (with **Undo**), MCP `board_card_remove` and `sindri board card remove` record one event, `board.card.archive.set`. The card, its column, links and history stay, so `sindri views rebuild` keeps it removed. Sindri never touches the Linear issue, pull request, branch, worktree or run history.
+
+While a card is removed:
+
+- A move or a reopen is refused (`SND-CARD-409`), and automation treats it like a hands-off card (`SND-BOARD-003`), so no run starts on it.
+- Linear sync, an upsert and `sindri session bind` don't bring it back. Its open PR doesn't come back as a PR-only card.
+- The board lists it: **Removed (N)** on the page, the `Removed` block of `sindri board show`, and `board.removed` in the API.
+
+A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
+
+`restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
 
 ### Hands-off
 

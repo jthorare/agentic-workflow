@@ -54,6 +54,20 @@ phase is `fix` or `evaluate` and candidates are recorded, the main checkout may 
 an interrupted evaluation: check `git -C "$REPO" status -sb`, and detach at the commit `next` names
 (or `git -C "$REPO" checkout bugfix/<ticket-slug>`) before running anything.
 
+**The frozen environment is gone.** A resumed session can have another `PATH` or `HOME`. Then `record-run` refuses the run
+with AW-BUGFIX-014, naming the variables that differ, and `judge` refuses the phase. First set the old values again; if
+they can't be restored (the directories are gone, the old shell is lost), recover instead. Never edit `state.json` and
+never start over by hand:
+
+1. Make a clean checkout of `baseline.commit` and one of the candidate's commit (`status` shows both), each the way Phase 4
+   makes a worktree, with dependencies installed when the check needs them.
+2. `locked bugfix-state recover --state "$STATE-recovered" --from "$STATE" --candidate <id> --baseline-cwd <red checkout> --cwd <candidate checkout>`
+3. It runs the frozen command in both, under the current environment. Use `$STATE-recovered` as `STATE` from now on (copy
+   `sweep.md` and `red-base` if they exist), and `judge <id>`. A refusal (AW-BUGFIX-026 or another) is final: report it.
+   A test that passes in your shell is not a result.
+
+Tell the person which variable names changed (the response's `changed`), never their values.
+
 **One locked run at a time:** every test run, `ui-evidence` run, or dependency install goes through
 `locked <command…>` — never two at once. `locked` holds the QA-stack lock (one holder) and a slot of the
 box-wide heavy-job lock (at most two heavy jobs on the box, `AW_HEAVY_SLOTS`).

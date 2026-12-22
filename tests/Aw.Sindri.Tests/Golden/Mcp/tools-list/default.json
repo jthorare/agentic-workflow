@@ -1147,6 +1147,38 @@
     }
   },
   {
+    "name": "board_card_remove",
+    "description": "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "restore": {
+          "type": "boolean",
+          "description": "True puts a removed card back; leave out to remove it"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_card_hands_off",
     "description": "Turn a Sindri board card's hands-off flag on (pauses background automation and cancels in-flight automated runs) or off. Pass on (true/false) or off (true).",
     "inputSchema": {
