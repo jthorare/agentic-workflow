@@ -70,6 +70,8 @@ Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.get -> System.DateTimeOf
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.get -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PinnedHost.get -> string?
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PinnedHost.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.SavedComputer(Aw.RemoteLink.Core.Computer! Computer, bool HasKey = false, System.DateTimeOffset? LastConnected = null) -> void
 Aw.Sindri.Ui.Phone.Platform.UnlockMethod
 Aw.Sindri.Ui.Phone.Platform.UnlockMethod.Biometrics = 0 -> Aw.Sindri.Ui.Phone.Platform.UnlockMethod

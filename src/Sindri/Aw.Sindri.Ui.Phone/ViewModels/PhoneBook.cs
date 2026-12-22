@@ -44,7 +44,11 @@ internal sealed class PhoneBook(IPhoneStore store)
             }
             else
             {
-                Change(computer.Id, saved => (saved.Computer.User == computer.User ? saved : Moved(saved, new KeyLeft(saved.Computer.User, saved.Computer.Host))) with { Computer = computer });
+                Change(computer.Id, saved => (saved.Computer.User == computer.User ? saved : Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved)))) with
+                {
+                    Computer = computer,
+                    PinnedHost = saved.Computer.Host == computer.Host ? saved.PinnedHost : KeyHost(saved),
+                });
             }
         }
     }
@@ -66,7 +70,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, saved.Computer.Host, Fingerprint: fingerprint)));
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null });
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -95,7 +99,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="now">The wall clock.</param>
     internal void NoteConnected(ComputerId id, DateTimeOffset now) =>
-        Change(id, saved => saved with { HasKey = true, KeyMayBeThere = true, PasswordWentOut = false, LastConnected = now });
+        Change(id, saved => saved with { HasKey = true, KeyMayBeThere = true, PasswordWentOut = false, PinnedHost = null, LastConnected = now });
 
     /// <summary>Takes a computer off the list.</summary>
     /// <param name="id">Which computer.</param>
@@ -117,6 +121,8 @@ internal sealed class PhoneBook(IPhoneStore store)
             Save(_data with { LockOn = on, LockAfter = after });
         }
     }
+
+    private static string KeyHost(SavedComputer saved) => saved.PinnedHost ?? saved.Computer.Host;
 
     private static KeyLeft OnInstall(SavedComputer saved, InstallId install) => new(saved.Computer.User, saved.Computer.Host, install.Value);
 
