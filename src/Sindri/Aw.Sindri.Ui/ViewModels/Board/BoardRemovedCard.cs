@@ -7,6 +7,9 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <param name="Version">Its version, sent with the restore.</param>
 internal sealed record BoardRemovedCard(string Id, string Title, string Column, long Version)
 {
+    /// <summary>The restore button's text.</summary>
+    public string RestoreLabel => Labels.BoardRestoreCard;
+
     /// <summary>The line the list draws.</summary>
     public string Text => Labels.BoardRemovedLine(Title, Column);
 

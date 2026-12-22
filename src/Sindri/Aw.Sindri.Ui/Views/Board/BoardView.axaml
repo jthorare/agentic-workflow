@@ -236,14 +236,14 @@
         </Border>
         <StackPanel x:Name="BoardUndo" Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasUndo}">
           <TextBlock Classes="caption subtle" Text="{Binding UndoText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          <Button x:Name="BoardUndoButton" Classes="accent-link" Content="{x:Static vm:Labels.BoardUndo}" Click="OnUndoRemove" Padding="0" />
+          <Button x:Name="BoardUndoButton" Classes="accent-link" Content="{Binding UndoLabel}" Click="OnUndoRemove" Padding="0" />
         </StackPanel>
         <TextBlock x:Name="BoardRemovedFailed" Classes="caption error" Text="{Binding RemovedFailedText}" IsVisible="{Binding RemovedFailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
         <ItemsControl x:Name="BoardRemovedList" ItemsSource="{Binding RemovedCards}" IsVisible="{Binding ShowsRemovedCards}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="board:BoardRemovedCard">
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
-                <Button Classes="accent-link" Content="{x:Static vm:Labels.BoardRestoreCard}" Click="OnRestoreCard" Padding="0" AutomationProperties.Name="{Binding RestoreName}" />
+                <Button Classes="accent-link" Content="{Binding RestoreLabel}" Click="OnRestoreCard" Padding="0" AutomationProperties.Name="{Binding RestoreName}" />
                 <TextBlock Classes="caption" Text="{Binding Text}" VerticalAlignment="Center" />
               </StackPanel>
             </DataTemplate>
