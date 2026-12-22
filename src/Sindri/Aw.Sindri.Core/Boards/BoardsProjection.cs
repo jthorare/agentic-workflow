@@ -17,7 +17,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
     private static readonly HashSet<string> _types =
     [
         EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardArchived, EventTypes.BoardBindingSaved, EventTypes.BoardBindingStateSet,
-        EventTypes.BoardPrClosed, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
+        EventTypes.BoardPrClosed, EventTypes.BoardAssigneeSet, EventTypes.BoardAssigneeSynced, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.Boards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees];
@@ -31,7 +31,9 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         var at = recorded.Envelope.OccurredAt;
         return recorded.Envelope.Type switch
         {
-            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at, AutoMove: false, ProjectKey: p.ProjectKey)), cancellationToken),
+            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at, AutoMove: false, ProjectKey: p.ProjectKey, Assignee: p.Assignee)), cancellationToken),
+            EventTypes.BoardAssigneeSet => Edit<BoardAssigneeSet, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Assignee = p.Assignee }, cancellationToken),
+            EventTypes.BoardAssigneeSynced => Edit<BoardAssigneeSynced, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), (b, p) => b with { Members = p.Members, Snapshot = p.Snapshot, SyncedAt = at }, cancellationToken),
             EventTypes.BoardSettingsUpdated => Edit<BoardSettingsUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { AutoMove = p.AutoMove }, cancellationToken),
             EventTypes.BoardArchived => Edit<BoardArchived, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Archived = p.Archived }, cancellationToken),
             EventTypes.BoardBindingSaved => SavedBinding(recorded, rows, at, cancellationToken),

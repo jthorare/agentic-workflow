@@ -32,6 +32,8 @@ internal static class BoardRoutes
 
     internal static string SyncLinear(string board) => $"{One(board)}/sync-linear";
 
+    internal static string Assignee(string board) => $"{One(board)}/assignee";
+
     internal static string Bindings(string board) => $"{One(board)}/bindings";
 
     internal static string BindingState(string board, string binding) => $"{Bindings(board)}/{Uri.EscapeDataString(binding)}/state";

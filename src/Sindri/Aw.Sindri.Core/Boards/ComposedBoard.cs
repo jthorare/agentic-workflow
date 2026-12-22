@@ -11,6 +11,10 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Github">The GitHub source's state, or null when no GitHub source is configured (the board then shows "Connect GitHub for PR Radar").</param>
 public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> Cards, IReadOnlyList<BoardPrOnlyCard> PrOnly, int LeftBehind, ProjectSourceFreshness? Github)
 {
+    /// <summary>An assigned-to-me board's kept cards that aren't current assignments (read only); left out when there are none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BoardCardRow>? Saved { get; init; }
+
     /// <summary>Live agent sessions working on this board's repo that are not linked to any stored card or open PR (never stored; not draggable); left out when empty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardSessionOnlyCard>? SessionOnly { get; init; }

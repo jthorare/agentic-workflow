@@ -63,6 +63,12 @@ public static partial class EventTypes
     /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
     public const string BoardSettingsUpdated = "board.settings.updated";
 
+    /// <summary>A manual board was set to follow the connected Linear user's assigned issues.</summary>
+    public const string BoardAssigneeSet = "board.assignee.set";
+
+    /// <summary>A complete read of the assigned issues published a board's members.</summary>
+    public const string BoardAssigneeSynced = "board.assignee.synced";
+
     /// <summary>A board was archived or restored.</summary>
     public const string BoardArchived = "board.archived";
 

@@ -52,7 +52,7 @@ internal sealed class GetBoardsService(
 
         var sessions = links.Value.OrderByDescending(static l => l.At).ThenBy(static l => l.Session.Value, StringComparer.Ordinal).ToList();
         var made = await defaults.Ensure(rows.Value, cancellationToken).ConfigureAwait(false);
-        var boards = rows.Value.Where(static b => !b.Archived).Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        var boards = rows.Value.Where(b => !b.Archived && (b.Assignee is null || BoardAssignee.MayRead(caller))).Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         return request.Board is null
             ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
             : await One(request.Board, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
@@ -74,7 +74,7 @@ internal sealed class GetBoardsService(
             return composed.Error;
         }
 
-        if (composed.Value is null)
+        if (composed.Value is null || (composed.Value.Board.Assignee is not null && !BoardAssignee.MayRead(caller)))
         {
             return SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)");
         }

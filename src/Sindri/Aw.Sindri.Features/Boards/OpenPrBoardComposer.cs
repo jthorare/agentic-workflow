@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Composes a board at read time (D14 open-PR radar): the stored cards (views.db 0018) with the live state of the open PR each is bound to, and the open PRs no card on any board
-/// is bound to as PR-only cards. The PRs are Context's stored open PR records (<see cref="IReviewFacts"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
+/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="IReviewFacts"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
 /// removed_at IS NULL AND blocked = 0, under the caller's audience); a PR's CI is the cached per-head review summary, and a head with none reads as "CI unknown". Nothing here
 /// calls GitHub or writes a row, so a 'views rebuild' loses nothing: the radar is never stored.
 /// </summary>
@@ -84,8 +84,9 @@ internal sealed class OpenPrBoardComposer(
             .Where(p => board.Repo is null || string.Equals(p.Repo, board.Repo, StringComparison.OrdinalIgnoreCase))
             .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
-        var boardCards = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
-        var unbound = open.Where(o => !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
+        var stored = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
+        var boardCards = stored.Where(c => board.Shows(c.Id)).ToList();
+        var unbound = open.Where(o => board.Assignee is null && !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
         var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
 
@@ -108,7 +109,8 @@ internal sealed class OpenPrBoardComposer(
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
-            SessionOnly = live.SessionOnly.Count > 0 ? live.SessionOnly : null,
+            SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
+            Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
         };
     }
 

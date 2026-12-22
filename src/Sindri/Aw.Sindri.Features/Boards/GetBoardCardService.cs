@@ -11,7 +11,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The cards.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardCardRequest, GetBoardCardResponse>
+/// <param name="views">The boards.</param>
+internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, IViewReader views) : IService<GetBoardCardRequest, GetBoardCardResponse>
 {
     public async ValueTask<Result<GetBoardCardResponse>> Handle(GetBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -31,6 +32,15 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
         if (read.IsError)
         {
             return read.Error;
+        }
+
+        if (read.Value is { } found && !BoardAssignee.MayRead(callers.Current))
+        {
+            var board = await views.Get<BoardRow>(ViewNames.Boards, found.Card.Board.Value, cancellationToken).ConfigureAwait(false);
+            if (board.IsError || board.Value?.Assignee is not null)
+            {
+                return board.IsError ? board.Error : SindriErrors.CardNotFound.With($"No card {card.Value.Value} (sindri board show <board> --json lists a board's cards)");
+            }
         }
 
         return read.Value is { } detail

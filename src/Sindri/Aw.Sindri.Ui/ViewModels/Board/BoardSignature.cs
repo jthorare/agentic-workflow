@@ -16,7 +16,7 @@ internal static class BoardSignature
     internal static string Of(ComposedBoardView board)
     {
         var text = new StringBuilder();
-        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{board.Board.ProjectKey}\n{board.Board.AutoMove}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{board.Board.ProjectKey}\n{board.Board.AutoMove}\n{board.Board.Assignee?.WorkspaceKey}\n{board.Board.SyncedAt:O}\n{board.Saved?.Count ?? 0}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
         Source(text, board.Github);
         foreach (var card in board.Cards ?? [])
         {

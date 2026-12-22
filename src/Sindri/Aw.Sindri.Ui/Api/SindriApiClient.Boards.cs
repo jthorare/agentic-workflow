@@ -2,6 +2,8 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Ui.Api.Boards;
 
+using Aw.Sindri.Ui.ViewModels.Board;
+
 namespace Aw.Sindri.Ui.Api;
 
 /// <summary>The board calls (<see cref="SindriApiClient"/>, continued). Open in Rex is sent once.</summary>
@@ -40,9 +42,18 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken) =>
-        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(new CreateBoardBody(name, repo, projectKey), Json)));
+        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(Body(name, repo, projectKey), Json)));
 
     /// <inheritdoc />
+    public Task<Result<SyncBoardLinearResult>> AssignBoard(Uri api, string board, CancellationToken cancellationToken) =>
+        Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.Assignee(board), cancellationToken, new CallOptions());
+
+    // the picker's "Assigned to me" choice travels as a flag, never as a project key
+    private static CreateBoardBody Body(string name, string? repo, string? projectKey) =>
+        string.Equals(projectKey, BoardProjectChoice.AssignedKey, StringComparison.Ordinal)
+            ? new CreateBoardBody(name, repo, AssignedToMe: true)
+            : new CreateBoardBody(name, repo, projectKey);
+
     public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken) =>
         Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.SyncLinear(board), cancellationToken, new CallOptions());
 

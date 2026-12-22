@@ -34,7 +34,7 @@ internal sealed class SyncBoardLinearService(IViewReader views, BoardLinearProje
             return board.Error;
         }
 
-        return board.Value is not { Archived: false }
+        return board.Value is not { Archived: false } || (board.Value.Assignee is not null && !BoardAssignee.MayRead(callers.Current))
             ? SindriErrors.BoardNotFound.With($"No board {request.Board} (sindri board list shows them)")
             : await sync.SyncBoard(board.Value, cancellationToken).ConfigureAwait(false);
     }
