@@ -176,16 +176,17 @@ internal sealed partial class GraphAgentLoop
     private async Task<GraphBlockOutcome> Conclude(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
     {
         var (ending, outcome) = ended;
-        var unpublished = started.Publication is { } publication && ending.Failure is null && outcome is not null
+        var published = started.Publication is { } publication && ending.Failure is null && outcome is not null
             ? await Published(publication, started.Started.Launched, closed, address, events).ConfigureAwait(true)
-            : null;
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? unpublished)).ConfigureAwait(true);
-        if (unpublished is not null)
+            : new PublicationEnd();
+        await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? published.Failure)).ConfigureAwait(true);
+        if (published.Failure is { } unpublished)
         {
             return Failed(started.Started.Input, unpublished, Succeeded(started.Started.Input, ending.Outputs, address, closed).Output) with { Tokens = closed.Tokens };
         }
 
-        return FinishSkill(started.Started.Input, ending, outcome, address, closed, started.Watch?.Block.Pushes ?? false);
+        var done = FinishSkill(started.Started.Input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false);
+        return published.Branch is { } only ? done with { Taken = [only] } : done;
     }
 
     internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false)

@@ -11,35 +11,35 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// </summary>
 internal sealed partial class GraphAgentLoop
 {
-    // Null when the walk may go on; else why the node fails.
-    private async Task<string?> Published(PrPublication publication, AgentLaunched launched, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
+    // why: the wait is bounded so a fix that never arrives can't hold a one-at-a-time workflow for good
+    private static readonly TimeSpan _publicationCap = TimeSpan.FromMinutes(30);
+
+    private async Task<PublicationEnd> Published(PrPublication publication, AgentLaunched launched, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
     {
         if (closed.Commit is not { Length: > 0 } commit)
         {
-            return "publication: the fix commit can't be read from the run's worktree, so the PR can't be checked for it";
+            return new(Failure: "publication: the fix commit can't be read from the run's worktree, so the PR can't be checked for it");
         }
 
-        var ask = publication with { Commit = commit };
-        var state = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CheckPublicationAsync(ask), _agentRead).ConfigureAwait(true);
         var unchanged = launched.StartHead is { } start ? string.Equals(start, commit, StringComparison.OrdinalIgnoreCase) : closed.EmptyDiff;
-        if (unchanged && state.Head is not null)
+        var ask = publication with { Commit = commit, Since = launched.StartHead, Unchanged = unchanged };
+        var state = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CheckPublicationAsync(ask), _agentRead).ConfigureAwait(true);
+        if (!ask.SettledBy(state))
         {
-            // why: with no fix to wait for, only a head somebody else moved is worth reading again
-            return string.Equals(state.Head, commit, StringComparison.OrdinalIgnoreCase)
-                ? string.Create(CultureInfo.InvariantCulture, $"no change: address-review made no commit and PR #{ask.Number} is still at {commit}, so it is not reviewed again (fix: decide the open findings, or push a fix and run again)")
-                : null;
+            state = await WaitForPublication(ask, state, address, events).ConfigureAwait(true);
         }
 
-        if (state.Holds)
-        {
-            return null;
-        }
+        return PublicationEnd.Of(ask, state);
+    }
 
+    private async Task<PrPublicationState> WaitForPublication(PrPublication ask, PrPublicationState state, NodeRunAddress address, NodeAgentRecorder events)
+    {
         await Announce(wait: null).ConfigureAwait(true);   // the session is closed: there is nothing to take over
-        events.DeadlineAt(deadline: null);   // the node's timeout was for the session; publication is waited for until the run is cancelled
+        var until = new DateTimeOffset(Workflow.UtcNow) + _publicationCap;
+        events.DeadlineAt(until);
         await events.Record(NodeAgentStates.WaitingOnYou, string.Create(CultureInfo.InvariantCulture,
-            $"publication of {commit} from branch {address.WorkBranch} to PR #{ask.Number} (its head is {state.Head ?? "unreadable"}; if the push was refused or failed, push that branch to the PR's branch)")).ConfigureAwait(true);
-        _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.AwaitPublicationAsync(ask), WatchOptions(Workflow.CancellationToken)).ConfigureAwait(true);
-        return null;
+            $"publication of {ask.Commit} from branch {address.WorkBranch} to PR #{ask.Number} (its head is {state.Head ?? "unreadable"}; if the push was refused or failed, push that branch to the PR's branch)")).ConfigureAwait(true);
+        var bounded = ask with { Until = until };
+        return await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.AwaitPublicationAsync(bounded), WatchOptions(Workflow.CancellationToken)).ConfigureAwait(true);
     }
 }
