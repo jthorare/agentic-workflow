@@ -24,7 +24,7 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The source run and its node runs; the next occurrence comes from them.</param>
 /// <param name="starter">Starts or queues the new run and stores the restored node runs before its walk.</param>
-/// <param name="callers">Who asks; a session may not re-run a draft or a pushing 'run_skill' workflow (#4915). Null in a test with no caller.</param>
+/// <param name="callers">Who asks; a service may not re-run a draft or a pushing 'run_skill' workflow (#4915). Null in a test with no caller.</param>
 /// <param name="skills">The loaded skill blocks, to tell which push; null for none.</param>
 /// <param name="launches">Which run launched the asking session, for the board card the new run takes. Null in a test with no caller.</param>
 internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null, IGraphLaunchRuns? launches = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
@@ -82,7 +82,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         var restored = RerunPlan.Restored(spec, from, rows.Value);
-        var refused = TestRefusal(source) ?? SkillRefusal(spec, record.ActiveRevision != source.Revision) ?? Refusal(spec, from, restored, rows.Value);
+        var refused = SkillRefusal(spec, record.ActiveRevision != source.Revision) ?? Refusal(spec, from, restored, rows.Value);
         return refused is { } error ? error : Split(record, spec, from, restored, rows.Value);
     }
 
@@ -282,15 +282,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
     private static Error? Refusal(GraphSpec spec, NodeId from, IReadOnlyList<NodeId> restored, IReadOnlyList<NodeRun> rows) =>
         LoopRefusal(spec, from) ?? UpstreamRefusal(spec, from, restored) ?? BranchRefusal(spec, from, rows);
 
-    // why: the re-run keeps the test options, so a session re-running the owner's test would start the model or agents that the test route refuses it (#5218)
-    private Error? TestRefusal(WorkflowRun source) =>
-        callers?.Current is { Class: CallerClass.Session, IsMate: false }
-        && string.Equals(source.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
-        && !string.Equals(TestedMode.Of(source.TestOptions), TestedMode.Fenced, StringComparison.Ordinal)
-            ? SindriErrors.AuthRefused.With("That test ran the model or agents, so its re-run spends the owner's usage; a session can re-run a fenced test only (fix: ask the owner to re-run it)")
-            : null;
-
-    // why: D7 holds on every start path (#4915): a session (other than the verified Mate) may not re-run a draft or a pushing run_skill workflow
+    // why: D7 holds on every start path (#4915)
     private Error? SkillRefusal(GraphSpec spec, bool draft) =>
         callers?.Current is { IsMate: true }
             ? null

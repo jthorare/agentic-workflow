@@ -97,6 +97,17 @@ calling process, read-only, because they must work while the control plane is do
 
 **External executables.** `deps.yaml` models edges between this repo's packages only, so the programs Sindri runs on the host are listed here instead. `sindri index connect` stores a token with `security -i` (macOS) or `secret-tool store` (Linux) with the secret on standard input, and reads it back with `security find-generic-password` / `secret-tool lookup` to check it was stored; the sources are read over https by Sindri itself, with no program. `sindri onyx down --purge` runs `docker` to find and remove the leftover containers and volumes of an old Onyx by their compose label. In later phases, the clipboards: `pbcopy`, `wl-copy`, `xclip` and `xsel`. `DOCKER_HOST` is read by the purge (it says where the docker CLI sends its commands; a remote one is refused).
 
+## Agent sessions
+
+An agent session may run every command over HTTP, MCP and the CLI, with the owner's authority. The ledger still records which session acted (`session:...`).
+Other text on this page that says a session is refused `SND-AUTH-002` is out of date. These rules stay, because they are not owner-only gates:
+
+- a card's hands-off flag stops automation on it;
+- version checks refuse a stale write;
+- one agent per step: a Step is completed with its own launch secret, and a workflow Step's session can't manage worktrees;
+- a session releases only the worktrees it made;
+- Sindri's own services keep their grants, and text shown to a session is still fenced and scrubbed.
+
 ## Files
 
 `AW_SINDRI_HOME`, default `$AW_STATE_DIR/sindri-app` (`$AW_STATE_DIR` defaults to `~/.agentic-workflow`). No TS state is read. Each directory Sindri asks for (the home,
@@ -1045,7 +1056,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-GW-003` | Sindri answered the stdio gateway with a body that is not a JSON-RPC reply; the client sees `-32603`. Tools are not affected on the next call |
 | `SND-GW-002` | The MCP stdio gateway (`sindri gateway stdio`) got no answer from Sindri within its 30 s call deadline; the client sees JSON-RPC error `-32001`. The gateway keeps retrying (100 ms doubling to 5 s) and tells the client `notifications/tools/list_changed` once Sindri is back |
 | `SND-AUTH-001` | A `human` caller without the valid per-start token: missing or stale (403; restart the app or rerun the command), or a `prover` label outside a temp or proof home |
-| `SND-AUTH-002` | No caller context, or a local-only row (never through the API). An agent session is not refused with it (403; only the `command.handled` audit row is written) |
+| `SND-AUTH-002` | The caller may not run the command: no caller, or one of Sindri's own services on a command it has no grant for. Agent sessions are not refused; see "Agent sessions" below |
 | `SND-AUTH-003` | The launch secret doesn't match an open launch, or its launch already ended (403; API P10a, `session wrap` calls; a takeover check on the secret arrives with `step-report` in a later phase) |
 | `SND-CLI-001` | Unknown command |
 | `SND-CLI-002` | `sindri serve` didn't come up after starting it, or serve couldn't bring up the Temporal dev server (the pinned CLI is missing, it exited, or it didn't answer within 30 s), or `sindri stop` couldn't stop it |
@@ -1108,9 +1119,8 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-019` | A sandbox limit ended the session (`reason`: `memory`, `wall`). Kind **step failure** (`step.failed(limit)`), never auto-retried. Catalogue only: it rides on `session.ended` and `step.failed` and has no HTTP class |
 | `SND-LAUNCH-020` | The cap on concurrent sandboxed sessions is reached (`reason`: `sessions`). Kind **resource wait**: the launch activity retries until the state timeout; an attended open is refused at once (503) |
 | `SND-LAUNCH-021` | The host-side prepare of the repo's packages failed (`reason`: `install-failed`, `lockfile-missing`, `timeout`). Kind **step failure** (503) |
+| `SND-LAUNCH-022` | The `pre-push` guard of a Step's worktree couldn't be written, so the Step isn't launched without it (409) |
 | `SND-SANDBOX-001` | The Allow button can't allow that (`POST /sindri/sandbox/allow`): a blocked tool, a path that is never allowed, a host or path nothing was blocked on in that run, a path outside the home, or a run whose item has no repo. The detail is the owner's sentence. Kind **conflict** (409) |
-| `SND-LAUNCH-022` | The Step's worktree already has a `pre-push` hook that isn't Sindri's (no `# aw-sindri pre-push guard` marker line); the launch is refused (409) and the hook is never changed. `-014`..`-021` belong to the sandbox spec (LN-LCH1) |
-| `SND-LAUNCH-023` | Printed by the pre-push hook Sindri installs, when an agent Step tries to push: "agent Steps can't push; Sindri pushes" (LN-LCH1; the hook exits 1, so this is git's refusal, not an API response) |
 | `SND-LAUNCH-025` | The launcher's host is `t3` and T3 Code can't be reached: not running, its `t3` CLI missing, or a tool call failed or answered something Sindri can't read; nothing starts, or a stop records nothing (`docs/csharp/sindri-launcher.md` "The t3 host") |
 | `SND-LAUNCH-026` | The launcher's host is `t3` and no T3 Code project's folder holds the item's repo; nothing starts (fix: `t3 project add <repo>`) |
 | `SND-LAUNCH-027` | The launcher's host is `t3` and T3 Code has no enabled provider for the launch's agent (`claude-code` → Claude, `codex` → Codex, `cursor` → Cursor); nothing starts (fix: enable it in T3's settings, or open with another `--agent`) |
