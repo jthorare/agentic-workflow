@@ -56,7 +56,7 @@ internal sealed class TestWorkflowService(IWorkflowStore workflows, IWorkflowRun
         return await Start(found.Value, revision.Value, trigger, options, cancellationToken).ConfigureAwait(false);
     }
 
-    private Error? Refusal(TestWorkflowRequest request)
+    private static Error? Refusal(TestWorkflowRequest request)
     {
         if (request.TriggerEvent is not null)
         {

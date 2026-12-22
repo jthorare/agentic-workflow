@@ -14,4 +14,7 @@ public enum AgentSessionEnd
 
     /// <summary>A sandbox limit killed it ('session.ended' with the reason limit): the Step fails with 'limit' and is never auto-retried.</summary>
     Limit = 4,
+
+    /// <summary>Sindri ended the session because it was stopping: not a missing heartbeat and not the agent's own exit.</summary>
+    Interrupted = 5,
 }

@@ -388,7 +388,7 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
 
 `Launcher.Stop` kills the tmux session (one already gone counts as stopped), and only then records `session.ended` with reason `exit` (exit code null) through `LaunchStopEnd`, so the launch stops being live at once and the 120 s silence sweep never marks it `lost`. It records nothing when the host stop failed (the agent may still run: its heartbeat or the sweep decides), when the launch's row isn't live (never started, failed, or already ended), or when the sweep ended it first.
 
-When `sindri serve` stops, it ends every session it launched on its own tmux socket (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, so none outlives the process that supervises it. A host it can't ask (a terminal window) is left to the heartbeat sweep.
+When `sindri serve` stops, it stops the Temporal worker and, while it still holds the lease, ends every session it launched on its own tmux socket (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, so none outlives the process that supervises it. These ends are recorded with reason `interrupted`, not `exit`, and a graph step whose session ended that way fails as interrupted with its branch and saved question. A host it can't ask (a terminal window) is left to the heartbeat sweep.
 
 ## Claude Code's trust prompt
 

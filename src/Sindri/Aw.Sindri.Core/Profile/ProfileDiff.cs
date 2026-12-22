@@ -223,6 +223,7 @@ public static partial class ProfileDiff
     [
         ("workflow.poll.intervalSeconds", Number(poll?.IntervalSeconds)),
         ("workflow.poll.catchUpPages", Number(poll?.CatchUpPages)),
+        ("workflow.poll.observeBoardPrs", poll?.ObserveBoardPrs is { } observe ? (observe ? "true" : "false") : null),
     ];
 
     private static (string Key, string? Value)[] FlowKeys(WorkflowSettings? workflow) =>
