@@ -109,7 +109,7 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
         }
 
         var worktree = RunAgentLaunches.WorktreeFor(origin, string.Empty);   // "/.claude/worktrees/wf-<slug>-<run>", whatever the repo's path
-        var worker = table.Value.FirstOrDefault(p => processes.WorkingDirectory(p.Pid) is { } cwd && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)));
+        var worker = table.Value.FirstOrDefault(p => processes.Cwd(p.Pid) is { } cwd && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)));
         return worker is null ? null : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {worker.Pid} ({worker.Comm}) still works in the step's worktree");
     }
 
