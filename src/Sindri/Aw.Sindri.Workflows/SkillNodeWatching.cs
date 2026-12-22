@@ -123,7 +123,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         {
             return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null)
             {
-                LostDetail = session.EndedAs == AgentSessionEnd.Lost ? LostDetail(decision) : null,
+                LostDetail = session.EndedAs is AgentSessionEnd.Lost or AgentSessionEnd.Interrupted ? LostDetail(decision) : null,
             };
         }
 

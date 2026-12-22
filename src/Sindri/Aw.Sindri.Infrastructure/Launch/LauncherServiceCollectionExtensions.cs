@@ -112,6 +112,7 @@ internal static partial class LauncherServiceCollectionExtensions
             SandboxModeFor = SandboxModeFor(sp),
             IsLive = LaunchIsLive(sp),
             EndLive = LaunchEndLive(sp),
+            Interrupting = sp.GetRequiredService<LaunchLiveness>().Interrupting,
             Usage = name => sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>().GetValueOrDefault(name),
         };
     }
