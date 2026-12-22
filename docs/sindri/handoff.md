@@ -107,11 +107,15 @@ Everything an offer carries is text another system wrote. Sindri fences it where
 
 A script or app on the same machine skips the inbox and hands work over directly. All three ways make the same item a claimed offer makes:
 
-- `sindri handoff send <title> [--source S] [--repo R] [--branch B] [--prompt T | --prompt-file F] [--offer ID] [--link URL | --link LABEL=URL]... [--label L]...`. A bare `--link URL` uses the URL as its label.
-- `POST 127.0.0.1:<port>/sindri/handoff` with the start's token in `X-Sindri-Token` and `X-Sindri-Caller: human`. The body is `{"title", "source", "offerKey"?, "repo"?, "branch"?, "prompt"?, "links"?, "labels"?}`; `links` has the offer's `{label, url}` shape. Callers off this machine get `403`, a missing or wrong token `401`, a body over 64 KB `413`, more than 30 calls a minute `429`.
+- `sindri handoff send <title> [--source S] [--repo R] [--branch B] [--prompt T | --prompt-file F] --goal T --current-state T --open-files T --next-action T --blockers T [--offer ID] [--link URL | --link LABEL=URL]... [--label L]...`. A bare `--link URL` uses the URL as its label.
+- `POST 127.0.0.1:<port>/sindri/handoff` with the start's token in `X-Sindri-Token` and `X-Sindri-Caller: human`. The body is `{"title", "source", "offerKey"?, "repo"?, "branch"?, "prompt"?, "links"?, "labels"?, "brief"}`; `links` has the offer's `{label, url}` shape. Callers off this machine get `403`, a missing or wrong token `401`, a body over 64 KB `413`, more than 30 calls a minute `429`.
 - The `sindri_handoff` MCP tool, with the same fields.
 
-`offerKey` is your id for the work; left out, the item id stands in. The prompt may be 65,536 characters. The item body keeps the first 4,000, and the `item.handoff` event keeps all of it.
+`offerKey` is your id for the work; left out, the item id stands in. The prompt may be 65,536 characters. The item body starts with the brief and keeps the first 4,000 characters of brief and prompt together. The `item.handoff` event keeps both whole.
+
+### The 5-line brief
+
+Every handoff carries a `brief` (control-plane hardening PR 2): `goal`, `currentState`, `openFiles`, `nextAction` and `blockers`. Each is one line of 1 to 300 characters with no control character; write `none` when there is nothing. A handoff without one, or with a bad line, is refused (`SND-CLI-003`) before anything is recorded. This is what lets a session pick the work up cold after a model or session switch.
 
 ## Checking your implementation
 

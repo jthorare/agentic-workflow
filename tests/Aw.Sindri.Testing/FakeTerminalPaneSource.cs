@@ -236,6 +236,36 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }
 
+        public ValueTask<Result<Unit>> Wheel(int delta, int col, int row, CancellationToken cancellationToken)
+        {
+            if (delta == 0)
+            {
+                return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+            }
+
+            if (!_alt && _last is not { Alt: true })
+            {
+                if (_owner.History.Count == 0)
+                {
+                    return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+                }
+
+                _back = Math.Clamp(_back + delta, 0, _owner.History.Count);
+                _owner.Sent.Add(string.Create(CultureInfo.InvariantCulture, $"wheel:{delta}@{col},{row}"));
+                Emit();
+                return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+            }
+
+            if (_owner.ReadOnly)
+            {
+                return Refuse("the pane is a read-only preview");
+            }
+
+            _owner.Sent.Add(string.Create(CultureInfo.InvariantCulture, $"wheel:{delta}@{col},{row}"));
+            Emit();
+            return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        }
+
         /// <summary>New output scrolled the screen up by <paramref name="rows"/>: a scrolled view moves with it and keeps its lines.</summary>
         /// <param name="rows">How many rows.</param>
         public void HistoryGrew(int rows)

@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -53,6 +54,9 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
 
     /// <summary>The sandbox step for an unattended launch (sandbox spec §12 SB-5a), or null in a test host with no sandbox step (the agent then runs its argv unconfined); the product always registers one (bubblewrap, Seatbelt or the refusing one).</summary>
     public ISandboxLaunch? Sandbox { get; init; }
+
+    /// <summary>Resolves the effective sandbox mode (<see cref="SandboxMode.Enforce"/> or <see cref="SandboxMode.Off"/>) for a repo path from the approved profile; defaults to <see cref="SandboxDefaults.Mode"/>.</summary>
+    public Func<string, CancellationToken, ValueTask<SandboxMode>> SandboxModeFor { get; init; } = static (_, _) => ValueTask.FromResult(SandboxDefaults.Mode);
 
     /// <summary>The host-side prepare of a Step's worktree (sandbox spec §3.8, SB-11), or null when there is none: the Step then starts with whatever its worktree holds.</summary>
     public IWorkspacePrepare? Prepare { get; init; }

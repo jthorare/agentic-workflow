@@ -37,4 +37,8 @@ public enum BoardCardChange
     /// <summary>Its hands-off flag changed.</summary>
     [JsonStringEnumMemberName("hands-off")]
     HandsOff,
+
+    /// <summary>Auto-move left it where it is; the line's reason says why (issue 5567).</summary>
+    [JsonStringEnumMemberName("auto-move")]
+    AutoMove,
 }

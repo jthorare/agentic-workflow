@@ -184,13 +184,10 @@ public sealed class BoardCardDetailPanelTests
     }
 
     [Fact]
-    public async Task PR_only_cards_cannot_be_moved_and_Escape_closes_Peek_before_Detail()
+    public async Task Moving_a_PR_only_card_promotes_it_into_a_stored_card_and_Escape_closes_Peek_before_Detail()
     {
         var hub = await Shown();
         var prOnly = hub.Columns[3].Cards.Single(static c => c.IsPrOnly);
-
-        await prOnly.MoveTo("Done", Token);
-        Assert.Equal("In Review", prOnly.Column);   // pinned PR-only card never moves
 
         hub.SelectCard(prOnly);
         hub.OpenPeek(prOnly);
@@ -199,6 +196,15 @@ public sealed class BoardCardDetailPanelTests
 
         Assert.True(hub.HandleEscape());
         Assert.Equal((true, false), (hub.HasSelectedCard, hub.HasPeek));
+
+        // Moving the selected PR-only card promotes it to a stored card linked to the PR and keeps the detail panel open on it
+        await prOnly.MoveTo("Done", Token);
+        Assert.Contains("add-card brd_trailhead|In Review|Search filters|acme/app#34", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.Contains("move-card crd_new_1|Done", _server.BoardCallLog, StringComparer.Ordinal);
+        var promoted = Assert.Single(hub.Columns[4].Cards, static c => string.Equals(c.PrimaryPr, "acme/app#34", StringComparison.Ordinal));
+        Assert.False(promoted.IsPrOnly);
+        Assert.Same(promoted, hub.SelectedCard);
+        Assert.DoesNotContain(hub.Columns.SelectMany(static c => c.All), static c => c.IsPrOnly);
 
         Assert.True(hub.HandleEscape());
         Assert.Equal((false, false), (hub.HasSelectedCard, hub.HasPeek));
@@ -275,6 +281,7 @@ public sealed class BoardCardDetailPanelTests
         Assert.Equal(prog.PrimarySessionId, open.Id);
         Assert.Equal(ViewModels.Agents.TerminalState.Attached, hub.PeekTerminal.State);
         hub.ClosePeek();
+        Assert.Null(hub.PeekTerminal.Target);
 
         // Card with RexBlock only (no linked session) reports CantAttach cleanly without opening a 404 "rex" socket
         var rexOnlyCard = hub.Columns[2].Cards.Single(static c => string.Equals(c.Id, "crd_rex_only", StringComparison.Ordinal));
@@ -312,6 +319,11 @@ public sealed class BoardCardDetailPanelTests
         var open = Assert.Single(connector.Opens);
         Assert.Equal(("antigravity", "snd-LCH-00000000000000000000000000000001", ViewModels.Agents.TerminalState.Attached), (open.Provider, open.Id, hub.DetailTerminal.State));
 
+        Assert.True(await hub.FitDetailPane(64, 32));
+        Assert.Equal(ViewModels.Agents.TerminalKeyFate.Sent, await hub.SendDetailKey("Enter", text: null));
+        Assert.Contains(connector.Sent, static m => m.Contains("\"size\"", StringComparison.Ordinal) && m.Contains("64", StringComparison.Ordinal));
+        Assert.Contains(connector.Sent, static m => m.Contains("Enter", StringComparison.Ordinal));
+
         hub.ShowDetailPropertiesTab();
         Assert.Equal((false, true), (hub.ShowDetailChat, hub.ShowDetailProperties));
         hub.ShowDetailChatTab();
@@ -319,5 +331,74 @@ public sealed class BoardCardDetailPanelTests
 
         hub.CloseDetail();
         Assert.Equal((false, false, false, string.Empty), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.DetailChatStatusText));
+        Assert.Null(hub.DetailTerminal.Target);
+    }
+
+    [Fact]
+    public async Task Selecting_a_card_without_a_live_session_after_a_live_session_card_keeps_the_side_rail_open_on_Details()
+    {
+        var connector = new FakeTerminalConnector { StaysOpen = true };
+        _server.SeedBoards(_clawbanBoard);
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), connector);
+        await hub.Refresh(_url, Token);
+
+        var liveCard = hub.Columns[2].Cards.Single(static c => string.Equals(c.Id, "crd_prog", StringComparison.Ordinal));
+        var plainCard = hub.Columns[1].Cards.Single(static c => string.Equals(c.Id, "crd_todo", StringComparison.Ordinal));
+        Assert.True(liveCard.HasLiveChatSession);
+        Assert.False(plainCard.HasLiveChatSession);
+
+        // Open a card with a live session, close the side rail, then open a card without a live session
+        hub.SelectCard(liveCard);
+        Assert.Equal((true, true, true, false), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+
+        hub.CloseDetail();
+        Assert.False(hub.HasSelectedCard);
+        Assert.Null(hub.DetailTerminal.Target);
+
+        hub.SelectCard(plainCard);
+        Assert.Same(plainCard, hub.SelectedCard);
+        Assert.Equal((true, false, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.Null(hub.DetailTerminal.Target);
+
+        // Switching directly from a live-session card to a card without a live session also keeps the side rail open
+        hub.SelectCard(liveCard);
+        Assert.Equal((true, true), (hub.HasSelectedCard, hub.HasDetailChat));
+
+        hub.SelectCard(plainCard);
+        Assert.Same(plainCard, hub.SelectedCard);
+        Assert.Equal((true, false, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.Null(hub.DetailTerminal.Target);
+    }
+
+    [Fact]
+    public async Task When_a_selected_cards_live_session_ends_on_refresh_the_side_rail_stays_open_and_switches_to_Details()
+    {
+        var connector = new FakeTerminalConnector { StaysOpen = true };
+        const string sessionRef = "antigravity/snd-LCH-00000000000000000000000000000002";
+        var activeCard = BoardSamples.Card("crd_live", "In Progress", "Stream board state") with
+        {
+            Sessions = [sessionRef],
+            LatestRun = new BoardCardRunSummaryView("stage-build@1:1", "stage-build", "running", Error: null, BoardSamples.Noon, EndedAt: null, WaitingQuestion: null, LaunchSession: sessionRef),
+        };
+        _server.SeedBoards(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards!, activeCard] });
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), connector);
+        await hub.Refresh(_url, Token);
+
+        var card = hub.Columns[2].Cards.Single(static c => string.Equals(c.Id, "crd_live", StringComparison.Ordinal));
+        hub.SelectCard(card);
+        Assert.Equal((true, true, true, false), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+
+        // The session ends on the next refresh: the selected card stays open and falls back to Details
+        var endedCard = activeCard with
+        {
+            Sessions = [],
+            LatestRun = activeCard.LatestRun! with { Status = "succeeded", EndedAt = BoardSamples.Noon.AddMinutes(5), LaunchSession = null },
+        };
+        _server.SeedBoards(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards!, endedCard] });
+        await hub.Refresh(_url, Token);
+
+        Assert.Same(card, hub.SelectedCard);
+        Assert.Equal((true, false, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.Null(hub.DetailTerminal.Target);
     }
 }

@@ -35,7 +35,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Board), nameof(Wall))]
     private void InitBoard(WindowPorts ports)
     {
-        Board = new BoardHubViewModel(_api, _store, ports.Launcher, ports.Terminal);
+        Board = new BoardHubViewModel(_api, _store, ports.Launcher, ports.Terminal, _clock);
         InitWall(ports);
         Health.Follow(Board.Connected);
         Board.PropertyChanged += (_, e) =>
@@ -53,6 +53,7 @@ internal sealed partial class ShellViewModel
             }
         };
         Board.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect GitHub for PR Radar opens the Connections page
+        Board.WorkflowRunRequested += (_, e) => Navigate(new DeepLink(DeepLinkKind.WorkflowRun, e.RunId));   // Card detail "Open run" jumps to workflow-run/<runId>
     }
 
     /// <summary>G B: Work, on the board. Nothing with the board hub's flag off.</summary>
