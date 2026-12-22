@@ -36,7 +36,7 @@ internal static class LaunchWorktree
             // why: an open's sandbox writes refs under its own namespace only, so its worktree starts on a branch there (sandbox spec §3.9); a Step's comes from the engine on its run branch
             if (request.Node is { } node || request.Attended)
             {
-                var branch = request.Node is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
+                var branch = (request.Continues ?? request.Node) is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
                 var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
                 if (made is null)
                 {
@@ -74,6 +74,11 @@ internal static class LaunchWorktree
     private static async ValueTask<Error?> Branched(ILaunchWorktrees worktrees, LaunchRequest request, (string Branch, string Worktree, string? PrStartRef) target, CancellationToken cancellationToken)
     {
         var existing = await worktrees.BaseOf(request.RepoPath, "refs/heads/" + target.Branch, cancellationToken).ConfigureAwait(false);
+        if (existing.IsError && request.Continues is not null)
+        {
+            return SindriErrors.LaunchRepoMissing.With($"the saved branch {target.Branch} is gone, so the step can't be continued on it (fix: re-run the step without continue)");
+        }
+
         var start = existing.IsSuccess ? existing
             : !string.IsNullOrEmpty(target.PrStartRef) ? await worktrees.BaseOf(request.RepoPath, target.PrStartRef, cancellationToken).ConfigureAwait(false)
             : await worktrees.BaseOf(request.RepoPath, request.Node is not null && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? trunk : "HEAD", cancellationToken).ConfigureAwait(false);

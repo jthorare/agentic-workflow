@@ -170,17 +170,17 @@ internal sealed partial class GraphAgentLoop
 
         var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
         await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        return FinishSkill(started.Started.Input, ending, outcome, address, closed);
+        return FinishSkill(started.Started.Input, ending, outcome, address, closed, started.Started.Branch);
     }
 
-    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed)
+    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, string? branch = null)
     {
         if (ending.Failure is not null || outcome is null)
         {
             return Failed(input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
-        var succeeded = Succeeded(input, ending.Outputs, address, closed);
+        var succeeded = Succeeded(input, ending.Outputs, branch ?? address.WorkBranch, closed);
         return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
     }
 
