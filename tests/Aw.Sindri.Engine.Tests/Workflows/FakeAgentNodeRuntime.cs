@@ -99,6 +99,9 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         set => _head = value;
     }
 
+    /// <summary>Makes the wait return at once, as it does when its cap passed.</summary>
+    public bool GivesUp { get; init; }
+
     /// <summary>The publication checks asked for.</summary>
     public IReadOnlyList<PrPublication> Checks => [.. _checks];
 
@@ -110,7 +113,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     public async Task<PrPublicationState> AwaitPublication(PrPublication publication, Action heartbeat, CancellationToken cancellationToken)
     {
-        while (!_head.Holds)
+        while (!GivesUp && !publication.SettledBy(_head))
         {
             cancellationToken.ThrowIfCancellationRequested();
             heartbeat();

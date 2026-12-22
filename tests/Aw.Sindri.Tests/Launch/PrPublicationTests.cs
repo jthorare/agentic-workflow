@@ -51,7 +51,7 @@ public sealed class PrPublicationTests : IDisposable
     {
         var fix = Commit("fix");
         _ = Git(_work, "checkout", "--quiet", "--detach", _reviewed);
-        var other = Commit("somebody else's");
+        var other = Commit("somebody else");
         Publish(other);
 
         var state = await Check(fix);
@@ -74,12 +74,27 @@ public sealed class PrPublicationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_fix_rebased_onto_somebody_elses_commit_is_published()
+    {
+        var fix = Commit("fix");
+        _ = Git(_work, "checkout", "--quiet", "--detach", _reviewed);
+        _ = Commit("somebody else");
+        _ = Git(_work, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "cherry-pick", fix);
+        var head = Git(_work, "rev-parse", "HEAD");
+        Publish(head);
+
+        var state = await Check(fix);
+
+        Assert.Equal(new PrPublicationState(head, Holds: true), state);
+    }
+
+    [Fact]
     public async Task The_wait_outlasts_a_late_update_and_a_new_watcher_reads_the_same()
     {
         var fix = Commit("fix");
         var reads = 0;
 
-        var state = await Watching().Await(new PrPublication(_work, 5, fix), () =>
+        var state = await Watching().Await(new PrPublication(_work, 5, fix, _reviewed), () =>
         {
             if (++reads == 3)
             {
@@ -95,18 +110,20 @@ public sealed class PrPublicationTests : IDisposable
     [Fact]
     public async Task An_origin_that_cannot_be_read_holds_nothing()
     {
-        var state = await Watching().Check(new PrPublication(_work, 6, _reviewed), Token);
+        var state = await Watching().Check(new PrPublication(_work, 6, _reviewed, _reviewed), Token);
 
         Assert.Equal(new PrPublicationState(Head: null, Holds: false), state);
     }
 
-    private static SkillPublicationWatching Watching() => new(new GitPrHead(), AgentRuntimeOptions.Default with { PublicationPoll = TimeSpan.FromMilliseconds(10) });
+    private static SkillPublicationWatching Watching() => new(new GitPrHead(), AgentRuntimeOptions.Default with { PublicationPoll = TimeSpan.FromMilliseconds(10) }, TimeProvider.System, repos: null, pulls: null);
 
-    private Task<PrPublicationState> Check(string commit) => Watching().Check(new PrPublication(_work, 5, commit), Token);
+    private Task<PrPublicationState> Check(string commit) => Watching().Check(new PrPublication(_work, 5, commit, _reviewed), Token);
 
     private string Commit(string message)
     {
-        _ = Git(_work, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", message);
+        File.WriteAllText(Path.Combine(_work, message.Replace(' ', '-')), message);
+        _ = Git(_work, "add", "-A");
+        _ = Git(_work, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message);
         return Git(_work, "rev-parse", "HEAD");
     }
 

@@ -93,11 +93,27 @@ public sealed class SkillPublicationTests
         Assert.DoesNotContain(await rig.Payloads("workflow.node.agent.changed"), static p => string.Equals(p["state"]?.GetValue<string>(), "waiting-on-you", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task No_change_fails_the_node_instead_of_reading_the_same_head_again()
+    [Theory]
+    [InlineData("0123abc", false, "noChange")]   // no commit, and the head is where the session started
+    [InlineData("def4567", true, "prClosed")]
+    public async Task A_node_with_nothing_to_review_succeeds_and_skips_its_default_edge(string commit, bool closed, string outcome)
     {
-        var runtime = Runtime(commit: "0123abc");   // where the session started
-        runtime.Head = new PrPublicationState("0123abc", Holds: true);
+        var runtime = Runtime(commit);
+        runtime.Head = new PrPublicationState("0123abc", Holds: false, closed);
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await Start(rig);
+        await Finish(runtime);
+        var final = await rig.Final(run);
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, final.Status);
+        Assert.Equal(outcome, (await rig.NodeOutput(run, "fix"))!["outcome"]!.GetValue<string>());
+        Assert.NotEqual(NodeRunStatus.Succeeded, (await rig.NodeStatuses(run)).GetValueOrDefault("again"));
+    }
+
+    [Fact]
+    public async Task A_wait_that_gives_up_fails_the_node()
+    {
+        var runtime = new FakeAgentNodeRuntime { Publication = new PrPublication("/work/web", 5750), Commit = Fix, GivesUp = true };
         await using var rig = await GraphRig.StartAsync(runtime);
         var run = await Start(rig);
         await Finish(runtime);
@@ -105,9 +121,7 @@ public sealed class SkillPublicationTests
 
         Assert.Equal(WorkflowRunStatus.Failed, final.Status);
         var row = (await rig.Runs.NodeRuns(run, Token)).Value.Single(static r => r.NodeId.Value == "fix");
-        Assert.Contains("no change", row.Error, StringComparison.Ordinal);
-        Assert.Contains("0123abc", row.Output, StringComparison.Ordinal);
-        Assert.NotEqual(NodeRunStatus.Succeeded, (await rig.NodeStatuses(run)).GetValueOrDefault("again"));
+        Assert.Contains("unpublished", row.Error, StringComparison.Ordinal);
     }
 
     [Fact]

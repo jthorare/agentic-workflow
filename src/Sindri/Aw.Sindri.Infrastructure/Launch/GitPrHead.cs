@@ -7,10 +7,10 @@ using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary><see cref="IPrHead"/> over git: 'ls-remote' of 'refs/pull/N/head', and a fetch plus 'merge-base' only when the head moved past the commit. It writes no ref and no FETCH_HEAD.</summary>
+/// <summary><see cref="IPrHead"/> over git: 'ls-remote' of 'refs/pull/N/head', and a fetch plus 'merge-base' and 'merge-tree' only when the head isn't the commit. It writes no ref and no FETCH_HEAD.</summary>
 internal sealed class GitPrHead : IPrHead
 {
-    public async ValueTask<Result<PrHeadState>> Read(string repoPath, int number, string commit, CancellationToken cancellationToken)
+    public async ValueTask<Result<PrHeadState>> Read(string repoPath, int number, string commit, string? since, CancellationToken cancellationToken)
     {
         var name = string.Create(CultureInfo.InvariantCulture, $"refs/pull/{number}/head");
         var listed = await GitProcess.Run(repoPath, ["ls-remote", "origin", name], cancellationToken).ConfigureAwait(false);
@@ -33,7 +33,16 @@ internal sealed class GitPrHead : IPrHead
         }
 
         var ancestor = await GitProcess.Run(repoPath, ["merge-base", "--is-ancestor", commit, head], cancellationToken).ConfigureAwait(false);
-        return new PrHeadState(head, ancestor.Exit == 0);
+        return new PrHeadState(head, ancestor.Exit == 0 || await HasChange(repoPath, head, commit, since, cancellationToken).ConfigureAwait(false));
+    }
+
+    // Applying the fix to the head changes nothing: it got there rebased, squashed or force-pushed. A conflict or a different tree says it didn't.
+    private static async ValueTask<bool> HasChange(string repoPath, string head, string commit, string? since, CancellationToken cancellationToken)
+    {
+        string[] from = since is null ? [] : ["--merge-base=" + since];
+        var merged = await GitProcess.Run(repoPath, ["merge-tree", "--write-tree", .. from, head, commit], cancellationToken).ConfigureAwait(false);
+        var tree = await GitProcess.Run(repoPath, ["rev-parse", head + "^{tree}"], cancellationToken).ConfigureAwait(false);
+        return merged.Exit == 0 && tree.Exit == 0 && string.Equals(merged.Output, tree.Output, StringComparison.Ordinal);
     }
 
     private static Error Unread(string name, GitRun run) =>

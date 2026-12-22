@@ -114,13 +114,14 @@ public sealed class WorkflowPushApprovalTests
     }
 
     [Theory]
-    [InlineData("address-review", WorkflowRunMode.Live, 5750)]
-    [InlineData("address-review", WorkflowRunMode.Test, null)]
-    [InlineData("review", WorkflowRunMode.Live, null)]
-    public async Task SkillNodeLaunching_asks_for_publication_only_of_a_live_address_review(string skill, string mode, int? expected)
+    [InlineData("address-review", true, WorkflowRunMode.Live, 5750)]
+    [InlineData("address-review", false, WorkflowRunMode.Live, null)]
+    [InlineData("address-review", true, WorkflowRunMode.Test, null)]
+    [InlineData("review", true, WorkflowRunMode.Live, null)]
+    public async Task SkillNodeLaunching_asks_for_publication_only_of_an_address_review_that_may_push(string skill, bool allowPush, string mode, int? expected)
     {
         var config = new JsonObject { ["skill"] = skill, ["repo"] = "web", ["timeout"] = "1h", ["inputs"] = new JsonObject { ["pr"] = "5750" } };
-        var (_, launching, _, runId, nodeId) = await Setup(new GraphNode(NodeId.From("skill"), "run_skill", Title: null, config, OnFailure: null), repoAllowPush: true, mode);
+        var (_, launching, _, runId, nodeId) = await Setup(new GraphNode(NodeId.From("skill"), "run_skill", Title: null, config, OnFailure: null), allowPush, mode);
 
         var launched = await launching.Launch(new AgentNodeRef(runId, nodeId, ItemIndex: 0), Token);
 

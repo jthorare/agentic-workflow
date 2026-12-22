@@ -104,13 +104,16 @@ A workflow graph runs a skill block with a [`run_skill`](../workflows/blocks/run
 
 ### An address-review node waits for its fix to reach the PR
 
-A finished session is not a push. After a live `address-review` session succeeds, the node reads `refs/pull/N/head` on
-the checkout's origin, the ref the next review fetches. It is done only when that head is the fix commit or descends from
-it, so no node after it (a review, a gate, an ask) reads the unfixed head. A push that is late, refused or failed, and
-somebody else's push, all leave the node waiting: its state is `waiting-on-you` and the text names the commit, the work
-branch, the PR and the head it saw. Push that branch to the PR's branch, or cancel the run. The wait has no timeout, reads
-every 15 s and survives a restart. A session that made no commit while the PR head is unchanged fails the node with
-`no change`, so the same head is not reviewed twice.
+A finished session is not a push. After a successful `address-review` session that was allowed to push, the node reads
+`refs/pull/N/head` on the checkout's origin, the ref the next review fetches. The fix is there when that head is the fix
+commit, descends from it, or already has its change (`git merge-tree`: a rebase, squash or force-push). Trial and test
+launches, and repos that forbid pushes, are not checked.
+
+- Not there yet: the node is `waiting-on-you` for up to 30 minutes, reading every 15 s, and names the commit, the work
+  branch, the PR and the head it saw. After 30 minutes it fails with `unpublished`.
+- No commit while the PR head is unchanged: the node succeeds with outcome `noChange` and leaves only by that edge, so
+  the default edge does not review the same head again.
+- PR merged or closed without the fix: the node succeeds with outcome `prClosed` and no edge follows.
 
 ## Where the bug chain runs
 

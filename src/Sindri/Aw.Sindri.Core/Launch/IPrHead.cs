@@ -11,6 +11,6 @@ public interface IPrHead
     /// <param name="commit">The commit looked for.</param>
     /// <param name="since">Where the fix started, so a rebased or squashed fix is still recognised; null when unknown.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
-    /// <returns>The head and whether it is, or descends from, the commit; SND-SKILL-008 when origin can't be read.</returns>
-    public ValueTask<Result<PrHeadState>> Read(string repoPath, int number, string commit, CancellationToken cancellationToken);
+    /// <returns>The head and whether it holds the commit's change; SND-SKILL-008 when origin can't be read.</returns>
+    public ValueTask<Result<PrHeadState>> Read(string repoPath, int number, string commit, string? since, CancellationToken cancellationToken);
 }
