@@ -28,6 +28,15 @@ public static class LaunchFiles
     /// <summary>The end of the name of the file the StopFailure hook touches when an API error ends the turn (a new prompt deletes it).</summary>
     public const string TurnFailedSuffix = ".turn-failed";
 
+    /// <summary>The end of the name of the file that asks for a node's work to continue on another agent ('sindri wf switch').</summary>
+    public const string SwitchSuffix = ".switch";
+
+    /// <summary>The end of the name of the file that says which agent and worktree a node's launch has, for the watches that read the agent's own records.</summary>
+    public const string SessionNoteSuffix = ".session-note";
+
+    /// <summary>What the StopFailure hook writes into that file when the API error is a usage or billing limit.</summary>
+    public const string TurnLimitMark = "limit";
+
     /// <summary>The file the StopFailure hook touches for <paramref name="launch"/>.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>'&lt;id&gt;.turn-failed'.</returns>
@@ -72,4 +81,12 @@ public static class LaunchFiles
     /// <param name="launch">The launch.</param>
     /// <returns>'&lt;id&gt;.owner-waiting'.</returns>
     public static string OwnerWaitingName(LaunchId launch) => launch.Value + OwnerWaitingSuffix;
+
+    /// <summary>The end of the name of the file a session's queued test run keeps fresh while it waits for a lock (the bug-fix skill's 'locked.sh'): '&lt;since epoch seconds&gt; &lt;qa-stack|heavy-job&gt;'.</summary>
+    public const string LockWaitSuffix = ".lock-wait";
+
+    /// <summary>The file that says <paramref name="launch"/>'s session is queued for a lock.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.lock-wait'.</returns>
+    public static string LockWaitName(LaunchId launch) => launch.Value + LockWaitSuffix;
 }

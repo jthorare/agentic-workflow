@@ -14,6 +14,8 @@
 {"candidate":"c1","commit":"<sha>","changedFiles":["src/app.txt"]}
 ## run-test --state <tmp>/state --check tests/bug.test.sh --cwd <tmp>/a1 -- bash tests/bug.test.sh
 {"evidence":"<tmp>/state/runs/<stamp>-test-1.json","outcome":"passed","exitCode":0,"commit":"<sha>"}
+## recover --state <tmp>/recovered --from <tmp>/lost --candidate c1 --baseline-cwd <tmp>/red --cwd <tmp>/a1
+{"state":"<tmp>/recovered","candidate":"c1","changed":["PATH"],"red":"<tmp>/recovered/runs/<stamp>-test-1.json","green":"<tmp>/recovered/runs/<stamp>-test-1.json","next":"judge c1"}
 ## record-run c1 --state <tmp>/state --evidence <tmp>/state/runs/<stamp>-test-1.json
 {"candidate":"c1","passed":true,"next":"judge c1"}
 ## judge c1 --state <tmp>/state

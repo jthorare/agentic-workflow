@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 
@@ -20,7 +21,7 @@ internal sealed class TriageBoardIntake(
     IBoardBindingDispatcher dispatcher,
     IProjectorStatus progress) : ITriageBoardIntake
 {
-    private const string BoardName = "Triage";
+    internal const string BoardName = "Triage";
     private const string PreferredColumn = "To Do";
     private const string FallbackColumn = "Backlog";
     private const string LinkSource = "linear:triage";
@@ -89,6 +90,12 @@ internal sealed class TriageBoardIntake(
             return existing.Error;
         }
 
+        var removed = existing.Value is null ? await RemovedFor(board.Id, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false) : Results.Success<BoardCardRow?>(value: null);
+        if (removed.IsError || removed.Value is not null)
+        {
+            return removed.IsError ? removed.Error : new TriageBoardCardAdded(board.Id, board.Name, removed.Value!.Id, removed.Value.Column);
+        }
+
         var upserted = await cards.Upsert(new BoardCardUpsert(board.Id, source, CleanTitle(issue), CleanKey(issue.Key), column), cancellationToken).ConfigureAwait(false);
         if (upserted.IsError)
         {
@@ -107,6 +114,20 @@ internal sealed class TriageBoardIntake(
         return dispatched.IsError
             ? dispatched.Error
             : new TriageBoardCardAdded(board.Id, board.Name, upserted.Value.Card.Id, upserted.Value.Card.Column, dispatched.Value);
+    }
+
+    // why: a removed card for the same issue under another source (added by hand) must not come back as a new card
+    private async ValueTask<Result<BoardCardRow?>> RemovedFor(BoardId board, string? issueKey, CancellationToken cancellationToken)
+    {
+        if (issueKey is null)
+        {
+            return Results.Success<BoardCardRow?>(value: null);
+        }
+
+        var rows = await bindings.Views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
+        return rows.IsError
+            ? rows.Error
+            : rows.Value.FirstOrDefault(c => c.Removed && string.Equals(c.IssueKey?.Trim(), issueKey, StringComparison.OrdinalIgnoreCase));
     }
 
     private async ValueTask<Result<Unit>> LinkLinearUrl(BoardCardRow card, string? url, CancellationToken cancellationToken)

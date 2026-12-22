@@ -35,12 +35,12 @@ public static partial class PrReference
             : SindriErrors.SkillPrInputInvalid.With($"'{input}' isn't a PR number, owner/repo#n or a github.com/<owner>/<repo>/pull/<n> link (fix: give 42, owner/repo#42 or the PR's link)");
     }
 
-    /// <summary>Builds a canonical pull request URL from <paramref name="input"/>, using <paramref name="host"/>, <paramref name="owner"/> and <paramref name="name"/> when <paramref name="input"/> is only a number.</summary>
+    /// <summary>Builds a canonical pull request URL. A supplied checkout scopes bare numbers and must match qualified inputs.</summary>
     /// <param name="input">The PR input: '42', '#42', 'owner/repo#42' or a github.com pull URL.</param>
-    /// <param name="host">The checkout's forge host (e.g. 'github.com'), used only when <paramref name="input"/> carries no owner/repo.</param>
-    /// <param name="owner">The checkout's forge owner, used only when <paramref name="input"/> carries no owner/repo.</param>
-    /// <param name="name">The checkout's forge repo name, used only when <paramref name="input"/> carries no owner/repo.</param>
-    /// <returns>The canonical pull URL, or null when the input cannot be resolved to one.</returns>
+    /// <param name="host">The checkout's forge host (e.g. 'github.com').</param>
+    /// <param name="owner">The checkout's forge owner.</param>
+    /// <param name="name">The checkout's repository name.</param>
+    /// <returns>The canonical pull URL, or null for an invalid input, incomplete checkout or repository mismatch.</returns>
     public static string? PullLink(string input, string? host = null, string? owner = null, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -53,6 +53,11 @@ public static partial class PrReference
 
         if (match.Groups["owner"].Success && match.Groups["repo"].Success)
         {
+            if (!MatchesCheckout(match, host, owner, name))
+            {
+                return null;
+            }
+
             return string.Create(CultureInfo.InvariantCulture, $"https://github.com/{match.Groups["owner"].Value}/{match.Groups["repo"].Value}/pull/{number}");
         }
 
@@ -70,6 +75,12 @@ public static partial class PrReference
         var match = PullUrlShape.Match(Unwrap(pullLink));
         return match.Success ? $"{match.Groups["owner"].Value}/{match.Groups["repo"].Value}" : null;
     }
+
+    private static bool MatchesCheckout(Match match, string? host, string? owner, string? name) =>
+        (host is null && owner is null && name is null)
+        || (string.Equals(host, "github.com", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(owner, match.Groups["owner"].Value, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(name, match.Groups["repo"].Value, StringComparison.OrdinalIgnoreCase));
 
     private static string Unwrap(string input)
     {

@@ -1,0 +1,223 @@
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Aw.RemoteLink.Tests.Support;
+
+namespace Aw.RemoteLink.Tests.Link;
+
+public sealed class ReconnectTests
+{
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_drop_shows_reconnecting_then_connected_on_a_new_port()
+    {
+        var f = new LinkFixture();
+        var first = await f.Connected();
+
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        Assert.NotEqual(first.LocalPort, f.Link.State.LocalPort);
+        Assert.Equal(2, f.Transport.SessionsOpened);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_reconnect_never_pairs_and_sends_the_stored_credential()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        Assert.Equal(1, f.Machine.PairsMinted);
+        Assert.DoesNotContain(LinkPhase.Pairing, f.Phases.Skip(f.Phases.ToList().LastIndexOf(LinkPhase.Connected) - 1));
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_wait_between_reconnect_tries_is_1_2_4_8_then_15_seconds()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 6);
+
+        var times = f.Rig.Observer.States.Select(static (s, i) => (s, i)).Where(static x => x.s.Phase == LinkPhase.Reconnecting).Select(x => f.Rig.Observer.Times[x.i]).ToList();
+        var gaps = times.Zip(times.Skip(1), static (a, b) => (b - a).TotalSeconds).Take(5).ToList();
+        Assert.Equal([1, 2, 4, 8, 15], gaps);
+        Assert.Equal([1, 2, 3, 4, 5, 6], f.Rig.Observer.States.Where(static s => s.Phase == LinkPhase.Reconnecting).Select(static s => s.Attempt).Take(6).ToList());
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_reconnect_that_finds_a_changed_host_key_stops_and_asks_nothing()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.HostKey = new HostKeyOffer("ssh-ed25519", "SHA256other", 256);
+
+        f.Transport.Drop();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.HostKeyChanged, f.Link.State.Failure);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_probe_that_finds_the_access_ended_stops_with_AccessEnded_and_keeps_the_credential()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Http.RevokeAll();
+
+        await f.Clock.Step(LinkRules.ProbeEvery);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.AccessEnded, f.Link.State.Failure);
+        Assert.NotNull((await f.Rig.Secrets.Load(f.Rig.Typed.Id, LinkFixture.Ct)).Credential);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_probe_that_finds_another_install_stops_with_ComputerChanged_without_sending_the_credential()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var checks = f.Http.CredentialsSeen.Count;
+        f.Machine.Served = FakeComputer.OtherInstall;
+
+        await f.Clock.Step(LinkRules.ProbeEvery);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.ComputerChanged, f.Link.State.Failure);
+        Assert.Equal(new InstallChange(FakeComputer.FirstInstall, FakeComputer.OtherInstall), f.Link.State.InstallChange);
+        Assert.Equal(checks, f.Http.CredentialsSeen.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sindri_that_restarts_is_waited_for()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.SindriRunning = false;
+        f.Transport.Drop();
+        await f.Until(() => f.Link.State is { Phase: LinkPhase.Reconnecting, Attempt: 3 });
+
+        f.Machine.SindriRunning = true;
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sindri_that_stays_off_ends_the_reconnect_with_SindriNotRunning()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.SindriRunning = false;
+        f.Transport.Drop();
+
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.SindriNotRunning, f.Link.State.Failure);
+        Assert.Equal(LinkRules.RestartTries, f.Rig.Observer.Phases.Count(static p => p == LinkPhase.Reconnecting));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Ten_drops_in_a_row_with_a_dispose_that_hangs_still_end_connected_each_time()
+    {
+        var f = new LinkFixture();
+        f.Transport.HangOnDispose = true;
+        _ = await f.Connected();
+
+        for (var drop = 1; drop <= 10; drop++)
+        {
+            f.Transport.Drop();
+            await f.UntilPhase(LinkPhase.Reconnecting, drop);
+            await f.Until(() => f.Link.State.Phase == LinkPhase.Connected && f.Transport.SessionsOpened == drop + 1);
+        }
+
+        Assert.Equal(11, f.Transport.SessionsOpened);
+        Assert.Equal(10, f.Transport.SessionsDisposed);
+        Assert.Equal(10, f.Transport.ForwardsDisposed);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Disconnect_returns_even_when_every_dispose_hangs()
+    {
+        var f = new LinkFixture();
+        f.Transport.HangOnDispose = true;
+        _ = await f.Connected();
+
+        var closing = f.Link.Disconnect().AsTask();
+        var first = await Task.WhenAny(closing, Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct));
+
+        Assert.Same(closing, first);
+        Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Resume_while_connected_probes_at_once_without_waiting_for_the_timer()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var calls = f.Http.Calls.Count;
+
+        _ = f.Link.Resume();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        Assert.Equal([LinkPhase.Connected, LinkPhase.CheckingLink, LinkPhase.Connected], f.Phases.TakeLast(3));
+        Assert.True(f.Http.Calls.Count >= calls + 2, "who answers, then the credential");
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Resume_after_a_silent_death_reconnects_at_once_when_the_probe_finds_nothing()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Http.Up = false;
+
+        _ = f.Link.Resume();
+        await f.UntilPhase(LinkPhase.Reconnecting);
+        f.Http.Up = true;
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        Assert.Equal(2, f.Transport.SessionsOpened);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Resume_while_reconnecting_does_nothing()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting);
+        var opens = f.Transport.Opens;
+        var states = f.Rig.Observer.States.Count;
+
+        var state = f.Link.Resume();
+
+        Assert.Equal(LinkPhase.Reconnecting, state.Phase);
+        Assert.Equal(opens, f.Transport.Opens);
+        Assert.Equal(states, f.Rig.Observer.States.Count);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Resume_when_idle_does_nothing()
+    {
+        var f = new LinkFixture();
+
+        var state = f.Link.Resume();
+
+        Assert.Equal(LinkPhase.Idle, state.Phase);
+        Assert.Equal(0, f.Transport.Opens);
+        await Task.CompletedTask;
+    }
+}
