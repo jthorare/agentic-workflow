@@ -44,18 +44,8 @@ public sealed class LostSessionRegressionHeartbeatTests
         Assert.True(await gate.Enter(clock, ct));
         try
         {
-            var wrong = await host.Http.Ask(Post(Route(silent, "heartbeat"), "{}", Wrap("wrong")));
-            Assert.Equal(HttpStatusCode.Forbidden, wrong.Status);
-            Assert.Contains("SND-AUTH-003", wrong.Body, StringComparison.Ordinal);
-            Assert.Equal(start, live.LastBeat(silent));
-            for (var at = 30; at <= 90; at += 30)
-            {
-                clock.Advance(start.AddSeconds(at) - host.Now());
-                await Beat(host, first);
-                clock.Advance(TimeSpan.FromSeconds(1));
-                await Beat(host, second);
-            }
-
+            await Refused(host, silent, start);
+            await BeatStaggered(host, first, second, start);
             clock.Advance(start.AddSeconds(begin + duration) - host.Now());
         }
         finally
@@ -71,6 +61,27 @@ public sealed class LostSessionRegressionHeartbeatTests
         Assert.False(await events.EndIfSilent(second, ct));
         Assert.True(await events.EndIfSilent(silent, ct));
         await CheckAudit(host, silent, ct);
+    }
+
+    private static async Task Refused(GoldenHost host, LaunchId launch, DateTimeOffset start)
+    {
+        var wrong = await host.Http.Ask(Post(Route(launch, "heartbeat"), "{}", Wrap("wrong")));
+        Assert.Equal(HttpStatusCode.Forbidden, wrong.Status);
+        Assert.Contains("SND-AUTH-003", wrong.Body, StringComparison.Ordinal);
+        Assert.Equal(start, host.App.Services.GetRequiredService<LaunchLiveness>().LastBeat(launch));
+    }
+
+    // Each live wrapper beats at 30, 60 and 90 s, the second one second after the first.
+    private static async Task BeatStaggered(GoldenHost host, LaunchId first, LaunchId second, DateTimeOffset start)
+    {
+        var clock = Assert.IsType<FakeTimeProvider>(host.App.Services.GetRequiredService<TimeProvider>());
+        for (var at = 30; at <= 90; at += 30)
+        {
+            clock.Advance(start.AddSeconds(at) - host.Now());
+            await Beat(host, first);
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await Beat(host, second);
+        }
     }
 
     private static async Task CheckAudit(GoldenHost host, LaunchId silent, CancellationToken ct)

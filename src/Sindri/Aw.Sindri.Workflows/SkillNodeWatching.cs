@@ -32,10 +32,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         var resultFile = SkillLaunchEnv.ResultFileOf(watch.RunDirectory, id);
         DateTimeOffset? handled = null;
         var first = true;
+        DateTimeOffset? prompted = null;
         using var timer = new PeriodicTimer(options.PollInterval);
         while (true)
         {
             heartbeat();
+            prompted = files.PromptedAt(id) ?? prompted;   // why: the session's end deletes the launch's marker files, so the last prompt is kept from while it lived
             var state = await sessions.Watch(id, cancellationToken).ConfigureAwait(false);
             if (state.IsError)
             {
@@ -45,7 +47,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             if (!state.Value.IsLive)
             {
                 var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, FinalResult(watch, id, resultFile), watch.Block);
+                return Ended(ended, FinalResult(watch, resultFile, files.PromptedAt(id) ?? prompted), watch.Block);
             }
 
             first = false;
@@ -64,11 +66,10 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     }
 
     // Re-read even a previously handled question, but never accept an answer superseded by a prompt.
-    private SkillResultDecision FinalResult(SkillWatch watch, LaunchId id, string resultFile)
+    private static SkillResultDecision FinalResult(SkillWatch watch, string resultFile, DateTimeOffset? prompted)
     {
         var file = SkillResultFiles.Read(resultFile);
-        var input = Input(watch, file, lastHandled: null, lastPrompt: file is null ? null : files.PromptedAt(id));
-        return SkillResultReader.Decide(input);
+        return SkillResultReader.Decide(Input(watch, file, lastHandled: null, lastPrompt: file is null ? null : prompted));
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.

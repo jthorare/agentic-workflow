@@ -64,15 +64,15 @@ public sealed class LostSessionRegressionRecoveryTests
         var result = await Finish(Lost("""{"skill":"bugFixOrchestrator","status":"partial","branch":"fix/x"}"""), _reference);
         Assert.Equal(NodeRunStatus.Succeeded, result.Status);
         Assert.Null(result.Error);
-        Assert.Contains("partial", result.Taken);
-        Assert.DoesNotContain("resolved", result.Taken);
+        Assert.Contains("partial", result.Taken, StringComparer.Ordinal);
+        Assert.DoesNotContain("resolved", result.Taken, StringComparer.Ordinal);
     }
 
     [Fact]
     public async Task A_cancelled_watch_propagates_cancellation_instead_of_reporting_loss()
     {
         var cancelled = Task.FromCanceled<SkillNodeEnded>(new CancellationToken(canceled: true));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GraphAgentLoop.SkillEnded(cancelled, _reference));
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GraphAgentLoop.SkillEnded(cancelled, _reference));
     }
 
     [Fact]
