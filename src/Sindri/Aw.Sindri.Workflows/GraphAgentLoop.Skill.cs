@@ -215,7 +215,7 @@ internal sealed partial class GraphAgentLoop
 
             if (watch.IsCompleted)
             {
-                return await SkillEnded(watch).ConfigureAwait(true);
+                return await SkillEnded(watch, session.Reference).ConfigureAwait(true);
             }
 
             if (!met)
@@ -227,7 +227,7 @@ internal sealed partial class GraphAgentLoop
         }
     }
 
-    private static async Task<(AgentNodeEnding Ending, string? Outcome)> SkillEnded(Task<SkillNodeEnded> watch)
+    private static async Task<(AgentNodeEnding Ending, string? Outcome)> SkillEnded(Task<SkillNodeEnded> watch, AgentNodeRef reference)
     {
         SkillNodeEnded ended;
         try
@@ -247,6 +247,12 @@ internal sealed partial class GraphAgentLoop
         if (ended.Outcome is { } outcome)
         {
             return (new AgentNodeEnding(ended.Outputs ?? "{}", Failure: null), outcome);
+        }
+
+        if (ended.LostDetail is { } detail && Unrecoverable(ended.Session) is null)
+        {
+            var address = NodeRunAddress.Of(reference.Run, reference.Node, reference.ItemIndex);
+            return (new AgentNodeEnding(Outputs: null, $"lost: {address.Launch().Value} stopped heartbeating. Inspect {address.WorkBranch} before retrying. {detail}"), null);
         }
 
         return (new AgentNodeEnding(Outputs: null, Unrecoverable(ended.Session) ?? NoResult(ended.Session)), null);
