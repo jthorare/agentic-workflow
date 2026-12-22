@@ -251,6 +251,22 @@ public sealed class LinearTriageServiceTests
         Assert.Null(recorded.ClientId);
     }
 
+    // why: Linear took the state change, so failing the action would have the owner send it again (#5485)
+    [Fact]
+    public async Task A_triage_state_change_linear_took_is_synced_when_only_its_event_record_fails()
+    {
+        var lookups = new LinearTeamLookups(ExternalId.From("team-spl"), "SPL", [new LinearLookupState(ExternalId.From("st-todo"), "Todo", "unstarted", 1)], [], [], [], "Payments", _now);
+        var harness = await Rig.Create(CallerClass.Human, writeGate: new FakeLinearWriteGate(), engine: FakeContextEngine.WithLookups((_, _) => Results.Success<LinearTeamLookups?>(lookups)));
+        harness.Recorder.Failing = SindriErrors.NotRunning.With("the control plane doesn't hold the lease");
+
+        var accepted = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.Accept, ClientA), TestContext.Current.CancellationToken);
+
+        Assert.True(accepted.IsSuccess, accepted.IsError ? accepted.Error.ToString() : null);
+        Assert.True(accepted.Value.SyncedToLinear);
+        _ = Assert.Single(harness.Writes.Calls);
+        Assert.False(Assert.Single(harness.Recorder.Cancellable));
+    }
+
     [Fact]
     public async Task Send_to_board_adds_card_to_triage_board_replays_client_id_and_hides_issue_from_queue()
     {
