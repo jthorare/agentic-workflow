@@ -261,21 +261,37 @@ public sealed class OwnerCopyCredentialSourceTests
     }
 
     [Fact]
-    public async Task Codex_owner_copy_excludes_runtime_sqlite_and_lock_files_from_readonly_binds()
+    public async Task Codex_owner_copy_only_binds_allowlisted_config_entries_read_only()
     {
         using var home = new FakeOwnerHome(LoginState.Ready);
-        await File.WriteAllTextAsync(home.Root + "/.codex/state_5.sqlite", "db", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(home.Root + "/.codex/memories_1.sqlite-wal", "wal", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(home.Root + "/.codex/auth.lock", "", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(home.Root + "/.codex/history.jsonl", "", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(home.Root + "/.codex/config.toml", "model = \"o3\"\n", TestContext.Current.CancellationToken);
+        var codex = home.Root + "/.codex";
+        string[] allowedFiles = ["config.toml", "AGENTS.md", "installation_id"];
+        string[] allowedDirs = ["agents", "hooks", "rules", "skills", "packages", "plugins", ".hook-trust"];
+        string[] runtimeFiles = ["state_5.sqlite", "memories_1.sqlite-wal", "auth.lock", "history.jsonl", "session_index.jsonl", "mention_usage.json", "models_cache.json", "version.json"];
+        string[] runtimeDirs = ["app-server-control", "mcp-oauth-locks"];
+
+        foreach (var file in allowedFiles.Concat(runtimeFiles))
+        {
+            await File.WriteAllTextAsync($"{codex}/{file}", "x", TestContext.Current.CancellationToken);
+        }
+
+        foreach (var dir in allowedDirs.Concat(runtimeDirs))
+        {
+            Directory.CreateDirectory($"{codex}/{dir}");
+        }
 
         var prepared = (await home.Source().Prepare(AgentId.From("codex"), _launch, TestContext.Current.CancellationToken)).Value;
 
-        Assert.Contains(prepared.Mounts, m => m.SandboxPath.EndsWith("/.codex-run/config.toml", StringComparison.Ordinal));
-        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.Contains(".sqlite", StringComparison.Ordinal));
-        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.EndsWith(".lock", StringComparison.Ordinal));
-        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.EndsWith("/history.jsonl", StringComparison.Ordinal));
+        var config = home.Root + "/.codex-run";
+        foreach (var entry in allowedFiles.Concat(allowedDirs))
+        {
+            Assert.Contains(new LoginMount($"{codex}/{entry}", $"{config}/{entry}", MountMode.ReadOnly), prepared.Mounts);
+        }
+
+        foreach (var entry in runtimeFiles.Concat(runtimeDirs))
+        {
+            Assert.DoesNotContain(prepared.Mounts, m => string.Equals(m.SandboxPath, $"{config}/{entry}", StringComparison.Ordinal));
+        }
     }
 
     // The four dropped hooks as the lever installers write them (config/hooks/adapters/install-lib.sh): two inside the cost wrapper, all tagged; and one kept guard.
