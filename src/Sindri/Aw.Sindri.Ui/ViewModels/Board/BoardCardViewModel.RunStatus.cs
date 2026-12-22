@@ -93,31 +93,6 @@ internal sealed partial class BoardCardViewModel
         ? BoardRunFormatting.BuildTooltip(run, RunClockNow, HasActiveRun, IsRunWaiting, IsRunChipStale)
         : null;
 
-    /// <summary>Why the latest run stopped and what to do, or null while it has not: only a failed or waiting run has a reason.</summary>
-    private BoardStopReason? StopReason =>
-        IsRunFailed ? BoardStopReason.Failed(_latestRun?.Error)
-        : IsRunWaiting ? BoardStopReason.Waiting(WaitingQuestion)
-        : null;
-
-    /// <summary>The reason the card draws under the run chip, or empty.</summary>
-    public string StopReasonText => StopReason?.Short ?? string.Empty;
-
-    /// <summary>What the owner does next, or empty.</summary>
-    public string StopNextStep => StopReason?.NextStep ?? string.Empty;
-
-    /// <summary>True when the run stopped and the card says why.</summary>
-    public bool HasStopReason => StopReason is not null;
-
-    /// <summary>The detail panel's selectable text: the whole reason, the failed step and the run.</summary>
-    public string StopDetail => BuildStopDetail();
-
-    /// <summary>True when the panel draws <see cref="StopDetail"/>; a served question already has its own banner there.</summary>
-    public bool HasStopDetail => (HasStopReason && !HasWaitingQuestion) || CancelledError.Length > 0;
-
-    // why: a cancelled run is not a stop the card explains, but what it recorded stays readable in the panel
-    private string CancelledError =>
-        string.Equals(_latestRun?.Status, "cancelled", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Redact(_latestRun?.Error) : string.Empty;
-
     /// <summary>Ordered workflow steps (completed, active, pending) rendered in the Card Detail Panel progress strip.</summary>
     public IReadOnlyList<BoardRunStepViewModel> RunSteps { get; private set => Set(ref field, value); } = [];
 
@@ -266,28 +241,6 @@ internal sealed partial class BoardCardViewModel
         }
 
         return $"{wf} · {BoardText.Clean(run.Status)}";
-    }
-
-    private string BuildStopDetail()
-    {
-        if (!HasStopDetail || _latestRun is not { } run)
-        {
-            return string.Empty;
-        }
-
-        List<string> lines = StopReason is { } stop ? [stop.Reason, stop.NextStep] : ["Cancelled."];
-        if (BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step)
-        {
-            lines.Add($"{(IsRunFailed ? "Failed step" : "Step")}: {step}");
-        }
-
-        lines.Add($"Run: {LatestRunId}");
-        if (!IsRunWaiting && BoardStopReason.Redact(run.Error) is { Length: > 0 } error)
-        {
-            lines.Add($"Error: {error}");
-        }
-
-        return string.Join('\n', lines);
     }
 
     private string BuildRunProgressHeader()

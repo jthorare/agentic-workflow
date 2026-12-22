@@ -70,7 +70,7 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
     /// <summary>A served error as it may be drawn: cleaned, on one line, with secret shapes masked.</summary>
     /// <param name="raw">The error as served, or null.</param>
     /// <returns>The whole text, or empty.</returns>
-    public static string Redact(string? raw) => SecretShape().Replace(BoardText.Clean(raw), "${keep}" + Masked);
+    public static string Redact(string? raw) => SecretShape.Replace(BoardText.Clean(raw), "${keep}" + Masked);
 
     /// <summary>A waiting run's reason: the served (redacted) question when there is one.</summary>
     /// <param name="question">The cleaned question, or empty.</param>
@@ -102,5 +102,5 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
         + @"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
-    private static partial Regex SecretShape();
+    private static partial Regex SecretShape { get; }
 }
