@@ -69,7 +69,7 @@ public sealed class GetCodeBatchReadTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task No_more_than_one_files_searched_text_is_held_at_once()
+    public async Task Each_candidate_text_is_capped_at_the_search_limit()
     {
         CountingRepo? counting = null;
         using var code = new CodeWorld(ManyTests(extra: 12, tail: new string(' ', CodeRules.MaxFileChars)), decorateRepo: inner => counting = new CountingRepo(inner));
@@ -78,7 +78,7 @@ public sealed class GetCodeBatchReadTests
         var view = (await code.Code()).Value;
 
         Assert.True(view.Lexical.Sum(l => l.Read) >= 12, "every candidate was read");
-        Assert.InRange(counting!.LargestAnswer, 1, CodeRules.MaxFileChars);
+        Assert.Equal(CodeRules.MaxFileChars, counting!.LargestAnswer);
     }
 
     [Fact, Trait("Lane", "unit")]
