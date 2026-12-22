@@ -353,6 +353,21 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
+    public void A_done_card_never_draws_as_failed()
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, ci: "fail", conflict: true)) with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "failed", "SND-LAUNCH-016: fs-deny", BoardSamples.Noon, BoardSamples.Noon),
+            },
+            Ports);
+
+        Assert.Equal((false, false, false, false), (card.IsFailed, card.IsRunChipFailed, card.IsStatusFailed, card.IsWaiting));
+        Assert.Equal("Merged", card.DetailAgentStatus);
+        Assert.Equal(card.RunChipLabel, card.LatestRunText);
+    }
+
+    [Fact]
     public void Latest_workflow_run_status_renders_running_needs_you_failed_and_succeeded_states_and_changes_board_signature()
     {
         var running = new BoardCardViewModel(
