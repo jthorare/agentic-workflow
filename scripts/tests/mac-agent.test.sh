@@ -158,8 +158,9 @@ fresh; watcher; crash; tick; sleep 1.5; check_not "the old process's watcher end
 fresh; rm "$T/transcript"; crash; tick; sleep 0.8; check "no transcript to go on from: a new session" test "$(grep -c -- --session-id "$C/args")" = 2
 
 echo "== with the box"
-fresh; conf POLL 1; conf MAIN_EVERY_HOURS 0; conf AGENT_STUCK_MINUTES 0; red_run aaa; git init -q --bare "$T/gh.git"; printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$T/gh.git" >"$H/.gitconfig"
-box pause; env -u GIT_CONFIG_GLOBAL HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" loop >"$T/loop.log" 2>&1 & LOOP=$!
+fresh; conf POLL 1; conf MAIN_EVERY_HOURS 0; conf AGENT_STUCK_MINUTES 0; red_run aaa; git init -q --bare "$T/gh.git"; echo "url.$T/gh.git.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"
+crash; : >"$C/gitenv"; box pause; env -u GIT_CONFIG_GLOBAL HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" loop >"$T/loop.log" 2>&1 & LOOP=$!
 for _ in $(seq 60); do [ "$(sent)" != 0 ] && break; sleep 0.25; done; check "the daemon's loop is the supervisor, also while the box is paused" test "$(sent)" -ge 1
+for _ in $(seq 40); do [ -s "$C/gitenv" ] && break; sleep 0.25; done; check "the session the box starts keeps your git config" test "$(sort -u "$C/gitenv")" = unset
 kill "$LOOP"; wait "$LOOP" 2>/dev/null; LOOP=""; box agent stop; expect "off" 0 "stopped"; check_not "no Claude left" tm has-session -t agent; check "the item stays on disk" test -s "$A/item"
 finish

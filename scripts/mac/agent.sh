@@ -238,6 +238,7 @@ launch() {
 agent_run() { # in the tmux pane: becomes Claude. No flag here or in the settings skips a permission prompt.
   local how=--session-id
   export AW_MACBOX_AGENT=1; unset TMUX
+  unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM GIT_ATTR_NOSYSTEM   # the box's own git reads no user config; yours does
   aput pid "$$ $(aw_started $$)"
   [ ! -f "$A/resume" ] || how=--resume
   set -- "$how" "$(aget session)" --settings "$A/settings.json" -n aw-macbox-agent
@@ -259,7 +260,7 @@ agent_start() {
   rm -f "$A/owner" "$A/restarts" "$A/state" "$A"/told-*; aput on "$(now_)"
   if session_up; then agent_unlock; echo "already runs; items that needed you are open again"; return 0; fi
   if [ ! -d "$agent_dir" ]; then
-    if ! fetch_main || ! git clone -q "$CLONE" "$agent_dir" 2>/dev/null; then rm -f "$A/on"; agent_unlock; echo "could not make $agent_dir"; return 1; fi
+    if ! fetch_main || ! git_ clone -q "$CLONE" "$agent_dir" 2>/dev/null; then rm -f "$A/on"; agent_unlock; echo "could not make $agent_dir"; return 1; fi
   fi
   write_settings && launch; agent_unlock
   for _ in 1 2 3 4 5 6 7 8 9 10; do session_up && break; sleep 0.5; done

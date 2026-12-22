@@ -17,6 +17,8 @@ home = os.path.join(os.environ["HOME"], ".claude/sessions")
 os.makedirs(home, exist_ok=True)
 with open(f"{d}/args", "a") as f:
     f.write(json.dumps(args) + "\n")
+with open(f"{d}/gitenv", "a") as f:
+    f.write(os.environ.get("GIT_CONFIG_GLOBAL", "unset") + "\n")
 session = args[args.index("--resume" if "--resume" in args else "--session-id") + 1]
 me, text, last, stamp = f"{home}/{os.getpid()}.json", "", None, 0
 
