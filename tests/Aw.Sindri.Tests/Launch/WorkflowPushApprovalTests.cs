@@ -119,7 +119,7 @@ public sealed class WorkflowPushApprovalTests
     [InlineData("acme/api#5714")]
     public async Task A_PR_for_another_checkout_never_reaches_the_forge(string pr)
     {
-        var pulls = new StubPullRequests(null);
+        var pulls = new StubPullRequests(view: null);
         var resolver = new SkillPrResolver(pulls, new StubForgeRepos(new PullRepo("github.com", "acme", "web")));
         var inputs = new Dictionary<string, string>(StringComparer.Ordinal) { [PrReference.InputKey] = pr };
 
