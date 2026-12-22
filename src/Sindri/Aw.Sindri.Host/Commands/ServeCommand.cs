@@ -159,6 +159,12 @@ internal static class ServeCommand
             // a stop request, a signal or a lost lease
         }
 
+        return await Shutdown(app, endpoints, grant.Holder.Pid).ConfigureAwait(false);
+    }
+
+    private static async Task<int> Shutdown(WebApplication app, IEndpointFile endpoints, int pid)
+    {
+        var runtime = app.Services.GetRequiredService<TemporalRuntime>();
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
         await EndLaunchedSessions(app).ConfigureAwait(false);   // launched sessions end (each recorded) before the record and the lease go; a stop request has ended them already
 
@@ -168,7 +174,7 @@ internal static class ServeCommand
         }
 
         // StopProcess removes the record before releasing the lease; this catches the rest: a lost lease, a stop with no grant, or a stop whose removal failed
-        _ = await endpoints.Remove(grant.Holder.Pid, CancellationToken.None).ConfigureAwait(false);
+        _ = await endpoints.Remove(pid, CancellationToken.None).ConfigureAwait(false);
         await DropToken(app).ConfigureAwait(false);
         await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
         return app.Services.GetRequiredService<IExitCode>().Code;
