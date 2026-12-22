@@ -12,7 +12,7 @@ internal sealed partial class TmuxTerminalPaneSource
         public ValueTask<Result<Unit>> Scroll(int back, CancellationToken cancellationToken)
         {
             lock (_view) { _back = _alt ? 0 : Math.Clamp(back, 0, _hist); }
-            _ = _kick.Release();   // capture right away, like a key
+            WakeCapture();   // capture right away, like a key
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }
 
@@ -54,7 +54,7 @@ internal sealed partial class TmuxTerminalPaneSource
                 if (!_alt && _hist > 0)
                 {
                     _back = Math.Clamp(_back + delta, 0, _hist);
-                    _ = _kick.Release();
+                    WakeCapture();
                     state = default;
                     return true;
                 }
@@ -64,13 +64,19 @@ internal sealed partial class TmuxTerminalPaneSource
             }
         }
 
-        private ValueTask<Result<Unit>> ForwardMouseWheel(int delta, int col, int row, WheelState state, CancellationToken cancellationToken)
+        private async ValueTask<Result<Unit>> ForwardMouseWheel(int delta, int col, int row, WheelState state, CancellationToken cancellationToken)
         {
             var c = col > 0 ? Math.Clamp(col, 1, Math.Max(1, state.Width)) : Math.Max(1, state.Width / 2);
             var r = row > 0 ? Math.Clamp(row, 1, Math.Max(1, state.Height)) : Math.Max(1, state.Height / 2);
             var ticks = Math.Clamp((Math.Abs(delta) + 2) / 3, 1, 5);
             var payload = EncodeMouseWheel(up: delta > 0, c, r, ticks, state.MouseSgr);
-            return Typed(["send-keys", "-t", target.Pane, "-l", "--", EscapeTrailingSemicolon(payload)], stdin: null, cancellationToken);
+            var sent = await Typed(["send-keys", "-t", target.Pane, "-l", "--", EscapeTrailingSemicolon(payload)], stdin: null, cancellationToken).ConfigureAwait(false);
+            if (sent.IsSuccess)
+            {
+                WakeCapture();
+            }
+
+            return sent;
         }
 
         private async ValueTask<Result<Unit>> ForwardWheelKeys(int delta, CancellationToken cancellationToken)
@@ -85,6 +91,8 @@ internal sealed partial class TmuxTerminalPaneSource
                 {
                     return last;
                 }
+
+                WakeCapture();
             }
 
             return last;
