@@ -36,6 +36,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The card is gone or archived.</summary>
     public const string CardGone = "card-gone";
 
+    /// <summary>A step of the run reported done without code, so the card waits for a person to move it.</summary>
+    public const string DoneWithoutCode = "done-without-code";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>

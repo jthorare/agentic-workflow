@@ -16,6 +16,9 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Connections">The connections the node names; each one adds its sandbox host group.</param>
 public sealed record RunSkillConfig(string Skill, string Repo, IReadOnlyDictionary<string, string> Inputs, string? Agent, TimeSpan Timeout, IReadOnlyList<string> Connections)
 {
+    /// <summary>The node's 'reportVersion' (1), or null: the result is read as before.</summary>
+    public int? ReportVersion { get; init; }
+
     /// <summary>The longest a 'run_skill' node may run: a skill session that waits on the owner still ends, and its worktree is freed.</summary>
     public static TimeSpan MaxTimeout { get; } = TimeSpan.FromHours(48);
 

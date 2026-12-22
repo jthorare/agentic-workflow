@@ -125,6 +125,36 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         Assert.Equal(0, await Sweeper().Sweep(Token));
     }
 
+    [Theory]
+    [InlineData(SessionEndReason.Idle)]
+    [InlineData(SessionEndReason.Exit)]
+    public async Task A_session_that_ends_before_its_question_was_read_at_a_turn_end_keeps_the_question(SessionEndReason reason)   // GH-5696-PH2
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        Question();
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
+        _sessions.End(Launch, reason, exitCode: 0);
+
+        var ended = await Watching().Watch(watch, static () => { }, Token);
+
+        Assert.Equal("which base branch?", ended.Question);
+        Assert.Null(ended.Outcome);
+    }
+
+    [Fact]
+    public async Task A_session_that_ends_after_a_newer_prompt_does_not_report_the_answered_question_again()
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        Question();
+        _s.Files.Prompt(Launch, _s.Now);
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
+        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+
+        var ended = await Watching().Watch(watch, static () => { }, Token);
+
+        Assert.Null(ended.Question);
+    }
+
     private sealed class NoInstances : IInstanceReader
     {
         public ValueTask<Kernel.Result<InstanceView>> Get(InstanceAddress address, CancellationToken cancellationToken) =>

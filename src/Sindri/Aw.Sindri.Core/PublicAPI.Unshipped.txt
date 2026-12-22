@@ -31494,3 +31494,40 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.DoneWithoutCode = "done-without-code" -> string!
+Aw.Sindri.Core.Skills.SkillReport
+override Aw.Sindri.Core.Skills.SkillReport.ToString() -> string!
+static Aw.Sindri.Core.Skills.SkillReport.operator !=(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool
+static Aw.Sindri.Core.Skills.SkillReport.operator ==(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool
+override Aw.Sindri.Core.Skills.SkillReport.GetHashCode() -> int
+Aw.Sindri.Core.Skills.SkillReport.Kind.get -> string!
+Aw.Sindri.Core.Skills.SkillReport.Question.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Question.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Summary.get -> string!
+override Aw.Sindri.Core.Skills.SkillReport.Equals(object? obj) -> bool
+Aw.Sindri.Core.Skills.SkillReport.Kind.init -> void
+Aw.Sindri.Core.Skills.SkillReport.NextAction.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Summary.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Equals(Aw.Sindri.Core.Skills.SkillReport? other) -> bool
+Aw.Sindri.Core.Skills.SkillReport.<Clone>$() -> Aw.Sindri.Core.Skills.SkillReport!
+Aw.Sindri.Core.Skills.SkillReport.Commit.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.NextAction.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Branch.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Deconstruct(out string! Kind, out string! Summary, out string? Question, out string? NextAction, out string? Branch, out string? Commit) -> void
+const Aw.Sindri.Core.Skills.SkillReport.Version = 1 -> int
+Aw.Sindri.Core.Skills.SkillReport.Branch.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Commit.init -> void
+const Aw.Sindri.Core.Skills.SkillReport.Done = "done" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.Waiting = "waiting" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.Blocked = "blocked" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.NoCodeOutcome = "no_code" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.ReadyLocal = "ready_local" -> string!
+Aw.Sindri.Core.Skills.SkillWatch.ReportVersion.get -> int?
+Aw.Sindri.Core.Skills.SkillWatch.ReportVersion.init -> void
+Aw.Sindri.Core.Skills.SkillResultInput.ReportVersion.init -> void
+Aw.Sindri.Core.Skills.SkillResultInput.ReportVersion.get -> int?
+Aw.Sindri.Core.Skills.SkillResultDecision.Report.get -> Aw.Sindri.Core.Skills.SkillReport?
+Aw.Sindri.Core.Skills.SkillResultDecision.Report.init -> void
+Aw.Sindri.Core.Skills.SkillReport.SkillReport(string! Kind, string! Summary, string? Question = null, string? NextAction = null, string? Branch = null, string? Commit = null) -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.get -> int?
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.init -> void
