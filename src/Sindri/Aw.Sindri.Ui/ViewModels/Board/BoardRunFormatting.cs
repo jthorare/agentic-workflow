@@ -134,7 +134,9 @@ internal static class BoardRunFormatting
     internal static string BuildTooltip(BoardCardRunSummaryView run, DateTimeOffset now, bool active, bool waiting, bool stale)
     {
         var wf = WorkflowName(run);
-        var err = string.Equals(run.Status, "failed", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Failed(run.Error).Short : string.Empty;
+        var err = string.Equals(run.Status, "failed", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Failed(run.Error).Short
+            : string.Equals(run.Status, "cancelled", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Redact(run.Error)
+            : string.Empty;
         var status = stale ? "stale" : BoardText.Clean(run.Status);
         var parts = new List<string>(5)
         {

@@ -112,7 +112,11 @@ internal sealed partial class BoardCardViewModel
     public string StopDetail => BuildStopDetail();
 
     /// <summary>True when the panel draws <see cref="StopDetail"/>; a served question already has its own banner there.</summary>
-    public bool HasStopDetail => HasStopReason && !HasWaitingQuestion;
+    public bool HasStopDetail => (HasStopReason && !HasWaitingQuestion) || CancelledError.Length > 0;
+
+    // why: a cancelled run is not a stop the card explains, but what it recorded stays readable in the panel
+    private string CancelledError =>
+        string.Equals(_latestRun?.Status, "cancelled", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Redact(_latestRun?.Error) : string.Empty;
 
     /// <summary>Ordered workflow steps (completed, active, pending) rendered in the Card Detail Panel progress strip.</summary>
     public IReadOnlyList<BoardRunStepViewModel> RunSteps { get; private set => Set(ref field, value); } = [];
@@ -266,14 +270,24 @@ internal sealed partial class BoardCardViewModel
 
     private string BuildStopDetail()
     {
-        if (StopReason is not { } stop || _latestRun is not { } run)
+        if (!HasStopDetail || _latestRun is not { } run)
         {
             return string.Empty;
         }
 
-        var step = BoardRunFormatting.ActiveStepLabel(run);
-        var at = step.Length > 0 ? $"\n{(IsRunFailed ? "Failed step" : "Step")}: {step}" : string.Empty;
-        return $"{stop.Reason}\n{stop.NextStep}{at}\nRun: {LatestRunId}";
+        List<string> lines = StopReason is { } stop ? [stop.Reason, stop.NextStep] : ["Cancelled."];
+        if (BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step)
+        {
+            lines.Add($"{(IsRunFailed ? "Failed step" : "Step")}: {step}");
+        }
+
+        lines.Add($"Run: {LatestRunId}");
+        if (!IsRunWaiting && BoardStopReason.Redact(run.Error) is { Length: > 0 } error)
+        {
+            lines.Add($"Error: {error}");
+        }
+
+        return string.Join('\n', lines);
     }
 
     private string BuildRunProgressHeader()

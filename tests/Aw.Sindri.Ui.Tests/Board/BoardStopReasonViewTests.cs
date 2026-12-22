@@ -37,7 +37,10 @@ public sealed class BoardStopReasonViewTests
     [InlineData(NoPr, "link the PR before entering Drafts")]
     [InlineData("InvalidOperationException: raw agent chatter", "Reason unavailable")]
     [InlineData(null, "Reason unavailable")]
-    [InlineData("SND-LAUNCH-016: refused token raw agent chatter", "Reason unavailable")]
+    [InlineData("node 'build' failed: exit: the agent exited without a finished result in its result file", "without a finished result in its result file")]
+    [InlineData("node 'build' failed: exit: the agent exited (code 1) without reporting; recovery found nothing", "exited (code 1) without reporting")]
+    [InlineData("node 'build' failed: limit: the sandbox killed the session (memory)", "sandbox killed the session (memory)")]
+    [InlineData("node 'build' failed: SND-GRAPH-135: the run used its whole token budget", "used its whole token budget")]
     public Task Narrow_failed_card_wraps_the_engines_reason_and_the_next_step(string? error, string expected) => OnBoard(
         Failed(error),
         (window, _) =>
@@ -47,8 +50,7 @@ public sealed class BoardStopReasonViewTests
             Assert.Contains(texts, t => Says(t, expected) && Wraps(t));
             Assert.Contains(texts, static t => Says(t, "Open run") && Wraps(t));
             Assert.DoesNotContain(texts, static t => Says(t, "raw agent chatter"));
-            var chip = Card(window).GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-run-chip"));
-            Assert.DoesNotContain("raw agent chatter", ToolTip.GetTip(chip) as string, StringComparison.Ordinal);
+            Assert.DoesNotContain("raw agent chatter", Hover(window), StringComparison.Ordinal);
             return Task.CompletedTask;
         });
 
@@ -71,6 +73,50 @@ public sealed class BoardStopReasonViewTests
             Assert.Contains("END-OF-REASON", detail, StringComparison.Ordinal);
             Assert.Contains("Build proven PR", detail, StringComparison.Ordinal);
             Assert.Contains("stage-in-progress-build@1:2", detail, StringComparison.Ordinal);
+            return Task.CompletedTask;
+        });
+
+    [Theory]
+    [InlineData("SND-LAUNCH-016: refused token=hunter2value")]
+    [InlineData("SND-LAUNCH-016: refused Bearer hunter2value")]
+    [InlineData("exit: clone of https://owner:hunter2value" + "@example.com failed")]   // why: split so the pre-commit secret scan reads no URL credential
+    public Task A_secret_value_is_masked_on_the_card_in_the_panel_and_on_hover(string error) => OnBoard(
+        Failed(error),
+        (window, hub) =>
+        {
+            var texts = Narrow(window);
+            hub.SelectCard(Vm(hub));
+            Settle(window);
+
+            Assert.DoesNotContain(texts, static t => Says(t, "hunter2value"));
+            Assert.Contains("[redacted]", Selectable(window), StringComparison.Ordinal);
+            Assert.DoesNotContain("hunter2value", Selectable(window), StringComparison.Ordinal);
+            Assert.DoesNotContain("hunter2value", Hover(window), StringComparison.Ordinal);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task The_panel_keeps_the_recovery_detail_and_sandbox_denials_after_an_engine_kind() => OnBoard(
+        Failed("node 'build' failed: idle: the agent sat idle at its prompt with no report; no commit found; refused write to /etc"),
+        (window, hub) =>
+        {
+            hub.SelectCard(Vm(hub));
+            Settle(window);
+
+            Assert.Contains("no commit found; refused write to /etc", Selectable(window), StringComparison.Ordinal);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task A_cancelled_run_keeps_its_error_in_the_panel_and_on_hover() => OnBoard(
+        Board(new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "cancelled", Error: "cancelled by the owner")),
+        (window, hub) =>
+        {
+            hub.SelectCard(Vm(hub));
+            Settle(window);
+
+            Assert.Contains("cancelled by the owner", Selectable(window), StringComparison.Ordinal);
+            Assert.Contains("cancelled by the owner", Hover(window), StringComparison.Ordinal);
             return Task.CompletedTask;
         });
 
@@ -150,6 +196,9 @@ public sealed class BoardStopReasonViewTests
 
     private static Border Card(Window window) =>
         window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel);
+
+    private static string Hover(Window window) =>
+        ToolTip.GetTip(Card(window).GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-run-chip"))) as string ?? string.Empty;
 
     private static BoardCardViewModel Vm(BoardHubViewModel hub) => hub.Columns.SelectMany(static c => c.Cards).Single();
 

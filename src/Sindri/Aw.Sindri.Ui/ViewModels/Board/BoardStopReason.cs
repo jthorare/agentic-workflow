@@ -1,18 +1,24 @@
+using System.Text.RegularExpressions;
+
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>Why a card's run stopped and what to do next, in words that are safe to draw: the engine's own failure kinds and Sindri's diagnostics, never raw exception or agent text.</summary>
+/// <summary>Why a card's run stopped and what to do next, in words: the engine's own failure kinds and Sindri's diagnostics, with secret shapes masked.</summary>
 /// <param name="Reason">The whole reason on one line.</param>
 /// <param name="NextStep">What the owner does about it.</param>
-internal sealed record BoardStopReason(string Reason, string NextStep)
+internal sealed partial record BoardStopReason(string Reason, string NextStep)
 {
     private const int CardLength = 160;
     private const string NodeHead = "node '";
     private const string Separator = ": ";
     private const string Unavailable = "Reason unavailable";
+    private const string Exited = "exit: the agent exited";
+    private const string Limited = "limit: the sandbox killed";
+    private const string Masked = "[redacted]";
     private const string CodeThrew = "SND-CODE-004: InvalidOperationException: ";
     private const string Inspect = "Open run in card details and inspect the failed step.";
     private const string Retry = "Open run in card details, check what the step left, then run it again.";
     private const string Fix = "Open run in card details, fix the cause, then run the step again.";
+    private const string Raise = "Open run in card details, raise the limit or make the step smaller, then run it again.";
 
     /// <summary>The reason cut to what a narrow card holds.</summary>
     public string Short => Reason.Length > CardLength ? Reason[..(CardLength - 1)] + "…" : Reason;
@@ -23,12 +29,20 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
     public static BoardStopReason Failed(string? error)
     {
         var text = WithoutNode(FirstLine(error));
-        foreach (var wrapper in (ReadOnlySpan<string>)["launch: ", "exit: "])
+        text = text.StartsWith("launch: ", StringComparison.Ordinal) ? text["launch: ".Length..] : text;
+
+        // why: the engine appends recovery detail after "; ", which the panel shows with the whole error
+        if (text.StartsWith(Exited, StringComparison.Ordinal))
         {
-            text = text.StartsWith(wrapper, StringComparison.Ordinal) ? text[wrapper.Length..] : text;
+            return new(Sentence(text["exit: ".Length..].Split(';', 2)[0]), Retry);
         }
 
-        // why: what follows these engine kinds can carry an exception's own words, so only the kind is read
+        if (text.StartsWith(Limited, StringComparison.Ordinal))
+        {
+            return new(Sentence(text["limit: ".Length..]), Raise);
+        }
+
+        text = text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text;
         if (text.StartsWith("lost", StringComparison.Ordinal))
         {
             return new("The agent session stopped reporting before it finished.", Retry);
@@ -44,7 +58,7 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
             return new("The step ran past its time limit.", Retry);
         }
 
-        if (!text.StartsWith("SND-", StringComparison.Ordinal) || LooksSecret(text))
+        if (!text.StartsWith("SND-", StringComparison.Ordinal))
         {
             return new(Unavailable, Inspect);
         }
@@ -52,6 +66,11 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
         // why: a code step's InvalidOperationException is the sentence its author wrote; the type name says nothing to the owner
         return new(text.Replace(CodeThrew, "SND-CODE-004: ", StringComparison.Ordinal), Fix);
     }
+
+    /// <summary>A served error as it may be drawn: cleaned, on one line, with secret shapes masked.</summary>
+    /// <param name="raw">The error as served, or null.</param>
+    /// <returns>The whole text, or empty.</returns>
+    public static string Redact(string? raw) => SecretShape().Replace(BoardText.Clean(raw), "${keep}" + Masked);
 
     /// <summary>A waiting run's reason: the served (redacted) question when there is one.</summary>
     /// <param name="question">The cleaned question, or empty.</param>
@@ -61,7 +80,9 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
             ? new($"Waiting on you: {question}", "Open the card and answer in its chat.")
             : new("Waiting on your decision.", "Open the card to answer.");
 
-    private static string FirstLine(string? raw) => BoardText.Clean(raw?.Split(['\r', '\n'], 2, StringSplitOptions.TrimEntries)[0]);
+    private static string FirstLine(string? raw) => Redact(raw?.Split(['\r', '\n'], 2, StringSplitOptions.TrimEntries)[0]);
+
+    private static string Sentence(string text) => text.Length == 0 ? text : $"{char.ToUpperInvariant(text[0])}{text[1..].TrimEnd('.')}.";
 
     // The engine writes "node '<id>' failed: <rest>" (and "... failed on item 2: <rest>").
     private static string WithoutNode(string error)
@@ -71,10 +92,15 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
         return at < 0 ? error : error[(at + Separator.Length)..];
     }
 
-    private static bool LooksSecret(string text) =>
-        text.Contains("token", StringComparison.OrdinalIgnoreCase)
-        || text.Contains("password", StringComparison.OrdinalIgnoreCase)
-        || text.Contains("secret", StringComparison.OrdinalIgnoreCase)
-        || text.Contains("Bearer ", StringComparison.OrdinalIgnoreCase)
-        || text.Contains('=', StringComparison.Ordinal);
+    // why: shapes of a secret value, not the words for one: "used its whole token budget" is a diagnostic; the UI references no redaction package
+    [GeneratedRegex(
+        @"(?<keep>\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}"
+        + @"|(?<keep>(token|secret|password|passwd|api[_-]?key)[""']?\s*=\s*)(""[^""]*""|'[^']*'|[^\s;,]+)"
+        + @"|(?<keep>(token|secret|password|passwd|api[_-]?key)[""']?\s*:\s*)[""']?(?=[^\s""';,]*[0-9])[^\s""';,]{8,}"
+        + @"|(?<keep>://)[^/\s:@]+:[^/\s@]+(?=@)"
+        + @"|\b(gh[pousr]_[A-Za-z0-9]{10,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|lin_api_\w{10,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)"
+        + @"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex SecretShape();
 }
