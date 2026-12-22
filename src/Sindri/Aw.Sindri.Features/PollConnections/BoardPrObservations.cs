@@ -24,6 +24,11 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
 
     private static readonly EventKind[] _kinds = [EventKind.GitHubPrMerged, EventKind.GitHubPrReviewSubmitted, EventKind.GitHubPrChecks, EventKind.GitHubPrConflict];
 
+    /// <summary>Whether polls of a kind record changes.</summary>
+    /// <param name="kind">The event kind.</param>
+    /// <returns>True for the four observed kinds.</returns>
+    internal static bool Observes(EventKind kind) => _kinds.Contains(kind);
+
     /// <summary>The record of one polled event, or null when it is no observed kind or not in a repository this group observes.</summary>
     /// <param name="polled">The event.</param>
     /// <param name="repos">The repositories the group observes, lowercase.</param>
@@ -88,8 +93,9 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
         }
 
         var repos = new HashSet<string>(StringComparer.Ordinal);
+        // why: IsHold is true only for a line with a target, so Target is not null here
         var links = history.Value.Where(static l => l.IsHold() && string.Equals(BoardCardTarget.Kind(l.Target!), "pr", StringComparison.Ordinal))
-            .Select(static l => BoardCardTarget.Reference(l.Target!));   // why: IsHold checks the target is not null
+            .Select(static l => BoardCardTarget.Reference(l.Target!));
         foreach (var pr in cards.Value.Select(static c => c.PrimaryPr).Concat(links))
         {
             if (BoardPr.TryParse(pr, out var repo, out _))

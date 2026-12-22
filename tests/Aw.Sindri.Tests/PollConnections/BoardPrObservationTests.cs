@@ -81,4 +81,22 @@ public sealed class BoardPrObservationTests
         Assert.Equal(["d1", "d2"], world.Observed().Select(static o => o.Delivery));
         Assert.Equal("next", (await world.Cursor(EventKind.GitHubPrMerged))?.Value);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_observation_still_starts_the_workflow_the_event_triggers()
+    {
+        var world = await BoardPrWorld.Create(observe: true);
+        await world.Watch(EventKind.GitHubPrMerged);
+        _ = await world.Tick();
+        world.Poller.Events[EventKind.GitHubPrMerged] = [BoardPrWorld.Pull("d1", EventKind.GitHubPrMerged, "acme/web", 7)];
+        world.Ledger.FailAppend = static entry => string.Equals(entry.Envelope.Type, EventTypes.BoardPrObserved, StringComparison.Ordinal)
+            ? SindriErrors.EngineUnavailable.With("the append is down")
+            : null;
+        world.Poll.Connections.Clock.Advance(TimeSpan.FromHours(1));
+
+        _ = await world.Tick();
+
+        Assert.Single(world.Poll.Starter.Requests);
+        Assert.Empty(world.Observed());
+    }
 }

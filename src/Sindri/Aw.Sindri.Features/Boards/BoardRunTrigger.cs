@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;

@@ -1,9 +1,12 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
@@ -58,9 +61,19 @@ internal sealed class BoardPrWorld
     {
         var connections = Poll.Connections;
         var service = new PollConnectionsService(
-            new PollGroupSource(Poll.Workflows), new GroupReader(connections.Store, [Poller], Poll.CatchUp()), Poll.Cursors, Poll.Wake, new ObservingProfile(_observe),
-            connections.Clock, observations: new BoardPrObservations(Views, connections.Store, [Poller]));
+            new PollGroupSource(Poll.Workflows, new BoardPrObservations(Views, connections.Store, [Poller])), new GroupReader(connections.Store, [Poller], Poll.CatchUp()),
+            Poll.Cursors, Poll.Wake, new ObservingProfile(_observe), connections.Clock);
         return await service.Run(await connections.Tick(), Cancel);
+    }
+
+    /// <summary>Saves and activates a workflow that the connection's events of a kind start.</summary>
+    public async Task Watch(EventKind kind)
+    {
+        var config = new JsonObject { ["connection"] = "github:work", ["event"] = kind.Key };
+        var id = WorkflowId.From("WF-" + new string('1', 32));
+        var spec = new GraphSpec(1, "on-merge", Description: null, Concurrency: null, Resources: null, [new GraphNode(NodeId.From("start"), "connection_event", Title: null, config)], []);
+        _ = (await Poll.Workflows.Create(id, WorkflowSlug.From("on-merge"), spec, "owner", Cancel)).Value;
+        _ = (await Poll.Workflows.Activate(id, 1, Cancel)).Value;
     }
 
     public IReadOnlyList<BoardPrObserved> Observed() =>

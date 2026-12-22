@@ -25,9 +25,8 @@ namespace Aw.Sindri.Features.PollConnections;
 /// <param name="approved">The approved profile, which holds the poll keys.</param>
 /// <param name="clock">The time.</param>
 /// <param name="logger">Where a failed group is logged.</param>
-/// <param name="observations">Adds the groups that observe linked repositories (issue 5730); null polls for triggers only.</param>
 internal sealed partial class PollConnectionsService(
-    PollGroupSource source, GroupReader reader, IPollCursors cursors, PollWake wake, IApprovedProfile approved, TimeProvider clock, ILogger<PollConnectionsService>? logger = null, BoardPrObservations? observations = null)
+    PollGroupSource source, GroupReader reader, IPollCursors cursors, PollWake wake, IApprovedProfile approved, TimeProvider clock, ILogger<PollConnectionsService>? logger = null)
     : IScheduledService
 {
     internal static ServiceName ServiceId { get; } = ServiceName.From("workflow-poll");
@@ -45,7 +44,7 @@ internal sealed partial class PollConnectionsService(
         ArgumentNullException.ThrowIfNull(run);
         var catchUp = wake.TryTake();
         var settings = await Settings(cancellationToken).ConfigureAwait(false);
-        var groups = await Groups(settings, cancellationToken).ConfigureAwait(false);
+        var groups = await source.Collect(settings?.ObserveBoardPrs == true, cancellationToken).ConfigureAwait(false);
         if (groups.IsError)
         {
             RequestAgain(catchUp);
@@ -62,13 +61,13 @@ internal sealed partial class PollConnectionsService(
 
         var totals = new Totals();
         await TickOnCall(totals, catchUp, run.Grant, cancellationToken).ConfigureAwait(false);
-        if (groups.Value.Count == 0)
+        if (groups.Value.Groups.Count == 0)
         {
             return totals.ToResult();
         }
 
         var byKey = list.Value.ToDictionary(static c => (c.Connection, c.Kind.Key));
-        foreach (var group in groups.Value)
+        foreach (var group in groups.Value.Groups)
         {
             var cursor = byKey.GetValueOrDefault((group.Connection, group.Kind.Key));
             if (IsDue(cursor, catchUp, PollSettings.Interval(settings), now))
@@ -79,15 +78,6 @@ internal sealed partial class PollConnectionsService(
         }
 
         return totals.ToResult();
-    }
-
-    // the triggers' groups, and the groups that observe linked repositories when the profile turns that on
-    private async ValueTask<Result<IReadOnlyList<PollGroup>>> Groups(PollSettings? settings, CancellationToken cancellationToken)
-    {
-        var collected = await source.Collect(cancellationToken).ConfigureAwait(false);
-        return collected.IsError || observations is null || settings?.ObserveBoardPrs != true
-            ? collected
-            : await observations.Merge(collected.Value, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask TickOnCall(Totals totals, bool catchUp, LeaseGrant grant, CancellationToken cancellationToken)
@@ -108,8 +98,13 @@ internal sealed partial class PollConnectionsService(
     // why: a cursor whose group has no active trigger left would, once a trigger watches it again, read forward from where the last one stopped and start runs for every event since
     // (an archived workflow, a revision without the trigger, then a new one). Its value is dropped, so the next poll of the group is a baseline that starts nothing; the backoff stays.
     // The saved cursors, after the ones no group watches lost their value.
-    private async ValueTask<Result<IReadOnlyList<PollCursor>>> Saved(IReadOnlyList<PollGroup> groups, DateTimeOffset now, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyList<PollCursor>>> Saved(CollectedGroups groups, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (groups.Value.Unobserved is { } unobserved && logger is not null)
+        {
+            LogUnobserved(logger, unobserved.Code);
+        }
+
         var list = await cursors.List(cancellationToken).ConfigureAwait(false);
         if (list.IsError)
         {
@@ -120,15 +115,16 @@ internal sealed partial class PollConnectionsService(
         return forgot.IsError ? forgot.Error : list;
     }
 
-    private async ValueTask<Result<Unit>> Forget(IReadOnlyList<PollGroup> groups, IReadOnlyList<PollCursor> saved, DateTimeOffset now, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Forget(CollectedGroups groups, IReadOnlyList<PollCursor> saved, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var watched = groups.Select(static g => (g.Connection, g.Kind.Key)).ToHashSet();
+        var watched = groups.Groups.Select(static g => (g.Connection, g.Kind.Key)).ToHashSet();
         foreach (var pair in await reader.OnCallWatched(cancellationToken).ConfigureAwait(false))
         {
             _ = watched.Add(pair);
         }
 
-        foreach (var cursor in saved.Where(c => c.Value is not null && !watched.Contains((c.Connection, c.Kind.Key))))
+        foreach (var cursor in saved.Where(c => c.Value is not null && !watched.Contains((c.Connection, c.Kind.Key))
+            && (groups.Unobserved is null || !BoardPrObservations.Observes(c.Kind))))   // why: a failed observation step knows no observation group, so their cursors keep their place
         {
             var written = await cursors.Save(cursor with { Value = null, UpdatedAt = now }, cancellationToken).ConfigureAwait(false);
             if (written.IsError)
@@ -195,6 +191,9 @@ internal sealed partial class PollConnectionsService(
             ? ScheduledResult.Quiet
             : new ScheduledResult(Idle: Polled > 0 && Started + Capped + Errors == 0, string.Create(CultureInfo.InvariantCulture, $"polled {Polled}, started {Started} run(s), capped {Capped}, failed {Errors}"));
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The linked repositories could not be observed this round ({Code}); the workflow triggers are polled as usual")]
+    private static partial void LogUnobserved(ILogger logger, string code);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The poll of {Connection} for {Kind} failed ({Code}); the cursor stays and the next poll tries again")]
     private static partial void LogGroupFailed(ILogger logger, string connection, string kind, string code);

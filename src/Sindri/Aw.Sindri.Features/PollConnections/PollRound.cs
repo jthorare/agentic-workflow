@@ -54,14 +54,10 @@ internal sealed class PollRound(IGraphRunStarter starter, IPollCursors cursors, 
         }
 
         var observed = await Observe(group, poll, grant, cancellationToken).ConfigureAwait(false);
-        if (observed.IsError)
-        {
-            return await Failed(cursor, observed.Error, now, cancellationToken).ConfigureAwait(false);
-        }
-
-        var fanned = await FanOut(request, poll, grant, cancellationToken).ConfigureAwait(false);
-        return fanned.IsError
-            ? await Failed(cursor, fanned.Error, now, cancellationToken).ConfigureAwait(false)
+        var fanned = await FanOut(request, poll, grant, cancellationToken).ConfigureAwait(false);   // why: a failed observation must not hold back the triggers
+        var failed = fanned.IsError ? fanned.Error : observed.IsError ? observed.Error : null;
+        return failed is not null
+            ? await Failed(cursor, failed, now, cancellationToken).ConfigureAwait(false)
             : await Advance(cursor, poll, fanned.Value, now, cancellationToken).ConfigureAwait(false);
     }
 
