@@ -57,7 +57,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var address = NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex);
         return StandIn(read.Run, prepared.Value.Loaded, prepared.Value.Config, address) is { } test
             ? test with { Started = test.Started with { Input = input.Text, InputCut = input.Cut } }
-            : await Start(read, prepared.Value, address, input, cancellationToken).ConfigureAwait(false);
+            : await Start(read, prepared.Value with { Node = node }, address, input, cancellationToken).ConfigureAwait(false);
     }
 
     // The node's parsed config, its loaded skill block and the input values, or why the node can't run.
@@ -89,6 +89,16 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     {
         var config = prepared.Config;
         var agentConfig = new RunAgentConfig(config.Repo, [], config.Agent, Prompt: string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), config.Timeout, config.Connections, Wall: null);
+        if (prepared.Node.Pivot)
+        {
+            if (await placing.StopFirst(prepared.Node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running)
+            {
+                return Failed(input, running);
+            }
+
+            agentConfig = agentConfig with { Agent = AgentNodeLaunching.PivotAgent(prepared.Node.From) };
+        }
+
         var placed = await placing.Place(agentConfig, read.Run, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
         {
@@ -105,14 +115,38 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         }
 
         var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved) with { PrHeadBranch = branch.Value };
+        var continued = ContinuedStep.Of(read.Run.Trigger, address.Node, address.ItemIndex);
+        request = continued?.Apply(request) ?? request;
+        if (prepared.Node.Pivot)
+        {
+            var handoff = "\n\n" + AgentNodeLaunching.Handoff(prepared.Node).Render();
+            request = request with
+            {
+                Launch = address.PivotLaunch(),
+                Step = request.Step! with { Brief = request.Step.Brief + handoff },
+                Task = request.Task! with { Brief = request.Task.Brief + handoff },
+            };
+        }
+
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
-            ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
+            ? new SkillWatch(request.Launch.Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt) { ReportVersion = config.ReportVersion }
             : null;
-        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut), watch);
+        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch, Publication: pushApproved ? PublicationOf(prepared, placed.Value.Target.RepoPath) : null);
     }
 
-    private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly);
+    // The one skill whose success claims a change to the PR. Asked only of a launch that may push: a trial, a test run and a repo that forbids pushes have no push to wait for.
+    private static PrPublication? PublicationOf(Prepared prepared, string repoPath) =>
+        string.Equals(prepared.Loaded.Manifest.Name, "address-review", StringComparison.Ordinal)
+        && prepared.Text.TryGetValue(PrReference.InputKey, out var pr)
+        && PrReference.Number(pr) is { IsError: false } number
+            ? new PrPublication(repoPath, number.Value)
+            : null;
+
+    private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly)
+    {
+        public AgentNodeRef Node { get; init; } = null!;
+    }
 
     // A test run starts an agent only when asked ('--with-agents'); otherwise the node says what it would have run and hands on a placeholder per output, so the walk goes on as on the success outcome.
     /// <summary>A test run's stand-in, or null when the node starts a session.</summary>

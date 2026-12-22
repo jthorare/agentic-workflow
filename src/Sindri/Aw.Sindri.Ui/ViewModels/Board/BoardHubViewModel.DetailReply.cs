@@ -1,0 +1,136 @@
+using System.Globalization;
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>The reply box under the Card Detail Panel (<see cref="BoardHubViewModel"/>, continued). A send is never retried by the app.</summary>
+internal sealed partial class BoardHubViewModel
+{
+    private readonly Dictionary<string, string> _replyDrafts = new(StringComparer.Ordinal);
+    private CardReplyDetailView? _replyDetail;
+    private string? _replyCard;
+    private string _replyNote = string.Empty;
+    private bool _replySending;
+
+    /// <summary>True for a stored card: only it has somewhere durable to reply.</summary>
+    public bool ShowReply => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
+
+    /// <summary>The text being written, kept per card.</summary>
+    public string ReplyDraft
+    {
+        get => _replyCard is { } card ? _replyDrafts.GetValueOrDefault(card, string.Empty) : string.Empty;
+        set
+        {
+            if (_replyCard is { } card && !string.Equals(ReplyDraft, value, StringComparison.Ordinal))
+            {
+                _replyDrafts[card] = value;
+                Changed(nameof(ReplyDraft), nameof(CanSendReply));
+            }
+        }
+    }
+
+    /// <summary>Delivered replies, oldest first.</summary>
+    public string ReplyHistoryText => string.Join(Environment.NewLine, (_replyDetail?.Replies ?? []).Reverse().Select(static r => string.Create(CultureInfo.InvariantCulture,
+        $"{r.At.ToLocalTime():HH:mm}  {(r.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(r.Caller))}: {BoardText.Clean(r.Text)}")));
+
+    /// <summary>True when there is history to show.</summary>
+    public bool HasReplyHistory => _replyDetail?.Replies is { Count: > 0 };
+
+    /// <summary>Where the reply goes, or why it cannot.</summary>
+    public string ReplyStatusText => _replyNote.Length > 0 ? _replyNote : _replyDetail?.Reply switch
+    {
+        null => "Checking destination…",
+        { Availability: "ready", Route: "question" } state => "Answers the run's question: " + BoardText.Clean(state.Question ?? string.Empty),
+        { Availability: "ready" } => "Goes to the live agent terminal (one line).",
+        { Availability: "busy" } => "Another reply is sending.",
+        var state => BoardText.Clean(state.Reason ?? "No destination."),
+    };
+
+    /// <summary>True when Send may run.</summary>
+    public bool CanSendReply => !_replySending && _replyDetail?.Reply is { Availability: "ready" } && !string.IsNullOrWhiteSpace(ReplyDraft);
+
+    /// <summary>True when an uncertain send waits for someone to check the conversation.</summary>
+    public bool CanReleaseReply => !_replySending && _replyDetail?.Reply is { Availability: "uncertain", PendingReplyId: not null };
+
+    /// <summary>Reads the selected card's replies and destination.</summary>
+    internal async Task LoadReplies(CancellationToken cancellationToken)
+    {
+        var card = ShowReply ? SelectedCard?.Id : null;
+        if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
+        {
+            (_replyCard, _replyDetail, _replyNote) = (card, null, string.Empty);
+            ReplyChanged();
+        }
+
+        if (card is null || _url is not { } api)
+        {
+            return;
+        }
+
+        var read = await _api.GetCardReplies(api, card, cancellationToken).ConfigureAwait(true);
+        if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (read.IsError)
+        {
+            _replyNote = "Couldn't load replies: " + BoardText.Clean(read.Error.Message);
+        }
+        else
+        {
+            _replyDetail = read.Value;
+        }
+
+        ReplyChanged();
+    }
+
+    /// <summary>Sends the draft once.</summary>
+    internal async Task SendReply(CancellationToken cancellationToken)
+    {
+        if (!CanSendReply || _url is not { } api || _replyCard is not { } card || _replyDetail is not { Card: { } version, Reply.Target: { } target })
+        {
+            return;
+        }
+
+        var text = ReplyDraft;
+        (_replySending, _replyNote) = (true, "Sending…");
+        ReplyChanged();
+        var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
+        _replySending = false;
+        var note = sent.IsError ? BoardText.Clean(sent.Error.Message)
+            : string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal) ? "Reply delivered."
+            : "Delivery unknown. Check the agent's conversation.";
+        if (!sent.IsError && string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal) && string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
+        {
+            _replyDrafts[card] = string.Empty;
+        }
+
+        await LoadReplies(cancellationToken).ConfigureAwait(true);
+        if (string.Equals(card, _replyCard, StringComparison.Ordinal))
+        {
+            _replyNote = note;
+        }
+
+        ReplyChanged();
+    }
+
+    /// <summary>Frees an uncertain send after the person checked the conversation. Nothing is sent.</summary>
+    internal async Task ReleaseReply(CancellationToken cancellationToken)
+    {
+        if (!CanReleaseReply || _url is not { } api || _replyCard is not { } card || _replyDetail?.Reply?.PendingReplyId is not { } pending)
+        {
+            return;
+        }
+
+        _replySending = true;
+        ReplyChanged();
+        var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
+        _replySending = false;
+        await LoadReplies(cancellationToken).ConfigureAwait(true);
+        _replyNote = released.IsError ? BoardText.Clean(released.Error.Message) : "Released. Check the history before sending again.";
+        ReplyChanged();
+    }
+
+    private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply));
+}

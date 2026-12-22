@@ -325,6 +325,8 @@ foreign browser `Origin` a 403):
 | `GET /sindri/events/catalog` | `GetEventCatalog` (a query): each public event type that maps to at least one API view, with its idempotency key shape and `invalidates`, the API views (`status`, `services`, `profile`, `commands`, `queue`, `items`, `item`, `timeline`) a consumer re-queries when it arrives (UI E-15). `command.handled` and the other non-public types are not listed, and neither is a public type with no view yet (the `context.*`, `recipe.*` and `workflow.*` types): the app reads a type that isn't listed as unknown and re-queries every visible view, where an empty `invalidates` would mean "re-query nothing"; an empty list is never served |
 | `GET /sindri/ledger?after=N&item=&type=&max=` | `ReadLedger` (a query): pages the ledger for audits as `{events, next}` (see Event stream) |
 
+**A queued test run on a board card.** While `/bugFixOrchestrator` waits for the QA-stack or heavy-job lock, its `skills/bugFixOrchestrator/scripts/locked.sh` rewrites `$AW_SINDRI_HOME/launches/<launch>.lock-wait` (`<since epoch seconds> <qa-stack|heavy-job>`) every 5 s and removes it when it stops waiting. `GET /sindri/boards` puts it on the card's run as `lockWait: {lock, since}` while the file is at most 30 s old; the chip reads "Queued for the QA stack · 12m". The run stays `running`: a queued check has no verdict.
+
 `sindri setup [--json]` reads `GET /sindri/setup`. With serve down it answers in process (first-run spec decision 8): `serve` is `todo` with "Sindri isn't running.", `repo`, `profile` and `agent` come from the live profile through the same `SetupDeriver` rules (`SetupDeriver.WithoutServe`), and `sources`, `mcp`, `map` and `first-workflow` are `todo` with "Waits for Sindri to run." `SND-API-001` goes to stderr first, `--json` keeps the route's shape with an all-zero `asOf`, and the exit is 1. Exit 3 means every open step waits on the person at the keyboard (state `needs-you` and no `cli`).
 
 `sindri setup --apply [--repo <path>]... [--timeout <duration>] [--json]` (first-run spec decision 10, §5.1) starts serve when it is down. It adds each named repo through `POST /sindri/setup/repos` and follows its job. With no `--repo` it adds the rows of `GET /sindri/setup/repos` marked `known`; a repo already in the profile is `already`; none known is `SND-SETUP-010`, exit 2. Then it runs the setup service (`POST /sindri/services/setup/run`; a pass already running, `SND-JOB-409`, is followed) and waits for its job up to `--timeout` (default 120s; `0` starts it and doesn't wait). `--json` prints `{added, already, failed [{path, code, message}], serveStarted, setupPass {state (done, timeout, failed, skipped, refused), jobId, seconds}, steps}`. A timeout prints `SND-SETUP-015` on stderr, a failed pass `SND-SETUP-016`. Exit 0 when every repo is added or already there and the pass is done, skipped or refused; 1 when a repo failed, serve didn't start, or the pass timed out or failed; 2 on usage or `SND-SETUP-010`.
@@ -851,11 +853,35 @@ The `worktree-collision-radar` service runs every 30 seconds. It reads no model 
 
 A `run_agent` launch fails with `SND-WT-011` when its worktree changes a Terraform root that another active worktree of the repo changes too. The check reads the radar's last scan and starts no git call. It lets the launch go when the radar has no scan for that folder. A shared code file never blocks. Pause the radar with `sindri services pause worktree-collision-radar`.
 
+## Assigned to me boards
+
+A board can follow the open Linear issues assigned to the person whose key the profile holds, from every team and
+project. It binds the workspace id and user id, never the display name.
+
+| What | CLI | API | MCP |
+|---|---|---|---|
+| Make one | `sindri board create <name> --assigned-to-me` | `POST /sindri/boards` with `"assignedToMe": true` | `board_create` with `assignedToMe: true` |
+| Connect a manual board | `sindri board assign <board>` | `POST /sindri/boards/{board}/assignee` | none |
+| Refresh | `sindri board sync <board>` | `POST /sindri/boards/{board}/sync-linear` | `board_sync_linear` |
+
+In the app, choose **Assigned to me** in Add board, or **Follow my Linear assignments** in a board's settings.
+The `board-linear-sync` service refreshes these boards every two minutes.
+
+- The board shows only the cards of the last completed read. It shows no PR-only and no session-only cards.
+- Triage and backlog issues go to Backlog, unstarted to To Do, started to In Progress, and a started state whose
+  name has "review" to In Review. Completed, canceled and duplicate issues aren't on the board.
+- An issue that is unassigned or closed leaves the board. Its card, links and history are kept, and the same card
+  returns with the issue. Board settings lists kept cards under **Saved cards**.
+- A failed or partial read changes nothing. The read stops at 100 pages, 5,000 issues or 30 seconds.
+- The owner and any agent session can make, connect, read and sync such a board.
+- A card can't be added by hand. Triage and project boards can't be connected.
+- Sindri only reads from Linear.
+
 ## Board cards (`sindri board card`)
 
 One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb (no caller gets `SND-AUTH-002`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
 
-MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
+MCP exposes full human/agent parity through these `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, `board_card_remove`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
 
 | Verb | Route | What it does |
 |---|---|---|
@@ -864,9 +890,25 @@ MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, 
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
+| `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
+| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a removed card back in its column. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
-`--version <n>` on `link`, `reopen`, `hands-off` and `move` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+`--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+
+### Remove from board and restore
+
+The card menu's **Remove from board** (with **Undo**), MCP `board_card_remove` and `sindri board card remove` record one event, `board.card.archive.set`. The card, its column, links and history stay, so `sindri views rebuild` keeps it removed. Sindri never touches the Linear issue, pull request, branch, worktree or run history.
+
+While a card is removed:
+
+- A move or a reopen is refused (`SND-CARD-409`), and automation treats it like a hands-off card (`SND-BOARD-003`), so no run starts on it.
+- Linear sync, an upsert and `sindri session bind` don't bring it back. Its open PR doesn't come back as a PR-only card.
+- The board lists it: **Removed (N)** on the page, the `Removed` block of `sindri board show`, and `board.removed` in the API.
+
+A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
+
+`restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
 
 ### Hands-off
 
@@ -1024,6 +1066,9 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
 | `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
 | `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
+| `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
+| `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
+| `SND-MATE-007` | The saved watch progress can't be read, saved or matched to the ledger; it is never reset (503; CLI exit 5) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
 | `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
@@ -1237,6 +1282,16 @@ The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR
 5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session.
 6. The forwarder port and the secret live in memory: after a control plane restart, run `sindri mate restart`.
 
+### Watching for events (issue 5730)
+
+`sindri mate watch --until-event [--after CURSOR] [--for DURATION] [--json]` (`GET /sindri/mate/events?after=&for=`) waits for one batch, prints it with its cursor and exits. Nothing is read while nothing is appended to the ledger; events within 500 ms of the first are one batch. What wakes it: a card's run ending or waiting for the owner, card moves, blocked moves, link conflicts and primary PR changes, every pending decision and workflow question, and merged, reviewed, checked or conflicting PRs that a card links (the PR ones need `workflow.poll.observeBoardPrs: true`).
+
+- Passing the printed cursor as `--after` on the next watch acknowledges the batch. Without it the same batch is delivered again. An older cursor reads history and moves nothing (`historyAfter` is the next page).
+- The first watch of a home starts at the ledger's head. Progress is in `<home>/mate/cursor.json`; a damaged file is never reset (`SND-MATE-007`).
+- One watch at a time per home (`SND-MATE-005`). Any caller may watch, and may act on what it sees with any Sindri command: an event grants and removes nothing.
+- Exit codes: 0 a batch or history, 1 `--for` passed (silent), 2 usage or a refused cursor, 3 a watch already runs, 4 disconnected or Sindri not running, 5 the progress or scan store can't be used. `--for` takes `30s`, `5m` or `2h`.
+- With `workflow.poll.observeBoardPrs: true`, `sindri mate restart` gives the Mate the watch instructions and a first task that starts it. Not yet proven on real providers: that each of Claude Code, Codex and Antigravity resumes on the command's exit without polling.
+
 `board_pr_radar` (MCP, read-only) lists the open PRs on the boards with CI and conflict state, oldest first; `FencePlan.BoardPrRadar` puts each PR title, author, ref and board name inside the untrusted fence.
 
 Limit: the Mate session is a plain tmux session with a cleaned environment and no tools. It is not inside the Step sandbox, because the sandbox plan needs a repo and git paths and the Mate has none.
@@ -1320,3 +1375,13 @@ The scheduler leaves the first two minutes free of scheduled index builds and ma
 ## MCP stdio gateway
 
 `sindri gateway stdio [--repo NAME]` is a stdio MCP server a provider can register in place of the HTTP endpoint (Executor MCP layer, PR 3). It forwards each JSON-RPC line to the stateless `/sindri/mcp`, finds the control plane's port again on every try, and survives a Sindri restart: a call waits with bounded backoff (100 ms doubling to 5 s) and answers `SND-GW-002` (-32001) after 30 s. It advertises `tools.listChanged` and writes `notifications/tools/list_changed` when Sindri comes back or when the polled `tools/list` (every 2 s once the client initialized) changes, such as when a toolkit starts or `mcp.surface` is edited. Without `--repo` it takes the repo of the working directory from the profile. It never starts Sindri. At most 32 requests are in flight; further input lines wait. stdout holds frames only; diagnostics go to stderr.
+
+## Replying from a board card
+
+The box under a stored card's detail panel, `sindri board card reply <card> (--text <text> | --stdin) [--reply-id <uuid>]`, the MCP tool `board_card_reply` and
+`POST /sindri/boards/cards/{card}/reply` send one reply. It goes to the question the card's run is asking, else to the terminal of the run's live launch or of a
+launch linked to the card (tmux only, one line). Nothing is started or resumed. Exit 0 delivered, 3 delivery unknown, 2 refused and nothing sent.
+
+A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
+destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
+`sindri board card show <card>` lists the delivered replies and where the next one would go.

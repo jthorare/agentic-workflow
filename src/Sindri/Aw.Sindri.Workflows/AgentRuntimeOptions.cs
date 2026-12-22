@@ -10,6 +10,9 @@ internal sealed record AgentRuntimeOptions(TimeSpan PollInterval)
     /// <summary>How long one launch activity keeps waiting for a free slot before it hands back to the workflow, which starts another.</summary>
     public TimeSpan SlotSlice { get; init; } = TimeSpan.FromSeconds(90);
 
+    /// <summary>How often a finished address-review node reads the PR head while its fix isn't there.</summary>
+    public TimeSpan PublicationPoll { get; init; } = TimeSpan.FromSeconds(15);
+
     /// <summary>The production options.</summary>
     public static AgentRuntimeOptions Default { get; } = new(TimeSpan.FromSeconds(5));
 }
