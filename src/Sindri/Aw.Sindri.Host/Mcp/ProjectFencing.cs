@@ -20,6 +20,8 @@ internal sealed class ProjectFencing(JsonSerializerOptions json) : IProjectFenci
 
     public IResult Connection(LinearConnectionView connection) => Fenced(AwJson.Serialize(connection, json), FencePlan.LinearTeams);
 
+    public IResult Teams(ListLinearTeamsResponse teams) => Fenced(AwJson.Serialize(teams, json), FencePlan.LinearTeams);
+
     private static Microsoft.AspNetCore.Http.HttpResults.ContentHttpResult Fenced(byte[] body, FencePlan plan)
     {
         using var document = JsonDocument.Parse(body);

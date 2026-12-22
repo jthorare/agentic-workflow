@@ -30,4 +30,9 @@ internal interface IProjectFencing
     /// <param name="connection">The connection.</param>
     /// <returns>The JSON answer with the teams' names fenced.</returns>
     public IResult Connection(LinearConnectionView connection);
+
+    /// <summary>The teams a pasted key can see, as a session reads them.</summary>
+    /// <param name="teams">The teams.</param>
+    /// <returns>The JSON answer with the teams' names fenced; a save names teams by key, which stays plain.</returns>
+    public IResult Teams(ListLinearTeamsResponse teams);
 }
