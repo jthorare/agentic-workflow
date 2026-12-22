@@ -120,6 +120,7 @@
 (allow file-read* file-write* (subpath "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/login"))
 ; lib/failopen.sh appends failopen.log; the launcher reads the per-launch log into the run's denial summary
 (allow file-read* file-write* (subpath "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/logs"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool"))
 ; probe-log writes the hook-input probe
 (allow file-read* file-write* (subpath "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/probe"))
 ; context-guard writes digests; a Step can't read other sessions' excerpts
