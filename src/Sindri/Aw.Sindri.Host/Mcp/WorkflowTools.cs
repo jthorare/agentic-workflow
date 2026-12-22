@@ -42,6 +42,9 @@ internal static partial class WorkflowTools
     /// <summary>workflow_cancel's name.</summary>
     internal const string Cancel = "workflow_cancel";
 
+    /// <summary>workflow_schedule_once's name.</summary>
+    internal const string ScheduleOnce = "workflow_schedule_once";
+
     /// <summary>workflow_docs' name.</summary>
     internal const string Docs = "workflow_docs";
 
@@ -170,6 +173,24 @@ internal static partial class WorkflowTools
         Annotations = Write(idempotent: true),
     };
 
+    private static Tool ScheduleOnceTool { get; } = new()
+    {
+        Name = ScheduleOnce,
+        Description = "Arm a timer on your own run_agent step (or name node). Give exactly one of delay (+30m) and at (2026-12-20T09:00:00Z), a note you will be told when it fires, and a key: the same key gives the same timer. "
+            + "You can end your turn or session: Sindri prompts you, or starts you again with your saved context, when it fires.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["run"] = ContextTools.Property("string", "Your run id, '<slug>@<revision>:<occurrence>'"),
+            ["note"] = ContextTools.Property("string", "What to tell you when it fires"),
+            ["key"] = ContextTools.Property("string", "Idempotency key, such as check-ci-1"),
+            ["delay"] = ContextTools.Property("string", "How long from now, such as +30m"),
+            ["at"] = ContextTools.Property("string", "A time with a zone"),
+            ["node"] = ContextTools.Property("string", "The node; your own when left out"),
+            ["item"] = ContextTools.Property("integer", "The item inside a for_each", minimum: 0),
+        }, required: ["run", "note", "key"]),
+        Annotations = Write(idempotent: true),
+    };
+
     private static Tool DocsTool { get; } = new()
     {
         Name = Docs,
@@ -206,6 +227,6 @@ internal static partial class WorkflowTools
         Annotations = Write(),
     };
 
-    /// <summary>The thirteen tools.</summary>
-    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, TestTool, RerunTool, CancelTool, DocsTool, BlocksTool];
+    /// <summary>The fourteen tools.</summary>
+    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, TestTool, RerunTool, CancelTool, ScheduleOnceTool, DocsTool, BlocksTool];
 }
