@@ -5,71 +5,139 @@ using Aw.Evidence.Host.Commands;
 using Aw.Evidence.Testing;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Kernel.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Evidence.Tests.Cli;
 
 [Collection(ConsoleCapture.Name)]
-public sealed class BugfixPreflightTests
+[Lane(TestLane.Integration)]
+public sealed class BugfixPreflightTests : IDisposable
 {
-    [Fact, Trait("Lane", "integration")]
+    private const string WorktreeKey = "UI_EVIDENCE_WORKTREE";
+    private const string SkillKey = "AW_RESULT_SKILL";
+
+    private readonly string? _previousTree = Environment.GetEnvironmentVariable(WorktreeKey);
+    private readonly string? _previousSkill = Environment.GetEnvironmentVariable(SkillKey);
+    private readonly string _tree = Directory.GetCurrentDirectory();
+    private readonly FakeEvidenceSettings _settings = new() { ApiPort = 5002 };
+    private readonly FakeStackProbe _probe = new();
+    private readonly InMemoryRunFiles _files = new();
+    private readonly RecordingRunner _browser = new();
+    private readonly ServiceProvider _services;
+
+    public BugfixPreflightTests()
+    {
+        _services = new ServiceCollection()
+            .AddSingleton<IEvidenceSettings>(_settings)
+            .AddSingleton<IService<DoctorRequest, DoctorResponse>>(new DoctorService(_probe, _settings, _files))
+            .AddSingleton<IService<RunScriptRequest, RunScriptResponse>>(_browser)
+            .BuildServiceProvider();
+        Environment.SetEnvironmentVariable(SkillKey, "bugFixOrchestrator");
+        Environment.SetEnvironmentVariable(WorktreeKey, _tree);
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable(WorktreeKey, _previousTree);
+        Environment.SetEnvironmentVariable(SkillKey, _previousSkill);
+        _services.Dispose();
+    }
+
+    [Fact]
     public async Task Bugfix_retries_without_driving_a_browser_until_the_named_stack_is_ready_then_uses_its_host_once()
     {
-        const string worktreeKey = "UI_EVIDENCE_WORKTREE";
-        const string skillKey = "AW_RESULT_SKILL";
-        var previousTree = Environment.GetEnvironmentVariable(worktreeKey);
-        var previousSkill = Environment.GetEnvironmentVariable(skillKey);
-        var tree = Directory.GetCurrentDirectory();
-        var (settings, probe) = ReadyStackWithoutTitle(tree);
-        var files = new InMemoryRunFiles();
-        var browser = new RecordingRunner();
-        await using var services = new ServiceCollection()
-            .AddSingleton<IEvidenceSettings>(settings)
-            .AddSingleton<IService<DoctorRequest, DoctorResponse>>(new DoctorService(probe, settings, files))
-            .AddSingleton<IService<RunScriptRequest, RunScriptResponse>>(browser)
-            .BuildServiceProvider();
+        await AssertBlocked("no worktree slots are configured");
+        ConfigureReadySlot();
+        _ = _files.With($"{_tree}/.stack-slot.env", []);
+        await AssertBlocked("has no STACK_SLOT");
+        _ = _files.With($"{_tree}/.stack-slot.env", TestJson.Utf8("STACK_SLOT=2\n"));
+        await AssertBlocked("the app title is not set");
+        _settings.AppTitle = "App";
+        _probe.Title = "Another app";
+        await AssertBlocked("does not look like this app");
+        _probe.Title = "App";
+        _probe.ListenerDirectories[3020] = $"{_tree}-other";
+        await AssertBlocked("foreign stack");
+        _probe.ListenerDirectories[3020] = _tree;
 
-        Task<int> Run() => RunScriptCommand.Run(["check.json", "run-1", "--app-build", "abc123"], services, TestJson.Options, TestContext.Current.CancellationToken);
+        Assert.Equal(0, (await Run()).Exit);
+        Assert.Equal("http://localhost:3020", Assert.Single(_browser.Hosts));
+    }
 
+    [Theory]
+    [InlineData(null, "UI_EVIDENCE_WORKTREE")]
+    [InlineData("relative/tree", "UI_EVIDENCE_WORKTREE")]
+    [InlineData("/another/checkout", "is not the checkout this run is in")]
+    public async Task Bugfix_refuses_a_worktree_that_is_not_the_one_it_runs_in(string? named, string reason)
+    {
+        ConfigureReadySlot();
+        Environment.SetEnvironmentVariable(WorktreeKey, named);
+
+        await AssertBlocked(reason);
+    }
+
+    [Fact]
+    public async Task Bugfix_refuses_a_host_other_than_the_slots()
+    {
+        ConfigureReadySlot();
+        _settings.AppTitle = "App";
+        _ = _files.With($"{_tree}/.stack-slot.env", TestJson.Utf8("STACK_SLOT=2\n"));
+
+        var (exit, error) = await Run("--host", "http://localhost:3000");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("http://localhost:3020", error, StringComparison.Ordinal);
+        Assert.Empty(_browser.Hosts);
+    }
+
+    [Fact]
+    public async Task A_run_outside_a_bugfix_keeps_the_given_host_and_needs_no_stack()
+    {
+        Environment.SetEnvironmentVariable(SkillKey, value: null);
+
+        Assert.Equal(0, (await Run()).Exit);
+        Assert.Null(Assert.Single(_browser.Hosts));
+    }
+
+    private void ConfigureReadySlot()
+    {
+        _settings.Slots = new SlotSettings(".stack-slot.env", "STACK_SLOT", Count: 3, PortStep: 10, Database: "app_{slot}");
+        _ = _probe.Databases.Add("app_2");
+        _ = _probe.OpenPorts.Add("localhost:5022");
+        _probe.ListenerDirectories[3020] = _tree;
+        _probe.ListenerDirectories[5022] = _tree;
+    }
+
+    private async Task AssertBlocked(string reason)
+    {
+        var (exit, error) = await Run();
+
+        Assert.Equal(1, exit);
+        Assert.Contains("preflight blocked", error, StringComparison.Ordinal);
+        Assert.Contains(reason, error, StringComparison.Ordinal);
+        Assert.Empty(_browser.Hosts);
+    }
+
+    private async Task<(int Exit, string Error)> Run(params string[] extra)
+    {
+        var previous = Console.Error;
+        using var error = new StringWriter();
+        using var output = new StringWriter();
+        var previousOut = Console.Out;
+        Console.SetError(error);
+        Console.SetOut(output);
         try
         {
-            Environment.SetEnvironmentVariable(worktreeKey, tree);
-            Environment.SetEnvironmentVariable(skillKey, "bugFixOrchestrator");
-            Assert.Equal(1, await Run()); // no slot
-            _ = files.With($"{tree}/.stack-slot.env", TestJson.Utf8("STACK_SLOT=2\n"));
-            Assert.Equal(1, await Run()); // no configured title
-            settings.AppTitle = "App";
-            probe.Title = "Another app";
-            Assert.Equal(1, await Run());
-            probe.Title = "App";
-            probe.ListenerDirectories[3020] = $"{tree}-other";
-            Assert.Equal(1, await Run());
-            Assert.Empty(browser.Hosts);
-
-            probe.ListenerDirectories[3020] = tree;
-            Assert.Equal(0, await Run());
-            Assert.Equal("http://localhost:3020", Assert.Single(browser.Hosts));
+            string[] args = ["check.json", "run-1", "--app-build", "abc123", .. extra];
+            var exit = await RunScriptCommand.Run(args, _services, TestJson.Options, TestContext.Current.CancellationToken);
+            return (exit, error.ToString());
         }
         finally
         {
-            Environment.SetEnvironmentVariable(worktreeKey, previousTree);
-            Environment.SetEnvironmentVariable(skillKey, previousSkill);
+            Console.SetError(previous);
+            Console.SetOut(previousOut);
         }
-    }
-
-    private static (FakeEvidenceSettings Settings, FakeStackProbe Probe) ReadyStackWithoutTitle(string tree)
-    {
-        var settings = new FakeEvidenceSettings
-        {
-            ApiPort = 5002,
-            Slots = new SlotSettings(".stack-slot.env", "STACK_SLOT", Count: 3, PortStep: 10, Database: "app_{slot}"),
-        };
-        var probe = new FakeStackProbe();
-        _ = probe.Databases.Add("app_2");
-        _ = probe.OpenPorts.Add("localhost:5022");
-        probe.ListenerDirectories[3020] = tree;
-        probe.ListenerDirectories[5022] = tree;
-        return (settings, probe);
     }
 
     private sealed class RecordingRunner : IService<RunScriptRequest, RunScriptResponse>
