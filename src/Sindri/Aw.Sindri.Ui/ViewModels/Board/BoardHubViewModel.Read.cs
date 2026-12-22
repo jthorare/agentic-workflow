@@ -99,6 +99,7 @@ internal sealed partial class BoardHubViewModel
         Buckets.Clear();
         SidebarAgents.Clear();
         LeftBehind = 0;
+        HasActiveWorkflowRun = false;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
             nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale),

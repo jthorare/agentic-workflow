@@ -4,6 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Ui.Tests.Board;
 public sealed class BoardCardViewModelTests
 {
     private readonly FakeLauncher _launcher = new();
+    private readonly FakeTimeProvider _clock = new(BoardSamples.Noon);
     private readonly List<string> _focused = [];
     private readonly List<string> _focusedSessions = [];
     private Error? _rexError;
@@ -29,7 +31,8 @@ public sealed class BoardCardViewModelTests
         {
             _focusedSessions.Add(session);
             return Task.FromResult(_rexError);
-        });
+        },
+        Clock: _clock);
 
     [Fact]
     public void A_PR_only_card_is_draggable_and_keeps_its_PR_only_chip()

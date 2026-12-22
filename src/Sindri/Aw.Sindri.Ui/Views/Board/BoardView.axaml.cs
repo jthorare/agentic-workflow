@@ -23,6 +23,7 @@ internal sealed partial class BoardView : UserControl
             Hub?.PeekTerminal.Tick();
             Hub?.DetailTerminal.Tick();
         };
+        WireRunProgressTimer();
         DataContextChanged += OnBoardDataContextChanged;
         DetachedFromVisualTree += (_, _) => _peekTick.Stop();
         SizeChanged += OnViewportSizeChanged;

@@ -348,6 +348,7 @@
                                 <Border Classes="status-chip board-run-chip"
                                         Classes.running="{Binding IsRunChipRunning}"
                                         Classes.waiting="{Binding IsRunChipWaiting}"
+                                        Classes.attention="{Binding IsRunChipStale}"
                                         Classes.error="{Binding IsRunChipFailed}"
                                         Classes.ok="{Binding IsRunChipSucceeded}"
                                         IsVisible="{Binding HasLatestRun}"
