@@ -1,7 +1,10 @@
 {
   "slug": "executor-mcp-layer",
-  "title": "Executor MCP Layer, Compact Sindri Facade & Boot Diet",
+  "title": "Executor MCP and session startup",
   "personas": {
+    "product-design": {
+      "page": "product-design.html"
+    },
     "engineering": {
       "page": "tdd.html"
     }
@@ -31,50 +34,56 @@
   "sections": [
     {
       "id": "roi",
-      "title": "ROI &amp; Data-Analysis Plan",
+      "title": "ROI and data-analysis plan",
       "anchor": "#roi",
       "diagrams": []
     },
     {
-      "id": "architecture",
-      "title": "Unified Lazy MCP Gateway Across All Four Providers",
-      "anchor": "#architecture",
-      "diagrams": [
-        "boot-flow"
-      ]
+      "id": "setup",
+      "title": "Make discovery reversible",
+      "anchor": "#setup",
+      "diagrams": []
     },
     {
-      "id": "design",
-      "title": "Compact Sindri Facade, Worktree Resolution &amp; Zero-Restart Gateway",
-      "anchor": "#design",
+      "id": "identity",
+      "title": "Keep repository checks",
+      "anchor": "#identity",
       "diagrams": [
         "worktree-resolve"
       ]
     },
     {
+      "id": "refresh",
+      "title": "Detect changes behind a stable list",
+      "anchor": "#refresh",
+      "diagrams": [
+        "boot-flow"
+      ]
+    },
+    {
+      "id": "memory",
+      "title": "Keep prose recoverable",
+      "anchor": "#memory",
+      "diagrams": []
+    },
+    {
       "id": "requirements",
-      "title": "Requirements",
+      "title": "Acceptance checks",
       "anchor": "#requirements",
       "diagrams": []
     },
     {
       "id": "prs",
-      "title": "PR Order &amp; Closing Sweeps",
+      "title": "Delivery order",
       "anchor": "#prs",
       "diagrams": [
         "pr-dag"
       ]
     },
     {
-      "id": "questions",
-      "title": "Questions",
-      "anchor": "#questions",
-      "diagrams": []
-    },
-    {
-      "id": "decisions",
-      "title": "Decisions",
-      "anchor": "#decisions",
+      "id": "risks",
+      "title": "Rollout and rollback",
+      "anchor": "#risks",
       "diagrams": []
     }
   ],

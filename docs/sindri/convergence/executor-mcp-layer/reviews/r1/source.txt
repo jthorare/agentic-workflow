@@ -1,0 +1,2 @@
+kind=packet
+source=/Users/joi/personal/agentic-workflow/.claude/worktrees/wf-stage-todo-design-12-20-design_new/docs/sindri/convergence/executor-mcp-layer

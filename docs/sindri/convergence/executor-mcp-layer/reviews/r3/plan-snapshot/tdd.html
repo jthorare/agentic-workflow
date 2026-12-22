@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load tool schemas on demand</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+<style>
+@media(max-width:640px){
+main,section{min-width:0;overflow-wrap:anywhere}
+#roi table,#roi tbody,#roi tr{display:block;width:100%}
+#roi tr:first-child{display:none}
+#roi tr{margin-bottom:1rem}
+#roi td{display:flex;justify-content:space-between;gap:1rem}
+#roi td::before{color:#b9bcee}
+#roi td:nth-child(1)::before{content:"Metric"}#roi td:nth-child(2)::before{content:"Why"}#roi td:nth-child(3)::before{content:"Research file"}#roi td:nth-child(4)::before{content:"Read"}#roi td:nth-child(5)::before{content:"Baseline"}#roi td:nth-child(6)::before{content:"Pass"}}</style></head>
+<body>
+<!-- Layout: a sticky section nav beside the page (a jump bar on phones), then the reading flow.
+     Reading flow: plain words, paragraphs of 80 words or fewer, a worked example with real numbers, focused diagrams, tables
+     of 6 columns or fewer. Dense code-level spec goes in a PR card (prs/pr-NN.md) or a <details class="deep-ref"> below its
+     section, never inline. verify_page.mjs checks this. -->
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+<a href="#roi">ROI and data-analysis plan</a><a href="#setup">Make discovery reversible</a><a href="#identity">Keep repository checks</a><a href="#refresh">Detect changes behind a stable list</a><a href="#memory">Keep prose recoverable</a><a href="#requirements">Acceptance checks</a><a href="#prs">Delivery order</a><a href="#risks">Rollout and rollback</a></nav><main class="wrap"><header id="summary" class="exec"><span class="eyebrow">Sindri / Executor MCP / 5510</span><h1>Load tool schemas on demand</h1><p class="problem">Agents can load entire catalogs before the first request. A toolkit can then start without changing the names the agent sees.</p><p class="thesis">Keep common Sindri calls direct. Fetch other schemas on demand and signal changes independently of the visible list.</p><div class="stats"><div class="stat goal"><b>&lt;12,000</b><span>input tokens per provider / D5</span></div><div class="stat goal"><b>8</b><span>direct Sindri tools / D1</span></div><div class="stat goal"><b>&le;500 ms</b><span>refresh notice / D4</span></div><div class="stat goal"><b>&le;2,048 B</b><span>memory pointer / D3</span></div></div><p>No open product decisions. Review the setup marker and refresh tests.</p><figure class="shot diagram"><img src="diagrams/overview.svg" alt="Three clients use HTTPS. Antigravity uses a stdio bridge. All four keep a direct Sindri connection."><figcaption>Three clients use HTTPS. Antigravity uses a stdio bridge. All four keep a direct Sindri connection.</figcaption></figure></header><details class="review-banner"><summary>What changed since the last review</summary><ul><li>Each provider switches to compact discovery only after its own probe passes.</li><li>Fresh launches retrieve credentials privately and verify Executor on every connection.</li><li>Delegated calls stay bound to the launching session and checkout.</li><li>Executor reads the full catalog for each lookup and call.</li><li>Compaction keeps the displaced file and never overwrites a competing save.</li></ul></details><section id="roi"><h2>ROI and data-analysis plan</h2><p>Test whether lazy discovery takes each provider below 12,000 input tokens (owner decision D5). Treat the issue estimate of 58,000 as unverified (agent default).</p>
+<table><tr><th>Metric</th><th>Why</th><th>Research file</th><th>Read</th><th>Baseline</th><th>Pass</th></tr>
+<tr><td>Input</td><td>Context left</td><td>startup.jsonl</td><td>First request</td><td>Control</td><td>&lt;12,000 D5</td></tr>
+<tr><td>Tools</td><td>Catalog size</td><td>catalog.jsonl</td><td>Count names</td><td>Full</td><td>8 D1</td></tr>
+<tr><td>Notice</td><td>Freshness</td><td>events.jsonl</td><td>Elapsed ms</td><td>Poll</td><td>&le;500 D4/D5</td></tr></table>
+<p>Plot paired bars per provider for the latest build with a target line per metric. Keep readings in $AW_DIR/roi/executor-mcp-layer/metrics.jsonl beside the local research files (agent default).</p>
+<details class="deep-ref"><summary>Reproduce the first request / agent default</summary><ol>
+<li>Pin this repo at 1712d661a4. Record OS, client and model versions. Freeze Serena, one test toolkit and the same synthetic 2,049-byte Claude index. Disable optional packs.</li>
+<li>Use clean homes for Claude Code, Codex, Cursor and Antigravity. Compare full direct setup with default Executor setup. Keep upstream capabilities identical. Repeat with explicit compaction.</li>
+<li>Start three fresh sessions per configuration. Send "List the names of the top-level directories." Capture the first model input before tool output. Count cached input once, including instructions, memory, schemas and prompt. Exclude completion tokens.</li>
+<li>Use native input accounting. Missing counts block acceptance. Compare paired deltas within each provider. Every default trial must pass independently, including the uncompacted run.</li>
+<li>Write metric, value, at and source for each reading. Use a monotonic clock for gateway tests. A missing notification fails.</li></ol></details></section><section id="setup"><h2>Make discovery reversible</h2><p>Setup probes each provider from a fresh launch before moving its routes. Keep a user registration and omit its lazy duplicate. Test both Claude registration paths (agent default).</p>
+<p>Use credential references in HTTP configuration and the Antigravity bridge. Doctor reports the failed step without printing credentials (owner decision D5).</p>
+<details class="deep-ref"><summary>Configuration and example records / agent default</summary><p>No new table. The profile stores explicit preference. Each verified gateway registration gets its own readiness file. Unknown registrations default to full. Explicit settings win.</p><p>The launcher retrieves credentials from the OS store and binds each session to its checkout. Clients verify the local server on every connection. Reject mismatched calls and resumes.</p><p>Executor requests X-Sindri-Catalog: full for indexing. Keep call authorization independent of discovery. The marker never grants access.</p></details></section><section id="identity"><h2>Keep repository checks</h2><figure class="shot diagram"><img src="diagrams/worktree-resolve.svg" alt="A linked worktree inherits the main checkout identity. A separate clone needs registration."><figcaption>A linked worktree inherits the main checkout identity. A separate clone needs registration.</figcaption></figure><p>Two clones can share a remote. Register the second path before using it (owner decision D2).</p></section><section id="refresh"><h2>Detect changes behind a stable list</h2><figure class="shot diagram"><img src="diagrams/boot-flow.svg" alt="A restart changes the generation. A toolkit change advances the revision."><figcaption>A restart changes the generation. A toolkit change advances the revision.</figcaption></figure><p>Generation A at revision 9 can become B at revision 0. The gateway compares the pair. Executor independently reads the full catalog on every search, describe and call, even with identical compact names (agent default).</p><p>Keep the call deadline separate from watcher retries. Never replay a submitted mutation after a lost response (agent default).</p></section><section id="memory"><h2>Keep prose recoverable</h2><p>A 2,049-byte index triggers a warning. Only explicit compaction writes a timestamped backup, a complete sibling topic and a short pointer (owner decisions D3, D5).</p><p>Preview the diff locally. Retain the displaced inode privately for open writers. Publish or restore only into a vacant path. Install shell guidance independently of compaction. Cursor requests permission before elevated GitHub operations (agent default).</p></section><section id="requirements"><h2>Acceptance checks</h2><ul><li>When a provider passes setup without an explicit preference, Sindri shall list eight tools for that registration (D1).</li><li>When a provider starts, its first input shall contain fewer than 12,000 tokens (D5).</li><li>When setup or doctor runs, configuration and diagnostics shall contain no plaintext bearer (D5).</li><li>When Git identifies a registered main checkout, Sindri shall resolve the linked worktree (D2).</li><li>If a standalone clone lacks registration, Sindri shall refuse repository calls even with a matching origin (D2).</li><li>When tools/list becomes ready after restart or a live toolkit change commits, the gateway shall flush a change notice within 500 ms without an agent restart (D4, D5).</li><li>When the owner explicitly compacts an oversized index, the pointer shall fit in 2,048 bytes and the original shall remain recoverable (D3, D5).</li><li>While compaction is off, sync shall leave MEMORY.md unchanged (D3).</li></ul></section><section id="prs"><h2>Delivery order</h2><figure class="shot diagram"><img src="diagrams/pr-dag.svg" alt="Memory work can proceed alongside discovery after setup lands."><figcaption>Memory work can proceed alongside discovery after setup lands.</figcaption></figure>
+<!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Unified Lazy MCP Layer</h3><span class="tag">opt out with --no-executor</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>Register Executor across four providers</b><span>Setup registers one local Executor and checks discovery before retiring any managed direct route.</span></div><div class="rb"><b>Rollback</b>Run ./setup.sh --no-executor with the same providers and packs to restore managed direct routes and remove only toolkit-owned Executor entries.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Discovery and refresh</h3><span class="tag">Reuse the compact catalog</span></div><div class="prs">
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>List eight Sindri tools after Executor passes setup</b><span>Use compact discovery for healthy installations and keep standalone clones outside the profile until registered.</span></div><div class="rb"><b>Rollback</b>Run sindri profile set mcp.surface full as the owner and request tools/list again.</div></div>
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>Notify idle agents when Sindri or a toolkit restarts</b><span>Stream serve generations and toolkit revisions to the existing stdio gateway.</span></div><div class="rb"><b>Rollback</b>Revert the stream subscription and restore the existing gateway poll. The 500 ms check then blocks rollout.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M3 · Boot Diet &amp; Shell Hygiene</h3><span class="tag">explicit memory compaction</span></div><div class="prs">
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>Keep memory readable on demand and install shell rules</b><span>Warn above 2,048 bytes and replace MEMORY.md only on explicit request. Preserve every original byte in two files.</span></div><div class="rb"><b>Rollback</b>Restore the timestamped backup after checking for later edits. Remove only the managed shell rules.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END -->
+<h3>Performance sweep</h3><p>Pass every input and timing check above. Compare startup and discovery with the paired control. Resolve regressions and rerun before proceeding (owner decision D5).</p><h3>Bug sweep</h3><p>Exercise install, repeat install, live reload, clone refusal, memory restore and opt-out on each provider. Fix every reproducible defect, add regression tests and repeat until clean (owner decision D5).</p></section><section id="risks"><h2>Rollout and rollback</h2><p>Start with disposable homes. A partial migration can strand an upstream. Restore direct routes before removing Executor with --no-executor. Use explicit full mode if discovery fails later (agent default).</p><p>Leave user files outside managed blocks untouched. No new screen, database or automatic memory rewrite enters scope (agent default).</p></section></main></div><!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · Register Executor across four providers"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Setup enables Executor by default on Claude Code, Codex, Cursor and Antigravity (owner decision D1). Discovery loads upstream schemas on demand. This PR works with the existing full Sindri catalog. Rollback: run <code>./setup.sh --no-executor</code> with the same providers and packs. Restore managed direct routes before removing the matching Executor registration. Leave user entries and other providers intact.</p>
+<h2>Code changes</h2>
+<p>Implementation and test details are agent defaults unless attributed to an owner decision.</p>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>setup.sh:192,587</td><td>Parse the opt-out. Plan each selected provider before writing. Dry-run prints names and transports without installing, starting or probing anything.</td></tr><tr><td>scripts/install-executor.sh (new)</td><td>Verify a pinned download against its digest. Start the managed listener at <code>https://127.0.0.1:4312/mcp</code>. Provision a private listener key and a dedicated per-install trust anchor. All clients, doctor and the shim verify that anchor and IP on every connection before releasing credentials. Disable redirects.</td></tr><tr><td>providers/lib.sh:578,617,636</td><td>Install a provider launcher for desktop and CLI entry points. Store credentials in the OS credential store. At launch, exchange the private credential for a short-lived session bearer and inject AW_EXECUTOR_TOKEN only into that client. The shim uses the same broker. Compare current entries with the last managed definitions before changing them. Name alone cannot prove ownership. Record only managed names and nonsecret settings.</td></tr><tr><td>providers/claude/install.sh:163,253</td><td>Register user-scoped HTTP through the Claude CLI with a literal environment reference. Include the separate Xcode file in duplicate checks.</td></tr><tr><td>providers/codex/install.sh:29</td><td>Use the Codex CLI HTTP branch with bearer_token_env_var pointing to AW_EXECUTOR_TOKEN.</td></tr><tr><td>providers/cursor/install.sh:35</td><td>Merge the URL and runtime header reference into mcpServers. Preserve unrelated JSON and file permissions.</td></tr><tr><td>providers/antigravity/install.sh:29</td><td>Register aw-executor-stdio as the command. The shim authenticates at runtime and forwards MCP requests to loopback. Reserve stdout for protocol frames.</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/RunDoctor/RunDoctorService.cs:26</td><td>Gather enabled, reachable, authorized and discovery facts. Never pass headers, raw replies or exception text to the report.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Doctor/DoctorRules.cs:12</td><td>Return OK for disabled or healthy, warn with a setup retry for unreachable, and fail with a credential or catalog fix for rejected access or missing tools.</td></tr><tr><td>.agents/rules/mcp-servers.md:9</td><td>Document setup ownership, runtime credential references, dry-run output and opt-out.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Sindri returned SND-CONTEXT-003. The following callers come from origin/main at 1712d661a4. Implementation choices below are agent defaults.</p>
+<ol><li>Setup builds the catalog. Claude and Codex use aw_mcp_register_cli. Cursor and Antigravity merge JSON directly.</li><li>Start each provider from a clean desktop environment without setup variables. Keep direct routes if the launcher, credential store, server verification or session binding is unavailable. Probe authenticated initialize and tools/list through the selected transport. Expect search, describe, call, execute, resume and skills. Verify upstream discovery before switching any route.</li><li>For each upstream, keep one route per provider. Skip a lazy mapping where the user already registered that upstream directly. Preserve unrelated Serena and optional Xcode registrations. Keep Sindri’s direct facade and request its full catalog privately for discovery.</li><li>Replace only matching toolkit entries. On a conflicting Executor name, missing reference or failed probe, keep the prior routes and report the affected provider. Undo partial changes before retrying.</li><li>The trusted launcher binds the session bearer to the provider, session and canonical checkout from the launch directory. Executor checks expiry and binding on call, execute and resume. Reject missing scope, overrides and foreign continuations before dispatch. Forward only the bound scope to Sindri for registration checks. Invalidate on exit or checkout change. Index credentials cannot invoke tools.</li><li>RunDoctorService gathers facts. DoctorRules returns a fixed message for each outcome. The CLI reads the same checks for text and JSON.</li></ol>
+<h2>Tests</h2>
+<ul><li>setup_matrix: In disposable homes, run all four providers twice with and without the iOS pack. Assert one route per upstream and no second-run diff.</li><li>ownership: Seed a user Executor entry, a manual integration and a changed managed entry. Preserve each on install and opt-out. Restore migrated routes on opt-out.</li><li>dry_run: Compare files and processes before and after dry-run. Expect no changes and no credential values.</li><li>transports: Exercise three HTTP clients and the stdio shim against a fake listener. Verify all six names and a successful upstream call. Run registered and unregistered checkouts concurrently through Executor. Only the registered session succeeds. Assert zero upstream actions on scope override, missing binding and cross-session resume. Reject redirects and foreign listeners. After setup exits, relaunch without inherited variables. Replace the listener, reconnect all clients and doctor, verify zero sentinel bytes arrive, then restore and retry.</li><li>failure_recovery: Simulate missing credentials, a 401, missing discovery tools and a failed config write. Retain the prior working routes. Repeat with unavailable credential storage and unsupported trust settings.</li><li>doctor_redaction: Check disabled, healthy, offline, unauthorized and incomplete catalogs. Search configs, argument lists, logs, stderr and both doctor formats for a sentinel bearer. Expect zero matches.</li></ul></template>
+<template id="pr-2" data-title="PR 2 · List eight Sindri tools after Executor passes setup"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Setup enables compact discovery per registration after Executor proves it can find a tool outside the eight. An explicit profile setting wins. Existing profiles keep their bytes and hash. Rollback: Run <code>sindri profile set mcp.surface full</code> as the owner and request <code>tools/list</code> again.</p>
+<h2>Code changes</h2>
+<p>Implementation and test details are agent defaults unless attributed to an owner decision.</p>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>setup.sh:591-596</code></td><td>After PR 1 registers each selected provider, confirm Executor can discover <code>context_query</code> through the full catalog. Pass a unique registration ID to each managed Sindri gateway via a setup argument. Publish <code>$AW_SINDRI_HOME/executor-ready.d/&lt;id&gt;</code> atomically after that provider passes. Clear only that registration before reconfiguration, on failure or with <code>--no-executor</code>. Dry runs only describe the change.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Profile/McpProfileSettings.cs:24</code></td><td>Keep the full fallback and serialization unchanged. Resolve the effective surface separately. An explicit value wins over setup readiness.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/McpToolTable.cs:34-76</code></td><td>Read the marker for the gateway registration under the resolved Sindri home. Unknown or absent IDs default to full. For a readable profile with no surface, use compact only with a valid marker. Read it on each list. Keep full on profile read failure. Preserve the Mate branch and full catalog header.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/McpEndpoint.cs:80</code></td><td>GatewayVerbs forwards its configured registration ID on lists, ignoring client overrides. Validate the ID as a UUID before path use. Retain the existing catalog header through filtering. Executor requests full when indexing. Direct clients omit the header.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Control/GitRepoLocator.cs:21-63</code></td><td>Keep existing common-directory and main checkout resolution. Do not use origin for identity. Require the owner to run <code>sindri repo add &lt;clone-path&gt;</code> before using a standalone clone.</td></tr><tr><td><code>tests/Aw.Sindri.Tests/Mcp/McpCompactSurfaceTests.cs:16</code></td><td>Exercise setup readiness alongside the existing ordered list, call and header assertions.</td></tr><tr><td><code>tests/Aw.Sindri.Tests/Commands/GitRepoLocatorContractTests.cs:64</code></td><td>Extend the spoofed-origin case with a real standalone clone before and after registration.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Sindri returned SND-CONTEXT-003. The source at 1712d661a4 shows <code>McpEndpoint.cs:34-35</code> binds separate list and call handlers. Only the list reads setup readiness. Calls still check repo scope. An origin URL alone cannot authorize a repo action.</p>
+<p>The marker records the last successful setup probe. A later Executor outage can leave discovery incomplete. Doctor reports the failed probe. Use full mode until setup succeeds again. The marker contains no credentials.</p>
+<h2>Tests</h2>
+<ul><li>setup_ready_lists_eight: Run setup twice against a healthy fixture. Verify the ordered eight names from McpCompactSurfaceTests and unchanged profile bytes and canonical hash.</li><li>profile_precedence: Explicit full remains full after setup. Explicit compact stays compact. Omitted surface without a marker stays full.</li><li>failed_setup: Fail discovery on the last provider. Confirm only that registration loses readiness. Upgrade Claude alone with a legacy Codex gateway and check Codex still lists the full catalog. Configure both, then opt out Codex and verify Claude stays compact. Repeat with --no-executor and verify dry-run changes nothing.</li><li>full_index: Request X-Sindri-Catalog full under compact mode. Discover a running toolkit and call an unlisted tool by name. Verify repo mismatch still fails.</li><li>linked_checkout: Resolve a linked checkout and a bare repo worktree to their registered roots.</li><li>standalone_clone: Reject a standalone clone with the same unique origin. Register its path and verify it resolves only to its own entry.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · Notify idle agents when Sindri or a toolkit restarts"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>The existing gateway checks the visible catalog every two seconds. A toolkit can restart without changing any compact name. Send <code>notifications/tools/list_changed</code> within 500 ms of a live change or restored <code>tools/list</code> readiness (owner decision D4). Rollback: Revert the subscription to restore polling. Hold rollout until the timing tests pass.</p>
+<h2>Code changes</h2>
+<p>Implementation and test details are agent defaults unless attributed to an owner decision.</p>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Toolkits/ToolkitSupervisor.cs:29</td><td>Signal a process-local revision after a visible start, stop (70), pause or resume (95), crash replacement (215) or removal (256). Skip failed and redundant changes. Never wait for a subscriber inside the supervisor lock.</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Mcp/McpEndpoint.cs:85</td><td>Map a loopback SSE route beside MCP with the same access checks. Assign a fresh generation per serve instance. Subscribe before taking the initial snapshot. Flush the current generation and revision at readiness and after each change. Send no tool names or credentials.</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Commands/GatewayVerbs.cs:36</td><td>Reuse the endpoint probe and request headers on each subscription. Recheck the port after disconnect. Use a separate watcher retry budget, with 100 ms retries and a 150 ms connection timeout (agent defaults).</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Mcp/McpGatewayBridge.Watch.cs:7</td><td>Establish a baseline during initialization. Buffer changes until initialized. Compare generation first, then increasing revisions within that generation. Ignore duplicate snapshots. Reconnect on EOF and reconcile missed changes from the snapshot. Keep polling for older servers and profile changes.</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Mcp/McpGatewayBridge.cs:181</td><td>Route recovery and stream signals through one notifier. When streaming, let the generation identify recovery. Serialize frames through Write at line 257. Preserve call deadlines and the protection against retrying a call that may have run.</td></tr><tr><td>tests/Aw.Sindri.Tests/Mcp/McpGatewayBridgeTests.cs:53</td><td>Extend recovery and catalog tests with an idle initialized client, a loopback stream and a monotonic clock.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Sindri returned SND-CONTEXT-003. The source shows that RunningToolkits reads ToolkitSupervisor.RunningNow. The gateway compares tools/list hashes in Poll. The stream links the supervisor to Watch without expanding the compact list. Executor fetches a fresh full list under the caller’s authorization on every search, describe and call, independent of gateway notices. Discard stale schemas on failure and report discovery unavailable. Never dispatch from an old index. For example, generation A at revision 9 followed by generation B at revision 0 means a restart (agent default). The next snapshot of B at 0 adds no notification. No persistent schema or screen changes.</p>
+<h2>Tests</h2>
+<ul><li>restart_ready: Keep stdin open through an outage longer than the call deadline. Restart on a new port. Measure from the first successful server-side tools/list response to a complete stdout notification. Require at most 500 ms and a successful next call without restarting the agent.</li><li>live_revision: Time start, stop, pause, resume and crash replacement separately from each committed change. Require a notification within 500 ms in full and compact modes, even with eight identical names. Through Executor search, describe and call a newly started tool. Stop it and verify all three fail. Break full discovery and verify no stale dispatch.</li><li>stream_gap: Disconnect the stream, change the toolkit, then reconnect. Require one refresh for the missed revision and none for a repeated snapshot. Reject stale revisions within a generation.</li><li>call_safety: Interrupt a tool call after dispatch. Verify no replay, valid JSON-RPC lines and clean cancellation of the watcher on stdin EOF.</li><li>legacy_poll: Return HTTP 404 on the stream route. Verify the prior polling behavior still detects a changed listing. Record the missing timing guarantee as a rollout failure.</li></ul></template>
+<template id="pr-4" data-title="PR 4 · Keep memory readable on demand and install shell rules"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Setup warns when MEMORY.md exceeds 2,048 bytes. Only <code>--compact-claude-memory</code> authorizes replacement (owner decision D3). The new pointer opens the entire original as a sibling topic. An independent backup supports recovery. Rollback uses the same protected publication below, validating the displaced pointer against the generated copy before restoring backup bytes. Preserve later edits for manual reconciliation. Remove only unchanged toolkit rules and managed blocks.</p>
+<h2>Code changes</h2>
+<p>Implementation and test details are agent defaults unless attributed to an owner decision.</p>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>setup.sh:192,728</td><td>Parse the explicit flag. Run the size check even for Claude alone and without sync. Forward dry-run and compaction separately from the opt-in mirror operation.</td></tr><tr><td>scripts/sync-memories.sh:28,46</td><td>Add check-only and compaction-only modes. Both return before mirror writes. Preserve the existing standalone sync command.</td></tr><tr><td>scripts/sync-memories.sh:84–95</td><td>Inspect MEMORY.md before filtering topics or skipping empty projects. Count bytes with wc -c. Warn with path, size and the preview command.</td></tr><tr><td>scripts/sync-memories.sh:99–114</td><td>Keep generated private originals and backups outside the mirror and its index. Leave ordinary topics under the existing sync selection.</td></tr><tr><td>config/shell-hygiene.md (new)</td><td>Prefer native file and search tools. Run commands directly. Avoid shell wrappers and split unrelated mutations into separate calls.</td></tr><tr><td>providers/lib.sh:310,499</td><td>Reuse aw_write_managed_block with the shell-hygiene tag. Respect dry-run and preserve text outside markers.</td></tr><tr><td>providers/claude/install.sh:477, providers/codex/install.sh:85, providers/antigravity/install.sh:86</td><td>Install aw:shell-hygiene in CLAUDE.md, AGENTS.md and GEMINI.md respectively.</td></tr><tr><td>providers/cursor/install.sh:138</td><td>Install aw-shell-hygiene.mdc and aw-gh-elevated.mdc under the Cursor rules directory. Preserve user files on a name conflict.</td></tr><tr><td>config/cursor/aw-gh-elevated.mdc (new)</td><td>For authorized gh, git fetch and git push operations that need elevation, request Cursor permissions on the first invocation. Respect denials and existing approval rules.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Sindri returned SND-CONTEXT-003. The source map at 1712d661a4 shows setup calling the mirror only for selected non-Claude providers. The mirror skips MEMORY.md but copies sibling Markdown files. The following implementation choices are agent defaults.</p>
+<ol><li>Preview with <code>scripts/sync-memories.sh --compact-claude-memory --dry-run</code>. Print a unified diff locally. Do not write a topic, backup, pointer or mirror.</li><li>Skip files at or below the limit. For larger files, choose unused sibling names <code>aw-original-&lt;timestamp&gt;.md</code> and <code>MEMORY.md.aw-bak.&lt;timestamp&gt;</code>. Reserve the generated topic prefix from sync.</li><li>Create both files privately without overwriting existing files. Copy the complete source into each. Compare both copies byte for byte with the source.</li><li>Stage a relative Markdown link to the topic beside MEMORY.md. Include the final newline in the byte count. Reject an oversized pointer.</li><li>Atomically move MEMORY.md into a unique private sibling directory without replacement. Retain this inode even on success for writers with open handles. Compare it to both copies. Publish the pointer only on equality via an atomic no-replace link. On mismatch or failure, restore the displaced file only by no-replace link. Never unlink a competing save. Report all paths, byte counts and the preview command on conflict. Refuse unsupported filesystems before moving.</li><li>When sync is also requested, mirror eligible topics separately. Compaction alone grants no permission to share memory.</li></ol>
+<h2>Tests</h2>
+<ul><li>byte_boundary: Use 2,048 and 2,049 byte fixtures with multibyte text. Only the second warns. Normal setup and memory sync preserve both sources.</li><li>preview: Capture the unified diff in a disposable home. Compare the complete directory before and after preview. Expect zero changes.</li><li>round_trip: Compact a prose-only file with mixed line endings and no final newline. Follow the pointer and compare both independent copies with the original. Restore from backup and compare again.</li><li>interruption: Inject a failed backup, a topic collision and both open-handle writes and rename saves after the final comparison. Verify every edit survives at the live or retained path and conflicts report recovery paths. Repeat during rollback. Repeat successful compaction and expect no extra copies.</li><li>isolation: Run compaction alone and then sync. Verify no original prose reaches the mirror or provider indexes. Confirm unrelated topics still sync.</li><li>rules: Run setup twice for all providers. Verify one hygiene rule per provider, one Cursor elevation rule and unchanged surrounding instructions. Exercise dry-run and rollback.</li><li>startup: Use the same pinned repo, prompt and integrations across Claude Code, Codex, Cursor and Antigravity. Include installed rules and memory in each cold start. Require fewer than 12,000 tokens per provider.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body></html>

@@ -1,35 +1,6 @@
 {
-  "overview": [
-    ["Executor Gateway", "blue"],
-    ["aw-executor-stdio", "violet"],
-    ["Sindri Direct Facade", "green"],
-    ["sindri gateway stdio", "blue"],
-    ["Upstream MCPs", "grey"],
-    ["Sindri Toolkits", "violet"]
-  ],
-  "boot-flow": [
-    ["Before:", "red"],
-    ["After:", "green"],
-    ["Executor search", "blue"],
-    ["Executor call", "blue"],
-    ["Sindri restart", "violet"],
-    ["bounded backoff", "blue"],
-    ["list_changed", "violet"],
-    ["0 restarts", "green"]
-  ],
-  "worktree-resolve": [
-    ["Resolved RepoName", "green"],
-    ["Outside profile", "red"],
-    ["Unique origin", "violet"],
-    ["Resolve MainCheckout", "blue"],
-    ["RepoScope.Longest", "blue"]
-  ],
-  "pr-dag": [
-    ["PR 1:", "blue"],
-    ["PR 2:", "blue"],
-    ["PR 3:", "violet"],
-    ["PR 4:", "violet"],
-    ["Performance Sweep", "green"],
-    ["Bug Sweep", "green"]
-  ]
+  "overview": [["Executor", "blue"], ["Sindri Direct", "green"]],
+  "boot-flow": [["Flush", "blue"], ["Refresh", "green"]],
+  "worktree-resolve": [["Reject", "red"], ["Use the", "green"]],
+  "pr-dag": [["sweep", "green"], ["Executor", "blue"]]
 }

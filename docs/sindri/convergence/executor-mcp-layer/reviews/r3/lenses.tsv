@@ -1,0 +1,5 @@
+productReview	run	fresh	/Users/joi/personal/agentic-workflow/.claude/worktrees/wf-stage-todo-design-12-20-design_new/docs/sindri/convergence/executor-mcp-layer/reviews/r3/product-review.md	
+archReview	run	fresh	/Users/joi/personal/agentic-workflow/.claude/worktrees/wf-stage-todo-design-12-20-design_new/docs/sindri/convergence/executor-mcp-layer/reviews/r3/arch-review.md	
+planDesignReview	run	fresh	/Users/joi/personal/agentic-workflow/.claude/worktrees/wf-stage-todo-design-12-20-design_new/docs/sindri/convergence/executor-mcp-layer/reviews/r3/design-review.md	
+planDevexReview	run	fresh	/Users/joi/personal/agentic-workflow/.claude/worktrees/wf-stage-todo-design-12-20-design_new/docs/sindri/convergence/executor-mcp-layer/reviews/r3/devex-review.md	
+cso	run	fresh	/Users/joi/personal/agentic-workflow/.claude/worktrees/wf-stage-todo-design-12-20-design_new/docs/sindri/convergence/executor-mcp-layer/reviews/r3/security-review.md	

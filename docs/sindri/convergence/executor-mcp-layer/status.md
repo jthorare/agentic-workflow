@@ -1,23 +1,70 @@
-# Status — `executor-mcp-layer`
+# What changed since the last review
 
-- **Date:** 2026-12-17
-- **State:** Draft (script-verified packet ready for tldraw rendering & review)
-- **Title:** Executor MCP Layer, Compact Sindri Facade & Boot Diet
-- **Roadmap alignment:** Reconciles `#4920` (Boards M6 PR 11 stdio reconnect + `notifications/tools/list_changed`, and D11 boot-diet memory pointer) and `#4239` (Turn-0 context budget & shell hygiene).
+- Setup requires a real call after credential expiry and checks that children inherit no credentials.
+- Setup reports each active route and exits 1 if any provider fails.
+- Explicit full mode overrides compact discovery. Switching checkouts requires a new session.
+- Executor limits concurrent catalog reads. The gateway combines pending notices when output stalls.
+- Memory recovery runs before scanning. Restore selects a backup by path and preserves competing edits.
+- Setup help covers migration and doctor explains how to undo a full-mode override.
+- Compaction checks free space before writing. Startup tests hold shell instructions constant.
+- Both closing sweeps state who can accept exceptions and how to close findings.
 
-## Summary of Scope (4 PRs + 2 Closing Sweeps)
-1. **PR 1 (`M1 · Unified Lazy MCP Layer`):** Wire Executor (`http://127.0.0.1:4312/mcp`, 6 lazy tools) into `setup.sh`, `providers/lib.sh`, all 4 providers (HTTP + bearer env ref for Claude/Codex/Cursor; `aw-executor-stdio` shim for Antigravity), `--no-executor` opt-out, and `DoctorRules.Executor`.
-2. **PR 2 (`M2 · Compact Sindri & Zero-Restart Gateway`):** Shrink Sindri eager `tools/list` from 47+ tools to 8 core direct tools (`mcp.surface: compact|full`, default `compact`) while keeping long-tail tools callable via Executor; harden `GitRepoLocator` (`--git-common-dir` normalization, `worktree list --porcelain` primary checkout, unique `origin` fallback).
-3. **PR 3 (`M2 · Compact Sindri & Zero-Restart Gateway`):** Ship `sindri gateway stdio` with bounded exponential backoff (`100ms..5s`, 30 s call cap, `SND-GW-002`) and SSE-driven MCP `notifications/tools/list_changed` on Sindri restart or `ToolkitSupervisor` state transitions.
-4. **PR 4 (`M3 · Boot Diet & Shell Hygiene`):** Enforce `<= 2 KB` pointer `MEMORY.md` in `scripts/sync-memories.sh` (with prose extraction, timestamped backup, and `--dry-run` unified diff), add `aw:shell-hygiene` managed block across all 4 providers, and add Cursor `~/.cursor/rules/aw-gh-elevated.mdc`.
-5. **Ph 5 (Performance sweep)** and **Ph 6 (Bug sweep)** closing phases.
+## Scope and decisions
 
-## Open Questions (Owner: Joi)
-1. **Q1:** Default-on Executor with `--no-executor` opt-out vs opt-in flag for one sprint?
-2. **Q2:** Enable unique `origin` remote fallback in `GitRepoLocator` for standalone CoW clones (`clove` / T3), or restrict strictly to `--git-common-dir` + `worktree list`?
-3. **Q3:** Keep `MEMORY.md` compaction explicit via `--compact-claude-memory` (with `setup.sh` warning when `> 2 KB`) vs automatic under `--with-memory-sync`?
+Joi approved the plan on December 21. The December 17 draft left the first three questions open. See $AW_DIR/plans/2026-12-21-sindri-executor-mcp/interview.md and plan.md.
 
-## Reconciliation Notes
-- `#4920` (Boards M6 PR 11): Covered directly by PR 3 (`sindri gateway stdio` + `notifications/tools/list_changed`) so all providers inherit zero-restart reload without per-provider client hacks.
-- `#4920` (Boards M6 D11) & `#4239`: Covered directly by PR 4 (`scripts/sync-memories.sh` 2,048-byte pointer cap, mirroring Tanner's 20,178 B → 194 B drop, plus `aw:shell-hygiene` and `aw-gh-elevated.mdc`).
-- Existing `SindriProfile` canonical hash: Unchanged when `mcp:` is omitted (`[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`).
+- D1 "Enable Executor and compact mode by default."
+- D2 "Require clone registration."
+- D3 "Compact MEMORY.md explicitly."
+- D4 "Measure 500 ms from tools/list readiness."
+- D5 "Yes, looks good - go ahead and start system-design." This confirms the acceptance tests in plan.md including the token limit, live changes and recovery.
+- D6 "Yes, approve the three Mermaid SVGs as final and finish system-design."
+
+## Surfaces and counts
+
+Sindri lenses, query and neighbors returned SND-CONTEXT-003. Fetch could not lock origin/HEAD. git ls-remote origin HEAD matched origin/main at 1712d661a4. GitHub CLI lacked authentication. The interview supplies the requirements.
+
+- [Setup](map-screens.md) uses two CLI and two JSON writers. Check both Claude Xcode paths.
+- [Catalog and memory](map-data.md) count eight compact tools and three mirror destinations.
+- [Gateway and identity](map-services.md) show how a two-second poll misses changes. Keep the existing Git identity checks.
+
+## TDD notes
+
+The readiness marker and stream protocol are proposals. No database or application screen changes. The product page describes CLI behavior. The issue estimate of 58,000 tokens lacks a comparable sample. No setup, memory rewrite or production measurement ran.
+
+The overview retains its tldraw export. The final Mermaid diagrams are [live refresh](diagrams/boot-flow.svg), [repository lookup](diagrams/worktree-resolve.svg) and [PR order](diagrams/pr-dag.svg) (D6).
+
+## Tracker
+
+[Executor MCP (#5510)](https://github.com/jthorare/agentic-workflow/issues/5510) remains the tracker. The design packet is complete. Implementation and both closing sweeps remain separate work.
+
+## Verification
+
+[Render review](shots/review.md) passed at 1280 and 390 px. Inspected all 18 slides and opened all four PR dialogs. Sindri library validation passed. Checked 18 manifest paths and eight section anchors. Playwright used the available Chromium headless shell build 1243 because build 1259 was absent.
+
+The December 17 native canvas contains the obsolete origin fallback. Use the final SVGs linked above for review and implementation.
+
+
+## Round 3 design checks
+
+The first-party Executor v1 build and native adapters are proposed implementation work. No compatible provider version has been demonstrated. Keep direct routes until the real transport tests pass. The previous round covered registration isolation, private launch credentials, scoped calls, fresh discovery and retained memory files. The review ledger records the incoming findings pending re-review.
+
+| Finding | Design and test coverage |
+|---|---|
+| R1-07 | PR 3 · Stalled reader |
+| R1-09 | PR 4 · Second copy runs out of space |
+| R1-11 | ROI and PR 4 · Missing counts and fixed input |
+| R1-13 | PR 2 · Restore the prior surface |
+| R1-14 | PR 1 · Migration help |
+| R1-15 | PR 4 · Private topic aliases |
+| R1-16 | Performance sweep · Written exception |
+| R1-17 | Bug sweep · Written closure |
+| R1-18 | PR 4 · Matched shell instructions |
+| R3-01 | PR 1 · Real calls after expiry |
+| R3-02 | PR 4 · Forced termination during both moves |
+| R3-03 | PR 3 · Concurrent catalog reads |
+| R3-04 | PR 1 · Checkout switch |
+| R3-05 | PR 4 · Restore by backup path |
+| R3-06 | PR 2 · Partial failure |
+| R3-07 | PR 1 · Child process isolation |
+| R3-08 | PR 2 · Explicit full mode |

@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "BLOCKED",
+      "finished": "2026-12-22T06:20:29Z",
+      "lenses": {
+        "productReview": "NEEDS_WORK",
+        "archReview": "BLOCKED",
+        "planDesignReview": "PASS",
+        "planDevexReview": "NEEDS_WORK",
+        "cso": "NEEDS_WORK"
+      }
+    },
+    {
+      "round": 2,
+      "verdict": "PASS",
+      "finished": "2026-12-22T06:25:32Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "PASS",
+        "planDesignReview": "PASS",
+        "planDevexReview": "PASS",
+        "cso": "PASS"
+      }
+    },
+    {
+      "round": 3,
+      "verdict": "NEEDS_WORK",
+      "finished": "2026-12-22T06:51:19Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "NEEDS_WORK",
+        "planDesignReview": "PASS",
+        "planDevexReview": "PASS",
+        "cso": "PASS"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "severity": "CRITICAL",
+      "lens": "archReview",
+      "location": "prs/pr-04.md:35–37,45",
+      "finding": "A1 TLC found that an editor can save MEMORY.md after the last comparison and lose those bytes when the pointer replaces it.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-01",
+      "opened": 1,
+      "note": "prs/pr-04.md:39 retains the displaced inode and publishes and restores without replacement. TP-21 exercises both save types."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "productReview, archReview, planDevexReview",
+      "location": "prs/pr-02.md:17–21",
+      "finding": "P1, A2, DX-2 A Claude-only upgrade can switch an existing Codex client without Executor to eight tools.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-02",
+      "opened": 1,
+      "note": "prs/pr-02.md:20–23 scopes readiness to a validated gateway registration. TP-9 covers mixed providers."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "archReview",
+      "location": "prs/pr-03.md:28–32",
+      "finding": "A3 Gateway notices leave Executor's own index stale.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-03",
+      "opened": 1,
+      "note": "prs/pr-03.md:39 fetches current schemas per lookup and call and rejects stale dispatch. TP-14 tests removal."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "cso",
+      "location": "prs/pr-01.md:20–26",
+      "finding": "SEC-1 A replacement loopback listener can receive the bearer on reconnect.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-04",
+      "opened": 1,
+      "note": "prs/pr-01.md:22,37,48 requires verification of the installation trust anchor and IP before releasing credentials on every connection. The replacement listener must receive zero sentinel bytes."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "cso",
+      "location": "prs/pr-01.md:20–25,35–36",
+      "finding": "SEC-2 Shared Executor lacks trusted session and checkout identity for call, execute and resume.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-05",
+      "opened": 1,
+      "note": "prs/pr-01.md:23,40,48 binds the bearer to the session and checkout, denies missing scope and foreign resumes before dispatch and tests concurrent checkouts."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDevexReview",
+      "location": "prs/pr-01.md:20–25,35–38",
+      "finding": "DX-1 A fresh desktop launch may lack AW_EXECUTOR_TOKEN after setup exits.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-06",
+      "opened": 1,
+      "note": "prs/pr-01.md:23,37,48 specifies OS credential retrieval by a launcher, a clean desktop launch and preservation of direct routes if the handoff fails."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "archReview",
+      "location": "prs/pr-03.md:30–34",
+      "finding": "F3 Slow stdout readers can block the write semaphore past the 500 ms deadline.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-07",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "archReview",
+      "location": "prs/pr-01.md discovery",
+      "finding": "A5 Concurrent index fetches lack sharing rules.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-08",
+      "opened": 1,
+      "note": "prs/pr-03.md:39 explicitly chooses independent full fetches under caller authorization."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "archReview",
+      "location": "prs/pr-04.md:37",
+      "finding": "Prior A6 The second private copy can exhaust free space.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-09",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "archReview",
+      "location": "prs/pr-01.md through pr-04.md",
+      "finding": "A7 Transport, fallback, event ordering and shell rules lack attribution.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-10",
+      "opened": 1,
+      "note": "prs/pr-01,02,04 line 17 and pr-03 line 26 attribute implementation and test defaults."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "tdd.html#roi, TP-24",
+      "finding": "P1 Native counts may be missing or fixed startup input alone may consume the 12,000-token budget.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-11",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "prs/pr-04.md:45",
+      "finding": "UX1 The user gets no recovery instructions on a conflicting save.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-12",
+      "opened": 1,
+      "note": "prs/pr-04.md:39 now reports all paths, sizes and the preview command on conflict. Line 47 tests recovery paths."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview, planDevexReview",
+      "location": "prs/pr-01.md:29, prs/pr-02.md:31",
+      "finding": "Prior UX2 and DX-3 Doctor omits temporary full mode and the override persists after repair.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-13",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-01.md:17–30",
+      "finding": "Prior DX-4 Installation help lacks migration instructions.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-14",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "cso",
+      "location": "prs/pr-04.md:24,36–40, TP-22",
+      "finding": "SEC-2 A topic alias can expose a private original through sync and index generation.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-15",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "LOW",
+      "lens": "archReview",
+      "location": "doc.md Ph5",
+      "finding": "Prior A8 The written exception rule lacks local attribution.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-16",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "LOW",
+      "lens": "archReview",
+      "location": "doc.md Ph6",
+      "finding": "Prior A9 The tracker and written closure requirements lack local attribution.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-17",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "LOW",
+      "lens": "productReview",
+      "location": "prs/pr-04.md, TP-24",
+      "finding": "Prior P3 Different shell instructions can distort measured savings.",
+      "status": "open",
+      "updated": 3,
+      "id": "R1-18",
+      "opened": 1,
+      "note": ""
+    },
+    {
+      "severity": "HIGH",
+      "lens": "archReview",
+      "location": "prs/pr-01.md:20–27,36–40",
+      "finding": "F1 The plan names no Executor distribution implementing the broker contract. A clean desktop launch can pass setup and lose calls when the bearer expires.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-01",
+      "opened": 3,
+      "note": ""
+    },
+    {
+      "severity": "HIGH",
+      "lens": "archReview",
+      "location": "prs/pr-04.md:38–39, TP-21",
+      "finding": "F2 A process killed after moving MEMORY.md but before publishing the pointer leaves the index missing. The next scan can skip it.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-02",
+      "opened": 3,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "archReview",
+      "location": "prs/pr-03.md:39",
+      "finding": "F4 Independent full catalog fetches have no concurrency bound.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-03",
+      "opened": 3,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "prs/pr-01.md:40, product-design.html#clone",
+      "finding": "P2 Switching registered checkouts invalidates the session without explaining how to resume.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-04",
+      "opened": 3,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview, planDevexReview",
+      "location": "prs/pr-04.md:13,35–39,46–47",
+      "finding": "UX1 and DX-1 No user command selects a backup and performs the protected restore.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-05",
+      "opened": 3,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview, planDevexReview",
+      "location": "prs/pr-01.md:37–42, TP-9",
+      "finding": "UX2 and DX-2 Partial setup lacks a specified exit status and summary of active routes.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-06",
+      "opened": 3,
+      "note": ""
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "cso",
+      "location": "prs/pr-01.md:23,41,50",
+      "finding": "SEC-1 Child processes could inherit AW_EXECUTOR_TOKEN undetected.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-07",
+      "opened": 3,
+      "note": ""
+    },
+    {
+      "severity": "LOW",
+      "lens": "productReview, planDesignReview",
+      "location": "product-design.html:145, TP-8",
+      "finding": "P3 and UX3 The eight-tool promise omits explicit full mode.",
+      "status": "open",
+      "updated": 3,
+      "id": "R3-08",
+      "opened": 3,
+      "note": ""
+    }
+  ],
+  "kind": "packet",
+  "source": "/Users/joi/personal/agentic-workflow/.claude/worktrees/wf-stage-todo-design-12-20-design_new/docs/sindri/convergence/executor-mcp-layer"
+}

@@ -1,8 +1,5 @@
 flowchart TB
-    BEFORE["Before: 58k Turn-0 tokens\neager schemas + 20 KB MEMORY.md"] -.->|replaced by| BOOT["After: <12k Turn-0 tokens\n6 Executor + 8 Sindri + <2 KB pointer"]
-    BOOT --> NEED["Agent needs Linear, Slack,\nor Sindri Toolkit tool"]
-    NEED --> SEARCH["Executor search + describe\non-demand schema fetch"]
-    SEARCH --> CALL["Executor call / execute\nruns upstream or toolkit"]
-    RELOAD["Sindri restart or\ntoolkit start / stop"] --> BACKOFF["sindri gateway stdio\nbounded backoff reconnect"]
-    BACKOFF --> NOTIFY["Emit MCP\nnotifications/tools/list_changed"]
-    NOTIFY --> REFRESH["Live session refreshes tools\n0 restarts required"]
+ A["Serve ready after restart"] --> C["Read generation and revision"]
+ B["Toolkit change commits"] --> C
+ C -->|New value| D["Flush tools/list_changed within 500 ms"]
+ D --> E["Refresh discovery in the same session"]
