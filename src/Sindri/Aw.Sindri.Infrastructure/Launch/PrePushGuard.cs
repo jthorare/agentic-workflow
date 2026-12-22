@@ -46,7 +46,20 @@ internal static class PrePushGuard
             return null;
         }
 
-        return await InstallAt(Path.GetFullPath(hooks, workDir), cancellationToken).ConfigureAwait(false);
+        var hooksDir = Path.GetFullPath(hooks, workDir);
+        if (await InstallAt(hooksDir, cancellationToken).ConfigureAwait(false) is { } installError)
+        {
+            return installError;
+        }
+
+        // Repos with core.hooksPath inside the worktree (e.g. .husky/_) get an untracked pre-push file; exclude it in info/exclude so clean-checkout checks stay green.
+        var relative = Path.GetRelativePath(Path.GetFullPath(workDir), Path.Combine(hooksDir, "pre-push")).Replace('\\', '/');
+        if (!Path.IsPathRooted(relative) && !relative.StartsWith("..", StringComparison.Ordinal) && !relative.StartsWith(".git/", StringComparison.Ordinal))
+        {
+            return await StepFactWriter.Excluded(workDir, [relative], cancellationToken).ConfigureAwait(false);
+        }
+
+        return null;
     }
 
     /// <summary>Atomically installs the hook directly in <paramref name="hooksDirectory"/>.</summary>
