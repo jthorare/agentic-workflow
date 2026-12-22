@@ -16,7 +16,7 @@ internal static class BoardSignature
     internal static string Of(ComposedBoardView board)
     {
         var text = new StringBuilder();
-        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{board.Board.ProjectKey}\n{board.Board.AutoMove}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{board.Board.ProjectKey}\n{board.Board.AutoMove}\n{board.Board.Assignee?.WorkspaceKey}\n{board.Board.SyncedAt:O}\n{board.Saved?.Count ?? 0}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
         Source(text, board.Github);
         foreach (var card in board.Cards ?? [])
         {
@@ -34,6 +34,11 @@ internal static class BoardSignature
         foreach (var card in board.SessionOnly ?? [])
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n");
+        }
+
+        foreach (var card in board.Removed ?? [])
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"r\t{card.Id}\t{card.Title}\t{card.Version}\n");
         }
 
         return text.ToString();

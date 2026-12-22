@@ -118,7 +118,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<AgentTargetResolver>().AddSingleton<AgentLaunchRecorder>().AddSingleton(AgentRuntimeOptions.Default)
         .AddSingleton<AgentLaunchEnded>()
         .AddSingleton(static p => new AgentLaunchStart(p.GetRequiredService<AgentLaunchWaiting>(), p.GetRequiredService<AgentLaunchRecorder>(), p.GetRequiredService<IRunDiff>(), p.GetRequiredService<AgentLaunchEnded>(), p.GetRequiredService<ModelPicker>()))
-        .AddSingleton<AgentNodeReading>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
+        .AddSingleton<AgentNodeReading>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSwitchSignals>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
         .AddSingleton(static p => new SkillNodeRuntime(
             new SkillNodeLaunching(p.GetRequiredService<AgentNodeReading>(), p.GetRequiredService<AgentNodeLaunching>(), p.GetRequiredService<Core.Graph.IWorkflowStore>(), p.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance,
                 p.GetRequiredService<IGraphModelPort>(), p.GetRequiredService<AgentLaunchStart>(), p.GetService<IResourceProvisioner>())

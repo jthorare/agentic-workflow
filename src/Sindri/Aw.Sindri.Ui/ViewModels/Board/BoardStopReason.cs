@@ -43,19 +43,9 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
         }
 
         text = text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text;
-        if (text.StartsWith("lost", StringComparison.Ordinal))
+        if (SessionEnd(text) is { } ended)
         {
-            return new("The agent session stopped reporting before it finished.", Retry);
-        }
-
-        if (text.StartsWith("idle:", StringComparison.Ordinal))
-        {
-            return new("The agent sat at its prompt without a finished result.", Retry);
-        }
-
-        if (text.StartsWith("timeout:", StringComparison.Ordinal))
-        {
-            return new("The step ran past its time limit.", Retry);
+            return ended;
         }
 
         // why: the session is closed by now, so the answer goes in before the step is run again
@@ -71,6 +61,22 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
 
         // why: a code step's InvalidOperationException is the sentence its author wrote; the type name says nothing to the owner
         return new(text.Replace(CodeThrew, "SND-CODE-004: ", StringComparison.Ordinal), Fix);
+    }
+
+    // The ways a session ends without a result, or null when the text is something else.
+    private static BoardStopReason? SessionEnd(string text)
+    {
+        if (text.StartsWith("lost", StringComparison.Ordinal))
+        {
+            return new("The agent session stopped reporting before it finished.", Retry);
+        }
+
+        if (text.StartsWith("idle:", StringComparison.Ordinal))
+        {
+            return new("The agent sat at its prompt without a finished result.", Retry);
+        }
+
+        return text.StartsWith("timeout:", StringComparison.Ordinal) ? new("The step ran past its time limit.", Retry) : null;
     }
 
     /// <summary>A served error as it may be drawn: cleaned, on one line, with secret shapes masked.</summary>

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -41,7 +42,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     {
         var reference = new AgentNodeRef(_run, node.Id, itemIndex);
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
-        var launch = address.Launch().Value;
+        var launch = new StrongBox<string>(address.Launch().Value);   // why: a continuation on another agent replaces it, and a cancel must stop the one that runs
         var events = new NodeAgentRecorder(_run, node.Id, itemIndex, Workflow.Patched("node-agent-events-1")) { Asks = Workflow.Patched("node-agent-ask-1") };
         events.Launched(address.Launch(), address.WorkBranch);
         try
@@ -65,12 +66,12 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
 
             return started.TestOutput is { } stand
                 ? new GraphBlockOutcome(NodeRunStatus.Succeeded, started.Input, stand, ["out"], Error: null)
-                : await Supervise(new AgentWait(node.Id, itemIndex, launch), started, address, reference, events).ConfigureAwait(true);
+                : await Supervise(launch, started, address, reference, events).ConfigureAwait(true);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
             // why: a cancel stops the session, and the stop is written detached so the cancel does not cancel it; there is nothing to measure
-            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(Current?.Launch ?? launch, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
+            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch.Value, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
             await events.RecordCancelled().ConfigureAwait(true);   // why: the series would end on 'working' otherwise; written detached like the close
             throw;
         }
@@ -149,13 +150,64 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         }
     }
 
-    private async Task<GraphBlockOutcome> Supervise(AgentWait wait, AgentNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    private async Task<GraphBlockOutcome> Supervise(StrongBox<string> launch, AgentNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    {
+        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+        var startHead = started.Launched.StartHead;
+        var (ending, closed) = await WatchSession(wait, started, reference, events).ConfigureAwait(true);
+        var spent = 0;
+
+        // why: one continuation per node run. Patched is read only for an ending an older history can't hold.
+        if (MayContinue(wait, ending, reference) && Workflow.Patched("multi-sub-turn-1"))
+        {
+            spent = closed.Tokens;
+            await Announce(wait: null).ConfigureAwait(true);   // a report has no session to come from until the next one is up
+            reference = reference with { Pivot = true, From = started.Launched.Agent, After = wait.Launch };
+            launch.Value = address.PivotLaunch().Value;
+            events.Launched(address.PivotLaunch(), address.WorkBranch);
+            var stopped = $"switch: {reference.From} was stopped and the continuation did not start";
+            try
+            {
+                started = await Launch(reference, events).ConfigureAwait(true);
+            }
+            catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
+            {
+                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+                return Failed(input: null, $"{stopped}: {e.InnerException?.Message ?? e.Message}") with { Tokens = spent };
+            }
+
+            if (started.Launched.Failure is { } failure)
+            {
+                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+                return Failed(started.Input, $"{stopped}: {failure.Text}") with { Tokens = spent };
+            }
+
+            wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+            started = started with { Timeout = ending.Left };   // why: the switch does not restart the node's clock
+            (ending, closed) = await WatchSession(wait, started, reference, events, startHead).ConfigureAwait(true);
+        }
+
+        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
+        var tokens = spent + closed.Tokens;
+        if (ending.Failure is { } reason)
+        {
+            return Failed(started.Input, reason, ending.FailureOutput) with { Tokens = tokens };   // why: a failed session spent its tokens too (#3805)
+        }
+
+        return Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed) with { Tokens = tokens };
+    }
+
+    private static bool MayContinue(AgentWait wait, AgentNodeEnding ending, AgentNodeRef reference) => ending.Continuable && !reference.Pivot && !wait.TakenOver && ending.Left > TimeSpan.Zero;
+
+    // Waits on one session and closes it. startHead is the node's start when an earlier session already worked in the worktree, so the diff signal covers both.
+    private async Task<(AgentNodeEnding Ending, AgentNodeClosed Closed)> WatchSession(AgentWait wait, AgentNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events, string? startHead = null)
     {
         wait.Left = started.Timeout;
         var launched = started.Launched;
         var tokens = 0;
         AgentNodeEnding ending;
         AgentNodeClosed? parkedClose = null;
+        var from = startHead ?? started.Launched.StartHead;
         while (true)
         {
             ending = await Attend(wait, started with { Launched = launched }, reference, events).ConfigureAwait(true);
@@ -165,7 +217,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             }
 
             // why: the ended session is measured and stopped before another is started, so a node never has two
-            parkedClose = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, launched.Worktree, started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
+            parkedClose = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, launched.Worktree, from, Measure: true)), _agentRead).ConfigureAwait(true);
             tokens += parkedClose.Tokens;
             var parked = await Park(wait, reference).ConfigureAwait(true);
             if (parked.Resumed is not { } resumed)
@@ -184,15 +236,9 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             await Hold(wait, held: false).ConfigureAwait(true);   // the human's report ended the node while it was held
         }
 
-        var closed = parkedClose ?? await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, launched.Worktree, started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
+        var closed = parkedClose ?? await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, launched.Worktree, from, Measure: true)), _agentRead).ConfigureAwait(true);
         tokens += parkedClose is null ? closed.Tokens : 0;
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        if (ending.Failure is { } reason)
-        {
-            return Failed(started.Input, reason, ending.FailureOutput) with { Tokens = tokens };   // why: a failed session spent its tokens too (#3805)
-        }
-
-        return Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed) with { Tokens = tokens };
+        return (ending, closed with { Tokens = tokens });
     }
 
     // Waits on one session of the node: its report, its end, or its time limit.
@@ -271,12 +317,14 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
 
             if (watch.IsCompleted)
             {
-                if (watch.IsCompletedSuccessfully && HasTimers(wait) && Unrecoverable(await watch.ConfigureAwait(true)) is null)
+                // why: a timer keeps the step, also after a usage limit: the switch waits until the step has run again. A switch asked by hand happens at once; the timers are the node's, so the next session gets them.
+                if (watch.IsCompletedSuccessfully && HasTimers(wait) && await watch.ConfigureAwait(true) is var state && state.EndedAs != AgentSessionEnd.SwitchRequested && Unrecoverable(state) is null)
                 {
                     return new AgentNodeEnding(Outputs: null, Failure: null) { Park = true };
                 }
 
-                return await Ended(watch, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true);
+                var ended = await Ended(watch, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true);
+                return ended.Continuable ? ended with { Left = remaining } : ended;
             }
 
             if (!met)
@@ -330,6 +378,6 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             return new AgentNodeEnding(recovered.Outputs, Failure: null);
         }
 
-        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files));
+        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), Continuable: state.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested);
     }
 }

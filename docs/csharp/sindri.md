@@ -852,11 +852,35 @@ The `worktree-collision-radar` service runs every 30 seconds. It reads no model 
 
 A `run_agent` launch fails with `SND-WT-011` when its worktree changes a Terraform root that another active worktree of the repo changes too. The check reads the radar's last scan and starts no git call. It lets the launch go when the radar has no scan for that folder. A shared code file never blocks. Pause the radar with `sindri services pause worktree-collision-radar`.
 
+## Assigned to me boards
+
+A board can follow the open Linear issues assigned to the person whose key the profile holds, from every team and
+project. It binds the workspace id and user id, never the display name.
+
+| What | CLI | API | MCP |
+|---|---|---|---|
+| Make one | `sindri board create <name> --assigned-to-me` | `POST /sindri/boards` with `"assignedToMe": true` | `board_create` with `assignedToMe: true` |
+| Connect a manual board | `sindri board assign <board>` | `POST /sindri/boards/{board}/assignee` | none |
+| Refresh | `sindri board sync <board>` | `POST /sindri/boards/{board}/sync-linear` | `board_sync_linear` |
+
+In the app, choose **Assigned to me** in Add board, or **Follow my Linear assignments** in a board's settings.
+The `board-linear-sync` service refreshes these boards every two minutes.
+
+- The board shows only the cards of the last completed read. It shows no PR-only and no session-only cards.
+- Triage and backlog issues go to Backlog, unstarted to To Do, started to In Progress, and a started state whose
+  name has "review" to In Review. Completed, canceled and duplicate issues aren't on the board.
+- An issue that is unassigned or closed leaves the board. Its card, links and history are kept, and the same card
+  returns with the issue. Board settings lists kept cards under **Saved cards**.
+- A failed or partial read changes nothing. The read stops at 100 pages, 5,000 issues or 30 seconds.
+- The owner and any agent session can make, connect, read and sync such a board.
+- A card can't be added by hand. Triage and project boards can't be connected.
+- Sindri only reads from Linear.
+
 ## Board cards (`sindri board card`)
 
 One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb (no caller gets `SND-AUTH-002`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
 
-MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
+MCP exposes full human/agent parity through these `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, `board_card_remove`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
 
 | Verb | Route | What it does |
 |---|---|---|
@@ -865,9 +889,25 @@ MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, 
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
+| `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
+| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a removed card back in its column. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
-`--version <n>` on `link`, `reopen`, `hands-off` and `move` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+`--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+
+### Remove from board and restore
+
+The card menu's **Remove from board** (with **Undo**), MCP `board_card_remove` and `sindri board card remove` record one event, `board.card.archive.set`. The card, its column, links and history stay, so `sindri views rebuild` keeps it removed. Sindri never touches the Linear issue, pull request, branch, worktree or run history.
+
+While a card is removed:
+
+- A move or a reopen is refused (`SND-CARD-409`), and automation treats it like a hands-off card (`SND-BOARD-003`), so no run starts on it.
+- Linear sync, an upsert and `sindri session bind` don't bring it back. Its open PR doesn't come back as a PR-only card.
+- The board lists it: **Removed (N)** on the page, the `Removed` block of `sindri board show`, and `board.removed` in the API.
+
+A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
+
+`restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
 
 ### Hands-off
 
@@ -1334,3 +1374,13 @@ The scheduler leaves the first two minutes free of scheduled index builds and ma
 ## MCP stdio gateway
 
 `sindri gateway stdio [--repo NAME]` is a stdio MCP server a provider can register in place of the HTTP endpoint (Executor MCP layer, PR 3). It forwards each JSON-RPC line to the stateless `/sindri/mcp`, finds the control plane's port again on every try, and survives a Sindri restart: a call waits with bounded backoff (100 ms doubling to 5 s) and answers `SND-GW-002` (-32001) after 30 s. It advertises `tools.listChanged` and writes `notifications/tools/list_changed` when Sindri comes back or when the polled `tools/list` (every 2 s once the client initialized) changes, such as when a toolkit starts or `mcp.surface` is edited. Without `--repo` it takes the repo of the working directory from the profile. It never starts Sindri. At most 32 requests are in flight; further input lines wait. stdout holds frames only; diagnostics go to stderr.
+
+## Replying from a board card
+
+The box under a stored card's detail panel, `sindri board card reply <card> (--text <text> | --stdin) [--reply-id <uuid>]`, the MCP tool `board_card_reply` and
+`POST /sindri/boards/cards/{card}/reply` send one reply. It goes to the question the card's run is asking, else to the terminal of the run's live launch or of a
+launch linked to the card (tmux only, one line). Nothing is started or resumed. Exit 0 delivered, 3 delivery unknown, 2 refused and nothing sent.
+
+A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
+destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
+`sindri board card show <card>` lists the delivered replies and where the next one would go.

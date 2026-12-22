@@ -91,18 +91,7 @@ internal static class BoardRunFormatting
 
         var target = step.Length > 0 ? step : wf;
         var glyph = stale ? "⚠" : "⚡";
-        var parts = new List<string>(3) { $"{glyph} Running {target}" };
-        if (elapsed.Length > 0)
-        {
-            parts.Add(elapsed);
-        }
-
-        if (activity.Length > 0)
-        {
-            parts.Add(activity);
-        }
-
-        return string.Join(" · ", parts);
+        return string.Join(" · ", new[] { $"{glyph} Running {target}", elapsed, activity }.Where(static part => part.Length > 0));
     }
 
     private static string LockWaitLabel(BoardCardLockWaitView wait) =>

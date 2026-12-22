@@ -39,8 +39,14 @@ internal static partial class BoardTools
     /// <summary>board_card_reopen's name.</summary>
     internal const string CardReopen = "board_card_reopen";
 
+    /// <summary>board_card_remove's name.</summary>
+    internal const string CardRemove = "board_card_remove";
+
     /// <summary>board_card_hands_off's name.</summary>
     internal const string CardHandsOff = "board_card_hands_off";
+
+    /// <summary>board_card_reply's name.</summary>
+    internal const string CardReply = "board_card_reply";
 
     /// <summary>board_bindings_list's name.</summary>
     internal const string BindingsList = "board_bindings_list";
@@ -88,6 +94,7 @@ internal static partial class BoardTools
             ["name"] = ContextTools.Property("string", "Board name, 1 to 80 characters on one line"),
             ["repo"] = ContextTools.Property("string", "Optional profile repo name or owner/name whose open PRs this board reads"),
             ["projectKey"] = ContextTools.Property("string", "Optional Linear project key ('linear:project/<id>') or attached project id ('prj_...') to pull Linear issues from"),
+            ["assignedToMe"] = ContextTools.Property("boolean", "True makes a board of the connected Linear user's open assigned issues across projects; not with projectKey"),
         }, required: ["name"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };
@@ -109,6 +116,19 @@ internal static partial class BoardTools
         Description = "List the open PRs the radar says are getting left behind (conflicts, failing CI, ready to merge, review waiting, stale), most idle first, from one board or from every board. Titles and authors are forge text, fenced as untrusted; PR bodies and comments are never returned.",
         InputSchema = ContextTools.Schema(ContextTools.PageProperties(("board", ContextTools.Property("string", "Optional board id to read one board; leave out to read every board")))),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
+    };
+
+    private static Tool CardReplyTool { get; } = new()
+    {
+        Name = CardReply,
+        Description = "Send one reply from a board card to the question its run is asking, else to the card's live agent terminal (one line). Sent at most once per replyId; 'uncertain' means delivery could not be proven. board_card_get shows delivered replies and where the next one would go.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["card"] = CardIdProp,
+            ["text"] = ContextTools.Property("string", "The reply, 1 to 4000 characters"),
+            ["replyId"] = ContextTools.Property("string", "Optional lower-case UUID; repeat it to learn what became of a send"),
+        }, required: ["card", "text"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };
 
     private static Tool CardGetTool { get; } = new()
@@ -182,6 +202,19 @@ internal static partial class BoardTools
             ["version"] = VersionProp,
         }, required: ["card", "reason"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
+    };
+
+    private static Tool CardRemoveTool { get; } = new()
+    {
+        Name = CardRemove,
+        Description = "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["card"] = CardIdProp,
+            ["restore"] = ContextTools.Property("boolean", "True puts a removed card back; leave out to remove it"),
+            ["version"] = VersionProp,
+        }, required: ["card"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
     private static Tool CardHandsOffTool { get; } = new()
@@ -268,5 +301,5 @@ internal static partial class BoardTools
 
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
-        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardHandsOffTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool];
+        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, CardReplyTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool];
 }
