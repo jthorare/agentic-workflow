@@ -30,6 +30,18 @@ public static partial class EventTypes
     /// <summary>A card was reopened (issue 5247).</summary>
     public const string BoardCardReopened = "board.card.reopened";
 
+    /// <summary>Records board.card.reply.requested.</summary>
+    public const string BoardCardReplyRequested = "board.card.reply.requested";
+
+    /// <summary>Records board.card.replied.</summary>
+    public const string BoardCardReplied = "board.card.replied";
+
+    /// <summary>Records board.card.reply.rejected.</summary>
+    public const string BoardCardReplyRejected = "board.card.reply.rejected";
+
+    /// <summary>Records board.card.reply.reconciled.</summary>
+    public const string BoardCardReplyReconciled = "board.card.reply.reconciled";
+
     /// <summary>A card was removed from its board.</summary>
     public const string BoardCardRemoved = "board.card.removed";
 

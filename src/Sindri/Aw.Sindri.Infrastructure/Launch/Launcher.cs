@@ -13,32 +13,13 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// 4 s, then the viewer window), refuses what SL8 and the config gate refuse, and is idempotent per launch id: a second Launch
 /// returns the first one's <see cref="StartedLaunch"/>.
 /// </summary>
-internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunchShutdown
+internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? stages = null) : ILauncher, ILaunchShutdown
 {
     private static readonly TimeSpan _viewerGrace = TimeSpan.FromSeconds(1);
     private static readonly System.Text.Json.JsonSerializerOptions _captureJson = AwJson.CreateOptions(LauncherJsonContext.Default);
     private readonly ConcurrentDictionary<LaunchId, StartedLaunch> _started = new();
     private readonly ConcurrentDictionary<LaunchId, (string Repo, string Worktree)> _trialTrees = new();   // a skill trial's own worktrees, removed with the launch
     private readonly LaunchGates _gates = new();
-
-    /// <inheritdoc/>
-    public async ValueTask<LaunchResult> Launch(LaunchRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        using var turn = await _gates.Turn(request.Launch, cancellationToken).ConfigureAwait(false);
-        if (_started.TryGetValue(request.Launch, out var existing))
-        {
-            return existing;
-        }
-
-        var result = await Start(request, cancellationToken).ConfigureAwait(false);
-        if (result is StartedLaunch started)
-        {
-            _started[request.Launch] = started;
-        }
-
-        return result;
-    }
 
     /// <inheritdoc/>
     public async ValueTask<Result<Unit>> Stop(LaunchId launch, CancellationToken cancellationToken)
@@ -152,7 +133,7 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
                 return Fail(prepared.Error);
             }
 
-            return await Run(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
+            return await Dispatch(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

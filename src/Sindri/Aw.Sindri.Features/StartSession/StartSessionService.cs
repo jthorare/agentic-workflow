@@ -27,7 +27,7 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Star
     public async ValueTask<Result<StartedSession>> Handle(StartSessionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human })
+        if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session })
         {
             return SindriErrors.AuthRefused.With("starting an agent is for the person: use the app or 'sindri agents start' in a terminal");
         }
