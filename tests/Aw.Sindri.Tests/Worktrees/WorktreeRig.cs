@@ -144,8 +144,12 @@ internal sealed class WorktreeRig : IDisposable
         return await Repo.Git("rev-parse", "HEAD");
     }
 
-    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, TimeProvider.System, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) => List(caller, new ListWorktreesRequest(repo, stale));
+
+    internal ValueTask<Result<ListWorktreesResponse>> ListAgain(IReadOnlyList<string>? ids = null, IReadOnlyList<string>? untrackedOf = null) => List(Human(), new ListWorktreesRequest(Ids: ids, UntrackedOf: untrackedOf));
+
+    private ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, ListWorktreesRequest request) =>
+        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, TimeProvider.System, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals), NullLogger<ListWorktreesService>.Instance).Handle(request, TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);

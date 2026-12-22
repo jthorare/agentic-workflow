@@ -2264,14 +2264,14 @@
   },
   {
     "name": "worktree_list",
-    "description": "List this repo's tracked worktrees (worktreeId, path, branch, reclaimable) and the ones nobody tracks. Give stale to keep only the reclaimable, missing and untracked ones.",
+    "description": "List this repo's tracked worktrees (worktreeId, path, branch, reclaimable) and the ones nobody tracks. Give stale to keep only the reclaimable, missing and untracked ones, and those that couldn't be checked in time (notRead). untrackedNotRead names a repo whose untracked worktrees are missing from the list.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "stale": {
           "type": "boolean",
-          "description": "Only reclaimable, missing and untracked worktrees"
+          "description": "Only reclaimable, missing and untracked worktrees, and those that couldn't be checked in time"
         }
       }
     },

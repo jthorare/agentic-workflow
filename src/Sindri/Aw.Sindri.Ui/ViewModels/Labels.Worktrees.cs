@@ -78,21 +78,24 @@ internal static partial class Labels
     /// <summary>The dirty badge.</summary>
     internal const string WorktreeDirty = "Uncommitted changes";
 
-    /// <summary>The dirty badge of a worktree the server could not read within its time limit: what it holds is unknown, and it is treated as having changes.</summary>
-    internal const string WorktreeNotRead = "Not read in time";
+    /// <summary>The dirty badge of a worktree git did not answer for in time: what it holds is unknown, and it is treated as having changes.</summary>
+    internal const string WorktreeNotRead = "Couldn't check";
 
-    /// <summary>What "Not read in time" means, for the badge's tip and for assistive tech.</summary>
-    internal const string WorktreeNotReadTip = "Git took too long here. Sindri treats this worktree as having changes until it can read it.";
+    /// <summary>What "Couldn't check" means, for the badge's tip and for assistive tech.</summary>
+    internal const string WorktreeNotReadTip = "Git took too long, so we don't know if this tree has changes.";
 
-    /// <summary>The line above the list when some worktrees could not be read: "2 worktrees were not read in time. Sindri treats them as having changes."</summary>
-    /// <param name="count">How many were not read.</param>
-    /// <returns>The words; empty for 0.</returns>
-    internal static string WorktreesNotRead(int count) => count switch
-    {
-        0 => string.Empty,
-        1 => "1 worktree was not read in time. Sindri treats it as having changes.",
-        _ => string.Create(CultureInfo.InvariantCulture, $"{count} worktrees were not read in time. Sindri treats them as having changes."),
-    };
+    /// <summary>The line above the list when git was too slow: "3 of 12 worktrees couldn't be checked.", and the repos whose untracked worktrees are missing.</summary>
+    /// <param name="unread">How many rows couldn't be checked.</param>
+    /// <param name="all">How many rows there are.</param>
+    /// <param name="untrackedOf">The repos whose untracked worktrees are missing.</param>
+    /// <returns>The words; empty when nothing is unknown.</returns>
+    internal static string WorktreesNotRead(int unread, int all, IReadOnlyList<string> untrackedOf) => string.Join(
+        ' ',
+        ((string[])
+        [
+            unread == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{unread} of {all} worktrees couldn't be checked."),
+            untrackedOf.Count == 0 ? string.Empty : $"The untracked worktrees of {string.Join(" and ", untrackedOf)} are missing from this list: git took too long.",
+        ]).Where(static part => part.Length > 0));
 
     /// <summary>The badge of a record whose folder is gone.</summary>
     internal const string WorktreeMissing = "Folder gone";

@@ -57,9 +57,9 @@ public sealed class WorktreesPageViewModelTests
 
         var page = await Shown();
 
-        Assert.Equal(["Not read in time", "Uncommitted changes"], page.Rows.Select(static r => r.DirtyText), StringComparer.Ordinal);
+        Assert.Equal(["Couldn't check", "Uncommitted changes"], page.Rows.Select(static r => r.DirtyText), StringComparer.Ordinal);
         Assert.Equal([true, true], page.Rows.Select(static r => r.IsDirty));
-        Assert.Contains("Not read in time", page.Rows[0].AccessibleName, StringComparison.Ordinal);
+        Assert.Contains("Couldn't check", page.Rows[0].AccessibleName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -69,14 +69,14 @@ public sealed class WorktreesPageViewModelTests
 
         var page = await Shown();
 
-        Assert.Equal("Git took too long here. Sindri treats this worktree as having changes until it can read it.", page.Rows[0].DirtyTip);
+        Assert.Equal("Git took too long, so we don't know if this tree has changes.", page.Rows[0].DirtyTip);
         Assert.Null(page.Rows[1].DirtyTip);
     }
 
     [Theory]
     [InlineData(0, "")]
-    [InlineData(1, "1 worktree was not read in time. Sindri treats it as having changes.")]
-    [InlineData(2, "2 worktrees were not read in time. Sindri treats them as having changes.")]
+    [InlineData(1, "1 of 2 worktrees couldn't be checked.")]
+    [InlineData(2, "2 of 3 worktrees couldn't be checked.")]
     public async Task The_page_says_once_how_many_worktrees_were_not_read(int unread, string line)
     {
         _server.SeedWorktrees([Wt.Tracked("wt_z", "read"), .. Enumerable.Range(0, unread).Select(static i => (char)('a' + i)).Select(static c => Wt.Tracked("wt_" + c, "slow/" + c, dirty: true) with { NotRead = true })]);
@@ -106,6 +106,51 @@ public sealed class WorktreesPageViewModelTests
         Assert.Equal([Labels.ReadingWorktrees, Labels.TryAgain], words, StringComparer.Ordinal);
         Assert.Equal((string.Empty, false), (page.NotReadText, page.HasNotRead));
         Assert.False(Assert.Single(page.Rows).IsDirty);
+    }
+
+    [Fact]
+    public async Task The_line_names_the_repos_whose_untracked_worktrees_are_missing()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "read"));
+        _server.UntrackedNotRead = ["aw", "other"];
+
+        var page = await Shown();
+
+        Assert.Equal("The untracked worktrees of aw and other are missing from this list: git took too long.", page.NotReadText);
+    }
+
+    [Fact]
+    public async Task Try_again_reads_only_what_was_not_checked_and_keeps_every_other_row()
+    {
+        _server.WorktreeCap = 12;
+        _server.UntrackedNotRead = ["aw"];
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "good"), Wt.Tracked("wt_b", "slow", dirty: true) with { NotRead = true }, Wt.Tracked("wt_c", "gone", dirty: true) with { NotRead = true }, Wt.Tracked("wt_d", "asking"));
+        var page = await Shown();
+        page.Rows[3].AskRemove();
+        _server.UntrackedNotRead = [];
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "good", dirty: true), Wt.Tracked("wt_b", "slow"), Wt.Orphan("scratch"));
+
+        await page.Retry(Token);
+
+        Assert.Equal(["list", "list wt_b,wt_c | aw"], _server.WorktreeCallLog, StringComparer.Ordinal);
+        Assert.Equal(["good", "slow", "asking", "scratch"], page.Rows.Select(static r => r.TitleText), StringComparer.Ordinal);
+        Assert.Equal([false, false, false, false], page.Rows.Select(static r => r.IsDirty));
+        Assert.Equal((true, "3 tracked · 1 untracked", string.Empty, true), (page.Rows[2].IsConfirming, page.Head, page.NotReadText, page.HasCap));
+    }
+
+    [Fact]
+    public async Task A_second_try_that_fails_keeps_the_rows_and_the_next_one_reads_the_whole_list()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow", dirty: true) with { NotRead = true });
+        var page = await Shown();
+        _server.ListWorktreesError = new Error("SND-UI-002", ErrorKind.Unavailable, "no answer");
+
+        await page.Retry(Token);
+
+        Assert.Equal((1, true, false), (page.Rows.Count, page.ShowRetry, page.HasNotRead));
+        _server.ListWorktreesError = null;
+        await page.Retry(Token);
+        Assert.Equal(["list", "list wt_a | ", "list"], _server.WorktreeCallLog, StringComparer.Ordinal);
     }
 
     [Fact]

@@ -84,7 +84,7 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
     /// <param name="w">The worktree.</param>
     /// <returns>The line, without its end.</returns>
     internal static string One(WorktreeView w) =>
-        $"{w.WorktreeId?.Value ?? "(untracked)"}  {w.Repo}  {w.Branch}  {w.Path}{(w.RemovingSince is { } since ? string.Create(CultureInfo.InvariantCulture, $"  being removed since {since.UtcDateTime:HH:mm:ss} UTC") : w.Missing ? "  missing" : w.NotRead ? "  not read in time" : w.Reclaimable ? "  reclaimable" : w.Dirty ? "  dirty" : string.Empty)}{Extras(w)}";
+        $"{w.WorktreeId?.Value ?? "(untracked)"}  {w.Repo}  {w.Branch}  {w.Path}{(w.RemovingSince is { } since ? string.Create(CultureInfo.InvariantCulture, $"  being removed since {since.UtcDateTime:HH:mm:ss} UTC") : w.Missing ? "  missing" : w.NotRead ? "  couldn't check" : w.Reclaimable ? "  reclaimable" : w.Dirty ? "  dirty" : string.Empty)}{Extras(w)}";
 
     // what the list knows beyond git (issue 5042), each only when it is known: the folder's size, the PR's state and the live session
     private static string Extras(WorktreeView w) =>
@@ -93,14 +93,14 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
         + (w.Session is { Length: > 0 } session ? "  session " + session : string.Empty);
 
     internal static string Lines(ListWorktreesResponse list) =>
-        list.Worktrees.Count == 0 ? "no worktrees\n" : string.Concat(list.Worktrees.Select(static w => One(w) + "\n")) + Unread(list.Worktrees.Count(static w => w.NotRead));
+        (list.Worktrees.Count == 0 ? "no worktrees\n" : string.Concat(list.Worktrees.Select(static w => One(w) + "\n"))) + Unread(list.Worktrees.Count(static w => w.NotRead), list.Worktrees.Count) + Missing(list.UntrackedNotRead ?? []);
 
-    private static string Unread(int count) => count switch
-    {
-        0 => string.Empty,
-        1 => "1 worktree was not read in time: git did not answer, so nobody knows if it can go\n",
-        _ => string.Create(CultureInfo.InvariantCulture, $"{count} worktrees were not read in time: git did not answer, so nobody knows if they can go\n"),
-    };
+    // the same words as the Worktrees page
+    private static string Unread(int count, int all) =>
+        count == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{count} of {all} worktrees couldn't be checked. Git took too long, so we don't know if they have changes.\n");
+
+    private static string Missing(IReadOnlyList<string> repos) =>
+        repos.Count == 0 ? string.Empty : $"The untracked worktrees of {string.Join(" and ", repos)} are missing from this list: git took too long.\n";
 
     private static string Sweep(SweepWorktreesResponse sweep)
     {

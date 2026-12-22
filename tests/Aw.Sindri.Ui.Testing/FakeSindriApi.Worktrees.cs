@@ -12,6 +12,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>The cap ListWorktrees answers; null serves none.</summary>
     public int? WorktreeCap { get; set; }
 
+    /// <summary>The repos whose untracked worktrees a list says are missing.</summary>
+    public IReadOnlyList<string> UntrackedNotRead { get; set; } = [];
+
     /// <summary>When set, ListWorktrees answers this error.</summary>
     public Error? ListWorktreesError { get; set; }
 
@@ -33,7 +36,7 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, RemoveWorktree records its call and then waits for it (the remove stays in flight).</summary>
     public TaskCompletionSource? RemoveWorktreeGate { get; set; }
 
-    /// <summary>Every worktree call, as 'list', 'sweep dry', 'sweep apply' or 'remove id'.</summary>
+    /// <summary>Every worktree call, as 'list', 'list ids | repos', 'sweep dry', 'sweep apply' or 'remove id'.</summary>
     public IReadOnlyList<string> WorktreeCallLog { get { lock (_gate) { return [.. _worktreeCalls]; } } }
 
     /// <summary>Makes the worktrees exist, replacing the ones there.</summary>
@@ -48,11 +51,20 @@ internal sealed partial class FakeSindriApi
         }
     }
 
-    public async Task<Result<WorktreeList>> ListWorktrees(Uri api, CancellationToken cancellationToken)
+    public Task<Result<WorktreeList>> ListWorktrees(Uri api, CancellationToken cancellationToken) => Listed("list", api, static _ => true, cancellationToken);
+
+    public Task<Result<WorktreeList>> ListWorktreesAgain(Uri api, IReadOnlyList<string> ids, IReadOnlyList<string> untrackedOf, CancellationToken cancellationToken) =>
+        Listed(
+            $"list {string.Join(',', ids)} | {string.Join(',', untrackedOf)}",
+            api,
+            w => w.WorktreeId is { } id ? ids.Contains(id, StringComparer.Ordinal) : untrackedOf.Contains(w.Repo, StringComparer.Ordinal),
+            cancellationToken);
+
+    private async Task<Result<WorktreeList>> Listed(string call, Uri api, Func<WorktreeView, bool> asked, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
-            _worktreeCalls.Add("list");
+            _worktreeCalls.Add(call);
         }
 
         if (ListWorktreesGate is { } gate)
@@ -72,7 +84,7 @@ internal sealed partial class FakeSindriApi
 
         lock (_gate)
         {
-            return new WorktreeList([.. _worktrees], WorktreeCap);
+            return new WorktreeList([.. _worktrees.Where(asked)], WorktreeCap, UntrackedNotRead);
         }
     }
 

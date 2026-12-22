@@ -38,8 +38,8 @@ internal sealed partial class ListWorktreesService(
             return failed.Error;
         }
 
-        var views = await Collect(repo?.Value, request.Stale, cancellationToken).ConfigureAwait(false);
-        return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap);
+        var (views, untrackedNotRead) = await Collect(repo?.Value, request, cancellationToken).ConfigureAwait(false);
+        return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap, untrackedNotRead);
     }
 
     // the three fields the registry and git don't know: each from its own source, null when the source has nothing
@@ -74,20 +74,28 @@ internal sealed partial class ListWorktreesService(
     [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list has no PR states: the read threw {Type}: {Detail}")]
     private static partial void LogNoPrStates(ILogger logger, string type, string detail);
 
-    private async ValueTask<List<WorktreeView>> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
+    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string> UntrackedNotRead)> Collect((string Name, string Root)? repo, ListWorktreesRequest request, CancellationToken cancellationToken)
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
-        var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
-        var untracked = Orphans(roots, tracked, cancellationToken).AsTask();   // why beside the states: both share the list's limit, and neither may use it up before the other starts
-        var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
-        var orphans = await untracked.ConfigureAwait(false);
-        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i])).ToList();
+        var (asked, askedRoots) = Asked(request, tracked, roots);
+        var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(asked, ct), cancellationToken).ConfigureAwait(false);
+        var untracked = Orphans(askedRoots, tracked, cancellationToken).AsTask();   // why beside the states: both share the list's limit, and neither may use it up before the other starts
+        var states = await reads.States(asked, mergedHeads, cancellationToken).ConfigureAwait(false);
+        var (orphans, missing) = await untracked.ConfigureAwait(false);
+        var views = asked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i])).ToList();
         views.AddRange(orphans);
-        return stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views;
+        return (request.Stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views, missing);
     }
 
-    private async ValueTask<List<WorktreeView>> Orphans(List<(string Name, string Root)> roots, List<ManagedWorktree> tracked, CancellationToken cancellationToken)
+    // a second try reads only what it names (issue 5497): these trees, and the untracked ones of these repos
+    private static (List<ManagedWorktree> Tracked, List<(string Name, string Root)> Roots) Asked(ListWorktreesRequest request, List<ManagedWorktree> tracked, List<(string Name, string Root)> roots) =>
+        request is { Ids: null, UntrackedOf: null }
+            ? (tracked, roots)
+            : ([.. tracked.Where(w => request.Ids?.Contains(w.Ref, StringComparer.Ordinal) == true)], [.. roots.Where(r => request.UntrackedOf?.Contains(r.Name, StringComparer.Ordinal) == true)]);
+
+    // the untracked trees, and the repos whose ones are missing because git did not name them in time
+    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string> Missing)> Orphans(List<(string Name, string Root)> roots, List<ManagedWorktree> tracked, CancellationToken cancellationToken)
     {
         var paths = folders.Tracked(tracked);
         var views = new List<WorktreeView>();
@@ -95,12 +103,12 @@ internal sealed partial class ListWorktreesService(
         var found = await Task.WhenAll(roots.Select(r => reads.Untracked(r.Root, paths, cancellationToken).AsTask())).ConfigureAwait(false);
         foreach (var ((name, _), orphans) in roots.Zip(found))
         {
-            foreach (var orphan in orphans.Where(o => seen.Add(o.Path)))
+            foreach (var orphan in (orphans ?? []).Where(o => seen.Add(o.Path)))
             {
                 views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
             }
         }
 
-        return views;
+        return (views, [.. roots.Zip(found).Where(static r => r.Second is null).Select(static r => r.First.Name).Distinct(StringComparer.Ordinal)]);
     }
 }

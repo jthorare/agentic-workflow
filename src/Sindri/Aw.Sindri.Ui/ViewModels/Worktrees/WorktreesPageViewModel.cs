@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.ViewModels.Resources;
 
 namespace Aw.Sindri.Ui.ViewModels.Worktrees;
@@ -13,7 +15,6 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     private readonly ISindriApi _api;
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
     private Uri? _url;
-    private bool _retrying;
 
     /// <summary>The page over its port.</summary>
     /// <param name="api">The API.</param>
@@ -114,7 +115,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>True when a repo holds as many tracked worktrees as the cap allows.</summary>
     public bool IsAtCap { get; private set => Set(ref field, value); }
 
-    /// <summary>The line above the list that says how many worktrees were not read in time; empty when all were.</summary>
+    /// <summary>The line above the list that says how many worktrees couldn't be checked and whose untracked ones are missing; empty when nothing is unknown.</summary>
     public string NotReadText
     {
         get;
@@ -125,7 +126,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
     } = string.Empty;
 
-    /// <summary>True when a worktree was not read in time: the line and its Try again show.</summary>
+    /// <summary>True when git was too slow for a part of the list: the line and its Try again show.</summary>
     public bool HasNotRead => NotReadText.Length > 0;
 
     /// <summary>True until the first answer.</summary>
@@ -156,27 +157,6 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>"Reading worktrees…" until the first answer.</summary>
     public string ReadingText => Labels.ReadingWorktrees;
 #pragma warning restore CA1822, MA0041
-
-    /// <summary>Reads again after a failed read, or one that left worktrees out, and says so while it does: such a read takes up to 20 s. A second press while it reads does nothing.</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>A task that ends when the list is shown.</returns>
-    internal async Task Retry(CancellationToken cancellationToken)
-    {
-        if (_url is not { } url || _retrying)
-        {
-            return;
-        }
-
-        (_retrying, RetryText) = (true, Labels.ReadingWorktrees);
-        try
-        {
-            await Refresh(url, cancellationToken).ConfigureAwait(true);
-        }
-        finally
-        {
-            (_retrying, RetryText) = (false, Labels.TryAgain);
-        }
-    }
 
     /// <summary>The control plane connected or an event came: remembers where the API is, and reads only while the page is shown.</summary>
     /// <param name="url">The API's base URL.</param>
@@ -211,16 +191,25 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         IsReading = false;
         if (read.IsError)
         {
-            // the last good rows stay under the failed text; an earlier "Removed 2" is not left standing over them
-            (IsFailed, FailedText, ShowRetry, NoteText, NotReadText) = (Rows.Count == 0, Labels.WorktreesFailed(read.Error), true, string.Empty, string.Empty);
+            Failed(read.Error);
             return;
         }
 
+        Show(read.Value.Worktrees, read.Value.Cap, read.Value.UntrackedNotRead ?? []);
+    }
+
+    // the last good rows stay under the failed text; an earlier "Removed 2" is not left standing over them
+    private void Failed(Error error) =>
+        (IsFailed, FailedText, ShowRetry, NoteText, NotReadText) = (Rows.Count == 0, Labels.WorktreesFailed(error), true, string.Empty, string.Empty);
+
+    private void Show(IReadOnlyList<WorktreeView> worktrees, int? cap, IReadOnlyList<string> untrackedNotRead)
+    {
+        (_cap, _untrackedNotRead) = (cap, untrackedNotRead);
         (IsFailed, FailedText, ShowRetry) = (false, string.Empty, false);
         // a row whose remove is on its way is not asked again: its answer clears the question on the row it was sent from (#5199)
         var asking = Rows.Where(r => r.IsConfirming && !(r.View.WorktreeId is { } id && _removing.Contains(id))).Select(static r => r.View.Path).ToHashSet(StringComparer.Ordinal);
         Rows.Clear();
-        foreach (var worktree in read.Value.Worktrees)
+        foreach (var worktree in worktrees)
         {
             var row = new WorktreeRowViewModel(worktree, Remove, session => OpenSession?.Invoke(session));
             Rows.Add(row);
@@ -233,10 +222,10 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         IsEmpty = Rows.Count == 0;
         var untracked = Rows.Count(static r => !r.View.Tracked);
         Head = Labels.WorktreesHead(Rows.Count - untracked, untracked);
-        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead));
+        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead), Rows.Count, untrackedNotRead);
         EmptyText = IsEmpty ? Labels.WorktreesEmpty : string.Empty;
         DiskText = Rows.Any(static r => r.View.DiskBytes is not null) ? Labels.WorktreesDisk(ByteSize.Format(Rows.Sum(static r => r.View.DiskBytes ?? 0))) : string.Empty;
-        ShowCap(read.Value.Cap);
+        ShowCap(cap);
     }
 
     // Each repo's tracked worktrees whose folder exists (what 'worktree create' counts) against the cap, the fullest first; nothing when the API serves no cap.

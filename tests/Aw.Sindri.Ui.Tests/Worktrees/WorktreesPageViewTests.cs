@@ -79,7 +79,7 @@ public sealed class WorktreesPageViewTests : FrameHost
         Assert.Equal(page.Rows[0].DirtyTip, ToolTip.GetTip(In<Border>(row, "WorktreeDirtyBadge")));
         Assert.Equal(page.Rows[0].DirtyTip, AutomationProperties.GetHelpText(row));
         Assert.True(Named<WrapPanel>(window, "WorktreesNotRead").IsEffectivelyVisible);
-        Assert.Equal("1 worktree was not read in time. Sindri treats it as having changes.", Named<TextBlock>(window, "WorktreesNotReadText").Text);
+        Assert.Equal("1 of 2 worktrees couldn't be checked.", Named<TextBlock>(window, "WorktreesNotReadText").Text);
 
         _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui"), Wt.Tracked("wt_b", "fix/done"));
         Click(Named<Button>(window, "WorktreesReadAgain"));

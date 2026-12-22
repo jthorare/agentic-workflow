@@ -44,8 +44,8 @@ internal static class WorktreeTools
     private static Tool ListTool { get; } = new()
     {
         Name = List,
-        Description = "List this repo's tracked worktrees (worktreeId, path, branch, reclaimable) and the ones nobody tracks. Give stale to keep only the reclaimable, missing and untracked ones.",
-        InputSchema = ContextTools.Schema(new JsonObject { ["stale"] = ContextTools.Property("boolean", "Only reclaimable, missing and untracked worktrees") }),
+        Description = "List this repo's tracked worktrees (worktreeId, path, branch, reclaimable) and the ones nobody tracks. Give stale to keep only the reclaimable, missing and untracked ones, and those that couldn't be checked in time (notRead). untrackedNotRead names a repo whose untracked worktrees are missing from the list.",
+        InputSchema = ContextTools.Schema(new JsonObject { ["stale"] = ContextTools.Property("boolean", "Only reclaimable, missing and untracked worktrees, and those that couldn't be checked in time") }),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 

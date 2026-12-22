@@ -92,6 +92,50 @@ public sealed class ListWorktreeSlowTreeTests
 
         Assert.Equal(3, listed.Value.Worktrees.Count);
         Assert.DoesNotContain(listed.Value.Worktrees, static w => w.NotRead);
+        Assert.Equal(["demo"], listed.Value.UntrackedNotRead!, StringComparer.Ordinal);   // the list never leaves them out without a word
+    }
+
+    [Fact]
+    public async Task A_list_that_read_everything_names_no_repo_as_missing()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(1);
+
+        Assert.Empty((await rig.List(WorktreeRig.Human())).Value.UntrackedNotRead!);
+    }
+
+    [Fact]
+    public async Task A_second_try_reads_only_the_trees_and_the_repos_it_names()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(3);
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "by-hand", Path.Combine(rig.Root, "by-hand"));
+        var read = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var untracked = 0;
+        rig.ListInspector = new SlowInspector(
+            rig.Inspector,
+            (path, _) =>
+            {
+                read.Enqueue(path);
+                return Task.CompletedTask;
+            },
+            () =>
+            {
+                _ = Interlocked.Increment(ref untracked);
+                return Task.CompletedTask;
+            });
+        var second = (await rig.Tracked()).Single(w => w.Path.EndsWith("feat-seed-2", StringComparison.Ordinal));
+
+        var trees = (await rig.ListAgain(ids: [second.Ref, "wt_gone00000000"])).Value;
+
+        Assert.Equal([second.Path], trees.Worktrees.Select(static w => w.Path), StringComparer.Ordinal);
+        Assert.Equal([second.Path], read, StringComparer.Ordinal);
+        Assert.Equal(0, untracked);
+
+        var repos = (await rig.ListAgain(untrackedOf: ["demo"])).Value;
+
+        Assert.Equal("by-hand", Assert.Single(repos.Worktrees).Branch);   // the tracked trees are still known as tracked, though none was read
+        _ = Assert.Single(read);
     }
 
     [Fact]

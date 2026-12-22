@@ -15,8 +15,8 @@ internal static class WorktreeEndpoints
 {
     internal static RouteGroupBuilder MapWorktreeReads(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/worktrees", static async (string? repo, bool? stale, IService<ListWorktreesRequest, ListWorktreesResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListWorktreesRequest(repo, stale == true), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/worktrees", static async (string? repo, bool? stale, string[]? id, string[]? untracked, IService<ListWorktreesRequest, ListWorktreesResponse> service, CancellationToken ct)
+            => (await service.Handle(new ListWorktreesRequest(repo, stale == true, id is { Length: > 0 } ? id : null, untracked is { Length: > 0 } ? untracked : null), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 

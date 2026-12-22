@@ -23,13 +23,14 @@ public sealed class WorktreeVerbsTests : IDisposable
     private const string OldBuildCreated = """{"worktreeId":"wt_0123456789ab","path":"/wt/demo/bugfix-eng-1-a1","repo":"demo","branch":"bugfix/eng-1-a1","strategy":"git_worktree","reclaimable":false,"tracked":true,"dirty":false,"merged":false,"missing":false,"owner":"human:cli"}""";
 
     [Fact]
-    public void A_tree_the_list_could_not_read_is_printed_as_not_read_in_time_and_never_as_reclaimable()
+    public void A_tree_the_list_could_not_check_says_so_and_a_repo_whose_untracked_trees_are_missing_is_named()
     {
         var unread = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/slow", "demo", "feat/slow", "git_worktree", Reclaimable: false, Tracked: true, Dirty: true, Merged: false, Missing: false, "human:cli", NotRead: true);
 
-        Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  not read in time", WorktreeVerbs.One(unread));
-        Assert.Equal(WorktreeVerbs.One(unread) + "\n1 worktree was not read in time: git did not answer, so nobody knows if it can go\n", WorktreeVerbs.Lines(new ListWorktreesResponse([unread])));
-        Assert.DoesNotContain("git did not answer", WorktreeVerbs.Lines(new ListWorktreesResponse([unread with { NotRead = false }])), StringComparison.Ordinal);
+        Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  couldn't check", WorktreeVerbs.One(unread));
+        Assert.Equal(WorktreeVerbs.One(unread) + "\n1 of 1 worktrees couldn't be checked. Git took too long, so we don't know if they have changes.\n", WorktreeVerbs.Lines(new ListWorktreesResponse([unread])));
+        Assert.Equal(WorktreeVerbs.One(unread with { NotRead = false }) + "\n", WorktreeVerbs.Lines(new ListWorktreesResponse([unread with { NotRead = false }], UntrackedNotRead: [])));
+        Assert.Equal("no worktrees\nThe untracked worktrees of demo and other are missing from this list: git took too long.\n", WorktreeVerbs.Lines(new ListWorktreesResponse([], UntrackedNotRead: ["demo", "other"])));
     }
 
     [Fact]

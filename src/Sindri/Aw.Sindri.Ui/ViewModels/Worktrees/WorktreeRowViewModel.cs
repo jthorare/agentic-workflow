@@ -82,10 +82,10 @@ internal sealed class WorktreeRowViewModel : ObservableObject
         IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, PathText,
     ]).Where(static part => part.Length > 0));
 
-    /// <summary>The dirty badge's words: "Not read in time" for a worktree the server could not read, which counts as having changes.</summary>
+    /// <summary>The dirty badge's words: "Couldn't check" for a worktree git did not answer for in time, which counts as having changes.</summary>
     public string DirtyText => View.NotRead ? Labels.WorktreeNotRead : Labels.WorktreeDirty;
 
-    /// <summary>What "Not read in time" means: the badge's tip and the row's help text; null for a worktree that was read.</summary>
+    /// <summary>What "Couldn't check" means: the badge's tip and the row's help text; null for a worktree that was read.</summary>
     public string? DirtyTip => View.NotRead ? Labels.WorktreeNotReadTip : null;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them

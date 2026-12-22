@@ -44,8 +44,8 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
     /// <param name="repoRoot">The repo's main checkout.</param>
     /// <param name="tracked">The paths the registry tracks.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>Each one's path and branch; none when git did not list the repo's trees in time.</returns>
-    internal async ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken)
+    /// <returns>Each one's path and branch; null when git did not list the repo's trees in time.</returns>
+    internal async ValueTask<IReadOnlyList<UntrackedWorktree>?> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken)
     {
         var read = await InTime(t => inspector.Untracked(repoRoot, tracked, t).AsTask(), cancellationToken).ConfigureAwait(false);
         if (read is null)
@@ -53,7 +53,7 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
             LogNotRead(logger, repoRoot, limits.PerTree.TotalSeconds, limits.Whole.TotalSeconds);
         }
 
-        return read ?? [];
+        return read;
     }
 
     // the read's answer, or null once the limit is over; the read is cancelled then (which ends its git), and whatever it does after that is not waited for
