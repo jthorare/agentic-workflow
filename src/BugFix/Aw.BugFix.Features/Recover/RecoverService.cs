@@ -31,7 +31,7 @@ internal sealed class RecoverService(IStateStore store, IRunLedger ledger, IFile
             return key.Error;
         }
 
-        var failing = Run(request, old, red.Value).Bind(run => Reproduces(old, baseline.Value, run));
+        var failing = Run(request, old, red.Value).Bind(run => Reproduces(old, baseline.Value.Record, baseline.Value.Log, run));
         if (failing.IsError)
         {
             return failing.Error;
@@ -46,7 +46,8 @@ internal sealed class RecoverService(IStateStore store, IRunLedger ledger, IFile
         var check = old.Frozen.Check with { Environment = failing.Value.Record.Environment, ProgramSha256 = failing.Value.Record.ProgramSha256 };
         var moved = candidate.Value with { Worktree = request.WorkingDirectory };
         var passing = Run(request, old, green.Value).Bind(run => Proves(check, old.Frozen.Baseline.Commit, moved, run));
-        return passing.Bind(pass => Save(request, old, new Proof(check, moved, failing.Value.Run, pass, changed.Value)));
+        var original = old.Frozen.Baseline.OriginalFailure ?? string.Join('\n', FailureLines.Of(baseline.Value.Log));
+        return passing.Bind(pass => Save(request, old, new Proof(check, moved, failing.Value.Run, pass, changed.Value, original)));
     }
 
     private Result<Candidate> Eligible(RecoverRequest request, BugFixState old)
@@ -81,9 +82,15 @@ internal sealed class RecoverService(IStateStore store, IRunLedger ledger, IFile
         });
     }
 
-    // The old red, as it was registered: its exit code is what the new one must repeat.
-    private Result<RunRecord> Baseline(BugFixState old) =>
-        ledger.Read(old.Frozen.Baseline.Evidence).Bind(stored => EvidenceRule.Accept(old, stored));
+    // The old red, as it was registered, and what it printed: the new one must repeat its exit code and failure.
+    private Result<(RunRecord Record, string Log)> Baseline(BugFixState old) =>
+        ledger.Read(old.Frozen.Baseline.Evidence).Bind(stored => EvidenceRule.Accept(old, stored)).Bind(record =>
+        {
+            var log = files.ReadText(record.Output);
+            return log.IsSuccess
+                ? Results.Success((Record: record, Log: log.Value))
+                : BugFixErrors.RecoveryRefused.With($"the baseline run's log {record.Output} can't be read, so a new failure can't be compared with the one that reproduced the bug");
+        });
 
     // A clean checkout at exactly that commit, holding the frozen check (or, for a candidate, what CheckPin accepts later).
     private Result<string> At(BugFixState old, string directory, string commit, string what) =>
@@ -98,16 +105,25 @@ internal sealed class RecoverService(IStateStore store, IRunLedger ledger, IFile
         return execution.Execute(old, request.StateDirectory, directory, files.FullPath(root, check.Path), check.Command ?? []);
     }
 
-    private static Result<(RegisteredRun Run, RunRecord Record)> Reproduces(BugFixState old, RunRecord before, (RegisteredRun Run, RunRecord Record) red)
+    private Result<(RegisteredRun Run, RunRecord Record)> Reproduces(BugFixState old, RunRecord before, string beforeLog, (RegisteredRun Run, RunRecord Record) red)
     {
         if (red.Record.CheckSha256 != old.Frozen.Check.Sha256)
         {
             return BugFixErrors.CheckNotFrozen.With($"the check file {old.Frozen.Check.Path} is not the one frozen at the baseline");
         }
 
-        return red.Record.AsBaseline().Bind<(RegisteredRun, RunRecord)>(record => record.ExitCode == before.ExitCode
-            ? red
-            : BugFixErrors.RecoveryRefused.With(string.Create(CultureInfo.InvariantCulture, $"the baseline now exits {record.ExitCode}, it exited {before.ExitCode} when the bug was reproduced; that is another failure (see {record.Output})")));
+        return red.Record.AsBaseline().Bind<(RegisteredRun, RunRecord)>(record =>
+        {
+            if (record.ExitCode != before.ExitCode)
+            {
+                return BugFixErrors.RecoveryRefused.With(string.Create(CultureInfo.InvariantCulture, $"the baseline now exits {record.ExitCode}, it exited {before.ExitCode} when the bug was reproduced; that is another failure (see {record.Output})"));
+            }
+
+            var log = files.ReadText(record.Output);
+            return log.IsSuccess && FailureLines.Same(beforeLog, before.Checkout, log.Value, record.Checkout)
+                ? red
+                : BugFixErrors.RecoveryRefused.With($"the baseline now fails with other output than when the bug was reproduced, e.g. a missing dependency; that is another failure (compare {before.Output} and {record.Output})");
+        });
     }
 
     // Names only: the digests are comparable because the new directory has the old key.
@@ -144,9 +160,9 @@ internal sealed class RecoverService(IStateStore store, IRunLedger ledger, IFile
             () => Eligible(request, old).Bind<RecoverResponse>(_ =>
             {
                 var now = clock.GetUtcNow();
-                var (check, candidate, red, green, changed) = proof;
+                var (check, candidate, red, green, changed, original) = proof;
                 var proven = candidate with { Run = new CandidateRun(green.Evidence, Passed: true, now) };
-                var state = (old with { Check = check, Baseline = old.Frozen.Baseline with { Evidence = red.Evidence }, Runs = [red, green] })
+                var state = (old with { Check = check, Baseline = old.Frozen.Baseline with { Evidence = red.Evidence, OriginalFailure = original }, Runs = [red, green] })
                     .With(proven)
                     .Step(Phase.Evaluate, $"recover {proven.Id.Value} from {request.From}; changed: {string.Join(", ", changed)}", now, green.Evidence);
                 store.Save(request.StateDirectory, state);
@@ -156,5 +172,5 @@ internal sealed class RecoverService(IStateStore store, IRunLedger ledger, IFile
             create: true));
 
     // What the two runs showed: the check as now frozen, the candidate in its new checkout, and what differs.
-    private sealed record Proof(FrozenCheck Check, Candidate Candidate, RegisteredRun Red, RegisteredRun Green, IReadOnlyList<string> Changed);
+    private sealed record Proof(FrozenCheck Check, Candidate Candidate, RegisteredRun Red, RegisteredRun Green, IReadOnlyList<string> Changed, string OriginalFailure);
 }

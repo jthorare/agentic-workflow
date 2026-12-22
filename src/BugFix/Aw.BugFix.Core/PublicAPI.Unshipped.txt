@@ -729,3 +729,10 @@ Aw.BugFix.Core.Ports.IRunLedger.MarkRecovered(string! directory, string! to) -> 
 Aw.BugFix.Core.Rules.CheckExecution
 Aw.BugFix.Core.Rules.CheckExecution.CheckExecution(Aw.BugFix.Core.Ports.IRunLedger! ledger, Aw.BugFix.Core.Ports.IFiles! files, Aw.BugFix.Core.Rules.CheckLocator! locator, Aw.BugFix.Core.Rules.WorkTree! tree, Aw.BugFix.Core.Ports.ICheckRunner! runner, System.TimeProvider! clock) -> void
 Aw.BugFix.Core.Rules.CheckExecution.Execute(Aw.BugFix.Core.Model.BugFixState! state, string! stateDirectory, string! workingDirectory, string! checkFile, System.Collections.Generic.IReadOnlyList<string!>! command) -> Aw.Kernel.Result<(Aw.BugFix.Core.Model.RegisteredRun! Run, Aw.BugFix.Core.Model.RunRecord! Record)>!
+Aw.BugFix.Core.Model.Baseline.OriginalFailure.get -> string?
+Aw.BugFix.Core.Model.Baseline.OriginalFailure.init -> void
+Aw.BugFix.Core.Rules.FailureLines
+static Aw.BugFix.Core.Rules.FailureLines.Of(string! log) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.BugFix.Core.Rules.FailureLines.Same(string! before, string! beforeCheckout, string! after, string! afterCheckout) -> bool
+static Aw.BugFix.Core.Rules.RecoveryRule.NotRecovered(this Aw.BugFix.Core.Ports.IRunLedger! ledger, string! directory) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.BugFix.Core.Rules.RecoveryRule

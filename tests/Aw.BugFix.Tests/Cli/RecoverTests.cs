@@ -41,6 +41,9 @@ public sealed class RecoverTests : IDisposable
         Assert.Equal(JsonValueKind.Null, status.GetProperty("candidates")[0].GetProperty("verdict").ValueKind);
         Assert.Contains(Recovered, Ok(_moved, "resume", "--state", _w.State).GetProperty("next").GetString(), StringComparison.Ordinal);
         _ = Refused(_moved, "AW-BUGFIX-026", "recover", "--state", _w.State + "-again", "--from", _w.State, "--candidate", "c1", "--baseline-cwd", red, "--cwd", fix);
+        _ = Refused(_moved, "AW-BUGFIX-026", "run-test", "--state", _w.State, "--check", "tests/bug.test.sh", "--cwd", fix, "--", "bash", "tests/bug.test.sh");
+        _ = Refused(_moved, "AW-BUGFIX-026", "record-run", "c1", "--state", _w.State, "--evidence", run.GetString()!); // why: run-test always prints its evidence path.
+        _ = Refused(_moved, "AW-BUGFIX-026", "start-attempt", "--state", _w.State, "--mode", "B");
     }
 
     [Fact]
@@ -88,6 +91,29 @@ public sealed class RecoverTests : IDisposable
     public void A_red_that_fails_with_another_exit_code_is_refused()
     {
         var (red, fix) = Candidate("echo checking\ncase \"$PATH\" in *aw-moved-sentinel*) grep -q keep src/app.txt || exit 7 ;; esac\ngrep -q keep src/app.txt\n");
+
+        _ = Refused(_moved, "AW-BUGFIX-026", Recover(red, fix));
+    }
+
+    [Fact]
+    public void A_red_with_the_same_exit_code_and_another_message_is_refused()
+    {
+        var (red, fix) = Candidate("echo checking\ngrep -q keep src/app.txt && exit 0\ncase \"$PATH\" in *aw-moved-sentinel*) echo \"Error: Cannot find module 'left-pad'\"; exit 1 ;; esac\necho \"expected the cookie to be kept\"\nexit 1\n");
+
+        var refused = Refused(_moved, "AW-BUGFIX-026", Recover(red, fix));
+
+        Assert.Contains("other output", refused, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Recovered, "state.json")));
+    }
+
+    [Fact]
+    public void A_missing_old_log_is_refused()
+    {
+        var (red, fix) = Candidate();
+        foreach (var log in Directory.EnumerateFiles(Path.Combine(_w.State, "runs"), "*.log"))
+        {
+            File.Delete(log);
+        }
 
         _ = Refused(_moved, "AW-BUGFIX-026", Recover(red, fix));
     }

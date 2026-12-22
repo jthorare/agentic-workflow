@@ -86,15 +86,18 @@ It records nothing unless all of these hold:
 - the old baseline run record is the registered, unchanged one;
 - each checkout is at exactly its commit, clean under the same rules as `run-test`, and the command rules apply again;
 - the red runs the frozen check file (same SHA-256), fails, and exits with the old baseline's code;
+- the red fails the same way: its failure lines (every line when a log has none) equal the old log's, with each checkout's
+  path and timings blanked and order ignored. A missing old log is a refusal;
 - something differs: a frozen variable's value or the program. Every variable the baseline froze is still set
   (one listed in `AW_BUGFIX_CHECK_ENV` must be listed again);
 - the candidate's run passes `record-run`'s checks against the new environment (same command, directory, program and
   variables as the new red) and passes. A passing run alone proves nothing: the red has to fail first.
 
 The new state keeps the ticket, root cause, check, red base, attempt, mode, candidates and history. Its baseline is the
-new red run, the candidate has the new run and **no verdict**, so `judge <candidate>` still decides. The new directory gets
+new red run (`baseline.originalFailure` keeps the old log's failure lines, and `judge` sees both), the candidate has the new run and **no verdict**, so `judge <candidate>` still decides. The new directory gets
 a copy of `digest.key`, which is how the changed names are told. The old directory gets one new file, `recovered-to`,
-naming the new one: `resume` on the old directory points there, and a second `recover` from it is refused (recover from
+naming the new one: `resume` on the old directory points there; `run-test`, `record-run`, `start-attempt` and a second
+`recover` from it are refused (recover from
 the newest directory if its environment disappears too). The response lists `changed` (variable names, and `program`).
 
 ## The rules
@@ -285,7 +288,7 @@ Everything lives under the `--state` directory; nothing reads state a TypeScript
 - `recovered-to`: written by `recover` into the old state directory; the new directory's path.
 - `state.json`: the state (`schemaVersion` 1), written to a temporary file and renamed, under `state.lock`. Fields: `ticket`, `phase`,
   `status`, `attempt`, `mode`, `investigation` (`handoff`, `rootCause`, `hypotheses`), `check` (`kind` test or ui,
-  `path`, `sha256`, `command`, `directory`, `programSha256`, `environment` (digests), `commandFiles`), `baseline` (`evidence`, `commit`, `redBase`: the commit `--red-base` named, null without it; absent in a state file written before the option, read as not given), `candidates` (`id`, `attempt`, `mode`, `branch`,
+  `path`, `sha256`, `command`, `directory`, `programSha256`, `environment` (digests), `commandFiles`), `baseline` (`evidence`, `commit`, `redBase`: the commit `--red-base` named, null without it; absent in a state file written before the option, read as not given; `originalFailure`: the first reproduction's failure lines, set only by `recover`), `candidates` (`id`, `attempt`, `mode`, `branch`,
   `worktree`, `commit`, `hypothesis`, `changedFiles`, `run`, `verdict` (`decision`, `decisionId`, `reasonCode`, `inputSha256`, `reasons`: judge's reasons; absent in a state file written before they were kept, read as not recorded), `judgeAsked`), `runs` (`evidence`, `sha256`), `resolvedBy`,
   `history`.
 - `runs/<stamp>-<test|ui>-<n>.json`: a run record (`kind`, `outcome` passed, failed or broken, `commit`, `directory`,

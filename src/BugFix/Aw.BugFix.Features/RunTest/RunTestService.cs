@@ -6,10 +6,10 @@ using Aw.Kernel.Services;
 
 namespace Aw.BugFix.Features.RunTest;
 
-internal sealed class RunTestService(IStateStore store, CheckExecution execution) : IService<RunTestRequest, RunTestResponse>
+internal sealed class RunTestService(IStateStore store, CheckExecution execution, IRunLedger ledger) : IService<RunTestRequest, RunTestResponse>
 {
     public ValueTask<Result<RunTestResponse>> Handle(RunTestRequest request, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(store.Load(request.StateDirectory).Bind(state => Run(request, state)));
+        ValueTask.FromResult(ledger.NotRecovered(request.StateDirectory).Bind(_ => store.Load(request.StateDirectory)).Bind(state => Run(request, state)));
 
     private Result<RunTestResponse> Run(RunTestRequest request, BugFixState state)
     {

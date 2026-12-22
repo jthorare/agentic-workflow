@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.BugFix.Core.Errors;
 using Aw.BugFix.Core.Model;
 using Aw.BugFix.Core.Ports;
+using Aw.BugFix.Core.Rules;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 
@@ -72,7 +73,7 @@ internal sealed class JudgeCandidateService(IStateStore store, IRunLedger ledger
             : $"the ui-evidence script {check.Path}";
         return JudgeDiff(state.Ticket, candidate, baseline).Map(diff => new ResolutionCheckInput(
             state.Ticket.Brief, state.Ticket.Expected, state.Ticket.Actual, state.Investigation?.RootCause ?? string.Empty, check.Kind, summary,
-            BeforePassed: false, AfterPassed: true, diff.Stat, Capped(diff.Full), CheckSource(candidate, check, baseline.Commit), BaselineFailure(baseline.Evidence)));
+            BeforePassed: false, AfterPassed: true, diff.Stat, Capped(diff.Full), CheckSource(candidate, check, baseline.Commit), BaselineFailure(baseline)));
     }
 
     // The frozen check's own file at the candidate's commit: a red commit that already holds the test is not "no proof". A
@@ -134,21 +135,22 @@ internal sealed class JudgeCandidateService(IStateStore store, IRunLedger ledger
         return texts.Count == 0 ? null : string.Join("\n\n", texts);
     }
 
-    // What the baseline run printed on the unfixed code: its failure lines, capped. Null when there are none or the log can't be read.
-    private string? BaselineFailure(string evidence)
+    // What the check printed on the unfixed code: the baseline run's failure lines, capped; after a recovery, the first
+    // reproduction's too. Null when there are none or the log can't be read.
+    private string? BaselineFailure(Baseline baseline)
     {
-        var log = ledger.Read(evidence).Bind(run => files.ReadText(run.Record.Output));
-        if (log.IsError)
+        var log = ledger.Read(baseline.Evidence).Bind(run => files.ReadText(run.Record.Output));
+        var now = log.IsError ? string.Empty : string.Join('\n', FailureLines.Of(log.Value));
+        if (baseline.OriginalFailure is { } original)
         {
-            return null;
+            const int half = (ResolutionCheckInput.FailureCap / 2) - 100;
+            return $"[when the bug was reproduced]\n{Truncated(original, half)}\n[after recovery, in a new environment]\n{Truncated(now, half)}";
         }
 
-        var lines = log.Value.Split('\n').Where(static l => _failureWords.Any(w => l.Contains(w, StringComparison.OrdinalIgnoreCase))).Select(static l => l.TrimEnd('\r'));
-        var text = string.Join('\n', lines);
-        return text.Length == 0 ? null : text.Length <= ResolutionCheckInput.FailureCap ? text : text[..ResolutionCheckInput.FailureCap] + "\n[truncated]";
+        return now.Length == 0 ? null : Truncated(now, ResolutionCheckInput.FailureCap);
     }
 
-    private static readonly string[] _failureWords = ["fail", "error", "exception", "assert", "expected", "not ok", "panic"];
+    private static string Truncated(string text, int cap) => text.Length <= cap ? text : text[..cap] + "\n[truncated]";
 
     // The red's own change (the check and its wiring, from the red base or from main) comes first, then, for a
     // GitHub ticket, the changes of the main commits that name the issue ("Part of #N" / "Fixes #N" in the message), then the
