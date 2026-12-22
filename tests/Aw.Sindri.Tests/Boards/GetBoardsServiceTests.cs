@@ -237,12 +237,37 @@ public sealed class GetBoardsServiceTests
         var waitingCard = Assert.Single((await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!.Cards);
         Assert.Equal(("waiting", expectedSession, "Should we increase LineHeight to 52?"),
             (waitingCard.LatestRun?.Status, waitingCard.LatestRun?.LaunchSession, waitingCard.LatestRun?.WaitingQuestion));
+        var wire = AwJson.Serialize(waitingCard.LatestRun!, SliceHarness.Json);
+        Assert.DoesNotContain("\"error\"", System.Text.Encoding.UTF8.GetString(wire), StringComparison.Ordinal);
+        Assert.Equal(waitingCard.LatestRun, AwJson.Deserialize<Core.Boards.BoardCardRunSummary>(wire, SliceHarness.Json).Value);
 
         // Owner replies -> PreInvocation clears .turn-ended -> card returns to "running" without the old prompt
         _launchFiles.StartTurn(launchId);
         var resumedCard = Assert.Single((await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!.Cards);
         Assert.Equal(("running", expectedSession, null),
             (resumedCard.LatestRun?.Status, resumedCard.LatestRun?.LaunchSession, resumedCard.LatestRun?.WaitingQuestion));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Active_workflow_run_suppresses_duplicate_sessionOnly_ghost_card_for_its_worktree()
+    {
+        await Board();
+        var card = BoardCardId.From("crd-ghost-1");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, _board, "To Do", "#5430 Fix Healthy clip", IssueKey: "GH-5430", PrimaryPr: null));
+        var wfId = Core.Graph.Ids.WorkflowId.From("WF-00000000000000000000000000000003");
+        var runId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@3:458548362");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, wfId, Revision: 3, """{"kind":"board_binding","payload":{"cardId":"crd-ghost-1"}}""", "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+        _snapshot.Publish(new SessionSnapshot(
+            [
+                new ObservedSession(new SessionRef(AgentId.From("antigravity"), SessionId.From("pid-67744-1797717284")), 67744, 1, SessionState.Unknown, StateSource.None, KnownInstants.Epoch)
+                {
+                    Cwd = "/work/agentic-workflow/.claude/worktrees/wf-stage-todo-design-3-458548362-interview",
+                },
+            ],
+            [], [], KnownInstants.Epoch));
+
+        var composed = (await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!;
+        Assert.Null(composed.SessionOnly);
     }
 
     private static FleetStateFile FleetFile(string session, string block, HookState state) =>

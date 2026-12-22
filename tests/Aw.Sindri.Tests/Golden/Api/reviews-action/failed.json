@@ -1,0 +1,6 @@
+{
+  "ran": true,
+  "exitCode": 3,
+  "timedOut": false,
+  "output": "fatal: not a git repository\n"
+}

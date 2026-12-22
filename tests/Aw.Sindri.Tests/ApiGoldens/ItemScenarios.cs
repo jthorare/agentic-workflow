@@ -141,7 +141,7 @@ internal static class ItemScenarios
         };
     }
 
-    private const string HandoffJson = """{"title":"Fix the login timeout","source":"ci-bot","offerKey":"offer-7","prompt":"Run the suite twice."}""";
+    private const string HandoffJson = """{"title":"Fix the login timeout","source":"ci-bot","offerKey":"offer-7","prompt":"Run the suite twice.","brief":{"goal":"Fix the login timeout","currentState":"Repro found","openFiles":"src/Login.cs","nextAction":"Add the retry test","blockers":"none"}}""";
 
     /// <summary>POST /sindri/handoff: a new item, the same offer sent twice (one item, the earlier answer), and a call without the per-start token.</summary>
     private static async Task<string> HandoffBody(GoldenHost host, string scenario)

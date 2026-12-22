@@ -143,6 +143,21 @@ public sealed class ShellBoardTests
     }, Token);
 
     [Fact]
+    public Task Open_workflow_run_from_board_navigates_to_Workflows_page_for_that_run() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        _ = shell.OpenBoard();
+
+        shell.Board.RequestOpenWorkflowRun("stage-build@2:7");
+        for (var i = 0; i < 400 && !(shell.Workflows.IsRun && string.Equals(shell.Workflows.Run.Id, "stage-build@2:7", StringComparison.Ordinal)); i++)
+        {
+            await Task.Delay(5, Token);
+        }
+
+        Assert.Equal((PageId.Workflows, true, "stage-build@2:7"), (shell.CurrentPage, shell.Workflows.IsRun, shell.Workflows.Run.Id));
+    }, Token);
+
+    [Fact]
     public Task With_the_flag_off_G_B_and_V_do_nothing_and_Work_is_the_list() => UiThread.Run(async () =>
     {
         await new Preferences(_store).Update(p => p with { BoardHubEnabled = false, WorkLayout = UiPreferences.BoardLayout });
