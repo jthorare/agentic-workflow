@@ -176,16 +176,24 @@ internal sealed partial class GraphAgentLoop
     private async Task<GraphBlockOutcome> Conclude(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
     {
         var (ending, outcome) = ended;
+        var work = started.Started.Branch ?? address.WorkBranch;
         var published = started.Publication is { } publication && ending.Failure is null && outcome is not null
-            ? await Published(publication, started.Started.Launched, closed, started.Started.Branch ?? address.WorkBranch, events).ConfigureAwait(true)
+            ? await Published(publication, started.Started.Launched, closed, work, events).ConfigureAwait(true)
             : new PublicationEnd();
         await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? published.Failure)).ConfigureAwait(true);
+        return Leave(started, ended, published, closed, address);
+    }
+
+    private static GraphBlockOutcome Leave(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, PublicationEnd published, AgentNodeClosed closed, NodeRunAddress address)
+    {
+        var (ending, outcome) = ended;
+        var input = started.Started.Input;
         if (published.Failure is { } unpublished)
         {
-            return Failed(started.Started.Input, unpublished, Succeeded(started.Started.Input, ending.Outputs, started.Started.Branch ?? address.WorkBranch, closed).Output) with { Tokens = closed.Tokens };
+            return Failed(input, unpublished, Succeeded(input, ending.Outputs, started.Started.Branch ?? address.WorkBranch, closed).Output) with { Tokens = closed.Tokens };
         }
 
-        var done = FinishSkill(started.Started.Input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false, started.Started.Branch);
+        var done = FinishSkill(input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false, started.Started.Branch);
         return published.Branch is { } only ? done with { Taken = [only] } : done;
     }
 
