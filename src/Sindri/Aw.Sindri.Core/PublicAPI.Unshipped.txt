@@ -31490,3 +31490,7 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.get -> int?
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.get -> int?
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.init -> void

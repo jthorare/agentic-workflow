@@ -4,6 +4,11 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="Home">Sindri's home: per-launch files live under <c lang="text">launch/</c> in it.</param>
 internal sealed record LauncherOptions(string Home)
 {
+    internal Func<string, int?> ProxyPort { get; set; } = static _ => null;
+
+    internal static string ProxyVariable(string provider) =>
+        string.Equals(provider, "anthropic", StringComparison.Ordinal) ? "ANTHROPIC_BASE_URL" : "OPENAI_BASE_URL";
+
     /// <summary>The executable the agent runs under (<c lang="text">sindri session wrap</c>), as the host finds it.</summary>
     public string SindriExecutable { get; init; } = "sindri";
 

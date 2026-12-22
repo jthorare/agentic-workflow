@@ -45,8 +45,18 @@ internal static class PlanEnvironment
         env.AddRange(GitSettings.ToEnvironment(Git(c), c.RunArea + "/gitconfig.empty"));
         env.AddRange(Proxy(r.Net.ProxyPort));
         env.AddRange(Sindri(c));
-        env.AddRange((r.Login?.Environment ?? new Dictionary<string, string>(StringComparer.Ordinal)).OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => Var(e.Key, EnvironmentAllowlist.IsModelKey(e.Key) ? null : e.Value)));
+        AddModelEnvironment(env, r);
         return env;
+    }
+
+    private static void AddModelEnvironment(List<PlanEnvVar> env, SandboxRequest r)
+    {
+        if (r.InferencePort is not null)
+        {
+            env.Add(Var(string.Equals(r.Target.Value, "claude-code", StringComparison.Ordinal) ? "ANTHROPIC_BASE_URL" : "OPENAI_BASE_URL", value: null));
+        }
+
+        env.AddRange((r.Login?.Environment ?? new Dictionary<string, string>(StringComparer.Ordinal)).OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => Var(e.Key, EnvironmentAllowlist.IsModelKey(e.Key) ? null : e.Value)));
     }
 
     // The hooks default to $HOME/.agentic-workflow; anywhere else they need to be told.

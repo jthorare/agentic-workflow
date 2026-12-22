@@ -75,7 +75,7 @@ public static class SandboxPlanner
         var (mode, until) = request.Learn is { } learn
             ? LearnWindow.Decide(profileMode, learn.History, learn.Now)
             : (profileMode ?? SandboxDefaults.Network, null);
-        return new PlanNetwork(mode, c.Groups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir, until);
+        return new PlanNetwork(mode, c.Groups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir, until) { InferencePort = request.InferencePort };
     }
 
     private static void RequireConsistentKind(SandboxRequest request)
