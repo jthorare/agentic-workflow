@@ -55,7 +55,14 @@
               "requiredState": "counted",
               "requiredText": "2 open",
               "claimsDoc": true,
-              "href": "/reviews/acme/api/2071"
+              "href": "/reviews/acme/api/2071",
+              "labels": [
+                "bug",
+                "api"
+              ],
+              "commentCount": 3,
+              "decision": "changes",
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           ]
         },
@@ -80,7 +87,13 @@
               "requiredState": "counted",
               "requiredText": "none open",
               "claimsDoc": false,
-              "href": "/reviews/acme/web/880"
+              "href": "/reviews/acme/web/880",
+              "labels": [
+                "design"
+              ],
+              "commentCount": 0,
+              "decision": null,
+              "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
             }
           ]
         }
@@ -111,7 +124,11 @@
               "requiredState": "counted",
               "requiredText": "1 open",
               "claimsDoc": true,
-              "href": "/reviews/acme/api/2064"
+              "href": "/reviews/acme/api/2064",
+              "labels": [],
+              "commentCount": 1,
+              "decision": "approved",
+              "headSha": "cccccccccccccccccccccccccccccccccccccccc"
             }
           ]
         },
@@ -136,7 +153,13 @@
               "requiredState": "notRead",
               "requiredText": null,
               "claimsDoc": false,
-              "href": "/reviews/acme/web/875"
+              "href": "/reviews/acme/web/875",
+              "labels": [
+                "wip"
+              ],
+              "commentCount": null,
+              "decision": null,
+              "headSha": null
             }
           ]
         }

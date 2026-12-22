@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Sindri.Core.Worktrees;
 using Temporalio.Exceptions;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -24,7 +25,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="approved">The live profile: the repos and the default agent.</param>
 /// <param name="starting">Asks the launcher for the session and records the outcome.</param>
 /// <param name="provisioner">Makes the workflow's declared resources exist before the session starts; null on a build with none.</param>
-internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStore workflows, IApprovedProfile approved, AgentLaunchStart starting, IResourceProvisioner? provisioner = null)
+/// <param name="claims">Names the other worktree that already changes a Terraform root the launch's worktree changes (SND-WT-011); null skips the check.</param>
+internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStore workflows, IApprovedProfile approved, AgentLaunchStart starting, IResourceProvisioner? provisioner = null, ITerraformClaims? claims = null)
 {
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
@@ -63,10 +65,26 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         }
 
         var request = BuildRequest(read, node, address, parsed.Value, placed.Value);
+        if (await TerraformClaimed(request, cancellationToken).ConfigureAwait(false) is { } claimed)
+        {
+            return Failed(input, claimed);
+        }
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
         var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut);
+    }
+
+    // SND-WT-011: fails open, like every part of the radar: no port, no data for the folder or a failed read lets the launch go on
+    private async ValueTask<Error?> TerraformClaimed(LaunchRequest request, CancellationToken cancellationToken)
+    {
+        if (claims is null || request.Worktree is not { } worktree || await claims.Conflict(worktree, cancellationToken).ConfigureAwait(false) is not { } claim)
+        {
+            return null;
+        }
+
+        var root = claim.Root.Length == 0 ? "the repo root" : claim.Root;
+        return SindriErrors.WorktreeTerraformRootClaimed.With($"{root} is a Terraform root that {string.Join(", ", claim.Holders)} already changes (fix: wait for that worktree to merge or be released)");
     }
 
     private static LaunchRequest BuildRequest(AgentNodeRead read, AgentNodeRef node, NodeRunAddress address, RunAgentConfig parsed, Placed placed)

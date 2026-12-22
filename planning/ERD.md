@@ -245,3 +245,11 @@ erDiagram
 ```
 
 `linear_issue` has `INDEX(assignee_id, state_type)`, `INDEX(project_id)` and `INDEX(cycle_id)`. The newest 50 comments per issue are kept. A replace logs a change row for the assignee and for the state when the new `linear_issue` row differs from the stored one; an issue with no stored row (the first `;f3` re-save, or one that came back after a tombstone) logs none, and `via` is `write-through` only for a field the write itself sent. Rows older than 30 days are deleted by the same commit. `Commit` removes an issue's rows in the transaction that tombstones it, and every read joins `source_record` with `removed_at IS NULL`, the record's audience and `blocked = 0`. `linear_state`, `linear_cycle`, `linear_member` and `linear_label` are keyed `(team_id, id)` (a member or label can belong to several teams) and replaced per team in one transaction. The migration resets the `linear` record feed's `source_cursor` row to phase `recent`, as 0020 did, so the feed's `;f3` format is read once.
+
+## `telemetry.db` (GH-5696 Ph1)
+
+Stored at `$AW_SINDRI_HOME/telemetry.db` in WAL mode (`busy_timeout = 5000`, `OwnerOnly` `0700`/`0600`).
+
+- `quota_reservations`: `(id TEXT PRIMARY KEY, run_id TEXT NOT NULL, utc_day TEXT NOT NULL, worst_micro_usd INTEGER NOT NULL, actual_micro_usd INTEGER NOT NULL DEFAULT 0, state INTEGER NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`
+- `proxy_calls`: `(request_id TEXT PRIMARY KEY, launch_id TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cache_read_tokens INTEGER NOT NULL DEFAULT 0, cache_write_tokens INTEGER NOT NULL DEFAULT 0, cost_micro_usd INTEGER NOT NULL DEFAULT 0, reservation_id TEXT REFERENCES quota_reservations(id), error_summary TEXT, created_at INTEGER NOT NULL)`
+- `quota_grants`: `(id TEXT PRIMARY KEY, launch_id TEXT NOT NULL, reservation_id TEXT REFERENCES quota_reservations(id), max_micro_usd INTEGER NOT NULL, consumed_at INTEGER, created_at INTEGER NOT NULL)`

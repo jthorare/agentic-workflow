@@ -34,4 +34,7 @@ public static partial class SindriErrors
 
     /// <summary>SND-WT-009: the worktree registry file is damaged or cannot be read, so no worktree write ran and the file was left untouched.</summary>
     public static readonly ErrorDefinition WorktreeRegistryUnusable = new("SND-WT-009", ErrorKind.Unavailable, "The worktree registry file is damaged or cannot be read");
+
+    /// <summary>SND-WT-011: the worktree a launch would run in changes a Terraform root that another active worktree of the repo already changes (the collision radar, #5511 PR 4). Two applies on one state must not run side by side; the step fails and nothing starts. Overlaps in code files never block.</summary>
+    public static readonly ErrorDefinition WorktreeTerraformRootClaimed = new("SND-WT-011", ErrorKind.Conflict, "Another worktree already changes this Terraform root");
 }

@@ -47,7 +47,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             return new WorktreeState(Exists: false, Dirty: false, Merged: false);
         }
 
-        var status = await GitProcess.Run(worktree.Path, ["status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        // why no optional locks: a plain 'git status' locks the index to save what it refreshed; one that is cut off leaves 'index.lock' behind, and the next commit in that tree is refused
+        var status = await GitProcess.Run(worktree.Path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         var dirty = status.Exit != 0 || status.Output.Trim().Length > 0;
         return new WorktreeState(Exists: true, dirty, await Merged(worktree, cancellationToken).ConfigureAwait(false));
     }
@@ -257,8 +258,19 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
     public async ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken)
     {
-        var status = await GitProcess.Run(path, ["status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         return status.Exit == 0 ? string.Join('\n', status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(10)) : string.Empty;
+    }
+
+    public async ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
+        var head = await GitProcess.Run(path, ["symbolic-ref", "--short", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
+        return head.Exit == 0 && head.Output.Trim().Length > 0 ? head.Output.Trim() : null;
     }
 
     public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)

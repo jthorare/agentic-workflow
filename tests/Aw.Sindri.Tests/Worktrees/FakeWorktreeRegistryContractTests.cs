@@ -59,6 +59,8 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
             return ValueTask.FromResult(Results.Ok());
         }
 
+        public ValueTask<Result<Unit>> Reuse(string path, string branch, string baseCommit, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<string>> Root(string repo, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<string> Strategy(CancellationToken cancellationToken) => throw new NotSupportedException();

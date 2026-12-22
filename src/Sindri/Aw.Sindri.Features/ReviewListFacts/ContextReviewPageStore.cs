@@ -46,8 +46,8 @@ internal sealed partial class ContextReviewPageStore(IApprovedProfile approvals,
         var record = records.Value.FirstOrDefault(r => string.Equals(r.Key.Value, key, StringComparison.OrdinalIgnoreCase));
         var facts = await library.Read(new ReviewPageLibraryAsk(settings, scope, audience, slug, record), cancellationToken).ConfigureAwait(false);
         return record is null
-            ? new ReviewPageStored(Title: null, Author: null, Draft: false, Url: null, UpdatedAt: null, IssueKeys: [], facts)
-            : new ReviewPageStored(record.Title, record.Author, record.State == RecordState.Draft, record.Url, record.UpdatedAt ?? record.CreatedAt ?? record.SyncedAt, IssueKeys(record), facts);
+            ? new ReviewPageStored(Title: null, Author: null, Draft: false, Url: null, UpdatedAt: null, IssueKeys: [], facts, settings.LinearTeams)
+            : new ReviewPageStored(record.Title, record.Author, record.State == RecordState.Draft, record.Url, record.UpdatedAt ?? record.CreatedAt ?? record.SyncedAt, IssueKeys(record), facts, settings.LinearTeams);
     }
 
     private static string[] IssueKeys(StoredRecord record) =>

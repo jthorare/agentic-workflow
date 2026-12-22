@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Worktrees;
@@ -19,6 +20,9 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="PrState">The state of its branch's pull request in words ('open', 'draft', 'merged', 'closed'), from the stored PR records; null when it has none or the records can't say.</param>
 /// <param name="Session">The ref ('&lt;provider&gt;/&lt;id&gt;') of the live agent session that works in it; null when none does.</param>
 /// <param name="RemovingSince">When a remove of it began that still runs (git is deleting it); null when none runs. Until that remove ends, another remove and a create in its folder are SND-WT-007.</param>
+/// <param name="NotRead">The list could not read it within its time limit (issue 5497): Dirty is true and Reclaimable false, because nobody knows what it holds. False from a server that predates it.</param>
 public sealed record WorktreeView(
     WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner,
-    string? BaseCommit = null, long? DiskBytes = null, string? PrState = null, string? Session = null, DateTimeOffset? RemovingSince = null);
+    string? BaseCommit = null, long? DiskBytes = null, string? PrState = null, string? Session = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NotRead = false,
+    DateTimeOffset? RemovingSince = null);

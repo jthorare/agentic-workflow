@@ -47,15 +47,27 @@ internal sealed partial class WallPaneCardViewModel
     internal Task<bool> Scroll(int pages) =>
         _socket?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
 
-    /// <summary>Asks Rex to focus this pane's Rex block.</summary>
+    /// <summary>Scrolls this pane by a mouse wheel or trackpad line delta.</summary>
+    internal Task<bool> ScrollWheel(int lines, int col, int row) =>
+        _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
+    /// <summary>Asks Rex to focus this pane's Rex block, or open its tmux session in Rex.</summary>
     internal async Task<bool> OpenInRex(CancellationToken cancellationToken)
     {
-        if (RexBlock is not { Length: > 0 } block)
+        bool ok;
+        if (RexBlock is { Length: > 0 } block)
+        {
+            ok = await _focusRex(block, cancellationToken).ConfigureAwait(true);
+        }
+        else if (IsTmuxBacked)
+        {
+            ok = await (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken).ConfigureAwait(true);
+        }
+        else
         {
             return false;
         }
 
-        var ok = await _focusRex(block, cancellationToken).ConfigureAwait(true);
         RexNote = ok ? string.Empty : "Rex unavailable (SND-BOARD-005); use embedded pane.";
         OnChanged(nameof(HasRexNote));
         return ok;

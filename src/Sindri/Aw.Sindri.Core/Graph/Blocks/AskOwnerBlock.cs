@@ -41,6 +41,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         new("observed", BlockFieldType.Text, Required: false, Caption: "What was seen"),
         new("recommended", BlockFieldType.Text, Required: false, Caption: "Answer you recommend"),
         new("tradeoff", BlockFieldType.Text, Required: false, Caption: "What that answer costs"),
+        new("action", BlockFieldType.Text, Required: false, Caption: "What the node does once answered"),
         new("proof", BlockFieldType.TextList, Required: false, Caption: "Links that back it up"),
     ]);
 
@@ -159,6 +160,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
             Observed = Filled(context.Config["observed"]),
             Recommended = Filled(context.Config["recommended"]),
             Tradeoff = Filled(context.Config["tradeoff"]),
+            Action = Filled(context.Config["action"]),
             Proof = ProofOf(context.Config),
         };
         var posted = await questions.Post(ask, cancellationToken).ConfigureAwait(false);

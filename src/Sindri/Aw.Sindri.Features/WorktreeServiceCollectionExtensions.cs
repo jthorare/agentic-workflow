@@ -21,6 +21,8 @@ internal static class WorktreeServiceCollectionExtensions
         .AddScoped<WorktreeAccess>()
         .AddSingleton<WorktreeRemovals>()   // issue 5497: the trees a remove is deleting; in memory, so a restart starts with none
         .AddScoped<TrackedWorktreeRemoval>()
+        .AddSingleton(WorktreeReadLimits.Default)
+        .AddScoped<WorktreeReads>()
         .AddScoped<WorktreeFolders>()   // one per list call: it keeps the real paths it resolved
         .AddScoped<IWorktreePulls, WorktreePullStates>()   // issue 5042: the list's PR state, from the stored PR records the boards read (AddBoardSlices registers what it reads with)
         .AddScoped<IWorktreeTracking, WorktreeTracking>()   // issue 5328: create, remove and sweep tell the boards at once
