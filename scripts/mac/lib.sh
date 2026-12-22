@@ -91,23 +91,25 @@ make_room() {
 
 # ---- what a job runs in ----
 real() { (cd "$1" 2>/dev/null && pwd -P) || echo "$1"; }
-# write_profile FILE: the Seatbelt profile of a job. Everything is allowed but: reading or writing the folders that hold keys
-# and logins, and writing what the box and its Claude session run from. Seatbelt compares resolved paths.
+# write_profile FILE [RESULTS]: the Seatbelt profile of a job. Everything is allowed but: reading or writing the folders that
+# hold keys and logins, writing launchd agents, and writing in the box's own folder, where only the tree of the job and RESULTS
+# (its test results) stay open. What the box reads back without a sandbox (its scripts, this profile, the report it posts, the
+# Claude session's settings) is then out of a job's reach. A later rule wins. Seatbelt compares resolved paths.
 write_profile() {
-  local d h; h=$(real "$HOME")
-  mkdir -p "$MACBOX/denied"; echo "a job must not read this" >"$MACBOX/denied/probe"
+  local d h m; h=$(real "$HOME")
+  mkdir -p "$MACBOX/denied"; echo "a job must not read this" >"$MACBOX/denied/probe"; m=$(real "$MACBOX")
   {
     echo "(version 1)"; echo "(allow default)"
-    { printf '%s\n' "$(real "$MACBOX")/denied" "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.codex"
+    echo "(deny file-write* (subpath \"$m\"))"
+    echo "(allow file-write* (subpath \"$m/src\"))"
+    [ -z "${2:-}" ] || echo "(allow file-write* (subpath \"$(real "$2")\"))"
+    echo "(deny file-write* (subpath \"$h/Library/LaunchAgents\"))"
+    { printf '%s\n' "$m/denied" "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.codex"
       [ -z "${AW_IOS_RELEASE_HOME:-}" ] || real "$AW_IOS_RELEASE_HOME"
       aw_conf "$CONF" DENY_READ | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' -e "s#^~/#$h/#"; } | sort -u | while IFS= read -r d; do
       case "$d" in "" | *[\"\\]*) continue ;; esac
       echo "(deny file-read* file-write* (subpath \"$d\"))"
     done
-    for d in "$(real "$MACBOX")/bin" "$(real "$MACBOX")/repo.git" "$(real "$MACBOX")/done" "$(real "$MACBOX")/baseline" "$(real "$MACBOX")/agent" "$h/Library/LaunchAgents"; do
-      echo "(deny file-write* (subpath \"$d\"))"
-    done
-    echo "(deny file-write* (literal \"$(real "$MACBOX")/config\"))"
   } >"$1"
 }
 # boxed COMMAND...: run it with a small, named environment (no token, no ssh agent, nothing that names the key folder), under
@@ -120,10 +122,10 @@ boxed() {
   if [ -n "${DOTNET_ROOT:-}" ]; then e+=("DOTNET_ROOT=$DOTNET_ROOT"); fi
   if [ "$sandbox" = 0 ]; then "${e[@]}" "$@"; else "${e[@]}" sandbox-exec -f "$MACBOX/job.sb" "$@"; fi
 }
-# sandbox_holds: the profile really stops a read, tried on a probe file each time before a job
+# sandbox_holds [RESULTS]: write the profile; it really stops a read, tried on a probe file each time before a job
 sandbox_holds() {
   [ "$sandbox" = 0 ] && return 0
-  write_profile "$MACBOX/job.sb" || return 1
+  write_profile "$MACBOX/job.sb" "${1:-}" || return 1
   boxed /bin/cat "$(real "$MACBOX")/bin/config.example" >/dev/null 2>&1 || return 1
   ! boxed /bin/cat "$(real "$MACBOX")/denied/probe" >/dev/null 2>&1
 }

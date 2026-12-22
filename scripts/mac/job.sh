@@ -43,10 +43,11 @@ open_app() {
 # drive VERB FLAGS...: one call of the commit's own aw-ui-driver (docs/csharp/ui-driver.md), in the sandbox
 drive() { in_src aw_limit 90 boxed dotnet run --no-build --project "$UI_DRIVER" -- --dir "$drv" --timeout-ms 60000 "$@"; }
 # walk_app: the steps of the commit's scripts/mac/walk.txt, in order, until one fails. The file is data: only the verbs below exist, and
-# a text is one argument of the driver.
+# a text is one argument of the driver. It is read from git, not from the tree: the build may have rewritten the tree, and a line
+# that is no step ends up in the public report.
 walk_app() {
-  local f=$SRC/scripts/mac/walk.txt line=0 verb arg why drv
-  [ -f "$f" ] || { problem "WALK is on and this commit has no scripts/mac/walk.txt."; return; }
+  local f=$O/walk.txt line=0 verb arg why drv
+  git -C "$CLONE" show "$sha:scripts/mac/walk.txt" >"$f" 2>/dev/null || { problem "WALK is on and this commit has no scripts/mac/walk.txt."; return; }
   step "walk"
   in_src aw_limit 600 boxed dotnet build "$UI_DRIVER" >"$O/walk.log" 2>&1 || { problem "Walk: $UI_DRIVER did not build."; return; }
   drv=$(xcrun simctl get_app_container "$u" "$id" data 2>/dev/null); [ -n "$drv" ] || { problem "Walk: the app has no data folder."; return; }
@@ -81,7 +82,7 @@ if [ "$(cat "$MACBOX/src.sha" 2>/dev/null)" != "$sha" ] || [ ! -d "$SRC" ]; then
   git -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || box_error "could not write the tree of $sha"
   echo "$sha" >"$MACBOX/src.sha"
 fi
-sandbox_holds || box_error "Seatbelt does not stop a job from reading a denied folder (sandbox-exec). Nothing ran."
+sandbox_holds "$O/tests" || box_error "Seatbelt does not stop a job from reading a denied folder (sandbox-exec). Nothing ran."
 m=$(sandbox_tools) || box_error "$m, so nothing ran. SANDBOX=0 in the config runs jobs without it; that is your choice."
 
 # 1. build
