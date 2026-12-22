@@ -265,9 +265,9 @@ public sealed class OwnerCopyCredentialSourceTests
     {
         using var home = new FakeOwnerHome(LoginState.Ready);
         var codex = home.Root + "/.codex";
-        string[] allowedFiles = ["config.toml", "AGENTS.md", "installation_id"];
+        string[] allowedFiles = ["config.toml", "AGENTS.md"];
         string[] allowedDirs = ["agents", "hooks", "rules", "skills", "packages", "plugins", ".hook-trust"];
-        string[] runtimeFiles = ["state_5.sqlite", "memories_1.sqlite-wal", "auth.lock", "history.jsonl", "session_index.jsonl", "mention_usage.json", "models_cache.json", "version.json"];
+        string[] runtimeFiles = ["installation_id", "state_5.sqlite", "memories_1.sqlite-wal", "auth.lock", "history.jsonl", "session_index.jsonl", "mention_usage.json", "models_cache.json", "version.json"];
         string[] runtimeDirs = ["app-server-control", "mcp-oauth-locks"];
 
         foreach (var file in allowedFiles.Concat(runtimeFiles))
