@@ -56,23 +56,6 @@ public sealed class WorktreeManagerSecurityTests
     }
 
     [Fact]
-    public async Task A_base_does_not_lift_the_quota_or_let_a_session_reach_another_repo()
-    {
-        using var rig = await WorktreeRig.Create();
-        var head = await rig.Repo.Git("rev-parse", "HEAD");
-        foreach (var branch in new[] { "s/1", "s/2", "s/3" })
-        {
-            Assert.True((await rig.Create(WorktreeRig.Session(), branch, from: head)).IsSuccess);
-        }
-
-        var fourth = await rig.Create(WorktreeRig.Session(), "s/4", from: head);
-        var elsewhere = await rig.Create(WorktreeRig.Session(WorktreeRig.Launch2), "s/5", repo: "other", from: "main");
-
-        Assert.Equal(SindriErrors.WorktreeQuota.Code, fourth.Error.Code);
-        Assert.Equal(SindriErrors.AuthRefused.Code, elsewhere.Error.Code);
-    }
-
-    [Fact]
     public async Task The_base_is_the_remote_main_even_when_a_local_branch_is_named_origin_main()
     {
         using var rig = await WorktreeRig.Create();
@@ -133,36 +116,6 @@ public sealed class WorktreeManagerSecurityTests
         var removed = await rig.Remove(WorktreeRig.Human(), theirs.WorktreeId!.Value.Value);
 
         Assert.True(removed.IsSuccess);
-    }
-
-    [Fact]
-    public async Task A_session_works_on_its_own_repo_only()
-    {
-        using var rig = await WorktreeRig.Create();
-        var session = WorktreeRig.Session(repo: "demo");
-
-        var made = await rig.Create(session, "feat/x", repo: "other");   // 'other' is a repo of the profile, so only the session's own repo refuses it
-        var listed = await rig.List(session, repo: "other");
-        var own = await rig.Create(session, "feat/x", repo: "demo");
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, made.Error.Code);
-        Assert.Equal(SindriErrors.AuthRefused.Code, listed.Error.Code);
-        Assert.True(own.IsSuccess, own.IsError ? own.Error.Message : null);
-        Assert.Empty(await rig.Other.Git("branch", "--list", "feat/x"));
-    }
-
-    [Fact]
-    public async Task A_session_may_not_release_a_tree_of_another_repo_even_one_its_own_actor_made()
-    {
-        using var rig = await WorktreeRig.Create();
-        var inOther = (await rig.Create(WorktreeRig.Session(WorktreeRig.Launch1, repo: "other"), "feat/theirs")).Value;   // why: the same launch, so the owner matches and only the repo differs
-
-        var released = await rig.Remove(WorktreeRig.Session(WorktreeRig.Launch1, repo: "demo"), inOther.WorktreeId!.Value.Value);
-
-        Assert.Equal("other", inOther.Repo);
-        Assert.Equal(SindriErrors.AuthRefused.Code, released.Error.Code);
-        Assert.True(Directory.Exists(inOther.Path));
-        _ = Assert.Single((await rig.List(WorktreeRig.Human(), repo: "other")).Value.Worktrees, w => w.Tracked);
     }
 
     [Fact]

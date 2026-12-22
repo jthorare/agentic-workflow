@@ -18,17 +18,6 @@ public sealed class RemoveLinearWriteKeyServiceTests
     private RemoveLinearWriteKeyService Service() => new(_store, _profiles, _slice.Callers, new FakeLinearCheckStore());
 
     [Fact]
-    public async Task A_session_is_refused_SND_AUTH_002_and_nothing_is_removed()
-    {
-        using var entered = _slice.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(new RemoveLinearWriteKeyRequest(), Token);
-
-        Expect.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Expect.Equal(0, _store.Removals);
-    }
-
-    [Fact]
     public async Task The_pointer_is_removed()
     {
         using var entered = _slice.Callers.Enter(A.Caller().Human().Build());

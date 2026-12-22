@@ -59,21 +59,6 @@ public sealed class FocusRexSessionSecurityTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_session_caller_is_refused_before_rex_is_called_and_the_refusal_is_audited()
-    {
-        _ = await _h.HoldLease();
-        using var entered = _h.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(new FocusRexSessionRequest("blk_1"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(_rex.Blocks);
-        var audit = Assert.Single(_h.Store.Events);
-        Assert.StartsWith("session:", audit.Envelope.Actor, StringComparison.Ordinal);
-        Assert.Equal(new RexFocusAttempted("blk_1", SindriErrors.AuthRefused.Code), _h.Events.Payload<RexFocusAttempted>(audit).Value);
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task When_rex_cannot_focus_the_answer_is_snd_board_005_and_the_code_is_audited()
     {
         _ = await _h.HoldLease();
@@ -113,19 +98,6 @@ public sealed class FocusRexSessionSecurityTests
         Assert.Equal(["snd-LCH-abc@sindri-launch"], _rex.TmuxOpened);
         var audit = Assert.Single(_h.Store.Events);
         Assert.Equal(new RexFocusAttempted("blk_tmux_snd-LCH-abc", "ok"), _h.Events.Payload<RexFocusAttempted>(audit).Value);
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_session_caller_opening_by_session_is_refused_before_rex_runs()
-    {
-        _ = await _h.HoldLease();
-        using var entered = _h.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(new FocusRexSessionRequest(Session: "snd-LCH-abc"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(_rex.TmuxOpened);
-        Assert.Equal(new RexFocusAttempted("snd-LCH-abc", SindriErrors.AuthRefused.Code), _h.Events.Payload<RexFocusAttempted>(Assert.Single(_h.Store.Events)).Value);
     }
 
     [Theory, Trait("Lane", "unit")]

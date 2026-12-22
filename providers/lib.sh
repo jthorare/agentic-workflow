@@ -593,6 +593,13 @@ aw_set_mcp_catalog() {
   export AW_MCP_SERVERS AW_MCP_RETIRED
 }
 
+# Candidate for each provider's existing stdio installer. The broker identifies
+# the process from its socket peer. Neither provider nor checkout comes from argv.
+aw_executor_catalog() {
+  jq -cn --arg command "$1" --arg socket "$2" \
+    '[{name:"executor", command:$command, args:[$socket]}]'
+}
+
 # Remove one plugin directory when it exists (a real directory or a link; a link's target is never followed).
 # Dry-run prints instead. Prints nothing when the path is missing, so a second run is silent.
 # Usage: aw_prune_plugin_dir <dir> <label>

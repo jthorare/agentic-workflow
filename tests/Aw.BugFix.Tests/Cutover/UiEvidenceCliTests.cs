@@ -21,6 +21,7 @@ public sealed class UiEvidenceCliTests : IDisposable
         """env | grep '^AW_' > @DIR@/env || true """,
         """mkdir -p "$3" """,
         """cp @DIR@/summary.json "$3/summary.json" 2>/dev/null || true """,
+        """cat @DIR@/stderr >&2 2>/dev/null || true """,
         """exit "$(cat @DIR@/exit)" """,
         "",
     ]);
@@ -93,6 +94,20 @@ public sealed class UiEvidenceCliTests : IDisposable
         var run = Adapter(("AW_UI_EVIDENCE_BIN", _stub.Path)).Run(Request());
 
         Assert.Equal(BugFixErrors.UiEvidenceUnavailable.Code, run.Error.Code);
+    }
+
+    [Fact]
+    public void A_blocked_preflight_is_reported_as_resumable_not_as_an_unresolved_ticket()
+    {
+        _stub.Set("exit", "1");
+        _stub.Set("stderr", "ui-evidence: preflight: the app title is not set\nui-evidence: preflight blocked: the product was not tested\n");
+
+        var run = Adapter(("AW_UI_EVIDENCE_BIN", _stub.Path)).Run(Request());
+
+        Assert.Equal(BugFixErrors.UiEvidenceUnavailable.Code, run.Error.Code);
+        Assert.Contains("the app title is not set", run.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("bugfix-state resume", run.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("--unresolved", run.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

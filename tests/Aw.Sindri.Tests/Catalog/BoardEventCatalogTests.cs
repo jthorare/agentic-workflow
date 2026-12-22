@@ -10,6 +10,7 @@ public sealed class BoardEventCatalogTests
         "board.created", "board.card.added", "board.card.moved", "board.card.pr.bound", "board.card.flags.set", "board.card.removed", "board.pr.closed",
         "session.linked", "session.unlinked", "worktree.tracked", "worktree.pr.bound", "worktree.released", "collision.detected",
         "board.card.updated", "board.card.linked", "board.card.link.conflicted", "board.card.reopened",
+        "board.card.reply.requested", "board.card.replied", "board.card.reply.rejected", "board.card.reply.reconciled",
     ];
 
     // the writes that only bump a card's version share one key per version, so two of them at one version can't both be recorded (boards spec REQ-9);

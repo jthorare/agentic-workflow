@@ -45,7 +45,7 @@ internal static class StepPolicyFile
             DefaultMode = policy.Mode == StepPermissionMode.Default ? null : "plan",
             AdditionalDirectories = directories,
         };
-        var document = Document(permissions, policy, sandbox);
+        var document = Document(permissions, policy, sandbox) with { SkipDangerousModePermissionPrompt = policy.Mode == StepPermissionMode.Default ? true : null };
         return [.. AwJson.Serialize(document, _json), .. "\n"u8];
     }
 

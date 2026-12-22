@@ -50,9 +50,10 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton(_ => Options(environment, settings))
             .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS())))
             .AddSingleton<IAgentTrust>(new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)))
-            .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))
+            .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchShutdown>(static sp => sp.GetRequiredService<Launcher>())
+            .AddSingleton<IContinuationGuard>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchSetup>(sp => new LauncherInit(new LauncherInitParts(sp.GetRequiredService<ReloadingAgentCatalog>(), Detection(sp, environment))
             {
                 BuiltinHash = BuiltinHash,
@@ -69,6 +70,8 @@ internal static partial class LauncherServiceCollectionExtensions
 
     /// <summary>The Centralized Mate's one launch: its secret's hash goes in the launch secrets folder, where the launch files check it (Boards PR 8).</summary>
     private static IServiceCollection AddMateLaunch(IServiceCollection services) => services
+        .AddSingleton<Core.Mate.IMateScanIndexFactory>(static sp => new Aw.Sindri.Infrastructure.Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))   // the watch's scan scratch files (issue 5730)
+        .AddSingleton<Core.Mate.IMateCursorStore>(static sp => new Aw.Sindri.Infrastructure.Mate.FileMateCursorStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "cursor.json")))
         .AddSingleton<IMateLaunch>(static sp => new MateLaunchRegistry(sp.GetRequiredService<LauncherOptions>()))
         .AddSingleton<IMateStarter>(static sp => new MateStarter(new MateFolder(sp.GetRequiredService<ISindriHome>()), sp.GetRequiredService<IMateLaunch>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<Core.Connections.IEnvironmentReader>(), sp.GetRequiredService<ISessionHost>(), sp.GetRequiredService<IMateRexHost>(), sp.GetRequiredService<IProfileSource>()));
 
@@ -99,6 +102,7 @@ internal static partial class LauncherServiceCollectionExtensions
         return new LauncherParts(catalog, HostFor, sp.GetRequiredService<ITerminalViewer>(), sp.GetRequiredService<LauncherOptions>(), sp.GetRequiredService<TimeProvider>())
         {
             OtherHosts = [t3],
+            Processes = sp.GetService<Core.Sessions.IProcessTable>(),
             BuiltinHash = builtinHash,
             Approved = Approved(sp),
             ReviewCredentialVariables = ReviewCredentials(sp),
@@ -112,6 +116,7 @@ internal static partial class LauncherServiceCollectionExtensions
             SandboxModeFor = SandboxModeFor(sp),
             IsLive = LaunchIsLive(sp),
             EndLive = LaunchEndLive(sp),
+            Interrupting = sp.GetRequiredService<LaunchLiveness>().Interrupting,
             Usage = name => sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>().GetValueOrDefault(name),
         };
     }
