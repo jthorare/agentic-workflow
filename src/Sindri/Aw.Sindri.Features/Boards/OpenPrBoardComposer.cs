@@ -106,8 +106,10 @@ internal sealed class OpenPrBoardComposer(
 
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
+        var removed = local.Cards.Where(c => c.Board == board.Id && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).ToList();
         return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
+            Removed = removed.Count > 0 ? removed : null,
             SessionOnly = live.SessionOnly.Count > 0 ? live.SessionOnly : null,
         };
     }

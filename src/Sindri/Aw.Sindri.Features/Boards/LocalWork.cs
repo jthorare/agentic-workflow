@@ -13,7 +13,8 @@ internal sealed class LocalWork
         Cards = cards;
         Worktrees = worktrees;
         Links = links;
-        BoundByCard = cards.Where(static c => !c.Archived).Select(static c => c.PrimaryPr).OfType<string>().Select(Normal).ToHashSet(StringComparer.Ordinal);
+        // why: a removed card keeps its PR, so the PR doesn't come back as a PR-only card
+        BoundByCard = cards.Where(static c => !c.Archived || c.Removed).Select(static c => c.PrimaryPr).OfType<string>().Select(Normal).ToHashSet(StringComparer.Ordinal);
         Bound = worktrees.Select(static w => w.PrimaryPr).Concat(links.Select(static l => l.PrimaryPr)).OfType<string>().Select(Normal).Concat(BoundByCard).ToHashSet(StringComparer.Ordinal);
     }
 
