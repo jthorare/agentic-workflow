@@ -50,7 +50,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton(_ => Options(environment, settings))
             .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS())))
             .AddSingleton<IAgentTrust>(new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)))
-            .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash), new CardStageLaunches(sp.GetRequiredService<Ledger.LedgerDatabase>())))
+            .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchShutdown>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchSetup>(sp => new LauncherInit(new LauncherInitParts(sp.GetRequiredService<ReloadingAgentCatalog>(), Detection(sp, environment))
