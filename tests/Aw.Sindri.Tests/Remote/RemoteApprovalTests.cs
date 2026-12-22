@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
@@ -27,7 +26,7 @@ public sealed class RemoteApprovalTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var home = new TempHome();
-        var port = FreePort();
+        var port = TestPort.Free();
         var answerer = new FakeGraphRunAnswerer();
         await using var app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => home.Path, RemotePorts.Variable => port.ToString(CultureInfo.InvariantCulture), _ => null }, new HumanToken("token-of-this-start"),
             more: services => _ = services.Replace(ServiceDescriptor.Singleton<IGraphRunAnswerer>(answerer)));
@@ -59,13 +58,6 @@ public sealed class RemoteApprovalTests
         var later = await block.Execute(BlockFakes.Context(config, values), ct);
         Assert.Equal(["refused"], later.Value.Taken, StringComparer.Ordinal);
         Assert.Equal(1, commands.Runs);
-    }
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 
     private sealed class CountingCommands : ICommandGatePort

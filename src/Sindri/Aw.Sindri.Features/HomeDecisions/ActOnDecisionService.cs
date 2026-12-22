@@ -18,12 +18,12 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// </summary>
 /// <param name="view">The Home rows.</param>
 /// <param name="asks">Reads the decision as it is now.</param>
-/// <param name="delivery">Delivers an answer.</param>
+/// <param name="answers">Checks the caller, then delivers an answer.</param>
 /// <param name="marks">Records the act on the row.</param>
 /// <param name="scrubber">Scrubs a clarification before it is stored.</param>
 /// <param name="callers">Who acts.</param>
 /// <param name="clock">Bounds a snooze time.</param>
-internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, QuestionDelivery delivery, DecisionMarks marks, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
+internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, CallerAnswers answers, DecisionMarks marks, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
     : IService<ActOnDecisionRequest, ActOnDecisionResponse>
 {
     private const int ClarifyMax = 8000;
@@ -146,7 +146,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return picked.Error;
         }
 
-        var delivered = await delivery.Deliver(BuildAnswer(payload, picked.Value), question.Sequence, cancellationToken).ConfigureAwait(false);
+        var delivered = await answers.Deliver(BuildAnswer(payload, picked.Value), question.Sequence, cancellationToken).ConfigureAwait(false);
         if (delivered.IsError)
         {
             return delivered.Error;

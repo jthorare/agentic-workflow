@@ -85,7 +85,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
             "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
         ];
-        _ = await host.On();
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await host.On()).Status);
         var (_, credential) = await host.Device();
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(skipped, StringComparer.Ordinal).ToList();
@@ -121,7 +121,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     [InlineData("DELETE", "/sindri/linear/connection/write")]
     public async Task Every_change_to_the_linear_connection_refuses_a_paired_device(string method, string path)
     {
-        _ = await host.On();
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await host.On()).Status);
         var (_, credential) = await host.Device();
         using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = method == "POST" ? new StringContent("{}", System.Text.Encoding.UTF8, "application/json") : null };
         request.Headers.Add("Authorization", "Bearer " + credential);

@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Remote;
 namespace Aw.Sindri.Core.Commands;
 
 /// <summary>
-/// Whose yes lets a high-risk command run: the owner's, at the keyboard or on a paired device. Two places ask. The answer route asks before it stores the answer, so a refusal leaves the question open.
+/// Whose yes lets a high-risk command run: the owner's, at the keyboard or on a paired device. Two places ask. Both routes that answer a question ask before they store the answer, so a refusal leaves the question open.
 /// The 'command_gate' block asks again before the command runs. Both read <see cref="PairedDevicesCount"/>, so a stored yes is never refused later for who gave it. A session Sindri launched, a service
 /// and a caller on the remote port with no paired device never count.
 /// </summary>

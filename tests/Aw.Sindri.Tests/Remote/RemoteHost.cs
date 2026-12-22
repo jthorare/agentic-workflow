@@ -26,7 +26,7 @@ public sealed class RemoteHost : IAsyncLifetime
     /// <summary>The human's token this host holds.</summary>
     public HumanToken Token { get; } = new("token-of-this-start");
 
-    public int RemotePort { get; } = FreePort();
+    public int RemotePort { get; } = TestPort.Free();
 
     public WebApplication App => _app ?? throw new InvalidOperationException("the host isn't started");
 
@@ -144,12 +144,5 @@ public sealed class RemoteHost : IAsyncLifetime
                 await socket.SendAsync(buffer.AsMemory(0, read.Count), WebSocketMessageType.Text, endOfMessage: true, context.RequestAborted);
             }
         }).WithMetadata(Host.Remote.RemoteAllowed.Instance);
-    }
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 }

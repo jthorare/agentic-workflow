@@ -28,7 +28,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
     private static readonly TimeSpan _headStart = TimeSpan.FromSeconds(1);   // long enough for a call that doesn't wait its turn to finish inside the other one
 
     private readonly TempHome _home = new();
-    private readonly int _port = FreePort();
+    private readonly int _port = TestPort.Free();
     private WebApplication? _app;
     private HttpClient _owner = new();
 
@@ -323,13 +323,6 @@ public sealed class RemoteStartTests : IAsyncLifetime
         {
             return false;
         }
-    }
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 
     private sealed class Hold

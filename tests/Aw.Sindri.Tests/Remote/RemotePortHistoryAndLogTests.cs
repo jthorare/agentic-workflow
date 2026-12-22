@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -33,7 +32,7 @@ public sealed partial class RemotePortHistoryAndLogTests
     public async Task Every_port_that_was_ever_the_remote_one_refuses_an_unpaired_caller_with_the_human_token()
     {
         using var home = new TempHome();
-        var (first, taken) = (FreePort(), true);
+        var (first, taken) = (TestPort.Free(), true);
         await using var app = await Moving(home, first, () => taken);
         using var owner = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
 
@@ -64,7 +63,7 @@ public sealed partial class RemotePortHistoryAndLogTests
     public async Task An_unpaired_caller_gets_nothing_but_the_listed_open_routes_on_the_current_and_the_former_remote_port()
     {
         using var home = new TempHome();
-        var (first, taken) = (FreePort(), true);
+        var (first, taken) = (TestPort.Free(), true);
         await using var app = await Moving(home, first, () => taken);
         using var owner = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
         var former = await Turn(owner, "on");
@@ -107,7 +106,7 @@ public sealed partial class RemotePortHistoryAndLogTests
     {
         using var home = new TempHome();
         using var logs = new ListLoggerFactory();
-        var port = FreePort();
+        var port = TestPort.Free();
         await using var app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => home.Path, RemotePorts.Variable => port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services => services.AddSingleton<ILoggerFactory>(logs));
         using var owner = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
@@ -156,13 +155,6 @@ public sealed partial class RemotePortHistoryAndLogTests
 
     private static string Text(Answer answer, string property) =>
         JsonDocument.Parse(answer.Body).RootElement.GetProperty(property).GetString() ?? throw new InvalidOperationException("no " + property + " in the answer");
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
-    }
 
     [GeneratedRegex(@"\{[^}]*\}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Parameter { get; }
