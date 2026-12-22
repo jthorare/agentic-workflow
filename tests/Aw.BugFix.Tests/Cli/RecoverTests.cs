@@ -44,6 +44,10 @@ public sealed class RecoverTests : IDisposable
         _ = Refused(_moved, "AW-BUGFIX-026", "run-test", "--state", _w.State, "--check", "tests/bug.test.sh", "--cwd", fix, "--", "bash", "tests/bug.test.sh");
         _ = Refused(_moved, "AW-BUGFIX-026", "record-run", "c1", "--state", _w.State, "--evidence", run.GetString()!); // why: run-test always prints its evidence path.
         _ = Refused(_moved, "AW-BUGFIX-026", "start-attempt", "--state", _w.State, "--mode", "B");
+        _ = Refused(_moved, "AW-BUGFIX-026", "record-candidate", "--state", _w.State, "--branch", "bugfix-eng-1-a1", "--cwd", fix);
+        _ = Refused(_moved, "AW-BUGFIX-026", "run-ui", "--state", _w.State, "--check", "tests/bug.test.sh");
+        _ = Refused(_moved, "AW-BUGFIX-026", "judge", "c1", "--state", _w.State);
+        _ = Refused(_moved, "AW-BUGFIX-026", "advance", "report", "--state", _w.State, "--unresolved");
     }
 
     [Fact]

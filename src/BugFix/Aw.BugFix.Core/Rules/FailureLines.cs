@@ -20,8 +20,9 @@ public static partial class FailureLines
         [.. log.Split('\n').Where(static l => _words.Any(w => l.Contains(w, StringComparison.OrdinalIgnoreCase))).Select(static l => l.TrimEnd('\r'))];
 
     /// <summary>
-    /// Whether two failing runs failed the same way: their failure lines (every line when a log has none), with each run's
-    /// checkout path and timings blanked, are the same, in any order (parallel tests don't keep one).
+    /// Whether two failing runs failed the same way: every line of their logs, with each run's checkout path and timings
+    /// blanked, is the same, in any order (parallel tests don't keep one). Not only the failure lines: a missing tool can
+    /// print a line none of the words match, beside the same failure line.
     /// </summary>
     /// <param name="before">The first run's log.</param>
     /// <param name="beforeCheckout">The checkout the first run executed in.</param>
@@ -31,14 +32,11 @@ public static partial class FailureLines
     public static bool Same(string before, string beforeCheckout, string after, string afterCheckout) =>
         Comparable(before, beforeCheckout).SequenceEqual(Comparable(after, afterCheckout), StringComparer.Ordinal);
 
-    private static IEnumerable<string> Comparable(string log, string checkout)
-    {
-        var lines = Of(log);
-        return (lines.Count > 0 ? lines : log.Split('\n'))
+    private static IEnumerable<string> Comparable(string log, string checkout) =>
+        log.Split('\n')
             .Select(line => Normalized(line, checkout))
             .Where(static l => l.Length > 0)
             .Order(StringComparer.Ordinal);
-    }
 
     // macOS names one directory /var/... and /private/var/...: both forms go, the longer first.
     private static string Normalized(string line, string checkout)

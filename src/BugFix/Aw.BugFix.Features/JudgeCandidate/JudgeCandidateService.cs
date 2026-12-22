@@ -41,7 +41,7 @@ internal sealed class JudgeCandidateService(IStateStore store, IRunLedger ledger
     private Result<JudgeQuestion> Ask(JudgeCandidateRequest request)
     {
         var state = store.Load(request.StateDirectory);
-        var candidate = state.Bind(s => s.Require(Phase.Evaluate)).Bind(_ => state.Value.Find(request.Candidate)).Bind(static c => c.Judgeable());
+        var candidate = ledger.NotRecovered(request.StateDirectory).Bind(_ => state).Bind(s => s.Require(Phase.Evaluate)).Bind(_ => state.Value.Find(request.Candidate)).Bind(static c => c.Judgeable());
         var question = candidate.Bind(c => Input(state.Value, c)).Map(input => ledger.WriteJudgeInput(request.StateDirectory, request.Candidate, input));
         if (question.IsError)
         {

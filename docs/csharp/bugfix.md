@@ -86,7 +86,7 @@ It records nothing unless all of these hold:
 - the old baseline run record is the registered, unchanged one;
 - each checkout is at exactly its commit, clean under the same rules as `run-test`, and the command rules apply again;
 - the red runs the frozen check file (same SHA-256), fails, and exits with the old baseline's code;
-- the red fails the same way: its failure lines (every line when a log has none) equal the old log's, with each checkout's
+- the red fails the same way: every line of its log equals the old log's, with each checkout's
   path and timings blanked and order ignored. A missing old log is a refusal;
 - something differs: a frozen variable's value or the program. Every variable the baseline froze is still set
   (one listed in `AW_BUGFIX_CHECK_ENV` must be listed again);
@@ -96,8 +96,8 @@ It records nothing unless all of these hold:
 The new state keeps the ticket, root cause, check, red base, attempt, mode, candidates and history. Its baseline is the
 new red run (`baseline.originalFailure` keeps the old log's failure lines, and `judge` sees both), the candidate has the new run and **no verdict**, so `judge <candidate>` still decides. The new directory gets
 a copy of `digest.key`, which is how the changed names are told. The old directory gets one new file, `recovered-to`,
-naming the new one: `resume` on the old directory points there; `run-test`, `record-run`, `start-attempt` and a second
-`recover` from it are refused (recover from
+naming the new one: `resume` on the old directory points there; `run-test`, `run-ui`, `record-candidate`, `record-run`,
+`judge`, `advance report`, `start-attempt` and a second `recover` from it are refused (recover from
 the newest directory if its environment disappears too). The response lists `changed` (variable names, and `program`).
 
 ## The rules
