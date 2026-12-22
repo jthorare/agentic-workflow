@@ -9,6 +9,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
     private ITerminalLink? _link;
     private int _height;
     private int _hist;
+    private bool _alt;
     private bool _ready;
     private (int Cols, int Rows)? _sent;
     private (int Cols, int Rows)? _wanted;
@@ -37,7 +38,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
     internal async Task Run(TerminalOpen open, CancellationToken cancellationToken)
     {
         view.SocketOpening();
-        (_height, _hist) = (0, 0);
+        (_height, _hist, _alt) = (0, 0, false);
         (_ready, _sent, _attentionSent) = (false, null, null);   // the hello's size is not a resize (Serve resizes only on `size`), so the first fit goes out once after ready; a fit made before Run is kept in _wanted
         SetBack(0);
         if (await Open(open, cancellationToken).ConfigureAwait(true) is not { } link)
@@ -116,25 +117,6 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
     /// <returns>What became of the key.</returns>
     internal async Task<TerminalKeyFate> SendKey(string name, string? text, CancellationToken cancellationToken) =>
         TerminalSocketMessages.FromKey(name, text) is { } message ? await Deliver(message, cancellationToken).ConfigureAwait(true) : TerminalKeyFate.Dropped;
-
-    /// <summary>
-    /// Shift+PageUp (pages 1) or Shift+PageDown (pages -1): one screen further back or towards live, as one `scroll` message. The offset is clamped to
-    /// 0..the history the last frame named, so PageDown stops at live and PageUp past the oldest row sends nothing.
-    /// </summary>
-    /// <param name="pages">Screens to move: positive back, negative towards live.</param>
-    /// <param name="cancellationToken">Cancels the send.</param>
-    /// <returns>True when a scroll message went out; false when the offset would not change or the socket is down.</returns>
-    internal async Task<bool> ScrollPage(int pages, CancellationToken cancellationToken)
-    {
-        var back = Math.Clamp(Back + (pages * _height), 0, _hist);   // the socket table: the client maps Shift+PageUp to back + h
-        if (back == Back || _link is not { } link)
-        {
-            return false;
-        }
-
-        SetBack(back);
-        return await link.Send(TerminalSocketMessages.Scroll(back), cancellationToken).ConfigureAwait(true);
-    }
 
     // One message out: queued until ready, dropped when the socket is down. A key, text or paste that goes out puts the pane back on live: Serve
     // sets its offset to 0 on the same message, so no scroll message is sent.
@@ -234,13 +216,6 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
         return await link.Send(TerminalSocketMessages.Interrupt(), cancellationToken).ConfigureAwait(true);
     }
 
-    // The offset the pane shows; the view's "Scrolled back" line follows it.
-    private void SetBack(int back)
-    {
-        Back = back;
-        view.ScrolledBack(back);
-    }
-
     private async Task Pump(ITerminalLink link, CancellationToken cancellationToken)
     {
         await foreach (var message in link.Read(cancellationToken).ConfigureAwait(true))
@@ -261,7 +236,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
                     _ = await SendAttention(link, cancellationToken).ConfigureAwait(true);
                     break;
                 case TerminalServerKind.Frame:
-                    (_height, _hist) = (message.Status.Height ?? message.Rows.Count, message.Status.Hist);
+                    (_height, _hist, _alt) = (message.Status.Height ?? message.Rows.Count, message.Status.Hist, message.Status.Alternate);
                     SetBack(message.Status.Back);   // the frame's own offset: one drawn for an older scroll may land after a key
                     view.FrameReceived(message.Rows, message.Status.Dead);
                     draw(TerminalFrameParser.Parse(message.Rows, message.Status));

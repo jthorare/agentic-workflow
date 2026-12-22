@@ -19,7 +19,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
             return board.Error;
         }
 
-        if (board.Value is null)
+        if (board.Value is not { Archived: false })
         {
             return SindriErrors.BoardNotFound.With($"No board {boardId.Value} (sindri board list shows them)");
         }

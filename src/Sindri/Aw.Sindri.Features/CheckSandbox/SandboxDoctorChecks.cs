@@ -25,12 +25,44 @@ internal sealed class SandboxDoctorChecks(ISandboxChecks checks, ISandbox sandbo
 
     public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
     {
-        var started = clock.GetTimestamp();
-        var report = await checks.Run(cancellationToken).ConfigureAwait(false);
         var profile = await approved.Latest(cancellationToken).ConfigureAwait(false);
         var settings = profile.IsSuccess ? profile.Value?.Profile.Sandbox : null;
+        var globalOff = settings?.Mode == SandboxMode.Off;
+        var enforcedRepos = ReposInMode(settings, SandboxMode.Enforce);
+        var offRepos = ReposInMode(settings, SandboxMode.Off);
+
+        if (globalOff && enforcedRepos.Count == 0)
+        {
+            return
+            [
+                new DoctorCheck("sandbox", CheckState.Warn, "sandbox off (sandbox.mode: off); Steps run unconfined in their worktrees", Fix: null),
+                Limits(settings),
+                Hooks(),
+                Inner(settings),
+            ];
+        }
+
+        var started = clock.GetTimestamp();
+        var report = await checks.Run(cancellationToken).ConfigureAwait(false);
         // why: sessions the human opens are sandboxed only when the sandbox works, so the row follows the ready line (a blocked or unsupported box says nothing about them).
-        return [.. Probe(report, started), Limits(settings), Hooks(), Inner(settings), .. Attended(report)];
+        return [.. Probe(report, started), .. ModeRow(globalOff, enforcedRepos, offRepos), Limits(settings), Hooks(), Inner(settings), .. Attended(report)];
+    }
+
+    private static List<string> ReposInMode(SandboxSettings? settings, SandboxMode mode) =>
+        settings?.Repos is { Count: > 0 } repos
+            ? [.. repos.Where(r => r.Value.Mode == mode).Select(static r => r.Key).Order(StringComparer.Ordinal)]
+            : [];
+
+    private static IEnumerable<DoctorCheck> ModeRow(bool globalOff, List<string> enforcedRepos, List<string> offRepos)
+    {
+        if (globalOff && enforcedRepos.Count > 0)
+        {
+            return [new DoctorCheck("sandbox:mode", CheckState.Warn, $"sandbox off globally (sandbox.mode: off); enforced for repos: {string.Join(", ", enforcedRepos)}", Fix: null)];
+        }
+
+        return offRepos.Count > 0
+            ? [new DoctorCheck("sandbox:mode", CheckState.Warn, $"sandbox off for repos: {string.Join(", ", offRepos)} (Steps run unconfined in their worktrees)", Fix: null)]
+            : [];
     }
 
     private IEnumerable<DoctorCheck> Probe(SandboxCheckReport report, long started)

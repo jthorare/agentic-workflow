@@ -18,7 +18,13 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
     internal async ValueTask<BoardCardId?> ResolveOrCreateAsync(BindCardLookup lookup, CancellationToken cancellationToken)
     {
         var boardsResult = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
-        if (boardsResult.IsError || boardsResult.Value.Count == 0)
+        if (boardsResult.IsError)
+        {
+            return null;
+        }
+
+        var activeBoards = boardsResult.Value.Where(static b => !b.Archived).ToList();
+        if (activeBoards.Count == 0)
         {
             return null;
         }
@@ -30,13 +36,13 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
         }
 
         var repo = ResolveRepo(lookup.Caller, lookup.Session);
-        var matchingBoards = MatchingBoards(boardsResult.Value, repo);
-        if (FindExistingCard(cardsResult.Value, matchingBoards, lookup.IssueKey) is { } existing)
+        var matchingBoards = MatchingBoards(activeBoards, repo);
+        if (FindExistingCard(cardsResult.Value, matchingBoards, activeBoards, lookup.IssueKey) is { } existing)
         {
             return existing.Id;
         }
 
-        var targetBoard = PickBoard(matchingBoards, boardsResult.Value);
+        var targetBoard = PickBoard(matchingBoards, activeBoards);
         if (targetBoard is null)
         {
             return null;
@@ -80,14 +86,15 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
         columns.FirstOrDefault(static c => string.Equals(c, BoardSessionOnlyCard.InProgress, StringComparison.OrdinalIgnoreCase))
         ?? (columns.Count > 0 ? columns[0] : BoardSessionOnlyCard.InProgress);
 
-    private static BoardCardRow? FindExistingCard(IReadOnlyList<BoardCardRow> cards, List<BoardRow> preferredBoards, string issueKey)
+    private static BoardCardRow? FindExistingCard(IReadOnlyList<BoardCardRow> cards, List<BoardRow> preferredBoards, List<BoardRow> activeBoards, string issueKey)
     {
+        var activeIds = activeBoards.Select(static b => b.Id).ToHashSet();
         var preferredIds = preferredBoards.Select(static b => b.Id).ToHashSet();
-        var matches = cards.Where(c => !c.Archived && !string.IsNullOrWhiteSpace(c.IssueKey) && string.Equals(c.IssueKey.Trim(), issueKey, StringComparison.OrdinalIgnoreCase)).ToList();
+        var matches = cards.Where(c => !c.Archived && activeIds.Contains(c.Board) && !string.IsNullOrWhiteSpace(c.IssueKey) && string.Equals(c.IssueKey.Trim(), issueKey, StringComparison.OrdinalIgnoreCase)).ToList();
         return matches.FirstOrDefault(c => preferredIds.Contains(c.Board)) ?? matches.FirstOrDefault();
     }
 
-    private static BoardRow? PickBoard(List<BoardRow> matchingBoards, IReadOnlyList<BoardRow> allBoards)
+    private static BoardRow? PickBoard(List<BoardRow> matchingBoards, List<BoardRow> allBoards)
     {
         if (matchingBoards.Count > 0)
         {

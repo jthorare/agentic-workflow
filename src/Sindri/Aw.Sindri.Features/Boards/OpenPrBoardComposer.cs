@@ -31,7 +31,7 @@ internal sealed class OpenPrBoardComposer(
     public async ValueTask<Result<ComposedBoard?>> Compose(BoardId board, CancellationToken cancellationToken)
     {
         var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
-        if (row.IsError || row.Value is null)
+        if (row.IsError || row.Value is not { Archived: false })
         {
             return row.IsError ? row.Error : Results.Success<ComposedBoard?>(value: null);
         }
@@ -65,7 +65,7 @@ internal sealed class OpenPrBoardComposer(
             return profile.Error;
         }
 
-        var read = await facts.Read(cancellationToken).ConfigureAwait(false);
+        var read = await facts.ReadPulls(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;

@@ -33,19 +33,38 @@ internal static class SindriBindings
     internal static Result<CreateHandoffItemRequest> Handoff(IDictionary<string, JsonElement>? arguments)
     {
         const string tool = SindriTools.Handoff;
-        if (McpArguments.Only(tool, arguments, ["title", "source", "repo", "branch", "prompt", "offerKey", "links", "labels"]) is { } refused)
+        if (McpArguments.Only(tool, arguments, ["title", "source", "repo", "branch", "prompt", "offerKey", "links", "labels", "brief"]) is { } refused)
         {
             return refused;
         }
 
         var lists = Links(tool, arguments).Bind(links => Strings(tool, arguments, "labels").Map(labels => (links, labels)));
         var repo = McpArguments.OptionalString(tool, arguments, "repo").Bind(RepoOf);
+        var brief = Brief(tool, arguments);
         return McpArguments.RequiredString(tool, arguments, "title", "Fix the login timeout").Bind(title =>
             McpArguments.OptionalString(tool, arguments, "source").Bind(source =>
             McpArguments.OptionalString(tool, arguments, "branch").Bind(branch =>
             McpArguments.OptionalString(tool, arguments, "prompt").Bind(prompt =>
             McpArguments.OptionalString(tool, arguments, "offerKey").Bind(offer =>
-            repo.Bind(named => lists.Map(l => new CreateHandoffItemRequest(title, source ?? "mcp", offer, named, branch, prompt, l.links, l.labels))))))));
+            repo.Bind(named => lists.Bind(l => brief.Map(b => new CreateHandoffItemRequest(title, source ?? "mcp", offer, named, branch, prompt, l.links, l.labels, b)))))))));
+    }
+
+    // why: the shape only (an object of five strings); the validator checks each line, so a missing brief and a bad line say the same thing through every door
+    private static Result<ColdSwitchBrief?> Brief(string tool, IDictionary<string, JsonElement>? arguments)
+    {
+        if (arguments is null || !arguments.TryGetValue("brief", out var raw) || raw.ValueKind == JsonValueKind.Null)
+        {
+            return (ColdSwitchBrief?)null;
+        }
+
+        string[] names = ["goal", "currentState", "openFiles", "nextAction", "blockers"];
+        if (raw.ValueKind != JsonValueKind.Object || raw.EnumerateObject().Any(p => !names.Contains(p.Name, StringComparer.Ordinal) || p.Value.ValueKind != JsonValueKind.String))
+        {
+            return ContextErrors.McpArgumentsInvalid.With($"'brief' must be an object of the strings {string.Join(", ", names)} (fix: see {tool}'s input schema)");
+        }
+
+        string Line(string name) => raw.TryGetProperty(name, out var value) ? value.GetString() ?? string.Empty : string.Empty;
+        return new ColdSwitchBrief(Line("goal"), Line("currentState"), Line("openFiles"), Line("nextAction"), Line("blockers"));
     }
 
     private static Result<RepoName?> RepoOf(string? text)

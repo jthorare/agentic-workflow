@@ -119,7 +119,7 @@ internal sealed partial class BoardCards
             return new BoardCardWritten(card, Sequence: null, Changed: false);
         }
 
-        var moved = new BoardCardMoved(card.Id, column, card.Version + 1) { Archived = move.Archive };
+        var moved = new BoardCardMoved(card.Id, column, card.Version + 1) { Archived = move.Archive, Run = move.Run };
         var entry = events.Entry(EventTypes.BoardCardMoved, moved, Versioned(card.Id, moved.Version));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error

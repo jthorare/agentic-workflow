@@ -392,6 +392,86 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
     <Setter Property="Padding" Value="12,10" />
   </Style>
+  <Style Selector="Border.board-run-progress">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector="TextBlock.board-run-activity">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="TextBlock.board-run-activity.stale">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Neutral.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Neutral.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Margin" Value="0,0,5,4" />
+  </Style>
+  <Style Selector="Border.board-run-step TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Type.Eyebrow.Size}" />
+    <Setter Property="LineHeight" Value="{DynamicResource Type.Eyebrow.LineHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Neutral.Fg}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.board-run-step TextBlock.board-run-step-dur">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Ok.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Ok.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok TextBlock.board-run-step-glyph">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Ok.Fg}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Border.board-run-step.running">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Running.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Running.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.running TextBlock.board-run-step-glyph, Border.board-run-step.running TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Running.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.waiting">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Waiting.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Waiting.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.waiting TextBlock.board-run-step-glyph, Border.board-run-step.waiting TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Waiting.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.attention">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.attention TextBlock.board-run-step-glyph, Border.board-run-step.attention TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Attention.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.error">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Error.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.error TextBlock.board-run-step-glyph, Border.board-run-step.error TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.pending">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Draft.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Draft.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.pending TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Draft.Fg}" />
+  </Style>
   <Style Selector="Button.board-detail-tab">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />

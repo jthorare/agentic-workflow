@@ -80,6 +80,37 @@ public sealed class RerunTestCallerTests
     }
 
     [Fact]
+    public async Task Mate_may_rerun_agent_tests_without_auth_or_launch_404_while_regular_launched_session_gets_SND_AUTH_002()
+    {
+        await EndedTest(WithAgents);
+        var failingLaunches = new FailingLaunches(SindriErrors.LaunchNotFound.With("no ledger row for launch"));
+
+        var mateCallers = new FixedCallerContextAccessor(A.Caller().Mate().Build());
+        var fromMate = await new RerunWorkflowRunService(_workflows, _runs, _starter, mateCallers, skills: null, failingLaunches)
+            .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "human:mate"), Token);
+        Assert.True(fromMate.IsSuccess);
+
+        var defenseMateCallers = new FixedCallerContextAccessor(A.Caller().Launched().Build() with { IsMate = true });
+        var fromDefenseMate = await new RerunWorkflowRunService(_workflows, _runs, _starter, defenseMateCallers, skills: null, failingLaunches)
+            .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "human:mate"), Token);
+        Assert.True(fromDefenseMate.IsSuccess);
+        Assert.Equal(2, _starter.Started);
+
+        var regularStepCallers = new FixedCallerContextAccessor(A.Caller().Launched().Build());
+        var refused = await new RerunWorkflowRunService(_workflows, _runs, _starter, regularStepCallers)
+            .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "session:launch"), Token);
+        Assert.True(refused.IsError);
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+        Assert.Equal(2, _starter.Started);
+    }
+
+    private sealed class FailingLaunches(Error error) : IGraphLaunchRuns
+    {
+        public ValueTask<Result<WorkflowRunId?>> RunOf(Core.Launch.LaunchId launch, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<WorkflowRunId?>>(error);
+    }
+
+    [Fact]
     public async Task A_session_may_not_rerun_a_live_run_on_an_unactivated_revision_with_linear_move_state_but_the_owner_may()
     {
         var (t, b) = (NodeId.From("t"), NodeId.From("b"));

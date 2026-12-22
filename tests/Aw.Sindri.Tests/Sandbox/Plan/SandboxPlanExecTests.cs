@@ -119,6 +119,7 @@ public sealed class SandboxPlanExecTests
         Assert.Contains(plan.Mounts, m => m.Kind == PlanMountKind.PerLaunchDir && m.Path == own);
         Assert.DoesNotContain(plan.Mounts, m => (m.Path + m.Source).Contains(live, StringComparison.Ordinal));
         Assert.Equal(own, plan.Environment.Single(e => e.Name == "TMPDIR").Value);
+        Assert.Equal(own + "/zsh", plan.Environment.Single(e => e.Name == "TMPPREFIX").Value);
         Assert.Equal(own + "/dotnet-home", plan.Environment.Single(e => e.Name == "DOTNET_CLI_HOME").Value);
         Assert.DoesNotContain(plan.Environment, e => e.Value is { } v && v.Contains(live, StringComparison.Ordinal));
     }
@@ -129,6 +130,7 @@ public sealed class SandboxPlanExecTests
         var plan = Exec(Planned(SandboxMechanism.Bubblewrap));
 
         Assert.Equal("/tmp", plan.Environment.Single(e => e.Name == "TMPDIR").Value);
+        Assert.Equal("/tmp/zsh", plan.Environment.Single(e => e.Name == "TMPPREFIX").Value);
         Assert.Equal(ExecArea + "/tmp", plan.Mounts.Last(m => m.Path == "/tmp").Source);
         Assert.DoesNotContain(plan.Mounts, m => m.Path.StartsWith("/private/tmp/aw-", StringComparison.Ordinal));
     }

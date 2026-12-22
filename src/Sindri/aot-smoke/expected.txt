@@ -52,7 +52,7 @@ exit 2
  \__ \ | | | | (_| | |  | |
  |___/_|_| |_|\__,_|_|  |_|
   profile   WORK/home/profile/profile.yaml (hash HASH6)
-  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · digest every 1m · board-linear-sync every 2m · board-pr-sweep every 5m
+  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · digest every 1m · board-linear-sync every 2m · worktree-collision-radar every 30s · board-pr-sweep every 5m
   views     cursor N of M
   health    healthy
   api       127.0.0.1:PORT
@@ -67,7 +67,7 @@ removed: edits apply on save (nothing to approve; `sindri profile set`, `repo ad
 removed: edits apply on save (nothing to approve; `sindri profile set`, `repo add` and the app write the live profile)
 ## sindri status
   profile   WORK/home/profile/profile.yaml (hash HASH6)
-  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · digest every 1m · board-linear-sync every 2m · board-pr-sweep every 5m
+  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · digest every 1m · board-linear-sync every 2m · worktree-collision-radar every 30s · board-pr-sweep every 5m
   views     cursor N of M
   health    healthy
   api       127.0.0.1:PORT
@@ -77,7 +77,7 @@ removed: edits apply on save (nothing to approve; `sindri profile set`, `repo ad
 {"running":true,"apiVersion":1}
 ## /sindri/mcp initialize, then tools/list (stateless)
 "sindri"
-["context_query","context_sources","context_lenses","context_concepts","context_pages","context_node","context_neighbors","sindri_status","sindri_queue","sindri_item","sindri_item_timeline","sindri_pending_decisions","sindri_job","sindri_projects","sindri_request","sindri_handoff","sindri_todos","sindri_todo","board_list","board_get","board_create","board_sync_linear","board_card_get","board_card_upsert","board_card_link","board_card_move","board_card_reopen","board_card_hands_off","board_bindings_list","board_binding_save","board_binding_set_state","board_settings_update","connection_list","connection_get","connection_add","connection_signin","connection_test","connection_remove","memory_list","memory_create","memory_search","memory_write","memory_forget","workflow_list","workflow_get","workflow_runs","workflow_run_get","workflow_create","workflow_apply_ops","workflow_replace","workflow_validate","workflow_activate","workflow_pause","workflow_delete","workflow_run","workflow_test","workflow_rerun","workflow_cancel","workflow_docs","workflow_blocks","workflow_answer","agent_bind","resources_list","resources_purge","worktree_create","worktree_list","worktree_release","agents_start","agents_worktree_remove","toolkit_list","toolkit_create","toolkit_build","toolkit_start","toolkit_stop","toolkit_pause","toolkit_resume","toolkit_calls"]
+["context_query","context_sources","context_lenses","context_concepts","context_pages","context_node","context_neighbors","sindri_status","sindri_queue","sindri_item","sindri_item_timeline","sindri_pending_decisions","sindri_job","sindri_projects","sindri_request","sindri_handoff","sindri_todos","sindri_todo","board_list","board_get","board_pr_radar","board_create","board_sync_linear","board_card_get","board_card_upsert","board_card_link","board_card_move","board_card_reopen","board_card_hands_off","board_bindings_list","board_binding_save","board_binding_set_state","board_settings_update","board_archive","connection_list","connection_get","connection_add","connection_signin","connection_test","connection_remove","memory_list","memory_create","memory_search","memory_write","memory_forget","workflow_list","workflow_get","workflow_runs","workflow_run_get","workflow_create","workflow_apply_ops","workflow_replace","workflow_validate","workflow_activate","workflow_pause","workflow_delete","workflow_run","workflow_test","workflow_rerun","workflow_cancel","workflow_docs","workflow_blocks","workflow_answer","agent_bind","resources_list","resources_purge","worktree_create","worktree_list","worktree_release","pr_wait","agents_start","agents_worktree_remove","toolkit_list","toolkit_create","toolkit_build","toolkit_start","toolkit_stop","toolkit_pause","toolkit_resume","toolkit_calls"]
 ## /sindri/mcp sindri_queue, sindri_request (files as session:mcp), sindri_item (not an id), sindri_decide (no such tool)
 {"isError":null,"groups":["waitingOnYou","withYou","running","queued"]}
 {"isError":null,"request":"REQ-ID"}
@@ -89,7 +89,7 @@ views rebuild requested (sequence SEQ)
 views rebuild requested (sequence SEQ)
 ## sindri status
   profile   WORK/home/profile/profile.yaml (hash HASH6)
-  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · digest every 1m · board-linear-sync every 2m · board-pr-sweep every 5m
+  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · digest every 1m · board-linear-sync every 2m · worktree-collision-radar every 30s · board-pr-sweep every 5m
   views     cursor N of M
   health    healthy
   api       127.0.0.1:PORT
@@ -129,13 +129,13 @@ queued
 ## sindri request note Smoke request (session)
 REQ-ID filed; DEC-ID waits for a human (sequence SEQ)
 ## sindri needs-you
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
-workflow · note  hello-sindri  since TIME
-  Hello from Sindri
-  sindri wf seen hello-sindri@1:1
 decision · note  Smoke request  since TIME
   note request from session:cli
   recorded; acted on once the workflow engine runs
@@ -143,13 +143,13 @@ decision · note  Smoke request  since TIME
 ## sindri decide DEC-ID accept (session)
 DEC-ID decided: accept (sequence SEQ)
 ## sindri needs-you
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
-workflow · note  hello-sindri  since TIME
-  Hello from Sindri
-  sindri wf seen hello-sindri@1:1
 ## sindri requests --state accepted
 REQ-ID  note  accepted  by session:cli  since TIME  decision DEC-ID
   Smoke request
@@ -166,7 +166,7 @@ true
 "http=200"
 post http=405
 ## sindri services --json | jq (name, every, paused, job)
-[{"name":"board-linear-sync","every":"2m","paused":false,"job":null},{"name":"board-pr-sweep","every":"5m","paused":false,"job":null},{"name":"code-index-embed","every":"1m","paused":false,"job":null},{"name":"code-index-main-move","every":"1m","paused":false,"job":null},{"name":"connection-refresh","every":"5m","paused":false,"job":null},{"name":"context-concept-scan","every":"1m","paused":false,"job":null},{"name":"context-map-refresh","every":"1m","paused":false,"job":null},{"name":"context-sync-gaps","every":"1m","paused":false,"job":null},{"name":"context-upkeep","every":"15m","paused":false,"job":null},{"name":"digest","every":"1m","paused":false,"job":null},{"name":"heartbeat","every":"5s","paused":false,"job":null},{"name":"home-decisions","every":"1m","paused":false,"job":null},{"name":"home-lanes","every":"1m","paused":false,"job":null},{"name":"home-runs","every":"1m","paused":false,"job":null},{"name":"index-decisions","every":"15m","paused":false,"job":null},{"name":"index-embed","every":"1m","paused":false,"job":null},{"name":"index-sync","every":"5m","paused":false,"job":null},{"name":"memory-expire","every":"1h","paused":false,"job":null},{"name":"messages-retention","every":"24h","paused":false,"job":null},{"name":"setup","every":"1m","paused":false,"job":null},{"name":"todo-note","every":"24h","paused":false,"job":null},{"name":"toolkit-calls-expire","every":"1h","paused":false,"job":null},{"name":"workflow-poll","every":"30s","paused":false,"job":null},{"name":"workflow-schedule","every":"1m","paused":false,"job":null}]
+[{"name":"board-linear-sync","every":"2m","paused":false,"job":null},{"name":"board-pr-sweep","every":"5m","paused":false,"job":null},{"name":"code-index-embed","every":"1m","paused":false,"job":null},{"name":"code-index-main-move","every":"1m","paused":false,"job":null},{"name":"connection-refresh","every":"5m","paused":false,"job":null},{"name":"context-concept-scan","every":"1m","paused":false,"job":null},{"name":"context-map-refresh","every":"1m","paused":false,"job":null},{"name":"context-sync-gaps","every":"1m","paused":false,"job":null},{"name":"context-upkeep","every":"15m","paused":false,"job":null},{"name":"digest","every":"1m","paused":false,"job":null},{"name":"heartbeat","every":"5s","paused":false,"job":null},{"name":"home-decisions","every":"1m","paused":false,"job":null},{"name":"home-lanes","every":"1m","paused":false,"job":null},{"name":"home-runs","every":"1m","paused":false,"job":null},{"name":"index-decisions","every":"15m","paused":false,"job":null},{"name":"index-embed","every":"1m","paused":false,"job":null},{"name":"index-sync","every":"5m","paused":false,"job":null},{"name":"memory-expire","every":"1h","paused":false,"job":null},{"name":"messages-retention","every":"24h","paused":false,"job":null},{"name":"setup","every":"1m","paused":false,"job":null},{"name":"todo-note","every":"24h","paused":false,"job":null},{"name":"toolkit-calls-expire","every":"1h","paused":false,"job":null},{"name":"workflow-poll","every":"30s","paused":false,"job":null},{"name":"workflow-schedule","every":"1m","paused":false,"job":null},{"name":"worktree-collision-radar","every":"30s","paused":false,"job":null}]
 ## sindri services run heartbeat (human, terminal)
 job JOB-ID started
 run heartbeat (manual)
@@ -216,6 +216,7 @@ todo-note  every 24h  last: ok  next: TIME
 toolkit-calls-expire  every 1h  last: ok  next: TIME
 workflow-poll  every 30s  last: ok  next: TIME
 workflow-schedule  every 1m  last: ok  next: TIME
+worktree-collision-radar  every 30s  last: ok  next: TIME
 ## sindri services resume heartbeat (human, terminal)
 heartbeat resumed (sequence SEQ)
 ## sindri services
@@ -243,6 +244,7 @@ todo-note  every 24h  last: ok  next: TIME
 toolkit-calls-expire  every 1h  last: ok  next: TIME
 workflow-poll  every 30s  last: ok  next: TIME
 workflow-schedule  every 1m  last: ok  next: TIME
+worktree-collision-radar  every 30s  last: ok  next: TIME
 ## sindri wf create, activate and run a one-node Code workflow (code-smoke), then wf run-show --json | jq (the node's result)
 code-node: {"sum":3}
 ## sindri setup
@@ -275,7 +277,7 @@ todo      Run hello-sindri: Waits for Sindri to run.
 exit 1
 ## sindri doctor
 ok    lease             free (last epoch 1)
-ok    ledger            schema 25/25
+ok    ledger            schema 28/28
 ok    views             cursor N of head M
 ok    profile           hash HASH6
 fail  api               unreachable: no control plane is recorded (fix: sindri)

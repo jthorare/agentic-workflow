@@ -29,14 +29,28 @@ internal sealed class ReviewRepoViewModel : ObservableObject
     /// <summary>The heading's screen-reader name: the repo, the count and the fold.</summary>
     public string AutomationName { get; private set => Set(ref field, value); }
 
+    /// <summary>How many PRs of the heading were updated since the viewer opened them.</summary>
+    public int UpdatedCount { get; private set; }
+
+    /// <summary>"2 updated"; empty when none.</summary>
+    public string UpdatedText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>True when at least one PR was updated since it was opened.</summary>
+    public bool HasUpdated => UpdatedCount > 0;
+
     /// <summary>The repo's PRs, newest activity first.</summary>
     public ObservableCollection<ReviewRowViewModel> Rows { get; } = [];
 
     /// <summary>Shows the count and the fold the page holds.</summary>
     /// <param name="count">The PRs.</param>
     /// <param name="folded">Whether the heading is folded.</param>
-    internal void Show(int count, bool folded)
+    /// <param name="updated">How many of its PRs have a head the viewer has not opened (#5525 R2).</param>
+    internal void Show(int count, bool folded, int updated = 0)
     {
+        UpdatedCount = updated;
+        UpdatedText = updated > 0 ? Labels.ReviewsUpdatedCount(updated) : string.Empty;
+        OnChanged(nameof(UpdatedCount));
+        OnChanged(nameof(HasUpdated));
         var foldChanged = IsFolded != folded;
         (Count, IsFolded) = (count, folded);
         OnChanged(nameof(Count));
@@ -47,6 +61,6 @@ internal sealed class ReviewRepoViewModel : ObservableObject
             OnChanged(nameof(FoldGlyph));
         }
 
-        AutomationName = Labels.ReviewsRepoName(Repo, count, folded);
+        AutomationName = Labels.ReviewsRepoName(Repo, count, folded) + (updated > 0 ? ", " + UpdatedText : string.Empty);
     }
 }

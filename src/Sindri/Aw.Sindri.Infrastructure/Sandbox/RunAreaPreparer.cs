@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// Makes the host side of a plan exist before bubblewrap starts (a bind needs its source): the per-launch and scratch directories, the empty global git config,
 /// the pre-push hook (it refuses every push, or with agent-app lets scanned commits through to the run branch) and the plan file ('sandbox explain' reads it; SB-5a) and the dotnet, npm and npx shims.
 /// </summary>
-internal static class RunAreaPreparer
+internal static partial class RunAreaPreparer
 {
     private static readonly string _refusingPrePush = "#!/bin/sh\necho 'git push is not available in a sandboxed session: Sindri sends pushes and pull requests for you. " + SandboxStatusLine.Refusal + "' >&2\nexit 1\n";
 
@@ -60,10 +60,14 @@ internal static class RunAreaPreparer
         {
             WriteGithubShims(plan, area + "/shims");
         }
+        else
+        {
+            WriteReadOnlyGithubShims(plan, area + "/shims");
+        }
 
         _ = Directory.CreateDirectory(area + "/githooks");
-        // why: the hook depends on the plan (agent-app or profile-token allows the run branch), so a re-prepare may flip modes and must not keep the other mode's hook.
-        WriteIfDifferent(area + "/githooks/pre-push", githubPush ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace, InstalledSindri(plan)) : _refusingPrePush);
+        // why: the hook depends on the plan (agent-app or profile-token allows the run branch and optional PR branch), so a re-prepare may flip modes and must not keep the other mode's hook.
+        WriteIfDifferent(area + "/githooks/pre-push", githubPush ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace, InstalledSindri(plan), plan.AllowedPushBranch) : _refusingPrePush);
         WriteIfAbsent(area + "/gitconfig.empty", string.Empty, executable: false);
         OwnerOnly.WriteAtomically(Path.Combine(area, LaunchPaths.PlanName), AwJson.Serialize(plan, SandboxFilesJson.Options));   // value-free: launcher-supplied variables carry no value; 'sandbox explain' reads this file
         return null;
@@ -139,72 +143,6 @@ internal static class RunAreaPreparer
         {
             dir.Delete(recursive: true);
         }
-    }
-
-    // why: the shims exec absolute paths, resolved here from the PATH the plan gives the box (its host part is bound, so a path found now is visible inside); heavy is the
-    // `bin-r1b` entry the planner puts second, and only that one. No heavy means no shim at all (an exec of a missing wrapper would break every build), and a tool not on the host gets none:
-    // the box then has no such tool, as before.
-    private static void WriteShims(SandboxPlan plan, string shimsDirectory)
-    {
-        WriteMacOsGitShim(plan, shimsDirectory);
-        var entries = PathEntries(plan);
-        var heavy = HeavyOf(entries);
-        if (heavy is null)
-        {
-            return;
-        }
-
-        var hostDirectories = HostDirectories(plan, shimsDirectory);
-        var real = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var tool in SandboxShims.Tools)
-        {
-            if (hostDirectories.Select(d => Path.Combine(d, tool)).FirstOrDefault(ExecutableFiles.IsExecutable) is { } found)
-            {
-                real[tool] = found;
-            }
-        }
-
-        SandboxShims.Write(shimsDirectory, real, heavy);
-    }
-
-    private static readonly string[] _macOsRealGitPaths =
-    [
-        "/opt/homebrew/bin/git",
-        "/usr/local/bin/git",
-        "/Library/Developer/CommandLineTools/usr/bin/git",
-        "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
-    ];
-
-    // why: Apple's /usr/bin/git is an xcrun shim that creates xcrun_db-* files inside the denied per-user DARWIN_USER_TEMP_DIR;
-    // pointing shims/git directly at the real git binary bypasses xcrun cleanly for every canary and launched agent.
-    private static void WriteMacOsGitShim(SandboxPlan plan, string shimsDirectory)
-    {
-        if (plan.Mechanism != SandboxMechanism.Seatbelt || !OperatingSystem.IsMacOS())
-        {
-            return;
-        }
-
-        var realGit = _macOsRealGitPaths.FirstOrDefault(ExecutableFiles.IsExecutable);
-        if (realGit is null)
-        {
-            return;
-        }
-
-        var quoted = $"'{realGit.Replace("'", "'\\''", StringComparison.Ordinal)}'";
-        WriteIfDifferent(Path.Combine(shimsDirectory, "git"), "#!/bin/sh\nexec " + quoted + " \"$@\"\n");
-    }
-
-    // why: the token file is in the launch's session home, which the plan carries as AW_SINDRI_HOME (rev 7); without it there is no token to point at, so no shim. gh needs no heavy,
-    // and is looked up on the host PATH entries the same way the other tools are.
-    private static void WriteGithubShims(SandboxPlan plan, string shimsDirectory)
-    {
-        if (plan.Environment.FirstOrDefault(e => string.Equals(e.Name, "AW_SINDRI_HOME", StringComparison.Ordinal))?.Value is not { Length: > 0 } sessionHome)
-        {
-            return;
-        }
-
-        var realGh = HostDirectories(plan, shimsDirectory).Select(d => Path.Combine(d, "gh")).FirstOrDefault(ExecutableFiles.IsExecutable);
-        SandboxShims.WriteGithub(shimsDirectory, realGh, SessionHomePaths.GhTokenFile(sessionHome));
     }
 
     // why: the stamp directory the planner binds at its own path, which bubblewrap and Seatbelt both show. Not a PATH lookup as for gh: serve's PATH may lack ~/.local/bin, and then every push would be refused;

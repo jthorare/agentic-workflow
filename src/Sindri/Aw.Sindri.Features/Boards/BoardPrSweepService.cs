@@ -22,13 +22,16 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="index">Which bound PRs a stored record says closed, when the GitHub source can be trusted to say so.</param>
 /// <param name="ledger">Records the events.</param>
 /// <param name="events">Builds the entries.</param>
-/// <param name="reverts">Links the open revert PRs of a card's fix and reopens the card when one merges (issue 5247); runs first on every tick.</param>
-/// <param name="worktrees">Tracks the registered worktrees, binds them to their open PRs and drops the removed ones (issue 5328).</param>
-/// <param name="handsOff">Cancels the runs still in flight on hands-off cards (boards spec REQ-9).</param>
-internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts, BoardWorktreeWatch worktrees, BoardHandsOffSweep handsOff) : IScheduledService
+/// <param name="watches">The revert, worktree, hands-off, and closed-issue watches run on each tick.</param>
+internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardPrSweepWatches watches) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them.";
+
+    internal BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts, BoardWorktreeWatch worktrees, BoardHandsOffSweep handsOff)
+        : this(views, index, ledger, events, new BoardPrSweepWatches(reverts, worktrees, handsOff))
+    {
+    }
 
     internal static ServiceName ServiceId { get; } = ServiceName.From("board-pr-sweep");
 
@@ -41,29 +44,34 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
     {
         ArgumentNullException.ThrowIfNull(run);
         // why: every part runs whatever another part met, and the first error is the pass's: a failing watch must not keep the worktrees of closed PRs or leave runs on hands-off cards
-        var reopened = await reverts.Run(cancellationToken).ConfigureAwait(false);
-        var stopped = await handsOff.Run(cancellationToken).ConfigureAwait(false);
+        var reopened = await watches.Reverts.Run(cancellationToken).ConfigureAwait(false);
+        var stopped = await watches.HandsOff.Run(cancellationToken).ConfigureAwait(false);
+        var archived = watches.ClosedIssues is { } closedIssues
+            ? await closedIssues.Run(cancellationToken).ConfigureAwait(false)
+            : Results.Success(0);
         var released = await Release(run, cancellationToken).ConfigureAwait(false);
         // why: after the closes. When a worktree's PR closed and its branch already has another open one, the binding is the later event, so the worktree ends up live
-        var changed = await worktrees.Run(run, cancellationToken).ConfigureAwait(false);
+        var changed = await watches.Worktrees.Run(run, cancellationToken).ConfigureAwait(false);
         if (reopened.IsError)
         {
             return reopened.Error;
         }
 
         return stopped.IsError ? stopped.Error
+            : archived.IsError ? archived.Error
             : released.IsError ? released.Error
             : changed.IsError ? changed.Error
-            : Summed(released.Value, changed.Value.Words(), reopened.Value, stopped.Value);
+            : Summed(released.Value, changed.Value.Words(), reopened.Value, stopped.Value, archived.Value);
     }
 
     // one line for the tick: the closes first, then what the other parts changed
-    private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened, (int Cancelled, int Left) stopped)
+    private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened, (int Cancelled, int Left) stopped, int archived)
     {
         var cards = reopened == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{reopened} card(s) reopened by a merged revert");
         var cancelled = stopped.Cancelled == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{stopped.Cancelled} run(s) of hands-off cards cancelled");
         var left = stopped.Left == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{stopped.Left} run(s) of hands-off cards not cancelled yet");
-        string[] more = [.. new[] { worktrees, cards, cancelled, left }.OfType<string>()];
+        var cleaned = archived == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{archived} card(s) archived for closed issues");
+        string[] more = [.. new[] { worktrees, cards, cancelled, left, cleaned }.OfType<string>()];
         return more.Length == 0 ? released : new ScheduledResult(Idle: false, (released.Idle ? "ok: " : released.Summary + ", ") + string.Join(", ", more));
     }
 

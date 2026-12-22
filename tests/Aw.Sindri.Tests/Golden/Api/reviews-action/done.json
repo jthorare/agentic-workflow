@@ -1,0 +1,6 @@
+{
+  "ran": true,
+  "exitCode": 0,
+  "timedOut": false,
+  "output": "ran: gh pr checkout '7' -R 'acme/api' # 'https://github.com/acme/api/pull/7' 'feat/retry' 'main'\n"
+}
