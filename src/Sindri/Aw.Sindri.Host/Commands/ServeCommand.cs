@@ -129,12 +129,14 @@ internal static class ServeCommand
         var shutdown = app.Services.GetRequiredService<ProcessShutdown>();
         using var either = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Stopping, app.Lifetime.ApplicationStopping);
 
+        var runtime = app.Services.GetRequiredService<TemporalRuntime>();
+        using var working = CancellationTokenSource.CreateLinkedTokenSource(either.Token);
+
         // the Temporal worker polls the dev server until serve stops, and stops before the lease goes
         var worker = started.Temporal is { } temporal
-            ? app.Services.GetRequiredService<ITemporalWorker>().Run(temporal, either.Token)
+            ? app.Services.GetRequiredService<ITemporalWorker>().Run(temporal, working.Token)
             : Task.CompletedTask;
-        var runtime = app.Services.GetRequiredService<TemporalRuntime>();
-        runtime.Track(worker);   // StopProcess waits for it before it stops the dev server
+        runtime.Track(worker, working.Cancel);   // StopProcess waits for it before it stops the dev server
 
         // written once the worker is tracked: a client that finds control.json can stop serve, and that stop waits for it
         var endpoints = app.Services.GetRequiredService<IEndpointFile>();
@@ -150,8 +152,8 @@ internal static class ServeCommand
             // a stop request, a signal or a lost lease
         }
 
-        await EndLaunchedSessions(app).ConfigureAwait(false);   // launched sessions end (each recorded) before the record and the lease go
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
+        await EndLaunchedSessions(app).ConfigureAwait(false);   // launched sessions end (each recorded) before the record and the lease go; a stop request has ended them already
 
         if (app.Services.GetRequiredService<HeldLease>().Current is not null)
         {

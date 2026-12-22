@@ -9,9 +9,23 @@ namespace Aw.Sindri.Features.PollConnections;
 
 /// <summary>Collects the connection_event triggers of every active workflow and groups them by (connection, event kind), so one provider call serves all of a group's triggers.</summary>
 /// <param name="workflows">The workflows and their revisions.</param>
-internal sealed class PollGroupSource(IWorkflowStore workflows)
+/// <param name="observations">Adds the groups that observe linked repositories (issue 5730); null polls for triggers only.</param>
+internal sealed class PollGroupSource(IWorkflowStore workflows, BoardPrObservations? observations = null)
 {
-    internal async ValueTask<Result<IReadOnlyList<PollGroup>>> Collect(CancellationToken cancellationToken)
+    // why: a failed observation step is reported beside the triggers' groups, never instead of them
+    internal async ValueTask<Result<CollectedGroups>> Collect(bool observeBoardPrs, CancellationToken cancellationToken)
+    {
+        var triggered = await Triggered(cancellationToken).ConfigureAwait(false);
+        if (triggered.IsError || observations is null || !observeBoardPrs)
+        {
+            return triggered.IsError ? triggered.Error : new CollectedGroups(triggered.Value);
+        }
+
+        var merged = await observations.Merge(triggered.Value, cancellationToken).ConfigureAwait(false);
+        return merged.IsError ? new CollectedGroups(triggered.Value, merged.Error) : new CollectedGroups(merged.Value);
+    }
+
+    private async ValueTask<Result<IReadOnlyList<PollGroup>>> Triggered(CancellationToken cancellationToken)
     {
         var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
