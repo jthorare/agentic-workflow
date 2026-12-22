@@ -8,7 +8,7 @@ namespace Aw.Context.Infrastructure.Linear;
 
 /// <summary>
 /// The <see cref="ILinearAssignments"/> over the read client: queries only, never the store, no team or project filter. Closed states are filtered by Linear and checked again here.
-/// The read is bounded (<see cref="MaxPages"/>, <see cref="MaxRows"/>, <see cref="TotalDeadline"/>) and complete or an error, so a caller may read a missing issue as no longer assigned.
+/// The read is bounded (<see cref="MaxPages"/>, <see cref="MaxRows"/>, <see cref="_totalDeadline"/>) and complete or an error, so a caller may read a missing issue as no longer assigned.
 /// </summary>
 /// <param name="linear">The factory of Linear's parts.</param>
 internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignments
@@ -72,8 +72,23 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
         internal string? Take(LinearAssignedData data)
         {
             var (organization, viewer) = data;
-            var now = (organization.Id, viewer.Id, organization.UrlKey);
-            if (!ExternalId.TryFrom(organization.Id, out _) || !ExternalId.TryFrom(viewer.Id, out _))
+            if (Account((organization.Id, viewer.Id, organization.UrlKey)) is { } account)
+            {
+                return account;
+            }
+
+            _rows += viewer.AssignedIssues.Nodes.Count;
+            if (_rows > MaxRows)
+            {
+                return "more than 5000 issues";
+            }
+
+            return Keep(viewer.AssignedIssues.Nodes) ?? Next(viewer.AssignedIssues.PageInfo);
+        }
+
+        private string? Account((string Workspace, string Viewer, string Key) now)
+        {
+            if (!ExternalId.TryFrom(now.Workspace, out _) || !ExternalId.TryFrom(now.Viewer, out _))
             {
                 return "the account has no usable id";
             }
@@ -84,13 +99,12 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
             }
 
             _who = now;
-            _rows += viewer.AssignedIssues.Nodes.Count;
-            if (_rows > MaxRows)
-            {
-                return "more than 5000 issues";
-            }
+            return null;
+        }
 
-            foreach (var node in viewer.AssignedIssues.Nodes)
+        private string? Keep(IEnumerable<LinearAssignedNode> nodes)
+        {
+            foreach (var node in nodes)
             {
                 if (!Guid.TryParse(node.Id, out _) || node.State?.Type is null)
                 {
@@ -103,7 +117,7 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
                 }
             }
 
-            return Next(viewer.AssignedIssues.PageInfo);
+            return null;
         }
 
         internal LinearAssignmentSet Set()
@@ -118,8 +132,8 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
             }
 
             // why: Set is only called once a page was taken, so the account is known
-            var who = _who!.Value;
-            return new LinearAssignmentSet(ExternalId.From(who.Workspace), ExternalId.From(who.Viewer), who.Key, issues);
+            var (workspace, viewerId, key) = _who!.Value;
+            return new LinearAssignmentSet(ExternalId.From(workspace), ExternalId.From(viewerId), key, issues);
         }
 
         private string? Next(LinearPageInfo info)

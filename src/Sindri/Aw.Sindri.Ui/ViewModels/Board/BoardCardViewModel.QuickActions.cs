@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -280,22 +279,6 @@ internal sealed partial class BoardCardViewModel
         if (failed is not null)
         {
             NoteText = Labels.BoardRexFailed(failed);
-        }
-    }
-
-    private static string FormatWorkflowOutcome(string slug, WorkflowRunStarted started) => started.Status switch
-    {
-        "queued" => $"Queued {slug}",
-        "skipped" when BoardText.Clean(started.Reason) is { Length: > 0 } reason => $"Skipped {slug}: {reason}",
-        "skipped" => $"Skipped {slug}",
-        _ => $"Started {slug}",
-    };
-
-    private void RaiseQuickActionChanged()
-    {
-        foreach (var prop in _quickActionProps)
-        {
-            OnChanged(prop);
         }
     }
 }

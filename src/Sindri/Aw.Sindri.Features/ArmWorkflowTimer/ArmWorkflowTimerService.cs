@@ -71,7 +71,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
         var stored = await timers.Add(
             new WorkflowTimer
             {
-                Id = "tmr_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..20],
+                Id = WorkflowTimerId.From("tmr_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..20]),
                 Run = address.Run,
                 Node = address.Node,
                 ItemIndex = address.ItemIndex,
@@ -98,7 +98,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
             }
         }
 
-        return new ArmWorkflowTimerResponse(timer.Id, timer.Node.Value, timer.ItemIndex, timer.FireAt, timer.State);
+        return new ArmWorkflowTimerResponse(timer.Id.Value, timer.Node.Value, timer.ItemIndex, timer.FireAt, timer.State);
     }
 
     private Result<DateTimeOffset> FireAt(ArmWorkflowTimerRequest request)

@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Kernel.Data;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -21,7 +20,7 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
         var recorded = await ByKey(EventTypes.BoardCardReplyRequested, card, reply.Value, cancellationToken).ConfigureAwait(false);
         if (recorded.IsError || recorded.Value is null)
         {
-            return recorded.IsError ? recorded.Error : Results.Success<SavedCardReply?>(null);
+            return recorded.IsError ? recorded.Error : Results.Success<SavedCardReply?>(value: null);
         }
 
         var request = events.Payload<BoardCardReplyRequested>(recorded.Value);
@@ -60,7 +59,7 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
 
         if (held.Value.Count == 0 || !BoardReplyId.TryFrom(held.Value[0], out var reply))
         {
-            return Results.Success<BoardCardReplyRequested?>(null);
+            return Results.Success<BoardCardReplyRequested?>(value: null);
         }
 
         var saved = await Find(card, reply, cancellationToken).ConfigureAwait(false);
@@ -70,7 +69,13 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
     public Result<ICardReplyAttempt> Open(BoardCardReplyRequested request)
     {
         var opened = reservations.Open(request);
-        return opened.IsError ? opened.Error : Results.Success<ICardReplyAttempt>(new Attempt(opened.Value));
+        if (opened.IsError)
+        {
+            return opened.Error;
+        }
+
+        ICardReplyAttempt attempt = new Attempt(opened.Value);   // the caller disposes it
+        return Results.Success(attempt);
     }
 
     private ValueTask<Result<LedgerEvent?>> ByKey(string type, BoardCardId card, string reply, CancellationToken cancellationToken) =>

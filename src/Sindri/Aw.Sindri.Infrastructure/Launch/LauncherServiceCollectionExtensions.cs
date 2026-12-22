@@ -23,7 +23,7 @@ internal static partial class LauncherServiceCollectionExtensions
     {
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
-        return AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment)))
+        return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment, settings)
             .AddSingleton(static _ => new TmuxSessionHost(new TmuxHostOptions()))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
@@ -42,11 +42,6 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<ILaunchStartup>(sp => new LaunchStartup(() => WarpSweep(sp, environment)))
             .AddSingleton<ITerminalViewer>(sp => new T3AwareViewer(Viewer(sp, environment), sp.GetRequiredService<T3SessionHost>()))
             .AddSingleton<IModelCatalog>(static _ => new ProbedModelCatalog(ProbedModelCatalog.Readers(static (program, arguments, cancellationToken) => ViewerProcess.Output(program, arguments, TimeSpan.FromSeconds(10), cancellationToken))))   // 10 s: 'agy models' queries its backend (~4 s)
-            .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
-            .AddSingleton<ICodexLimits>(new Usage.CodexLimits(CodexSessionRoots(environment, settings)))
-            .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
-            .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>())
             .AddScoped<ILaunchProbes, LaunchProbeRecorder>()
             .AddScoped<LaunchStopEnd>()
             .AddSingleton(_ => Options(environment, settings))
@@ -64,6 +59,14 @@ internal static partial class LauncherServiceCollectionExtensions
                 Timer = sp.GetService<IPartTimer>(),
             }));
     }
+
+    /// <summary>What each agent spent and whether it hit its limit.</summary>
+    private static IServiceCollection AddUsage(IServiceCollection services, Func<string, string?> environment, SindriSettings settings) => services
+            .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
+            .AddSingleton<ICodexLimits>(new Usage.CodexLimits(CodexSessionRoots(environment, settings)))
+            .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
+            .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>());
 
     /// <summary>The launch's worktrees (the profile's strategy) and the host commit for a session whose clone's git metadata is read-only.</summary>
     private static IServiceCollection AddWorktrees(IServiceCollection services, Func<string, string?> environment) => services

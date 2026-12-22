@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Temporalio.Workflows;
 
@@ -66,7 +67,7 @@ internal sealed partial class GraphAgentLoop
 
             // why: the wait names the follow-up before it is launched, so a cancel closes the session being started and not the ended one
             var ended = wait.Launch;
-            wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(timer).Value;
+            wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(WorkflowTimerId.From(timer)).Value;
             TimerResumed resumed;
             do
             {

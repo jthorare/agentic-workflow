@@ -32,7 +32,14 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         await using var tls = new SslStream(socket.GetStream());
         await Authenticate(tls, cancellationToken).ConfigureAwait(false);
 
-        // A late answer to a timed-out exchange must never authorize a later frame.
+        var token = await Grant(cancellationToken).ConfigureAwait(false);
+        var (body, eventStream) = await Send(tls, frame, token, cancellationToken).ConfigureAwait(false);
+        return Reply(body, eventStream, token);
+    }
+
+    // A late answer to a timed-out exchange must never authorize a later frame.
+    private async Task<string> Grant(CancellationToken cancellationToken)
+    {
         _suspended = true;
         await broker.WriteAsync("AUTHORIZE\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
         var grant = await grants.ReadLineAsync(cancellationToken).ConfigureAwait(false);
@@ -42,8 +49,11 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         }
 
         _suspended = false;
-        var token = grant[7..];
-        var (body, eventStream) = await Send(tls, frame, token, cancellationToken).ConfigureAwait(false);
+        return grant[7..];
+    }
+
+    private string Reply(string body, bool eventStream, string token)
+    {
         var reply = string.Empty;
         foreach (var message in eventStream ? EventData(body) : [body])
         {

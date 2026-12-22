@@ -18,30 +18,46 @@ internal static class BoardSignature
         var text = new StringBuilder();
         _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{board.Board.ProjectKey}\n{board.Board.AutoMove}\n{board.Board.Assignee?.WorkspaceKey}\n{board.Board.SyncedAt:O}\n{board.Saved?.Count ?? 0}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
         Source(text, board.Github);
+        Cards(text, board);
+        PrOnly(text, board);
+        SessionOnly(text, board);
+        Removed(text, board);
+        return text.ToString();
+    }
+
+    private static void Cards(StringBuilder text, ComposedBoardView board)
+    {
         foreach (var card in board.Cards ?? [])
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{card.Card.AutoMove?.Text}\t{Joined(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
             Run(text, card.LatestRun);
             Pr(text, card.Pr);
         }
+    }
 
+    private static void PrOnly(StringBuilder text, ComposedBoardView board)
+    {
         foreach (var card in board.PrOnly ?? [])
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
             Pr(text, card.Pr);
         }
+    }
 
+    private static void SessionOnly(StringBuilder text, ComposedBoardView board)
+    {
         foreach (var card in board.SessionOnly ?? [])
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n");
         }
+    }
 
+    private static void Removed(StringBuilder text, ComposedBoardView board)
+    {
         foreach (var card in board.Removed ?? [])
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"r\t{card.Id}\t{card.Title}\t{card.Version}\n");
         }
-
-        return text.ToString();
     }
 
     private static void Source(StringBuilder text, BoardSourceView? source) =>

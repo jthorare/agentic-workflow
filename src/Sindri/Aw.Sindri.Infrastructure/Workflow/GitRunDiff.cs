@@ -60,7 +60,7 @@ internal sealed class GitRunDiff : IRunDiff
             return WorkflowErrors.EffectFailed.With($"git for-each-ref failed in {worktree}: {refs.Error.Trim()}");
         }
 
-        string[] others = [.. refs.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(r => !string.Equals(r, branch, StringComparison.Ordinal))];
+        var others = refs.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(r => !string.Equals(r, branch, StringComparison.Ordinal)).ToArray();
 
         // why: a repo with no other ref has nothing to compare with but where the session started
         string[] held = others.Length > 0 || startHead is null ? others : [startHead];

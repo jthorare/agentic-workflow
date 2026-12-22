@@ -70,7 +70,7 @@ internal sealed class MateStarter(
             return SindriErrors.MateStartFailed.With("the launch secret could not be written");
         }
 
-        string[] argv = Argv(agent, files.Value.McpConfig, forwarderPort, instructions);
+        var argv = Argv(agent, files.Value.McpConfig, forwarderPort, instructions);
         if (watching)
         {
             argv = [.. argv, .. TaskArguments(agent)];

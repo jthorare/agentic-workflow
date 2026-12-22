@@ -35,7 +35,7 @@ internal sealed class SqliteWorkflowTimers(LedgerDatabase database, TimeProvider
         var note = scrubbed.IsBlocked ? "(note hidden: it looked like a secret)" : scrubbed.Text;
         return RecipeSessions.Write(database, async ValueTask<Result<WorkflowTimer>> (session, token) =>
         {
-            var statement = new SqlStatement(Insert, c => c.Bind("$id", timer.Id).Bind("$run", timer.Run.Value).Bind("$node", timer.Node.Value).Bind("$item", timer.ItemIndex)
+            var statement = new SqlStatement(Insert, c => c.Bind("$id", timer.Id.Value).Bind("$run", timer.Run.Value).Bind("$node", timer.Node.Value).Bind("$item", timer.ItemIndex)
                 .Bind("$key", timer.Key).Bind("$note", note).Bind("$fire", timer.FireAt).Bind("$state", timer.State).Bind("$launch", timer.Launch.Value)
                 .Bind("$by", timer.ArmedBy).Bind("$at", clock.GetUtcNow()));
             var inserted = await RecipeSessions.Execute(session, statement, token).ConfigureAwait(false);
@@ -44,28 +44,28 @@ internal sealed class SqliteWorkflowTimers(LedgerDatabase database, TimeProvider
                 return inserted.Error;
             }
 
-            var stored = await RecipeSessions.First(session, new SqlStatement(ById, c => c.Bind("$id", timer.Id)), Row.Instance, token).ConfigureAwait(false);
-            return stored.IsError ? stored.Error : stored.Value is { } found ? found : SindriErrors.LedgerUnavailable.With($"the timer '{timer.Id}' was not stored");
+            var stored = await RecipeSessions.First(session, new SqlStatement(ById, c => c.Bind("$id", timer.Id.Value)), Row.Instance, token).ConfigureAwait(false);
+            return stored.IsError ? stored.Error : stored.Value is { } found ? found : SindriErrors.LedgerUnavailable.With($"the timer '{timer.Id.Value}' was not stored");
         }, cancellationToken);
     }
 
-    public ValueTask<Result<WorkflowTimer?>> Get(string id, CancellationToken cancellationToken) =>
-        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, (WorkflowTimer?)null,
-            (session, token) => RecipeSessions.First(session, new SqlStatement(ById, c => c.Bind("$id", id)), Row.Instance, token), cancellationToken);
+    public ValueTask<Result<WorkflowTimer?>> Get(WorkflowTimerId id, CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, null,
+            (session, token) => RecipeSessions.First(session, new SqlStatement(ById, c => c.Bind("$id", id.Value)), Row.Instance, token), cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<WorkflowTimer>>> OfRun(WorkflowRunId run, CancellationToken cancellationToken) =>
-        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, (IReadOnlyList<WorkflowTimer>)[],
+        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, [],
             (session, token) => RecipeSessions.List(session, new SqlStatement(ByRun, c => c.Bind("$run", run.Value)), Row.Instance, token), cancellationToken);
 
-    public ValueTask<Result<Unit>> SetState(string id, string state, string? detail, CancellationToken cancellationToken) =>
+    public ValueTask<Result<Unit>> SetState(WorkflowTimerId id, string state, string? detail, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<Unit>> (session, token) =>
         {
-            var changed = await RecipeSessions.Execute(session, new SqlStatement(Move, c => c.Bind("$id", id).Bind("$state", state).Bind("$detail", detail)), token).ConfigureAwait(false);
+            var changed = await RecipeSessions.Execute(session, new SqlStatement(Move, c => c.Bind("$id", id.Value).Bind("$state", state).Bind("$detail", detail)), token).ConfigureAwait(false);
             return changed.IsError ? changed.Error : Unit.Value;
         }, cancellationToken);
 
     public ValueTask<Result<bool>> IsArmedFor(LaunchId launch, CancellationToken cancellationToken) =>
-        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, false,
+        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, empty: false,
             (session, token) => RecipeSessions.Exists(session, new SqlStatement(ArmedFor, c => c.Bind("$launch", launch.Value)), token), cancellationToken);
 
     private sealed class Row : IRowMapper<WorkflowTimer>
@@ -74,7 +74,7 @@ internal sealed class SqliteWorkflowTimers(LedgerDatabase database, TimeProvider
 
         public WorkflowTimer Map(SqliteDataReader reader) => new()
         {
-            Id = reader.GetString(0),
+            Id = WorkflowTimerId.From(reader.GetString(0)),
             Run = WorkflowRunId.From(reader.GetString(1)),
             Node = NodeId.From(reader.GetString(2)),
             ItemIndex = reader.GetInt32(3),
