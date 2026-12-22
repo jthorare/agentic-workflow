@@ -25,7 +25,7 @@ DOMAIN=gui/$(id -u)
 FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example"
 NO_SANDBOX="WARNING: SANDBOX=0: jobs run WITHOUT Seatbelt and can read everything you can"
 pause_for() { echo "$1" >"$MACBOX/STOP"; ev "PAUSED: $1"; }
-need_authors() { [ -n "$(echo "$authors" | tr -d ' ')" ] || die "ALLOWED_AUTHORS is empty in $CONF, so nobody can start a job. Put your GitHub login there."; }
+need_authors() { need_key_folder; [ -n "$(echo "$authors" | tr -d ' ')" ] || die "ALLOWED_AUTHORS is empty in $CONF, so nobody can start a job. Put your GitHub login there."; }
 
 # next_job: the oldest request that may run, as its issue number. Each one that may not is noted once and skipped from then on.
 next_job() {
@@ -100,7 +100,7 @@ self_update() {
   fetch_main || return 0
   tmp=$(mktemp -d "$MACBOX/new.XXXXXX") || return 0
   for f in $FILES; do
-    git -C "$CLONE" show "refs/heads/main:scripts/mac/$f" >"$tmp/$f" 2>/dev/null || { rm -rf "$tmp"; return 0; }
+    git_ -C "$CLONE" show "refs/heads/main:scripts/mac/$f" >"$tmp/$f" 2>/dev/null || { rm -rf "$tmp"; return 0; }
     cmp -s "$tmp/$f" "$HERE/$f" || changed=1
   done
   if [ $changed = 1 ]; then
@@ -165,7 +165,7 @@ install() {
 }
 
 start() {
-  local path="" t d
+  local path="" t d moved=""
   [ -f "$MACBOX/bin/macbox.sh" ] || die "not installed: bash scripts/mac/macbox.sh install"
   need_authors
   # launchd starts an agent with a bare PATH: give it the folders the tools are in now
@@ -173,6 +173,8 @@ start() {
     d=$(command -v "$t") || { [ "$t" = claude ] && continue; die "$t is not on PATH"; }
     d=$(dirname "$d"); case ":$path:" in *":$d:"*) ;; *) path=${path:+$path:}$d ;; esac
   done
+  # launchd does not pass your shell's environment on: a moved key folder has to be in the agent, or a job could read it
+  [ -z "${AW_IOS_RELEASE_HOME:-}" ] || moved="<key>AW_IOS_RELEASE_HOME</key><string>$(echo "$key_dir" | aw_xml)</string>"
   mkdir -p "$(dirname "$PLIST")"; launchctl bootout "$DOMAIN/$LABEL" >/dev/null 2>&1
   cat >"$PLIST" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
@@ -182,7 +184,7 @@ start() {
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$(echo "$MACBOX/bin/macbox.sh" | aw_xml)</string><string>loop</string></array>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>$(echo "$path:/usr/bin:/bin:/usr/sbin:/sbin" | aw_xml)</string>
-    <key>AW_MACBOX_HOME</key><string>$(echo "$MACBOX" | aw_xml)</string>
+    <key>AW_MACBOX_HOME</key><string>$(echo "$MACBOX" | aw_xml)</string>$moved
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -214,7 +216,7 @@ selftest() {
   if gh auth status >/dev/null 2>&1; then echo "gh: signed in"; else no_ "gh: not signed in: gh auth login"; fi
   if fetch_main; then echo "repo: $repo at $(main_sha | cut -c1-7)"; else no_ "repo: could not fetch https://github.com/$repo.git"; fi
   rm -rf "$MACBOX/selftest"; mkdir -p "$MACBOX/selftest"
-  if git -C "$CLONE" archive --format=tar refs/heads/main 2>/dev/null | tar -xf - -C "$MACBOX/selftest" && m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "${m:-the tree of main could not be written}"; fi
+  if git_ -C "$CLONE" archive --format=tar refs/heads/main 2>/dev/null | tar -xf - -C "$MACBOX/selftest" && m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "${m:-the tree of main could not be written}"; fi
   rm -rf "$MACBOX/selftest"
   if [ "$sandbox" = 0 ]; then echo "$NO_SANDBOX"; elif sandbox_holds; then
     if m=$(sandbox_tools); then echo "Seatbelt: stops a job from reading the denied folders, and the iOS tools run under it"; else no_ "Seatbelt: $m; the box won't run a job"; fi

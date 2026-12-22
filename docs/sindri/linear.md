@@ -107,6 +107,12 @@ An issue's stored text is its description, then `Comments:`, then `Attachments:`
 An `env:` pointer is read from the control plane's environment as it was when `serve` started, while doctor reads the
 calling shell's, so the two can disagree; `file:` and (on macOS) `keychain:` read the same in both.
 
+## Assigned to me boards
+
+A board can show your open assigned issues. It uses the read key from step 1 and only queries Linear
+(`viewer.assignedIssues`). It doesn't filter by the profile's teams. Make one with
+`sindri board create <name> --assigned-to-me`; see `docs/csharp/sindri.md`, "Assigned to me boards".
+
 ## 5. The record feeds and the one-time re-read
 
 With Linear configured the owned record index runs two feeds, each with its own cursor, lock and row in `sindri index status` and in the `record index: ...` detail of `context:index-sync`:

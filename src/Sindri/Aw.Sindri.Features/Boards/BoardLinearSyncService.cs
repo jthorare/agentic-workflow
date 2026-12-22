@@ -16,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class BoardLinearSyncService(IViewReader views, BoardLinearProjectSync sync, ICallerContextAccessor callers) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
-    public const string Description = "Syncs Linear issues onto project-backed Sindri boards.";
+    public const string Description = "Syncs Linear issues onto project and Assigned to me boards.";
 
     internal static ServiceName ServiceId { get; } = ServiceName.From("board-linear-sync");
 
@@ -34,7 +34,7 @@ internal sealed class BoardLinearSyncService(IViewReader views, BoardLinearProje
             return boards.Error;
         }
 
-        var linked = boards.Value.Where(static b => !b.Archived && !string.IsNullOrWhiteSpace(b.ProjectKey)).ToList();
+        var linked = boards.Value.Where(static b => !b.Archived && (b.Assignee is not null || !string.IsNullOrWhiteSpace(b.ProjectKey))).ToList();
         if (linked.Count == 0)
         {
             return ScheduledResult.Quiet;
@@ -61,7 +61,7 @@ internal sealed class BoardLinearSyncService(IViewReader views, BoardLinearProje
 
             synced++;
             added += result.Value.Added;
-            updated += result.Value.Updated;
+            updated += result.Value.Updated + result.Value.Removed;
         }
 
         if (firstError is not null)

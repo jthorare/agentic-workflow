@@ -5,6 +5,33 @@
 # shellcheck disable=SC2034  # read by the scripts that source this
 IOS_PROJECT_DEFAULT=src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj
 
+# git_ ARGS...: git that reads no config but the repo's own. A job of the Mac box can write your git config, and that config can
+# send a fetch somewhere else or name programs for git to run.
+git_() {
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 git -c credential.helper= -c core.hooksPath=/dev/null \
+    -c core.fsmonitor=false -c core.attributesFile=/dev/null "$@"
+}
+
+# aw_real PATH: the path with its links resolved, also when the file or folder is not there
+aw_real() { python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
+
+# aw_key_folder: the real path of the folder of the signing key. 1 when AW_IOS_RELEASE_HOME names no folder, or a sandbox
+# profile can't hold the path.
+aw_key_folder() {
+  local d=${AW_IOS_RELEASE_HOME:-$HOME/.aw-ios-release} r
+  [ -z "${AW_IOS_RELEASE_HOME:-}" ] || [ -d "$d" ] || return 1
+  [ ! -e "$d" ] || (cd "$d") 2>/dev/null || return 1
+  case "$d" in /*) ;; *) return 1 ;; esac
+  r=$(aw_real "$d") || return 1
+  case "$r" in "" | *[\"\\]*) return 1 ;; esac
+  printf '%s\n' "$r"
+}
+
+# aw_sb_no_keychain: the profile lines that keep a sandboxed command away from the services that hand out keychain items
+aw_sb_no_keychain() {
+  echo '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))'
+}
+
 # aw_private PATH: 0 when nobody but the owner has any access to it
 aw_private() {
   [ -e "$1" ] && [ -z "$(find -L "$1" -maxdepth 0 \( -perm -040 -o -perm -020 -o -perm -010 -o -perm -004 -o -perm -002 -o -perm -001 \) 2>/dev/null)" ]

@@ -14,13 +14,7 @@ internal sealed class SessionHeartbeatService(LaunchSessionEvents session) : ISe
     public async ValueTask<Result<SessionHeartbeatResponse>> Handle(SessionHeartbeatRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var proven = session.Verify(request.LaunchId, request.Secret);
-        if (proven.IsError)
-        {
-            return proven.Error;
-        }
-
-        var beat = await session.Beat(request.LaunchId, request.SessionId, cancellationToken).ConfigureAwait(false);
+        var beat = await session.Beat(request.LaunchId, request.Secret, request.SessionId, cancellationToken).ConfigureAwait(false);
         return beat.IsError ? beat.Error : new SessionHeartbeatResponse(request.LaunchId);
     }
 }

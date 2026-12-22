@@ -4,6 +4,7 @@
              xmlns:boardViews="using:Aw.Sindri.Ui.Views.Board"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              x:Class="Aw.Sindri.Ui.Views.Board.BoardView"
              x:DataType="board:BoardHubViewModel">
   <!-- Work's board (boards spec PR 4 + Ph4b Clawban UI parity):
@@ -176,6 +177,12 @@
                       IsEnabled="{Binding !IsSyncingLinear}" VerticalAlignment="Center" Margin="0,2,10,2"
                       AutomationProperties.Name="{Binding SyncLinearText}" />
 
+              <ToggleButton x:Name="BoardRemovedButton" Classes="toggle-chip interactive" IsVisible="{Binding HasRemovedCards}"
+                            IsChecked="{Binding ShowsRemovedCards, Mode=OneWay}" Click="OnToggleRemoved" Margin="0,2,10,2"
+                            AutomationProperties.Name="{Binding RemovedText}">
+                <TextBlock Text="{Binding RemovedText}" />
+              </ToggleButton>
+
               <!-- Radar bucket chips -->
               <ItemsControl x:Name="BoardBuckets" ItemsSource="{Binding Buckets}" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel>
@@ -227,6 +234,21 @@
         <Border x:Name="BoardRadarEmptyName" IsVisible="{Binding ShowsRadarEmpty}" AutomationProperties.Name="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="BoardRadarEmpty" Classes="caption quiet" Text="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
+        <StackPanel x:Name="BoardUndo" Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasUndo}">
+          <TextBlock Classes="caption subtle" Text="{Binding UndoText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <Button x:Name="BoardUndoButton" Classes="accent-link" Content="{x:Static vm:Labels.BoardUndo}" Click="OnUndoRemove" Padding="0" />
+        </StackPanel>
+        <TextBlock x:Name="BoardRemovedFailed" Classes="caption error" Text="{Binding RemovedFailedText}" IsVisible="{Binding RemovedFailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
+        <ItemsControl x:Name="BoardRemovedList" ItemsSource="{Binding RemovedCards}" IsVisible="{Binding ShowsRemovedCards}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="board:BoardRemovedCard">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                <Button Classes="accent-link" Content="{x:Static vm:Labels.BoardRestoreCard}" Click="OnRestoreCard" Padding="0" AutomationProperties.Name="{Binding RestoreName}" />
+                <TextBlock Classes="caption" Text="{Binding Text}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <Border x:Name="BoardSyncStatusName" IsVisible="{Binding HasSyncStatus}" AutomationProperties.Name="{Binding SyncStatusText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="BoardSyncStatus" Classes="caption subtle" Text="{Binding SyncStatusText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
@@ -357,8 +379,13 @@
                                         AutomationProperties.Name="{Binding LatestRunText}"
                                         AutomationProperties.AccessibilityView="Control"
                                         AutomationProperties.ControlTypeOverride="Text">
-                                  <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                  <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
                                 </Border>
+
+                                <!-- Why the run stopped, and what to do next -->
+                                <TextBlock Classes="board-card-status" Classes.failed="{Binding IsRunChipFailed}" Classes.waiting="{Binding IsRunChipWaiting}"
+                                           Text="{Binding StopReasonText}" IsVisible="{Binding HasStopReason}" TextWrapping="Wrap" />
+                                <TextBlock Classes="board-card-status" Text="{Binding StopNextStep}" IsVisible="{Binding HasStopReason}" TextWrapping="Wrap" />
 
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"

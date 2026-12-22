@@ -26,7 +26,7 @@ git -C "$W" add -A; git -C "$W" commit -qm one; git -C "$W" push -q "$G" main
 MAIN=$(git -C "$W" rev-parse HEAD)
 git -C "$W" checkout -qb feature; echo x >"$W/x"; git -C "$W" add -A; git -C "$W" commit -qm two; git -C "$W" push -q "$G" feature HEAD:refs/pull/7/head
 SHA=$(git -C "$W" rev-parse HEAD); git -C "$W" checkout -q main
-printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$G" >"$H/.gitconfig"; unset GIT_CONFIG_GLOBAL
+echo "url.$G.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"; unset GIT_CONFIG_GLOBAL
 
 box() { mac_run "$MAC_BASH" "$ROOT/scripts/mac/macbox.sh" "$@"; }
 conf() { sed -i.bak "/^#* *$1=/d" "$B/config"; echo "$1=$2" >>"$B/config"; chmod 600 "$B/config"; rm -f "$B/config.bak"; }
@@ -99,6 +99,22 @@ check_not "no key folder, token or ssh agent in its environment" grep -qiE "aw-i
 for d in .aw-ios-release .ssh .config/gh; do check "Seatbelt denies ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
 for d in "$B" "$H/Library/LaunchAgents"; do check "and writes to $(basename "$d")" grep -qF "(deny file-write* (subpath \"$d\"))" "$F/last-profile"; done
 check "inside its folder a job writes only the copy of the files and its test results" test "$(sed -n 's/^(allow file-write\* (subpath "\(.*\)"))$/\1/p' "$F/last-profile" | tr '\n' ' ')" = "$B/src $B/runs/$SHA/tests "
+check_not "no git call of the box reads the user's git config, which a job could have written" grep -qv '^/dev/null$' "$MAC/calls/git.config"
+check "hooks and programs named by git config are off" test -z "$(grep -v 'core.hooksPath=/dev/null -c core.fsmonitor=false' "$MAC/calls/git")"
+for d in .gitconfig .config/git; do check "a job can't write ~/$d" grep -qF "(deny file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
+check "the keychain's files are denied" grep -qF "(deny file-read* file-write* (subpath \"$H/Library/Keychains\"))" "$F/last-profile"
+check "and the services that hand out its items" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer")' "$F/last-profile"
+mkdir -p "$T/real-ssh" "$T/keys"; ln -s "$T/real-ssh" "$H/.ssh"; ln -s "$T/keys" "$T/keys-link"
+fresh; issue 1 "[validate] #7 $SHA" owner; AW_IOS_RELEASE_HOME=$T/keys-link box once
+for d in "$H/.ssh" "$T/real-ssh" "$T/keys"; do check "denied by the path and by where it leads: $(basename "$d")" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/last-profile"; done
+rm "$H/.ssh" "$T/keys-link"
+check "~/.claude.json, which can start programs, is denied" grep -qF "(deny file-read* file-write* (literal \"$H/.claude.json\"))" "$F/last-profile"
+for d in "$B/agent" "/private/tmp/tmux-$(id -u)"; do check "no connect to the tmux socket in $(basename "$d")" grep -qF "(deny network-outbound (remote unix-socket (subpath \"$d\")))" "$F/last-profile"; done
+fresh; issue 1 "[validate] #7 $SHA" owner; mkdir -p "$B/runs/$SHA"; ln -s "$B/bin" "$B/runs/$SHA/tests"; box once
+check "a results folder that became a link is made a folder again" test -d "$B/runs/$SHA/tests" -a ! -L "$B/runs/$SHA/tests"
+check "and only that folder opens, by name" test "$(sed -n 's/^(allow file-write\* (subpath "\(.*\)"))$/\1/p' "$F/last-profile" | tr '\n' ' ')" = "$B/src $B/runs/$SHA/tests "
+check "the box's scripts are still there" test -f "$B/bin/macbox.sh"
+fresh; issue 1 "[validate] #7 $SHA" owner; AW_IOS_RELEASE_HOME=$T/nowhere box once; expect "a key folder that is not there: nothing runs" 1 "AW_IOS_RELEASE_HOME"; check_not "no build" built
 fresh; issue 1 "[validate] #7 $SHA" owner; OLD=${GH_TOKEN:-}; export GH_TOKEN=fixture-value SSH_AUTH_SOCK=/x; box once; unset SSH_AUTH_SOCK GH_TOKEN; [ -z "$OLD" ] || export GH_TOKEN=$OLD
 check_not "a token of the daemon's shell is not passed on" grep -qE "fixture-value|SSH_AUTH" "$MAC/env/dotnet"
 fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/sandbox-open"; box once; check_not "Seatbelt that stops nothing: no build" built
@@ -145,10 +161,12 @@ expect "it clicks and types by what is on the screen" 0 "click --text Add comput
 check "a picture of each shot" test -s "$B/runs/$SHA/shots/walk-computers.png" -a -s "$B/runs/$SHA/shots/walk-add-computer.png"
 check "the driver is on for the walk only" grep -q "SIMCTL_CHILD_AW_UI_DRIVER=1" "$MAC/env/xcrun.launch"; check "its folder is in the app's own container" grep -q "SIMCTL_CHILD_AW_UI_DRIVER_DIR=$MAC/container/" "$MAC/env/xcrun.launch"
 walk "screen 1-computers" "click Add computer" "shot add-computer"; echo "Add computer" >"$F/driver-miss"; box once; rm "$F/driver-miss"
-check "a step that fails fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"; OUT=$(cat "$F/gh/posted/1"); expect "the report names the step" 0 "Walk, line 2" "click Add computer" "no element matches"; check "with a picture of that moment" test -s "$B/runs/$SHA/shots/walk-stopped.png"
+check "a step that fails fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"; OUT=$(cat "$F/gh/posted/1"); expect "the report names the step, as code" 0 "Walk, line 2" '`click Add computer`: `' "no element matches"; check "with a picture of that moment" test -s "$B/runs/$SHA/shots/walk-stopped.png"
 walk 'screen $(touch '"$T"'/walked)' "shot ../../x"; box once; check_not "a walk file is data: nothing in it runs" test -e "$T/walked"; OUT=$(cat "$F/gh/posted/1"); expect "a name that is no name is refused" 0 "Walk, line 1"
 walk "screen 1-computers" "shot computers"; printf 'screen 1-computers\nshot swapped\n' >"$F/rewrite-walk"; box once; rm "$F/rewrite-walk"
 check "the walk's steps come from the commit, not from a file the build rewrote" test -s "$B/runs/$SHA/shots/walk-computers.png" -a ! -e "$B/runs/$SHA/shots/walk-swapped.png"
+walk "screen 1-computers" "click Add computer"; echo "Add computer" >"$F/driver-miss"; printf 'ping @octocat ghp_%s `x`\n' 0123456789abcdefghij0123456789abcdef >"$F/driver-says"; box once; rm "$F/driver-miss" "$F/driver-says"
+OUT=$(cat "$F/gh/posted/1"); lacks "what the driver says can't mention anyone" " @octocat"; lacks "and a token in it is not posted" "ghp_0123456789"
 conf WALK 0
 
 echo "== resume"
@@ -191,6 +209,9 @@ touch "$F/gh-out"; box selftest; expect "selftest names what is wrong" 1 "gh aut
 box start; expect "start" 0 "started"
 PL=$H/Library/LaunchAgents/dev.agentic-workflow.macbox.plist
 check "a valid agent with the tools' folders on PATH" python3 -I -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); assert d["KeepAlive"] and d["ProgramArguments"][-1]=="loop" and sys.argv[2] in d["EnvironmentVariables"]["PATH"]; assert set(d["EnvironmentVariables"]) <= {"PATH","HOME","AW_MACBOX_HOME"}' "$PL" "$MAC/bin"
+mkdir -p "$T/keys"; ln -s "$T/keys" "$T/keys-link"; AW_IOS_RELEASE_HOME=$T/keys-link box start; rm "$T/keys-link"
+check "a moved key folder is in the agent's environment, links resolved" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb"))["EnvironmentVariables"]["AW_IOS_RELEASE_HOME"] == sys.argv[2]' "$PL" "$T/keys"
+AW_IOS_RELEASE_HOME=$T/nowhere box start; expect "and start refuses one that is not there" 1 "AW_IOS_RELEASE_HOME"
 box uninstall; expect "uninstall" 0 "removed"; check_not "no plist" test -e "$PL"; check_not "no agent" test -e "$F/loaded"
 check "its simulator is gone" called xcrun "simctl delete"; check "the results stay" test -f "$B/config"
 finish

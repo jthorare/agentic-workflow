@@ -32,6 +32,13 @@ mac_stubs() {
   {"name":"iPhone 18 Pro Max","udid":"NEW-MAX","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18 Pro","udid":"NEW-PRO","deviceTypeIdentifier":"type.iPhone-18-Pro","state":"Shutdown","isAvailable":true}]}}
 J
+  command -v git >"$f/real-git"
+  # the real git, with what each call saw of the user's config, and the addresses a suite sends elsewhere ($F/insteadof)
+  mac_stub git <<'S'
+echo "${GIT_CONFIG_GLOBAL:-unset}" >>"$S/calls/git.config"
+[ ! -f "$F/insteadof" ] || while IFS= read -r l; do set -- -c "$l" "$@"; done <"$F/insteadof"
+exec "$(cat "$F/real-git")" "$@"
+S
   mac_stub uname <<'S'
 case "${1:-}" in -m) cat "$F/arch" ;; *) cat "$F/os" ;; esac
 S
@@ -130,7 +137,7 @@ case "$1" in
     [ ! -f "$F/app-plist" ] || python3 -I -c 'import plistlib,sys; p=sys.argv[1]; d=plistlib.load(open(p,"rb")); d["ITSAppUsesNonExemptEncryption"]=True; plistlib.dump(d, open(p,"wb"))' "$app/Info.plist" ;;
   run) # aw-ui-driver: what it was asked, one line a call; a text in driver-miss is not on the screen
     while [ "$1" != -- ]; do shift; done; shift; echo "$*" >>"$F/driver.calls"
-    if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches" >&2; exit 2 ;; esac; fi ;;
+    if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches $(cat "$F/driver-says" 2>/dev/null)" >&2; exit 2 ;; esac; fi ;;
   test)
     prev=; for a; do [ "$prev" = --results-directory ] && out=$a; prev=$a; done
     mkdir -p "$out"; cp "$F/ctrf.json" "$out/run.ctrf" 2>/dev/null; exit "$(cat "$F/test.exit" 2>/dev/null || echo 0)" ;;

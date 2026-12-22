@@ -16,6 +16,8 @@ using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Registration;
 using Aw.Sindri.Features;
+using Aw.Sindri.Host.Executor;
+using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Host.Evolution;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Host.Models;
@@ -29,7 +31,7 @@ using Aw.Transcripts.Infrastructure;
 namespace Aw.Sindri.Host;
 
 /// <summary>The one composition root, shared by Program.cs and the DI validation test: only the projects' Add…() calls, the clock and the JSON options.</summary>
-internal static class Composition
+internal static partial class Composition
 {
     /// <summary>The child-process factory (Infrastructure's), for the Host code that starts a process but may not use Infrastructure itself.</summary>
     /// <param name="fileName">The executable.</param>
@@ -75,7 +77,10 @@ internal static class Composition
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'skills:' rows (skill flows spec §3.2)
-            .AddEvolution(environment, StartChild).AddSindriHost().AddMateForwarder();
+            .AddEvolution(environment, StartChild).AddSindriHost().AddMateForwarder()
+            .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
+            .AddHostedService<ExecutorService>()
+            .AddScoped<IDoctorChecks, ExecutorDoctorChecks>();
 
     /// <summary>
     /// The CLI's client composition (#3727): what a verb that only calls the running control plane resolves (the clock, the

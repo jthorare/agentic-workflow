@@ -7,6 +7,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects;
 using Aw.Sindri.Core.Text;
@@ -19,13 +20,17 @@ namespace Aw.Sindri.Features.Boards;
 /// Preserves immutable Linear UUID card identity, maps Linear state types to columns, never touches hands-off cards, never drops existing PR links or history, and attributes
 /// every write to the active <see cref="CallerContext"/>.
 /// </summary>
-internal sealed class BoardLinearProjectSync(
+internal sealed partial class BoardLinearProjectSync(
     IViewReader views,
     IApprovedProfile approvals,
     IContextEngine engine,
     IBoardCards cards,
     ICardAutomationGate gate,
-    ICallerContextAccessor callers)
+    ICallerContextAccessor callers,
+    ILinearAssignments? assignments = null,
+    BoardWriter? writer = null,
+    IProjectorStatus? progress = null,
+    ILedgerStore? ledger = null)
 {
     private const int MaxPages = 20;
 
@@ -63,6 +68,11 @@ internal sealed class BoardLinearProjectSync(
     internal async ValueTask<Result<SyncBoardLinearResponse>> SyncBoard(BoardRow board, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(board);
+        if (board.Assignee is not null)
+        {
+            return await SyncAssigned(board.Id, cancellationToken).ConfigureAwait(false);
+        }
+
         if (string.IsNullOrWhiteSpace(board.ProjectKey))
         {
             return SindriErrors.InvalidInput.With($"Board {board.Id.Value} is not linked to a Linear project");
@@ -117,23 +127,29 @@ internal sealed class BoardLinearProjectSync(
         var cardId = BoardCardIds.For(target.Board.Id, source);
         var hasCard = target.Existing.TryGetValue(cardId, out var current);
         var column = BoardLinearColumnMap.Map(issue.Fields.StateType, target.Board.Columns, hasCard);
-        if (column is null || current is { HandsOff: true } or { Archived: true })
+        // why: a removed card for the same issue under another source (added by hand) must not come back as a Linear card
+        var removed = !hasCard && target.Existing.Values.Any(c => c.Removed && string.Equals(c.IssueKey?.Trim(), issue.Fields.Identifier?.Trim(), StringComparison.OrdinalIgnoreCase) && c.IssueKey is not null);
+        if (column is null || removed || current is { HandsOff: true } or { Archived: true })
         {
             return IssueOutcome.Skip();
         }
 
-        var rawTitle = string.IsNullOrWhiteSpace(issue.Title) ? issue.Fields.Identifier : issue.Title;
-        var title = SafeText.Line(SafeText.Escape(rawTitle), BoardCardRules.MaxTitle);
-        if (title.Length == 0)
-        {
-            title = SafeText.Line(SafeText.Escape(issue.Key.Value), BoardCardRules.MaxTitle);
-        }
-
-        var issueKey = string.IsNullOrWhiteSpace(issue.Fields.Identifier) ? null : SafeText.Line(SafeText.Escape(issue.Fields.Identifier), 40);
-        var upsert = new BoardCardUpsert(target.Board.Id, source, title, issueKey, column);
+        var upsert = Wanted(target.Board.Id, source, issue.Title, issue.Fields.Identifier, issue.Key.Value, column);
         return hasCard
             ? await UpdateExisting(cardId, upsert, column, cancellationToken).ConfigureAwait(false)
             : await AddNew(upsert, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static BoardCardUpsert Wanted(BoardId board, BoardCardSource source, string? rawTitle, string? identifier, string fallback, string column)
+    {
+        var title = SafeText.Line(SafeText.Escape(string.IsNullOrWhiteSpace(rawTitle) ? identifier ?? string.Empty : rawTitle), BoardCardRules.MaxTitle);
+        if (title.Length == 0)
+        {
+            title = SafeText.Line(SafeText.Escape(fallback), BoardCardRules.MaxTitle);
+        }
+
+        var issueKey = string.IsNullOrWhiteSpace(identifier) ? null : SafeText.Line(SafeText.Escape(identifier), 40);
+        return new BoardCardUpsert(board, source, title, issueKey, column);
     }
 
     private async ValueTask<Result<IssueOutcome>> AddNew(BoardCardUpsert upsert, CancellationToken cancellationToken)

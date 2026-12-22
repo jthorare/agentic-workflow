@@ -25,9 +25,14 @@ internal static class LaunchWorktree
     /// <returns>Null when the worktree is there; SND-LAUNCH-004 naming the path when it could not be made.</returns>
     internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken, string? prStartRef = null)
     {
-        if (request.Worktree is not { } worktree || Directory.Exists(worktree))
+        if (request.Worktree is not { } worktree)
         {
             return null;
+        }
+
+        if (Directory.Exists(worktree))
+        {
+            return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
         string? why = null;
@@ -36,7 +41,7 @@ internal static class LaunchWorktree
             // why: an open's sandbox writes refs under its own namespace only, so its worktree starts on a branch there (sandbox spec §3.9); a Step's comes from the engine on its run branch
             if (request.Node is { } node || request.Attended)
             {
-                var branch = request.Node is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
+                var branch = (request.Continues ?? request.Node) is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
                 var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
                 if (made is null)
                 {
@@ -60,6 +65,15 @@ internal static class LaunchWorktree
         return SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{(why is null ? string.Empty : ": " + why)}");
     }
 
+    // why: a continued step is told its work is on the saved branch; a worktree someone switched since would have it commit and push somewhere else
+    private static async ValueTask<Error?> OnBranch(string worktree, string branch, CancellationToken cancellationToken)
+    {
+        var current = (await ViewerProcess.Output("git", ["-C", worktree, "branch", "--show-current"], _gitBudget, cancellationToken).ConfigureAwait(false))?.Trim();
+        return string.Equals(current, branch, StringComparison.Ordinal)
+            ? null
+            : SindriErrors.LaunchRepoMissing.With($"the worktree {worktree} is not on the saved branch {branch}, so the step can't be continued in it (fix: check that branch out there, or re-run the step without continue)");
+    }
+
     // A skill trial (or any Step without a node) gets a detached checkout: a trial starts from the repo's default branch, a PR-scoped Step from the fetched PR head, else HEAD.
     private static async ValueTask<bool> Detached(LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
     {
@@ -74,6 +88,11 @@ internal static class LaunchWorktree
     private static async ValueTask<Error?> Branched(ILaunchWorktrees worktrees, LaunchRequest request, (string Branch, string Worktree, string? PrStartRef) target, CancellationToken cancellationToken)
     {
         var existing = await worktrees.BaseOf(request.RepoPath, "refs/heads/" + target.Branch, cancellationToken).ConfigureAwait(false);
+        if (existing.IsError && request.Continues is not null)
+        {
+            return SindriErrors.LaunchRepoMissing.With($"the saved branch {target.Branch} is gone, so the step can't be continued on it (fix: re-run the step without continue)");
+        }
+
         var start = existing.IsSuccess ? existing
             : !string.IsNullOrEmpty(target.PrStartRef) ? await worktrees.BaseOf(request.RepoPath, target.PrStartRef, cancellationToken).ConfigureAwait(false)
             : await worktrees.BaseOf(request.RepoPath, request.Node is not null && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? trunk : "HEAD", cancellationToken).ConfigureAwait(false);
@@ -128,7 +147,7 @@ internal static class LaunchWorktree
             return;
         }
 
-        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
+        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "-c", "status.showUntrackedFiles=all", "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
         if (removed is null && Directory.Exists(worktree))
         {
             warn($"warn: the skill trial's worktree {worktree} was kept: git would not remove it (changes in it?); remove it by hand with git worktree remove --force when you have looked");

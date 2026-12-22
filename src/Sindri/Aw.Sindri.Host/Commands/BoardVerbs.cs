@@ -18,8 +18,9 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--json] [--fence | --no-fence] [--no-start]"
-        + " | board create <name> [--repo <repo>] [--project <key>] [--json] [--no-start]"
+        + " | board create <name> [--repo <repo>] [--project <key> | --assigned-to-me] [--json] [--no-start]"
         + " | board archive <board> [--restore] [--json] [--no-start]"
+        + " | board assign <board> [--json] [--no-start]"
         + " | board sync <board> [--json] [--no-start]"
         + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage;
 
@@ -61,6 +62,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
     {
         ["create", .. var rest] => await new BoardCreateVerb(client, output, ensureRunning).Run(rest, ct).ConfigureAwait(false),
         ["archive" or "delete", .. var archiveRest] => await new BoardArchiveVerb(client, output, ensureRunning).Run(archiveRest, ct).ConfigureAwait(false),
+        ["assign", .. var assignRest] => await new BoardSyncVerb(client, output, ensureRunning, assign: true).Run(assignRest, ct).ConfigureAwait(false),
         ["sync", .. var syncRest] => await new BoardSyncVerb(client, output, ensureRunning).Run(syncRest, ct).ConfigureAwait(false),
         ["wall", .. var wallRest] => await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false),
         ["card", .. var card] => await new BoardCardVerbs(client, output, ensureRunning, stdoutIsTerminal).Run(card, ct).ConfigureAwait(false),
@@ -126,6 +128,15 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
             foreach (var only in composed.PrOnly.Where(o => string.Equals(o.Column, column, StringComparison.Ordinal)))
             {
                 _ = text.AppendLine(CultureInfo.InvariantCulture, $"  PR-only: {only.Pr.Title}  {Pr(only.Pr)}");
+            }
+        }
+
+        if (composed.Removed is { } removed)
+        {
+            _ = text.AppendLine("Removed (sindri board card restore <card>)");
+            foreach (var card in removed)
+            {
+                _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {card.Id.Value}  {card.Title}{(card.IssueKey is null ? string.Empty : " " + card.IssueKey)}  {card.Column}");
             }
         }
 

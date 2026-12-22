@@ -8,4 +8,14 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Card">The card: its source (the identity its id comes from), primary PR, open link conflicts and last reopen.</param>
 /// <param name="Links">Every PR, run, session, branch and piece of evidence it holds, oldest first, with which PR is primary now.</param>
 /// <param name="History">Every change, oldest first.</param>
-public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnlyList<BoardCardLinkView> Links, IReadOnlyList<BoardCardHistoryRow> History);
+public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnlyList<BoardCardLinkView> Links, IReadOnlyList<BoardCardHistoryRow> History)
+{
+    /// <summary>Delivered replies, newest first.</summary>
+    public IReadOnlyList<BoardCardReplyRow> Replies { get; init; } = [];
+
+    /// <summary>The cursor for older replies, or null.</summary>
+    public long? NextBeforeSeq { get; init; }
+
+    /// <summary>Where a new reply would go.</summary>
+    public CardReplyState? Reply { get; init; }
+}

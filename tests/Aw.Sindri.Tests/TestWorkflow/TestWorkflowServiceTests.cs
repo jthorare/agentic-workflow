@@ -18,7 +18,7 @@ namespace Aw.Sindri.Tests.TestWorkflow;
 
 /// <summary>
 /// POST /sindri/workflows/{slug}/test (Workflows page spec §3.2, §5, §8; #3198): a test run of the newest saved revision, after validate, in the test number band,
-/// with a person's or an agent's options kept on the run row. A session may not turn on the model or agents (owner usage).
+/// with a person's or an agent's options kept on the run row. A session may turn on the model and agents.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class TestWorkflowServiceTests
@@ -39,7 +39,7 @@ public sealed class TestWorkflowServiceTests
         _runs = new InMemoryWorkflowRunStore(_clock);
         _starter = new Starter(_runs, _clock);
         _callers = new AsyncLocalCallerContextAccessor(_ids);
-        _service = new TestWorkflowService(_workflows, _runs, _starter, new FixtureChecker(), _callers, _clock);
+        _service = new TestWorkflowService(_workflows, _runs, _starter, new FixtureChecker(), _clock);
     }
 
     [Fact]
@@ -199,27 +199,15 @@ public sealed class TestWorkflowServiceTests
     }
 
     [Fact]
-    public async Task A_session_may_not_turn_on_agents()
+    public async Task A_session_may_turn_on_agents_and_the_model()
     {
         await Live(SampleGraph());
         using var caller = Session();
 
-        var result = await _service.Handle(Request() with { WithAgents = true }, Token);
+        var result = await _service.Handle(Request() with { WithAgents = true, WithModel = true }, Token);
 
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(_starter.Requests);
-    }
-
-    [Fact]
-    public async Task A_session_may_not_turn_on_the_model()
-    {
-        await Live(SampleGraph());
-        using var caller = Session();
-
-        var result = await _service.Handle(Request() with { WithModel = true }, Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(_starter.Requests);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        _ = Assert.Single(_starter.Requests);
     }
 
     [Fact]
