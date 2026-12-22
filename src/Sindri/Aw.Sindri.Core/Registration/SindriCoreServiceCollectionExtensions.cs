@@ -83,6 +83,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<IProjection, HomeProjection>()
             .AddSingleton<IProjection, BoardsProjection>()
             .AddSingleton<IProjection, BoardCardsProjection>()
+            .AddSingleton<BoardReplyHistory>()
             .AddSingleton<IProjection, Triage.InboxTriageProjection>();
 
     /// <summary>

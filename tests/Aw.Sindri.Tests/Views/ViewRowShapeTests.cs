@@ -21,7 +21,7 @@ namespace Aw.Sindri.Tests.Views;
 /// </summary>
 public sealed class ViewRowShapeTests
 {
-    private const int PinnedVersion = 51;
+    private const int PinnedVersion = 52;
     private const string PinnedShape = "98ba9e57806ccc748f18f0bf1bda83855cfd3317a0ae167744213c8f67cdf71b";
 
     private static readonly Type[] _rows =
@@ -29,7 +29,7 @@ public sealed class ViewRowShapeTests
         typeof(ServiceRow), typeof(ProfileRow), typeof(ItemRow), typeof(AliasRow), typeof(TimelineRow), typeof(RequestRow),
         typeof(HumanDecisionRow), typeof(NeedsYouRowRecord), typeof(JobRow), typeof(LaunchRow), typeof(CodeIndexRow),
         typeof(ModelHistoryRow), typeof(RunScope), typeof(RunModel), typeof(StateOrder), typeof(ProjectAttachedRow), typeof(ProjectHiddenRow), typeof(WorkflowRunRow), typeof(ItemLinkRow), typeof(TodoRow), typeof(HomeRow), typeof(HomeEdge),
-        typeof(BoardRow), typeof(BoardCardRow), typeof(SessionLinkRow), typeof(WorktreeRow), typeof(BoardCardHistoryRow), typeof(BoardBindingRow), typeof(InboxTriageRow),
+        typeof(BoardRow), typeof(BoardCardRow), typeof(SessionLinkRow), typeof(WorktreeRow), typeof(BoardCardHistoryRow), typeof(BoardCardReplyRow), typeof(BoardBindingRow), typeof(InboxTriageRow),
     ];
 
     [Fact, Trait("Lane", "unit")]

@@ -33,8 +33,8 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
     protected override void Advance(TimeSpan by) => _clock.Advance(by);
 
     [Fact]
-    public void The_migration_that_makes_the_tables_is_number_29_and_named_paired_devices() =>
-        Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 29 && string.Equals(m.Name, "paired_devices", StringComparison.Ordinal));
+    public void The_migration_that_makes_the_tables_is_number_31_and_named_paired_devices() =>
+        Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 31 && string.Equals(m.Name, "paired_devices", StringComparison.Ordinal));
 
     [Fact]
     public async Task The_ledger_file_holds_the_hashes_and_never_the_code_or_the_credential()

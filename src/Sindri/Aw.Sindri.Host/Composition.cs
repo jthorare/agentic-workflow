@@ -29,7 +29,7 @@ using Aw.Transcripts.Infrastructure;
 namespace Aw.Sindri.Host;
 
 /// <summary>The one composition root, shared by Program.cs and the DI validation test: only the projects' Add…() calls, the clock and the JSON options.</summary>
-internal static class Composition
+internal static partial class Composition
 {
     /// <summary>The child-process factory (Infrastructure's), for the Host code that starts a process but may not use Infrastructure itself.</summary>
     /// <param name="fileName">The executable.</param>

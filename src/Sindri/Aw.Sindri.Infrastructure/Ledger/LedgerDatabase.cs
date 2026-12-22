@@ -178,7 +178,7 @@ internal sealed class LedgerDatabase : IDisposable
     internal const int MemoryProvenanceVersion = 28;
 
     /// <summary>The first migration with 'pair_codes', 'paired_devices' and 'remote_state' (boards PR 13); reads of an older file find remote access off and no device. The number is rechecked at the final main merge.</summary>
-    internal const int PairedDevicesVersion = 29;
+    internal const int PairedDevicesVersion = 31;
 
     private static IReadOnlyList<Migration> LoadMigrations()
     {

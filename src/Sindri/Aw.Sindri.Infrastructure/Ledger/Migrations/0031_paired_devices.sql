@@ -1,4 +1,4 @@
--- Remote access (boards PR 13, decision D10; SSH tunnel only, issue 5561). Ledger migration 29.
+-- Remote access (boards PR 13, decision D10; SSH tunnel only, issue 5561). Ledger migration 31.
 -- 'pair_codes': a pair code as its SHA-256 (the code itself is shown once and never stored). One code can pair at a time: minting sets 'burned_at' on
 -- every older code that could still pair. A wrong attempt writes nothing.
 -- 'consumed_at' and 'device_id' are set by the one UPDATE that also tests the code is unused, not replaced and unexpired.

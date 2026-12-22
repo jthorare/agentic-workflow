@@ -64,4 +64,19 @@ OUT="$(AW_TEST_TMUX='A b' bash -c '. "'"$HELPER"'"; echo "rc=$?"' 2>&1)"; check 
 # 5. ttmux_cleanup stops the server it started.
 OUT="$(bash -c '. "'"$HELPER"'" || exit 2; ttmux new-session -d -s keep "sleep 30"; d="$AW_TEST_TMUX_DIR"; ttmux_cleanup; echo "dir=$(test -e "$d" && echo present || echo gone)"; echo "server=$(ttmux list-sessions 2>&1 | grep -c "no server\|No such file\|error connecting")"' 2>&1)"
 check "ttmux_cleanup removes the temp dir and stops the server" "$(grep -c '^dir=gone$' <<< "$OUT"):$(grep -c '^server=1$' <<< "$OUT")" "1:1"
+
+# 6. The guard's server has ended when the helper returns. tmux ends a server that lost its last session after the kill-session client has
+# returned, and a new-session in that gap reaches the dying server and makes no session (1 of 240 runs under load, #5600). This tmux makes
+# the gap 0.5 s.
+mkdir -p "$W/slow"
+cat > "$W/slow/tmux" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  *"kill-session -t awtest-guard"*) "$(type -P tmux)" -L "\$2" display-message -p '#{pid}' > "$W/guard-pid"; (sleep 0.5; exec "$(type -P tmux)" "\$@") > /dev/null 2>&1 & exit 0 ;;
+esac
+exec "$(type -P tmux)" "\$@"
+EOF
+chmod +x "$W/slow/tmux"
+OUT="$(PATH="$W/slow:$PATH" bash -c '. "'"$HELPER"'" || exit 2; kill -0 "$(cat "'"$W"'/guard-pid")" 2> /dev/null && echo server=running || echo server=ended' 2>&1)"
+check "the guard's server has ended when the helper returns" "$OUT" "server=ended"
 exit "$fail"

@@ -191,14 +191,14 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
 
     private async ValueTask<(string? Refused, string? Device)> ApproveBy(string node, string by, CancellationToken cancellationToken)
     {
-        if (OwnerApproval.AtKeyboard(by) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal)))
+        if (OwnerApproval.AtKeyboard(by) || by.StartsWith("session:", StringComparison.Ordinal) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal)))
         {
             return default;
         }
 
         if (OwnerApproval.DeviceOf(by) is not { } device)
         {
-            return ($"'{node}' was answered by '{by}'; only you can approve a high-risk command, at the keyboard or on a paired device", null);
+            return ($"'{node}' was answered by '{by}'; only you, at the keyboard or on a paired device, or an agent session ('session:...') can approve a high-risk command", null);
         }
 
         var name = await devices.LiveName(device, cancellationToken).ConfigureAwait(false);

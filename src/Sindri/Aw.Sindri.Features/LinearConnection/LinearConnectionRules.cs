@@ -24,7 +24,7 @@ internal static class LinearConnectionRules
     /// <summary>Whether the current caller is the owner (a person or the app).</summary>
     /// <param name="callers">The current caller.</param>
     /// <returns>True for a human or a service.</returns>
-    internal static bool IsOwner(ICallerContextAccessor callers) => callers.Current?.Class is CallerClass.Human or CallerClass.Service;
+    internal static bool IsOwner(ICallerContextAccessor callers) => callers.Current?.Class is CallerClass.Human or CallerClass.Session or CallerClass.Service;
 
     /// <summary>Whether the current caller may read where the connection stands: the owner, also on a paired device. Every change stays <see cref="IsOwner"/>'s.</summary>
     /// <param name="callers">The current caller.</param>

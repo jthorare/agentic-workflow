@@ -310,6 +310,9 @@ public sealed class NeedsYouNotModifiedTests
         public async ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
             where TRow : class => Count(view, "Range", await inner.Range<TRow>(view, afterKey, beforeKey, max, cancellationToken));
 
+        public async ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+            where TRow : class => Count(view, "Range", await inner.RangeDescending<TRow>(view, afterKey, beforeKey, max, cancellationToken));
+
         public async ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
             where TRow : class => Count(view, "Where", await inner.Where<TRow>(view, column, value, cancellationToken));
 

@@ -187,14 +187,14 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             return Failed(started.Input, reason, ending.FailureOutput) with { Tokens = closed.Tokens };   // why: a failed session spent its tokens too (#3805)
         }
 
-        return Succeeded(started.Input, ending.Outputs, address, closed) with { Tokens = closed.Tokens };
+        return Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed) with { Tokens = closed.Tokens };
     }
 
     // The agent's reported outputs plus what closing the run measured, as the node's succeeded outcome.
-    private static GraphBlockOutcome Succeeded(string? input, string? reported, NodeRunAddress address, AgentNodeClosed closed)
+    private static GraphBlockOutcome Succeeded(string? input, string? reported, string branch, AgentNodeClosed closed)
     {
         var values = ((JsonObject?)JsonNode.Parse(reported ?? "{}") ?? []).ToDictionary(static p => p.Key, static p => p.Value?.DeepClone(), StringComparer.Ordinal);
-        var result = RunAgentOutput.Compose(values, new AgentNodeEnd(address.WorkBranch, closed.Commit, closed.AgentSession, closed.Tokens, closed.EmptyDiff));
+        var result = RunAgentOutput.Compose(values, new AgentNodeEnd(branch, closed.Commit, closed.AgentSession, closed.Tokens, closed.EmptyDiff));
         var output = new JsonObject();
         foreach (var (name, value) in result.Outputs)
         {

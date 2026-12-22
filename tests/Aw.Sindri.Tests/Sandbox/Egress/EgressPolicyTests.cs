@@ -1,4 +1,5 @@
 using System.Net;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
 
@@ -19,6 +20,22 @@ public sealed class EgressPolicyTests
         ["globalcdn.nuget.org"] = [IPAddress.Parse("13.107.4.50")],
         ["api.nuget.org"] = [IPAddress.Parse("10.0.0.5")],
     }));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("api.anthropic.com")]
+    [InlineData("api.openai.com")]
+    public async Task Metering_overrides_both_explicit_groups_and_learning(string host)
+    {
+        var resolver = new FakeEgressResolver(new Dictionary<string, IPAddress[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            [host] = [IPAddress.Parse("160.79.104.10")],
+        });
+        var policy = new EgressPolicy(_groups, resolver, NetworkMode.Learn, DateTimeOffset.MaxValue) { InferenceHost = host };
+
+        var decision = await policy.Decide(host.ToUpperInvariant() + ".", 443, TestContext.Current.CancellationToken);
+
+        Assert.Equal(EgressVerdict.Denied, decision.Verdict);
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Static_group_host_is_allowed_with_its_resolved_address()

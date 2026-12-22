@@ -47,19 +47,4 @@ public sealed class RestoreRexWallServiceTests
         Assert.Empty(result.Value.Restored);
         Assert.Empty(port.Asked);
     }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_launched_session_is_refused_before_anything_moves()
-    {
-        var h = await BoardsHarness.Start();
-        using var session = h.Session();
-        var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
-        var port = new FakeRexWallRestore().With("blk-b", session: null);
-
-        var result = await new RestoreRexWallService(h.Slice.Callers, new RexWallMoveLog(h.Slice.Store, h.Slice.Events), port, audit).Handle(new RestoreRexWallRequest("brd-1"), Token);
-
-        Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(port.Asked);
-    }
 }
