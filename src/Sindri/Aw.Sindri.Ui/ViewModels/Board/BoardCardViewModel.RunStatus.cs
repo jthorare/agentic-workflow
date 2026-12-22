@@ -60,7 +60,7 @@ internal sealed partial class BoardCardViewModel
     public bool IsRunChipStale => IsActivityStale;
 
     /// <summary>True when the inline run chip draws in red (failed).</summary>
-    public bool IsRunChipFailed => IsRunFailed;
+    public bool IsRunChipFailed => IsRunFailed && !IsDoneColumn;
 
     /// <summary>True when the inline run chip draws in green (succeeded).</summary>
     public bool IsRunChipSucceeded => IsRunSucceeded;
@@ -83,7 +83,7 @@ internal sealed partial class BoardCardViewModel
     public string OpenWorkflowRunName => CanOpenWorkflowRun ? $"Open workflow run {LatestRunId}" : "Open workflow run";
 
     /// <summary>Compact inline workflow run status text (e.g. "⚡ Running bugfix · 14m · active 8s ago" or "⚠ Running bugfix · 14m · quiet 4m").</summary>
-    public string LatestRunText => IsRunFailed ? $"{RunChipLabel}: {StopReasonText}" : RunChipLabel;
+    public string LatestRunText => IsRunChipFailed ? $"{RunChipLabel}: {StopReasonText}" : RunChipLabel;
 
     /// <summary>Compact label. The failure reason wraps separately so a long step cannot hide it.</summary>
     public string RunChipLabel => BuildLatestRunText();
