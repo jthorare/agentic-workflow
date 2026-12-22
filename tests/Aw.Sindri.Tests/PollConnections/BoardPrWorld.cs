@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.PollConnections;
 
@@ -21,6 +22,7 @@ internal sealed class BoardPrWorld
 {
     private readonly bool _observe;
     private readonly EventFactory _factory;
+    private FlakyViewStore? _cards;
 
     private BoardPrWorld(bool observe)
     {
@@ -31,6 +33,9 @@ internal sealed class BoardPrWorld
     public PollWorld Poll { get; } = new();
 
     public InMemoryViewStore Views { get; } = new(SliceHarness.Json);
+
+    /// <summary>What the observation step reads the cards through; its reads can be made to fail.</summary>
+    public FlakyViewStore Cards => _cards ??= new FlakyViewStore(Views);
 
     public BoardPrPoller Poller { get; } = new();
 
@@ -61,7 +66,7 @@ internal sealed class BoardPrWorld
     {
         var connections = Poll.Connections;
         var service = new PollConnectionsService(
-            new PollGroupSource(Poll.Workflows, new BoardPrObservations(Views, connections.Store, [Poller])), new GroupReader(connections.Store, [Poller], Poll.CatchUp()),
+            new PollGroupSource(Poll.Workflows, new BoardPrObservations(Cards, connections.Store, [Poller])), new GroupReader(connections.Store, [Poller], Poll.CatchUp()),
             Poll.Cursors, Poll.Wake, new ObservingProfile(_observe), connections.Clock);
         return await service.Run(await connections.Tick(), Cancel);
     }

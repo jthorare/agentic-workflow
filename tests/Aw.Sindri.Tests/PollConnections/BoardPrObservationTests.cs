@@ -99,4 +99,20 @@ public sealed class BoardPrObservationTests
         Assert.Single(world.Poll.Starter.Requests);
         Assert.Empty(world.Observed());
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Unreadable_cards_still_poll_the_triggers_and_keep_the_observed_cursors()
+    {
+        var world = await BoardPrWorld.Create(observe: true);
+        await world.Watch(EventKind.GitHubPrMerged);
+        _ = await world.Tick();
+        world.Cards.FailReads = true;
+        world.Poller.Events[EventKind.GitHubPrMerged] = [BoardPrWorld.Pull("d1", EventKind.GitHubPrMerged, "acme/web", 7)];
+        world.Poll.Connections.Clock.Advance(TimeSpan.FromHours(1));
+
+        _ = await world.Tick();
+
+        Assert.Single(world.Poll.Starter.Requests);
+        Assert.Equal("next", (await world.Cursor(EventKind.GitHubPrChecks))?.Value);
+    }
 }

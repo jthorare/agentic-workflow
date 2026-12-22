@@ -100,7 +100,7 @@ internal sealed partial class PollConnectionsService(
     // The saved cursors, after the ones no group watches lost their value.
     private async ValueTask<Result<IReadOnlyList<PollCursor>>> Saved(CollectedGroups groups, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (groups.Value.Unobserved is { } unobserved && logger is not null)
+        if (groups.Unobserved is { } unobserved && logger is not null)
         {
             LogUnobserved(logger, unobserved.Code);
         }
