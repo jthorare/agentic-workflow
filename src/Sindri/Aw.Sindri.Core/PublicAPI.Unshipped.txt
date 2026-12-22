@@ -104,11 +104,17 @@ Aw.Sindri.Core.Billing.QuotaStage.IncludedPrimary = 1 -> Aw.Sindri.Core.Billing.
 Aw.Sindri.Core.Billing.QuotaStages
 Aw.Sindri.Core.Boards.BoardAssignee
 Aw.Sindri.Core.Boards.BoardAssignee.<Clone>$() -> Aw.Sindri.Core.Boards.BoardAssignee!
+Aw.Sindri.Core.Boards.BoardAssignee.BoardAssignee(string! Workspace, string! Viewer, string! WorkspaceKey) -> void
 Aw.Sindri.Core.Boards.BoardAssignee.BoardAssignee(string! WorkspaceId, string! ViewerId, string! WorkspaceKey) -> void
+Aw.Sindri.Core.Boards.BoardAssignee.Deconstruct(out string! Workspace, out string! Viewer, out string! WorkspaceKey) -> void
 Aw.Sindri.Core.Boards.BoardAssignee.Deconstruct(out string! WorkspaceId, out string! ViewerId, out string! WorkspaceKey) -> void
 Aw.Sindri.Core.Boards.BoardAssignee.Equals(Aw.Sindri.Core.Boards.BoardAssignee? other) -> bool
+Aw.Sindri.Core.Boards.BoardAssignee.Viewer.get -> string!
+Aw.Sindri.Core.Boards.BoardAssignee.Viewer.init -> void
 Aw.Sindri.Core.Boards.BoardAssignee.ViewerId.get -> string!
 Aw.Sindri.Core.Boards.BoardAssignee.ViewerId.init -> void
+Aw.Sindri.Core.Boards.BoardAssignee.Workspace.get -> string!
+Aw.Sindri.Core.Boards.BoardAssignee.Workspace.init -> void
 Aw.Sindri.Core.Boards.BoardAssignee.WorkspaceId.get -> string!
 Aw.Sindri.Core.Boards.BoardAssignee.WorkspaceId.init -> void
 Aw.Sindri.Core.Boards.BoardAssignee.WorkspaceKey.get -> string!
