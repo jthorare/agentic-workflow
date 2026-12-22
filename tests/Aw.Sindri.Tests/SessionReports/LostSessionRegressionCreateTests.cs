@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Tests.ApiGoldens;
+using Aw.Sindri.Tests.Callers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using static Aw.Sindri.Tests.ApiGoldens.WrapSessionScenarios;
@@ -30,24 +31,8 @@ public sealed class LostSessionRegressionCreateTests
         try
         {
             await slow.Entered.WaitAsync(ct);
-            for (var beat = 0; beat < 5; beat++)
-            {
-                clock.Advance(TimeSpan.FromSeconds(30));
-                var answer = await host.Http.Ask(Post(Route(launch, "heartbeat"), "{}", Wrap(Proof)));
-                Assert.Equal(HttpStatusCode.OK, answer.Status);
-                Assert.Equal(host.Now(), liveness.LastBeat(launch));
-            }
-
-            while (creates.Count(static c => c.IsCompleted) < 3)
-            {
-                clock.Advance(TimeSpan.FromSeconds(6));
-                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
-            }
-
-            foreach (var queued in creates.Where(static c => c.IsCompleted))
-            {
-                Assert.Contains("SND-API-009", (await queued).Body, StringComparison.Ordinal);
-            }
+            await BeatThroughSlowCreate(host, launch);
+            await QueuedCreatesRefused(clock, creates, ct);
         }
         finally
         {
@@ -55,6 +40,34 @@ public sealed class LostSessionRegressionCreateTests
         }
 
         _ = await Task.WhenAll(creates);
+    }
+
+    // 150 s of beats while the first create holds the gate: past the 120 s that would end a silent session.
+    private static async Task BeatThroughSlowCreate(GoldenHost host, LaunchId launch)
+    {
+        var clock = Assert.IsType<FakeTimeProvider>(host.App.Services.GetRequiredService<TimeProvider>());
+        var liveness = host.App.Services.GetRequiredService<LaunchLiveness>();
+        for (var beat = 0; beat < 5; beat++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(30));
+            var answer = await host.Http.Ask(Post(Route(launch, "heartbeat"), "{}", Wrap(Proof)));
+            Assert.Equal(HttpStatusCode.OK, answer.Status);
+            Assert.Equal(host.Now(), liveness.LastBeat(launch));
+        }
+    }
+
+    private static async Task QueuedCreatesRefused(FakeTimeProvider clock, Task<Answer>[] creates, CancellationToken cancellationToken)
+    {
+        while (creates.Count(static c => c.IsCompleted) < 3)
+        {
+            clock.Advance(TimeSpan.FromSeconds(6));
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, cancellationToken);
+        }
+
+        foreach (var queued in creates.Where(static c => c.IsCompleted))
+        {
+            Assert.Contains("SND-API-009", (await queued).Body, StringComparison.Ordinal);
+        }
     }
 
     private sealed class SlowInspector : IWorktreeInspector
