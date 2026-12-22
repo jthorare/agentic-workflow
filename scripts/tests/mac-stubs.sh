@@ -119,6 +119,7 @@ case "$1" in
       case "$a" in -p:RuntimeIdentifier=*) rid=${a#*=} ;; -p:ApplicationVersion=*) ver=${a#*=} ;; -p:ApplicationId=*) id=${a#*=} ;; esac; prev=$a
     done
     case "$2" in *UiDriver*) exit 0 ;; esac
+    [ ! -f "$F/rewrite-walk" ] || cp "$F/rewrite-walk" scripts/mac/walk.txt   # a build that changes the tree
     # this repo builds into artifacts/ (Directory.Build.props); a project elsewhere into its own bin/
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
