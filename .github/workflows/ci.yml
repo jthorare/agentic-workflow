@@ -392,6 +392,12 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      - name: Install zsh for the ssh link script tests
+        if: env.CHANGED == 'true'
+        # As in the job above: with CI set, tests/Aw.RemoteLink.Tests fail on a missing shell.
+        run: |
+          command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          zsh --version
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: env.CHANGED == 'true'
         with:
