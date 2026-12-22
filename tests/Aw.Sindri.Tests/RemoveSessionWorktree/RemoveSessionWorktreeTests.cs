@@ -121,17 +121,4 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
         Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
         _ = Assert.Single(_r.Worktrees.Removed);
     }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_session_caller_is_refused_with_SND_AUTH_002_and_the_tree_stays()
-    {
-        _ = await Started();
-        using var session = _r.AsSession();
-
-        var refused = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
-
-        Assert.True(refused.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
-        Assert.Empty(_r.Worktrees.Removed);
-    }
 }

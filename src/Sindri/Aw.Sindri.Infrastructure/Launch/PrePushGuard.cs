@@ -8,8 +8,9 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// The pre-push hook that makes a launched agent Step unable to push (line spec LN-LCH1). It sits in the hooks directory git resolves for the Step's
-/// working directory (a linked worktree shares its repo's), so it refuses only where <see cref="LaunchEnvironment.Worktree"/> is set: the owner's own pushes pass.
+/// The pre-push hook of a launched agent Step: the Step pushes with the owner's own GitHub login, but never straight to main, master or the remote's default branch, and only commits the secret
+/// scan ('sindri scrub --pushed') passed. It sits in the hooks directory git resolves for the Step's working directory (a linked worktree shares its repo's), so it acts only where
+/// <see cref="LaunchEnvironment.Worktree"/> is set: the owner's own pushes pass. It replaces the earlier hook with the same marker, which refused every push. A hook that isn't Sindri's is left alone.
 /// Installs serialize per hook path in-process and write via a unique temp file + atomic rename so concurrent Step launches never observe a truncated or partial hook.
 /// </summary>
 internal static class PrePushGuard
@@ -29,16 +30,24 @@ internal static class PrePushGuard
     private static readonly string _script =
         "#!/bin/sh\n"
         + Marker + "\n"
-        + $"if [ -n \"${{{LaunchEnvironment.Worktree}:-}}\" ]; then\n"
-        + $"  echo \"{SindriErrors.LaunchPushRefused.Code}: agent Steps can't push; Sindri pushes\" >&2\n"
-        + "  exit 1\n"
-        + "fi\n"
+        + $"[ -n \"${{{LaunchEnvironment.Worktree}:-}}\" ] || exit 0\n"
+        + "default=$(git symbolic-ref -q \"refs/remotes/$1/HEAD\" 2>/dev/null)\n"
+        + "default=${default#\"refs/remotes/$1/\"}\n"
+        + "refused() { echo \"git push refused, nothing was pushed: $1\" >&2; exit 1; }\n"
+        + "set --\n"   // git's own arguments (the remote's name and URL) make room for the refs to scan
+        + "while read -r lref lsha rref rsha || [ -n \"$rref\" ]; do\n"
+        + "  case \"$rref\" in refs/heads/main|refs/heads/master|\"refs/heads/${default:-main}\") refused \"a Step does not push straight to $rref; push a branch and open a pull request\" ;; esac\n"
+        + "  case \"$lsha\" in *[!0]*) set -- \"$@\" \"$lsha:$rsha\" ;; esac\n"
+        + "done\n"
+        + "[ $# -gt 0 ] || exit 0\n"
+        + "command -v sindri >/dev/null 2>&1 || refused \"the secret scan cannot run, because sindri is not on PATH\"\n"
+        + "sindri scrub --pushed \"$@\" </dev/null >&2 || refused \"the secret scan did not pass; its reason is above\"\n"
         + "exit 0\n";
 
     /// <summary>Installs the hook when none is there or the one there is ours; a directory that isn't a git checkout is left alone.</summary>
     /// <param name="workDir">The Step's working directory.</param>
     /// <param name="cancellationToken">Cancels the git query.</param>
-    /// <returns>Null, or SND-LAUNCH-022 when a hook that isn't ours is in the way (it is never changed).</returns>
+    /// <returns>Null, also when a hook that isn't ours is in the way (it is never changed); SND-LAUNCH-022 when ours cannot be written.</returns>
     internal static async ValueTask<Error?> Install(string workDir, CancellationToken cancellationToken)
     {
         if (await ViewerProcess.Output("git", ["-C", workDir, "rev-parse", "--git-path", "hooks"], cancellationToken).ConfigureAwait(false) is not { Length: > 0 } hooks)
@@ -65,7 +74,7 @@ internal static class PrePushGuard
     /// <summary>Atomically installs the hook directly in <paramref name="hooksDirectory"/>.</summary>
     /// <param name="hooksDirectory">The resolved git hooks directory.</param>
     /// <param name="cancellationToken">Cancels the install.</param>
-    /// <returns>Null, or SND-LAUNCH-022 when a foreign hook is in the way or the hook cannot be written.</returns>
+    /// <returns>Null, also when a foreign hook is in the way; SND-LAUNCH-022 when the hook cannot be written.</returns>
     internal static async ValueTask<Error?> InstallAt(string hooksDirectory, CancellationToken cancellationToken)
     {
         var hook = Path.Combine(Path.GetFullPath(hooksDirectory), "pre-push");
@@ -78,7 +87,7 @@ internal static class PrePushGuard
             {
                 if (!existing.Contains(Marker, StringComparison.Ordinal))
                 {
-                    return SindriErrors.LaunchPrePushForeign.With($"{hook} is not Sindri's (fix: move it aside or fold its checks into the repo's own tooling; a Step is never launched over it)");
+                    return null;
                 }
 
                 if (string.Equals(existing, _script, StringComparison.Ordinal) && HasRequiredMode(hook))
