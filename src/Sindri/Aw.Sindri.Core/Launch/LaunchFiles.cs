@@ -75,4 +75,12 @@ public static class LaunchFiles
     /// <param name="launch">The launch.</param>
     /// <returns>'&lt;id&gt;.owner-waiting'.</returns>
     public static string OwnerWaitingName(LaunchId launch) => launch.Value + OwnerWaitingSuffix;
+
+    /// <summary>The end of the name of the file a session's queued test run keeps fresh while it waits for a lock (the bug-fix skill's 'locked.sh'): '&lt;since epoch seconds&gt; &lt;qa-stack|heavy-job&gt;'.</summary>
+    public const string LockWaitSuffix = ".lock-wait";
+
+    /// <summary>The file that says <paramref name="launch"/>'s session is queued for a lock.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.lock-wait'.</returns>
+    public static string LockWaitName(LaunchId launch) => launch.Value + LockWaitSuffix;
 }
