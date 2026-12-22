@@ -21,12 +21,12 @@ public sealed class SkillPublicationTests
 
     private static FakeAgentNodeRuntime Runtime(string commit = Fix) => new() { Publication = new PrPublication("/work/web", 5750), Commit = commit };
 
-    private static async Task<WorkflowRunId> Start(GraphRig rig)
+    private static async Task<WorkflowRunId> Start(GraphRig rig, bool noChangeEdge = false)
     {
         var config = new JsonObject { ["skill"] = "review", ["repo"] = "web", ["inputs"] = new JsonObject { ["pr"] = "5750" }, ["timeout"] = "2h" };
         var workflow = await rig.Define(GraphRig.Spec("unlimited",
             [GraphRig.Node("start", "manual"), GraphRig.Node("fix", "run_skill", config: config), GraphRig.Node("again", "collect", config: new JsonObject { ["value"] = "{{fix.commit}}" })],
-            [GraphRig.Edge("start", "fix"), GraphRig.Edge("fix", "again")]));
+            noChangeEdge ? [GraphRig.Edge("start", "fix"), GraphRig.Edge("fix", "again"), GraphRig.Edge("fix", "again", "noChange")] : [GraphRig.Edge("start", "fix"), GraphRig.Edge("fix", "again")]));
         return (await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited)).RunId;
     }
 
@@ -94,7 +94,6 @@ public sealed class SkillPublicationTests
     }
 
     [Theory]
-    [InlineData("0123abc", false, "noChange")]   // no commit, and the head is where the session started
     [InlineData("def4567", true, "prClosed")]
     public async Task A_node_with_nothing_to_review_succeeds_and_skips_its_default_edge(string commit, bool closed, string outcome)
     {
@@ -108,6 +107,45 @@ public sealed class SkillPublicationTests
         Assert.Equal(WorkflowRunStatus.Succeeded, final.Status);
         Assert.Equal(outcome, (await rig.NodeOutput(run, "fix"))!["outcome"]!.GetValue<string>());
         Assert.NotEqual(NodeRunStatus.Succeeded, (await rig.NodeStatuses(run)).GetValueOrDefault("again"));
+    }
+
+    [Theory]
+    [InlineData(null, "0123abc", true)]
+    [InlineData(null, "def4567", false)]
+    [InlineData("aw/run/fix", "0123abc", false)]   // continued: the interrupted run may have made the commit
+    public void Only_a_first_session_that_left_its_start_head_made_nothing(string? savedBranch, string commit, bool nothing)
+    {
+        var started = new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: "0123abc", Failure: null), Input: null, TimeSpan.FromHours(1)) { Branch = savedBranch };
+
+        Assert.Equal(nothing, PrPublication.MadeNothing(started, commit, emptyDiff: true));
+    }
+
+    [Fact]
+    public async Task A_node_that_changed_nothing_fails_when_the_graph_cannot_route_it()
+    {
+        var runtime = Runtime("0123abc");
+        runtime.Head = new PrPublicationState("0123abc", Holds: true);
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await Start(rig);
+        await Finish(runtime);
+        var final = await rig.Final(run);
+
+        Assert.Equal(WorkflowRunStatus.Failed, final.Status);
+        var row = (await rig.Runs.NodeRuns(run, Token)).Value.Single(static r => r.NodeId.Value == "fix");
+        Assert.Contains("noChange", row.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_node_that_changed_nothing_goes_on_by_its_noChange_edge()
+    {
+        var runtime = Runtime("0123abc");
+        runtime.Head = new PrPublicationState("0123abc", Holds: true);
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await Start(rig, noChangeEdge: true);
+        await Finish(runtime);
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Final(run)).Status);
+        Assert.Equal(NodeRunStatus.Succeeded, (await rig.NodeStatuses(run))["again"]);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ namespace Aw.Sindri.Core.Graph.Rerun;
 
 /// <summary>
 /// Reads the branch a step took from its own stored row (<see cref="RerunPlan.Branches"/>). Four block types leave by named branches: an invariant_gate (pass or fail from its stored 'passed'), a command_gate (succeeded, failed or refused from 'executed' and 'exitCode'), a condition stores
-/// its 'result' (true or false) and an ask_owner stores who answered, 'timeout' when nobody did (ConditionBlock, AskOwnerBlock.Resolve); every other step leaves by 'out'.
+/// its 'result' (true or false) and an ask_owner stores who answered, 'timeout' when nobody did (ConditionBlock, AskOwnerBlock.Resolve); a run_skill step by what its stored outcome says, and every other step by 'out'.
 /// </summary>
 internal static class RerunBranches
 {
@@ -42,9 +42,22 @@ internal static class RerunBranches
         };
     }
 
-    // why: a step that reported done without code took no handle, so a re-run must not restore one
-    private static IReadOnlyList<string> OfSkill(string? output) =>
-        Parse(output)?["outcome"] is JsonValue value && value.TryGetValue<string>(out var outcome) && string.Equals(outcome, NoCode, StringComparison.Ordinal) ? [] : ["out"];
+    // why: what the walk took (GraphAgentLoop.TakenBy): done-without-code took no handle, an unchanged or closed PR left by that branch alone, and any other outcome by 'out' and its own name
+    private static IReadOnlyList<string> OfSkill(string? output)
+    {
+        if (Parse(output)?["outcome"] is not JsonValue value || !value.TryGetValue<string>(out var outcome))
+        {
+            return ["out"];
+        }
+
+        return outcome switch
+        {
+            NoCode => [],
+            "noChange" or "prClosed" => [outcome],
+            "out" => ["out"],
+            _ => ["out", outcome],
+        };
+    }
 
     private static List<string>? OfCondition(string? output)
     {

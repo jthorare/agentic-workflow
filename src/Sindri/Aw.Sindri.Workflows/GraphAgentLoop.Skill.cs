@@ -221,7 +221,7 @@ internal sealed partial class GraphAgentLoop
         var (ending, outcome) = ended;
         var work = started.Started.Branch ?? address.WorkBranch;
         var published = started.Publication is { } publication && ending.Failure is null && outcome is not null
-            ? await Published(publication, started.Started.Launched, closed, work, events).ConfigureAwait(true)
+            ? await Published(publication, started.Started, closed, work, events).ConfigureAwait(true)
             : new PublicationEnd();
         await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? published.Failure)).ConfigureAwait(true);
         return Leave(started, ended, published, closed, address);
