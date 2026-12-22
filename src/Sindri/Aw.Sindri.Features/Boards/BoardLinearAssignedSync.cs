@@ -1,13 +1,14 @@
 using System.Collections.Concurrent;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Linear;
-using Aw.Context.Core.Sources;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -17,7 +18,21 @@ namespace Aw.Sindri.Features.Boards;
 /// 'board.assignee.synced' that publishes which cards are on the board. A failed or partial run publishes nothing, so the last members stay; a card that drops
 /// out keeps its row, links and history, and shows again when the issue comes back. Nothing here writes to Linear.
 /// </summary>
-internal sealed partial class BoardLinearProjectSync
+/// <param name="views">The boards and cards.</param>
+/// <param name="approvals">The live profile: the Linear source.</param>
+/// <param name="cards">Writes each issue's card.</param>
+/// <param name="writer">Records the members.</param>
+/// <param name="progress">How far the views are.</param>
+/// <param name="ledger">The head the views must reach.</param>
+/// <param name="assignments">The connected user's issues; null when Linear reads aren't registered.</param>
+internal sealed class BoardLinearAssignedSync(
+    IViewReader views,
+    IApprovedProfile approvals,
+    BoardLinearCardWriter cards,
+    BoardWriter writer,
+    IProjectorStatus progress,
+    ILedgerStore ledger,
+    ILinearAssignments? assignments = null)
 {
     /// <summary>The source word of an assigned-to-me sync.</summary>
     internal const string AssignedSource = "assignedToMe";
@@ -51,13 +66,14 @@ internal sealed partial class BoardLinearProjectSync
             : await assignments.Open(settings, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<SyncBoardLinearResponse>> SyncAssigned(BoardId id, CancellationToken cancellationToken)
+    /// <summary>Refreshes an assigned-to-me board.</summary>
+    internal async ValueTask<Result<SyncBoardLinearResponse>> Sync(BoardId id, CancellationToken cancellationToken)
     {
         var gateway = _refreshing.GetOrAdd(id, static _ => new SemaphoreSlim(1, 1));
         await gateway.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await SyncAssignedLocked(id, cancellationToken).ConfigureAwait(false);
+            return await SyncLocked(id, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -65,7 +81,7 @@ internal sealed partial class BoardLinearProjectSync
         }
     }
 
-    private async ValueTask<Result<SyncBoardLinearResponse>> SyncAssignedLocked(BoardId id, CancellationToken cancellationToken)
+    private async ValueTask<Result<SyncBoardLinearResponse>> SyncLocked(BoardId id, CancellationToken cancellationToken)
     {
         var board = await FreshBoard(id, cancellationToken).ConfigureAwait(false);
         if (board.IsError)
@@ -73,7 +89,7 @@ internal sealed partial class BoardLinearProjectSync
             return board.Error;
         }
 
-        var assignee = board.Value.Assignee!;
+        var (row, assignee) = board.Value;
         var read = await ReadAssigned(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
@@ -85,33 +101,24 @@ internal sealed partial class BoardLinearProjectSync
             return SindriErrors.InvalidInput.With("the connected Linear account isn't the one this board follows; reconnect that account, then sync again. The board is unchanged");
         }
 
-        var existing = await ExistingCards(id, cancellationToken).ConfigureAwait(false);
+        var existing = await BoardLinearCardWriter.ExistingCards(views, id, cancellationToken).ConfigureAwait(false);
         if (existing.IsError)
         {
             return existing.Error;
         }
 
-        var target = new SyncTarget(board.Value, AssignedSource, existing.Value, read.Value.WorkspaceKey);
+        var target = new BoardLinearCardWriter.SyncTarget(row, AssignedSource, existing.Value, read.Value.WorkspaceKey);
         var applied = await ApplyAssigned(target, read.Value.Issues, cancellationToken).ConfigureAwait(false);
         return applied.IsError
             ? applied.Error
             : await Publish(id, assignee, applied.Value.Members, applied.Value.Counts, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<(List<string> Members, Counts Counts)>> ApplyAssigned(SyncTarget target, IReadOnlyList<LinearAssignedIssue> issues, CancellationToken cancellationToken)
+    private async ValueTask<Result<(List<string> Members, BoardLinearCardWriter.Counts Counts)>> ApplyAssigned(BoardLinearCardWriter.SyncTarget target, IReadOnlyList<LinearAssignedIssue> issues, CancellationToken cancellationToken)
     {
-        // why: matched by the issue's uuid, so a card added by hand keeps its links, even one whose id predates the derived ids
-        var byIssue = target.Existing.Values
-            .Where(static c => c.Source?.Kind == BoardCardSource.Linear)
-            .GroupBy(static c => c.Source!.Identity, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static g => g.Key, static g => g.OrderBy(static c => c.Archived).ThenBy(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).ToList(), StringComparer.OrdinalIgnoreCase);
-        // why: a manual or agent-bound card for the same issue key is that issue's card; a second one is never added
-        var byKey = target.Existing.Values
-            .Where(static c => c.Source?.Kind != BoardCardSource.Linear && c.IssueKey is not null)
-            .GroupBy(static c => c.IssueKey!.Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static g => g.Key, static g => g.OrderBy(static c => c.Archived).ThenByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).First(), StringComparer.OrdinalIgnoreCase);
+        var index = BoardAssignedCardIndex.Of(target.Existing.Values);
         var members = new List<string>(issues.Count);
-        var counts = new Counts();
+        var counts = new BoardLinearCardWriter.Counts();
         foreach (var issue in issues)
         {
             if (BoardCardIds.Linear(issue.Id.Value, target.Workspace) is not { } source
@@ -121,8 +128,10 @@ internal sealed partial class BoardLinearProjectSync
             }
 
             var derived = BoardCardIds.For(target.Board.Id, source);
-            var card = byIssue.TryGetValue(source.Identity, out var held) ? held.Find(c => c.Id == derived) ?? held[0] : byKey.GetValueOrDefault(issue.Identifier);
-            var outcome = await SyncAssignedIssue(card, derived, Wanted(target.Board.Id, source, issue.Title, issue.Identifier, issue.Id.Value, column) with { Synced = true }, column, cancellationToken).ConfigureAwait(false);
+            var card = index.Find(source.Identity, derived, issue.Identifier);
+            var text = new BoardLinearCardWriter.CardText(issue.Title, issue.Identifier, issue.Id.Value);
+            var upsert = BoardLinearCardWriter.Wanted(target.Board.Id, source, text, column) with { Synced = true };
+            var outcome = await SyncIssue(card, derived, upsert, column, cancellationToken).ConfigureAwait(false);
             if (outcome.IsError)
             {
                 return outcome.Error;
@@ -136,22 +145,22 @@ internal sealed partial class BoardLinearProjectSync
         return (members, counts);
     }
 
-    private async ValueTask<Result<IssueOutcome>> SyncAssignedIssue(BoardCardRow? card, BoardCardId derived, BoardCardUpsert upsert, string column, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardLinearCardWriter.IssueOutcome>> SyncIssue(BoardCardRow? card, BoardCardId derived, BoardCardUpsert upsert, string column, CancellationToken cancellationToken)
     {
         if (card is null)
         {
-            return await AddNew(upsert, cancellationToken).ConfigureAwait(false);
+            return await cards.Add(upsert, cancellationToken).ConfigureAwait(false);
         }
 
         if (card.HandsOff || card.Archived || card.Id != derived)
         {
-            return IssueOutcome.Skip();
+            return BoardLinearCardWriter.IssueOutcome.Skip();
         }
 
-        return await UpdateExisting(card.Id, upsert, column, cancellationToken).ConfigureAwait(false);
+        return await cards.Update(card.Id, upsert, column, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<SyncBoardLinearResponse>> Publish(BoardId id, BoardAssignee assignee, List<string> members, Counts counts, CancellationToken cancellationToken)
+    private async ValueTask<Result<SyncBoardLinearResponse>> Publish(BoardId id, BoardAssignee assignee, List<string> members, BoardLinearCardWriter.Counts counts, CancellationToken cancellationToken)
     {
         // why: the board may have been archived while Linear was read
         var board = await FreshBoard(id, cancellationToken).ConfigureAwait(false);
@@ -160,32 +169,29 @@ internal sealed partial class BoardLinearProjectSync
             return board.IsError ? board.Error : SindriErrors.InvalidInput.With("the board changed while syncing; sync again");
         }
 
-        var before = board.Value.Members ?? [];
+        var before = board.Value.Row.Members ?? [];
         var removed = before.Count(m => !members.Contains(m, StringComparer.Ordinal));
         var sequence = counts.MaxSequence;
-        if (board.Value.SyncedAt is null || removed > 0 || members.Count != before.Count)
+        if (board.Value.Row.SyncedAt is null || removed > 0 || members.Count != before.Count)
         {
-            var published = await writer!.Record(new BoardAssigneeSynced(id, members, board.Value.Snapshot + 1), cancellationToken).ConfigureAwait(false);
+            var published = await writer.Record(new BoardAssigneeSynced(id, members, board.Value.Row.Snapshot + 1), cancellationToken).ConfigureAwait(false);
             if (published.IsError)
             {
                 return published.Error;
             }
 
-            sequence = Max(sequence, published.Value);
+            sequence = BoardLinearCardWriter.Max(sequence, published.Value);
         }
 
         return new SyncBoardLinearResponse(id, ProjectKey: null, counts.Added, counts.Updated, counts.Skipped, members.Count, sequence, AssignedSource, removed);
     }
 
-    private async ValueTask<Result<BoardRow>> FreshBoard(BoardId id, CancellationToken cancellationToken)
+    private async ValueTask<Result<(BoardRow Row, BoardAssignee Assignee)>> FreshBoard(BoardId id, CancellationToken cancellationToken)
     {
-        if (progress is not null && ledger is not null)
+        var ready = await ViewsReady.Wait(progress, ledger, "the board wasn't synced", cancellationToken).ConfigureAwait(false);
+        if (ready.IsError)
         {
-            var ready = await ViewsReady.Wait(progress, ledger, "the board wasn't synced", cancellationToken).ConfigureAwait(false);
-            if (ready.IsError)
-            {
-                return ready.Error;
-            }
+            return ready.Error;
         }
 
         var board = await views.Get<BoardRow>(ViewNames.Boards, id.Value, cancellationToken).ConfigureAwait(false);
@@ -194,6 +200,6 @@ internal sealed partial class BoardLinearProjectSync
             return board.Error;
         }
 
-        return board.Value is { Archived: false, Assignee: not null } row ? row : SindriErrors.BoardNotFound.With($"No board {id.Value} (sindri board list shows them)");
+        return board.Value is { Archived: false, Assignee: { } assignee } row ? (row, assignee) : SindriErrors.BoardNotFound.With($"No board {id.Value} (sindri board list shows them)");
     }
 }

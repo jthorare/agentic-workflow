@@ -115,8 +115,36 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
     // one read and one decision: the card, or null when another writer recorded the add or the update first
     private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
     {
+        var read = await ReadForUpsert(upsert, id, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        var (board, card) = read.Value;
+        var step = new UpsertStep(upsert, id, board, grant);
+        var prLines = await CheckOptionalPrimaryPr(step, card, cancellationToken).ConfigureAwait(false);
+        if (prLines.IsError)
+        {
+            return prLines.Error;
+        }
+
+        var written = await WriteUpsert(step, card, cancellationToken).ConfigureAwait(false);
+        if (written.IsError || written.Value is not { } done)
+        {
+            return written;
+        }
+
+        return upsert.PrimaryPr is { } primaryPr && prLines.Value is { } lines
+            ? await AttachPrimaryPr(done, primaryPr, lines, grant, cancellationToken).ConfigureAwait(false)
+            : done;
+    }
+
+    // the live board and the card as the views hold it; a card an assigned-to-me board doesn't hold is only added by its sync
+    private async ValueTask<Result<(BoardRow Board, BoardCardRow? Card)>> ReadForUpsert(BoardCardUpsert upsert, BoardCardId id, CancellationToken cancellationToken)
+    {
         var board = await Fresh<BoardRow>(ViewNames.Boards, upsert.Board.Value, cancellationToken).ConfigureAwait(false);
-        if (board.IsError || board.Value is not { Archived: false })
+        if (board.IsError || board.Value is not { Archived: false } live)
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {upsert.Board.Value} (sindri board list shows them)");
         }
@@ -127,27 +155,9 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return card.Error;
         }
 
-        if (card.Value is null && board.Value.Assignee is not null && !upsert.Synced)
-        {
-            return SindriErrors.InvalidInput.With("this board only holds your assigned Linear issues; add this card to a manual board");
-        }
-
-        var step = new UpsertStep(upsert, id, board.Value, grant);
-        var prLines = await CheckOptionalPrimaryPr(step, card.Value, cancellationToken).ConfigureAwait(false);
-        if (prLines.IsError)
-        {
-            return prLines.Error;
-        }
-
-        var written = await WriteUpsert(step, card.Value, cancellationToken).ConfigureAwait(false);
-        if (written.IsError || written.Value is not { } done)
-        {
-            return written;
-        }
-
-        return upsert.PrimaryPr is { } primaryPr && prLines.Value is { } lines
-            ? await AttachPrimaryPr(done, primaryPr, lines, grant, cancellationToken).ConfigureAwait(false)
-            : done;
+        return card.Value is null && live.Assignee is not null && !upsert.Synced
+            ? SindriErrors.InvalidInput.With("this board only holds your assigned Linear issues; add this card to a manual board")
+            : (live, card.Value);
     }
 
     private async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>?>> CheckOptionalPrimaryPr(UpsertStep step, BoardCardRow? card, CancellationToken cancellationToken)

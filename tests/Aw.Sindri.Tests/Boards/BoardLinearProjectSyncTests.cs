@@ -212,9 +212,11 @@ public sealed class BoardLinearProjectSyncTests
     private static (CreateBoardService Create, BoardLinearProjectSync Sync, BoardCards Cards) Wiring(BoardCardsHarness h, FakeContextEngine engine)
     {
         var cards = h.Cards();
-        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, h.Gate(), h.Boards.Slice.Callers);
         var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
         var writer = new BoardWriter(h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events);
+        var cardWriter = new BoardLinearCardWriter(cards, h.Gate());
+        var assigned = new BoardLinearAssignedSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, cardWriter, writer, h.Progress(), h.Boards.Slice.Store);
+        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, new BoardLinearIssueSource(h.Boards.Slice.Profiles, engine, h.Boards.Slice.Callers), cardWriter, assigned);
         var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, sync);
         return (create, sync, cards);
     }

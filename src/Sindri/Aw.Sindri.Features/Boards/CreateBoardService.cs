@@ -47,6 +47,25 @@ internal sealed class CreateBoardService(
             return SindriErrors.InvalidInput.With($"a board name is 1 to {DefaultBoard.MaxName} characters on one line");
         }
 
+        var created = await Draft(request, name, cancellationToken).ConfigureAwait(false);
+        if (created.IsError)
+        {
+            return created.Error;
+        }
+
+        var recorded = await writer.Record(created.Value, cancellationToken).ConfigureAwait(false);
+        if (recorded.IsError)
+        {
+            return recorded.Error;
+        }
+
+        var seq = await InitialSyncSequence(recorded.Value.Board, recorded.Value.Sequence, cancellationToken).ConfigureAwait(false);
+        return new CreateBoardResponse(new CommandAccepted(caller.CommandId, seq), recorded.Value.Board);
+    }
+
+    // the board to record, once its repo, project, name and assignee hold
+    private async ValueTask<Result<BoardCreated>> Draft(CreateBoardRequest request, string name, CancellationToken cancellationToken)
+    {
         var repo = await Repo(request.Repo, cancellationToken).ConfigureAwait(false);
         if (repo.IsError)
         {
@@ -77,15 +96,7 @@ internal sealed class CreateBoardService(
             assignee = bound.Value;
         }
 
-        var created = new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value, project.Value, assignee);
-        var recorded = await writer.Record(created, cancellationToken).ConfigureAwait(false);
-        if (recorded.IsError)
-        {
-            return recorded.Error;
-        }
-
-        var seq = await InitialSyncSequence(recorded.Value.Board, recorded.Value.Sequence, cancellationToken).ConfigureAwait(false);
-        return new CreateBoardResponse(new CommandAccepted(caller.CommandId, seq), recorded.Value.Board);
+        return new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value, project.Value, assignee);
     }
 
     private async ValueTask<Result<BoardAssignee>> Assignee(string name, string? project, CancellationToken cancellationToken)

@@ -45,30 +45,18 @@ internal sealed partial class BoardRunOutcomes
                 return true;
             }
 
-            // why: any block may output a 'runId'; one that names no run of ours is not a called workflow
-            if (Text(node.Output, "runId") is not { } id || !WorkflowRunId.TryFrom(id, out var called))
+            var called = await CalledRun(run, node.Output, cancellationToken).ConfigureAwait(false);
+            if (called.IsError)
+            {
+                return called.Error;
+            }
+
+            if (called.Value is not { } child)
             {
                 continue;
             }
 
-            var child = await runs.Get(called, cancellationToken).ConfigureAwait(false);
-            if (child.IsError)
-            {
-                if (string.Equals(child.Error.Code, SindriErrors.GraphRunNotFound.Code, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                return child.Error;
-            }
-
-            // why: 'workflow_result' names a run it only read; a called run names this one as its parent
-            if (!string.Equals(Text(child.Value.Trigger, "parentRun"), run.Value, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var inner = await EndedWithoutCode(child.Value.Id, seen, cancellationToken).ConfigureAwait(false);
+            var inner = await EndedWithoutCode(child, seen, cancellationToken).ConfigureAwait(false);
             if (inner.IsError || inner.Value)
             {
                 return inner;
@@ -76,6 +64,29 @@ internal sealed partial class BoardRunOutcomes
         }
 
         return false;
+    }
+
+    // the workflow run this node of 'run' called, or null when its output names none
+    private async ValueTask<Result<WorkflowRunId?>> CalledRun(WorkflowRunId run, string? output, CancellationToken cancellationToken)
+    {
+        // why: any block may output a 'runId'; one that names no run of ours is not a called workflow
+        if (Text(output, "runId") is not { } id || !WorkflowRunId.TryFrom(id, out var called))
+        {
+            return Results.Success<WorkflowRunId?>(value: null);
+        }
+
+        var child = await runs.Get(called, cancellationToken).ConfigureAwait(false);
+        if (child.IsError)
+        {
+            return string.Equals(child.Error.Code, SindriErrors.GraphRunNotFound.Code, StringComparison.Ordinal)
+                ? Results.Success<WorkflowRunId?>(value: null)
+                : child.Error;
+        }
+
+        // why: 'workflow_result' names a run it only read; a called run names this one as its parent
+        return string.Equals(Text(child.Value.Trigger, "parentRun"), run.Value, StringComparison.Ordinal)
+            ? Results.Success<WorkflowRunId?>(child.Value.Id)
+            : Results.Success<WorkflowRunId?>(value: null);
     }
 
     private static string? Text(string? json, string key)

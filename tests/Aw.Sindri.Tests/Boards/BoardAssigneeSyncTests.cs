@@ -198,8 +198,10 @@ public sealed class BoardAssigneeSyncTests
             var linear = new FakeAssignments { Issues = issues };
             var cards = h.Cards();
             var writer = new BoardWriter(h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events);
-            var source = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, FakeContextEngine.WithLinearIssues((_, _) => Results.Success(new LinearIssuePage([], Next: null)), workspace: "acme"),
-                cards, h.Gate(), h.Boards.Slice.Callers, linear, writer, h.Progress(), h.Boards.Slice.Store);
+            var engine = FakeContextEngine.WithLinearIssues((_, _) => Results.Success(new LinearIssuePage([], Next: null)), workspace: "acme");
+            var cardWriter = new BoardLinearCardWriter(cards, h.Gate());
+            var assigned = new BoardLinearAssignedSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, cardWriter, writer, h.Progress(), h.Boards.Slice.Store, linear);
+            var source = new BoardLinearProjectSync(h.Boards.Views.Views, new BoardLinearIssueSource(h.Boards.Slice.Profiles, engine, h.Boards.Slice.Callers), cardWriter, assigned);
             var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
             var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, source);
             var optIn = new SetBoardAssigneeService(h.Boards.Views.Views, source, writer);
