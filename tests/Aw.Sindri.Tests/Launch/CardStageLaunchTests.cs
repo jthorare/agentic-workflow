@@ -63,8 +63,8 @@ public sealed class CardStageLaunchTests
         Assert.Equal("In Review", (await stages.ChatStage(card, "In Review", 2, cancellation)).Value);
         var exit = Request(home, "flow@1:1");
         var enter = Request(home, "flow@1:2");
-        Assert.IsType<StartedLaunch>(await launcher.Launch(exit, cancellation));
-        Assert.IsType<StartedLaunch>(await launcher.Launch(enter, cancellation));
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(exit, cancellation));
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(enter, cancellation));
         Assert.Equal("SND-LAUNCH-020", Assert.IsType<FailedLaunch>(await launcher.Launch(Request(home, "flow@1:3"), cancellation)).Error.Code);
         Assert.Equal(2, host.Started.Count);
         CheckLifecycle(connection, exit);
@@ -100,7 +100,7 @@ public sealed class CardStageLaunchTests
     private static LaunchRequest Request(string home, string run)
     {
         var node = NodeRunAddress.Of(WorkflowRunId.From(run), NodeId.From("build"));
-        return A.LaunchRequest().WithLaunch(node.Launch()).InDirectory(home).Unattended(new StepArgs(null, null, new StepRef("build", "agent"))).Build() with { Node = node };
+        return A.LaunchRequest().WithLaunch(node.Launch()).InDirectory(home).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build() with { Node = node };
     }
 
     private static void Seed(SqliteConnection connection)
