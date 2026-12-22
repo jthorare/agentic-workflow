@@ -529,6 +529,7 @@ public abstract class ViewStoreContract
             SessionLinkRow l => target.Put(view, key, l, cancellationToken),
             WorktreeRow w => target.Put(view, key, w, cancellationToken),
             BoardCardHistoryRow b => target.Put(view, key, b, cancellationToken),
+            BoardCardReplyRow p => target.Put(view, key, p, cancellationToken),
             InboxTriageRow t => target.Put(view, key, t, cancellationToken),
             _ => throw new InvalidOperationException("not a row of these views"),
         };

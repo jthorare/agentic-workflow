@@ -202,6 +202,24 @@
       "confirm": null
     },
     {
+      "action": "ArmWorkflowTimer",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workflow-runs/{run}/timers",
+      "cli": "sindri wf timer <run> --note <text> --key <key> [--in <delay>] [--at <time>] [--node <node>] [--item <index>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AttachArtifact",
       "class": "desk",
       "allowedCallers": [
@@ -608,7 +626,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards",
-      "cli": "sindri board create <name> [--repo <repo>] [--project <key>]",
+      "cli": "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -1812,6 +1830,24 @@
       "confirm": null
     },
     {
+      "action": "ReleaseCardReply",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/cards/{card}/reply/release",
+      "cli": "sindri board card reply <card> --release <uuid> [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ReleaseProposal",
       "class": "desk",
       "allowedCallers": [
@@ -2011,7 +2047,7 @@
       "confirm": null
     },
     {
-      "action": "ArmWorkflowTimer",
+      "action": "ReplyToCard",
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
@@ -2020,11 +2056,11 @@
       ],
       "terminal": false,
       "method": "POST",
-      "route": "/sindri/workflow-runs/{run}/timers",
-      "cli": "sindri wf timer <run> --note <text> --key <key> [--in <delay>] [--at <time>] [--node <node>] [--item <index>]",
+      "route": "/sindri/boards/cards/{card}/reply",
+      "cli": "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]",
       "ui": "ready",
       "destructive": false,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -2039,7 +2075,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/workflow-runs/{run}/rerun",
-      "cli": "sindri wf rerun <run> --from <node> [--input <json>]",
+      "cli": "sindri wf rerun <run> --from <node> [--input <json>] [--continue]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
