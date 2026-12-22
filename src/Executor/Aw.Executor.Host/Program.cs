@@ -26,7 +26,9 @@ internal static class Program
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(channel), startup.Token).ConfigureAwait(false);
             await using var stream = new NetworkStream(socket);
             using var reader = new StreamReader(stream, Encoding.ASCII, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
-            await stream.WriteAsync("OPEN 1\n"u8.ToArray(), startup.Token).ConfigureAwait(false);
+            // The broker binds the session to the repo of the directory the provider started this worker in.
+            var directory = Convert.ToBase64String(Encoding.UTF8.GetBytes(Directory.GetCurrentDirectory()));
+            await stream.WriteAsync(Encoding.ASCII.GetBytes("OPEN 1 " + directory + "\n"), startup.Token).ConfigureAwait(false);
             var opened = await reader.ReadLineAsync(startup.Token).ConfigureAwait(false);
             if (opened is null || !opened.StartsWith("CA ", StringComparison.Ordinal))
             {

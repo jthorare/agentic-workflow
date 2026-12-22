@@ -56,7 +56,7 @@ def broker(sock, grants, authorities):
     for ca in authorities:
         conn, _ = sock.accept()
         with conn, conn.makefile("rb") as reader:
-            if reader.readline() != b"OPEN 1\n":
+            if reader.readline() != b"OPEN 1 " + base64.b64encode(os.getcwd().encode()) + b"\n":
                 continue
             conn.sendall(b"CA " + base64.b64encode(ssl.PEM_cert_to_DER_cert(ca.read_text())) + b"\n")
             for line in reader:
