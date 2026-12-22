@@ -55,7 +55,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
     private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target) : IOpenTerminalPane
     {
-        private readonly SemaphoreSlim _kick = new(0);
+        private readonly SemaphoreSlim _kick = new(0, 1);
         private readonly Lock _view = new();   // guards _back, _hist, _alt and _seenBack: the pump reads them, the receive loop sets them
         private int _back;   // rows above the live screen the view shows; 0 is live
         private int _hist;   // the history size of the last capture, 0 on the alternate screen
@@ -79,7 +79,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         {
             if (Interlocked.Exchange(ref _attention, (int)attention) != (int)attention)
             {
-                _ = _kick.Release();   // the new rate starts now: a pane that came back on screen is captured at once
+                WakeCapture();   // the new rate starts now: a pane that came back on screen is captured at once
             }
         }
 
@@ -88,6 +88,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         public async IAsyncEnumerable<TerminalFrame> Frames([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             string? last = null;   // a new reader gets the current screen at once
+            var kicked = false;
             while (!cancellationToken.IsCancellationRequested)
             {
                 var facts = await Facts(cancellationToken).ConfigureAwait(false);
@@ -114,9 +115,9 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                     }
                 }
 
-                // The next capture is a tick away, or at once after a key (perf D14); the tick after a kicked capture is still a full tick, so the cap holds.
-                // Off screen there is no tick: only a key, a scroll or a new attention wakes the capture.
-                _ = await _kick.WaitAsync(step.Wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                // A visible program may not have drawn the echo yet. Retry once if the wake saw no change.
+                var retry = kicked && !step.Emit && step.Wait is not null;
+                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : step.Wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -220,20 +221,13 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             var resized = await Typed(
                 ["resize-window", "-t", target.Session, "-x", newSize.Cols.ToString(CultureInfo.InvariantCulture), "-y", newSize.Rows.ToString(CultureInfo.InvariantCulture)],
                 stdin: null, cancellationToken).ConfigureAwait(false);
-            if (resized.IsSuccess) { Volatile.Write(ref _resized, true); }
-            return resized;
-        }
-
-        /// <summary>A key, text or paste that went through returns the view to the live screen and wakes capture.</summary>
-        private Result<Unit> Live(Result<Unit> sent)
-        {
-            if (sent.IsSuccess)
+            if (resized.IsSuccess)
             {
-                lock (_view) { _back = 0; }
-                _ = _kick.Release();
+                Volatile.Write(ref _resized, true);
+                WakeCapture();
             }
 
-            return sent;
+            return resized;
         }
 
         /// <summary>
