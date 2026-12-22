@@ -26,7 +26,7 @@ namespace Aw.Sindri.Features.PollConnections;
 /// <param name="clock">The time.</param>
 /// <param name="logger">Where a failed group is logged.</param>
 internal sealed partial class PollConnectionsService(
-    PollGroupSource source, GroupReader reader, IPollCursors cursors, PollWake wake, IApprovedProfile approved, TimeProvider clock, ILogger<PollConnectionsService>? logger = null)
+    PollGroupSource source, GroupReader reader, IPollCursors cursors, PollWake wake, IApprovedProfile approved, TimeProvider clock, ILogger<PollConnectionsService>? logger = null, BoardPrObservations? observations = null)
     : IScheduledService
 {
     internal static ServiceName ServiceId { get; } = ServiceName.From("workflow-poll");
