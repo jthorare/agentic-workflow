@@ -16,7 +16,7 @@ public sealed class TemporalRuntime(ITemporalServer server, TimeProvider clock)
     private int _waitedOut;
 
     /// <summary>How long <see cref="Stop"/> waits for the worker before it stops the server anyway.</summary>
-    public static TimeSpan WorkerStopWait { get; } = TimeSpan.FromSeconds(5);   // the SDK worker drains in about 1.3 s; with a server that exits promptly on SIGTERM the stop answers within the CLI's 10 s
+    public static TimeSpan WorkerStopWait { get; } = TimeSpan.FromSeconds(5);   // the SDK worker drains in about 1.3 s; ending launched sessions can add up to 20 s to a stop, inside restart's 30 s budget
 
     /// <summary>Stops the worker ahead of the shutdown, so no workflow moves while the launched sessions are ended.</summary>
     public void StopWorker() => Volatile.Read(ref _stopWorker)?.Invoke();

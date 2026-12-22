@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.StopProcess;
 
@@ -17,7 +18,7 @@ namespace Aw.Sindri.Features.StopProcess;
 /// and the next serve, which can take the lease only after the release, never adopts a server that is stopping.
 /// Without a lease this process owns no server, so it only shuts down.
 /// </summary>
-internal sealed class StopProcessService(HeldLease held, ILease lease, ILedgerStore ledger, EventFactory events, IShutdown shutdown, ServeRecords records, TemporalRuntime temporal, ILaunchShutdown? launches = null)
+internal sealed partial class StopProcessService(HeldLease held, ILease lease, ILedgerStore ledger, EventFactory events, IShutdown shutdown, ServeRecords records, TemporalRuntime temporal, ILaunchShutdown? launches = null, ILogger<StopProcessService>? log = null)
     : IService<StopProcessRequest, StopProcessResponse>
 {
     public async ValueTask<Result<StopProcessResponse>> Handle(StopProcessRequest request, CancellationToken cancellationToken)
@@ -71,5 +72,15 @@ internal sealed class StopProcessService(HeldLease held, ILease lease, ILedgerSt
         {
             // overran: the rest stay live and the next serve's sweep ends the dead ones as lost
         }
+        catch (Exception e)   // boundary: the worker is stopped already, so the stop has to go on and release the lease whatever this threw
+        {
+            if (log is not null)
+            {
+                EndFailed(log, e.GetType().Name, e.Message);
+            }
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ending the launched sessions threw {Type}: {Detail}; the stop goes on and the next serve's sweep ends the dead ones as lost")]
+    private static partial void EndFailed(ILogger logger, string type, string detail);
 }

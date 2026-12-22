@@ -180,6 +180,20 @@ public sealed class StopProcessTests
         Assert.Equal((true, true, false), launches.Seen);   // why: without the lease the end can't be recorded, and the session reads as live until the sweep calls it lost
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task StopProcess_still_releases_the_lease_and_shuts_down_when_ending_the_sessions_throws()
+    {
+        _ = await _h.HoldLease();
+        var launches = new ObservedShutdown(static () => throw new IOException("the disk is full (fixture)"));
+
+        var stopped = await new StopProcessService(_h.Held, _h.Store, _h.Store, _h.Events, _h.Shutdown, Records(new InMemoryEndpointFile()), _runtime, launches)
+            .Handle(new StopProcessRequest(StopReason.Stop), Token);
+
+        Assert.True(stopped.IsSuccess);
+        Assert.True((await _h.Store.Read(Token)).Value!.Released);
+        Assert.True(_h.Shutdown.Requested);
+    }
+
     private sealed class ObservedShutdown(Func<(bool, bool, bool)> observe) : ILaunchShutdown
     {
         public (bool, bool, bool)? Seen { get; private set; }
