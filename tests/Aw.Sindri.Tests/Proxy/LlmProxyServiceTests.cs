@@ -174,7 +174,7 @@ public sealed class LlmProxyServiceTests
         var launches = new LaunchSecretRegistry();
         launches.Put(LaunchId.From(ValidLaunchId), new Dictionary<string, string>(StringComparer.Ordinal) { ["OPENAI_BASE_URL"] = "assigned" });
         var credentials = new FakeConnectionSecrets();
-        var pointer = credentials.Store(ConnectionName.Parse("anthropic:work").Value, new TokenSet("fixture", null, null)).Value;
+        var pointer = credentials.Store(ConnectionName.Parse("anthropic:work").Value, new TokenSet("fixture", RefreshToken: null, ExpiresAt: null)).Value;
         _ = services.AddLogging().AddSingleton(new LauncherOptions(temp.Path)).AddSingleton<ILaunchSecrets>(launches)
             .AddSingleton<ILaunchFiles>(new StubLaunchFiles(valid: true)).AddSingleton<IConnectionSecrets>(credentials);
         ProxyListener.Register(services, name => name switch
