@@ -47,6 +47,27 @@ public sealed class ProxyListenerTests
         }
     }
 
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData("keychain:sindri-connection/anthropic.work", null)]
+    [InlineData("not-a-pointer", "10")]
+    public async Task Serve_refuses_a_bad_proxy_setting_with_its_code(string connection, string? cap)
+    {
+        using var home = new TempHome();
+        await using var error = new StringWriter();
+
+        var exit = await ServeCommand.Run(name => name switch
+        {
+            "AW_SINDRI_HOME" => home.Path,
+            "AW_SINDRI_PORT" => "0",
+            "AW_SINDRI_PROXY_ANTHROPIC" => connection,
+            "AW_SINDRI_PROXY_DAILY_USD" => cap,
+            _ => null,
+        }, TimeProvider.System, error, NoTemporal.And(_ => { })).WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, exit);
+        Assert.StartsWith("SND-QUOTA-002", error.ToString(), StringComparison.Ordinal);
+    }
+
     private sealed class Probe(LauncherOptions options, IHostApplicationLifetime lifetime, TaskCompletionSource<Probe> started) : IHostedService
     {
         internal LauncherOptions Options { get; } = options;

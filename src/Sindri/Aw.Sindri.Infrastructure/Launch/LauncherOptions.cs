@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Sandbox.Plan;
+
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>Where and how <see cref="Launcher"/> works (API P10a, U7): its files, the sindri executable it wraps agents in, and its stage bounds.</summary>
@@ -7,7 +9,7 @@ internal sealed record LauncherOptions(string Home)
     internal Func<string, int?> ProxyPort { get; set; } = static _ => null;
 
     internal static string ProxyVariable(string provider) =>
-        string.Equals(provider, "anthropic", StringComparison.Ordinal) ? "ANTHROPIC_BASE_URL" : "OPENAI_BASE_URL";
+        HostGroups.BaseUrlVariable(string.Equals(provider, "anthropic", StringComparison.Ordinal) ? "claude-code" : "codex");
 
     /// <summary>The executable the agent runs under (<c lang="text">sindri session wrap</c>), as the host finds it.</summary>
     public string SindriExecutable { get; init; } = "sindri";

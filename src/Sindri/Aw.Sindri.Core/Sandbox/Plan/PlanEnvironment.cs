@@ -53,7 +53,7 @@ internal static class PlanEnvironment
     {
         if (r.InferencePort is not null)
         {
-            env.Add(Var(string.Equals(r.Target.Value, "claude-code", StringComparison.Ordinal) ? "ANTHROPIC_BASE_URL" : "OPENAI_BASE_URL", value: null));
+            env.Add(Var(HostGroups.BaseUrlVariable(r.Target.Value), value: null));
         }
 
         env.AddRange((r.Login?.Environment ?? new Dictionary<string, string>(StringComparer.Ordinal)).OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => Var(e.Key, EnvironmentAllowlist.IsModelKey(e.Key) ? null : e.Value)));

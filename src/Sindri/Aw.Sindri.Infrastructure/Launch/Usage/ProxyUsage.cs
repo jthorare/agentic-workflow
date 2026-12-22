@@ -5,7 +5,10 @@ using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Infrastructure.Launch.Usage;
 
-/// <summary>Only the current SSE line (or single JSON document) is buffered. Counts are cumulative snapshots.</summary>
+/// <summary>
+/// Only the current SSE line (or single JSON document) is buffered. Counts are cumulative snapshots, so a stream's counts are final only once it
+/// reports a successful end: an error event can follow the first snapshot on a response that still ends cleanly with status 200.
+/// </summary>
 [SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Host Composition.RegisterProxy constructs the reader via InternalsVisibleTo for each response.")]
 internal sealed class ProxyUsage(bool events) : IProxyUsage
 {
@@ -17,6 +20,7 @@ internal sealed class ProxyUsage(bool events) : IProxyUsage
     private long _write;
     private bool _seenInput;
     private bool _seenOutput;
+    private bool _ended;
 
     public void Feed(ReadOnlySpan<byte> bytes)
     {
@@ -33,7 +37,7 @@ internal sealed class ProxyUsage(bool events) : IProxyUsage
     public ModelTokens? Finish()
     {
         Consume();
-        return _seenInput && _seenOutput && _model is not null ? new ModelTokens(_model, _input, _read, _write, _output) : null;
+        return (_ended || !events) && _seenInput && _seenOutput && _model is not null ? new ModelTokens(_model, _input, _read, _write, _output) : null;
     }
 
     private void Consume()
@@ -52,6 +56,10 @@ internal sealed class ProxyUsage(bool events) : IProxyUsage
         }
 
         var root = document.RootElement;
+        var type = UsageJson.Text(root, "type");
+        _ended |= string.Equals(type, "message_stop", StringComparison.Ordinal)
+            || string.Equals(type, "response.completed", StringComparison.Ordinal)
+            || string.Equals(type, "response.incomplete", StringComparison.Ordinal);
         var message = UsageJson.Object(root, "response") ?? UsageJson.Object(root, "message") ?? root;
         _model = UsageJson.Text(message, "model") ?? _model;
         if (UsageJson.Object(message, "usage") is { } usage)

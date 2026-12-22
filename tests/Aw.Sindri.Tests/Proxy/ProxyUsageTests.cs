@@ -20,13 +20,39 @@ public sealed class ProxyUsageTests
         Assert.Null(reader.Finish());
     }
 
+    [Theory]
+    [Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("""data: {"type":"error","error":{"type":"overloaded_error"}}""")]
+    [InlineData("""data: {"type":"response.failed","response":{"usage":{"input_tokens":5,"output_tokens":1}}}""")]
+    public void StreamWithoutSuccessfulEnd_RequiresEstimate(string last)
+    {
+        var reader = new ProxyUsage(events: true);
+        reader.Feed("""data: {"type":"message_start","message":{"model":"claude-sonnet-4","usage":{"input_tokens":5,"output_tokens":1}}}"""u8);
+        reader.Feed(Encoding.UTF8.GetBytes("\n\n" + last));
+        Assert.Null(reader.Finish());
+    }
+
+    [Theory]
+    [Trait("Lane", "unit")]
+    [InlineData("message_stop")]
+    [InlineData("response.completed")]
+    [InlineData("response.incomplete")]
+    public void StreamWithSuccessfulEnd_IsMeasured(string last)
+    {
+        var reader = new ProxyUsage(events: true);
+        reader.Feed("""data: {"model":"gpt-5","usage":{"input_tokens":5,"output_tokens":1}}"""u8);
+        reader.Feed(Encoding.UTF8.GetBytes($$"""{{"\n\n"}}data: {"type":"{{last}}"}"""));
+        Assert.NotNull(reader.Finish());
+    }
+
     [Fact]
     [Trait("Lane", "unit")]
     public void ExplicitZeroCounts_AcrossEvents_AreUsable()
     {
         var reader = new ProxyUsage(events: true);
         reader.Feed("""data: {"model":"gpt-5","usage":{"input_tokens":0}}"""u8);
-        reader.Feed("\ndata: {\"usage\":{\"output_tokens\":0}}"u8);
+        reader.Feed("\ndata: {\"usage\":{\"output_tokens\":0}}\ndata: {\"type\":\"message_stop\"}"u8);
         Assert.NotNull(reader.Finish());
     }
 }

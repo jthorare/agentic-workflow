@@ -114,6 +114,12 @@ public static class HostGroups
         _ => true,
     };
 
+    /// <summary>The variable that points <paramref name="target"/> at the metered proxy.</summary>
+    /// <param name="target">claude-code or codex.</param>
+    /// <returns>The variable's name.</returns>
+    public static string BaseUrlVariable(string target) =>
+        string.Equals(target, "claude-code", StringComparison.Ordinal) ? "ANTHROPIC_BASE_URL" : "OPENAI_BASE_URL";
+
     internal static string? InferenceHost(string target) => target switch
     {
         "claude-code" => Anthropic,

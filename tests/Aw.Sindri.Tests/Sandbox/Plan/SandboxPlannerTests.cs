@@ -44,7 +44,9 @@ public sealed class SandboxPlannerTests
         Assert.Null(Assert.Single(plan.Environment, entry => entry.Name == "ANTHROPIC_BASE_URL").Value);
         Assert.DoesNotContain(plan.Environment, entry => entry.Name == "OPENAI_BASE_URL");
         Assert.Contains("localhost:34211", SeatbeltProfile.Render(plan, Req.RunDirectory), StringComparison.Ordinal);
-        Assert.Null(Build(Req.ReadOnly).Network.InferencePort);
+        var unmetered = Build(Req.ReadOnly).Network;
+        Assert.Null(unmetered.InferencePort);
+        Assert.Null(unmetered.InferenceHost);
     }
 
     [Fact, Trait("Lane", "unit")]

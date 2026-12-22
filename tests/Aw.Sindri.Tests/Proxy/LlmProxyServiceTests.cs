@@ -28,7 +28,7 @@ public sealed class LlmProxyServiceTests
     [Fact, Trait("Lane", "unit")]
     public void Json_and_fragmented_events_have_identical_usage()
     {
-        var json = """{"model":"gpt-5","usage":{"input_tokens":18,"input_tokens_details":{"cached_tokens":8},"output_tokens":2}}""";
+        var json = """{"type":"response.completed","model":"gpt-5","usage":{"input_tokens":18,"input_tokens_details":{"cached_tokens":8},"output_tokens":2}}""";
         var single = new ProxyUsage(events: false);
         single.Feed(Encoding.UTF8.GetBytes(json));
         var streamed = new ProxyUsage(events: true);
@@ -142,8 +142,8 @@ public sealed class LlmProxyServiceTests
         Assert.True((await db.InitializeAsync(DateTimeOffset.UnixEpoch, cancellation)).IsSuccess);
         var anthropic = string.Equals(provider, "anthropic", StringComparison.Ordinal);
         var body = anthropic
-            ? "data: {\"message\":{\"model\":\"claude-sonnet-4\",\"usage\":{\"input_tokens\":10,\"cache_read_input_tokens\":10,\"cache_creation_input_tokens\":4}}}\n\ndata: {\"usage\":{\"output_tokens\":1}}\n\ndata: {\"usage\":{\"output_tokens\":2}}\n\n"
-            : "data: {\"response\":{\"model\":\"gpt-5\",\"usage\":{\"input_tokens\":18,\"input_tokens_details\":{\"cached_tokens\":8},\"output_tokens\":2}}}\n\n";
+            ? "data: {\"message\":{\"model\":\"claude-sonnet-4\",\"usage\":{\"input_tokens\":10,\"cache_read_input_tokens\":10,\"cache_creation_input_tokens\":4}}}\n\ndata: {\"usage\":{\"output_tokens\":1}}\n\ndata: {\"usage\":{\"output_tokens\":2}}\n\ndata: {\"type\":\"message_stop\"}\n\n"
+            : "data: {\"type\":\"response.completed\",\"response\":{\"model\":\"gpt-5\",\"usage\":{\"input_tokens\":18,\"input_tokens_details\":{\"cached_tokens\":8},\"output_tokens\":2}}}\n\n";
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "text/event-stream") });
         var service = CreateService(db, new StubLaunchFiles(valid: true), handler);
         var ctx = new DefaultHttpContext();
@@ -182,7 +182,7 @@ public sealed class LlmProxyServiceTests
         var pointer = credentials.Store(ConnectionName.Parse("anthropic:work").Value, new TokenSet("fixture", RefreshToken: null, ExpiresAt: null)).Value;
         _ = services.AddLogging().AddSingleton(new LauncherOptions(temp.Path)).AddSingleton<ILaunchSecrets>(launches)
             .AddSingleton<ILaunchFiles>(new StubLaunchFiles(valid: true)).AddSingleton<IConnectionSecrets>(credentials);
-        Composition.RegisterProxy(services, name => name switch
+        _ = Composition.RegisterProxy(services, name => name switch
         {
             "AW_SINDRI_PROXY_ANTHROPIC" => pointer.ToString(),
             "AW_SINDRI_PROXY_DAILY_USD" => "10",

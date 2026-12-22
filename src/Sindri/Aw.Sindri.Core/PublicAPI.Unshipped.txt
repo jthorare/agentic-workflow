@@ -31505,3 +31505,4 @@ Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.get -> int?
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.init -> void
+static Aw.Sindri.Core.Sandbox.Plan.HostGroups.BaseUrlVariable(string! target) -> string!

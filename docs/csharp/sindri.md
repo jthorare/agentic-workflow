@@ -166,6 +166,10 @@ Leave both provider pointers unset to retain the existing launch behavior.
 Use a pointer to a stored Sindri token set. Never put a raw upstream key in these variables.
 For configured providers, the sandbox supplies the launch-specific base URL through the same channel as the launch secret.
 The host binds a separate loopback listener on a free port. It accepts POST requests to the provider's inference path only.
+A metered launch can't reach its provider's API host any other way: the egress proxy denies `api.anthropic.com` (Claude Code) or
+`api.openai.com` (Codex), in learn mode too. `chatgpt.com` stays open for Codex, so a ChatGPT sign-in isn't metered.
+An unusable proxy setting stops `serve` with `SND-QUOTA-002`. An event stream that doesn't report a successful end counts at the
+reservation amount.
 An invalid launch proof returns 403. An unreadable credential or unavailable database returns 503.
 
 Before forwarding a request, the proxy reserves enough for input at the highest input or cache rate and output at the model's output rate.
