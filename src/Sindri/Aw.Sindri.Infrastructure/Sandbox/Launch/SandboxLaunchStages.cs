@@ -198,7 +198,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return Done(new PolicyFiles([], from, to));
         }
 
-        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy)) : PolicyFiles.None);
+        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy, plan.Mechanism)) : PolicyFiles.None);
     }
 
     /// <inheritdoc/>
