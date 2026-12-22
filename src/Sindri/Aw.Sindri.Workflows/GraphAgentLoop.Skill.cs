@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Temporalio.Exceptions;
 using Temporalio.Workflows;
@@ -190,8 +191,16 @@ internal sealed partial class GraphAgentLoop
 
         output["outcome"] = outcome;
         var fitted = StoredJson.Fit(output.ToJsonString());
-        return succeeded with { Output = fitted.Text, Truncated = fitted.Cut, Taken = string.Equals(outcome, "out", StringComparison.Ordinal) ? ["out"] : ["out", outcome] };
+        return succeeded with { Output = fitted.Text, Truncated = fitted.Cut, Taken = TakenBy(outcome) };
     }
+
+    // why: a done-without-code step leaves by no handle, so nothing after it (review, merge, a tracker move) runs
+    private static IReadOnlyList<string> TakenBy(string outcome) => outcome switch
+    {
+        SkillReport.NoCodeOutcome => [],
+        "out" => ["out"],
+        _ => ["out", outcome],
+    };
 
     // Waits for the result, the session's end or the timeout, whichever comes first; a takeover stops the clock and a handback starts it again with what was left, as for a 'run_agent' node.
     private static async Task<(AgentNodeEnding Ending, string? Outcome)> WaitForSkill(AgentWait wait, Task<SkillNodeEnded> watch, TimeSpan timeout, Session session)
@@ -249,7 +258,7 @@ internal sealed partial class GraphAgentLoop
             return (new AgentNodeEnding(ended.Outputs ?? "{}", Failure: null), outcome);
         }
 
-        return (new AgentNodeEnding(Outputs: null, Unrecoverable(ended.Session) ?? NoResult(ended.Session)), null);
+        return (new AgentNodeEnding(Outputs: null, Unrecoverable(ended.Session) ?? (ended.Question is { } question ? "waiting: " + question : NoResult(ended.Session))), null);
     }
 
     private static string NoResult(AgentSessionState state) => state.EndedAs switch
