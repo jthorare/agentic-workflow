@@ -16,6 +16,8 @@ using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Registration;
 using Aw.Sindri.Features;
+using Aw.Sindri.Host.Executor;
+using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Host.Evolution;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Host.Models;
@@ -76,9 +78,9 @@ internal static partial class Composition
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddMateForwarder()
-            .AddSingleton(static sp => new Executor.ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
-            .AddHostedService<Executor.ExecutorService>()
-            .AddScoped<IDoctorChecks, Executor.ExecutorDoctorChecks>();
+            .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
+            .AddHostedService<ExecutorService>()
+            .AddScoped<IDoctorChecks, ExecutorDoctorChecks>();
 
     /// <summary>
     /// The CLI's client composition (#3727): what a verb that only calls the running control plane resolves (the clock, the
