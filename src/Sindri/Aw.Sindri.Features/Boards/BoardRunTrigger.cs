@@ -1,5 +1,5 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 
@@ -22,7 +22,7 @@ internal sealed record BoardRunTrigger(BoardCardId Card, BoardBindingId Binding,
     /// <param name="trigger">The run's trigger JSON.</param>
     /// <returns>The fields, or null when Auto-move has nothing to do with the run: no binding started it, its binding had no outcome column, or a version before issue 5567 was fixed started it.</returns>
     internal static BoardRunTrigger? Parse(string? trigger) =>
-        TryParseOrigin(trigger) is { } origin
+        BoardRunOrigin.Of(trigger) is { } origin
         && string.Equals(Text(origin, "kind"), Kind, StringComparison.Ordinal)
         && Text(origin, "cardId") is { } cardText && BoardCardId.TryFrom(cardText, out var card)
         && Text(origin, "bindingId") is { } bindingText && BoardBindingId.TryFrom(bindingText, out var binding)
@@ -35,32 +35,7 @@ internal sealed record BoardRunTrigger(BoardCardId Card, BoardBindingId Binding,
     /// <param name="trigger">The run's trigger.</param>
     /// <returns>True when no binding started the run.</returns>
     internal static bool IsAnother(string? trigger) =>
-        TryParseOrigin(trigger) is { } origin && !string.Equals(Text(origin, "kind"), Kind, StringComparison.Ordinal);
-
-    // why: RerunTrigger wraps the source run's trigger under 'original' with top-level kind='rerun'; unwrap once so rerunning a failed stage keeps Auto-move
-    private static JsonObject? TryParseOrigin(string? trigger)
-    {
-        if (string.IsNullOrEmpty(trigger))
-        {
-            return null;
-        }
-
-        try
-        {
-            if (JsonNode.Parse(trigger) is not JsonObject parsed)
-            {
-                return null;
-            }
-
-            return string.Equals(Text(parsed, "kind"), WorkflowRunNumbers.Rerun, StringComparison.Ordinal) && parsed["original"] is JsonObject original
-                ? original
-                : parsed;
-        }
-        catch (JsonException)   // boundary: a stored trigger that is not JSON names no binding
-        {
-            return null;
-        }
-    }
+        BoardRunOrigin.Of(trigger) is { } origin && !string.Equals(Text(origin, "kind"), Kind, StringComparison.Ordinal);
 
     private static string? Text(JsonObject holder, string field) => holder[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
