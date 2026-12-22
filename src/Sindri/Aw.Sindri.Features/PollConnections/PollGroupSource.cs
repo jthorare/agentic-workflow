@@ -22,7 +22,7 @@ internal sealed class PollGroupSource(IWorkflowStore workflows, BoardPrObservati
         }
 
         var merged = await observations.Merge(triggered.Value, cancellationToken).ConfigureAwait(false);
-        return merged.IsError ? new CollectedGroups(triggered.Value, merged.Error) : new CollectedGroups(merged.Value);
+        return merged.IsError ? new CollectedGroups(triggered.Value, merged.Error) : merged.Value;
     }
 
     private async ValueTask<Result<IReadOnlyList<PollGroup>>> Triggered(CancellationToken cancellationToken)
