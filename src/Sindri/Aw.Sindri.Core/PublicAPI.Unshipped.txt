@@ -31799,8 +31799,6 @@ Aw.Sindri.Core.Launches.LaunchSessionNote.Since.get -> System.DateTimeOffset
 Aw.Sindri.Core.Launches.LaunchSessionNote.Since.init -> void
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.SwitchOnLimit.get -> string?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.SwitchOnLimit.init -> void
-Aw.Sindri.Core.Launch.Argv.BypassFlags
-static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
 const Aw.Sindri.Core.Events.EventTypes.BoardCardReplyRequested = "board.card.reply.requested" -> string!
 Aw.Sindri.Core.Events.BoardCardReplyRequested.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardReplyRequested!
 Aw.Sindri.Core.Events.BoardCardReplyRequested.Equals(Aw.Sindri.Core.Events.BoardCardReplyRequested? other) -> bool
