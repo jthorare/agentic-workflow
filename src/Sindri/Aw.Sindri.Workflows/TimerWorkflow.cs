@@ -7,7 +7,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 internal sealed class TimerWorkflow
 {
     [WorkflowRun]
+#pragma warning disable CA1822 // why: Temporal calls a workflow's run method on an instance
     public async Task RunAsync(string timer, DateTimeOffset fireAt)
+#pragma warning restore CA1822
     {
         var left = fireAt - new DateTimeOffset(Workflow.UtcNow);
         if (left > TimeSpan.Zero)

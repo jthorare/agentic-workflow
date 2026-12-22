@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -69,7 +68,6 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
     private async ValueTask<Result<ArmWorkflowTimerResponse>> Arm(ArmWorkflowTimerRequest request, NodeRunAddress address, DateTimeOffset fireAt, CancellationToken cancellationToken)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"{address.Run.Value}|{address.Node.Value}|{address.ItemIndex}|{request.Key}");
-        var scrubbed = Redactor.Default.Scrub(request.Note);
         var stored = await timers.Add(
             new WorkflowTimer
             {
@@ -78,7 +76,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
                 Node = address.Node,
                 ItemIndex = address.ItemIndex,
                 Key = request.Key,
-                Note = scrubbed.IsBlocked ? "(note hidden: it looked like a secret)" : scrubbed.Text,
+                Note = request.Note,   // the store scrubs it
                 FireAt = fireAt,
                 State = WorkflowTimer.Armed,
                 Launch = request.Caller ?? address.Launch(),

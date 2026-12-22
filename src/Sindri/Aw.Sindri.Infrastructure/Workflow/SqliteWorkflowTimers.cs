@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Data;
+using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Timers;
@@ -30,10 +31,12 @@ internal sealed class SqliteWorkflowTimers(LedgerDatabase database, TimeProvider
     public ValueTask<Result<WorkflowTimer>> Add(WorkflowTimer timer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(timer);
+        var scrubbed = Redactor.Default.Scrub(timer.Note);
+        var note = scrubbed.IsBlocked ? "(note hidden: it looked like a secret)" : scrubbed.Text;
         return RecipeSessions.Write(database, async ValueTask<Result<WorkflowTimer>> (session, token) =>
         {
             var statement = new SqlStatement(Insert, c => c.Bind("$id", timer.Id).Bind("$run", timer.Run.Value).Bind("$node", timer.Node.Value).Bind("$item", timer.ItemIndex)
-                .Bind("$key", timer.Key).Bind("$note", timer.Note).Bind("$fire", timer.FireAt).Bind("$state", timer.State).Bind("$launch", timer.Launch.Value)
+                .Bind("$key", timer.Key).Bind("$note", note).Bind("$fire", timer.FireAt).Bind("$state", timer.State).Bind("$launch", timer.Launch.Value)
                 .Bind("$by", timer.ArmedBy).Bind("$at", clock.GetUtcNow()));
             var inserted = await RecipeSessions.Execute(session, statement, token).ConfigureAwait(false);
             if (inserted.IsError)
