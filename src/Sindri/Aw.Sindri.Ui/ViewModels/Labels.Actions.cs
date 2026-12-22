@@ -29,6 +29,7 @@ internal static partial class Labels
         ["CreateMemory"] = "Create memory",
         ["CreateBoard"] = "Create board",
         ["SyncBoardLinear"] = "Sync Linear issues",
+        ["SetBoardAssignee"] = "Show issues assigned to me",
         ["SaveBoardBinding"] = "Save stage workflow binding",
         ["SetBoardBindingState"] = "Update stage workflow binding",
         ["SetBoardSettings"] = "Update board settings",

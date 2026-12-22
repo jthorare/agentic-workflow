@@ -194,7 +194,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/archive",
-      "cli": "sindri board card remove|restore <card> [--version <n>]",
+      "cli": "sindri board card remove <card> [--version <n>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

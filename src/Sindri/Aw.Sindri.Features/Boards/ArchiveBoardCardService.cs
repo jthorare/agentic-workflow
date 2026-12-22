@@ -81,7 +81,8 @@ internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomation
             return read.Error;
         }
 
-        if (read.Value?.Card is not { Removed: true, HandsOff: false, IssueKey: { } key } row || string.IsNullOrWhiteSpace(key))
+        // why: the views can still show a card just removed as on its board; asking for a card that is on it only costs the read
+        if (read.Value?.Card is not { HandsOff: false, IssueKey: { } key } row || string.IsNullOrWhiteSpace(key))
         {
             return Results.Success<string?>(value: null);
         }

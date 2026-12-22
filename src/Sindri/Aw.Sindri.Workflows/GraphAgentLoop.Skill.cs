@@ -73,7 +73,8 @@ internal sealed partial class GraphAgentLoop
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
-            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch.Value, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
+            // why: the box is filled with the first launch id before anything can be cancelled
+            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch.Value!, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
             await events.RecordCancelled().ConfigureAwait(true);
             throw;
         }
