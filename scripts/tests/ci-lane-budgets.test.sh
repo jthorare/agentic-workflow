@@ -291,6 +291,20 @@ test_frame_suites_have_separate_90_second_rows() {
 
 test_frame_suites_have_separate_90_second_rows
 
+# #5561: the lanes are timed in a job of their own, and a job that "CI result" does not need could go red unnoticed.
+test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job() {
+  local ci="$ROOT/.github/workflows/ci.yml" jobs needs job
+  jobs="$(awk '/^jobs:/ { on = 1; next } on && /^  [a-z0-9-]+:$/ { sub(/:$/, "", $1); print $1 }' "$ci")"
+  needs="$(awk '/^  ci-result:/ { on = 1 } on && /^    needs:/ { gsub(/^ *needs: *\[|\] *$/, ""); gsub(/, */, "\n"); print; exit }' "$ci")"
+  for job in $jobs; do
+    [ "$job" = ci-result ] || has -x "$job" <<<"$needs" || fail "CI result does not need the job '$job'"
+  done
+  awk '/^  [a-z0-9-]+:$/ { job = $1 } /scripts\/ci\/lane-budgets\.mjs/ && /run:/ { print job }' "$ci" | has -x 'dotnet-budgets:' \
+    || fail "lane budgets are not timed in the dotnet-budgets job"
+  echo "PASS: test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job"
+}
+
+test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job
 test_sums_each_package_and_passes_under_budget
 test_sindri_ui_budgets_are_130_s_and_17_s
 test_sindri_budgets_are_195_s_and_37_s
