@@ -98,7 +98,7 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         var asked = await answerer.Taken(answer, CancellationToken.None).ConfigureAwait(false);
         if (asked.IsError)
         {
-            return lost ? SindriErrors.EngineUnavailable.With($"Sindri doesn't know whether your answer arrived: {failed.Message} (fix: send the same answer again; it is never taken twice)") : failed;
+            return lost ? SindriErrors.EngineUnavailable.With($"Sindri doesn't know whether your answer arrived, so send the same answer again (the run never takes it twice): {failed.Message}") : failed;
         }
 
         if (asked.Value is { } taken)
@@ -106,7 +106,7 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             return Refusal(taken, answer, given) is { } other ? other : await Record(answer, given, grant).ConfigureAwait(false);
         }
 
-        return lost ? SindriErrors.EngineUnavailable.With($"the workflow does not have your answer: {failed.Message} (fix: send it again; it is never taken twice)") : failed;
+        return lost ? SindriErrors.EngineUnavailable.With($"the workflow does not have your answer, so send it again (the run never takes it twice): {failed.Message}") : failed;
     }
 
     /// <summary>Null when the workflow took this very answer from this very caller, else the refusal that names the one it took.</summary>
