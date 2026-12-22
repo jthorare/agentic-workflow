@@ -93,6 +93,9 @@ skill that also wrote an unmapped `status` is still a waiting row.
 | A mapped output missing, or a path output that is relative, missing on disk or holds a newline | `step.failed` | SND-SKILL-004 |
 | (before launch) `requires.yaml` names a bin, MCP server, skill or agent the agent home lacks | `step.failed` before any session starts, naming each | SND-SKILL-005 |
 | (at the start) a `pr` input that is not a PR number or a link to one | `step.failed` before launch | SND-SKILL-006 |
+| (before launch) a link or `owner/repo#n` names a repository that isn't the checkout's `origin`, or `origin` can't be read | `step.failed` before any forge lookup or fetch, naming the PR's repository. A bare number is scoped to the checkout's `origin` | SND-SKILL-006 |
+| (before launch) `git fetch` of the PR head fails | `step.failed`; the advice differs for a missing ref, denied access, "repository not found" and an unreachable origin | SND-SKILL-008 |
+| (before launch) the node's `repo` isn't in the profile | `step.failed`: add the repo to the profile | SND-LAUNCH-004 |
 | (before launch) the agent home's SKILL.md differs by sha from the loaded one's | `step.failed` before launch; fix: re-run `setup.sh`, or point `AW_SINDRI_SKILLS_DIR` at the folder the agent home links. A toolkit checkout that is behind fails every run until it is updated, on purpose | SND-SKILL-007 |
 
 ## Skill blocks in workflow graphs
