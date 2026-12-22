@@ -32,10 +32,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         var resultFile = SkillLaunchEnv.ResultFileOf(watch.RunDirectory, id);
         DateTimeOffset? handled = null;
         var first = true;
+        DateTimeOffset? prompted = null;
         using var timer = new PeriodicTimer(options.PollInterval);
         while (true)
         {
             heartbeat();
+            prompted = LastPrompt(id, prompted);
             var state = await sessions.Watch(id, cancellationToken).ConfigureAwait(false);
             if (state.IsError)
             {
@@ -45,7 +47,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             if (!state.Value.IsLive)
             {
                 var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, SkillResultReader.Decide(Input(watch, SkillResultFiles.Read(resultFile), lastHandled: null, lastPrompt: null)), watch.Block);
+                return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block);
             }
 
             first = false;
@@ -61,6 +63,17 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // The session's end deletes the launch's marker files, so the last prompt is kept from while it lived.
+    private DateTimeOffset? LastPrompt(LaunchId launch, DateTimeOffset? seen) => files.PromptedAt(launch) ?? seen;
+
+    // Re-read even a previously handled question, but never accept an answer superseded by a prompt.
+    private static SkillResultDecision FinalResult(SkillWatch watch, string resultFile, DateTimeOffset? handled, DateTimeOffset? prompted)
+    {
+        var file = SkillResultFiles.Read(resultFile);
+        var prompt = handled is null || file is null ? null : prompted;   // why: as at a turn end, with none handled yet a prompt says nothing about the file
+        return SkillResultReader.Decide(Input(watch, file, lastHandled: null, prompt));
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
@@ -108,7 +121,10 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
         if (decision is not { Kind: SkillResultKind.Complete, Outcome: { } outcome })
         {
-            return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null);
+            return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null)
+            {
+                LostDetail = session.EndedAs is AgentSessionEnd.Lost or AgentSessionEnd.Interrupted ? LostDetail(decision) : null,
+            };
         }
 
         var outputs = new JsonObject();
@@ -120,6 +136,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
         return new SkillNodeEnded(session, outcome, outputs.ToJsonString(), Failure: null);
     }
+
+    private static string LostDetail(SkillResultDecision decision) => decision switch
+    {
+        { Reason: SkillWaitReason.Question, Text: { } text } => $"Answer the saved question: {Redactor.Default.Scrub(text).Text}",
+        { Reason: SkillWaitReason.Unreadable } => $"Invalid result ({decision.Error?.Code}): {Redactor.Default.Scrub(decision.Detail ?? string.Empty).Text}",
+        { Kind: SkillResultKind.Working } => "The result predates the latest prompt",
+        _ => "No current result file was available",
+    };
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
         new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt };

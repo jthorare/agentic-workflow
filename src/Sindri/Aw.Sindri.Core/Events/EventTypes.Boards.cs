@@ -89,4 +89,7 @@ public static partial class EventTypes
 
     /// <summary>The one decision about the card of a run that a board binding started (issue 5567): moved to the outcome column, or left with a reason.</summary>
     public const string BoardBindingSettled = "board.binding.settled";
+
+    /// <summary>A poll saw a merge, review, finished checks or new conflict on a pull request of a repository a card links (issue 5730); only with 'workflow.poll.observeBoardPrs'.</summary>
+    public const string BoardPrObserved = "board.pr.observed";
 }

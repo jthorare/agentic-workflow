@@ -205,6 +205,15 @@ packages:
     namespace: bugfix
     note: "bugfix-state CLI for /bugFixOrchestrator; its state lives under the --state directory the skill passes, bugfix/<repo-slug>/<ticket-slug> after the switch (spec §4c)"
 
+  - id: Executor
+    kind: package
+    tier: 2
+    projectPrefix: Aw.Executor
+    src: src/Executor
+    bins: [aw-executor-stdio]
+    namespace: executor
+    note: "One stdio transport for all four providers. Requests a session grant over a private broker socket after verifying the loopback listener."
+
   # ---- tier 3 ----
   - id: Sindri
     kind: package

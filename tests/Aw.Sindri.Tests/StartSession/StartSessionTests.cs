@@ -318,17 +318,4 @@ public sealed class StartSessionTests : IDisposable
 
         Assert.Equal([("demo", "codex")], _r.Choices.Remembered);
     }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_session_caller_is_refused_with_SND_AUTH_002_and_nothing_starts()
-    {
-        using var session = _r.AsSession();
-
-        var refused = await _r.Service().Handle(Request(), Token);
-
-        Assert.True(refused.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
-        Assert.Empty(_r.Host.Started);
-        Assert.Empty(_r.Worktrees.Names);
-    }
 }

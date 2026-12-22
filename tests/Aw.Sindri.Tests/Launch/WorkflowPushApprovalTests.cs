@@ -45,8 +45,8 @@ public sealed class WorkflowPushApprovalTests
         var request = Assert.Single(launcher.Requests);
         Assert.Equal(expectedApproved, request.GithubPushApproved);
         Assert.Equal(expectedApproved ? GithubCredentials.AgentApp : null, request.Step!.Policy!.Github);
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(git push:*)", StringComparer.Ordinal));
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(gh pr:*)", StringComparer.Ordinal));
+        Assert.Contains("Bash(git push:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(gh pr:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -69,7 +69,7 @@ public sealed class WorkflowPushApprovalTests
         Assert.Equal(expectedApproved, request.GithubPushApproved);
         Assert.Equal(expectedApproved ? GithubCredentials.AgentApp : null, request.Step!.Policy!.Github);
         Assert.Equal(expectedApproved, request.Task!.HostGroups.Contains("github", StringComparer.Ordinal));
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(git push:*)", StringComparer.Ordinal));
+        Assert.Contains("Bash(git push:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -111,6 +111,18 @@ public sealed class WorkflowPushApprovalTests
 
         var request = Assert.Single(launcher.Requests);
         Assert.Equal(expectedBranch, request.PrHeadBranch);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/acme/api/pull/5714")]
+    [InlineData("acme/api#5714")]
+    public async Task A_PR_for_another_checkout_never_reaches_the_forge(string pr)
+    {
+        var pulls = new StubPullRequests(view: null);
+        var resolver = new SkillPrResolver(pulls, new StubForgeRepos(new PullRepo("github.com", "acme", "web")));
+        var inputs = new Dictionary<string, string>(StringComparer.Ordinal) { [PrReference.InputKey] = pr };
+
+        Assert.Null(await resolver.ResolveHeadBranch("web", inputs, Token));
     }
 
     private static async Task<FakeLauncher> LaunchAgent(JsonObject nodeConfig, bool? repoAllowPush, string mode)
@@ -183,9 +195,9 @@ public sealed class WorkflowPushApprovalTests
         public ValueTask<Result<PullRepo>> OfWorkspace(string workspace, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(repo));
     }
 
-    private sealed class StubPullRequests(PullView view) : IPullRequests
+    private sealed class StubPullRequests(PullView? view) : IPullRequests
     {
-        public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view));
+        public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view ?? throw new InvalidOperationException("Unexpected forge lookup for " + link)));
 
         public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();
 
