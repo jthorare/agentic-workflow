@@ -37,7 +37,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         while (true)
         {
             heartbeat();
-            prompted = files.PromptedAt(id) ?? prompted;   // why: the session's end deletes the launch's marker files, so the last prompt is kept from while it lived
+            prompted = LastPrompt(id, prompted);
             var state = await sessions.Watch(id, cancellationToken).ConfigureAwait(false);
             if (state.IsError)
             {
@@ -47,7 +47,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             if (!state.Value.IsLive)
             {
                 var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, FinalResult(watch, resultFile, files.PromptedAt(id) ?? prompted), watch.Block);
+                return Ended(ended, FinalResult(watch, resultFile, prompted), watch.Block);
             }
 
             first = false;
@@ -64,6 +64,9 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    // The session's end deletes the launch's marker files, so the last prompt is kept from while it lived.
+    private DateTimeOffset? LastPrompt(LaunchId launch, DateTimeOffset? seen) => files.PromptedAt(launch) ?? seen;
 
     // Re-read even a previously handled question, but never accept an answer superseded by a prompt.
     private static SkillResultDecision FinalResult(SkillWatch watch, string resultFile, DateTimeOffset? prompted)
