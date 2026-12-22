@@ -17,4 +17,10 @@ public enum AgentSessionEnd
 
     /// <summary>Sindri ended the session because it was stopping: not a missing heartbeat and not the agent's own exit.</summary>
     Interrupted = 5,
+
+    /// <summary>The agent's subscription ran out mid-turn: its StopFailure hook named a usage or billing limit. The session is still open; a 'run_agent' node continues the work on another agent.</summary>
+    UsageLimit = 6,
+
+    /// <summary>A person or an agent asked for a 'run_agent' or 'run_skill' node to continue on another agent. The session is still open.</summary>
+    SwitchRequested = 7,
 }

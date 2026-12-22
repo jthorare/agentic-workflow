@@ -17,7 +17,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="recorder">Records 'launch.owner-waiting'.</param>
 /// <param name="options">The poll interval.</param>
 /// <param name="clock">The time now.</param>
-internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock)
+/// <param name="signals">Says when to close the session and continue on another agent. Null never does.</param>
+internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock, AgentSwitchSignals? signals = null)
 {
     /// <summary>Waits for a finished result, a block-author bug or the session's end.</summary>
     /// <param name="watch">The skill launch.</param>
@@ -47,15 +48,23 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             if (!state.Value.IsLive)
             {
                 var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block);
+                return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block, watch.Launch);
             }
 
             first = false;
+            if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
+            {
+                var written = FinalResult(watch, resultFile, handled, prompted);   // why: a finished result stands, whatever stopped the session
+                return written.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed
+                    ? Ended(state.Value, written, watch.Block)
+                    : new SkillNodeEnded(new AgentSessionState(why), Outcome: null, Outputs: null, Failure: null);
+            }
+
             if (files.TurnEndedAt(id) is { } turn && turn != handled && !files.ToolRunning(id) && clock.GetUtcNow() - turn >= SkillStepWatching.Settle)
             {
                 if (await TurnEnded(watch, resultFile, turn, handled, cancellationToken).ConfigureAwait(false) is { } decision)
                 {
-                    return Ended(state.Value, decision, watch.Block);
+                    return Ended(state.Value, decision, watch.Block, watch.Launch);
                 }
 
                 handled = turn;
@@ -111,8 +120,9 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     /// <param name="session">How the session stands.</param>
     /// <param name="decision">What the result file said.</param>
     /// <param name="block">The block, whose outputs the result's facts are named after.</param>
+    /// <param name="launch">The launch a report is bound to.</param>
     /// <returns>The answer.</returns>
-    internal static SkillNodeEnded Ended(AgentSessionState session, SkillResultDecision decision, SkillBlockManifest block)
+    internal static SkillNodeEnded Ended(AgentSessionState session, SkillResultDecision decision, SkillBlockManifest block, string? launch = null)
     {
         if (decision.Kind == SkillResultKind.StepFailed)
         {
@@ -121,8 +131,10 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
         if (decision is not { Kind: SkillResultKind.Complete, Outcome: { } outcome })
         {
+            var question = decision is { Reason: SkillWaitReason.Question, Text: { } asked } ? Redactor.Default.Scrub(asked).Text : null;
             return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null)
             {
+                Question = question,
                 LostDetail = session.EndedAs is AgentSessionEnd.Lost or AgentSessionEnd.Interrupted ? LostDetail(decision) : null,
             };
         }
@@ -132,6 +144,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         {
             var key = SkillDescriptors.FactKeyOf(block.Name, output.Key);
             outputs[output.Key] = key.IsSuccess && decision.Facts.TryGetValue(key.Value, out var value) ? Redactor.Default.Scrub(value).Text : null;
+        }
+
+        if (decision.Report is { } report)
+        {
+            // why: the host names the launch; the node run that stores this names the run and the step
+            outputs["report"] = new JsonObject { ["kind"] = report.Kind, ["summary"] = Redactor.Default.Scrub(report.Summary).Text, ["launch"] = launch };
         }
 
         return new SkillNodeEnded(session, outcome, outputs.ToJsonString(), Failure: null);
@@ -146,5 +164,5 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     };
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
-        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt };
+        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt, ReportVersion = watch.ReportVersion };
 }

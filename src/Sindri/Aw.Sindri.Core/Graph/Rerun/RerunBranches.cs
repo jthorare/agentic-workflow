@@ -14,6 +14,7 @@ internal static class RerunBranches
     private const string Condition = "condition";
     private const string AskOwner = "ask_owner";
     private const string Timeout = "timeout";
+    private const string NoCode = "no_code";
 
     internal static IReadOnlyList<string>? Of(GraphNode node, IReadOnlyList<NodeRun> rows)
     {
@@ -36,9 +37,14 @@ internal static class RerunBranches
         {
             "invariant_gate" => OfInvariantGate(row.Output),
             "command_gate" => OfCommandGate(row.Output),
+            "run_skill" => OfSkill(row.Output),
             _ => ["out"],
         };
     }
+
+    // why: a step that reported done without code took no handle, so a re-run must not restore one
+    private static IReadOnlyList<string> OfSkill(string? output) =>
+        Parse(output)?["outcome"] is JsonValue value && value.TryGetValue<string>(out var outcome) && string.Equals(outcome, NoCode, StringComparison.Ordinal) ? [] : ["out"];
 
     private static List<string>? OfCondition(string? output)
     {

@@ -43,6 +43,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<ITerminalViewer>(sp => new T3AwareViewer(Viewer(sp, environment), sp.GetRequiredService<T3SessionHost>()))
             .AddSingleton<IModelCatalog>(static _ => new ProbedModelCatalog(ProbedModelCatalog.Readers(static (program, arguments, cancellationToken) => ViewerProcess.Output(program, arguments, TimeSpan.FromSeconds(10), cancellationToken))))   // 10 s: 'agy models' queries its backend (~4 s)
             .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
+            .AddSingleton<ICodexLimits>(new Usage.CodexLimits(CodexSessionRoots(environment, settings)))
             .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
             .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>())
@@ -264,13 +265,19 @@ internal static partial class LauncherServiceCollectionExtensions
         return self is null || string.Equals(Path.GetFileNameWithoutExtension(self), "dotnet", StringComparison.OrdinalIgnoreCase) ? "sindri" : self;
     }
 
+    // The owner's Codex sessions, then the separate agent home's.
+    private static string[] CodexSessionRoots(Func<string, string?> environment, SindriSettings settings) =>
+        [
+            Path.Combine(LauncherStartup.NonEmpty(environment("CODEX_HOME")) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"), "sessions"),
+            $"{AgentHomes.For(settings.Home, AgentId.From("codex"))}/sessions",
+        ];
+
     /// <summary>The usage readers over the CLIs' own transcript directories: where the CLIs write by default, or where their own variables point, and the separate agent homes a separate-login launch writes to.</summary>
     private static Dictionary<string, IUsageReader> UsageReaders(Func<string, string?> environment, SindriSettings settings)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var claude = LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) ?? Path.Combine(home, ".claude");
-        var codex = LauncherStartup.NonEmpty(environment("CODEX_HOME")) ?? Path.Combine(home, ".codex");
-        IUsageReader[] readers = [new ClaudeCodeUsage(Path.Combine(claude, "projects"), [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(Path.Combine(codex, "sessions"), [$"{AgentHomes.For(settings.Home, AgentId.From("codex"))}/sessions"]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
+        IUsageReader[] readers = [new ClaudeCodeUsage(Path.Combine(claude, "projects"), [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(CodexSessionRoots(environment, settings)[0], [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
         return readers.ToDictionary(static r => r.Name, StringComparer.Ordinal);
     }
 
