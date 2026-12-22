@@ -530,6 +530,9 @@
           "xunit.v3.runner.common": "[4.0.2]"
         }
       },
+      "aw-executor-stdio": {
+        "type": "Project"
+      },
       "aw-forge-fake": {
         "type": "Project",
         "dependencies": {

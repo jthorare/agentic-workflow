@@ -17,7 +17,7 @@ The production launcher, credential broker, listener, release checks, migration 
 3. The broker supplies `CA <base64 DER certificate>`. Any other response ends startup. The connection holds the session until EOF. A future production broker must reject unauthorized peers and invalidate the session on close.
 4. The worker accepts one JSON-RPC message per line. For each request or notification it opens a fresh TLS connection to 127.0.0.1 port 4312, using the session CA as its only trust root. It checks the IP and server certificate before sending `AUTHORIZE` on the existing broker socket.
 5. The broker must recheck the session and renew expired credentials before replying `BEARER <token>`. Denial or interrupted authorization suspends forwarding until relaunch.
-6. The worker posts once to `/mcp` on the verified connection. It disables proxies, cookies and redirects. It expects one JSON response for a request and ignores notification responses. It does not support streaming event responses. The worker processes frames serially with a two-minute deadline and a 16 MiB response limit.
+6. The worker posts once to `/mcp` on the verified connection. It disables proxies, cookies and redirects. It expects one JSON response for a request and ignores notification responses. It reads a JSON reply or an event stream, forwarding only the reply. It returns the server's `Mcp-Session-Id` and the negotiated `MCP-Protocol-Version` on later requests. A message with duplicate keys is refused. The worker processes frames serially with a two-minute deadline and a 16 MiB response limit.
 
 ## Local verification
 

@@ -56,7 +56,7 @@ internal static class Program
         JsonNode? node;
         try
         {
-            node = JsonNode.Parse(line);
+            node = JsonNode.Parse(line, documentOptions: ExecutorTransport.StrictJson);
         }
         catch (JsonException)
         {
@@ -76,7 +76,7 @@ internal static class Program
             var response = await transport.Post(line, deadline.Token).ConfigureAwait(false);
             if (id is not null)
             {
-                if (JsonNode.Parse(response) is not JsonObject reply || !JsonNode.DeepEquals(reply["id"], id))
+                if (JsonNode.Parse(response, documentOptions: ExecutorTransport.StrictJson) is not JsonObject reply || !JsonNode.DeepEquals(reply["id"], id))
                 {
                     throw new IOException();
                 }
@@ -84,7 +84,7 @@ internal static class Program
                 await Console.Out.WriteLineAsync(reply.ToJsonString()).ConfigureAwait(false);
             }
         }
-        catch (Exception ex) when (ex is IOException or SocketException or HttpRequestException or AuthenticationException or OperationCanceledException or JsonException or FormatException)
+        catch (Exception ex) when (ex is IOException or SocketException or HttpRequestException or AuthenticationException or OperationCanceledException or JsonException or FormatException or ArgumentException or InvalidOperationException)
         {
             if (id is not null)
             {
