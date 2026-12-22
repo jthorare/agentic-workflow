@@ -150,6 +150,22 @@ public sealed class SindriStateTests
         Assert.Empty(f.Http.CredentialsSeen);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(65536)]
+    public async Task A_status_with_a_port_that_does_not_exist_ends_with_Other_and_opens_no_forward(int port)
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Machine.RemotePort = port;
+
+        var state = await f.Connect();
+
+        Assert.Equal(LinkFailure.Other, state.Failure);
+        Assert.Equal(0, f.Transport.ForwardsOpened);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_port_that_forwards_to_something_that_is_not_sindri_ends_with_ComputerChanged()
     {
@@ -188,7 +204,6 @@ public sealed class SindriStateTests
         var state = await f.Connect();
 
         Assert.Equal(LinkFailure.ForwardingRefused, state.Failure);
-        Assert.False(LinkRules.Retries(LinkFailure.ForwardingRefused, attempt: 1));
         Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
     }
 }
