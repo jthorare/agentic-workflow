@@ -14,6 +14,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _decisions = card.Decisions ?? [];
         _latestRun = card.LatestRun;
+        AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
@@ -90,6 +91,7 @@ internal sealed partial class BoardCardViewModel
 
     private void Draw(BoardPrStatusView? pr, string column, string title, (int Sessions, int Worktrees) work, IReadOnlyList<string>? rexBlocks)
     {
+        ForgetMoveOf(Column, column);
         (_pr, Column) = (pr, column);
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
         Bucket = BoardBucket.Of(pr?.Radar);
@@ -274,5 +276,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
 }

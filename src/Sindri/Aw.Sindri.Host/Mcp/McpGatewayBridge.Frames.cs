@@ -1,0 +1,58 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using Aw.Sindri.Core;
+
+namespace Aw.Sindri.Host.Mcp;
+
+// The JSON-RPC frame helpers of the gateway bridge: reading a reply out of a POST body, the error frame, the catalog hash.
+internal sealed partial class McpGatewayBridge
+{
+    // The JSON-RPC reply in a POST body: plain JSON, or an event stream whose last 'data:' frame names the id.
+    private static JsonObject ReplyOf(string body, JsonNode? id)
+    {
+        foreach (var candidate in Candidates(body))
+        {
+            try
+            {
+                if (JsonNode.Parse(candidate) is JsonObject reply && reply["id"] is not null)
+                {
+                    return reply;
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // not a frame: try the next
+            }
+        }
+
+        return ErrorFrame(id, -32603, $"{SindriErrors.GatewayBadReply.Code}: Sindri's answer was not a JSON-RPC reply");
+    }
+
+    private static List<string> Candidates(string body)
+    {
+        var data = body.Split('\n').Select(static l => l.TrimEnd('\r')).Where(static l => l.StartsWith("data:", StringComparison.Ordinal)).Select(static l => l[5..].TrimStart()).Reverse().ToList();
+        return data.Count > 0 ? data : [body];
+    }
+
+    private static void AdvertiseListChanged(JsonObject reply)
+    {
+        if (reply["result"] is JsonObject result)
+        {
+            var capabilities = result["capabilities"] as JsonObject ?? [];
+            var tools = capabilities["tools"] as JsonObject ?? [];
+            tools["listChanged"] = true;
+            capabilities["tools"] = tools;
+            result["capabilities"] = capabilities;
+        }
+    }
+
+    private static JsonObject ErrorFrame(JsonNode? id, int code, string message) => new()
+    {
+        ["jsonrpc"] = "2.0",
+        ["id"] = id,
+        ["error"] = new JsonObject { ["code"] = code, ["message"] = message },
+    };
+
+    private static string HashOf(JsonObject reply) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reply["result"]?.ToJsonString() ?? string.Empty)));
+}

@@ -51,7 +51,11 @@ internal sealed partial class FakeSindriApi
 
         var runId = string.Equals(body.Action, "accept_and_start", StringComparison.Ordinal) ? "bug-to-pr@1:1" : null;
         var workflowStatus = runId is not null ? "started" : null;
-        var message = runId is not null ? $"Accepted {key} · started bug-to-pr ({runId})" : $"Updated {key} ({body.Action})";
+        var message = runId is not null
+            ? $"Accepted {key} · started bug-to-pr ({runId})"
+            : string.Equals(body.Action, "send_to_board", StringComparison.Ordinal)
+                ? $"Added {key} to Triage board (To Do)"
+                : $"Updated {key} ({body.Action})";
         var json = $$"""{"outcome":"applied","key":"{{key}}","action":"{{body.Action}}","clientId":"{{body.ClientId}}","syncedToLinear":true,"runId":{{(runId is null ? "null" : $"\"{runId}\"")}},"workflowStatus":{{(workflowStatus is null ? "null" : $"\"{workflowStatus}\"")}},"message":"{{message}}"}""";
         return Task.FromResult(Answer<LinearTriageActResult>(api, LinearRoutes.TriageAct(key), new RouteAnswer(HttpStatusCode.OK, json)));
     }

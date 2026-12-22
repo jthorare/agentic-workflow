@@ -1,5 +1,9 @@
 using System.Net;
+using System.Text;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Linear;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Projects;
 
@@ -199,5 +203,61 @@ public sealed class ProjectsTriageTests
         await page.Triage.Act(page.Triage.Rows[0], "decline", Token);
 
         Assert.Equal([1, 0], removed);
+    }
+
+    [Fact]
+    public async Task Triage_queue_contract_deserializes_null_label_color_and_nullable_fields()
+    {
+        const string ServerJson =
+            """{"connected":true,"viewer":{"id":"usr-joi","name":"Joi"},"writeEnabled":false,"feed":{"state":"ok","lastSyncedAt":"2026-12-21T17:00:00Z","code":null,"reread":null},"onCall":{"enabled":false,"configured":false,"assigneeId":"usr-joi","assigneeName":"Joi","bugLabelId":null,"workflowSlug":"bug-to-pr","destinationSummary":"Ask owner (multiple repos)","lastBaselineAt":null},"items":[{"key":"FRN-8991","record":"linear:issue/11111111-2222-4333-8444-555555555555","url":null,"title":"Billing webhook stalls on empty payload","team":{"id":"team-frn","key":"FRN"},"state":{"id":"st-triage","name":"Triage","type":"triage"},"priority":2,"assignee":null,"project":null,"cycle":null,"labels":[{"id":"lbl-1","name":"lbl-1","color":null}],"updatedAt":"2026-12-21T16:45:00Z","link":null,"pr":null}],"snoozedCount":0}""";
+
+        var options = AwJson.CreateOptions(SindriUiJsonContext.Default);
+        var queue = AwJson.Deserialize<LinearTriageQueue>(Encoding.UTF8.GetBytes(ServerJson), options);
+
+        Assert.True(queue.IsSuccess);
+        var item = Assert.Single(queue.Value.Items);
+        Assert.Null(item.Url);
+        Assert.Null(item.Assignee);
+        Assert.Null(item.Project);
+        Assert.Null(item.Cycle);
+        Assert.Null(item.Link);
+        Assert.Null(item.Pr);
+        var label = Assert.Single(item.Labels);
+        Assert.Null(label.Color);
+
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, ServerJson);
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        Assert.Equal(string.Empty, page.Triage.Error);
+        Assert.True(page.Triage.ShowRows);
+        var row = Assert.Single(page.Triage.Rows);
+        Assert.Equal("FRN-8991", row.Key);
+        Assert.Equal("lbl-1", row.LabelsText);
+        Assert.Equal("Unassigned", row.AssigneeText);
+    }
+
+    [Fact]
+    public async Task Send_to_board_action_dispatches_send_to_board_removes_row_and_shows_notice()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, PopulatedTriageJson);
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        var first = page.Triage.Rows[0];
+        Assert.Equal("→ Triage board", first.SendToBoardText);
+        Assert.Equal("Send SPL-301 to Triage board", first.SendToBoardName);
+
+        await page.Triage.Act(first, "send_to_board", Token);
+
+        var (key, body) = Assert.Single(f.Server.LinearTriageActions);
+        Assert.Equal(("SPL-301", "send_to_board"), (key, body.Action));
+        Assert.True(Guid.TryParse(body.ClientId, out _));
+        Assert.Equal("Added SPL-301 to Triage board (To Do)", page.Triage.Notice);
+        var remaining = Assert.Single(page.Triage.Rows);
+        Assert.Equal("SPL-302", remaining.Key);
+        Assert.Equal(1, page.Tabs.Single(t => t.View == ProjectView.Triage).Count);
     }
 }

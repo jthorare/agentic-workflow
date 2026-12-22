@@ -35,6 +35,10 @@
           <SelectableTextBlock Classes="caption error" Text="{Binding LatestRunError}" IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
         </StackPanel>
 
+        <!-- Why Auto-move left the card where it is -->
+        <TextBlock x:Name="DetailAutoMoveNote" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" Classes="board-card-status waiting"
+                   Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}" TextWrapping="Wrap" />
+
         <!-- Header Action Bar + Chat | Details Switcher -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <WrapPanel Grid.Column="0" Orientation="Horizontal" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" VerticalAlignment="Center">
@@ -92,7 +96,7 @@
           </StackPanel>
         </Border>
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
-        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" MinHeight="320" />
+        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" MinHeight="320" />
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->

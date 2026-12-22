@@ -77,9 +77,11 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
     private DecisionSnapshot Compose(HomeRow row, HomeDecision decision, SnapshotParts parts)
     {
         var closed = Closed(row, decision, parts.Question);
-        var said = Said(row, parts.Question?.Payload) with
+        var said = Said(row, parts.Question?.Payload);
+        said = said with
         {
             Target = parts.Target,
+            TakesText = said.TakesText || (parts.Question is null && MetaQuestionRef.Of(decision) is not null),   // why: a lane's question is answered with the owner's own words
             CannotAnswer = closed ?? Unanswerable(decision, parts.Question),
             Clarification = parts.Clarified,
         };
@@ -263,9 +265,12 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         }
 
         var surface = decision.Surfaces.Count > 0 ? decision.Surfaces[0] : null;
-        return string.Equals(surface?.Source, MetaOwnerQueueSource.SourceName, StringComparison.Ordinal)
-            ? $"Sindri can't answer an aw-meta question yet (fix: aw-meta owner-answer {surface?.Ref} --answer \"<text>\")."
-            : "Sindri can't answer this decision yet (fix: answer it where it was asked).";
+        if (!string.Equals(surface?.Source, MetaOwnerQueueSource.SourceName, StringComparison.Ordinal))
+        {
+            return "Sindri can't answer this decision yet (fix: answer it where it was asked).";
+        }
+
+        return MetaQuestionRef.Of(decision) is null ? "This is a health alert, not a question: it clears when aw-meta stops reporting it (fix: look at the lane or session it names)." : null;
     }
 
     // why: each list says its length first, so a text that moves from one field to the next is another digest

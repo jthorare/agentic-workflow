@@ -45,6 +45,9 @@ public sealed record SandboxPlan(
     InnerPolicy Policy,
     PlanHooks Hooks)
 {
+    /// <summary>Null, or one non-protected branch name (a PR's head branch) allowed by the pre-push hook in addition to <see cref="RunNamespace"/>.</summary>
+    public string? AllowedPushBranch { get; init; }
+
     /// <summary>The paths the session can write: every read-write bind and per-launch directory.</summary>
     public IReadOnlyList<string> Writable =>
         [.. Mounts.Where(m => m.Kind is PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir or PlanMountKind.State).Select(m => m.Path).Distinct(StringComparer.Ordinal)];
@@ -95,6 +98,7 @@ public sealed record SandboxPlan(
             Network = Network with { NetDir = execNetDir },
             Environment = [.. Environment.Where(e => e.Name is not ("AW_SINDRI_HOME" or "GH_CONFIG_DIR")).Select(e => e.Value is { } value ? e with { Value = Rebase(value) } : null).OfType<PlanEnvVar>()],   // a variable the launcher supplies (no value here) is not carried
             Github = GithubCredentials.None,
+            AllowedPushBranch = null,
             Attended = true,   // the human drives it: no wall limit, and a full cap refuses at once
         };
     }

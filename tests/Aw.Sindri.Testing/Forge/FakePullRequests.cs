@@ -48,6 +48,9 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets the (link, title, body) triples Update received, in order.</summary>
     public IList<(string Link, string? Title, string? Body)> Updated { get; } = [];
 
+    /// <summary>Gets the replies Reply received, in order (a repeated marker is listed too: the fake answers AlreadyDelivered for it).</summary>
+    public IList<PullReply> Replies { get; } = [];
+
     /// <summary>Gets the operations called, in order.</summary>
     public IList<string> Calls { get; } = [];
 
@@ -264,6 +267,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     {
         ArgumentNullException.ThrowIfNull(request);
         Calls.Add("Reply");
+        Replies.Add(request);
         return Done(Locate(request.Link).Map(_ => Deliver($"reply|{request.Link}|{request.ThreadKey}|{request.Marker}")));
     }
 

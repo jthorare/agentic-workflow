@@ -67,4 +67,7 @@ public sealed record SandboxRequest(
 
     /// <summary>The host groups a graph node adds (<see cref="AgentTask.HostGroups"/>): 'github' for a node that names a repo, and its connections' groups. Null for any other launch.</summary>
     public IReadOnlyList<string>? AddGroups { get; init; }
+
+    /// <summary>Null, or one non-protected branch name (a PR's head branch) the sandbox pre-push hook allows in addition to <see cref="RunNamespace"/> when GitHub push is enabled.</summary>
+    public string? AllowedPushBranch { get; init; }
 }

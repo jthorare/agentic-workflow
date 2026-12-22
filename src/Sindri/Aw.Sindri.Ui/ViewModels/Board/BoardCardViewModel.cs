@@ -19,7 +19,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError),
-        nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession),
+        nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
     ];
 
@@ -252,8 +252,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the card has a live terminal session that can stream inside the side rail chat.</summary>
     public bool HasLiveChatSession => !string.IsNullOrWhiteSpace(PrimarySessionId) && (!IsSessionOnly || TmuxBacked);
 
-    /// <summary>True when Open in Rex has a block to focus.</summary>
-    public bool CanOpenInRex => RexBlock is not null;
+    /// <summary>True when Open in Rex has a linked Rex block or a live session that Sindri can open in Rex.</summary>
+    public bool CanOpenInRex => RexBlock is not null || HasLiveChatSession;
 
     /// <summary>Why Open in Rex is off; null while it is on, so no empty tip shows.</summary>
     public string? RexTip => CanOpenInRex ? null : Labels.BoardRexOff;
