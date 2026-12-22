@@ -75,6 +75,9 @@ internal sealed class MateDrawerViewModel : ObservableObject
     /// <summary>True when the running Mate is hosted natively in Rex and can be focused in Rex.app.</summary>
     public bool CanOpenInRex => IsRunning && !string.IsNullOrWhiteSpace(_rexBlock);
 
+    /// <summary>Why the last Open in Rex failed; empty otherwise.</summary>
+    public string RexNote { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>Focuses the Mate's live Rex terminal block in Rex.app.</summary>
     /// <returns>When the focus request completed.</returns>
     internal async Task OpenInRex()
@@ -85,7 +88,7 @@ internal sealed class MateDrawerViewModel : ObservableObject
         }
 
         var focused = await _api.FocusRex(url, _rexBlock, CancellationToken.None).ConfigureAwait(true);
-        StatusText = focused.IsError ? Labels.BoardRexFailed(focused.Error) : string.Empty;
+        RexNote = focused.IsError ? Labels.BoardRexFailed(focused.Error) : string.Empty;
     }
 
     /// <summary>Opens the drawer and reads the Mate's state.</summary>

@@ -26,6 +26,8 @@
         <Button x:Name="MateRestart" Grid.Column="2" Content="Restart" IsVisible="{Binding IsRunning}" IsEnabled="{Binding !IsBusy}" Click="OnStart" Margin="0,0,8,0" />
         <Button x:Name="MateClose" Grid.Column="3" Content="Close" Click="OnClose" AutomationProperties.Name="Close the Mate" />
       </Grid>
+      <TextBlock x:Name="MateRexNote" DockPanel.Dock="Top" Classes="caption subtle" Text="{Binding RexNote}" TextWrapping="Wrap" Margin="0,0,0,8"
+                 IsVisible="{Binding RexNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
       <StackPanel x:Name="MateStatus" IsVisible="{Binding ShowStatus}" Spacing="12" VerticalAlignment="Center">
         <TextBlock x:Name="MateStatusText" Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <Button x:Name="MateStart" Content="{Binding StartLabel}" IsEnabled="{Binding !IsBusy}" Click="OnStart" HorizontalAlignment="Left" />

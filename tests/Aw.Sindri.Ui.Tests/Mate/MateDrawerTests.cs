@@ -208,6 +208,6 @@ public sealed class MateDrawerTests : IDisposable
         await Eventually(() => drawer.IsRunning);
         await drawer.OpenInRex();
 
-        Assert.Contains("turn on Remote Control", drawer.StatusText, StringComparison.Ordinal);
+        Assert.Contains("Remote Control", drawer.RexNote, StringComparison.Ordinal);
     }
 }

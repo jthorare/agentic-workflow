@@ -161,7 +161,7 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
             new FakeTimeProvider(A.Noon),
             isMac: true,
             connector: null,
-            (_, _) => Task.FromResult(true))
+            (_, _) => Task.FromResult<string?>(null))
         {
             QuotaAlertText = "\u25B2 Extra-usage",
         };
