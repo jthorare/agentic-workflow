@@ -106,6 +106,7 @@ public sealed class WriteAttributionTests
     private static readonly Dictionary<string, string> _noGolden = new(StringComparer.Ordinal)
     {
         ["POST /sindri/context/map/checks"] = NoGoldenReason,
+        ["POST /sindri/workflow-runs/{run}/timers"] = NoGoldenReason,
         ["POST /sindri/reviews/receipts"] = NoGoldenReason,   // a launched reviewer's receipt (#5222) is a file under $AW_SINDRI_HOME/reviews/receipts, not a ledger event; CliReviewReceiptVerbsTests covers the verb
         ["POST /sindri/context/map/import"] = NoGoldenReason,
         ["POST /sindri/index/purge"] = NoGoldenReason,

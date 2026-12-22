@@ -92,7 +92,7 @@ internal sealed partial class WorkflowResumeGuards
         var cards = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.IssueKey, alias.Value, cancellationToken).ConfigureAwait(false);
         return cards.IsError
             ? cards.Error
-            : cards.Value.Count > 0 ? cards.Value[0] : null;
+            : cards.Value.OrderBy(static c => c.Removed).FirstOrDefault();
     }
 
     private static Result<BoardCardRow?> ValidateCard(BoardCardRow? card, long? expectedCardVersion)

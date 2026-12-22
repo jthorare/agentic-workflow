@@ -59,6 +59,11 @@ public interface ILaunchFiles
     {
     }
 
+    /// <summary>The lock <paramref name="launch"/>'s test run is queued for, from its wait file.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The wait, or null when it has no readable wait file.</returns>
+    public LaunchLockWait? LockWait(LaunchId launch) => null;
+
     /// <summary>When the idle sweep sent the launch's session its one re-prompt.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When it was sent, or null when it has not been.</returns>

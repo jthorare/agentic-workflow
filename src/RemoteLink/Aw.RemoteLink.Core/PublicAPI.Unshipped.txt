@@ -1,0 +1,566 @@
+#nullable enable
+Aw.RemoteLink.Core.AuthorizedKeyLine
+Aw.RemoteLink.Core.AuthorizedKeysChange
+Aw.RemoteLink.Core.AuthorizedKeysChange.<Clone>$() -> Aw.RemoteLink.Core.AuthorizedKeysChange!
+Aw.RemoteLink.Core.AuthorizedKeysChange.AuthorizedKeysChange(string! Text, Aw.RemoteLink.Core.AuthorizedKeysOutcome Outcome) -> void
+Aw.RemoteLink.Core.AuthorizedKeysChange.Changed.get -> bool
+Aw.RemoteLink.Core.AuthorizedKeysChange.Deconstruct(out string! Text, out Aw.RemoteLink.Core.AuthorizedKeysOutcome Outcome) -> void
+Aw.RemoteLink.Core.AuthorizedKeysChange.Equals(Aw.RemoteLink.Core.AuthorizedKeysChange? other) -> bool
+Aw.RemoteLink.Core.AuthorizedKeysChange.Outcome.get -> Aw.RemoteLink.Core.AuthorizedKeysOutcome
+Aw.RemoteLink.Core.AuthorizedKeysChange.Outcome.init -> void
+Aw.RemoteLink.Core.AuthorizedKeysChange.Text.get -> string!
+Aw.RemoteLink.Core.AuthorizedKeysChange.Text.init -> void
+Aw.RemoteLink.Core.AuthorizedKeysCommands
+Aw.RemoteLink.Core.AuthorizedKeysEdit
+Aw.RemoteLink.Core.AuthorizedKeysOutcome
+Aw.RemoteLink.Core.AuthorizedKeysOutcome.Added = 0 -> Aw.RemoteLink.Core.AuthorizedKeysOutcome
+Aw.RemoteLink.Core.AuthorizedKeysOutcome.AlreadyAuthorized = 2 -> Aw.RemoteLink.Core.AuthorizedKeysOutcome
+Aw.RemoteLink.Core.AuthorizedKeysOutcome.AlreadyPresent = 1 -> Aw.RemoteLink.Core.AuthorizedKeysOutcome
+Aw.RemoteLink.Core.AuthorizedKeysOutcome.NothingToRemove = 4 -> Aw.RemoteLink.Core.AuthorizedKeysOutcome
+Aw.RemoteLink.Core.AuthorizedKeysOutcome.Removed = 3 -> Aw.RemoteLink.Core.AuthorizedKeysOutcome
+Aw.RemoteLink.Core.CheckAnswer
+Aw.RemoteLink.Core.CheckAnswer.<Clone>$() -> Aw.RemoteLink.Core.CheckAnswer!
+Aw.RemoteLink.Core.CheckAnswer.CheckAnswer(Aw.RemoteLink.Core.CheckKind Kind, long Pid = 0, long Epoch = 0) -> void
+Aw.RemoteLink.Core.CheckAnswer.Deconstruct(out Aw.RemoteLink.Core.CheckKind Kind, out long Pid, out long Epoch) -> void
+Aw.RemoteLink.Core.CheckAnswer.Epoch.get -> long
+Aw.RemoteLink.Core.CheckAnswer.Epoch.init -> void
+Aw.RemoteLink.Core.CheckAnswer.Equals(Aw.RemoteLink.Core.CheckAnswer? other) -> bool
+Aw.RemoteLink.Core.CheckAnswer.Kind.get -> Aw.RemoteLink.Core.CheckKind
+Aw.RemoteLink.Core.CheckAnswer.Kind.init -> void
+Aw.RemoteLink.Core.CheckAnswer.Pid.get -> long
+Aw.RemoteLink.Core.CheckAnswer.Pid.init -> void
+Aw.RemoteLink.Core.CheckKind
+Aw.RemoteLink.Core.CheckKind.Lost = 1 -> Aw.RemoteLink.Core.CheckKind
+Aw.RemoteLink.Core.CheckKind.NoAnswer = 2 -> Aw.RemoteLink.Core.CheckKind
+Aw.RemoteLink.Core.CheckKind.Ok = 0 -> Aw.RemoteLink.Core.CheckKind
+Aw.RemoteLink.Core.CheckKind.Other = 3 -> Aw.RemoteLink.Core.CheckKind
+Aw.RemoteLink.Core.Computer
+Aw.RemoteLink.Core.Computer.<Clone>$() -> Aw.RemoteLink.Core.Computer!
+Aw.RemoteLink.Core.Computer.Check() -> Aw.Kernel.Result<Aw.RemoteLink.Core.Computer!>!
+Aw.RemoteLink.Core.Computer.Computer(Aw.RemoteLink.Core.ComputerId Id, string! Name, string! Host, string! User, int Port = 22) -> void
+Aw.RemoteLink.Core.Computer.Deconstruct(out Aw.RemoteLink.Core.ComputerId Id, out string! Name, out string! Host, out string! User, out int Port) -> void
+Aw.RemoteLink.Core.Computer.Equals(Aw.RemoteLink.Core.Computer? other) -> bool
+Aw.RemoteLink.Core.Computer.Host.get -> string!
+Aw.RemoteLink.Core.Computer.Host.init -> void
+Aw.RemoteLink.Core.Computer.Id.get -> Aw.RemoteLink.Core.ComputerId
+Aw.RemoteLink.Core.Computer.Id.init -> void
+Aw.RemoteLink.Core.Computer.Name.get -> string!
+Aw.RemoteLink.Core.Computer.Name.init -> void
+Aw.RemoteLink.Core.Computer.Port.get -> int
+Aw.RemoteLink.Core.Computer.Port.init -> void
+Aw.RemoteLink.Core.Computer.User.get -> string!
+Aw.RemoteLink.Core.Computer.User.init -> void
+Aw.RemoteLink.Core.ComputerId
+Aw.RemoteLink.Core.ComputerId.ComputerId() -> void
+Aw.RemoteLink.Core.ComputerId.Equals(Aw.RemoteLink.Core.ComputerId other) -> bool
+Aw.RemoteLink.Core.ComputerId.Value.get -> string!
+Aw.RemoteLink.Core.ComputerLink
+Aw.RemoteLink.Core.ComputerLink.Computer.get -> Aw.RemoteLink.Core.Computer!
+Aw.RemoteLink.Core.ComputerLink.ComputerLink(Aw.RemoteLink.Core.Computer! computer, Aw.RemoteLink.Core.LinkPorts! ports, Aw.RemoteLink.Core.LinkEnvironment! environment) -> void
+Aw.RemoteLink.Core.ComputerLink.Connect(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.Disconnect() -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Aw.RemoteLink.Core.ComputerLink.InstallKey(Aw.RemoteLink.Core.LinkPassword! password, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.PairAgain(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.RemoveKeyFromComputer(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.Resume() -> Aw.RemoteLink.Core.LinkState!
+Aw.RemoteLink.Core.ComputerLink.StartSindri(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.State.get -> Aw.RemoteLink.Core.LinkState!
+Aw.RemoteLink.Core.ComputerLink.Suspend() -> Aw.RemoteLink.Core.LinkState!
+Aw.RemoteLink.Core.ComputerLink.TrustComputerChange(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.TrustHostKey(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLinks
+Aw.RemoteLink.Core.ComputerLinks.ComputerLinks(Aw.RemoteLink.Core.LinkPorts! ports, Aw.RemoteLink.Core.LinkEnvironment! environment) -> void
+Aw.RemoteLink.Core.ComputerLinks.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Aw.RemoteLink.Core.ComputerLinks.Do(Aw.RemoteLink.Core.ComputerId computer, System.Func<Aw.RemoteLink.Core.ComputerLink!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>>! call, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLinks.Find(Aw.RemoteLink.Core.ComputerId computer) -> Aw.RemoteLink.Core.ComputerLink?
+Aw.RemoteLink.Core.ComputerLinks.For(Aw.RemoteLink.Core.Computer! computer) -> Aw.Kernel.Result<Aw.RemoteLink.Core.ComputerLink!>!
+Aw.RemoteLink.Core.DeviceCredential
+Aw.RemoteLink.Core.DeviceCredential.<Clone>$() -> Aw.RemoteLink.Core.DeviceCredential!
+Aw.RemoteLink.Core.DeviceCredential.Deconstruct(out string! Value) -> void
+Aw.RemoteLink.Core.DeviceCredential.DeviceCredential(string! Value) -> void
+Aw.RemoteLink.Core.DeviceCredential.Equals(Aw.RemoteLink.Core.DeviceCredential? other) -> bool
+Aw.RemoteLink.Core.DeviceCredential.Value.get -> string!
+Aw.RemoteLink.Core.DeviceCredential.Value.init -> void
+Aw.RemoteLink.Core.DeviceId
+Aw.RemoteLink.Core.DeviceId.<Clone>$() -> Aw.RemoteLink.Core.DeviceId!
+Aw.RemoteLink.Core.DeviceId.Deconstruct(out string! Value) -> void
+Aw.RemoteLink.Core.DeviceId.DeviceId(string! Value) -> void
+Aw.RemoteLink.Core.DeviceId.Equals(Aw.RemoteLink.Core.DeviceId? other) -> bool
+Aw.RemoteLink.Core.DeviceId.Value.get -> string!
+Aw.RemoteLink.Core.DeviceId.Value.init -> void
+Aw.RemoteLink.Core.HostKeyOffer
+Aw.RemoteLink.Core.HostKeyOffer.<Clone>$() -> Aw.RemoteLink.Core.HostKeyOffer!
+Aw.RemoteLink.Core.HostKeyOffer.Bits.get -> int
+Aw.RemoteLink.Core.HostKeyOffer.Bits.init -> void
+Aw.RemoteLink.Core.HostKeyOffer.Deconstruct(out string! Type, out string! Sha256, out int Bits) -> void
+Aw.RemoteLink.Core.HostKeyOffer.Equals(Aw.RemoteLink.Core.HostKeyOffer? other) -> bool
+Aw.RemoteLink.Core.HostKeyOffer.HostKeyOffer(string! Type, string! Sha256, int Bits) -> void
+Aw.RemoteLink.Core.HostKeyOffer.Sha256.get -> string!
+Aw.RemoteLink.Core.HostKeyOffer.Sha256.init -> void
+Aw.RemoteLink.Core.HostKeyOffer.Type.get -> string!
+Aw.RemoteLink.Core.HostKeyOffer.Type.init -> void
+Aw.RemoteLink.Core.HostKeyPin
+Aw.RemoteLink.Core.HostKeyPin.<Clone>$() -> Aw.RemoteLink.Core.HostKeyPin!
+Aw.RemoteLink.Core.HostKeyPin.Deconstruct(out string! Type, out string! Sha256) -> void
+Aw.RemoteLink.Core.HostKeyPin.Equals(Aw.RemoteLink.Core.HostKeyPin? other) -> bool
+Aw.RemoteLink.Core.HostKeyPin.HostKeyPin(string! Type, string! Sha256) -> void
+Aw.RemoteLink.Core.HostKeyPin.Sha256.get -> string!
+Aw.RemoteLink.Core.HostKeyPin.Sha256.init -> void
+Aw.RemoteLink.Core.HostKeyPin.Type.get -> string!
+Aw.RemoteLink.Core.HostKeyPin.Type.init -> void
+Aw.RemoteLink.Core.HostKeyRule
+Aw.RemoteLink.Core.HostKeySeen
+Aw.RemoteLink.Core.HostKeySeen.<Clone>$() -> Aw.RemoteLink.Core.HostKeySeen!
+Aw.RemoteLink.Core.HostKeySeen.Bits.get -> int
+Aw.RemoteLink.Core.HostKeySeen.Bits.init -> void
+Aw.RemoteLink.Core.HostKeySeen.Deconstruct(out string! Type, out string! Sha256, out int Bits, out bool IsChanged, out string? OldType, out string? OldSha256) -> void
+Aw.RemoteLink.Core.HostKeySeen.Equals(Aw.RemoteLink.Core.HostKeySeen? other) -> bool
+Aw.RemoteLink.Core.HostKeySeen.HostKeySeen(string! Type, string! Sha256, int Bits, bool IsChanged, string? OldType = null, string? OldSha256 = null) -> void
+Aw.RemoteLink.Core.HostKeySeen.IsChanged.get -> bool
+Aw.RemoteLink.Core.HostKeySeen.IsChanged.init -> void
+Aw.RemoteLink.Core.HostKeySeen.KeygenLine() -> string!
+Aw.RemoteLink.Core.HostKeySeen.OldSha256.get -> string?
+Aw.RemoteLink.Core.HostKeySeen.OldSha256.init -> void
+Aw.RemoteLink.Core.HostKeySeen.OldType.get -> string?
+Aw.RemoteLink.Core.HostKeySeen.OldType.init -> void
+Aw.RemoteLink.Core.HostKeySeen.Sha256.get -> string!
+Aw.RemoteLink.Core.HostKeySeen.Sha256.init -> void
+Aw.RemoteLink.Core.HostKeySeen.Type.get -> string!
+Aw.RemoteLink.Core.HostKeySeen.Type.init -> void
+Aw.RemoteLink.Core.HostKeyVerdict
+Aw.RemoteLink.Core.HostKeyVerdict.Ask = 0 -> Aw.RemoteLink.Core.HostKeyVerdict
+Aw.RemoteLink.Core.HostKeyVerdict.Changed = 2 -> Aw.RemoteLink.Core.HostKeyVerdict
+Aw.RemoteLink.Core.HostKeyVerdict.Same = 1 -> Aw.RemoteLink.Core.HostKeyVerdict
+Aw.RemoteLink.Core.IKeySigner
+Aw.RemoteLink.Core.IKeySigner.Algorithm.get -> string!
+Aw.RemoteLink.Core.IKeySigner.PublicBlob.get -> System.ReadOnlyMemory<byte>
+Aw.RemoteLink.Core.IKeySigner.Sign(System.ReadOnlySpan<byte> data) -> byte[]!
+Aw.RemoteLink.Core.ILinkHttp
+Aw.RemoteLink.Core.ILinkHttp.Check(int localPort, Aw.RemoteLink.Core.DeviceCredential! credential, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.CheckAnswer!>
+Aw.RemoteLink.Core.ILinkHttp.Pair(int localPort, Aw.RemoteLink.Core.PairCode! code, string! deviceName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.PairedDevice!>!>
+Aw.RemoteLink.Core.ILinkHttp.Reached(int localPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.ReachedAnswer!>
+Aw.RemoteLink.Core.ILinkKeys
+Aw.RemoteLink.Core.ILinkKeys.KeyFor(Aw.RemoteLink.Core.ComputerId computer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.IKeySigner!>
+Aw.RemoteLink.Core.ILinkObserver
+Aw.RemoteLink.Core.ILinkObserver.Changed(Aw.RemoteLink.Core.ComputerId computer, Aw.RemoteLink.Core.LinkState! state) -> void
+Aw.RemoteLink.Core.ILinkSecrets
+Aw.RemoteLink.Core.ILinkSecrets.Load(Aw.RemoteLink.Core.ComputerId computer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.StoredLink!>
+Aw.RemoteLink.Core.ILinkSecrets.Remove(Aw.RemoteLink.Core.ComputerId computer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.RemoteLink.Core.ILinkSecrets.Save(Aw.RemoteLink.Core.ComputerId computer, Aw.RemoteLink.Core.StoredLink! stored, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.RemoteLink.Core.ISindriAnswers
+Aw.RemoteLink.Core.ISindriAnswers.ReadPairCode(string! stdout) -> Aw.Kernel.Result<Aw.RemoteLink.Core.PairCode!>!
+Aw.RemoteLink.Core.ISindriAnswers.ReadStatus(string! stdout) -> Aw.Kernel.Result<Aw.RemoteLink.Core.SindriStatus!>!
+Aw.RemoteLink.Core.ISshForward
+Aw.RemoteLink.Core.ISshForward.LocalPort.get -> int
+Aw.RemoteLink.Core.ISshSession
+Aw.RemoteLink.Core.ISshSession.Dropped(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
+Aw.RemoteLink.Core.ISshSession.Forward(int remotePort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.ISshForward!>!>
+Aw.RemoteLink.Core.ISshSession.Run(string! command, System.TimeSpan limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.SshRun!>
+Aw.RemoteLink.Core.ISshTransport
+Aw.RemoteLink.Core.ISshTransport.Open(Aw.RemoteLink.Core.SshEndpoint! endpoint, Aw.RemoteLink.Core.SshSignIn! signIn, System.Func<Aw.RemoteLink.Core.HostKeyOffer!, bool>! trust, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.SshOpenResult!>
+Aw.RemoteLink.Core.InstallChange
+Aw.RemoteLink.Core.InstallChange.<Clone>$() -> Aw.RemoteLink.Core.InstallChange!
+Aw.RemoteLink.Core.InstallChange.Deconstruct(out Aw.RemoteLink.Core.InstallId? Was, out Aw.RemoteLink.Core.InstallId? Now) -> void
+Aw.RemoteLink.Core.InstallChange.Equals(Aw.RemoteLink.Core.InstallChange? other) -> bool
+Aw.RemoteLink.Core.InstallChange.InstallChange(Aw.RemoteLink.Core.InstallId? Was, Aw.RemoteLink.Core.InstallId? Now) -> void
+Aw.RemoteLink.Core.InstallChange.Now.get -> Aw.RemoteLink.Core.InstallId?
+Aw.RemoteLink.Core.InstallChange.Now.init -> void
+Aw.RemoteLink.Core.InstallChange.Was.get -> Aw.RemoteLink.Core.InstallId?
+Aw.RemoteLink.Core.InstallChange.Was.init -> void
+Aw.RemoteLink.Core.InstallId
+Aw.RemoteLink.Core.InstallId.Equals(Aw.RemoteLink.Core.InstallId other) -> bool
+Aw.RemoteLink.Core.InstallId.InstallId() -> void
+Aw.RemoteLink.Core.InstallId.Value.get -> string!
+Aw.RemoteLink.Core.LinkEnvironment
+Aw.RemoteLink.Core.LinkEnvironment.<Clone>$() -> Aw.RemoteLink.Core.LinkEnvironment!
+Aw.RemoteLink.Core.LinkEnvironment.Clock.get -> System.TimeProvider!
+Aw.RemoteLink.Core.LinkEnvironment.Clock.init -> void
+Aw.RemoteLink.Core.LinkEnvironment.Deconstruct(out Aw.RemoteLink.Core.ILinkObserver! Observer, out System.TimeProvider! Clock, out string! DeviceName, out int ReconnectTries) -> void
+Aw.RemoteLink.Core.LinkEnvironment.DeviceName.get -> string!
+Aw.RemoteLink.Core.LinkEnvironment.DeviceName.init -> void
+Aw.RemoteLink.Core.LinkEnvironment.Equals(Aw.RemoteLink.Core.LinkEnvironment? other) -> bool
+Aw.RemoteLink.Core.LinkEnvironment.LinkEnvironment(Aw.RemoteLink.Core.ILinkObserver! Observer, System.TimeProvider! Clock, string! DeviceName, int ReconnectTries = 20) -> void
+Aw.RemoteLink.Core.LinkEnvironment.Observer.get -> Aw.RemoteLink.Core.ILinkObserver!
+Aw.RemoteLink.Core.LinkEnvironment.Observer.init -> void
+Aw.RemoteLink.Core.LinkEnvironment.ReconnectTries.get -> int
+Aw.RemoteLink.Core.LinkEnvironment.ReconnectTries.init -> void
+Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.AccessEnded = 11 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.Cancelled = 14 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.ComputerChanged = 10 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.ConnectionLost = 12 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.ConnectionRefused = 4 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.ForwardingRefused = 13 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.HostKeyChanged = 9 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.KeyRejected = 2 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.KeyRejectedAfterInstall = 3 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.Other = 15 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.PasswordsNotAllowed = 1 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.RemoteOff = 8 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.SindriNotInstalled = 6 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.SindriNotRunning = 7 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.Unreachable = 5 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.WrongPassword = 0 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkPassword
+Aw.RemoteLink.Core.LinkPassword.<Clone>$() -> Aw.RemoteLink.Core.LinkPassword!
+Aw.RemoteLink.Core.LinkPassword.Deconstruct(out string! Value) -> void
+Aw.RemoteLink.Core.LinkPassword.Equals(Aw.RemoteLink.Core.LinkPassword? other) -> bool
+Aw.RemoteLink.Core.LinkPassword.LinkPassword(string! Value) -> void
+Aw.RemoteLink.Core.LinkPassword.Value.get -> string!
+Aw.RemoteLink.Core.LinkPassword.Value.init -> void
+Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.CheckingHostKey = 2 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.CheckingLink = 11 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.CheckingSindri = 5 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.Connected = 8 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.Failed = 10 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.Idle = 0 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.InstallingKey = 4 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.OpeningPort = 7 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.Pairing = 6 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.Reaching = 1 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.Reconnecting = 9 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.SigningIn = 3 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPorts
+Aw.RemoteLink.Core.LinkPorts.<Clone>$() -> Aw.RemoteLink.Core.LinkPorts!
+Aw.RemoteLink.Core.LinkPorts.Answers.get -> Aw.RemoteLink.Core.ISindriAnswers!
+Aw.RemoteLink.Core.LinkPorts.Answers.init -> void
+Aw.RemoteLink.Core.LinkPorts.Deconstruct(out Aw.RemoteLink.Core.ISshTransport! Transport, out Aw.RemoteLink.Core.ILinkHttp! Http, out Aw.RemoteLink.Core.ILinkSecrets! Secrets, out Aw.RemoteLink.Core.ILinkKeys! Keys, out Aw.RemoteLink.Core.ISindriAnswers! Answers) -> void
+Aw.RemoteLink.Core.LinkPorts.Equals(Aw.RemoteLink.Core.LinkPorts? other) -> bool
+Aw.RemoteLink.Core.LinkPorts.Http.get -> Aw.RemoteLink.Core.ILinkHttp!
+Aw.RemoteLink.Core.LinkPorts.Http.init -> void
+Aw.RemoteLink.Core.LinkPorts.Keys.get -> Aw.RemoteLink.Core.ILinkKeys!
+Aw.RemoteLink.Core.LinkPorts.Keys.init -> void
+Aw.RemoteLink.Core.LinkPorts.LinkPorts(Aw.RemoteLink.Core.ISshTransport! Transport, Aw.RemoteLink.Core.ILinkHttp! Http, Aw.RemoteLink.Core.ILinkSecrets! Secrets, Aw.RemoteLink.Core.ILinkKeys! Keys, Aw.RemoteLink.Core.ISindriAnswers! Answers) -> void
+Aw.RemoteLink.Core.LinkPorts.Secrets.get -> Aw.RemoteLink.Core.ILinkSecrets!
+Aw.RemoteLink.Core.LinkPorts.Secrets.init -> void
+Aw.RemoteLink.Core.LinkPorts.Transport.get -> Aw.RemoteLink.Core.ISshTransport!
+Aw.RemoteLink.Core.LinkPorts.Transport.init -> void
+Aw.RemoteLink.Core.LinkRules
+Aw.RemoteLink.Core.LinkState
+Aw.RemoteLink.Core.LinkState.<Clone>$() -> Aw.RemoteLink.Core.LinkState!
+Aw.RemoteLink.Core.LinkState.Attempt.get -> int
+Aw.RemoteLink.Core.LinkState.Detail.get -> string?
+Aw.RemoteLink.Core.LinkState.Equals(Aw.RemoteLink.Core.LinkState? other) -> bool
+Aw.RemoteLink.Core.LinkState.Failure.get -> Aw.RemoteLink.Core.LinkFailure?
+Aw.RemoteLink.Core.LinkState.HostKey.get -> Aw.RemoteLink.Core.HostKeySeen?
+Aw.RemoteLink.Core.LinkState.InstallChange.get -> Aw.RemoteLink.Core.InstallChange?
+Aw.RemoteLink.Core.LinkState.LocalPort.get -> int?
+Aw.RemoteLink.Core.LinkState.Phase.get -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.PairCode
+Aw.RemoteLink.Core.PairCode.<Clone>$() -> Aw.RemoteLink.Core.PairCode!
+Aw.RemoteLink.Core.PairCode.Deconstruct(out string! Value) -> void
+Aw.RemoteLink.Core.PairCode.Equals(Aw.RemoteLink.Core.PairCode? other) -> bool
+Aw.RemoteLink.Core.PairCode.PairCode(string! Value) -> void
+Aw.RemoteLink.Core.PairCode.Value.get -> string!
+Aw.RemoteLink.Core.PairCode.Value.init -> void
+Aw.RemoteLink.Core.PairedDevice
+Aw.RemoteLink.Core.PairedDevice.<Clone>$() -> Aw.RemoteLink.Core.PairedDevice!
+Aw.RemoteLink.Core.PairedDevice.Credential.get -> Aw.RemoteLink.Core.DeviceCredential!
+Aw.RemoteLink.Core.PairedDevice.Credential.init -> void
+Aw.RemoteLink.Core.PairedDevice.Deconstruct(out Aw.RemoteLink.Core.DeviceId! Device, out Aw.RemoteLink.Core.DeviceCredential! Credential) -> void
+Aw.RemoteLink.Core.PairedDevice.Device.get -> Aw.RemoteLink.Core.DeviceId!
+Aw.RemoteLink.Core.PairedDevice.Device.init -> void
+Aw.RemoteLink.Core.PairedDevice.Equals(Aw.RemoteLink.Core.PairedDevice? other) -> bool
+Aw.RemoteLink.Core.PairedDevice.PairedDevice(Aw.RemoteLink.Core.DeviceId! Device, Aw.RemoteLink.Core.DeviceCredential! Credential) -> void
+Aw.RemoteLink.Core.PairedInstall
+Aw.RemoteLink.Core.PairedInstall.<Clone>$() -> Aw.RemoteLink.Core.PairedInstall!
+Aw.RemoteLink.Core.PairedInstall.Deconstruct(out Aw.RemoteLink.Core.InstallId Install, out Aw.RemoteLink.Core.DeviceId! Device) -> void
+Aw.RemoteLink.Core.PairedInstall.Device.get -> Aw.RemoteLink.Core.DeviceId!
+Aw.RemoteLink.Core.PairedInstall.Device.init -> void
+Aw.RemoteLink.Core.PairedInstall.Equals(Aw.RemoteLink.Core.PairedInstall? other) -> bool
+Aw.RemoteLink.Core.PairedInstall.Install.get -> Aw.RemoteLink.Core.InstallId
+Aw.RemoteLink.Core.PairedInstall.Install.init -> void
+Aw.RemoteLink.Core.PairedInstall.PairedInstall(Aw.RemoteLink.Core.InstallId Install, Aw.RemoteLink.Core.DeviceId! Device) -> void
+Aw.RemoteLink.Core.ReachKind
+Aw.RemoteLink.Core.ReachKind.NoAnswer = 0 -> Aw.RemoteLink.Core.ReachKind
+Aw.RemoteLink.Core.ReachKind.NotSindri = 1 -> Aw.RemoteLink.Core.ReachKind
+Aw.RemoteLink.Core.ReachKind.Sindri = 2 -> Aw.RemoteLink.Core.ReachKind
+Aw.RemoteLink.Core.ReachedAnswer
+Aw.RemoteLink.Core.ReachedAnswer.<Clone>$() -> Aw.RemoteLink.Core.ReachedAnswer!
+Aw.RemoteLink.Core.ReachedAnswer.Deconstruct(out Aw.RemoteLink.Core.ReachKind Kind, out Aw.RemoteLink.Core.InstallId? Install) -> void
+Aw.RemoteLink.Core.ReachedAnswer.Equals(Aw.RemoteLink.Core.ReachedAnswer? other) -> bool
+Aw.RemoteLink.Core.ReachedAnswer.Install.get -> Aw.RemoteLink.Core.InstallId?
+Aw.RemoteLink.Core.ReachedAnswer.Install.init -> void
+Aw.RemoteLink.Core.ReachedAnswer.Kind.get -> Aw.RemoteLink.Core.ReachKind
+Aw.RemoteLink.Core.ReachedAnswer.Kind.init -> void
+Aw.RemoteLink.Core.ReachedAnswer.ReachedAnswer(Aw.RemoteLink.Core.ReachKind Kind, Aw.RemoteLink.Core.InstallId? Install = null) -> void
+Aw.RemoteLink.Core.RemoteLinkCoreServiceCollectionExtensions
+Aw.RemoteLink.Core.RemoteLinkErrors
+Aw.RemoteLink.Core.SindriCommands
+Aw.RemoteLink.Core.SindriStatus
+Aw.RemoteLink.Core.SindriStatus.<Clone>$() -> Aw.RemoteLink.Core.SindriStatus!
+Aw.RemoteLink.Core.SindriStatus.ClosedReason.get -> string?
+Aw.RemoteLink.Core.SindriStatus.ClosedReason.init -> void
+Aw.RemoteLink.Core.SindriStatus.Deconstruct(out bool? Enabled, out bool Running, out bool Listening, out int? RemotePort, out Aw.RemoteLink.Core.InstallId? Install, out string? ClosedReason) -> void
+Aw.RemoteLink.Core.SindriStatus.Enabled.get -> bool?
+Aw.RemoteLink.Core.SindriStatus.Enabled.init -> void
+Aw.RemoteLink.Core.SindriStatus.Equals(Aw.RemoteLink.Core.SindriStatus? other) -> bool
+Aw.RemoteLink.Core.SindriStatus.Install.get -> Aw.RemoteLink.Core.InstallId?
+Aw.RemoteLink.Core.SindriStatus.Install.init -> void
+Aw.RemoteLink.Core.SindriStatus.Listening.get -> bool
+Aw.RemoteLink.Core.SindriStatus.Listening.init -> void
+Aw.RemoteLink.Core.SindriStatus.RemotePort.get -> int?
+Aw.RemoteLink.Core.SindriStatus.RemotePort.init -> void
+Aw.RemoteLink.Core.SindriStatus.Running.get -> bool
+Aw.RemoteLink.Core.SindriStatus.Running.init -> void
+Aw.RemoteLink.Core.SindriStatus.SindriStatus(bool? Enabled, bool Running, bool Listening, int? RemotePort, Aw.RemoteLink.Core.InstallId? Install, string? ClosedReason = null) -> void
+Aw.RemoteLink.Core.SshEndpoint
+Aw.RemoteLink.Core.SshEndpoint.<Clone>$() -> Aw.RemoteLink.Core.SshEndpoint!
+Aw.RemoteLink.Core.SshEndpoint.Deconstruct(out string! Host, out int Port, out string! User) -> void
+Aw.RemoteLink.Core.SshEndpoint.Equals(Aw.RemoteLink.Core.SshEndpoint? other) -> bool
+Aw.RemoteLink.Core.SshEndpoint.Host.get -> string!
+Aw.RemoteLink.Core.SshEndpoint.Host.init -> void
+Aw.RemoteLink.Core.SshEndpoint.Port.get -> int
+Aw.RemoteLink.Core.SshEndpoint.Port.init -> void
+Aw.RemoteLink.Core.SshEndpoint.SshEndpoint(string! Host, int Port, string! User) -> void
+Aw.RemoteLink.Core.SshEndpoint.User.get -> string!
+Aw.RemoteLink.Core.SshEndpoint.User.init -> void
+Aw.RemoteLink.Core.SshOpenFailure
+Aw.RemoteLink.Core.SshOpenFailure.<Clone>$() -> Aw.RemoteLink.Core.SshOpenFailure!
+Aw.RemoteLink.Core.SshOpenFailure.Deconstruct(out Aw.RemoteLink.Core.SshOpenFailureKind Kind, out string? Text, out Aw.RemoteLink.Core.HostKeyOffer? Offered) -> void
+Aw.RemoteLink.Core.SshOpenFailure.Equals(Aw.RemoteLink.Core.SshOpenFailure? other) -> bool
+Aw.RemoteLink.Core.SshOpenFailure.Kind.get -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailure.Kind.init -> void
+Aw.RemoteLink.Core.SshOpenFailure.Offered.get -> Aw.RemoteLink.Core.HostKeyOffer?
+Aw.RemoteLink.Core.SshOpenFailure.Offered.init -> void
+Aw.RemoteLink.Core.SshOpenFailure.SshOpenFailure(Aw.RemoteLink.Core.SshOpenFailureKind Kind, string? Text = null, Aw.RemoteLink.Core.HostKeyOffer? Offered = null) -> void
+Aw.RemoteLink.Core.SshOpenFailure.Text.get -> string?
+Aw.RemoteLink.Core.SshOpenFailure.Text.init -> void
+Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.HostKeyRejected = 4 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.KeyRejected = 7 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.NameNotFound = 3 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.Other = 8 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.PasswordsNotAllowed = 6 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.Refused = 0 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.TimedOut = 2 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.Unreachable = 1 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.WrongPassword = 5 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenResult
+Aw.RemoteLink.Core.SshOpenResult.<Clone>$() -> Aw.RemoteLink.Core.SshOpenResult!
+Aw.RemoteLink.Core.SshOpenResult.Equals(Aw.RemoteLink.Core.SshOpenResult? other) -> bool
+Aw.RemoteLink.Core.SshOpenResult.Failure.get -> Aw.RemoteLink.Core.SshOpenFailure?
+Aw.RemoteLink.Core.SshOpenResult.Session.get -> Aw.RemoteLink.Core.ISshSession?
+Aw.RemoteLink.Core.SshRun
+Aw.RemoteLink.Core.SshRun.<Clone>$() -> Aw.RemoteLink.Core.SshRun!
+Aw.RemoteLink.Core.SshRun.Deconstruct(out int ExitCode, out string! Stdout, out string! Stderr, out bool TimedOut) -> void
+Aw.RemoteLink.Core.SshRun.Equals(Aw.RemoteLink.Core.SshRun? other) -> bool
+Aw.RemoteLink.Core.SshRun.ExitCode.get -> int
+Aw.RemoteLink.Core.SshRun.ExitCode.init -> void
+Aw.RemoteLink.Core.SshRun.SshRun(int ExitCode, string! Stdout, string! Stderr, bool TimedOut = false) -> void
+Aw.RemoteLink.Core.SshRun.Stderr.get -> string!
+Aw.RemoteLink.Core.SshRun.Stderr.init -> void
+Aw.RemoteLink.Core.SshRun.Stdout.get -> string!
+Aw.RemoteLink.Core.SshRun.Stdout.init -> void
+Aw.RemoteLink.Core.SshRun.TimedOut.get -> bool
+Aw.RemoteLink.Core.SshRun.TimedOut.init -> void
+Aw.RemoteLink.Core.SshSignIn
+Aw.RemoteLink.Core.SshSignIn.<Clone>$() -> Aw.RemoteLink.Core.SshSignIn!
+Aw.RemoteLink.Core.SshSignIn.Equals(Aw.RemoteLink.Core.SshSignIn? other) -> bool
+Aw.RemoteLink.Core.SshSignIn.Password.get -> Aw.RemoteLink.Core.LinkPassword?
+Aw.RemoteLink.Core.SshSignIn.Signer.get -> Aw.RemoteLink.Core.IKeySigner?
+Aw.RemoteLink.Core.StoredLink
+Aw.RemoteLink.Core.StoredLink.<Clone>$() -> Aw.RemoteLink.Core.StoredLink!
+Aw.RemoteLink.Core.StoredLink.Credential.get -> Aw.RemoteLink.Core.DeviceCredential?
+Aw.RemoteLink.Core.StoredLink.Credential.init -> void
+Aw.RemoteLink.Core.StoredLink.Deconstruct(out Aw.RemoteLink.Core.HostKeyPin? Pin, out Aw.RemoteLink.Core.DeviceCredential? Credential, out Aw.RemoteLink.Core.PairedInstall? Paired) -> void
+Aw.RemoteLink.Core.StoredLink.Equals(Aw.RemoteLink.Core.StoredLink? other) -> bool
+Aw.RemoteLink.Core.StoredLink.Paired.get -> Aw.RemoteLink.Core.PairedInstall?
+Aw.RemoteLink.Core.StoredLink.Paired.init -> void
+Aw.RemoteLink.Core.StoredLink.Pin.get -> Aw.RemoteLink.Core.HostKeyPin?
+Aw.RemoteLink.Core.StoredLink.Pin.init -> void
+Aw.RemoteLink.Core.StoredLink.StoredLink(Aw.RemoteLink.Core.HostKeyPin? Pin = null, Aw.RemoteLink.Core.DeviceCredential? Credential = null, Aw.RemoteLink.Core.PairedInstall? Paired = null) -> void
+const Aw.RemoteLink.Core.AuthorizedKeyLine.CommentPrefix = "sindri-phone:" -> string!
+const Aw.RemoteLink.Core.LinkRules.CleanLimit = 300 -> int
+const Aw.RemoteLink.Core.LinkRules.ProbeFailures = 2 -> int
+const Aw.RemoteLink.Core.LinkRules.ReconnectTries = 20 -> int
+const Aw.RemoteLink.Core.LinkRules.RestartTries = 5 -> int
+override Aw.RemoteLink.Core.AuthorizedKeysChange.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.AuthorizedKeysChange.GetHashCode() -> int
+override Aw.RemoteLink.Core.AuthorizedKeysChange.ToString() -> string!
+override Aw.RemoteLink.Core.CheckAnswer.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.CheckAnswer.GetHashCode() -> int
+override Aw.RemoteLink.Core.CheckAnswer.ToString() -> string!
+override Aw.RemoteLink.Core.Computer.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.Computer.GetHashCode() -> int
+override Aw.RemoteLink.Core.Computer.ToString() -> string!
+override Aw.RemoteLink.Core.ComputerId.GetHashCode() -> int
+override Aw.RemoteLink.Core.ComputerId.ToString() -> string!
+override Aw.RemoteLink.Core.DeviceCredential.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.DeviceCredential.GetHashCode() -> int
+override Aw.RemoteLink.Core.DeviceCredential.ToString() -> string!
+override Aw.RemoteLink.Core.DeviceId.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.DeviceId.GetHashCode() -> int
+override Aw.RemoteLink.Core.DeviceId.ToString() -> string!
+override Aw.RemoteLink.Core.HostKeyOffer.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.HostKeyOffer.GetHashCode() -> int
+override Aw.RemoteLink.Core.HostKeyOffer.ToString() -> string!
+override Aw.RemoteLink.Core.HostKeyPin.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.HostKeyPin.GetHashCode() -> int
+override Aw.RemoteLink.Core.HostKeyPin.ToString() -> string!
+override Aw.RemoteLink.Core.HostKeySeen.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.HostKeySeen.GetHashCode() -> int
+override Aw.RemoteLink.Core.HostKeySeen.ToString() -> string!
+override Aw.RemoteLink.Core.InstallChange.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.InstallChange.GetHashCode() -> int
+override Aw.RemoteLink.Core.InstallChange.ToString() -> string!
+override Aw.RemoteLink.Core.InstallId.GetHashCode() -> int
+override Aw.RemoteLink.Core.InstallId.ToString() -> string!
+override Aw.RemoteLink.Core.LinkEnvironment.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.LinkEnvironment.GetHashCode() -> int
+override Aw.RemoteLink.Core.LinkEnvironment.ToString() -> string!
+override Aw.RemoteLink.Core.LinkPassword.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.LinkPassword.GetHashCode() -> int
+override Aw.RemoteLink.Core.LinkPassword.ToString() -> string!
+override Aw.RemoteLink.Core.LinkPorts.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.LinkPorts.GetHashCode() -> int
+override Aw.RemoteLink.Core.LinkPorts.ToString() -> string!
+override Aw.RemoteLink.Core.LinkState.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.LinkState.GetHashCode() -> int
+override Aw.RemoteLink.Core.LinkState.ToString() -> string!
+override Aw.RemoteLink.Core.PairCode.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.PairCode.GetHashCode() -> int
+override Aw.RemoteLink.Core.PairCode.ToString() -> string!
+override Aw.RemoteLink.Core.PairedDevice.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.PairedDevice.GetHashCode() -> int
+override Aw.RemoteLink.Core.PairedDevice.ToString() -> string!
+override Aw.RemoteLink.Core.PairedInstall.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.PairedInstall.GetHashCode() -> int
+override Aw.RemoteLink.Core.PairedInstall.ToString() -> string!
+override Aw.RemoteLink.Core.ReachedAnswer.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.ReachedAnswer.GetHashCode() -> int
+override Aw.RemoteLink.Core.ReachedAnswer.ToString() -> string!
+override Aw.RemoteLink.Core.SindriStatus.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.SindriStatus.GetHashCode() -> int
+override Aw.RemoteLink.Core.SindriStatus.ToString() -> string!
+override Aw.RemoteLink.Core.SshEndpoint.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.SshEndpoint.GetHashCode() -> int
+override Aw.RemoteLink.Core.SshEndpoint.ToString() -> string!
+override Aw.RemoteLink.Core.SshOpenFailure.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.SshOpenFailure.GetHashCode() -> int
+override Aw.RemoteLink.Core.SshOpenFailure.ToString() -> string!
+override Aw.RemoteLink.Core.SshOpenResult.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.SshOpenResult.GetHashCode() -> int
+override Aw.RemoteLink.Core.SshOpenResult.ToString() -> string!
+override Aw.RemoteLink.Core.SshRun.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.SshRun.GetHashCode() -> int
+override Aw.RemoteLink.Core.SshRun.ToString() -> string!
+override Aw.RemoteLink.Core.SshSignIn.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.SshSignIn.GetHashCode() -> int
+override Aw.RemoteLink.Core.SshSignIn.ToString() -> string!
+override Aw.RemoteLink.Core.StoredLink.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.StoredLink.GetHashCode() -> int
+override Aw.RemoteLink.Core.StoredLink.ToString() -> string!
+static Aw.RemoteLink.Core.AuthorizedKeyLine.Render(Aw.RemoteLink.Core.IKeySigner! signer, string! marker) -> Aw.Kernel.Result<string!>!
+static Aw.RemoteLink.Core.AuthorizedKeysChange.operator !=(Aw.RemoteLink.Core.AuthorizedKeysChange? left, Aw.RemoteLink.Core.AuthorizedKeysChange? right) -> bool
+static Aw.RemoteLink.Core.AuthorizedKeysChange.operator ==(Aw.RemoteLink.Core.AuthorizedKeysChange? left, Aw.RemoteLink.Core.AuthorizedKeysChange? right) -> bool
+static Aw.RemoteLink.Core.AuthorizedKeysCommands.Install(string! keyLine) -> Aw.Kernel.Result<string!>!
+static Aw.RemoteLink.Core.AuthorizedKeysCommands.Installed(Aw.RemoteLink.Core.SshRun! run) -> bool
+static Aw.RemoteLink.Core.AuthorizedKeysCommands.Remove(string! keyLine) -> Aw.Kernel.Result<string!>!
+static Aw.RemoteLink.Core.AuthorizedKeysCommands.Removed(Aw.RemoteLink.Core.SshRun! run) -> bool
+static Aw.RemoteLink.Core.AuthorizedKeysEdit.Add(string? existingFileText, string! keyLine, string! marker) -> Aw.Kernel.Result<Aw.RemoteLink.Core.AuthorizedKeysChange!>!
+static Aw.RemoteLink.Core.AuthorizedKeysEdit.Remove(string! existingFileText, string! marker) -> Aw.Kernel.Result<Aw.RemoteLink.Core.AuthorizedKeysChange!>!
+static Aw.RemoteLink.Core.CheckAnswer.operator !=(Aw.RemoteLink.Core.CheckAnswer? left, Aw.RemoteLink.Core.CheckAnswer? right) -> bool
+static Aw.RemoteLink.Core.CheckAnswer.operator ==(Aw.RemoteLink.Core.CheckAnswer? left, Aw.RemoteLink.Core.CheckAnswer? right) -> bool
+static Aw.RemoteLink.Core.Computer.operator !=(Aw.RemoteLink.Core.Computer? left, Aw.RemoteLink.Core.Computer? right) -> bool
+static Aw.RemoteLink.Core.Computer.operator ==(Aw.RemoteLink.Core.Computer? left, Aw.RemoteLink.Core.Computer? right) -> bool
+static Aw.RemoteLink.Core.ComputerId.Create(string? text) -> Aw.Kernel.Result<Aw.RemoteLink.Core.ComputerId>!
+static Aw.RemoteLink.Core.ComputerId.operator !=(Aw.RemoteLink.Core.ComputerId left, Aw.RemoteLink.Core.ComputerId right) -> bool
+static Aw.RemoteLink.Core.ComputerId.operator ==(Aw.RemoteLink.Core.ComputerId left, Aw.RemoteLink.Core.ComputerId right) -> bool
+static Aw.RemoteLink.Core.DeviceCredential.operator !=(Aw.RemoteLink.Core.DeviceCredential? left, Aw.RemoteLink.Core.DeviceCredential? right) -> bool
+static Aw.RemoteLink.Core.DeviceCredential.operator ==(Aw.RemoteLink.Core.DeviceCredential? left, Aw.RemoteLink.Core.DeviceCredential? right) -> bool
+static Aw.RemoteLink.Core.DeviceId.operator !=(Aw.RemoteLink.Core.DeviceId? left, Aw.RemoteLink.Core.DeviceId? right) -> bool
+static Aw.RemoteLink.Core.DeviceId.operator ==(Aw.RemoteLink.Core.DeviceId? left, Aw.RemoteLink.Core.DeviceId? right) -> bool
+static Aw.RemoteLink.Core.HostKeyOffer.operator !=(Aw.RemoteLink.Core.HostKeyOffer? left, Aw.RemoteLink.Core.HostKeyOffer? right) -> bool
+static Aw.RemoteLink.Core.HostKeyOffer.operator ==(Aw.RemoteLink.Core.HostKeyOffer? left, Aw.RemoteLink.Core.HostKeyOffer? right) -> bool
+static Aw.RemoteLink.Core.HostKeyPin.operator !=(Aw.RemoteLink.Core.HostKeyPin? left, Aw.RemoteLink.Core.HostKeyPin? right) -> bool
+static Aw.RemoteLink.Core.HostKeyPin.operator ==(Aw.RemoteLink.Core.HostKeyPin? left, Aw.RemoteLink.Core.HostKeyPin? right) -> bool
+static Aw.RemoteLink.Core.HostKeyRule.Decide(Aw.RemoteLink.Core.HostKeyPin? pin, Aw.RemoteLink.Core.HostKeyOffer! offer) -> Aw.RemoteLink.Core.HostKeyVerdict
+static Aw.RemoteLink.Core.HostKeySeen.From(Aw.RemoteLink.Core.HostKeyOffer! offer, Aw.RemoteLink.Core.HostKeyPin? pin) -> Aw.RemoteLink.Core.HostKeySeen!
+static Aw.RemoteLink.Core.HostKeySeen.operator !=(Aw.RemoteLink.Core.HostKeySeen? left, Aw.RemoteLink.Core.HostKeySeen? right) -> bool
+static Aw.RemoteLink.Core.HostKeySeen.operator ==(Aw.RemoteLink.Core.HostKeySeen? left, Aw.RemoteLink.Core.HostKeySeen? right) -> bool
+static Aw.RemoteLink.Core.InstallChange.operator !=(Aw.RemoteLink.Core.InstallChange? left, Aw.RemoteLink.Core.InstallChange? right) -> bool
+static Aw.RemoteLink.Core.InstallChange.operator ==(Aw.RemoteLink.Core.InstallChange? left, Aw.RemoteLink.Core.InstallChange? right) -> bool
+static Aw.RemoteLink.Core.InstallId.Create(string? text) -> Aw.Kernel.Result<Aw.RemoteLink.Core.InstallId>!
+static Aw.RemoteLink.Core.InstallId.operator !=(Aw.RemoteLink.Core.InstallId left, Aw.RemoteLink.Core.InstallId right) -> bool
+static Aw.RemoteLink.Core.InstallId.operator ==(Aw.RemoteLink.Core.InstallId left, Aw.RemoteLink.Core.InstallId right) -> bool
+static Aw.RemoteLink.Core.LinkEnvironment.operator !=(Aw.RemoteLink.Core.LinkEnvironment? left, Aw.RemoteLink.Core.LinkEnvironment? right) -> bool
+static Aw.RemoteLink.Core.LinkEnvironment.operator ==(Aw.RemoteLink.Core.LinkEnvironment? left, Aw.RemoteLink.Core.LinkEnvironment? right) -> bool
+static Aw.RemoteLink.Core.LinkPassword.operator !=(Aw.RemoteLink.Core.LinkPassword? left, Aw.RemoteLink.Core.LinkPassword? right) -> bool
+static Aw.RemoteLink.Core.LinkPassword.operator ==(Aw.RemoteLink.Core.LinkPassword? left, Aw.RemoteLink.Core.LinkPassword? right) -> bool
+static Aw.RemoteLink.Core.LinkPorts.operator !=(Aw.RemoteLink.Core.LinkPorts? left, Aw.RemoteLink.Core.LinkPorts? right) -> bool
+static Aw.RemoteLink.Core.LinkPorts.operator ==(Aw.RemoteLink.Core.LinkPorts? left, Aw.RemoteLink.Core.LinkPorts? right) -> bool
+static Aw.RemoteLink.Core.LinkRules.Backoff(int attempt) -> System.TimeSpan
+static Aw.RemoteLink.Core.LinkRules.Clean(string! text) -> string!
+static Aw.RemoteLink.Core.LinkRules.LastLine(string! text) -> string!
+static Aw.RemoteLink.Core.LinkRules.NoSindri(Aw.RemoteLink.Core.SshRun! run) -> bool
+static Aw.RemoteLink.Core.LinkRules.Retries(Aw.RemoteLink.Core.LinkFailure failure, int attempt) -> bool
+static Aw.RemoteLink.Core.LinkRules.Unreadable(string! verb, Aw.RemoteLink.Core.SshRun! run) -> string!
+static Aw.RemoteLink.Core.LinkState.CheckingHostKey(Aw.RemoteLink.Core.HostKeySeen! seen) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.CheckingLink.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.CheckingSindri.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Connected(int localPort) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Failed(Aw.RemoteLink.Core.InstallChange! change) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Failed(Aw.RemoteLink.Core.LinkFailure failure, string? detail = null) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Idle.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.InstallingKey.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.OpeningPort.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Pairing.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Reaching.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Reconnecting(int attempt) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.SigningIn.get -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.operator !=(Aw.RemoteLink.Core.LinkState? left, Aw.RemoteLink.Core.LinkState? right) -> bool
+static Aw.RemoteLink.Core.LinkState.operator ==(Aw.RemoteLink.Core.LinkState? left, Aw.RemoteLink.Core.LinkState? right) -> bool
+static Aw.RemoteLink.Core.PairCode.operator !=(Aw.RemoteLink.Core.PairCode? left, Aw.RemoteLink.Core.PairCode? right) -> bool
+static Aw.RemoteLink.Core.PairCode.operator ==(Aw.RemoteLink.Core.PairCode? left, Aw.RemoteLink.Core.PairCode? right) -> bool
+static Aw.RemoteLink.Core.PairedDevice.operator !=(Aw.RemoteLink.Core.PairedDevice? left, Aw.RemoteLink.Core.PairedDevice? right) -> bool
+static Aw.RemoteLink.Core.PairedDevice.operator ==(Aw.RemoteLink.Core.PairedDevice? left, Aw.RemoteLink.Core.PairedDevice? right) -> bool
+static Aw.RemoteLink.Core.PairedInstall.operator !=(Aw.RemoteLink.Core.PairedInstall? left, Aw.RemoteLink.Core.PairedInstall? right) -> bool
+static Aw.RemoteLink.Core.PairedInstall.operator ==(Aw.RemoteLink.Core.PairedInstall? left, Aw.RemoteLink.Core.PairedInstall? right) -> bool
+static Aw.RemoteLink.Core.ReachedAnswer.NoAnswer.get -> Aw.RemoteLink.Core.ReachedAnswer!
+static Aw.RemoteLink.Core.ReachedAnswer.NotSindri.get -> Aw.RemoteLink.Core.ReachedAnswer!
+static Aw.RemoteLink.Core.ReachedAnswer.operator !=(Aw.RemoteLink.Core.ReachedAnswer? left, Aw.RemoteLink.Core.ReachedAnswer? right) -> bool
+static Aw.RemoteLink.Core.ReachedAnswer.operator ==(Aw.RemoteLink.Core.ReachedAnswer? left, Aw.RemoteLink.Core.ReachedAnswer? right) -> bool
+static Aw.RemoteLink.Core.RemoteLinkCoreServiceCollectionExtensions.AddRemoteLinkCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Aw.RemoteLink.Core.RemoteLinkErrors.All.get -> System.Collections.Generic.IReadOnlyList<Aw.Kernel.ErrorDefinition!>!
+static Aw.RemoteLink.Core.SindriCommands.Pair.get -> string!
+static Aw.RemoteLink.Core.SindriCommands.Start.get -> string!
+static Aw.RemoteLink.Core.SindriCommands.Status.get -> string!
+static Aw.RemoteLink.Core.SindriStatus.operator !=(Aw.RemoteLink.Core.SindriStatus? left, Aw.RemoteLink.Core.SindriStatus? right) -> bool
+static Aw.RemoteLink.Core.SindriStatus.operator ==(Aw.RemoteLink.Core.SindriStatus? left, Aw.RemoteLink.Core.SindriStatus? right) -> bool
+static Aw.RemoteLink.Core.SshEndpoint.operator !=(Aw.RemoteLink.Core.SshEndpoint? left, Aw.RemoteLink.Core.SshEndpoint? right) -> bool
+static Aw.RemoteLink.Core.SshEndpoint.operator ==(Aw.RemoteLink.Core.SshEndpoint? left, Aw.RemoteLink.Core.SshEndpoint? right) -> bool
+static Aw.RemoteLink.Core.SshOpenFailure.operator !=(Aw.RemoteLink.Core.SshOpenFailure? left, Aw.RemoteLink.Core.SshOpenFailure? right) -> bool
+static Aw.RemoteLink.Core.SshOpenFailure.operator ==(Aw.RemoteLink.Core.SshOpenFailure? left, Aw.RemoteLink.Core.SshOpenFailure? right) -> bool
+static Aw.RemoteLink.Core.SshOpenResult.Opened(Aw.RemoteLink.Core.ISshSession! session) -> Aw.RemoteLink.Core.SshOpenResult!
+static Aw.RemoteLink.Core.SshOpenResult.Refused(Aw.RemoteLink.Core.SshOpenFailure! failure) -> Aw.RemoteLink.Core.SshOpenResult!
+static Aw.RemoteLink.Core.SshOpenResult.operator !=(Aw.RemoteLink.Core.SshOpenResult? left, Aw.RemoteLink.Core.SshOpenResult? right) -> bool
+static Aw.RemoteLink.Core.SshOpenResult.operator ==(Aw.RemoteLink.Core.SshOpenResult? left, Aw.RemoteLink.Core.SshOpenResult? right) -> bool
+static Aw.RemoteLink.Core.SshRun.operator !=(Aw.RemoteLink.Core.SshRun? left, Aw.RemoteLink.Core.SshRun? right) -> bool
+static Aw.RemoteLink.Core.SshRun.operator ==(Aw.RemoteLink.Core.SshRun? left, Aw.RemoteLink.Core.SshRun? right) -> bool
+static Aw.RemoteLink.Core.SshSignIn.WithKey(Aw.RemoteLink.Core.IKeySigner! signer) -> Aw.RemoteLink.Core.SshSignIn!
+static Aw.RemoteLink.Core.SshSignIn.WithPassword(Aw.RemoteLink.Core.LinkPassword! password) -> Aw.RemoteLink.Core.SshSignIn!
+static Aw.RemoteLink.Core.SshSignIn.operator !=(Aw.RemoteLink.Core.SshSignIn? left, Aw.RemoteLink.Core.SshSignIn? right) -> bool
+static Aw.RemoteLink.Core.SshSignIn.operator ==(Aw.RemoteLink.Core.SshSignIn? left, Aw.RemoteLink.Core.SshSignIn? right) -> bool
+static Aw.RemoteLink.Core.StoredLink.Empty.get -> Aw.RemoteLink.Core.StoredLink!
+static Aw.RemoteLink.Core.StoredLink.operator !=(Aw.RemoteLink.Core.StoredLink? left, Aw.RemoteLink.Core.StoredLink? right) -> bool
+static Aw.RemoteLink.Core.StoredLink.operator ==(Aw.RemoteLink.Core.StoredLink? left, Aw.RemoteLink.Core.StoredLink? right) -> bool
+static readonly Aw.RemoteLink.Core.LinkRules.CommandWithin -> System.TimeSpan
+static readonly Aw.RemoteLink.Core.LinkRules.PollEvery -> System.TimeSpan
+static readonly Aw.RemoteLink.Core.LinkRules.ProbeEvery -> System.TimeSpan
+static readonly Aw.RemoteLink.Core.LinkRules.ReadyWithin -> System.TimeSpan
+static readonly Aw.RemoteLink.Core.LinkRules.StartPollEvery -> System.TimeSpan
+static readonly Aw.RemoteLink.Core.LinkRules.StartWithin -> System.TimeSpan
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.AnswerUnreadable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.Busy -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.ForwardFailed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.ForwardRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.Invalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.KeyLineInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.NotNow -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.PairRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.RemoteLink.Core.RemoteLinkErrors.UnknownComputer -> Aw.Kernel.ErrorDefinition!
+~override Aw.RemoteLink.Core.ComputerId.Equals(object obj) -> bool
+~override Aw.RemoteLink.Core.InstallId.Equals(object obj) -> bool

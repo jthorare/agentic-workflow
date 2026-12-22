@@ -2011,6 +2011,24 @@
       "confirm": null
     },
     {
+      "action": "ArmWorkflowTimer",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workflow-runs/{run}/timers",
+      "cli": "sindri wf timer <run> --note <text> --key <key> [--in <delay>] [--at <time>] [--node <node>] [--item <index>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RerunWorkflowRun",
       "class": "desk",
       "allowedCallers": [

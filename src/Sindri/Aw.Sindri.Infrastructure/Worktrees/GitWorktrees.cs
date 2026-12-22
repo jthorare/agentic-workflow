@@ -123,7 +123,8 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
             return problem;
         }
 
-        var removed = await GitProcess.Run(repository, ["worktree", "remove", path], cancellationToken).ConfigureAwait(false);
+        // why -c: git's own clean check obeys the config, which can hide untracked files and let it delete them
+        var removed = await GitProcess.Run(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken).ConfigureAwait(false);
         if (removed.Exit != 0)
         {
             return removed.Error.Contains("modified or untracked", StringComparison.Ordinal)
@@ -207,7 +208,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
     {
         var common = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
         var changes = common.Exit == 0 && common.Output.Length > 0
-            ? await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain"], cancellationToken).ConfigureAwait(false)
+            ? await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false)
             : null;
         if (changes is not { Exit: 0 })
         {

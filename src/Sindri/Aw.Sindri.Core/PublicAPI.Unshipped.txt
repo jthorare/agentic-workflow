@@ -16258,6 +16258,8 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.DirectoryEntries.get -> System.Func
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.DirectoryEntries.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ProfilePath.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ProfilePath.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.RealPath.get -> System.Func<string!, string?>?
+Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.RealPath.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ToolkitDir.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ToolkitDir.init -> void
 Aw.Sindri.Core.Reviews.LibraryBrokenDoc
@@ -31543,6 +31545,139 @@ static Aw.Sindri.Core.Boards.BoardCardArchiving.operator !=(Aw.Sindri.Core.Board
 static Aw.Sindri.Core.Boards.BoardCardArchiving.operator ==(Aw.Sindri.Core.Boards.BoardCardArchiving? left, Aw.Sindri.Core.Boards.BoardCardArchiving? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator !=(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator ==(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.DoneWithoutCode = "done-without-code" -> string!
+Aw.Sindri.Core.Skills.SkillReport
+override Aw.Sindri.Core.Skills.SkillReport.ToString() -> string!
+static Aw.Sindri.Core.Skills.SkillReport.operator !=(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool
+static Aw.Sindri.Core.Skills.SkillReport.operator ==(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool
+override Aw.Sindri.Core.Skills.SkillReport.GetHashCode() -> int
+Aw.Sindri.Core.Skills.SkillReport.Kind.get -> string!
+Aw.Sindri.Core.Skills.SkillReport.Question.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Question.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Summary.get -> string!
+override Aw.Sindri.Core.Skills.SkillReport.Equals(object? obj) -> bool
+Aw.Sindri.Core.Skills.SkillReport.Kind.init -> void
+Aw.Sindri.Core.Skills.SkillReport.NextAction.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Summary.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Equals(Aw.Sindri.Core.Skills.SkillReport? other) -> bool
+Aw.Sindri.Core.Skills.SkillReport.<Clone>$() -> Aw.Sindri.Core.Skills.SkillReport!
+Aw.Sindri.Core.Skills.SkillReport.Commit.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.NextAction.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Branch.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Deconstruct(out string! Kind, out string! Summary, out string? Question, out string? NextAction, out string? Branch, out string? Commit) -> void
+const Aw.Sindri.Core.Skills.SkillReport.Version = 1 -> int
+Aw.Sindri.Core.Skills.SkillReport.Branch.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Commit.init -> void
+const Aw.Sindri.Core.Skills.SkillReport.Done = "done" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.Waiting = "waiting" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.Blocked = "blocked" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.NoCodeOutcome = "no_code" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.ReadyLocal = "ready_local" -> string!
+Aw.Sindri.Core.Skills.SkillWatch.ReportVersion.get -> int?
+Aw.Sindri.Core.Skills.SkillWatch.ReportVersion.init -> void
+Aw.Sindri.Core.Skills.SkillResultInput.ReportVersion.init -> void
+Aw.Sindri.Core.Skills.SkillResultInput.ReportVersion.get -> int?
+Aw.Sindri.Core.Skills.SkillResultDecision.Report.get -> Aw.Sindri.Core.Skills.SkillReport?
+Aw.Sindri.Core.Skills.SkillResultDecision.Report.init -> void
+Aw.Sindri.Core.Skills.SkillReport.SkillReport(string! Kind, string! Summary, string? Question = null, string? NextAction = null, string? Branch = null, string? Commit = null) -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.get -> int?
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.init -> void
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.IsReportVersion(System.Text.Json.Nodes.JsonNode! node) -> bool
+Aw.Sindri.Core.Launch.NodeRunAddress.FollowUp(string! timerId) -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Graph.Timers.ICommandReceipts
+Aw.Sindri.Core.Graph.Timers.ICommandReceipts.Begin(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int itemIndex, string! commandText, string! cwd, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Graph.Timers.ICommandReceipts.Finish(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int itemIndex, string! status, int? exitCode, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Timers.ICommandReceipts.Interrupt(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int itemIndex, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Graph.Timers.ICommandReceipts.InterruptAll(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Graph.Timers.IWorkflowTimers
+Aw.Sindri.Core.Graph.Timers.IWorkflowTimers.Add(Aw.Sindri.Core.Graph.Timers.WorkflowTimer! timer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Timers.WorkflowTimer!>!>
+Aw.Sindri.Core.Graph.Timers.IWorkflowTimers.Get(string! id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Timers.WorkflowTimer?>!>
+Aw.Sindri.Core.Graph.Timers.IWorkflowTimers.OfRun(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Timers.WorkflowTimer!>!>!>
+Aw.Sindri.Core.Graph.Timers.IWorkflowTimers.SetState(string! id, string! state, string? detail, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Timers.IWorkflowTimers.IsArmedFor(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Graph.Timers.IAgentTimerControl
+Aw.Sindri.Core.Graph.Timers.IAgentTimerControl.Start(Aw.Sindri.Core.Graph.Timers.WorkflowTimer! timer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.WorkflowTimer() -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Id.get -> string!
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Id.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Run.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Node.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.ItemIndex.get -> int
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.ItemIndex.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Key.get -> string!
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Key.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Note.get -> string!
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Note.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.FireAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.FireAt.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.State.get -> string!
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.State.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Launch.init -> void
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.ArmedBy.get -> string!
+Aw.Sindri.Core.Graph.Timers.WorkflowTimer.ArmedBy.init -> void
+const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Armed = "armed" -> string!
+const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Fired = "fired" -> string!
+const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Prompted = "prompted" -> string!
+const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Resumed = "resumed" -> string!
+const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Recorded = "recorded" -> string!
+const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Failed = "failed" -> string!
+Aw.Sindri.Core.Launch.Argv.BypassFlags
+static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardCardLockWait
+Aw.Sindri.Core.Boards.BoardCardLockWait.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardLockWait!
+Aw.Sindri.Core.Boards.BoardCardLockWait.BoardCardLockWait(string! Lock, System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Boards.BoardCardLockWait.Deconstruct(out string! Lock, out System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Boards.BoardCardLockWait.Equals(Aw.Sindri.Core.Boards.BoardCardLockWait? other) -> bool
+Aw.Sindri.Core.Boards.BoardCardLockWait.Lock.get -> string!
+Aw.Sindri.Core.Boards.BoardCardLockWait.Lock.init -> void
+Aw.Sindri.Core.Boards.BoardCardLockWait.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardLockWait.Since.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LockWait.get -> Aw.Sindri.Core.Boards.BoardCardLockWait?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LockWait.init -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.LockWait(Aw.Sindri.Core.Launch.LaunchId launch) -> Aw.Sindri.Core.Launches.LaunchLockWait?
+Aw.Sindri.Core.Launches.LaunchLockWait
+Aw.Sindri.Core.Launches.LaunchLockWait.<Clone>$() -> Aw.Sindri.Core.Launches.LaunchLockWait!
+Aw.Sindri.Core.Launches.LaunchLockWait.Deconstruct(out string! Lock, out System.DateTimeOffset Since, out System.DateTimeOffset Beat) -> void
+Aw.Sindri.Core.Launches.LaunchLockWait.Equals(Aw.Sindri.Core.Launches.LaunchLockWait? other) -> bool
+Aw.Sindri.Core.Launches.LaunchLockWait.LaunchLockWait(string! Lock, System.DateTimeOffset Since, System.DateTimeOffset Beat) -> void
+const Aw.Sindri.Core.Launch.LaunchFiles.LockWaitSuffix = ".lock-wait" -> string!
+override Aw.Sindri.Core.Boards.BoardCardLockWait.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardLockWait.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardLockWait.ToString() -> string!
+override Aw.Sindri.Core.Launches.LaunchLockWait.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.LaunchLockWait.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.LaunchLockWait.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardLockWait.operator !=(Aw.Sindri.Core.Boards.BoardCardLockWait? left, Aw.Sindri.Core.Boards.BoardCardLockWait? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardLockWait.operator ==(Aw.Sindri.Core.Boards.BoardCardLockWait? left, Aw.Sindri.Core.Boards.BoardCardLockWait? right) -> bool
+static Aw.Sindri.Core.Launch.LaunchFiles.LockWaitName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launches.LaunchLockWait.operator !=(Aw.Sindri.Core.Launches.LaunchLockWait? left, Aw.Sindri.Core.Launches.LaunchLockWait? right) -> bool
+static Aw.Sindri.Core.Launches.LaunchLockWait.operator ==(Aw.Sindri.Core.Launches.LaunchLockWait? left, Aw.Sindri.Core.Launches.LaunchLockWait? right) -> bool
+Aw.Sindri.Core.Launches.LaunchLockWait.Lock.get -> string!
+Aw.Sindri.Core.Launches.LaunchLockWait.Lock.init -> void
+Aw.Sindri.Core.Launches.LaunchLockWait.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Launches.LaunchLockWait.Since.init -> void
+Aw.Sindri.Core.Launches.LaunchLockWait.Beat.get -> System.DateTimeOffset
+Aw.Sindri.Core.Launches.LaunchLockWait.Beat.init -> void
+Aw.Sindri.Core.Launch.IPrHead
+Aw.Sindri.Core.Launch.IPrHead.Read(string! repoPath, int number, string! commit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.PrHeadState!>!>
+Aw.Sindri.Core.Launch.PrHeadState
+Aw.Sindri.Core.Launch.PrHeadState.Head.get -> string!
+Aw.Sindri.Core.Launch.PrHeadState.Head.init -> void
+Aw.Sindri.Core.Launch.PrHeadState.Holds.get -> bool
+Aw.Sindri.Core.Launch.PrHeadState.Holds.init -> void
+Aw.Sindri.Core.Launch.PrHeadState.PrHeadState(string! Head, bool Holds) -> void
+override Aw.Sindri.Core.Launch.PrHeadState.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launch.PrHeadState.GetHashCode() -> int
+override Aw.Sindri.Core.Launch.PrHeadState.ToString() -> string!
+static Aw.Sindri.Core.Launch.PrHeadState.operator !=(Aw.Sindri.Core.Launch.PrHeadState? left, Aw.Sindri.Core.Launch.PrHeadState? right) -> bool
+static Aw.Sindri.Core.Launch.PrHeadState.operator ==(Aw.Sindri.Core.Launch.PrHeadState? left, Aw.Sindri.Core.Launch.PrHeadState? right) -> bool
+Aw.Sindri.Core.Launch.PrHeadState.Equals(Aw.Sindri.Core.Launch.PrHeadState? other) -> bool
+Aw.Sindri.Core.Launch.PrHeadState.<Clone>$() -> Aw.Sindri.Core.Launch.PrHeadState!
+Aw.Sindri.Core.Launch.PrHeadState.Deconstruct(out string! Head, out bool Holds) -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.get -> int?
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.get -> string?
@@ -31802,3 +31937,29 @@ static Aw.Sindri.Core.Ids.BoardReplyId.TryFrom(string? value, out Aw.Sindri.Core
 static Aw.Sindri.Core.Ids.BoardReplyId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.BoardReplyId result) -> bool
 static Aw.Sindri.Core.Ids.BoardReplyId.operator !=(Aw.Sindri.Core.Ids.BoardReplyId left, Aw.Sindri.Core.Ids.BoardReplyId right) -> bool
 static Aw.Sindri.Core.Ids.BoardReplyId.operator ==(Aw.Sindri.Core.Ids.BoardReplyId left, Aw.Sindri.Core.Ids.BoardReplyId right) -> bool
+Aw.Sindri.Core.Workflow.Engine.Runtime.IRunDiff.IsUnpublished(string! worktree, string? startHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>>
+Aw.Sindri.Core.Mate.MateProgress
+Aw.Sindri.Core.Mate.MateProgress.<Clone>$() -> Aw.Sindri.Core.Mate.MateProgress!
+Aw.Sindri.Core.Mate.MateProgress.MateProgress(long Ack, long? Offered = null, long? Cutoff = null) -> void
+Aw.Sindri.Core.Mate.MateProgress.Ack.get -> long
+Aw.Sindri.Core.Mate.MateProgress.Ack.init -> void
+Aw.Sindri.Core.Mate.MateProgress.Offered.get -> long?
+Aw.Sindri.Core.Mate.MateProgress.Offered.init -> void
+Aw.Sindri.Core.Mate.MateProgress.Cutoff.get -> long?
+Aw.Sindri.Core.Mate.MateProgress.Cutoff.init -> void
+Aw.Sindri.Core.Mate.MateProgress.Deconstruct(out long Ack, out long? Offered, out long? Cutoff) -> void
+Aw.Sindri.Core.Mate.MateProgress.Holds(long head) -> bool
+Aw.Sindri.Core.Mate.MateProgress.Acknowledge() -> Aw.Sindri.Core.Mate.MateProgress!
+Aw.Sindri.Core.Mate.MateProgress.Equals(Aw.Sindri.Core.Mate.MateProgress? other) -> bool
+override Aw.Sindri.Core.Mate.MateProgress.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateProgress.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateProgress.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateProgress.operator !=(Aw.Sindri.Core.Mate.MateProgress? left, Aw.Sindri.Core.Mate.MateProgress? right) -> bool
+static Aw.Sindri.Core.Mate.MateProgress.operator ==(Aw.Sindri.Core.Mate.MateProgress? left, Aw.Sindri.Core.Mate.MateProgress? right) -> bool
+Aw.Sindri.Core.Mate.IMateCursorStore
+Aw.Sindri.Core.Mate.IMateCursorStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateProgress?>!
+Aw.Sindri.Core.Mate.IMateCursorStore.Save(Aw.Sindri.Core.Mate.MateProgress! progress) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+static readonly Aw.Sindri.Core.SindriErrors.MateWatchBusy -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateCursorRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.ErrorDefinition!
+const Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.NoChangeOutcome = "noChange" -> string!
