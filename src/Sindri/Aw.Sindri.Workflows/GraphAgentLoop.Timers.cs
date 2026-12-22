@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Launch;
 using Temporalio.Workflows;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -53,7 +54,8 @@ internal sealed partial class GraphAgentLoop
     {
         while (true)
         {
-            await Workflow.WaitConditionAsync(() => wait.Report is not null || Due(wait, typing: false) is not null).ConfigureAwait(true);
+            // why: a taken-over node gets no agent; a fired timer waits for the handback
+            await Workflow.WaitConditionAsync(() => wait.Report is not null || (!wait.TakenOver && Due(wait, typing: false) is not null)).ConfigureAwait(true);
             if (wait.Report is { } report)
             {
                 return new Parked(new AgentNodeEnding(report.Outputs, Failure: null), Resumed: null);
@@ -61,10 +63,15 @@ internal sealed partial class GraphAgentLoop
 
             var timer = Due(wait, typing: false)!;
             Delivered(timer);
+
+            // why: the wait names the follow-up before it is launched, so a cancel closes the session being started and not the ended one
+            var ended = wait.Launch;
+            wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(timer).Value;
             TimerResumed resumed;
             do
             {
-                resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, wait.Launch), _agentLaunch).ConfigureAwait(true);
+                await Workflow.WaitConditionAsync(() => !wait.TakenOver).ConfigureAwait(true);   // a takeover while the session cap is full holds the next try
+                resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, ended), _agentLaunch).ConfigureAwait(true);
                 Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: as for a launch, the catch in Run closes the session
             }
             while (resumed.Launched.Launched.Waiting);
@@ -74,6 +81,7 @@ internal sealed partial class GraphAgentLoop
                 return new Parked(Ending: null, resumed);
             }
 
+            wait.Launch = ended;   // nothing started: the next timer resumes the same saved context
             if (!HasTimers(wait))
             {
                 return new Parked(new AgentNodeEnding(Outputs: null, $"a timer fired but the agent could not be started again: {failure.Text}"), Resumed: null);

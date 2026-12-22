@@ -257,7 +257,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             await (session.Poll?.Sync(wait, held) ?? Task.CompletedTask).ConfigureAwait(true);   // why: a permission prompt shows only in the fleet state file, so while the clock runs one long call watches it (#3151)
 
             var began = Workflow.UtcNow;
-            var met = await Round(wait, watch, held, remaining, session.Poll, () => Due(wait, typing: true) is not null).ConfigureAwait(true);
+            var met = await Round(wait, watch, held, remaining, session.Poll, () => !wait.TakenOver && Due(wait, typing: true) is not null).ConfigureAwait(true);
             if (!held)
             {
                 remaining -= Workflow.UtcNow - began;
@@ -276,7 +276,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
                     return new AgentNodeEnding(Outputs: null, Failure: null) { Park = true };
                 }
 
-                return await Ended(watch, session.Reference, session.Launched).ConfigureAwait(true);
+                return await Ended(watch, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true);
             }
 
             if (!met)
@@ -284,7 +284,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
                 return TimedOut(timeout);
             }
 
-            if (Due(wait, typing: true) is { } due)
+            if (!wait.TakenOver && Due(wait, typing: true) is { } due)
             {
                 await Prompt(wait, due).ConfigureAwait(true);
             }
@@ -307,7 +307,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     }
 
     // The session ended with no report: an exit, a lost heartbeat or an idle agent may still have left every declared output in its output folder; a sandbox limit or a refused report may not.
-    private static async Task<AgentNodeEnding> Ended(Task<AgentSessionState> watch, AgentNodeRef reference, AgentLaunched launched)
+    private static async Task<AgentNodeEnding> Ended(Task<AgentSessionState> watch, AgentNodeRef reference, AgentLaunched launched, string launch)
     {
         AgentSessionState state;
         try
@@ -324,7 +324,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             return new AgentNodeEnding(Outputs: null, failure, state.Refused ? FailureOutputOf(state.Detail, files: null) : null);
         }
 
-        var recovered = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.RecoverAsync(new AgentNodeRecover(reference, launched.Worktree ?? string.Empty, launched.RunDirectory)), _agentRead).ConfigureAwait(true);
+        var recovered = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.RecoverAsync(new AgentNodeRecover(reference, launched.Worktree ?? string.Empty, launched.RunDirectory, launch)), _agentRead).ConfigureAwait(true);
         if (recovered.Outputs is not null)
         {
             return new AgentNodeEnding(recovered.Outputs, Failure: null);

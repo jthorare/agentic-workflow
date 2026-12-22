@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Timers;
@@ -16,8 +17,11 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// The activities of agent timers (issue 5555). 'FireAgentTimer' hands a due timer to its run, or only records it when the run or step ended;
 /// 'PromptAgentTimer' types one line into the live session; 'ResumeAgentTimer' starts the ended agent again with its saved context. A timer that can't wake its agent is 'failed' and posted as a notification.
 /// </summary>
-internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunStore runs, AgentNodeLaunching launching, ISessionNudges nudges, ILaunchViews views, INotifyPort notify)
+internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunStore runs, AgentNodeLaunching launching, ISessionNudges nudges, ILaunchViews views, INotifyPort notify, ICardAutomationGate? cards = null)
 {
+    // about half a minute of the activity's backoff
+    private const int ProjectionAttempts = 6;
+
     [Activity("FireAgentTimer")]
     public async Task FireAsync(string timer)
     {
@@ -66,14 +70,21 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
     public async Task<TimerResumed> ResumeAsync(AgentNodeRef node, string timer, string previousLaunch)
     {
         ArgumentNullException.ThrowIfNull(node);
-        var cancel = ActivityExecutionContext.Current.CancellationToken;
+        var context = ActivityExecutionContext.Current;
+        var cancel = context.CancellationToken;
         var found = GraphFailures.Value(await timers.Get(timer, cancel).ConfigureAwait(false))
             ?? throw new ApplicationFailureException($"the timer '{timer}' is not stored", nonRetryable: true);
         var launch = NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).FollowUp(timer);
         var previous = GraphFailures.Value(await views.Get(LaunchId.From(previousLaunch), cancel).ConfigureAwait(false));
+        if (previous?.ResumableId is null && context.Info.Attempt < ProjectionAttempts)
+        {
+            // why: the launches view may not have projected the session's id yet; the activity's retry reads it again
+            throw new ApplicationFailureException($"the launch '{previousLaunch}' has no saved session id yet");
+        }
+
         var launched = previous?.ResumableId is { } session
-            ? await launching.Resume(node, launch, session, Line(found), cancel).ConfigureAwait(false)
-            : new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started"));
+            ? await ResumeUnlessHandsOff(node, found.Run, launch, session, Line(found), cancel).ConfigureAwait(false)
+            : NotStarted(SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started");
         if (launched.Failure is { } failure)
         {
             _ = GraphFailures.Value(await timers.SetState(timer, WorkflowTimer.Failed, failure.Text, cancel).ConfigureAwait(false));
@@ -86,6 +97,24 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
 
         return new TimerResumed(launch.Value, new AgentNodeLaunched(launched, Input: null, TimeSpan.Zero));
     }
+
+    // The card's lock is held over the check and the launch, as for a run's start. Any other card error retries the activity.
+    private async Task<AgentLaunched> ResumeUnlessHandsOff(AgentNodeRef node, WorkflowRunId run, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
+    {
+        var row = GraphFailures.Value(await runs.Get(run, cancellationToken).ConfigureAwait(false));
+        if (cards is null || CardBoundRun.CardOf(row.Trigger) is not { } card)
+        {
+            return await launching.Resume(node, launch, session, line, cancellationToken).ConfigureAwait(false);
+        }
+
+        var asked = await cards.Automated(card, async (_, ct) => Results.Success(await launching.Resume(node, launch, session, line, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
+        return asked.IsError && (string.Equals(asked.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(asked.Error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal))
+            ? NotStarted(asked.Error.Code, asked.Error.Message)
+            : GraphFailures.Value(asked);
+    }
+
+    private static AgentLaunched NotStarted(string code, string why) =>
+        new(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, code, why));
 
     private static string Line(WorkflowTimer timer) => "Sindri timer fired: " + string.Join(' ', timer.Note.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)) + " Continue your step.";
 

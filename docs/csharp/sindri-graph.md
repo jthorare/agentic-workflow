@@ -425,3 +425,5 @@ A row still `started` when serve starts, or when the node fails, becomes `unknow
 An agent arms a timer on its `run_agent` node with the MCP tool `workflow_schedule_once`, `POST /sindri/workflow-runs/{run}/timers` or `sindri wf timer`: `delay` or `at`, a `note` and an idempotency `key`.
 The same node and key give the same timer. When it fires, a live session that can be typed into gets one line; a session that ended while the timer was pending left the node open, and Sindri resumes it once with its saved context, policy and model.
 A run or step that ended only records it. With no saved context the timer is `failed` and posted as a notification. `run_skill` nodes take no timers, and there is no cancel yet.
+
+While a person holds a step (takeover), its fired timers are neither typed nor resumed; they are delivered after the handback. A resume runs under the card's lock, so a hands-off card starts no agent and the timer is recorded as failed.
