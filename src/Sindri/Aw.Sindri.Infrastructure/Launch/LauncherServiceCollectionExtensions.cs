@@ -31,6 +31,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<IStartedSessions>(static sp => new StartedSessions(sp.GetRequiredService<ILedgerStore>(), sp.GetRequiredService<EventFactory>()))   // the start and the worktree remove share it (A7)
             .AddSingleton<IStartChoices>(static sp => new StartChoicesFile(sp.GetRequiredService<ISindriHome>()))
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))
+            .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>()))
             .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>()))
             .AddSingleton<NoSessionHost>()
             .AddSingleton(sp => T3Options(sp, environment))

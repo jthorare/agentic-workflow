@@ -5,11 +5,21 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>Reads only a human's page of confirmed replies. Session calls never touch the view.</summary>
-internal sealed class BoardReplyHistory(IViewReader views)
+public sealed class BoardReplyHistory(IViewReader views)
 {
-    internal sealed record Page(IReadOnlyList<BoardCardReplyRow> Rows, long? Next);
+    /// <summary>One page, newest first.</summary>
+    /// <param name="Rows">The replies.</param>
+    /// <param name="Next">The cursor of the next page, or null.</param>
+    public sealed record Page(IReadOnlyList<BoardCardReplyRow> Rows, long? Next);
 
-    internal async ValueTask<Result<Page>> Read(BoardCardId card, bool human, CancellationToken cancellationToken, long? before = null, int limit = 25)
+    /// <summary>Reads one page.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="human">False reads nothing.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <param name="before">Exclusive cursor.</param>
+    /// <param name="limit">1 to 100.</param>
+    /// <returns>The page.</returns>
+    public async ValueTask<Result<Page>> Read(BoardCardId card, bool human, CancellationToken cancellationToken, long? before = null, int limit = 25)
     {
         if (!human)
         {
