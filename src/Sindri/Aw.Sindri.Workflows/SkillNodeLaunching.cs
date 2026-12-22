@@ -109,7 +109,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         request = continued?.Apply(request) ?? request;
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
-            ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
+            ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt) { ReportVersion = config.ReportVersion }
             : null;
         return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch, Publication: pushApproved ? PublicationOf(prepared, placed.Value.Target.RepoPath) : null);
     }

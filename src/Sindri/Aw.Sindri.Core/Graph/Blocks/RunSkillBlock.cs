@@ -43,6 +43,7 @@ public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
         new("inputs", BlockFieldType.Map, Required: false, Caption: "What the skill gets"),
         new("timeout", BlockFieldType.Text, Caption: "Stop after (at most 48h)"),
         new("agent", BlockFieldType.Text, Required: false, Caption: "Agent", Choices: [new("claude-code", "Claude Code"), new("codex", "Codex"), new("antigravity", "Antigravity")]),
+        new("reportVersion", BlockFieldType.Number, Required: false, Caption: "Accept done, blocked or waiting reports (1)", Advanced: true),
         new("connections", BlockFieldType.TextList, Required: false, Caption: "Connections it can use", Advanced: true),
     ]);
 
@@ -106,17 +107,27 @@ public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
             problems.AddRange(InputProblems(block.Manifest, config["inputs"] as JsonObject ?? []).Select(static p => ("inputs", p)));
         }
 
+        problems.AddRange(ValueProblems(config));
+        return problems;
+    }
+
+    // The problems of the values that need no skill block: the timeout, the agent and the report version.
+    private static IEnumerable<(string Field, string Problem)> ValueProblems(JsonObject config)
+    {
         if (config["timeout"] is not null && RunSkillConfig.TimeoutProblem(config["timeout"]) is { } timeout)
         {
-            problems.Add(("timeout", timeout));
+            yield return ("timeout", timeout);
         }
 
         if (Text(config["agent"]) is { } agent && !agent.Contains("{{", StringComparison.Ordinal) && !RunSkillConfig.Agents.Contains(agent, StringComparer.Ordinal))
         {
-            problems.Add(("agent", $"is '{agent}'; use one of {string.Join(", ", RunSkillConfig.Agents)} (a skill's invocation is '/skill' for Claude Code and Antigravity, and '$skill' for Codex)"));
+            yield return ("agent", $"is '{agent}'; use one of {string.Join(", ", RunSkillConfig.Agents)} (a skill's invocation is '/skill' for Claude Code and Antigravity, and '$skill' for Codex)");
         }
 
-        return problems;
+        if (config["reportVersion"] is { } version && !RunSkillConfig.IsReportVersion(version))
+        {
+            yield return ("reportVersion", $"must be {SkillReport.Version}, or leave it out");
+        }
     }
 
     /// <inheritdoc />

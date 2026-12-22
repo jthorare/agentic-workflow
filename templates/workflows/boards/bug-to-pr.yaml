@@ -37,6 +37,7 @@ nodes:
     title: Fix bug and open draft PR
     config:
       skill: bug-fix-orchestrator
+      reportVersion: 1
       repo: "{{read_card.boardRepo}}"
       agent: claude-code
       timeout: "8h"
