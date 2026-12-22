@@ -25,11 +25,6 @@ internal sealed class SkillPrResolver(IPullRequests? pulls, IForgeRepos? forgeRe
 
     private async ValueTask<string?> ResolveLink(string repoPath, string prInput, CancellationToken cancellationToken)
     {
-        if (PrReference.PullLink(prInput) is { } direct)
-        {
-            return direct;
-        }
-
         if (forgeRepos is null)
         {
             return null;
