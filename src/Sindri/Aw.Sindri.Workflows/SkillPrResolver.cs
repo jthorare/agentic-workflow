@@ -23,9 +23,9 @@ internal sealed class SkillPrResolver(IPullRequests? pulls, IForgeRepos? forgeRe
         }
 
         var link = await ResolveLink(repoPath, prInput, cancellationToken).ConfigureAwait(false);
-        if (link is null && PrReference.PullLink(prInput) is not null)
+        if (link is null && PrReference.PullLink(prInput) is { } qualified)
         {
-            return SindriErrors.SkillPrInputInvalid.With("the PR repository does not match a verified checkout origin (fix: check the workflow repo and its configured origin)");
+            return SindriErrors.SkillPrInputInvalid.With($"the PR is in {PrReference.OwnerRepoOf(qualified)}, which does not match a verified checkout origin (fix: check the workflow repo and its configured origin)");
         }
 
         if (link is null || pulls is null)

@@ -32,9 +32,10 @@ internal static class PrHeadFetch
             return number.Error;
         }
 
-        if (!await MatchesOrigin(request.RepoPath, input, cancellationToken).ConfigureAwait(false))
+        // Number() already validated the input. A bare number has no link: it is scoped to this checkout.
+        if (PrReference.PullLink(input) is { } qualified && !await MatchesOrigin(request.RepoPath, input, cancellationToken).ConfigureAwait(false))
         {
-            return SindriErrors.SkillPrInputInvalid.With("the PR repository could not be matched to origin (fix: select the checkout for this PR and verify its origin)");
+            return SindriErrors.SkillPrInputInvalid.With($"the PR is in {PrReference.OwnerRepoOf(qualified)}, which does not match this checkout's origin (fix: select the checkout for this PR and verify its origin)");
         }
 
         var fetched = await GitProcess.Run(request.RepoPath, ["fetch", "--quiet", "origin", PrReference.Refspec(number.Value, branch)], cancellationToken).ConfigureAwait(false);
@@ -57,12 +58,6 @@ internal static class PrHeadFetch
 
     private static async ValueTask<bool> MatchesOrigin(string repoPath, string input, CancellationToken cancellationToken)
     {
-        // Number() already validated the input. Bare numbers are scoped to this checkout.
-        if (PrReference.PullLink(input) is null)
-        {
-            return true;
-        }
-
         var origin = await GitProcess.Run(repoPath, ["remote", "get-url", "origin"], cancellationToken).ConfigureAwait(false);
         return origin.Exit == 0 && GitForgeRepos.Parse(origin.Output.Trim()) is { } repo
             && PrReference.PullLink(input, repo.Host, repo.Owner, repo.Name) is not null;
