@@ -74,16 +74,22 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
     /// <inheritdoc/>
     public async ValueTask<int> StopAll(CancellationToken cancellationToken)
     {
-        var ended = 0;
-        foreach (var (launch, started) in _started.ToArray())
+        // only sessions on Sindri's own tmux socket; a host that can't be asked leaves its row to the sweep. Together, so one slow final token read doesn't hold up the others' stops
+        var stops = _started.ToArray().Where(static s => s.Value.Host.Kind == HostKind.Tmux).Select(s => Interrupt(s.Key, cancellationToken));
+        var ended = await Task.WhenAll(stops).ConfigureAwait(false);
+        return ended.Count(static e => e);
+    }
+
+    private async Task<bool> Interrupt(LaunchId launch, CancellationToken cancellationToken)
+    {
+        parts.Interrupting(launch, true);
+        var stopped = (await Stop(launch, cancellationToken).ConfigureAwait(false)).IsSuccess;
+        if (!stopped)
         {
-            if (started.Host.Kind == HostKind.Tmux && (await Stop(launch, cancellationToken).ConfigureAwait(false)).IsSuccess)   // only sessions on Sindri's own tmux socket; a host that can't be asked leaves its row to the sweep
-            {
-                ended++;
-            }
+            parts.Interrupting(launch, false);
         }
 
-        return ended;
+        return stopped;
     }
 
     /// <inheritdoc/>

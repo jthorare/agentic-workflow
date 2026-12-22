@@ -32,7 +32,7 @@
                     Classes.ok="{Binding IsRunChipSucceeded}"
                     HorizontalAlignment="Left"
                     ToolTip.Tip="{Binding LatestRunTooltip}">
-              <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" />
             </Border>
             <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="1" Classes="accent-link"
                     Content="{Binding OpenWorkflowRunText}" Click="OnOpenWorkflowRun"
@@ -40,6 +40,8 @@
                     ToolTip.Tip="{Binding OpenWorkflowRunTip}"
                     AutomationProperties.Name="{Binding OpenWorkflowRunName}" />
           </Grid>
+
+          <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" IsVisible="{Binding HasStopDetail}" TextWrapping="Wrap" />
 
           <!-- Compact Step Progress Strip (completed / active / pending nodes with durations) -->
           <Border x:Name="DetailRunProgressStrip" Classes="board-run-progress" IsVisible="{Binding HasRunSteps}">
@@ -79,7 +81,6 @@
             </StackPanel>
           </Border>
 
-          <SelectableTextBlock Classes="caption error" Text="{Binding LatestRunError}" IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- Why Auto-move left the card where it is -->

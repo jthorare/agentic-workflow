@@ -185,12 +185,17 @@ internal sealed partial class GraphAgentLoop
             return Failed(started.Started.Input, unpublished, Succeeded(started.Started.Input, ending.Outputs, address, closed).Output) with { Tokens = closed.Tokens };
         }
 
+        return FinishSkill(started.Started.Input, ending, outcome, address, closed);
+    }
+
+    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed)
+    {
         if (ending.Failure is not null || outcome is null)
         {
-            return Failed(started.Started.Input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
+            return Failed(input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
-        var succeeded = Succeeded(started.Started.Input, ending.Outputs, address, closed);
+        var succeeded = Succeeded(input, ending.Outputs, address, closed);
         return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
     }
 
@@ -230,7 +235,7 @@ internal sealed partial class GraphAgentLoop
 
             if (watch.IsCompleted)
             {
-                return await SkillEnded(watch).ConfigureAwait(true);
+                return await SkillEnded(watch, session.Reference).ConfigureAwait(true);
             }
 
             if (!met)
@@ -242,7 +247,7 @@ internal sealed partial class GraphAgentLoop
         }
     }
 
-    private static async Task<(AgentNodeEnding Ending, string? Outcome)> SkillEnded(Task<SkillNodeEnded> watch)
+    internal static async Task<(AgentNodeEnding Ending, string? Outcome)> SkillEnded(Task<SkillNodeEnded> watch, AgentNodeRef reference)
     {
         SkillNodeEnded ended;
         try
@@ -264,12 +269,22 @@ internal sealed partial class GraphAgentLoop
             return (new AgentNodeEnding(ended.Outputs ?? "{}", Failure: null), outcome);
         }
 
+        if (ended.LostDetail is { } detail && Unrecoverable(ended.Session) is null)
+        {
+            var address = NodeRunAddress.Of(reference.Run, reference.Node, reference.ItemIndex);
+            var what = ended.Session.EndedAs == AgentSessionEnd.Interrupted
+                ? $"interrupted: Sindri stopped while {address.Launch().Value} was working. Nothing was run again. Its work is kept on {address.WorkBranch}; check it there before a rerun, which starts the step over."
+                : $"lost: {address.Launch().Value} stopped heartbeating. Inspect {address.WorkBranch} before retrying.";
+            return (new AgentNodeEnding(Outputs: null, $"{what} {detail}"), null);
+        }
+
         return (new AgentNodeEnding(Outputs: null, Unrecoverable(ended.Session) ?? NoResult(ended.Session)), null);
     }
 
     private static string NoResult(AgentSessionState state) => state.EndedAs switch
     {
         AgentSessionEnd.Lost => "lost: the session stopped heartbeating before the skill wrote a finished result",
+        AgentSessionEnd.Interrupted => "interrupted: Sindri stopped before the skill wrote a finished result",
         AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no finished result",
         AgentSessionEnd.Exit or AgentSessionEnd.Limit or null or _ => "exit: the agent exited without a finished result in its result file",
     };
