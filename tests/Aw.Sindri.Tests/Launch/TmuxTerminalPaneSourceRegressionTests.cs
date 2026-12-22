@@ -34,6 +34,38 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
     }
 
     [Fact]
+    public async Task Input_burst_preserves_send_order_and_leaves_only_one_capture_pending()
+    {
+        var logPath = Path.Combine(_scratch, "burst.log");
+        await using var pane = await OpenFakePane(logPath);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        stop.CancelAfter(TimeSpan.FromSeconds(5));
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+
+        // Consume the attention wake first. Hidden panes have no periodic tick.
+        pane.Attend(PaneAttention.Hidden);
+        Assert.True(await frames.MoveNextAsync());
+        var before = await CountLinesContainingAsync(logPath, "capture-pane");
+
+        // Pause at yield return until all three sends complete.
+        Assert.True((await pane.SendText("a", Token)).IsSuccess);
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        Assert.True((await pane.SendText("b", Token)).IsSuccess);
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.Collection(
+            lines.Where(static line => line.Contains("send-keys", StringComparison.Ordinal)),
+            static line => Assert.EndsWith("send-keys -t %1 -l -- a", line, StringComparison.Ordinal),
+            static line => Assert.EndsWith("send-keys -t %1 Enter", line, StringComparison.Ordinal),
+            static line => Assert.EndsWith("send-keys -t %1 -l -- b", line, StringComparison.Ordinal));
+
+        Assert.True(await frames.MoveNextAsync());
+        stop.CancelAfter(TimeSpan.FromMilliseconds(300));
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => frames.MoveNextAsync().AsTask());
+        Assert.Equal(before + 1, await CountLinesContainingAsync(logPath, "capture-pane"));
+    }
+
+    [Fact]
     public async Task SendKey_wakes_capture_immediately_without_waiting_for_poll_interval()
     {
         var logPath = Path.Combine(_scratch, "tmux.log");
@@ -197,7 +229,8 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
             "    exit 0",
             "    ;;",
             "  *\" capture-pane \"*)",
-            "    echo \"ready>\"",
+            // Make each capture distinct so even redundant sweeps yield an observable frame.
+            $"    wc -l < '{logPath}'",
             "    exit 0",
             "    ;;",
             "  *)",
