@@ -166,6 +166,8 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
         new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"),
         new("board.removed[].reopened.reason"), new("board.removed[].reopened.revertPr"), new("board.removed[].conflicts[].target"), new("board.removed[].conflicts[].from"),
+        new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"),
+        new("board.saved[].reopened.reason"), new("board.saved[].reopened.revertPr"), new("board.saved[].conflicts[].target"), new("board.saved[].conflicts[].from"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),

@@ -32044,7 +32044,6 @@ override Aw.Sindri.Core.Events.BoardAssigneeSet.ToString() -> string!
 override Aw.Sindri.Core.Events.BoardAssigneeSynced.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.BoardAssigneeSynced.GetHashCode() -> int
 override Aw.Sindri.Core.Events.BoardAssigneeSynced.ToString() -> string!
-static Aw.Sindri.Core.Boards.BoardAssignee.MayRead(Aw.Sindri.Core.Commands.CallerContext? caller) -> bool
 static Aw.Sindri.Core.Boards.BoardAssignee.operator !=(Aw.Sindri.Core.Boards.BoardAssignee? left, Aw.Sindri.Core.Boards.BoardAssignee? right) -> bool
 static Aw.Sindri.Core.Boards.BoardAssignee.operator ==(Aw.Sindri.Core.Boards.BoardAssignee? left, Aw.Sindri.Core.Boards.BoardAssignee? right) -> bool
 static Aw.Sindri.Core.Boards.BoardLinearColumnMap.MapOpen(string? stateName, string? stateType, System.Collections.Generic.IReadOnlyList<string!>! columns) -> string?

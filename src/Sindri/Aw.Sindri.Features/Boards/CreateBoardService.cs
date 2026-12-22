@@ -68,7 +68,7 @@ internal sealed class CreateBoardService(
         BoardAssignee? assignee = null;
         if (request.AssignedToMe)
         {
-            var bound = await Assignee(caller, name, project.Value, cancellationToken).ConfigureAwait(false);
+            var bound = await Assignee(name, project.Value, cancellationToken).ConfigureAwait(false);
             if (bound.IsError)
             {
                 return bound.Error;
@@ -88,13 +88,8 @@ internal sealed class CreateBoardService(
         return new CreateBoardResponse(new CommandAccepted(caller.CommandId, seq), recorded.Value.Board);
     }
 
-    private async ValueTask<Result<BoardAssignee>> Assignee(CallerContext caller, string name, string? project, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardAssignee>> Assignee(string name, string? project, CancellationToken cancellationToken)
     {
-        if (!BoardAssignee.MayRead(caller))
-        {
-            return SindriErrors.AuthRefused.With("only the owner makes an Assigned to me board (run it in your own terminal or the app)");
-        }
-
         if (project is not null)
         {
             return SindriErrors.InvalidInput.With("a board follows a Linear project or your assignments, not both");

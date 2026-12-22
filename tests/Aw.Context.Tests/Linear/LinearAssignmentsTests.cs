@@ -47,7 +47,7 @@ public sealed class LinearAssignmentsTests : IAsyncLifetime
         Assert.Equal(Many + 1, set.Issues.Count);
         Assert.Contains(set.Issues, static i => i.Identifier.StartsWith("OPS-", StringComparison.Ordinal));
         Assert.DoesNotContain(set.Issues, static i => i.Title is "Finished" or "Nobody's");
-        Assert.NotEqual(set.ViewerId, set.WorkspaceId, StringComparer.Ordinal);
+        Assert.NotEqual(set.Viewer, set.Workspace);
         Assert.NotEmpty(set.WorkspaceKey);
     }
 

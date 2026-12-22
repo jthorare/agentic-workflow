@@ -7,7 +7,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri board sync &lt;board&gt; [--json] [--no-start]' (issue 5524): client of POST /sindri/boards/{board}/sync-linear.
-/// 'sindri board assign &lt;board&gt;' (POST /sindri/boards/{board}/assignee) is the owner's opt-in of a manual board to their Linear assignments, followed by the same sync.
+/// 'sindri board assign &lt;board&gt;' (POST /sindri/boards/{board}/assignee) is the opt-in of a manual board to their Linear assignments, followed by the same sync.
 /// Pulls issues from the board's linked Linear project and prints added/updated/skipped counts.
 /// </summary>
 internal sealed class BoardSyncVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, bool assign = false)

@@ -129,22 +129,31 @@ public sealed class BoardAssigneeSyncTests
     }
 
     [Fact]
-    public async Task A_plain_session_cannot_make_connect_or_sync_an_assigned_board()
+    public async Task A_plain_session_can_make_and_sync_an_assigned_board()
     {
         var w = await World.Start(Issue(A, "ENG-1", "Mine", "Todo", "unstarted"));
-        BoardId board;
-        using (w.H.Boards.Human())
-        {
-            board = (await w.Create.Handle(new CreateBoardRequest("Mine", AssignedToMe: true), Token)).Value.Board.Id;
-        }
-
-        var reads = w.Linear.Reads;
         using var session = w.H.Boards.Session();
 
-        Assert.True((await w.Create.Handle(new CreateBoardRequest("Theirs", AssignedToMe: true), Token)).IsError);
-        Assert.True((await w.OptIn.Handle(new SetBoardAssigneeRequest(BoardCardsHarness.Work.Value), Token)).IsError);
-        Assert.True((await new SyncBoardLinearService(w.H.Boards.Views.Views, w.Source, w.H.Boards.Slice.Callers).Handle(new SyncBoardLinearRequest(board.Value), Token)).IsError);
-        Assert.Equal(reads, w.Linear.Reads);
+        var made = await w.Create.Handle(new CreateBoardRequest("Theirs", AssignedToMe: true), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : "");
+        Assert.True((await new SyncBoardLinearService(w.H.Boards.Views.Views, w.Source, w.H.Boards.Slice.Callers).Handle(new SyncBoardLinearRequest(made.Value.Board.Id.Value), Token)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_manual_card_with_the_same_issue_key_is_reused_with_its_links()
+    {
+        var w = await World.Start(Issue(A, "ENG-1", "Mine", "Todo", "unstarted"));
+        using var human = w.H.Boards.Human();
+        var kept = (await w.Cards.Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("note"), "By hand", "ENG-1", "Backlog"), Token)).Value.Card;
+        _ = (await w.Cards.Link(new BoardCardLinking(kept.Id, BoardCardLinkKind.Pr, "acme/web#3", Primary: true, From: "pr"), Token)).Value;
+
+        var opted = await w.OptIn.Handle(new SetBoardAssigneeRequest(BoardCardsHarness.Work.Value), Token);
+
+        Assert.True(opted.IsSuccess, opted.IsError ? opted.Error.Message : "");
+        var card = Assert.Single(await w.H.AllCards());
+        Assert.Equal((kept.Id, "acme/web#3"), (card.Id, card.PrimaryPr));
+        Assert.Equal(["ENG-1:Backlog"], await w.Shown(BoardCardsHarness.Work));
     }
 
     [Fact]
@@ -193,7 +202,7 @@ public sealed class BoardAssigneeSyncTests
                 cards, h.Gate(), h.Boards.Slice.Callers, linear, writer, h.Progress(), h.Boards.Slice.Store);
             var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
             var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, source);
-            var optIn = new SetBoardAssigneeService(h.Boards.Views.Views, source, writer, h.Boards.Slice.Callers);
+            var optIn = new SetBoardAssigneeService(h.Boards.Views.Views, source, writer);
             return new World(h, linear, cards, source, create, optIn);
         }
 

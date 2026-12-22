@@ -872,8 +872,7 @@ The `board-linear-sync` service refreshes these boards every two minutes.
 - An issue that is unassigned or closed leaves the board. Its card, links and history are kept, and the same card
   returns with the issue. Board settings lists kept cards under **Saved cards**.
 - A failed or partial read changes nothing. The read stops at 100 pages, 5,000 issues or 30 seconds.
-- Only the owner, their mate and Sindri's services can make, connect, read or sync such a board. A plain agent
-  session can't. The ledger and event stream don't filter these events.
+- The owner and any agent session can make, connect, read and sync such a board.
 - A card can't be added by hand. Triage and project boards can't be connected.
 - Sindri only reads from Linear.
 

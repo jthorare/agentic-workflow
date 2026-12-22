@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -10,20 +9,15 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The owner's opt-in of a manual board to the assigned-to-me source, then its first sync. Cards and links stay; until that sync completes the board shows what it showed.
+/// The opt-in of a manual board to the assigned-to-me source, then its first sync. Cards and links stay; until that sync completes the board shows what it showed.
 /// Refused for a project board and for Triage, which receives intake. Asking again just syncs.
 /// </summary>
-internal sealed class SetBoardAssigneeService(IViewReader views, BoardLinearProjectSync sync, BoardWriter writer, ICallerContextAccessor callers)
+internal sealed class SetBoardAssigneeService(IViewReader views, BoardLinearProjectSync sync, BoardWriter writer)
     : IService<SetBoardAssigneeRequest, SyncBoardLinearResponse>
 {
     public async ValueTask<Result<SyncBoardLinearResponse>> Handle(SetBoardAssigneeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!BoardAssignee.MayRead(callers.Current))
-        {
-            return SindriErrors.AuthRefused.With("only the owner connects a board to their Linear assignments (run it in your own terminal or the app)");
-        }
-
         if (!BoardId.TryFrom(request.Board, out var id))
         {
             return SindriErrors.InvalidInput.With($"'{request.Board}' is not a board id");
