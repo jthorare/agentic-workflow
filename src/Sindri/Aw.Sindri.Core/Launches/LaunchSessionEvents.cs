@@ -171,12 +171,20 @@ public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liven
 
     /// <summary>Appends 'sandbox.limit-hit' for a limit reached without ending the session, once per launch and kind (the key carries n=1, so a repeat is recorded already and succeeds).</summary>
     /// <param name="launch">The launch.</param>
+    /// <param name="secret">The wrapper's proof.</param>
     /// <param name="kind">Which limit.</param>
     /// <param name="peak">The peak: a count for pids, bytes for memory and disk.</param>
     /// <param name="cancellationToken">Cancels the append.</param>
     /// <returns>Success (also for a repeat), or why the ledger refused.</returns>
-    public async ValueTask<Result<Unit>> LimitHit(LaunchId launch, LimitHitKind kind, long peak, CancellationToken cancellationToken)
+    public async ValueTask<Result<Unit>> LimitHit(LaunchId launch, LaunchSecret secret, LimitHitKind kind, long peak, CancellationToken cancellationToken)
     {
+        using var turn = await liveness.Sessions.Turn(launch, cancellationToken).ConfigureAwait(false);
+        var proven = Verify(launch, secret);
+        if (proven.IsError)
+        {
+            return proven.Error;
+        }
+
         if (held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
