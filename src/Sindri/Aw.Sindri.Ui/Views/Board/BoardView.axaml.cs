@@ -209,6 +209,24 @@ internal sealed partial class BoardView : UserControl
         }
     }
 
+    private void OnToggleRemoved(object? sender, RoutedEventArgs e) => Hub?.ToggleRemovedCards();
+
+    private async void OnUndoRemove(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { JustRemoved: { } card } hub)
+        {
+            await hub.RestoreCardAsync(card, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRestoreCard(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub && sender is Control { DataContext: BoardRemovedCard card })
+        {
+            await hub.RestoreCardAsync(card, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnSyncLinear(object? sender, RoutedEventArgs e)
     {
         if (Hub is { } hub)

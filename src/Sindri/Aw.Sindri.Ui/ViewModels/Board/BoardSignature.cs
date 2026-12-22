@@ -36,6 +36,11 @@ internal static class BoardSignature
             _ = text.Append(CultureInfo.InvariantCulture, $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n");
         }
 
+        foreach (var card in board.Removed ?? [])
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"r\t{card.Id}\t{card.Title}\t{card.Version}\n");
+        }
+
         return text.ToString();
     }
 

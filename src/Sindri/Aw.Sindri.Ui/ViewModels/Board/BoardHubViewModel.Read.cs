@@ -94,6 +94,7 @@ internal sealed partial class BoardHubViewModel
         ClosePeek();
         ClearSettings();
         _cards.Clear();
+        ClearRemoved();
         Columns.Clear();
         AvailableColumns.Clear();
         Buckets.Clear();
@@ -129,6 +130,7 @@ internal sealed partial class BoardHubViewModel
         var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
         PruneRemovedCards(cards);
+        ShowRemoved(composed.Removed);
         ShowSource(composed.Github);
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);

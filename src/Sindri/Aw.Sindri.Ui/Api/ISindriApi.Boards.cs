@@ -101,6 +101,15 @@ internal partial interface ISindriApi
     /// <returns>The updated card or an error.</returns>
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/board-cards/archive: removes a card from its board, or restores it.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="archived">True to remove it, false to restore it.</param>
+    /// <param name="version">The card's version, or null.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated card or an error.</returns>
+    public Task<Result<BoardCardChangedResult>> SetBoardCardArchived(Uri api, string card, bool archived, long? version, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/boards/{board}/bindings: reads a board's auto-move flag and column-to-workflow bindings.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board's id.</param>
