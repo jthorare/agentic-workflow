@@ -12,16 +12,22 @@ namespace Aw.Sindri.Core.Control;
 public sealed class TemporalRuntime(ITemporalServer server, TimeProvider clock)
 {
     private Task _worker = Task.CompletedTask;
+    private Action? _stopWorker;
     private int _waitedOut;
 
     /// <summary>How long <see cref="Stop"/> waits for the worker before it stops the server anyway.</summary>
     public static TimeSpan WorkerStopWait { get; } = TimeSpan.FromSeconds(5);   // the SDK worker drains in about 1.3 s; with a server that exits promptly on SIGTERM the stop answers within the CLI's 10 s
 
+    /// <summary>Stops the worker ahead of the shutdown, so no workflow moves while the launched sessions are ended.</summary>
+    public void StopWorker() => Volatile.Read(ref _stopWorker)?.Invoke();
+
     /// <summary>Records the worker serve runs; it stops once the shutdown is requested.</summary>
     /// <param name="worker">The worker's run, which completes once it has stopped.</param>
-    public void Track(Task worker)
+    /// <param name="stop">What <see cref="StopWorker"/> runs; null when only the shutdown stops this worker.</param>
+    public void Track(Task worker, Action? stop = null)
     {
         ArgumentNullException.ThrowIfNull(worker);
+        Volatile.Write(ref _stopWorker, stop);
         Volatile.Write(ref _worker, worker);
     }
 

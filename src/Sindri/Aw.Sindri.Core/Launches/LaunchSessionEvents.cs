@@ -232,6 +232,11 @@ public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liven
         }
 
         var launch = ended.Launch;
+        if (ended.Reason == SessionEndReason.Exit && liveness.IsInterrupting(launch))
+        {
+            ended = ended with { Reason = SessionEndReason.Interrupted, ExitCode = null };   // the wrapper's own report of the kill says exit too: whichever comes first records the stop
+        }
+
         var admitted = await admission.Admit(launch, id: null, cancellationToken).ConfigureAwait(false);
         var (input, output) = await TokensWithin(launch, cancellationToken).ConfigureAwait(false);
         var entry = events.Entry(EventTypes.SessionEnded, ended with { InputTokens = input, OutputTokens = output }, $"{EventTypes.SessionEnded}:{launch.Value}", admitted.Item);

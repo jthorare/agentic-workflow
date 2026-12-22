@@ -16,6 +16,7 @@ internal sealed partial class GraphAgentLoop
         var why = state.EndedAs switch
         {
             AgentSessionEnd.Lost => "lost: the session stopped heartbeating",
+            AgentSessionEnd.Interrupted => "interrupted: Sindri stopped while the session was working",
             AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no report",
             AgentSessionEnd.Exit or AgentSessionEnd.Limit or null or _ => $"exit: the agent exited (code {state.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}) without reporting",
         };

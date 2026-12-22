@@ -38,6 +38,9 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
     public Func<string, CancellationToken, ValueTask<McpTarget?>> McpFor { get; init; } = static (_, _) => ValueTask.FromResult<McpTarget?>(null);
 
     /// <summary>Records the end of the launch's session (exit) when the launch is live; Stop calls it after the host stopped the session.</summary>
+    public Action<LaunchId, bool> Interrupting { get; init; } = static (_, _) => { };
+
+    /// <summary>Marks a stopped session's row as over (see <see cref="Launcher"/>).</summary>
     public Func<LaunchId, CancellationToken, ValueTask> EndLive { get; init; } = static (_, _) => ValueTask.CompletedTask;
 
     /// <summary>Whether a launch has a live session (its 'launches' view row is live); a cursor-config Step replaces a dead launch's .cursor/cli.json and refuses a live one's. Live by default: nothing is replaced unless the product says the launch is gone.</summary>
