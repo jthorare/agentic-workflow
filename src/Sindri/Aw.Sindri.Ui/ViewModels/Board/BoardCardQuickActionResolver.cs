@@ -13,7 +13,6 @@ internal static class BoardCardQuickActionResolver
 
     private static readonly string[] _todoNames = ["To Do", "Todo"];
     private static readonly string[] _inProgressNames = ["In Progress", "Doing", "Active"];
-    private static readonly string[] _doneNames = ["Done", "Merged", "Shipped", "Closed"];
 
     /// <summary>Resolves the 1-click primary Quick Action for a stored card in its current column.</summary>
     /// <param name="card">The board card.</param>
@@ -30,9 +29,9 @@ internal static class BoardCardQuickActionResolver
         var nextColumn = NextColumn(card.Column, context.Columns);
         return card.Column switch
         {
-            var col when IsBacklog(col) => ResolveBacklogPrimary(boundSlug, context.Columns, nextColumn),
-            var col when IsTodo(col) => ResolveTodoPrimary(boundSlug, context.Columns, nextColumn),
-            var col when IsInProgress(col) => ResolveInProgressPrimary(boundSlug, context.Columns, nextColumn),
+            var col when IsBacklog(col) => ResolveBacklogPrimary(boundSlug, nextColumn),
+            var col when IsTodo(col) => ResolveTodoPrimary(boundSlug, nextColumn),
+            var col when IsInProgress(col) => ResolveInProgressPrimary(boundSlug, nextColumn),
             var col when IsDrafts(col) => ResolveDraftsPrimary(boundSlug, context, nextColumn),
             var col when IsInReview(col) => ResolveInReviewPrimary(boundSlug, context, nextColumn),
             var col when BoardColumnViewModel.IsDoneName(col) => ResolveDonePrimary(card, boundSlug, context),
@@ -61,77 +60,59 @@ internal static class BoardCardQuickActionResolver
         return items;
     }
 
-    private static BoardCardQuickAction? ResolveBacklogPrimary(string boundSlug, IReadOnlyList<string> columns, string? nextColumn)
-    {
-        if (boundSlug.Length > 0)
-        {
-            return RunAction("Start Design", boundSlug);
-        }
+    private static BoardCardQuickAction? ResolveBacklogPrimary(string boundSlug, string? nextColumn) =>
+        boundSlug.Length > 0
+            ? RunAction("Start Design", boundSlug)
+            : nextColumn is not null
+                ? MoveAction($"Start → {nextColumn}", nextColumn)
+                : null;
 
-        var target = FindColumn(columns, _todoNames) ?? nextColumn;
-        return target is not null ? MoveAction("Start Design →", target) : null;
-    }
+    private static BoardCardQuickAction? ResolveTodoPrimary(string boundSlug, string? nextColumn) =>
+        boundSlug.Length > 0
+            ? RunAction("Design", boundSlug)
+            : nextColumn is not null
+                ? MoveAction($"Start → {nextColumn}", nextColumn)
+                : null;
 
-    private static BoardCardQuickAction? ResolveTodoPrimary(string boundSlug, IReadOnlyList<string> columns, string? nextColumn)
-    {
-        if (boundSlug.Length > 0)
-        {
-            return RunAction("Design", boundSlug);
-        }
-
-        var target = FindColumn(columns, _inProgressNames) ?? nextColumn;
-        return target is not null ? MoveAction("Start Build →", target) : null;
-    }
-
-    private static BoardCardQuickAction? ResolveInProgressPrimary(string boundSlug, IReadOnlyList<string> columns, string? nextColumn)
-    {
-        if (boundSlug.Length > 0)
-        {
-            return RunAction("Build", boundSlug);
-        }
-
-        var target = FindColumn(columns, "Drafts") ?? nextColumn;
-        if (target is null)
-        {
-            return null;
-        }
-
-        var label = string.Equals(target, "Drafts", StringComparison.OrdinalIgnoreCase)
-            ? "Move to Drafts →"
-            : $"Move to {target} →";
-        return MoveAction(label, target);
-    }
+    private static BoardCardQuickAction? ResolveInProgressPrimary(string boundSlug, string? nextColumn) =>
+        boundSlug.Length > 0
+            ? RunAction("Build", boundSlug)
+            : nextColumn is not null
+                ? MoveAction($"Move to {nextColumn} →", nextColumn)
+                : null;
 
     private static BoardCardQuickAction? ResolveDraftsPrimary(string boundSlug, BoardCardQuickActionContext context, string? nextColumn)
     {
+        if (nextColumn is not null)
+        {
+            return MoveAction($"Advance → {nextColumn}", nextColumn);
+        }
+
         if (boundSlug.Length > 0)
         {
             return RunAction("Review", boundSlug);
         }
 
-        if (context.ActiveWorkflows.Contains(DraftsDefaultWorkflow))
-        {
-            return RunAction("Review", DraftsDefaultWorkflow);
-        }
-
-        var target = FindColumn(context.Columns, "In Review") ?? nextColumn;
-        return target is not null ? MoveAction($"Advance → {target}", target) : null;
+        return context.ActiveWorkflows.Contains(DraftsDefaultWorkflow)
+            ? RunAction("Review", DraftsDefaultWorkflow)
+            : null;
     }
 
     private static BoardCardQuickAction? ResolveInReviewPrimary(string boundSlug, BoardCardQuickActionContext context, string? nextColumn)
     {
+        if (nextColumn is not null)
+        {
+            return MoveAction($"Advance → {nextColumn}", nextColumn);
+        }
+
         if (boundSlug.Length > 0)
         {
             return RunAction("Champion", boundSlug);
         }
 
-        if (context.ActiveWorkflows.Contains(InReviewDefaultWorkflow))
-        {
-            return RunAction("Champion", InReviewDefaultWorkflow);
-        }
-
-        var target = FindColumn(context.Columns, _doneNames) ?? nextColumn;
-        return target is not null ? MoveAction($"Advance → {target}", target) : null;
+        return context.ActiveWorkflows.Contains(InReviewDefaultWorkflow)
+            ? RunAction("Champion", InReviewDefaultWorkflow)
+            : null;
     }
 
     private static BoardCardQuickAction? ResolveDonePrimary(BoardCardViewModel card, string boundSlug, BoardCardQuickActionContext context)
@@ -153,12 +134,7 @@ internal static class BoardCardQuickActionResolver
 
     private static void AddAdvanceMenuItem(List<BoardCardQuickAction> items, string column, IReadOnlyList<string> columns)
     {
-        var target = IsDrafts(column)
-            ? FindColumn(columns, "In Review") ?? NextColumn(column, columns)
-            : IsInReview(column)
-                ? FindColumn(columns, _doneNames) ?? NextColumn(column, columns)
-                : NextColumn(column, columns);
-        if (target is not null && !string.Equals(target, column, StringComparison.OrdinalIgnoreCase))
+        if (NextColumn(column, columns) is { } target && !string.Equals(target, column, StringComparison.OrdinalIgnoreCase))
         {
             items.Add(MoveAction($"Advance → {target}", target));
         }
@@ -182,6 +158,10 @@ internal static class BoardCardQuickActionResolver
         else if (IsInReview(column))
         {
             items.Add(RunAction("Address Review", AddressReviewWorkflow));
+            if (!string.Equals(boundSlug, InReviewDefaultWorkflow, StringComparison.OrdinalIgnoreCase))
+            {
+                items.Add(RunAction("Run Champion", boundSlug.Length > 0 ? boundSlug : InReviewDefaultWorkflow));
+            }
         }
     }
 
@@ -238,22 +218,6 @@ internal static class BoardCardQuickActionResolver
             if (string.Equals(columns[i], column, StringComparison.OrdinalIgnoreCase))
             {
                 return columns[i + 1];
-            }
-        }
-
-        return null;
-    }
-
-    private static string? FindColumn(IReadOnlyList<string> columns, params string[] names)
-    {
-        foreach (var candidate in names)
-        {
-            foreach (var col in columns)
-            {
-                if (string.Equals(col, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return col;
-                }
             }
         }
 

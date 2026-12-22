@@ -13,7 +13,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Guarded transition dispatch, durable dedupe, explicit retry, and AutoMove outcome handling for board bindings (issue 5248).
+/// Guarded transition dispatch, durable dedupe and explicit retry for board bindings (issue 5248). What happens to the card when the run ends is <see cref="BoardRunOutcomes"/>.
 /// Evaluates bindings inside <see cref="ICardAutomationGate.Automated"/> and releases the non-reentrant per-card lock before invoking
 /// <see cref="IGraphRunStarter.Start"/> (which acquires the same gate via <c language="text">GraphRunStarter.WithCard</c>).
 /// </summary>
@@ -55,71 +55,6 @@ internal sealed class BoardBindingDispatcher(
         return await ExecutePlans(planned.Value, grant, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <inheritdoc />
-    public async ValueTask<Result<bool>> ApplyOutcome(BoardCardId card, BoardBindingId binding, bool succeeded, CancellationToken cancellationToken = default)
-    {
-        if (!succeeded)
-        {
-            return false;
-        }
-
-        var moved = await gate.Automated(card, (freshCard, ct) => MoveOnOutcome(freshCard, binding, ct), cancellationToken).ConfigureAwait(false);
-        if (moved.IsError)
-        {
-            return moved.Error;
-        }
-
-        if (moved.Value.Next is { } next)
-        {
-            var chained = await DispatchDetailed(next, cancellationToken).ConfigureAwait(false);
-            if (chained.IsError)
-            {
-                return chained.Error;
-            }
-        }
-
-        return moved.Value.Changed;
-    }
-
-    private async ValueTask<Result<(bool Changed, BoardBindingTransition? Next)>> MoveOnOutcome(BoardCardRow freshCard, BoardBindingId binding, CancellationToken ct)
-    {
-        var dest = await OutcomeDestination(freshCard, binding, ct).ConfigureAwait(false);
-        if (dest.IsError || dest.Value is null)
-        {
-            return dest.IsError ? dest.Error : (false, null);
-        }
-
-        var moved = await cards.Move(new BoardCardMoving(freshCard.Id, dest.Value, freshCard.Version, Automated: true), ct).ConfigureAwait(false);
-        if (moved.IsError)
-        {
-            return moved.Error;
-        }
-
-        var next = moved.Value.Changed
-            ? new BoardBindingTransition(moved.Value.Card.Id, moved.Value.Card.Version, BoardBindingRules.EventEnter, freshCard.Column, dest.Value, OriginBinding: binding)
-            : null;
-        return (moved.Value.Changed, next);
-    }
-
-    private async ValueTask<Result<string?>> OutcomeDestination(BoardCardRow freshCard, BoardBindingId binding, CancellationToken ct)
-    {
-        var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is not { AutoMove: true })
-        {
-            return board.IsError ? board.Error : Results.Success<string?>(value: null);
-        }
-
-        var row = await store.Views.Get<BoardBindingRow>(ViewNames.BoardBindings, binding.Value, ct).ConfigureAwait(false);
-        if (row.IsError || row.Value is not { Disabled: false, OutcomeDestination: { Length: > 0 } dest })
-        {
-            return row.IsError ? row.Error : Results.Success<string?>(value: null);
-        }
-
-        return string.Equals(freshCard.Column, dest, StringComparison.OrdinalIgnoreCase)
-            ? Results.Success<string?>(value: null)
-            : Results.Success<string?>(dest);
-    }
-
     private async ValueTask<Result<DispatchBatch>> PlanUnderLock(BoardCardRow freshCard, BoardBindingTransition transition, CancellationToken ct)
     {
         if (freshCard.Version != transition.ExpectedVersion)
@@ -130,7 +65,7 @@ internal sealed class BoardBindingDispatcher(
         }
 
         var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is null)
+        if (board.IsError || board.Value is not { Archived: false })
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {freshCard.Board.Value}");
         }
@@ -141,7 +76,36 @@ internal sealed class BoardBindingDispatcher(
             return bindings.Error;
         }
 
-        return await EvaluateBindings(freshCard, board.Value, transition, bindings.Value, ct).ConfigureAwait(false);
+        var batch = await EvaluateBindings(freshCard, board.Value, transition, bindings.Value, ct).ConfigureAwait(false);
+        return batch is { IsSuccess: true, Value.Plans.Count: > 0 } && board.Value.AutoMove && transition.RetryAttempt == 0 && !string.Equals(transition.Event, BoardBindingRules.EventAction, StringComparison.OrdinalIgnoreCase)
+            ? await StopChain(freshCard, batch.Value, ct).ConfigureAwait(false)
+            : batch;
+    }
+
+    // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
+    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, DispatchBatch batch, CancellationToken ct)
+    {
+        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, ct).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true))
+        {
+            return batch;
+        }
+
+        if (store.Held.Current is not { } grant)
+        {
+            return BoardBindings.NotRunning();
+        }
+
+        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column);
+        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(card)), grant, ct).ConfigureAwait(false);
+        return recorded.IsError
+            ? recorded.Error
+            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], []);
     }
 
     private async ValueTask<Result<DispatchBatch>> EvaluateBindings(
@@ -271,11 +235,16 @@ internal sealed class BoardBindingDispatcher(
             payload[key] = value;
         }
 
-        // why: CardBoundRun.CardOf reads trigger.payload.cardId; always stamp the bound card so templates and hands-off cancellation bind reliably
+        // why: CardBoundRun.CardOf reads trigger.payload.cardId; always stamp cardId, title, and issueKey so templates and hands-off cancellation bind reliably
         payload["cardId"] = card.Id.Value;
+        payload["title"] ??= card.Title;
+        if (card.IssueKey is { Length: > 0 } issueKey)
+        {
+            payload["issueKey"] ??= issueKey;
+        }
         var trigger = new JsonObject
         {
-            ["kind"] = "board_binding",
+            ["kind"] = BoardRunTrigger.Kind,
             ["bindingId"] = binding.Id.Value,
             ["bindingRevision"] = binding.Revision,
             ["event"] = transitionEvent,
@@ -283,6 +252,11 @@ internal sealed class BoardBindingDispatcher(
             ["cardId"] = card.Id.Value,
             ["payload"] = payload,
         };
+        if (binding.OutcomeDestination is { Length: > 0 })
+        {
+            trigger[BoardRunTrigger.CardVersionField] = card.Version;   // why: the outcome move (issue 5567) happens only when nobody moved the card since this version
+        }
+
         return trigger.ToJsonString();
     }
 

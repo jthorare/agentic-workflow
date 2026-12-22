@@ -63,4 +63,16 @@ public interface IOpenTerminalPane : IAsyncDisposable
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Success: an offset past the history is clamped, not refused.</returns>
     public ValueTask<Result<Unit>> Scroll(int back, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Handles a mouse-wheel or trackpad scroll delta (positive up / back, negative down / towards live) at the 1-based cell (<paramref name="col"/>, <paramref name="row"/>).
+    /// On the normal screen with scrollback history, adjusts the scrollback offset by <paramref name="delta"/> rows; on the alternate screen (or a pane with mouse reporting
+    /// enabled and no history), forwards mouse wheel escape sequences or Up/Down keys so full-screen TUI agent chats scroll natively.
+    /// </summary>
+    /// <param name="delta">Relative rows to scroll: positive up / into history, negative down / towards live.</param>
+    /// <param name="col">1-based pointer column in the pane, or 0 to use the pane center.</param>
+    /// <param name="row">1-based pointer row in the pane, or 0 to use the pane center.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Success, or an error when the pane is gone.</returns>
+    public ValueTask<Result<Unit>> Wheel(int delta, int col, int row, CancellationToken cancellationToken);
 }

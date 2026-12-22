@@ -52,6 +52,10 @@
     {
       "file": "invalid/duplicate-column.diagram.json",
       "reason": "er table with two columns of one name"
+    },
+    {
+      "file": "invalid/negative-line.diagram.json",
+      "reason": "line chart value below 0"
     }
   ]
 }

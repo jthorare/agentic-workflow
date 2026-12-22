@@ -51,6 +51,9 @@ public static partial class EventTypes
     /// <summary>A tracked worktree was removed.</summary>
     public const string WorktreeReleased = "worktree.released";
 
+    /// <summary>The collision radar found two active worktrees that change the same files or one Terraform root (#5511 PR 4).</summary>
+    public const string CollisionDetected = "collision.detected";
+
     /// <summary>The owner asked to focus a Rex block, and it did or did not work (audit row, not public).</summary>
     public const string RexFocusAttempted = "rex.focus.attempted";
 
@@ -60,6 +63,9 @@ public static partial class EventTypes
     /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
     public const string BoardSettingsUpdated = "board.settings.updated";
 
+    /// <summary>A board was archived or restored.</summary>
+    public const string BoardArchived = "board.archived";
+
     /// <summary>A column-to-workflow binding was created or updated on a board (issue 5248).</summary>
     public const string BoardBindingSaved = "board.binding.saved";
 
@@ -68,4 +74,7 @@ public static partial class EventTypes
 
     /// <summary>A board column-to-workflow binding dispatched a workflow run for a card transition (durable dedupe record; issue 5248).</summary>
     public const string BoardBindingDispatched = "board.binding.dispatched";
+
+    /// <summary>The one decision about the card of a run that a board binding started (issue 5567): moved to the outcome column, or left with a reason.</summary>
+    public const string BoardBindingSettled = "board.binding.settled";
 }

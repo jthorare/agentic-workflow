@@ -16,4 +16,8 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
 
     /// <summary>The Rex blocks the card's live linked sessions run in (their aw:fleet REX_BLOCK), distinct and sorted; empty when none runs in Rex.</summary>
     public IReadOnlyList<string> RexBlocks { get; init; } = [];
+
+    /// <summary>The latest live workflow run bound to this card, joined read-side from the workflow-runs view; left out when there is none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardCardRunSummary? LatestRun { get; init; }
 }

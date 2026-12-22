@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -26,13 +27,15 @@ public sealed class GetBoardsServiceTests
     private readonly FakeReviewFacts _facts = new();
     private readonly InMemorySessionSnapshot _snapshot = new();
     private readonly FakeFleetStates _fleet = new();
+    private readonly FakeLaunchFiles _launchFiles = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private GetBoardsService Service(bool caller = true, CallerContext? who = null) => new(
         _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
-        new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)));
+        new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)),
+        _launchFiles);
 
     private async Task Board()
     {
@@ -165,6 +168,106 @@ public sealed class GetBoardsServiceTests
         var onError = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
         Assert.True(onError.IsSuccess);
         Assert.Empty(Assert.Single(onError.Value.Board!.Cards).RexBlocks);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_surfaces_its_latest_live_workflow_run_and_skips_test_runs()
+    {
+        await Board();
+        var card = BoardCardId.From("crd-run-1");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, _board, "To Do", "Ship workflow status", IssueKey: null, PrimaryPr: null));
+        var wfId = Core.Graph.Ids.WorkflowId.From("WF-00000000000000000000000000000001");
+        var trigger = """{"kind":"board_binding","payload":{"cardId":"crd-run-1"}}""";
+
+        // No run yet -> LatestRun is null
+        var before = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.Null(Assert.Single(before.Value.Board!.Cards).LatestRun);
+
+        // Failed live run surfaces with slug, status, and error
+        var failedId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@1:1");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(failedId, wfId, Revision: 1, trigger, "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(failedId, "failed", "SND-GRAPH-133 missing title", "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+
+        // Newer test run must be ignored
+        var testId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@1:1000000001");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(testId, wfId, Revision: 1, trigger, "owner", Core.Graph.Runs.WorkflowRunMode.Test));
+
+        var failed = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        var failedRun = Assert.Single(failed.Value.Board!.Cards).LatestRun;
+        Assert.NotNull(failedRun);
+        Assert.Equal((failedId, "stage-todo-design", "failed", "SND-GRAPH-133 missing title"), (failedRun.RunId, failedRun.Workflow, failedRun.Status, failedRun.Error));
+
+        // Active running run supersedes the earlier failed run
+        var runningId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@1:2");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runningId, wfId, Revision: 1, trigger, "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+        var running = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        var runningRun = Assert.Single(running.Value.Board!.Cards).LatestRun;
+        Assert.NotNull(runningRun);
+        Assert.Equal((runningId, "stage-todo-design", "running", null), (runningRun.RunId, runningRun.Workflow, runningRun.Status, runningRun.Error));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_attaches_its_live_workflow_launch_session_and_surfaces_owner_waiting_prompt()
+    {
+        await Board();
+        var card = BoardCardId.From("crd-wait-1");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, _board, "To Do", "Fix Healthy descender", IssueKey: "GH-5430", PrimaryPr: null));
+        var wfId = Core.Graph.Ids.WorkflowId.From("WF-00000000000000000000000000000002");
+        var runId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@3:1");
+        var trigger = """{"kind":"board_binding","payload":{"cardId":"crd-wait-1"}}""";
+        var launchId = A.FirstLaunchId;
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, wfId, Revision: 3, trigger, "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.LaunchStarted, new LaunchStarted(
+            launchId, A.FirstItemId, LaunchMode.Open, AgentId.From("antigravity"), SessionId: null, "sindri ITM-1",
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux", "-L", "sindri-launch", "attach", "-t", LaunchSessionName.For(launchId)],
+            CatalogSource.Builtin, "hash")
+        { Run = runId.Value, Node = "interview" });
+
+        // Running turn: live launch session is attached to card.Sessions and LatestRun.LaunchSession
+        var runningCard = Assert.Single((await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!.Cards);
+        var expectedSession = "antigravity/" + LaunchSessionName.For(launchId);
+        Assert.Equal(expectedSession, Assert.Single(runningCard.Sessions));
+        Assert.Equal(("running", expectedSession, null), (runningCard.LatestRun?.Status, runningCard.LatestRun?.LaunchSession, runningCard.LatestRun?.WaitingQuestion));
+
+        // Turn ends with owner-waiting question: status becomes "waiting" with the question text
+        await _h.Fold(EventTypes.LaunchOwnerWaiting, new LaunchOwnerWaiting(launchId, A.FirstItemId, "question", "Should we increase LineHeight to 52?", "/tmp/result.json"));
+        _launchFiles.MarkOwnerWaiting(launchId, waiting: true);
+        _launchFiles.EndTurn(launchId, KnownInstants.Epoch);
+
+        var waitingCard = Assert.Single((await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!.Cards);
+        Assert.Equal(("waiting", expectedSession, "Should we increase LineHeight to 52?"),
+            (waitingCard.LatestRun?.Status, waitingCard.LatestRun?.LaunchSession, waitingCard.LatestRun?.WaitingQuestion));
+        var wire = AwJson.Serialize(waitingCard.LatestRun!, SliceHarness.Json);
+        Assert.DoesNotContain("\"error\"", System.Text.Encoding.UTF8.GetString(wire), StringComparison.Ordinal);
+        Assert.Equal(waitingCard.LatestRun, AwJson.Deserialize<Core.Boards.BoardCardRunSummary>(wire, SliceHarness.Json).Value);
+
+        // Owner replies -> PreInvocation clears .turn-ended -> card returns to "running" without the old prompt
+        _launchFiles.StartTurn(launchId);
+        var resumedCard = Assert.Single((await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!.Cards);
+        Assert.Equal(("running", expectedSession, null),
+            (resumedCard.LatestRun?.Status, resumedCard.LatestRun?.LaunchSession, resumedCard.LatestRun?.WaitingQuestion));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Active_workflow_run_suppresses_duplicate_sessionOnly_ghost_card_for_its_worktree()
+    {
+        await Board();
+        var card = BoardCardId.From("crd-ghost-1");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, _board, "To Do", "#5430 Fix Healthy clip", IssueKey: "GH-5430", PrimaryPr: null));
+        var wfId = Core.Graph.Ids.WorkflowId.From("WF-00000000000000000000000000000003");
+        var runId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@3:458548362");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, wfId, Revision: 3, """{"kind":"board_binding","payload":{"cardId":"crd-ghost-1"}}""", "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+        _snapshot.Publish(new SessionSnapshot(
+            [
+                new ObservedSession(new SessionRef(AgentId.From("antigravity"), SessionId.From("pid-67744-1797717284")), 67744, 1, SessionState.Unknown, StateSource.None, KnownInstants.Epoch)
+                {
+                    Cwd = "/work/agentic-workflow/.claude/worktrees/wf-stage-todo-design-3-458548362-interview",
+                },
+            ],
+            [], [], KnownInstants.Epoch));
+
+        var composed = (await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!;
+        Assert.Null(composed.SessionOnly);
     }
 
     private static FleetStateFile FleetFile(string session, string block, HookState state) =>

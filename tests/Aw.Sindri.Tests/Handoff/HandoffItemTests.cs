@@ -12,6 +12,8 @@ public sealed class HandoffItemTests
 {
     private readonly SliceHarness _h = new();
 
+    private static readonly ColdSwitchBrief _brief = new("Fix the login timeout", "Repro found, fix not written", "src/Login.cs", "Add the retry test", "none");
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private CreateHandoffItemService Service() =>
@@ -24,7 +26,7 @@ public sealed class HandoffItemTests
         using var entered = _h.Callers.Enter(A.Caller().Human().Build());
         var prompt = new string('p', 10_000);
         var request = new CreateHandoffItemRequest("Fix the login timeout", "ci-bot", OfferKey: "offer-7", Branch: "fix/login", Prompt: prompt,
-            Links: [new HandoffLink("Ticket", "https://example.test/t/7")], Labels: ["bug"]);
+            Links: [new HandoffLink("Ticket", "https://example.test/t/7")], Labels: ["bug"], Brief: _brief);
 
         var result = await Service().Handle(request, Token);
 
@@ -33,6 +35,7 @@ public sealed class HandoffItemTests
         var created = _h.Events.Payload<ItemCreated>(_h.Store.Events[0]).Value;
         Assert.Equal(EventTypes.ItemCreated, _h.Store.Events[0].Envelope.Type);
         Assert.Equal(4000, created.Body!.Length);
+        Assert.StartsWith(_brief.Render(), created.Body, StringComparison.Ordinal);
         var handoff = _h.Store.Events[1];
         Assert.Equal(EventTypes.ItemHandoff, handoff.Envelope.Type);
         Assert.Equal("handoff:ci-bot", handoff.Envelope.Actor);
@@ -40,6 +43,7 @@ public sealed class HandoffItemTests
         Assert.Equal(handoff.Sequence, result.Value.Accepted.Sequence);
         var payload = _h.Events.Payload<ItemHandoff>(handoff).Value;
         Assert.Equal(prompt, payload.Prompt);
+        Assert.Equal(_brief, payload.Brief);
         Assert.Equal(("offer-7", "ci-bot", "fix/login", result.Value.ItemId), (payload.OfferKey, payload.Source, payload.Branch, payload.Item));
         Assert.Equal([new HandoffLink("Ticket", "https://example.test/t/7")], payload.Links);
         Assert.Equal(["bug"], payload.Labels);
@@ -51,7 +55,7 @@ public sealed class HandoffItemTests
         _ = await _h.HoldLease();
         using var entered = _h.Callers.Enter(A.Caller().Human().Build());
 
-        var result = await Service().Handle(new CreateHandoffItemRequest("Try it", "local"), Token);
+        var result = await Service().Handle(new CreateHandoffItemRequest("Try it", "local", Brief: _brief), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal(result.Value.ItemId.Value, result.Value.OfferKey);
@@ -64,7 +68,7 @@ public sealed class HandoffItemTests
     [InlineData("")]
     public void A_source_outside_a_to_z_digits_dot_underscore_and_dash_is_invalid(string source)
     {
-        var result = new CreateHandoffItemValidator().Validate(new CreateHandoffItemRequest("Title", source));
+        var result = new CreateHandoffItemValidator().Validate(new CreateHandoffItemRequest("Title", source, Brief: _brief));
 
         Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
     }
@@ -74,8 +78,8 @@ public sealed class HandoffItemTests
     {
         var validator = new CreateHandoffItemValidator();
 
-        Assert.True(validator.Validate(new CreateHandoffItemRequest("Title", "ci-bot", Prompt: new string('p', 65_536))).IsSuccess);
-        Assert.Equal(SindriErrors.InvalidInput.Code, validator.Validate(new CreateHandoffItemRequest("Title", "ci-bot", Prompt: new string('p', 65_537))).Error.Code);
+        Assert.True(validator.Validate(new CreateHandoffItemRequest("Title", "ci-bot", Prompt: new string('p', 65_536), Brief: _brief)).IsSuccess);
+        Assert.Equal(SindriErrors.InvalidInput.Code, validator.Validate(new CreateHandoffItemRequest("Title", "ci-bot", Prompt: new string('p', 65_537), Brief: _brief)).Error.Code);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -84,7 +88,7 @@ public sealed class HandoffItemTests
     [InlineData("", "https://example.test/t/7")]
     public void A_link_without_a_label_or_an_http_url_is_invalid(string label, string url)
     {
-        var result = new CreateHandoffItemValidator().Validate(new CreateHandoffItemRequest("Title", "ci-bot", Links: [new HandoffLink(label, url)]));
+        var result = new CreateHandoffItemValidator().Validate(new CreateHandoffItemRequest("Title", "ci-bot", Links: [new HandoffLink(label, url)], Brief: _brief));
 
         Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
     }
@@ -95,7 +99,7 @@ public sealed class HandoffItemTests
         _ = await _h.HoldLease();
         using var entered = _h.Callers.Enter(A.Caller().Human().Build());
 
-        var result = await Service().Handle(new CreateHandoffItemRequest(" ", "ci-bot"), Token);
+        var result = await Service().Handle(new CreateHandoffItemRequest(" ", "ci-bot", Brief: _brief), Token);
 
         Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
         Assert.Empty(_h.Store.Events);
@@ -106,7 +110,7 @@ public sealed class HandoffItemTests
     {
         _ = await _h.HoldLease();
         using var entered = _h.Callers.Enter(A.Caller().Human().Build());
-        var request = new CreateHandoffItemRequest("Fix the login timeout", "ci-bot", OfferKey: "offer-7");
+        var request = new CreateHandoffItemRequest("Fix the login timeout", "ci-bot", OfferKey: "offer-7", Brief: _brief);
 
         var first = await Service().Handle(request, Token);
         var second = await Service().Handle(request, Token);
@@ -125,8 +129,8 @@ public sealed class HandoffItemTests
         _ = await _h.HoldLease();
         using var entered = _h.Callers.Enter(A.Caller().Human().Build());
 
-        var first = await Service().Handle(new CreateHandoffItemRequest("One", "ci-bot", OfferKey: "offer-7"), Token);
-        var second = await Service().Handle(new CreateHandoffItemRequest("Two", "other-bot", OfferKey: "offer-7"), Token);
+        var first = await Service().Handle(new CreateHandoffItemRequest("One", "ci-bot", OfferKey: "offer-7", Brief: _brief), Token);
+        var second = await Service().Handle(new CreateHandoffItemRequest("Two", "other-bot", OfferKey: "offer-7", Brief: _brief), Token);
 
         Assert.NotEqual(first.Value.ItemId, second.Value.ItemId);
     }
@@ -138,7 +142,7 @@ public sealed class HandoffItemTests
         var session = A.Caller().Session().Launched().Build();
         using var entered = _h.Callers.Enter(session);
 
-        var result = await Service().Handle(new CreateHandoffItemRequest("From a session", "ci-bot"), Token);
+        var result = await Service().Handle(new CreateHandoffItemRequest("From a session", "ci-bot", Brief: _brief), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         var handoff = _h.Store.Events.Single(e => e.Envelope.Type == EventTypes.ItemHandoff);
