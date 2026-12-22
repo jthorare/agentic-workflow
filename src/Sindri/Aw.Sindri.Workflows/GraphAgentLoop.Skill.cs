@@ -176,7 +176,7 @@ internal sealed partial class GraphAgentLoop
         }
 
         await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        var finished = FinishSkill(started.Started.Input, ending, outcome, address, closed);
+        var finished = FinishSkill(started.Started.Input, ending, outcome, address, closed, started.Watch!.Block.Pushes, started.Started.Branch);
         return finished with { Tokens = spent + closed.Tokens };
     }
 
@@ -214,14 +214,20 @@ internal sealed partial class GraphAgentLoop
         return (ending, outcome, closed);
     }
 
-    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed)
+    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false, string? branch = null)
     {
         if (ending.Failure is not null || outcome is null)
         {
-            return Failed(input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
+            var failure = ending.Failure ?? "the skill ended with no outcome";
+            if (pushes)
+            {
+                failure += $"; any commits stay on local branch {branch ?? address.WorkBranch}, and if git rejected a push its reason is in the session's output";
+            }
+
+            return Failed(input, failure, ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
-        var succeeded = Succeeded(input, ending.Outputs, address, closed);
+        var succeeded = Succeeded(input, ending.Outputs, branch ?? address.WorkBranch, closed);
         return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
     }
 

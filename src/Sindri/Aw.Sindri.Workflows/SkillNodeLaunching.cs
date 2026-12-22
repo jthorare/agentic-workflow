@@ -115,6 +115,8 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         }
 
         var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved) with { PrHeadBranch = branch.Value };
+        var continued = ContinuedStep.Of(read.Run.Trigger, address.Node, address.ItemIndex);
+        request = continued?.Apply(request) ?? request;
         if (prepared.Node.Pivot)
         {
             var handoff = "\n\n" + AgentNodeLaunching.Handoff(prepared.Node).Render();
@@ -130,7 +132,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var watch = launched.Failure is null && !launched.Waiting
             ? new SkillWatch(request.Launch.Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
             : null;
-        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut), watch);
+        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch);
     }
 
     private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly)
