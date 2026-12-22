@@ -21,6 +21,8 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=scripts/mac/common.sh
 . "$HERE/mac/common.sh"
+# no git call here reads your git config: a job of the Mac box can write it, and it can send a fetch somewhere else
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 HOME_DIR=${AW_IOS_RELEASE_HOME:-$HOME/.aw-ios-release}
 CONF=$HOME_DIR/release.conf KEY=$HOME_DIR/AuthKey.p8 CLONE=$HOME_DIR/repo.git SRC=$HOME_DIR/src STATE=$HOME_DIR/state LOCK=$HOME_DIR/lock
 dry="" force="" build=""
@@ -54,6 +56,10 @@ failed() {
 
 # ---- settings ----
 umask 077; mkdir -p "$HOME_DIR"; [ -n "$dry" ] || mkdir -p "$STATE"
+# by its real path from here on: a sandbox profile compares those
+HOME_DIR=$(aw_key_folder) || { echo "error: AW_IOS_RELEASE_HOME is no folder a sandbox profile can name"; exit 1; }
+CONF=$HOME_DIR/release.conf KEY=$HOME_DIR/AuthKey.p8 CLONE=$HOME_DIR/repo.git SRC=$HOME_DIR/src STATE=$HOME_DIR/state LOCK=$HOME_DIR/lock
+NUGET=$HOME_DIR/nuget PROFILE=$HOME_DIR/build.sb
 gaps=""
 aw_private "$HOME_DIR" || failed "others can read $HOME_DIR: chmod 700 $HOME_DIR"
 for f in "$CONF" "$KEY"; do
@@ -91,12 +97,11 @@ tidy() { [ -z "$raw" ] || rm -f "$raw"; rm -f "${options:-}"; rm -rf "$LOCK"; }
 trap tidy EXIT; trap 'aw_end_child; exit 143' TERM INT
 
 # ---- 1. main ----
-git_() { git -c credential.helper= "$@"; }
 [ -d "$CLONE" ] || git_ clone -q --bare "https://github.com/$repo.git" "$CLONE" 2>/dev/null || failed "could not fetch $repo"
 git_ -C "$CLONE" fetch -q origin "+refs/heads/main:refs/heads/main" 2>/dev/null || failed "could not fetch $repo"
 last=$(get last-published-sha); last_build=$(get last-build-number); last_build=${last_build:-0}
 case "$last_build" in *[!0-9]*) failed "$STATE/last-build-number is not a number: write the last build number of App Store Connect in it" ;; esac
-if [ -n "$last" ] && ! git -C "$CLONE" merge-base --is-ancestor "$last" refs/heads/main 2>/dev/null; then
+if [ -n "$last" ] && ! git_ -C "$CLONE" merge-base --is-ancestor "$last" refs/heads/main 2>/dev/null; then
   failed "the last published commit $last is not in main any more; if main was rewritten on purpose, delete $STATE/last-published-sha"
 fi
 
@@ -119,7 +124,7 @@ ci_state() {
 }
 [ -n "$(echo "$checks" | tr -d '| ')" ] || failed "REQUIRED_CHECKS in $CONF is empty"
 pick="" top="" why=""
-for c in $(git -C "$CLONE" rev-list --first-parent -n 100 refs/heads/main ${last:+"^$last"}); do
+for c in $(git_ -C "$CLONE" rev-list --first-parent -n 100 refs/heads/main ${last:+"^$last"}); do
   case $(ci_state "$c") in
     green) pick=$c; break ;;
     pending) w="CI has not finished" ;;
@@ -152,7 +157,7 @@ if [ -n "$last" ] && [ "$last" != "$sha" ] && [ -z "$force" ]; then
   [ -n "$paths" ] || paths=$(node "$HERE/ios-ship-paths.mjs" "$CLONE" "$sha" "$project" 2>/dev/null) || paths=""
   if [ -n "$paths" ]; then
     specs=(); while IFS= read -r p; do [ -z "$p" ] || specs+=(":(top,literal)$p"); done <<<"$paths"
-    if git -C "$CLONE" diff --quiet "$last" "$sha" -- "${specs[@]}"; then
+    if git_ -C "$CLONE" diff --quiet "$last" "$sha" -- "${specs[@]}"; then
       say "nothing the phone app ships changed between ${last:0:7} and $short: no new build"; [ -n "$dry" ] || exit 0
     fi
   fi
@@ -174,16 +179,33 @@ echo "publishing $sha as build $build. Logs: $logs"
 
 # ---- 5. build, unsigned ----
 rm -rf "$SRC"; mkdir -p "$SRC"
-git -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || failed "could not write the files of $sha to $SRC"
+git_ -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || failed "could not write the files of $sha to $SRC"
+# The build runs main's code and its packages, third parties' included. It gets no key: a profile denies it the signing folder
+# but for the copy of the code and a package cache of its own, and it denies the keychain. Signing runs outside the profile.
+write_build_profile() {
+  local d h; h=$(aw_real "$HOME")
+  {
+    echo "(version 1)"; echo "(allow default)"
+    echo "(deny file-read* file-write* (subpath \"$HOME_DIR\"))"
+    echo "(allow file-read-metadata (literal \"$HOME_DIR\"))"
+    for d in "$SRC" "$NUGET"; do echo "(allow file-read* file-write* (subpath \"$d\"))"; done
+    for d in "$h/Library/Keychains" "$h/.ssh" "$h/.config/gh"; do echo "(deny file-read* file-write* (subpath \"$d\"))"; done
+    for d in "$h/Library/LaunchAgents" "$h/.gitconfig" "$h/.config/git"; do echo "(deny file-write* (subpath \"$d\"))"; done
+    aw_sb_no_keychain
+  } >"$PROFILE"
+}
 clean() {
   local e
-  e=(env -i "HOME=$HOME" "PATH=$PATH" "TMPDIR=${TMPDIR:-/tmp}" LANG=en_US.UTF-8 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+  e=(env -i "HOME=$HOME" "PATH=$PATH" "TMPDIR=${TMPDIR:-/tmp}" "NUGET_PACKAGES=$NUGET" LANG=en_US.UTF-8 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
     MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false)
   if [ -n "${DEVELOPER_DIR:-}" ]; then e+=("DEVELOPER_DIR=$DEVELOPER_DIR"); fi
   if [ -n "${DOTNET_ROOT:-}" ]; then e+=("DOTNET_ROOT=$DOTNET_ROOT"); fi
-  "${e[@]}" "$@"
+  "${e[@]}" sandbox-exec -f "$PROFILE" "$@"
 }
 aw_dotnet() { clean dotnet "$@"; }
+mkdir -p "$NUGET"; write_build_profile; echo "the build must not read this" >"$HOME_DIR/probe"
+clean /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
+! clean /bin/cat "$HOME_DIR/probe" >/dev/null 2>&1 || failed "Seatbelt does not keep the build from the signing folder: nothing is built"
 missing=$(aw_ios_missing "$SRC" "$project") || failed "this Mac lacks something the build needs: $(echo "$missing" | sed 's/^- //' | tr '\n' ' ')"
 cd "$SRC" || failed "no $SRC"
 # an unsigned archive has no entitlements, so the signing at the upload would drop them without a word
@@ -204,6 +226,8 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ -n "$app" ] || failed "the build made no .app ($logs/build.log)"
 [ "$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)" = "$bundle" ] || failed "the built app does not have the BUNDLE_ID of release.conf: is CFBundleIdentifier fixed in its Info.plist?"
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
+# a link could point at a file of this Mac, and the upload would carry it to Apple. An iOS app has none.
+[ -z "$(find "$app" "$(dirname "$app")"/*.dSYM -type l -print 2>/dev/null | head -n 1)" ] || failed "the built app or its symbols hold a link: not uploaded"
 # the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
 [ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
 answer=$(aw_plist_value "$app/Info.plist" ITSAppUsesNonExemptEncryption) || answer=""

@@ -3,6 +3,8 @@
 # copies it there once. Each time it fetches main and runs main's own scripts/ios-release.sh, so a change to the release needs
 # no reinstall. It stands alone: nothing else of the repo is next to it. macOS /bin/bash is 3.2.
 set -uo pipefail
+# no git call here reads your git config, which other code of your account can write
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 HOME_DIR=${AW_IOS_RELEASE_HOME:-$HOME/.aw-ios-release}
 CLONE=$HOME_DIR/repo.git
 LOG=$HOME_DIR/logs/agent.log
