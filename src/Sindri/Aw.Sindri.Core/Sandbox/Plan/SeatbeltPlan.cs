@@ -191,7 +191,7 @@ internal static class SeatbeltPlan
             AddRemappedLoginLink(m, real);
 
             _rebase.Add((m.Path, real));
-            var host = m with { Path = real, Source = null };
+            var host = m with { Path = real, Source = null, ResolveRealPath = m.ResolveRealPath || m.Kind == PlanMountKind.PerLaunchDir };
             _ = _moved.Add(host);
             _out.Add(host);
         }
