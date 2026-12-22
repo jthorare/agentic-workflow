@@ -58,6 +58,12 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
             return new("The step ran past its time limit.", Retry);
         }
 
+        // why: the session is closed by now, so the answer goes in before the step is run again
+        if (text.StartsWith("waiting: ", StringComparison.Ordinal))
+        {
+            return new($"Waiting on you: {text["waiting: ".Length..]}", "Open run in card details, answer what it asks, then run the step again.");
+        }
+
         if (!text.StartsWith("SND-", StringComparison.Ordinal))
         {
             return new(Unavailable, Inspect);

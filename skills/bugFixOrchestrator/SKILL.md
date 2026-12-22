@@ -452,4 +452,6 @@ plus `status` (`resolved | partial | unresolved`, the judge's recorded decision)
 }
 ```
 
+Under `AW_RESULT_SKILL`, a run that ends with no pull request adds `report` (`kind`: `done`, `waiting`, `blocked` or `ready_local`; `summary`; see [`report`](../_shared/output-contract.md#report-ending-without-a-pull-request)). Never invent a `pr`.
+
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

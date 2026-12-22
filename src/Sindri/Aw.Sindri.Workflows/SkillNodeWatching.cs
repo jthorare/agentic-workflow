@@ -47,7 +47,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             if (!state.Value.IsLive)
             {
                 var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block);
+                return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block, watch.Launch);
             }
 
             first = false;
@@ -55,7 +55,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             {
                 if (await TurnEnded(watch, resultFile, turn, handled, cancellationToken).ConfigureAwait(false) is { } decision)
                 {
-                    return Ended(state.Value, decision, watch.Block);
+                    return Ended(state.Value, decision, watch.Block, watch.Launch);
                 }
 
                 handled = turn;
@@ -74,6 +74,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         var file = SkillResultFiles.Read(resultFile);
         var prompt = handled is null || file is null ? null : prompted;   // why: as at a turn end, with none handled yet a prompt says nothing about the file
         return SkillResultReader.Decide(Input(watch, file, lastHandled: null, prompt));
+    }
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
@@ -111,8 +112,9 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     /// <param name="session">How the session stands.</param>
     /// <param name="decision">What the result file said.</param>
     /// <param name="block">The block, whose outputs the result's facts are named after.</param>
+    /// <param name="launch">The launch a report is bound to.</param>
     /// <returns>The answer.</returns>
-    internal static SkillNodeEnded Ended(AgentSessionState session, SkillResultDecision decision, SkillBlockManifest block)
+    internal static SkillNodeEnded Ended(AgentSessionState session, SkillResultDecision decision, SkillBlockManifest block, string? launch = null)
     {
         if (decision.Kind == SkillResultKind.StepFailed)
         {
@@ -121,8 +123,10 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
         if (decision is not { Kind: SkillResultKind.Complete, Outcome: { } outcome })
         {
+            var question = decision is { Reason: SkillWaitReason.Question, Text: { } asked } ? Redactor.Default.Scrub(asked).Text : null;
             return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null)
             {
+                Question = question,
                 LostDetail = session.EndedAs is AgentSessionEnd.Lost or AgentSessionEnd.Interrupted ? LostDetail(decision) : null,
             };
         }
@@ -132,6 +136,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         {
             var key = SkillDescriptors.FactKeyOf(block.Name, output.Key);
             outputs[output.Key] = key.IsSuccess && decision.Facts.TryGetValue(key.Value, out var value) ? Redactor.Default.Scrub(value).Text : null;
+        }
+
+        if (decision.Report is { } report)
+        {
+            // why: the host names the launch; the node run that stores this names the run and the step
+            outputs["report"] = new JsonObject { ["kind"] = report.Kind, ["summary"] = Redactor.Default.Scrub(report.Summary).Text, ["launch"] = launch };
         }
 
         return new SkillNodeEnded(session, outcome, outputs.ToJsonString(), Failure: null);
@@ -146,5 +156,5 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     };
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
-        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt };
+        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt, ReportVersion = watch.ReportVersion };
 }

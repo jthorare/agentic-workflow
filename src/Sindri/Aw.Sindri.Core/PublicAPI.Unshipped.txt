@@ -31501,6 +31501,44 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.DoneWithoutCode = "done-without-code" -> string!
+Aw.Sindri.Core.Skills.SkillReport
+override Aw.Sindri.Core.Skills.SkillReport.ToString() -> string!
+static Aw.Sindri.Core.Skills.SkillReport.operator !=(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool
+static Aw.Sindri.Core.Skills.SkillReport.operator ==(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool
+override Aw.Sindri.Core.Skills.SkillReport.GetHashCode() -> int
+Aw.Sindri.Core.Skills.SkillReport.Kind.get -> string!
+Aw.Sindri.Core.Skills.SkillReport.Question.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Question.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Summary.get -> string!
+override Aw.Sindri.Core.Skills.SkillReport.Equals(object? obj) -> bool
+Aw.Sindri.Core.Skills.SkillReport.Kind.init -> void
+Aw.Sindri.Core.Skills.SkillReport.NextAction.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Summary.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Equals(Aw.Sindri.Core.Skills.SkillReport? other) -> bool
+Aw.Sindri.Core.Skills.SkillReport.<Clone>$() -> Aw.Sindri.Core.Skills.SkillReport!
+Aw.Sindri.Core.Skills.SkillReport.Commit.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.NextAction.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Branch.get -> string?
+Aw.Sindri.Core.Skills.SkillReport.Deconstruct(out string! Kind, out string! Summary, out string? Question, out string? NextAction, out string? Branch, out string? Commit) -> void
+const Aw.Sindri.Core.Skills.SkillReport.Version = 1 -> int
+Aw.Sindri.Core.Skills.SkillReport.Branch.init -> void
+Aw.Sindri.Core.Skills.SkillReport.Commit.init -> void
+const Aw.Sindri.Core.Skills.SkillReport.Done = "done" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.Waiting = "waiting" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.Blocked = "blocked" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.NoCodeOutcome = "no_code" -> string!
+const Aw.Sindri.Core.Skills.SkillReport.ReadyLocal = "ready_local" -> string!
+Aw.Sindri.Core.Skills.SkillWatch.ReportVersion.get -> int?
+Aw.Sindri.Core.Skills.SkillWatch.ReportVersion.init -> void
+Aw.Sindri.Core.Skills.SkillResultInput.ReportVersion.init -> void
+Aw.Sindri.Core.Skills.SkillResultInput.ReportVersion.get -> int?
+Aw.Sindri.Core.Skills.SkillResultDecision.Report.get -> Aw.Sindri.Core.Skills.SkillReport?
+Aw.Sindri.Core.Skills.SkillResultDecision.Report.init -> void
+Aw.Sindri.Core.Skills.SkillReport.SkillReport(string! Kind, string! Summary, string? Question = null, string? NextAction = null, string? Branch = null, string? Commit = null) -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.get -> int?
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.init -> void
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.IsReportVersion(System.Text.Json.Nodes.JsonNode! node) -> bool
 Aw.Sindri.Core.Launch.NodeRunAddress.FollowUp(string! timerId) -> Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Graph.Timers.ICommandReceipts
 Aw.Sindri.Core.Graph.Timers.ICommandReceipts.Begin(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int itemIndex, string! commandText, string! cwd, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
@@ -31855,6 +31893,7 @@ static Aw.Sindri.Core.Ids.BoardReplyId.TryFrom(string? value, out Aw.Sindri.Core
 static Aw.Sindri.Core.Ids.BoardReplyId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.BoardReplyId result) -> bool
 static Aw.Sindri.Core.Ids.BoardReplyId.operator !=(Aw.Sindri.Core.Ids.BoardReplyId left, Aw.Sindri.Core.Ids.BoardReplyId right) -> bool
 static Aw.Sindri.Core.Ids.BoardReplyId.operator ==(Aw.Sindri.Core.Ids.BoardReplyId left, Aw.Sindri.Core.Ids.BoardReplyId right) -> bool
+Aw.Sindri.Core.Workflow.Engine.Runtime.IRunDiff.IsUnpublished(string! worktree, string? startHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>>
 Aw.Sindri.Core.Mate.MateProgress
 Aw.Sindri.Core.Mate.MateProgress.<Clone>$() -> Aw.Sindri.Core.Mate.MateProgress!
 Aw.Sindri.Core.Mate.MateProgress.MateProgress(long Ack, long? Offered = null, long? Cutoff = null) -> void
