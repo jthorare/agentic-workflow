@@ -13,10 +13,15 @@ internal sealed partial class TmuxTerminalPaneSource
 {
     private sealed partial class PaneStream
     {
-        /// <summary>The cursor, size and mode facts of the pane, or null when tmux or the pane is gone.</summary>
+        /// <summary>
+        /// The cursor, size and mode facts of the pane, or null when tmux or the pane is gone. A pane id is unique only while its tmux server lives: a server that was
+        /// restarted on the same socket gives the id to another pane. So the first answer's server pid ('#{pid}') is kept, and an answer from another server is "gone":
+        /// a pane paused off screen (<see cref="PaneAttention.Hidden"/>) never comes back showing, or typing into, another session's pane. While polling, there is at most
+        /// a one-tick gap (67 ms when focused at 15 Hz, 200 ms when visible at 5 Hz) between a server swap and the next <see cref="Facts"/> capture setting <see cref="_gone"/>.
+        /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit}";
+            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag}";
             var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
@@ -24,13 +29,22 @@ internal sealed partial class TmuxTerminalPaneSource
             }
 
             var parts = run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 9 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
+            if (parts.Length < 10 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
             {
                 return null;
             }
 
             var n = parts.Select(p => int.Parse(p, CultureInfo.InvariantCulture)).ToArray();
-            return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8]);
+            var first = Interlocked.CompareExchange(ref _server, n[9], 0);
+            if (first != 0 && first != n[9])
+            {
+                Volatile.Write(ref _gone, true);   // and no key, text or paste goes to that server either
+                return null;   // another tmux server answers on this socket: the pane this stream opened is gone
+            }
+
+            var mouseAny = n.Length > 10 && n[10] == 1;
+            var mouseSgr = n.Length > 11 && n[11] == 1;
+            return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
         }
 
         private static List<string> Rows(string output, int height)
@@ -49,15 +63,43 @@ internal sealed partial class TmuxTerminalPaneSource
             return rows.Count > height && height > 0 ? rows[..height] : rows;
         }
 
+        // Every producer shares this gate. Only the frame pump consumes the pending refresh.
+        private void WakeCapture()
+        {
+            lock (_view)
+            {
+                if (_kick.CurrentCount == 0)
+                {
+                    _ = _kick.Release();
+                }
+            }
+        }
+
+        /// <summary>A key, text or paste that went through returns the view to the live screen and wakes capture.</summary>
+        private Result<Unit> Live(Result<Unit> sent)
+        {
+            if (sent.IsSuccess)
+            {
+                lock (_view) { _back = 0; }
+                WakeCapture();
+            }
+
+            return sent;
+        }
+
         private async ValueTask<Result<Unit>> Typed(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
+            if (Volatile.Read(ref _gone))
+            {
+                return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
+            }
+
             var run = await Call(args, stdin, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
             }
 
-            _ = _kick.Release();   // capture right away instead of waiting for the next tick
             return Unit.Value;
         }
 
@@ -133,4 +175,11 @@ internal sealed partial class TmuxTerminalPaneSource
             }
         }
     }
+
+    private sealed record PaneFacts(int CursorX, int CursorY, int Width, int Height, bool InMode, bool Alt, bool Dead, int Hist, int Limit, bool MouseAny = false, bool MouseSgr = false)
+    {
+        public string Signature => string.Create(CultureInfo.InvariantCulture, $"|{CursorX},{CursorY},{Width},{Height},{InMode},{Alt},{Dead}");
+    }
+
+    private readonly record struct TmuxOutput(int ExitCode, string Output);
 }

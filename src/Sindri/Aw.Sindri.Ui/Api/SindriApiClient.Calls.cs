@@ -133,6 +133,8 @@ internal sealed partial class SindriApiClient
         ProjectAcceptedView p => p.Accepted.Sequence,
         OpenAcceptedView o => o.Accepted.Sequence,
         TodoAcceptedView t => t.Accepted.Sequence,
+        Boards.BoardCreatedResult b => b.Accepted?.Sequence,
+        Boards.SyncBoardLinearResult s => s.Sequence,
         _ => null,
     };
 

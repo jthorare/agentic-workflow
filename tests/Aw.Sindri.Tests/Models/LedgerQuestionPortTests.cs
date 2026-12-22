@@ -4,6 +4,7 @@ using Aw.Redaction;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Infrastructure.Text;
 
@@ -20,7 +21,9 @@ public sealed class LedgerQuestionPortTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private LedgerQuestionPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, new RedactingScrubber(Redactor.Default));
+    private readonly RecordingTriage _triage = new();
+
+    private LedgerQuestionPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, new RedactingScrubber(Redactor.Default), _triage);
 
     [Fact]
     public async Task A_post_appends_one_event_with_the_question_choices_default_and_deadline()
@@ -66,12 +69,27 @@ public sealed class LedgerQuestionPortTests
     }
 
     [Fact]
+    public async Task The_evidence_is_kept_with_the_question_and_left_out_when_there_is_none()
+    {
+        _ = await _h.HoldLease();
+
+        _ = await Port().Post(new QuestionAsk(_run, _node, "Ship?", ["yes", "no"], Default: null, TimeoutAt: null) { Observed = "Two tests fail.", Recommended = "no", Tradeoff = "A day later.", Proof = ["https://ci.example/run/7"] }, Token);
+        _ = await Port().Post(new QuestionAsk(_run, NodeId.From("bare"), "Ship?", [], Default: null, TimeoutAt: null), Token);
+
+        var full = JsonNode.Parse(_h.Store.Events[0].Envelope.Payload)!;
+        Assert.Equal(("Two tests fail.", "no", "https://ci.example/run/7"), (full["observed"]!.GetValue<string>(), full["recommended"]!.GetValue<string>(), full["proof"]![0]!.GetValue<string>()));
+        var bare = JsonNode.Parse(_h.Store.Events[1].Envelope.Payload)!.AsObject();
+        var omitted = new HashSet<string>(["observed", "recommended", "tradeoff", "proof"], StringComparer.Ordinal);
+        Assert.DoesNotContain(bare, p => omitted.Contains(p.Key));
+    }
+
+    [Fact]
     public async Task A_secret_in_the_question_choices_or_default_is_scrubbed_in_the_ledger_row()
     {
         _ = await _h.HoldLease();
         var secret = "ghp_" + new string('a', 36);
 
-        _ = await Port().Post(new QuestionAsk(_run, _node, $"Use {secret}?", [$"yes {secret}", "no"], $"no {secret}", TimeoutAt: null), Token);
+        _ = await Port().Post(new QuestionAsk(_run, _node, $"Use {secret}?", [$"yes {secret}", "no"], $"no {secret}", TimeoutAt: null) { Observed = secret, Recommended = $"yes {secret}", Tradeoff = secret, Proof = [secret] }, Token);
 
         var stored = Assert.Single(_h.Store.Events).Envelope.Payload;
         Assert.DoesNotContain(secret, stored, StringComparison.Ordinal);
@@ -97,5 +115,35 @@ public sealed class LedgerQuestionPortTests
 
         Assert.True(posted.IsError);
         Assert.Empty(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task A_posted_question_is_handed_to_the_triage_after_it_is_in_the_ledger()
+    {
+        _ = await _h.HoldLease();
+
+        _ = await Port().Post(new QuestionAsk(_run, _node, "Which style?", ["short", "long"], Default: null, TimeoutAt: null), Token);
+
+        var (handed, _) = Assert.Single(_triage.Questions);
+        Assert.Equal(("Which style?", 1), (handed.Question, _h.Store.Events.Count));
+    }
+
+    [Fact]
+    public async Task A_posted_question_is_queued_as_the_first_attempt_and_keeps_its_scrubbed_action()
+    {
+        _ = await _h.HoldLease();
+
+        _ = await Port().Post(new QuestionAsk(_run, _node, "Which style?", [], Default: null, TimeoutAt: null) { Action = "push" }, Token);
+
+        var (queued, attempt) = Assert.Single(_triage.Questions);
+        Assert.Equal(("push", 1), (queued.Action, attempt));
+        Assert.Contains("\"Action\":\"push\"", Assert.Single(_h.Store.Events).Envelope.Payload, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class RecordingTriage : IInboxTriageScheduler
+    {
+        public List<(WorkflowQuestionPayload Question, int Attempt)> Questions { get; } = [];
+
+        public void Schedule(WorkflowQuestionPayload question, int attempt) => Questions.Add((question, attempt));
     }
 }

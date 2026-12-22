@@ -6,25 +6,49 @@
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:linear="using:Aw.Sindri.Ui.Views.Linear"
+             xmlns:board="using:Aw.Sindri.Ui.Views.Board"
+             xmlns:work="using:Aw.Sindri.Ui.Views.Work"
              x:Class="Aw.Sindri.Ui.Views.Queue.QueuePage"
              x:DataType="shell:ShellViewModel">
   <!-- The Queue page (UI spec §4.5, queue.html): the API's groups in its order, each a collapsible section with its
        count; empty groups hidden (a filtered one shows its own sentence, E-18); the view's own sentence when every group
        is empty; skeleton rows on the first load only (§4.1). Create item (C) sits at the right of the title. Under the title the Sindri / Linear switch
-       (Linear hub spec §3; the Add project sheet's underline tabs) picks this queue or the Linear view; the Create button names the active view's C. -->
-  <StackPanel Spacing="{StaticResource Size.PanelGap}">
+       (Linear hub spec §3; the Add project sheet's underline tabs) picks this queue or the Linear view; the Create button names the active view's C.
+       Beside the title the Board | List switcher (boards spec PR 4; G B, V) picks the board or everything above, the list. With the board hub's flag off
+       (UiPreferences.BoardHubEnabled) the switcher is hidden and the page is the list.
+       Two rows: the title, then the board or the list; the list is two rows of its own, the Sindri / Linear switch and the view. On the Sindri view the shell's page
+       scroller scrolls it all, as before. On the board and on the Linear view that scroller stands still (ShellViewModel.IsFixedPage) and the page is as tall as the
+       window's room: the board's columns scroll their own cards, and the Linear view pins its filter row and scrolls the rest itself (#5256). -->
+  <Grid x:Name="WorkRoot" RowDefinitions="Auto,*" RowSpacing="{StaticResource Size.PanelGap}">
     <Grid ColumnDefinitions="Auto,*,Auto">
       <TextBlock Classes="page-title" Text="{Binding Text.Work}" AutomationProperties.Name="{Binding Text.Work}" VerticalAlignment="Center" />
+      <StackPanel x:Name="WorkLayoutSwitch" Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="16,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                  IsVisible="{Binding Board.IsSwitcherVisible}" KeyDown="OnLayoutKey" AutomationProperties.Name="{Binding Board.SwitchName}"
+                  AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Tab">
+        <Button x:Name="WorkLayoutBoard" Classes="segment" Classes.selected="{Binding Board.IsBoard}" IsVisible="{Binding Board.IsEnabled}" Content="{Binding Board.BoardTabText}" Click="OnBoardLayout"
+                AutomationProperties.Name="{Binding Board.BoardTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
+        <Button x:Name="WorkLayoutList" Classes="segment" Classes.selected="{Binding Board.IsList}" Content="{Binding Board.ListTabText}" Click="OnListLayout"
+                AutomationProperties.Name="{Binding Board.ListTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
+        <Button x:Name="WorkLayoutWall" Classes="segment" Classes.selected="{Binding Board.IsWall}" IsVisible="{Binding Board.IsWallEnabled}" Content="{Binding Board.WallTabText}" Click="OnWallLayout"
+                AutomationProperties.Name="{Binding Board.WallTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
+      </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button x:Name="CreateButton" Classes="command-control" Click="OnCreate" IsEnabled="{Binding Linear.CanCreate}" ToolTip.Tip="{Binding Linear.CreateTip}" AutomationProperties.Name="{Binding Linear.CreateText}">
+        <Button x:Name="CreateButton" Classes="command-control" Click="OnCreate" IsEnabled="{Binding CanWorkCreate}" ToolTip.Tip="{Binding WorkCreateTip}" AutomationProperties.Name="{Binding WorkCreateText}">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Classes="button" Text="{Binding Linear.CreateText}" VerticalAlignment="Center" />
+            <TextBlock Classes="button" Text="{Binding WorkCreateText}" VerticalAlignment="Center" />
             <Border Classes="kbd" VerticalAlignment="Center"><TextBlock Classes="kbd" Text="C" /></Border>
           </StackPanel>
         </Button>
       </StackPanel>
     </Grid>
 
+    <board:BoardView x:Name="WorkBoard" Grid.Row="1" DataContext="{Binding Board}" IsVisible="{Binding IsBoard}" />
+
+    <Grid x:Name="WorkWallHost" Grid.Row="1" IsVisible="{Binding IsWallShown}">
+      <work:LiveWallView x:Name="WorkWall" DataContext="{Binding Wall}" />
+    </Grid>
+
+    <Grid x:Name="WorkList" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="{StaticResource Size.PanelGap}" IsVisible="{Binding Board.IsList}">
     <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}">
       <StackPanel x:Name="WorkSwitch" Orientation="Horizontal" Spacing="16" KeyDown="OnSwitchKey" AutomationProperties.Name="{Binding Linear.SwitchName}"
                   AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Tab">
@@ -39,9 +63,9 @@
       </StackPanel>
     </Border>
 
-    <linear:LinearWorkView x:Name="LinearWork" DataContext="{Binding Linear}" IsVisible="{Binding IsLinear}" />
+    <linear:LinearWorkView x:Name="LinearWork" Grid.Row="1" DataContext="{Binding Linear}" IsVisible="{Binding IsLinear}" />
 
-    <StackPanel x:Name="SindriWork" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding !Linear.IsLinear}">
+    <StackPanel x:Name="SindriWork" Grid.Row="1" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding !Linear.IsLinear}">
     <!-- F3 spec work §2: the toolbar: All and Running with counts, the repo chip, then the text filter below. -->
     <StackPanel x:Name="QueueToolbar" Orientation="Horizontal" Spacing="8">
       <Button x:Name="SegmentAll" Classes="segment" Classes.selected="{Binding !Queue.IsRunningSegment}" Content="{Binding Queue.AllSegment}" Click="OnSegmentAll" AutomationProperties.Name="{Binding Queue.AllSegment}" />
@@ -147,5 +171,6 @@
     </Border>
     <TextBlock x:Name="QueueFooter" Classes="caption subtle" IsVisible="{Binding Queue.HasFooter}" Text="{Binding Queue.FooterText}" AutomationProperties.Name="{Binding Queue.FooterText}" />
     </StackPanel>
-  </StackPanel>
+    </Grid>
+  </Grid>
 </UserControl>

@@ -33,6 +33,17 @@ public static partial class GraphTemplates
             SkillProposer.Name,
             "Run it with a payload holding 'findings' (from a steering-miner run) and 'repo' (the toolkit repo's name in your profile): for each of the top 5, a model picks the skill to change and an agent drafts the edit on its own branch.",
             SkillProposer.Json()),
+        (
+            SkillProposer.ReviewLearningName,
+            "The skill proposer for review learning, run by hand: its payload also pins graphRevision, sourceWindow, classifier, targetSkillRevision, fixtureManifestDigest and evaluationPolicy, and the run fails before any model or agent when one is missing.",
+            SkillProposer.Json(reviewLearning: true)),
+        (
+            ToolkitMaintenance.Name,
+            "Run it by hand with the six run pins, 'repo' and an inventory of 'candidates': it proposes at most one deletion, only of a target nothing could still depend on and a deterministic check covers.",
+            ToolkitMaintenance.Json()),
+        (BoardPipeline.Project, "Produce scope, technical design, system design, tickets or alpha QA for a board card.", BoardPipeline.Json(BoardPipeline.Project)),
+        (BoardPipeline.Plan, "Plan a card, wait for human approval, build locally and review the commit independently.", BoardPipeline.Json(BoardPipeline.Plan)),
+        (BoardPipeline.FollowUp, "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision.", BoardPipeline.Json(BoardPipeline.FollowUp)),
     ];
 
     /// <summary>Every template, in the order they are listed.</summary>

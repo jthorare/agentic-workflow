@@ -1,0 +1,159 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
+using ModelContextProtocol.Protocol;
+
+namespace Aw.Sindri.Host.Mcp;
+
+internal static partial class BoardTools
+{
+    /// <summary>Dispatches one board_* tool call.</summary>
+    internal static ValueTask<CallToolResult> Call(string name, IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct) => name switch
+    {
+        List => CallList(services, arguments, ct),
+        Get => CallGet(services, arguments, ct),
+        PrRadar => CallPrRadar(services, arguments, ct),
+        Create => CallCreate(services, arguments, ct),
+        SyncLinear => CallSyncLinear(services, arguments, ct),
+        CardGet => CallCardGet(services, arguments, ct),
+        CardUpsert => CallCardUpsert(services, arguments, ct),
+        CardLink => CallCardLink(services, arguments, ct),
+        CardMove => CallCardMove(services, arguments, ct),
+        CardReopen => CallCardReopen(services, arguments, ct),
+        CardHandsOff => CallCardHandsOff(services, arguments, ct),
+        BindingsList => CallBindingsList(services, arguments, ct),
+        BindingSave => CallBindingSave(services, arguments, ct),
+        BindingSetState => CallBindingSetState(services, arguments, ct),
+        SettingsUpdate => CallSettingsUpdate(services, arguments, ct),
+        Archive => CallArchive(services, arguments, ct),
+        _ => throw new UnreachableException($"BoardTools has no handler for '{name}'"),
+    };
+
+    private static async ValueTask<CallToolResult> CallList(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        if (McpArguments.Only(List, arguments, McpArguments.PageNames) is { } refused)
+        {
+            return McpResults.Failure(services, refused);
+        }
+
+        var page = McpArguments.ReadPage(arguments);
+        if (page.IsError)
+        {
+            return McpResults.Failure(services, page.Error);
+        }
+
+        var read = await services.GetRequiredService<IService<GetBoardsRequest, GetBoardsResponse>>().Handle(new GetBoardsRequest(), ct).ConfigureAwait(false);
+        return McpResults.From(services, read, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Boards.Count} board(s)"), FencePlan.Boards, page.Value);
+    }
+
+    private static async ValueTask<CallToolResult> CallGet(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        if (McpArguments.Only(Get, arguments, ["board", .. McpArguments.PageNames]) is { } refused)
+        {
+            return McpResults.Failure(services, refused);
+        }
+
+        var page = McpArguments.ReadPage(arguments);
+        var board = McpArguments.RequiredString(Get, arguments, "board", "brd_0123456789abcdef");
+        if ((McpArguments.Failed(page) ?? McpArguments.Failed(board)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var read = await services.GetRequiredService<IService<GetBoardsRequest, GetBoardsResponse>>().Handle(new GetBoardsRequest(board.Value), ct).ConfigureAwait(false);
+        return McpResults.From(services, read, static r => r.Board is { } b ? string.Create(CultureInfo.InvariantCulture, $"board {b.Board.Id.Value}: {b.Cards.Count} card(s), {b.PrOnly.Count} radar PR(s)") : "board read", FencePlan.Boards, page.Value);
+    }
+
+    private static async ValueTask<CallToolResult> CallPrRadar(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        if (McpArguments.Only(PrRadar, arguments, ["board", .. McpArguments.PageNames]) is { } refused)
+        {
+            return McpResults.Failure(services, refused);
+        }
+
+        var page = McpArguments.ReadPage(arguments);
+        var board = McpArguments.OptionalString(PrRadar, arguments, "board");
+        if ((McpArguments.Failed(page) ?? McpArguments.Failed(board)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var read = await services.GetRequiredService<IService<GetBoardPrRadarRequest, GetBoardPrRadarResponse>>().Handle(new GetBoardPrRadarRequest(board.Value), ct).ConfigureAwait(false);
+        return McpResults.From(services, read, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Prs.Count} open PR(s) left behind"), FencePlan.BoardPrRadar, page.Value);
+    }
+
+    private static async ValueTask<CallToolResult> CallCreate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(Create, arguments, "name", "repo", "projectKey");
+        var name = McpArguments.RequiredString(Create, arguments, "name", "Release board");
+        var repo = McpArguments.OptionalString(Create, arguments, "repo");
+        var projectKey = McpArguments.OptionalString(Create, arguments, "projectKey");
+        if ((refused ?? McpArguments.Failed(name) ?? McpArguments.Failed(repo) ?? McpArguments.Failed(projectKey)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value, projectKey.Value), ct).ConfigureAwait(false);
+        if (made.IsSuccess)
+        {
+            _ = await CatchUp(services, made.Value.Accepted.Sequence, ct).ConfigureAwait(false);
+        }
+
+        return McpResults.From(services, made, static r => string.Create(CultureInfo.InvariantCulture, $"created board {r.Board.Id.Value} (seq {r.Accepted.Sequence})"), FencePlan.BoardCreated);
+    }
+
+    private static async ValueTask<CallToolResult> CallSyncLinear(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(SyncLinear, arguments, "board");
+        var board = McpArguments.RequiredString(SyncLinear, arguments, "board", "brd_0123456789abcdef");
+        if ((refused ?? McpArguments.Failed(board)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var synced = await services.GetRequiredService<IService<SyncBoardLinearRequest, SyncBoardLinearResponse>>().Handle(new SyncBoardLinearRequest(board.Value), ct).ConfigureAwait(false);
+        if (synced.IsSuccess && synced.Value.Sequence is { } seq)
+        {
+            _ = await CatchUp(services, seq, ct).ConfigureAwait(false);
+        }
+
+        return McpResults.From(
+            services,
+            synced,
+            static r => string.Create(CultureInfo.InvariantCulture, $"synced board {r.BoardId.Value}: +{r.Added} added, ~{r.Updated} updated, {r.Skipped} skipped ({r.Total} total)"),
+            FencePlan.BoardLinearSynced);
+    }
+
+    private static async ValueTask<CallToolResult> CallCardGet(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        if (McpArguments.Only(CardGet, arguments, ["card", .. McpArguments.PageNames]) is { } refused)
+        {
+            return McpResults.Failure(services, refused);
+        }
+
+        var page = McpArguments.ReadPage(arguments);
+        var card = McpArguments.RequiredString(CardGet, arguments, "card", "crd_0123456789abcdef");
+        if ((McpArguments.Failed(page) ?? McpArguments.Failed(card)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var read = await services.GetRequiredService<IService<GetBoardCardRequest, GetBoardCardResponse>>().Handle(new GetBoardCardRequest(card.Value), ct).ConfigureAwait(false);
+        return McpResults.From(services, read, static r => string.Create(CultureInfo.InvariantCulture, $"card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version}, {r.Links.Count} link(s))"), FencePlan.BoardCard, page.Value);
+    }
+
+    private static async ValueTask<Error?> CatchUp(IServiceProvider services, long sequence, CancellationToken ct)
+    {
+        if (sequence <= 0)
+        {
+            return null;
+        }
+
+        var waited = await services.GetRequiredService<IProjectorStatus>().WaitFor(sequence, SindriTools.WaitForViews, ct).ConfigureAwait(false);
+        return waited.IsError ? waited.Error : null;
+    }
+}

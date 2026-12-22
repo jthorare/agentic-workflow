@@ -37,6 +37,13 @@ public sealed class UsageTests
     }
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData("create")]
+    [InlineData("edit")]
+    [InlineData("update")]
+    public void Help_lists_every_linear_project_verb(string verb) =>
+        Assert.Single(Lines(), l => l.TrimStart().StartsWith($"sindri linear project {verb} ", StringComparison.Ordinal));
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData("sindri context query ")]
     [InlineData("sindri context lenses ")]
     public void Help_lines_for_the_cascade_reads_name_the_hops_flag(string start) =>

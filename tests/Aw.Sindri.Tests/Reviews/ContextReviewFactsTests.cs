@@ -64,7 +64,7 @@ public sealed class ContextReviewFactsTests
         using var caller = _h.Callers.EnterService("reviews-test");
         _context.Pulls =
         [
-            Pull("github:pr/acme/api/7", RecordState.Open, new PullFacts(["joi-example"], "abc123", [new ReviewedCommit("kim-dev", "def456", NewCommits: 2)])),
+            Pull("github:pr/acme/api/7", RecordState.Open, new PullFacts(["joi-example"], "abc123", [new ReviewedCommit("kim-dev", "def456", NewCommits: 2)])) with { Repo = ContextRepoName.From("api") },
             Pull("github:pr/acme/web/3", RecordState.Draft),
             Pull("github:pr/acme/lib/9", RecordState.Open),          // not a synced repo
             Pull("github:issue/acme/api/5", RecordState.Open),       // not a PR key
@@ -76,6 +76,7 @@ public sealed class ContextReviewFactsTests
 
         Assert.Equal(["acme/api#7", "acme/web#3"], snapshot.Pulls.Select(static p => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{p.Repo}#{p.Number}")), StringComparer.Ordinal);
         var api = snapshot.Pulls[0];
+        Assert.Equal(("api", null), (api.ProfileRepo?.Value, snapshot.Pulls[1].ProfileRepo?.Value));
         Assert.Equal(("Title of github:pr/acme/api/7", "sam-dev", false, "abc123", true, "https://github.com/github:pr/acme/api/7"), (api.Title, api.Author, api.Draft, api.HeadSha, api.ReviewersRead, api.Url));
         Assert.Equal(["joi-example"], api.RequestedReviewers, StringComparer.Ordinal);
         Assert.Equal(("kim-dev", "def456", 2), (api.Reviews[0].Login, api.Reviews[0].Commit, api.Reviews[0].NewCommits));
@@ -93,8 +94,8 @@ public sealed class ContextReviewFactsTests
         await Approve();
         using var caller = _h.Callers.EnterService("reviews-test");
         var server = new FakeGitHubServer()
-            .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest())
-            .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x"));
+            .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest().WithComments(2))
+            .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x", HeadRepo: "someone/api"));
         var reader = new GitHubClient(new HttpClient(server), new GitHubClientSettings(), new PublicHost(), TimeProvider.System);
         var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton<IGitHubReader>(reader).AddConnectorsFeatures().BuildServiceProvider();
         var settings = GitHubSettings.Create(["acme/api"], token: null, host: null, allowPrivateHost: false, commentCap: null).Value;
@@ -102,11 +103,13 @@ public sealed class ContextReviewFactsTests
         var feed = new ConnectorFeed(SourceId.From("github"), connector, new ProfileRepoMap(["acme/api"], [ContextRepoName.From("api")]).Place);
 
         var item = Assert.Single((await feed.Pull(new RecordPull(After: null, Limit: 50, NotBefore: null), Ct)).Value.Items);
+        Assert.Equal("someone/api", item.Pull?.HeadRepo);   // #5328: what tells a fork's PR from one of the same repo
         _context.Pulls = [Pull(item.Key.Value, RecordState.Open, item.Pull)];
         var snapshot = (await Facts().Read(Ct)).Value;
 
         var pull = Assert.Single(snapshot.Pulls);
         Assert.Equal(("feat/x", false), (pull.HeadRef, pull.Mergeable));
+        Assert.Equal(("bug", 2), (string.Join(',', pull.Labels ?? []), pull.CommentCount));   // the queue row's labels and comment count travel the same chain
     }
 
     /// <summary>

@@ -1,0 +1,500 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Work's board (boards spec PR 4 + Ph4b Clawban UI parity): Tokens only (Theme/Tokens.axaml).
+       Left sidebar, single-row stats strip + Filter box, 5 color-accented columns with colored header dots and collapse,
+       Clawban-faithful cards with 4-stage lifecycle rail, live status line, glow borders, and right Card Detail Panel. -->
+
+  <!-- Left Sidebar -->
+  <Style Selector="Border.board-sidebar">
+    <Setter Property="Width" Value="{StaticResource Size.Board.Sidebar}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Padding" Value="10,10" />
+    <Setter Property="Margin" Value="0,0,10,0" />
+  </Style>
+  <Style Selector="Button.board-side-item">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="MinHeight" Value="30" />
+  </Style>
+  <Style Selector="Button.board-side-item:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.HoverBorder}" />
+  </Style>
+  <Style Selector="Button.board-side-item.selected">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
+  </Style>
+  <Style Selector="Border.board-badge-amber">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.XS}" />
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Button.board-agent-row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector="Button.board-agent-row.running">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Active}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.waiting">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Waiting}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.failed">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
+  </Style>
+
+  <!-- Stats strip + Filter -->
+  <Style Selector="Border.board-strip">
+    <Setter Property="Padding" Value="12,6" />
+  </Style>
+  <Style Selector="TextBox.board-filter">
+    <Setter Property="MinWidth" Value="160" />
+    <Setter Property="MaxWidth" Value="240" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+  </Style>
+  <Style Selector="Ellipse.board-dot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.InkSubtle}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.board-dot.active">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Area1}" />
+  </Style>
+  <Style Selector="Ellipse.board-dot.waiting">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Attention}" />
+  </Style>
+  <Style Selector="Ellipse.board-dot.failed">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Error}" />
+  </Style>
+  <Style Selector="Ellipse.board-dot.ok">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
+  </Style>
+
+  <!-- 5-Color Columns -->
+  <Style Selector="Border.board-column">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Size.Board.AccentBar}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Width" Value="{StaticResource Size.Board.Column}" />
+    <Setter Property="MinWidth" Value="{StaticResource Size.Board.Column}" />
+    <Setter Property="MaxWidth" Value="{StaticResource Size.Board.ColumnMax}" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.board-column.todo">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Todo}" />
+  </Style>
+  <Style Selector="Border.board-column.progress">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Progress}" />
+  </Style>
+  <Style Selector="Border.board-column.review">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Review}" />
+  </Style>
+  <Style Selector="Border.board-column.drafts">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Drafts}" />
+  </Style>
+  <Style Selector="Border.board-column.done">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Done}" />
+  </Style>
+  <Style Selector="Border.board-column.collapsed">
+    <Setter Property="MinWidth" Value="{StaticResource Size.Board.ColumnCollapsed}" />
+    <Setter Property="MaxWidth" Value="{StaticResource Size.Board.ColumnCollapsed}" />
+    <Setter Property="Width" Value="{StaticResource Size.Board.ColumnCollapsed}" />
+  </Style>
+  <Style Selector="Ellipse.board-col-dot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.InkSubtle}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.board-col-dot.todo">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Board.Accent.Todo}" />
+  </Style>
+  <Style Selector="Ellipse.board-col-dot.progress">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Board.Accent.Progress}" />
+  </Style>
+  <Style Selector="Ellipse.board-col-dot.review">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Board.Accent.Review}" />
+  </Style>
+  <Style Selector="Ellipse.board-col-dot.done">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Board.Accent.Done}" />
+  </Style>
+  <Style Selector="Border.board-column-head">
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.board-wf-badge">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.XS}" />
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Border.board-wf-badge TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Area1}" />
+  </Style>
+  <Style Selector="Button.board-col-icon">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="5,2" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Button.board-col-icon:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector="Button.board-add-card">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="Margin" Value="8,6,8,0" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Button.board-add-card:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+
+  <!-- Clawban-faithful Cards -->
+  <Style Selector="Border.board-card">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Padding" Value="10,9" />
+    <Setter Property="Margin" Value="6,6,6,0" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+  <Style Selector="Border.board-card.active">
+    <Setter Property="Background" Value="{DynamicResource Brush.Board.Card.ActiveBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Active}" />
+  </Style>
+  <Style Selector="Border.board-card.waiting">
+    <Setter Property="Background" Value="{DynamicResource Brush.Board.Card.WaitingBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Waiting}" />
+  </Style>
+  <Style Selector="Border.board-card.failed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Board.Card.FailedBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
+  </Style>
+  <Style Selector="Border.board-card.selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+  </Style>
+  <!-- The card draws its own focus ring (2 px PrimaryHover). After the state borders so focus always wins; padding compensates so layout never shifts. -->
+  <Style Selector="Border.board-card:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Padding" Value="9,8" />
+  </Style>
+  <Style Selector="Border.board-card Button">
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Margin" Value="0,0,6,4" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+  </Style>
+  <Style Selector="Button.board-btn-primary">
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Button.board-btn-primary:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryHoverFill}" />
+  </Style>
+  <Style Selector="Button.board-btn-amber">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+  </Style>
+  <Style Selector="Button.board-btn-rex">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+
+  <!-- Clawban-style Quick Action split pill (primary 1-click action + chevron menu) -->
+  <Style Selector="Border.board-qa-group">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.board-qa-group.paused">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+  </Style>
+  <Style Selector="Border.board-qa-group.busy">
+    <Setter Property="Opacity" Value="0.72" />
+  </Style>
+  <Style Selector="Border.board-qa-sep">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Border.board-qa-group.paused Border.board-qa-sep">
+    <Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryPressed}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-menu">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="MinWidth" Value="22" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-menu:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group.paused Button.board-qa-menu:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector="TextBlock.board-qa-feedback">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+  </Style>
+
+  <!-- 4-stage lifecycle rail -->
+  <Style Selector="TextBlock.board-rail-step">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Eyebrow.Size}" />
+  </Style>
+  <Style Selector="TextBlock.board-rail-step.done">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+  </Style>
+  <Style Selector="TextBlock.board-rail-step.open">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+  </Style>
+  <Style Selector="TextBlock.board-rail-step.active">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Area1}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.board-rail-step.waiting">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.board-rail-step.failed">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.board-rail-step.merged">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Violet}" />
+  </Style>
+
+  <!-- Card live status line -->
+  <Style Selector="TextBlock.board-card-status">
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="TextBlock.board-card-status.active">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Area1}" />
+  </Style>
+  <Style Selector="TextBlock.board-card-status.waiting">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.board-card-status.failed">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.board-card-status.ok">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+  </Style>
+  <Style Selector="TextBlock.board-card-status.done">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Violet}" />
+  </Style>
+
+  <Style Selector="StackPanel.board-chip">
+    <Setter Property="Margin" Value="0,0,6,4" />
+  </Style>
+  <!-- The radar pill with no PR left behind: quiet, still a toggle. -->
+  <Style Selector="ToggleButton.toggle-chip.board-radar.muted TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+
+  <!-- Right Card Detail & Live Chat Side Rail (matching Clawban card-panel.jpg) -->
+  <Style Selector="Border.board-detail-panel">
+    <Setter Property="Width" Value="{StaticResource Size.Board.DetailPanel}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Canvas}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="Padding" Value="14,12" />
+    <Setter Property="Margin" Value="10,0,0,0" />
+  </Style>
+  <Style Selector="Border.board-detail-panel.chat-open">
+    <Setter Property="Width" Value="520" />
+  </Style>
+  <Style Selector="Border.board-detail-section">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.board-detail-waiting">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.board-run-progress">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector="TextBlock.board-run-activity">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="TextBlock.board-run-activity.stale">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Neutral.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Neutral.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Margin" Value="0,0,5,4" />
+  </Style>
+  <Style Selector="Border.board-run-step TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Type.Eyebrow.Size}" />
+    <Setter Property="LineHeight" Value="{DynamicResource Type.Eyebrow.LineHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Neutral.Fg}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.board-run-step TextBlock.board-run-step-dur">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Ok.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Ok.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok TextBlock.board-run-step-glyph">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Ok.Fg}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Border.board-run-step.running">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Running.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Running.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.running TextBlock.board-run-step-glyph, Border.board-run-step.running TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Running.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.waiting">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Waiting.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Waiting.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.waiting TextBlock.board-run-step-glyph, Border.board-run-step.waiting TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Waiting.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.attention">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.attention TextBlock.board-run-step-glyph, Border.board-run-step.attention TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Attention.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.error">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Error.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.error TextBlock.board-run-step-glyph, Border.board-run-step.error TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.pending">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Draft.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Draft.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.pending TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Draft.Fg}" />
+  </Style>
+  <Style Selector="Button.board-detail-tab">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Button.board-detail-tab.active">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Inline Peek terminal pane -->
+  <Style Selector="Border.board-peek-pane">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Height" Value="240" />
+  </Style>
+</Styles>

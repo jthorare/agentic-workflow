@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Resources;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
@@ -10,6 +11,7 @@ public static class RunAgentLaunches
     private static readonly string[] _report = ["Bash(sindri workflow complete:*)", "Bash(sindri workflow status:*)", "Bash(sindri workflow events:*)"];
     private static readonly string[] _mcp = ["mcp__sindri"];   // every tool of the server named 'sindri' (settled call 5): the repo-scoped registration the launcher stages
     private static readonly string[] _commit = ["Bash(git add:*)", "Bash(git commit:*)", "Bash(git status:*)", "Bash(git diff:*)"];
+    private static readonly string[] _push = ["Bash(git push:*)", "Bash(gh pr:*)", "Bash(gh issue:*)"];
 
     /// <summary>The worktree the node works in: '&lt;repo&gt;/.claude/worktrees/wf-&lt;slug&gt;-&lt;short run&gt;'.</summary>
     /// <param name="address">The node run.</param>
@@ -93,5 +95,31 @@ public static class RunAgentLaunches
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(paths);
         return paths.Count == 0 || request.Step?.Policy is not { } policy ? request : request with { Step = request.Step with { Policy = policy with { ReadOnlyPaths = paths } } };
+    }
+
+    /// <summary>The same request with sandboxed push and PR permissions and credentials when <paramref name="pushApproved"/> is true (both the node's opt-in and the owner's 'sandbox.repos.&lt;repo&gt;.allowPush: true').</summary>
+    /// <param name="request">A request <see cref="RequestFor"/> made.</param>
+    /// <param name="pushApproved">True when the owner approved push for this repo and the node asked for it.</param>
+    /// <returns>The request; <paramref name="request"/> itself when <paramref name="pushApproved"/> is false.</returns>
+    public static LaunchRequest WithPush(LaunchRequest request, bool pushApproved)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!pushApproved || request.Step?.Policy is not { } policy)
+        {
+            return request;
+        }
+
+        return request with
+        {
+            Step = request.Step with
+            {
+                Policy = policy with
+                {
+                    AllowedTools = [.. policy.AllowedTools, .. _push],
+                    Github = GithubCredentials.AgentApp,
+                },
+            },
+            GithubPushApproved = true,
+        };
     }
 }

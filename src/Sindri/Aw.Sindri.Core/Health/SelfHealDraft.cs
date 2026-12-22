@@ -32,6 +32,15 @@ public static partial class SelfHealDraft
     public static string Name(string scrubbed) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Normal(scrubbed)))) + ".md";
 
+    /// <summary>Whether a file in the drafts folder is a draft: <see cref="Name"/>'s shape, 64 lower-case hex digits then '.md'. A half-written '.tmp-' file and anything a person put there are not.</summary>
+    /// <param name="fileName">The file's name, without its folder.</param>
+    /// <returns>True for a draft.</returns>
+    public static bool IsName(string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        return DraftName.IsMatch(fileName);
+    }
+
     /// <summary>The draft's Markdown: a title, a line saying it was never posted, then the scrubbed failure in a fence it can't close.</summary>
     /// <param name="scrubbed">The scrubbed failure text.</param>
     /// <returns>The draft's text.</returns>
@@ -72,4 +81,7 @@ public static partial class SelfHealDraft
 
     [GeneratedRegex("\\bSND-[A-Z]+-[0-9]{3}\\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Codes { get; }
+
+    [GeneratedRegex("\\A[0-9a-f]{64}\\.md\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex DraftName { get; }
 }

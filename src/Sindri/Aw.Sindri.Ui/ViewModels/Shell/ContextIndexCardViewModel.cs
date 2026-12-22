@@ -37,6 +37,12 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
     /// <summary>True when the bar shows.</summary>
     public bool HasBacklog => Backlog is not null;
 
+    /// <summary>Zero known records is distinct from missing or unavailable counts.</summary>
+    public string EmptyBacklogText { get; } = Labels.RecordsEmbedded(0, 0);
+
+    /// <summary>True only when both counts are known and zero.</summary>
+    public bool IsEmptyBacklog { get; private set => Set(ref field, value); }
+
     // The newest read's number: an older read that answers late shows nothing over a newer one's.
     private int _reads;
 
@@ -67,6 +73,7 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
         }
 
         var (sources, concepts, store) = (read.Value.Sources, read.Value.Concepts, read.Value.Store);
+        IsEmptyBacklog = concepts is { Code: null, Enabled: true, Embedded: 0, Pending: 0 };
         Backlog = BacklogOf(concepts);
         OnChanged(nameof(HasBacklog));
         Lines = sources.Count == 0 ? [] : [.. sources.Select(Line).Concat(ConceptLines(concepts, Backlog is not null)).Concat(StoreLines(store)).Select(t => new ContextIndexLine(t))];
@@ -77,6 +84,7 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
     private void ApplyUnreadable()
     {
         Lines = [];
+        IsEmptyBacklog = false;
         Backlog = null;
         OnChanged(nameof(HasBacklog));
         Word = string.Empty;

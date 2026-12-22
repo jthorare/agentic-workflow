@@ -33,6 +33,10 @@ internal sealed partial class SindriApiClient
         LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), AwJson.Serialize(new LinearCommentBody(clientId, body), Json), cancellationToken).ConfigureAwait(false), Json);
 
     /// <inheritdoc />
+    public async Task<Result<LinearWriteOutcome>> LinearReply(Uri api, string key, LinearCommentBody reply, CancellationToken cancellationToken) =>
+        LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), AwJson.Serialize(reply, Json), cancellationToken).ConfigureAwait(false), Json);
+
+    /// <inheritdoc />
     public async Task<Result<LinearWriteOutcome>> LinearCreate(Uri api, LinearCreateBody body, CancellationToken cancellationToken) =>
         LinearWriteOutcomes.Of(await Post<LinearCreated>(api, LinearRoutes.Issues, AwJson.Serialize(body, Json), cancellationToken).ConfigureAwait(false), Json);
 
@@ -51,6 +55,18 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<LinearDisconnected>> LinearDisconnectWrite(Uri api, CancellationToken cancellationToken) =>
         Call<LinearDisconnected>(api, HttpMethod.Delete, LinearRoutes.ConnectionWrite, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<LinearTriageQueue>> LinearTriage(Uri api, CancellationToken cancellationToken) =>
+        Get<LinearTriageQueue>(api, LinearRoutes.Triage, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<LinearTriageActResult>> ActLinearTriage(Uri api, string key, LinearTriageActBody body, CancellationToken cancellationToken) =>
+        Post<LinearTriageActResult>(api, LinearRoutes.TriageAct(key), AwJson.Serialize(body, Json), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<LinearTriageOnCallResult>> SetLinearTriageOnCall(Uri api, bool enabled, CancellationToken cancellationToken) =>
+        Post<LinearTriageOnCallResult>(api, LinearRoutes.TriageOnCall, AwJson.Serialize(new LinearTriageOnCallBody(enabled), Json), cancellationToken);
 
     private Task<Result<T>> Post<T>(Uri api, string path, byte[] content, CancellationToken cancellationToken) =>
         Call<T>(api, HttpMethod.Post, path, cancellationToken, new CallOptions(Content: content));

@@ -23,6 +23,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Leftovers;
+using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Locks;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Memory;
@@ -93,7 +94,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
     public static IServiceCollection AddSindriInfrastructure(this IServiceCollection services, Func<string, string?> environment)
     {
         var settings = SettingsFromEnvironment.Read(environment);
-        return services.AddSingleton(settings).AddSindriSessions(environment, settings).AddSindriLauncher(environment, settings).AddSindriAdapters(environment).AddAgentRuntimeAdapters().AddSindriMcp(environment).AddSecretInfrastructure().AddProfileEditing(environment).AddLeftoverInfrastructure().AddScopingInfrastructure().AddJudgeInfrastructure(environment).AddHomeReaders(environment).AddScopeWatch().AddSkillBlocks(environment).AddSingleton<Core.Reviews.IReviewSummaries, Reviews.FileReviewSummaries>().AddSingleton<Core.Reviews.IFixTaskFiles, Reviews.FixTaskFiles>().AddSingleton<Core.Reviews.IFixSessions>(sp => new Reviews.GitFixSessions(sp.GetRequiredService<Core.Sessions.ISessionSnapshot>(), new ProcessToolRunner())).AddSingleton<Core.Reviews.IReviewPages, Reviews.FileReviewPages>().AddSingleton<Core.Reviews.IReviewEvidence>(_ => new Reviews.FileReviewEvidence(environment)).AddSingleton(_ => new Todos.NoteLinkCounter(new SandboxProcesses())).AddSingleton<Core.Todos.Note.ITodoNoteDisk>(sp => new Todos.FileTodoNoteDisk(sp.GetRequiredService<Todos.NoteLinkCounter>())).AddSingleton<Core.Todos.Note.ITodoNoteFiles>(sp => new Todos.FileTodoNoteFiles(sp.GetRequiredService<ISindriHome>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Todos.NoteLinkCounter>()));
+        return services.AddSingleton(settings).AddSindriSessions(environment, settings).AddSingleton<Core.Sessions.IRexWallSync>(new Boards.RexCliWallSync(new ProcessToolRunner(), environment)).AddSingleton<Core.Sessions.IRexWallRestore>(new Boards.RexCliWallRestore(new ProcessToolRunner(), environment)).AddSindriLauncher(environment, settings).AddSindriAdapters(environment).AddAgentRuntimeAdapters().AddSindriMcp(environment).AddSecretInfrastructure().AddProfileEditing(environment).AddLeftoverInfrastructure().AddScopingInfrastructure().AddJudgeInfrastructure(environment).AddHomeReaders(environment).AddCommandGate().AddScopeWatch().AddSkillBlocks(environment).AddSingleton<Core.Reviews.IReviewSummaries, Reviews.FileReviewSummaries>().AddReadiness().AddSingleton<Core.Reviews.IFixTaskFiles, Reviews.FixTaskFiles>().AddSingleton<Core.Reviews.IReviewActionRunner>(new Reviews.ShellReviewActionRunner(new ProcessToolRunner())).AddSingleton<Core.Reviews.IFixSessions>(sp => new Reviews.GitFixSessions(sp.GetRequiredService<Core.Sessions.ISessionSnapshot>(), new ProcessToolRunner())).AddSingleton<Core.Reviews.IReviewPages, Reviews.FileReviewPages>().AddSingleton<Core.Reviews.IReviewEvidence>(_ => new Reviews.FileReviewEvidence(environment)).AddSingleton(_ => new Todos.NoteLinkCounter(new SandboxProcesses())).AddSingleton<Core.Todos.Note.ITodoNoteDisk>(sp => new Todos.FileTodoNoteDisk(sp.GetRequiredService<Todos.NoteLinkCounter>())).AddSingleton<Core.Todos.Note.ITodoNoteFiles>(sp => new Todos.FileTodoNoteFiles(sp.GetRequiredService<ISindriHome>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Todos.NoteLinkCounter>()));
     }
 
     /// <summary>SB-3a: what 'session wrap --limits' watches a session's systemd scope through (systemctl --user and the cgroup files).</summary>
@@ -120,7 +121,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
 
     /// <summary>Engine P8: the diff signal of an agent run (git) and an agent session's end and spend (the ledger).</summary>
     private static IServiceCollection AddAgentRuntimeAdapters(this IServiceCollection services) =>
-        services.AddSingleton<IRunDiff, GitRunDiff>().AddSingleton<IRunBranches, GitRunBranches>().AddSingleton<IWorkspaceRebase, GitWorkspaceRebase>().AddSingleton<IDiffContent, GitDiffContent>().AddSingleton<IBranchChanges, GitBranchChanges>().AddSingleton<IAgentSessions, LedgerAgentSessions>().AddSingleton<IRunSuspensions, LedgerRunSuspensions>().AddSingleton<ILearnHistory, LedgerLearnHistory>().AddSingleton<ILaunchOwners, LedgerLaunchOwners>()
+        services.AddSingleton<IRunDiff, GitRunDiff>().AddSingleton<IRunBranches, GitRunBranches>().AddSingleton<IWorkspaceRebase, GitWorkspaceRebase>().AddSingleton<IDiffContent, GitDiffContent>().AddSingleton<IOutgoingCommits, GitOutgoingCommits>().AddSingleton<IBranchChanges, GitBranchChanges>().AddSingleton<IAgentSessions, LedgerAgentSessions>().AddSingleton<IRunSuspensions, LedgerRunSuspensions>().AddSingleton<ILearnHistory, LedgerLearnHistory>().AddSingleton<ILaunchOwners, LedgerLaunchOwners>()
             .AddSingleton<IPrepareSource, GitPrepareSource>()
             .AddSingleton<IPrepareCache>(sp => new FilePrepareCache(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "cache", "prepare"), new ProcessToolRunner()))   // <real home>/cache/prepare/<key>/ (sandbox spec 3.8)
             .AddSingleton<ICheckCommands>(sp => new ToolCheckCommands(new ProcessToolRunner(), sp.GetRequiredService<ITextScrubber>(), sp.GetRequiredService<TimeProvider>()));
@@ -130,26 +131,34 @@ public static class SindriInfrastructureServiceCollectionExtensions
         services.AddSingleton<IJudgeChoice>(sp => new JudgeCliChoice(new ProcessToolRunner(), environment, Path.Combine(sp.GetRequiredService<SindriSettings>().Home, "judge")))
             .AddSingleton<IModelPickJudge>(sp => new JudgeCliModelPick(new ProcessToolRunner(), environment, Path.Combine(sp.GetRequiredService<SindriSettings>().Home, "judge")));
 
-    /// <summary>The read of the box's aw-meta team: the home-lanes collector's program reads (home spec §3.3; deps.yaml Sindri to Meta, kind cli), with Boards' reads of meta.db opened read-only in front (D12; kind db), the program as their fallback.</summary>
+    /// <summary>
+    /// The read of the box's aw-meta team (home spec §3.3; deps.yaml Sindri to Meta, kind cli), meta.db opened read-only in front (D12), the owner-answer write and the 'meta_gate_run' bridge (merge-check, gate-run, merge-run).
+    /// </summary>
     private static IServiceCollection AddHomeReaders(this IServiceCollection services, Func<string, string?> environment) =>
-        services.AddSingleton<IMetaTeamReader>(_ => new Meta.MetaDbReader(SettingsFromEnvironment.StateRoot(environment), new Home.AwMetaTeamReader(new ProcessToolRunner(), environment)));
+        services.AddSingleton<IMetaOwnerAnswerer>(_ => new Home.AwMetaOwnerAnswerer(new ProcessToolRunner(), environment))
+            .AddSingleton<IMetaTeamReader>(_ => new Meta.MetaDbReader(SettingsFromEnvironment.StateRoot(environment), new Home.AwMetaTeamReader(new ProcessToolRunner(), environment)))
+            .AddSingleton<IMetaGatePort>(sp => new Meta.AwMetaGateRunner(new ProcessToolRunner(), sp.GetRequiredService<IApprovedProfile>(), environment));
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
-        services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<IApprovedProfile>()))
+        services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>
     private static IServiceCollection AddRecipeAdapters(this IServiceCollection services, Func<string, string?> environment) => services
             .AddSingleton(CreateSecretPointers(environment))
-            .AddSingleton<ITrackedFiles, GitTrackedFiles>()
+            .AddSingleton<ITrackedFiles, GitTrackedFiles>().AddSingleton<IWorktreeChanges, GitWorktreeChanges>()   // the latter is the collision radar's diff and status read (#5511 PR 4)
             .AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
             .AddSingleton<IWorktreeRegistry>(static sp => new FileWorktreeRegistry(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "worktrees", "registry.json")))   // D13: the worktrees 'sindri worktree' made, a file under <home>/worktrees
+            .AddSingleton<ILinearTriageStore>(static sp => new Linear.FileLinearTriageStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "linear", "triage-state.json")))   // #5249: local triage decisions, clientId receipts and on-call intake baseline/dedup
+            .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))   // issue 5042: folder sizes measured in the background, in memory
             .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
+            .AddSingleton<Core.Graph.Resume.IWorkflowResumeSwitch>(new WorkflowResume.EnvWorkflowResumeSwitch(environment)).AddSingleton<Core.Graph.Resume.IWorktreeBranchReader, GitWorktreeBranchReader>()   // #5252: resume switch + live git HEAD reader
             .AddSingleton<IWorkflowStore, SqliteWorkflowStore>()    // workflow graphs and their revisions (#2258, PR 5): workflow and workflow_revision in ledger.db
             .AddSingleton<IWorkflowRunStore, SqliteWorkflowRunStore>()    // workflow runs and node runs (#2258, PR 6): workflow_run and workflow_node_run in ledger.db
             .AddSingleton<IFrozenRunBudgets, SqliteFrozenRunBudgets>()    // the token budget a run started with (#4550): workflow_run.token_budget
             .AddSingleton<IWorkflowDocs, WorkflowDocs.ShippedWorkflowDocs>()   // workflow_docs: the pages embedded in the binary
-            .AddSingleton<IGraphLaunchRuns, NoGraphLaunchRuns>()   // no graph run launches an agent session until PR 9
+            .AddSingleton<IYamlToJson, YamlToJsonConverter>()   // YAML-to-JSON workflow parser behind Core port (ARCH-PORT-002)
+            .AddSingleton<IGraphLaunchRuns, LedgerGraphLaunchRuns>()   // which run an agent node's session belongs to: the loop guard and the inherited board card (boards REQ-9)
             .AddSingleton<IGraphBlockCatalog, EmptyGraphBlockCatalog>() // no graph blocks until PR 6 and 9
             .AddSingleton<IResourceFiles>(static sp => new ResourceFiles(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "resources")))   // provisioned resources (agent-first PR 14): the files under <home>/resources
             .AddSingleton(static sp => new ResourceProvisioner(new ResourceStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "resources")), sp.GetRequiredService<LedgerDatabase>(), sp.GetRequiredService<TimeProvider>()))
@@ -232,7 +241,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
         .AddSingleton<IPurgeDocker>(static _ => new ToolPurgeDocker(new ProcessToolRunner()))
         .AddSingleton<IPurgeKeychain>(static _ => new ToolPurgeKeychain(new ProcessToolRunner()))
         .AddSingleton<ILeftoverFiles, DiskLeftoverFiles>()
-        .AddSingleton<Core.Linear.ILinearCheckStore, Linear.FileLinearCheckStore>();   // what the last save found out about each Linear key, so Settings' read needs no key lookup
+        .AddSingleton<ILinearCheckStore, Linear.FileLinearCheckStore>();   // what the last save found out about each Linear key, so Settings' read needs no key lookup
 
     // 'profile set' (#1740): the in-place key writer and the reader that checks its result before it is written.
     private static IServiceCollection AddProfileEditing(this IServiceCollection services, Func<string, string?> environment)
@@ -257,9 +266,9 @@ public static class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ICommandCredentials>(static _ => new CommandCredentials(new ProcessToolRunner())).AddSingleton<IGitHubCliLogin>(static _ => new GhCliLogin(new ProcessToolRunner()))   // first-run decisions 13, 14: the gh login and its command: credential
             .AddSingleton<IConnectionCredentials>(static sp => new ConnectionCredentials(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<ISecretPointers>(), sp.GetRequiredService<ICommandCredentials>()))   // #2508: the one token order (connection first, profile pointer second) for the github, slack and linear feeds
             .AddSingleton<IKnownRepos>(static sp => new Connections.GitHub.GitHubKnownRepos(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>()))   // first-run gap 7: the scan's 'known'
-            .AddSingleton<IGitHubAccount>(static sp => new Connections.GitHub.GitHubConnectionAccount(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionPresetCatalog>(), NoRedirectClient(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConnectionCredentials>()))   // #2499: the Reviews tab's GitHub account, from the Connections page
+            .AddSingleton<IGitHubAccount>(static sp => new Connections.GitHub.GitHubConnectionAccount(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionPresetCatalog>(), NoRedirectClient(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConnectionCredentials>())).AddSingleton<Core.Boards.IGitHubIssueStateReader>(static sp => new Connections.GitHub.GitHubClosedIssueReader(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>()))   // #2499: GitHub account + board closed-issue lookup
             .AddSingleton<IPollCursors, SqlitePollCursors>()   // PR 11: poll cursors in ledger.db
-            .AddSingleton<IEventPoller>(static sp => new GitHubEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<IEventPoller>(static sp => new GitHubEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>(), approved: sp.GetService<IApprovedProfile>()))
             .AddSingleton<IEventPoller>(static sp => new LinearEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IEventPoller>(static sp => new SlackEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IEventPoller>(static sp => new GoogleCalendarPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))

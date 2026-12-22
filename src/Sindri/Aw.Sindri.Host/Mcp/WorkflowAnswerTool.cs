@@ -12,7 +12,8 @@ namespace Aw.Sindri.Host.Mcp;
 
 /// <summary>
 /// workflow_answer (agent-first PR 9): answers an 'ask_owner' node's question, one call to the AnswerQuestion service 'POST /sindri/workflow-runs/{run}/nodes/{node}/answer' calls.
-/// Any caller may answer; the answer is attributed to the caller, so a launched session that answers its own run's question shows as 'session:launch:&lt;launch id&gt;' on the timeline.
+/// Any caller may answer a low-risk question, and the answer is attributed to the caller, so a launched session that answers its own run's question shows as 'session:launch:&lt;launch id&gt;' on the timeline.
+/// A high-risk question (a push, merge, deploy, delete or extra usage) is the person at the keyboard's: a session gets SND-TRIAGE-001.
 /// </summary>
 internal static class WorkflowAnswerTool
 {
@@ -24,7 +25,7 @@ internal static class WorkflowAnswerTool
     {
         Name = Name,
         Description = "Answer the question a workflow's ask_owner node is waiting on. Give the run id (<slug>@<revision>:<occurrence>), the node id and exactly one of text or choice; a node inside a for_each loop also needs the item. "
-            + "The answer is recorded under your session. The workflow takes it only while that node waits, and a choice must be one the node offers.",
+            + "The answer is recorded under your session. A high-risk question (a push, merge, deploy, delete or extra usage) is refused with SND-TRIAGE-001: the person at the keyboard answers it. The workflow takes it only while that node waits, and a choice must be one the node offers.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["run"] = ContextTools.Property("string", "The run id, e.g. nightly@3:12"),
@@ -49,7 +50,7 @@ internal static class WorkflowAnswerTool
         var text = McpArguments.OptionalString(Name, arguments, "text");
         var choice = McpArguments.OptionalString(Name, arguments, "choice");
         var item = McpArguments.OptionalLong(Name, arguments, "item", min: 1, max: int.MaxValue);
-        if (FirstError(refused, run.E(), node.E(), text.E(), choice.E(), item.E()) is { } error)
+        if (McpArguments.FirstError(refused, McpArguments.Failed(run), McpArguments.Failed(node), McpArguments.Failed(text), McpArguments.Failed(choice), McpArguments.Failed(item)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
@@ -66,8 +67,6 @@ internal static class WorkflowAnswerTool
         return McpResults.From(services, answer, static a => $"answered {a.Run.Value}/{a.Node.Value} as {a.AnsweredBy}");
     }
 
-    private static Error? FirstError(params Error?[] errors) => errors.FirstOrDefault(static e => e is not null);
-
     private static Result<(WorkflowRunId Run, NodeId Node)> Ids(string run, string node)
     {
         if (!WorkflowRunId.TryFrom(run, out var parsedRun))
@@ -79,6 +78,4 @@ internal static class WorkflowAnswerTool
             ? (parsedRun, parsedNode)
             : SindriErrors.InvalidInput.With($"'{node}' is not a node id (a lowercase letter, then lowercase letters, digits and '_')");
     }
-
-    private static Error? E<T>(this Result<T> result) => result.IsError ? result.Error : null;
 }

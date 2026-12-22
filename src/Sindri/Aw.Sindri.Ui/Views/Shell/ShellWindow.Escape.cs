@@ -11,7 +11,8 @@ internal sealed partial class ShellWindow
     // keypress isn't spent on what the user can't see and the sheet is back when Sindri is.
     private bool Escape()
     {
-        if (Shell is not { } shell)
+        // Esc belongs to the Mate's terminal while its drawer is open; the drawer closes with its key or its button
+        if (Shell is not { } shell || shell.Mate.IsOpen)
         {
             return false;
         }
@@ -89,12 +90,18 @@ internal sealed partial class ShellWindow
         return true;
     }
 
-    // Esc leaves a review page for the Reviews list.
+    // Esc leaves a review page for the Reviews list, or unzooms a zoomed Wall pane.
     private static bool EscapeReviewPage(ShellViewModel shell)
     {
         if (shell.IsReviewPageShown && !shell.IsSheetOpen)
         {
             shell.CloseReviewPage();   // Esc leaves a review page for the Reviews list
+            return true;
+        }
+
+        if (shell.IsWallShown && shell.Wall.IsZoomed && !shell.IsSheetOpen)
+        {
+            _ = shell.Wall.ToggleZoom();
             return true;
         }
 

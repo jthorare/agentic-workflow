@@ -72,7 +72,8 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": null
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "blocking"
     },
     {
       "id": "gh:ready:jthorare/agentic-workflow#3101",
@@ -128,10 +129,45 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": null
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "blocking"
     }
   ],
   "moving": [],
   "cursor": "gh:ready:jthorare/agentic-workflow#3101",
-  "degraded": []
+  "degraded": [],
+  "sources": [
+    {
+      "name": "aw-meta-owner",
+      "state": "not-set-up",
+      "lastGoodRead": null,
+      "reason": "aw-meta is not on the PATH (set AW_SINDRI_AW_META or install aw-meta)"
+    },
+    {
+      "name": "home-lanes",
+      "state": "not-set-up",
+      "lastGoodRead": null,
+      "reason": "aw-meta is not on the PATH (set AW_SINDRI_AW_META or install aw-meta)"
+    },
+    {
+      "name": "home-runs",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "name": "reviews",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "name": "skill-sessions",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "name": "workflow-questions",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    }
+  ]
 }

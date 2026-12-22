@@ -16,7 +16,7 @@ internal static class WorktreeRows
     [
         new(ActionId.From("CreateWorktree"), typeof(CreateWorktreeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/worktrees", ShellRows.Form("sindri worktree create <branch> [--repo <r>] [--issue <key>]"), "ready", SessionOk: true),
+            "POST", "/sindri/worktrees", ShellRows.Form("sindri worktree create <branch> [--base <ref>] [--reuse-clean] [--repo <r>] [--issue <key>]"), "ready", SessionOk: true),
         new(ActionId.From("RemoveWorktree"), typeof(RemoveWorktreeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
             "DELETE", "/sindri/worktrees/{worktreeId}", ShellRows.Form("sindri worktree remove <worktreeId>"), "ready", SessionOk: true),

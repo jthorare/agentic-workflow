@@ -7,4 +7,9 @@ public interface IWorkflowChecker
     /// <param name="cancellationToken">Cancels the read of the profile.</param>
     /// <returns>The validator.</returns>
     public ValueTask<GraphValidator> Validator(CancellationToken cancellationToken);
+
+    /// <summary>Whether the loaded skill block named <paramref name="skill"/> pushes (default false).</summary>
+    /// <param name="skill">The skill block name.</param>
+    /// <returns>True when loaded and pushing.</returns>
+    public bool SkillPushes(string skill) => false;
 }

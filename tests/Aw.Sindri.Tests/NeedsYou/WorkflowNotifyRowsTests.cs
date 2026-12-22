@@ -10,7 +10,7 @@ using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.NeedsYou;
 
-/// <summary>The needs-you row of a graph 'notify' node: a note waits until its run ends, and folding the same events again changes nothing.</summary>
+/// <summary>The needs-you row of a graph 'notify' node: a finished run's note waits until the owner opens the run or dismisses it, a cancelled run's note goes (issue 5368), and folding the same events again changes nothing.</summary>
 [Lane(TestLane.Unit)]
 public sealed class WorkflowNotifyRowsTests
 {
@@ -56,19 +56,94 @@ public sealed class WorkflowNotifyRowsTests
         Assert.Equal("Done", row.Row.Title);
     }
 
-    [Theory]
-    [InlineData("finished")]
-    [InlineData("cancelled")]
-    public async Task The_row_clears_when_its_run_ends(string how)
+    [Fact]
+    public async Task A_quiet_note_raises_no_row_and_another_note_of_the_same_run_still_does()
     {
-        var end = how == "finished"
-            ? Event(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(_run, "succeeded", Error: null, "service:workflow", WorkflowRunMode.Live))
-            : Event(EventTypes.WorkflowRunCancelled, new WorkflowRunCancelledPayload(_run, "owner stopped it", "human", WorkflowRunMode.Live));
-        await _v.Apply([Notify(_run), Notify(_other), end]);
+        var quiet = Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, NodeId.From("say_done"), "Nothing drifted", Body: null, "service:workflow", Quiet: true));
+        await _v.Apply([quiet, Notify(_run)]);
 
         var row = Assert.Single(await Rows());
 
-        Assert.Equal("workflow-notify:nightly@3:13:notify", row.Row.Id.Value);   // only the ended run's row went
+        Assert.Equal("workflow-notify:nightly@3:12:notify", row.Row.Id.Value);
+    }
+
+    private LedgerEvent Finished(WorkflowRunId run, string status = "succeeded") =>
+        Event(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, status, Error: null, "service:workflow", WorkflowRunMode.Live));
+
+    private LedgerEvent Cleared(WorkflowRunId run, long through) =>
+        Event(EventTypes.WorkflowNotesCleared, new WorkflowNotesClearedPayload(run, through, "human:cli"));
+
+    [Theory]
+    [InlineData("succeeded")]
+    [InlineData("failed")]
+    public async Task The_row_stays_when_its_run_finishes(string status)
+    {
+        await _v.Apply([Notify(_run), Finished(_run, status)]);
+
+        var row = Assert.Single(await Rows());   // #5368: a workflow whose last step is 'notify' would leave nothing
+
+        Assert.Equal("workflow-notify:nightly@3:12:notify", row.Row.Id.Value);
+    }
+
+    [Fact]
+    public async Task The_row_clears_when_its_run_is_cancelled()
+    {
+        await _v.Apply([Notify(_run), Notify(_other), Event(EventTypes.WorkflowRunCancelled, new WorkflowRunCancelledPayload(_run, "owner stopped it", "human", WorkflowRunMode.Live))]);
+
+        var row = Assert.Single(await Rows());
+
+        Assert.Equal("workflow-notify:nightly@3:13:notify", row.Row.Id.Value);   // only the cancelled run's row went
+    }
+
+    [Fact]
+    public async Task A_cleared_note_goes_and_stays_gone_when_the_same_events_fold_again()
+    {
+        var note = Notify(_run);
+        LedgerEvent[] events = [note, Notify(_other), Finished(_run), Finished(_other), Cleared(_run, note.Sequence)];
+        await _v.Apply(events);
+        var first = await Rows();
+
+        await _v.Apply(events);   // what 'sindri views rebuild' does
+
+        Assert.Equal(["workflow-notify:nightly@3:13:notify"], first.Select(static r => r.Row.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(["workflow-notify:nightly@3:13:notify"], (await Rows()).Select(static r => r.Row.Id.Value), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Clearing_takes_every_note_of_the_run_up_to_the_newest_one_seen()
+    {
+        var first = Notify(_run);
+        var second = Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, NodeId.From("tell"), "Second", Body: null, "service:workflow"));
+        var unseen = Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, NodeId.From("late"), "Late", Body: null, "service:workflow"));
+        await _v.Apply([first, second, unseen, Cleared(_run, second.Sequence)]);
+
+        var row = Assert.Single(await Rows());
+
+        Assert.Equal("workflow-notify:nightly@3:12:late", row.Row.Id.Value);   // posted after the owner looked
+    }
+
+    [Fact]
+    public async Task Clearing_a_runs_notes_leaves_its_question()
+    {
+        var note = Notify(_run);
+        var question = Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, NodeId.From("ask"), "Ship it?", [], Default: null, TimeoutAt: null, "service:workflow"));
+        await _v.Apply([question, note, Cleared(_run, note.Sequence)]);
+
+        var row = Assert.Single(await Rows());
+
+        Assert.Equal(NeedsYouKind.Question, row.Row.Kind);
+    }
+
+    [Fact]
+    public async Task The_row_offers_one_action_that_dismisses_it()
+    {
+        await _v.Apply([Notify(_run)]);
+
+        var row = Assert.Single(await Rows()).Row;
+
+        Assert.Equal(ActionId.From("MarkWorkflowRunSeen"), row.PrimaryAction);
+        Assert.Equal(ActionId.From("MarkWorkflowRunSeen"), Assert.Single(row.Actions));
+        Assert.Equal("sindri wf seen nightly@3:12", row.Cli);
     }
 
     [Fact]

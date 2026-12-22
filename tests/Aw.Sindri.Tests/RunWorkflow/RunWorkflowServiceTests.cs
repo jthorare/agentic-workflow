@@ -133,7 +133,9 @@ public sealed class RunWorkflowServiceTests
     {
         await Create(concurrency: null, activate: true);
         var launch = LaunchId.From("LCH-" + new string('0', 31) + "1");
-        _launches.Add(launch, WorkflowRunId.Of(WorkflowSlug.From("morning-checker"), 1, 1));
+        var parent = WorkflowRunId.Of(WorkflowSlug.From("morning-checker"), 1, 1);
+        _launches.Add(launch, parent);
+        _ = (await _runs.Insert(new WorkflowRun(parent, WorkflowId.From("WF-00000000000000000000000000000002"), 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null), Token)).Value;
         using var caller = _callers.Enter(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null, launch));
 
         var result = await _service.Handle(new RunWorkflowRequest(_slug, Payload: null, "session:s1"), Token);
@@ -249,6 +251,53 @@ public sealed class RunWorkflowServiceTests
         var again = await _service.Handle(new RunWorkflowRequest(WorkflowSlug.From("hello-sindri"), Payload: null, "owner"), Token);
 
         Assert.True(again.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Mate_can_start_a_pushing_workflow_without_auth_or_launch_404_while_regular_launched_session_gets_SND_AUTH_002()
+    {
+        var spec = new GraphSpec(Version: 1, Name: "Push workflow", Description: null, Concurrency: "unlimited", Resources: null,
+            Nodes:
+            [
+                new GraphNode(NodeId.From("start"), "manual", Title: null, []),
+                new GraphNode(NodeId.From("ship"), "run_agent", Title: null, new JsonObject { ["allowPush"] = true }),
+            ],
+            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("ship"))]);
+        _ = (await _workflows.Create(_id, _slug, spec, "owner", Token)).Value;
+        _ = (await _workflows.Activate(_id, 1, Token)).Value;
+
+        var unknownLaunch = LaunchId.From("LCH-00000000000000000000000000000999");
+        var missingLaunches = new FailingLaunches(SindriErrors.LaunchNotFound.With("no ledger row for launch"));
+        var service = new RunWorkflowService(_workflows, _runs, _starter, missingLaunches, _callers, _clock, new FixtureChecker());
+
+        using (_callers.Enter(Testing.A.Caller().Mate().Build()))
+        {
+            var started = await service.Handle(new RunWorkflowRequest(_slug, Payload: null, "human:mate"), Token);
+            Assert.True(started.IsSuccess);
+        }
+
+        // Defense in depth: even if a Mate caller carries an unrecorded launch id, it never fails with SND-LAUNCH-404 or SND-AUTH-002.
+        using (_callers.Enter(Testing.A.Caller().Launched(unknownLaunch.Value).Build() with { IsMate = true }))
+        {
+            var started = await service.Handle(new RunWorkflowRequest(_slug, Payload: null, "human:mate"), Token);
+            Assert.True(started.IsSuccess);
+        }
+
+        // An ordinary non-Mate Step launch still hits SND-AUTH-002 when starting a pushing workflow.
+        var stepLaunch = LaunchId.From("LCH-00000000000000000000000000000998");
+        var regularService = new RunWorkflowService(_workflows, _runs, _starter, _launches, _callers, _clock, new FixtureChecker());
+        using (_callers.Enter(Testing.A.Caller().Launched(stepLaunch.Value).Build()))
+        {
+            var refused = await regularService.Handle(new RunWorkflowRequest(_slug, Payload: null, "session:launch"), Token);
+            Assert.True(refused.IsError);
+            Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+        }
+    }
+
+    private sealed class FailingLaunches(Error error) : IGraphLaunchRuns
+    {
+        public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<WorkflowRunId?>>(error);
     }
 
     private async Task Create(string? concurrency, bool activate, WorkflowSlug? slug = null, string createdBy = "owner")

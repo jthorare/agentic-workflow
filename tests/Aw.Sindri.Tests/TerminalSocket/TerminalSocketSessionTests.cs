@@ -86,6 +86,39 @@ public sealed class TerminalSocketSessionTests
     }
 
     [Fact]
+    public async Task An_attention_message_sets_the_capture_rate_and_an_unknown_state_is_dropped()
+    {
+        var (session, source, _) = Build();
+        var channel = new FakeTerminalChannel(
+            Hello(), """{"t":"attention","state":"visible"}""", """{"t":"attention","state":"asleep"}""", """{"t":"attention"}""", """{"t":"attention","state":"hidden"}""", """{"t":"key","key":"Enter"}""");
+
+        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
+        await channel.WaitForSent(3, Cancel);   // ready, first frame, the frame the key made: the key is the last message, so the attention ones were applied
+        channel.End();
+        await run;
+
+        Assert.Equal(["attention:Visible", "attention:Hidden", "key:Enter"], source.Sent);
+    }
+
+    [Fact]
+    public async Task A_read_only_pane_says_so_in_ready_and_a_tmux_pane_does_not_name_it()
+    {
+        var (session, source, _) = Build();
+        source.ReadOnly = true;
+        var channel = new FakeTerminalChannel(Hello(), """{"t":"key","key":"Enter"}""", """{"t":"paste","text":"hi"}""");
+
+        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
+        await channel.WaitForSent(2, Cancel);
+        channel.End();
+        await run;
+
+        using var ready = JsonDocument.Parse(channel.Sent[0]);
+        Assert.True(ready.RootElement.GetProperty("readOnly").GetBoolean());
+        Assert.Empty(source.Sent);   // the key and the paste were refused by the pane
+        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_key_message_reaches_the_pane_and_is_answered_by_a_frame_before_the_next_tick()
     {
         var (session, source, _) = Build();
@@ -199,6 +232,29 @@ public sealed class TerminalSocketSessionTests
 
         Assert.Empty(source.Sent);
         Assert.Equal(2, channel.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_wheel_message_reaches_the_pane_and_invalid_deltas_are_dropped()
+    {
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.History = [.. Enumerable.Range(1, 50).Select(n => $"history {n.ToString(CultureInfo.InvariantCulture)}")];
+        var (session, _, _) = Build(source);
+        var channel = new FakeTerminalChannel(
+            Hello(),
+            """{"t":"wheel"}""",
+            """{"t":"wheel","delta":0}""",
+            """{"t":"wheel","delta":1.5}""",
+            """{"t":"wheel","delta":3,"col":12,"row":8}""");
+
+        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
+        await channel.WaitForSent(3, Cancel);
+        channel.End();
+        await run;
+
+        Assert.Equal(["wheel:3@12,8"], source.Sent);
+        using var frame = JsonDocument.Parse(channel.Sent[2]);
+        Assert.Equal(3, frame.RootElement.GetProperty("back").GetInt32());
     }
 
     [Fact]

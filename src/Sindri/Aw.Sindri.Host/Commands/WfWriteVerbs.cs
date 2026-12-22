@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.ApplyWorkflowOps;
 using Aw.Sindri.Features.CreateWorkflow;
@@ -20,12 +21,13 @@ namespace Aw.Sindri.Host.Commands;
 /// </summary>
 /// <param name="desk">The API client, the start rule and the terminal.</param>
 /// <param name="output">Where the verbs write.</param>
-internal sealed class WfWriteVerbs(RecipeDesk desk, Output output)
+/// <param name="yaml">Optional YAML-to-JSON converter so --file accepts .yaml/.yml workflow templates.</param>
+internal sealed class WfWriteVerbs(RecipeDesk desk, Output output, IYamlToJson? yaml = null)
 {
     private static readonly string[] _sources = ["--ops", "--ops-file", "--file"];
 
-    internal const string CreateUsage = "usage: sindri wf create <slug> (--template <name> | --file <spec.json>) [--json]";
-    internal const string EditUsage = "usage: sindri wf edit <slug> --base <revision> (--ops <json> | --ops-file <file> | --file <spec.json>) [--json]";
+    internal const string CreateUsage = "usage: sindri wf create <slug> (--template <name> | --file <spec.json|yaml>) [--json]";
+    internal const string EditUsage = "usage: sindri wf edit <slug> --base <revision> (--ops <json> | --ops-file <file> | --file <spec.json|yaml>) [--json]";
     internal const string ActivateUsage = "usage: sindri wf activate <slug> [--revision <n>] [--json]";
     internal const string SkillPushUsage = "usage: sindri wf skill-push <slug> <node> <preview|grant|revoke> [--digest <digest>] [--json]";
     internal const string PauseUsage = "usage: sindri wf pause <slug> [--json]";
@@ -193,8 +195,8 @@ internal sealed class WfWriteVerbs(RecipeDesk desk, Output output)
             : json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(text(answer.Value.Value), 0).ConfigureAwait(false);
     }
 
-    /// <summary>A JSON document from a file (or, for <paramref name="inline"/>, from the argument itself).</summary>
-    private static async Task<Result<JsonNode?>> ReadJson(string? file, string usage, CancellationToken ct, string? inline = null)
+    /// <summary>A JSON or YAML document from a file (or, for <paramref name="inline"/>, from the argument itself).</summary>
+    internal async Task<Result<JsonNode?>> ReadJson(string? file, string usage, CancellationToken ct, string? inline = null)
     {
         var text = inline;
         if (text is null && file is not null)
@@ -214,14 +216,38 @@ internal sealed class WfWriteVerbs(RecipeDesk desk, Output output)
             return (JsonNode?)null;
         }
 
+        var converted = MaybeConvertYaml(file, text, usage);
+        if (converted.IsError)
+        {
+            return converted.Error;
+        }
+
         try
         {
-            return JsonNode.Parse(text);
+            return JsonNode.Parse(converted.Value);
         }
         catch (System.Text.Json.JsonException ex)
         {
             return SindriErrors.InvalidInput.With($"the JSON can't be read: {ex.Message} ({usage})");
         }
+    }
+
+    private Result<string> MaybeConvertYaml(string? file, string text, string usage)
+    {
+        if (yaml is null)
+        {
+            return text;
+        }
+
+        var trimmed = text.TrimStart();
+        var isYaml = file is not null && (file.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".yml", StringComparison.OrdinalIgnoreCase));
+        if (!isYaml && (trimmed.StartsWith('{') || trimmed.StartsWith('[')))
+        {
+            return text;
+        }
+
+        var converted = yaml.Convert(text);
+        return converted.IsError ? SindriErrors.InvalidInput.With($"the YAML can't be read: {converted.Error.Message} ({usage})") : converted.Value;
     }
 
     /// <summary>One request to a workflow write route and how its answer reads as text.</summary>

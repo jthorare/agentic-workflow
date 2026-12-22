@@ -18,6 +18,18 @@ public static partial class EventTypes
     /// <summary>A card's flags changed (hands off).</summary>
     public const string BoardCardFlagsSet = "board.card.flags.set";
 
+    /// <summary>A card's title or issue key changed (issue 5247).</summary>
+    public const string BoardCardUpdated = "board.card.updated";
+
+    /// <summary>A card was linked to a PR, run, session, branch or piece of evidence (issue 5247).</summary>
+    public const string BoardCardLinked = "board.card.linked";
+
+    /// <summary>A card asked for a link another card holds (issue 5247, SND-CARD-001).</summary>
+    public const string BoardCardLinkConflicted = "board.card.link.conflicted";
+
+    /// <summary>A card was reopened (issue 5247).</summary>
+    public const string BoardCardReopened = "board.card.reopened";
+
     /// <summary>A card was removed from its board.</summary>
     public const string BoardCardRemoved = "board.card.removed";
 
@@ -38,4 +50,31 @@ public static partial class EventTypes
 
     /// <summary>A tracked worktree was removed.</summary>
     public const string WorktreeReleased = "worktree.released";
+
+    /// <summary>The collision radar found two active worktrees that change the same files or one Terraform root (#5511 PR 4).</summary>
+    public const string CollisionDetected = "collision.detected";
+
+    /// <summary>The owner asked to focus a Rex block, and it did or did not work (audit row, not public).</summary>
+    public const string RexFocusAttempted = "rex.focus.attempted";
+
+    /// <summary>The owner asked to sync a board's live wall to Rex (audit row, not public).</summary>
+    public const string RexWallSynced = "rex.wall.synced";
+
+    /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
+    public const string BoardSettingsUpdated = "board.settings.updated";
+
+    /// <summary>A board was archived or restored.</summary>
+    public const string BoardArchived = "board.archived";
+
+    /// <summary>A column-to-workflow binding was created or updated on a board (issue 5248).</summary>
+    public const string BoardBindingSaved = "board.binding.saved";
+
+    /// <summary>A board column-to-workflow binding was paused, resumed or disabled (issue 5248).</summary>
+    public const string BoardBindingStateSet = "board.binding.state.set";
+
+    /// <summary>A board column-to-workflow binding dispatched a workflow run for a card transition (durable dedupe record; issue 5248).</summary>
+    public const string BoardBindingDispatched = "board.binding.dispatched";
+
+    /// <summary>The one decision about the card of a run that a board binding started (issue 5567): moved to the outcome column, or left with a reason.</summary>
+    public const string BoardBindingSettled = "board.binding.settled";
 }

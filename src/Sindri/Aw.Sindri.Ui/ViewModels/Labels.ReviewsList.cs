@@ -66,11 +66,78 @@ internal static partial class Labels
     /// <summary>The CI column's heading.</summary>
     internal const string ReviewsColCi = "CI";
 
-    /// <summary>The required checks column's heading.</summary>
-    internal const string ReviewsColRequired = "REQUIRED CHECKS";
+    /// <summary>The review decision column's heading.</summary>
+    internal const string ReviewsColReview = "REVIEW";
 
-    /// <summary>The design doc column's heading.</summary>
-    internal const string ReviewsColDoc = "DESIGN DOC";
+    /// <summary>The comment count column's heading.</summary>
+    internal const string ReviewsColComments = "COMMENTS";
+
+    /// <summary>The sidebar's heading.</summary>
+    internal const string ReviewsSidebarHeading = "PR REVIEW";
+
+    /// <summary>The sidebar's screen-reader name.</summary>
+    internal const string ReviewsSidebarName = "PR Review";
+
+    /// <summary>The tooltip of a hidden repo's button.</summary>
+    internal const string ReviewsShowRepoTip = "Show this repo again";
+
+    /// <summary>The sidebar entry for PRs that ask for the owner's review.</summary>
+    internal const string ReviewsBoardNeeds = "Needs My Review";
+
+    /// <summary>The sidebar entry for the owner's own open PRs.</summary>
+    internal const string ReviewsBoardMine = "My PRs";
+
+    /// <summary>The queue of Needs My Review when nothing asks for the owner's review but the other entry has PRs.</summary>
+    internal const string ReviewsBoardNeedsEmpty = "Nothing asks for your review right now.";
+
+    /// <summary>The queue of My PRs when the owner has none open but the other entry has PRs.</summary>
+    internal const string ReviewsBoardMineEmpty = "You have no open PRs right now.";
+
+    /// <summary>The reviewers' verdicts add up to an approval.</summary>
+    internal const string ReviewsDecisionApproved = "approved";
+
+    /// <summary>A reviewer asks for changes.</summary>
+    internal const string ReviewsDecisionChanges = "changes requested";
+
+    /// <summary>The repo menu: put the repo first.</summary>
+    internal const string ReviewsMenuTop = "Move to Top";
+
+    /// <summary>The repo menu: move the repo up one place.</summary>
+    internal const string ReviewsMenuUp = "Move Up";
+
+    /// <summary>The repo menu: move the repo down one place.</summary>
+    internal const string ReviewsMenuDown = "Move Down";
+
+    /// <summary>The repo menu: forget the viewer's order.</summary>
+    internal const string ReviewsMenuReset = "Reset Repo Order to A to Z";
+
+    /// <summary>The repo menu: hide the repo from the queue.</summary>
+    internal const string ReviewsMenuHide = "Hide Repo";
+
+    /// <summary>The button that shows a hidden repo again: the repo follows.</summary>
+    internal static string ReviewsShowRepo(string repo) => "Show " + repo;
+
+    /// <summary>The footer's count of hidden repos: "2 hidden repos".</summary>
+    internal static string ReviewsHiddenRepos(int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} hidden {(count == 1 ? "repo" : "repos")}");
+
+    /// <summary>A sidebar entry's screen-reader name: "Needs My Review, 3 PRs, shown".</summary>
+    internal static string ReviewsBoardName(string title, int count, bool selected) =>
+        string.Create(CultureInfo.InvariantCulture, $"{title}, {count} {(count == 1 ? "PR" : "PRs")}{(selected ? ", shown" : string.Empty)}");
+
+    /// <summary>A repo heading's screen-reader name: "acme/api, 3 PRs, open".</summary>
+    internal static string ReviewsRepoName(string repo, int count, bool folded) =>
+        string.Create(CultureInfo.InvariantCulture, $"{repo}, {count} {(count == 1 ? "PR" : "PRs")}, {(folded ? "folded" : "open")}");
+
+    /// <summary>A row's labels as one phrase for the screen reader: "labels bug, api".</summary>
+    internal static string ReviewsLabelsName(IReadOnlyList<string> names) => "labels " + string.Join(", ", names);
+
+    /// <summary>A row's comment count as one phrase: "3 comments".</summary>
+    internal static string ReviewsCommentsName(int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "comment" : "comments")}");
+
+    /// <summary>A row's tooltip: the two facts it has no column for.</summary>
+    internal static string ReviewsDetailTip(string required, string doc) => $"Required checks: {required} · {doc}";
 
     /// <summary>The library errors sheet's title.</summary>
     internal const string LibrarySheetTitle = "Library errors";
@@ -155,6 +222,15 @@ internal static partial class Labels
 
     /// <summary>The Reconnect button.</summary>
     internal const string ReviewsReconnect = "Reconnect GitHub";
+
+    /// <summary>An empty cache before a successful refresh.</summary>
+    internal const string ReviewsUnverified = "We couldn't verify the current PR list.";
+
+    /// <summary>Rows kept after a request failed.</summary>
+    internal const string ReviewsCachedRows = "These PRs may be stale.";
+
+    /// <summary>The last read and its effect on the visible rows.</summary>
+    internal static string ReviewsStaleRows(string warning) => $"{warning} {ReviewsCachedRows}";
 
     /// <summary>The Retry button.</summary>
     internal const string ReviewsRetry = "Retry";

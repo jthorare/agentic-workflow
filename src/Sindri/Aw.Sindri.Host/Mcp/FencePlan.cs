@@ -5,6 +5,9 @@ namespace Aw.Sindri.Host.Mcp;
 /// <param name="Fields">The fields to fence.</param>
 internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
 {
+    /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
+    internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
+
     /// <summary>sindri_queue: the item titles.</summary>
     internal static FencePlan Queue { get; } = new("sindri:item", [new("groups[].items[].title")]);
 
@@ -61,8 +64,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("projects[].truth.openPrs[].title"), new("finished[].truth.openPrs[].title"), new("hidden[].truth.openPrs[].title"),
     ]);
 
-    /// <summary>sindri_projects for one project: the card's Linear-sourced text, the owner's notes and the viewer's name.</summary>
-    internal static FencePlan OneProject { get; } = new("sindri:project", [new("viewer"), new("project.name"), new("project.description"), new("project.lead.name"), new("project.notes"), new("project.truth.openPrs[].title")]);
+    /// <summary>sindri_projects for one project: the card's Linear-sourced text, the owner's notes, the viewer's name and each Linear project update's text.</summary>
+    internal static FencePlan OneProject { get; } =
+        new("sindri:project", [new("viewer"), new("project.name"), new("project.description"), new("project.lead.name"), new("project.notes"), new("project.truth.openPrs[].title"), new("updates[].body")]);
 
     /// <summary>GET /sindri/projects/linear for a session: each row's Linear name and lead's name.</summary>
     internal static FencePlan LinearProjects { get; } = new("sindri:project", [new("projects[].name"), new("projects[].lead")]);
@@ -118,6 +122,29 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("comments[].author.name"), new("comments[].body"),
     ]);
 
+    /// <summary>GET /sindri/linear/triage for a session (#5249): viewer/assignee names and each triage item's title and Linear-typed names.</summary>
+    internal static FencePlan LinearTriage { get; } = new("sindri:linear",
+    [
+        new("viewer.name"), new("onCall.assigneeName", Mark: false), new("items[].title"),
+        new("items[].state.name", Mark: false), new("items[].assignee.name", Mark: false), new("items[].project.name", Mark: false),
+        new("items[].cycle.name", Mark: false), new("items[].labels[].name", Mark: false),
+    ]);
+
+    /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
+    internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
+
+    /// <summary>One differing title or description of the change route's 409 for a session: Linear's value (the opened one is the session's own text).</summary>
+    internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("linear")]);
+
+    /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
+    internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
+    [
+        new("issue.title"), new("issue.state.name", Mark: false), new("issue.assignee.name", Mark: false), new("issue.project.name", Mark: false),
+        new("issue.cycle.name", Mark: false), new("issue.labels[].name", Mark: false),
+    ]);
+
+    /// <summary>POST /sindri/linear/issues/{key}/comments for a session: the comment's text and its author's name.</summary>
+    internal static FencePlan LinearCommentWritten { get; } = new("sindri:linear", [new("comment.author.name"), new("comment.body")]);
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [
@@ -131,11 +158,69 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>memory_create: the new store's description.</summary>
     internal static FencePlan MemoryStore { get; } = new("sindri:memory", [new("store.description")]);
 
-    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, and the issue keys and PR refs of cards and session links.</summary>
+    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
-        new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("sessions[].issueKey"), new("sessions[].primaryPr"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
+        new("board.cards[].card.source.workspace"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
+        new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
+        new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
+        new("sessions[].issueKey"), new("sessions[].primaryPr"),
+    ]);
+
+    /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>
+    internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
+
+    /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
+    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
+
+    /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
+    internal static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);
+
+    /// <summary>GET /sindri/boards/{board}/bindings and board_bindings_list for a fenced caller: action names, filter strings and input templates.</summary>
+    internal static FencePlan BoardBindings { get; } = new("sindri:board",
+    [
+        new("bindings[].actionName"), new("bindings[].filter.issueKeyPrefix"), new("bindings[].filter.sourceKind"),
+        new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true),
+    ]);
+
+    /// <summary>POST /sindri/boards/{board}/bindings, state update and board_binding_* MCP writes for a fenced caller: action name, filter strings and input templates.</summary>
+    internal static FencePlan BoardBinding { get; } = new("sindri:board",
+    [
+        new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
+        new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
+    ]);
+
+    /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
+    internal static FencePlan HomeRows { get; } = new("sindri:decision",
+    [
+        new("needsYou[].title"), new("needsYou[].facts[].text"), new("needsYou[].decision.nextAction"), new("needsYou[].decision.project"),
+        new("moving[].title"), new("moving[].facts[].text"), new("moving[].decision.nextAction"), new("moving[].decision.project"),
+    ]);
+
+    /// <summary>GET /sindri/home/rows/{id} of a decision for a fenced caller: the title and every text the asker or a person wrote (issue 5251).</summary>
+    internal static FencePlan HomeDecision { get; } = new("sindri:decision",
+    [
+        new("row.title"), new("ask.decision"), new("ask.observed"), new("ask.options[]"), new("ask.recommended"), new("ask.tradeoff"), new("ask.proof[]"), new("ask.default"),
+        new("ask.target.cardTitle"), new("ask.effects[].option"), new("ask.effects[].effect"), new("ask.clarification.text"),
+    ]);
+
+    /// <summary>GET /sindri/digest for a fenced caller (issue 5255): each project heading and each entry's title (decision, failure, recovery).</summary>
+    internal static FencePlan Digest { get; } = new("sindri:digest",
+    [
+        new("latest.groups[].project"),
+        new("latest.groups[].decisions[].title"),
+        new("latest.groups[].failures[].title"),
+        new("latest.groups[].recoveries[].title"),
+    ]);
+
+    /// <summary>GET /sindri/board-cards/{card} and board_card_* answers for a fenced caller (issue 5247): the card's title, issue key, workspace, PR refs and reopen reason, and the text of each link, conflict and history line.</summary>
+    internal static FencePlan BoardCard { get; } = new("sindri:board",
+    [
+        new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
+        new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
+        new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>

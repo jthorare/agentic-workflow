@@ -15,7 +15,7 @@ internal static class ApiScenarios
     public static IReadOnlyList<(string Slug, string Scenario)> Core { get; } =
     [
         ("status", "running-unapproved"), ("status", "human-no-token"),
-        ("status", "human-stale-token"), ("status", "unknown-caller"), ("status", "prover-refused"),
+        ("status", "human-stale-token"), ("status", "unknown-caller"), ("status", "prover-refused"), ("status", SelfHealScenario),
         ("ping", "running"), ("commands", "catalog"), ("events", "process-started"), ("events-catalog", "catalog"),
         ("stop", "accepted"), ("stop", "refused-origin"),
         ("profile-approve", "removed"),
@@ -32,7 +32,7 @@ internal static class ApiScenarios
         ["Requests"] = RequestScenarios.All,
         ["Streams"] = StreamScenarios.All,
         ["Jobs"] = [.. JobScenarios.All, .. JobScopeScenarios.All],
-        ["Launches"] = [.. LaunchScenarios.All, .. WrapSessionScenarios.All],
+        ["Launches"] = [.. LaunchScenarios.All, .. WrapSessionScenarios.All, .. BindAgentScenarios.All],
         ["Setup"] = [.. SetupScenarios.All, .. SetupRepoScenarios.All, .. SetupAccountScenarios.All],
         ["Recipes"] = AppChallengeScenarios.All,
         ["CodeIndex"] = CodeIndexScenarios.All,
@@ -41,23 +41,26 @@ internal static class ApiScenarios
         ["Todos"] = TodoScenarios.All,
         ["Skills"] = SkillScenarios.All,
         ["LinearIssues"] = LinearIssueScenarios.All,
-        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReviewFixScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
+        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
         ["LinearReads"] = LinearReadScenarios.All,
         ["LinearWrite"] = LinearWriteScenarios.All,
         ["LinearConnection"] = LinearConnectionScenarios.All,
         ["ConnectionSignIn"] = ConnectionSignInScenarios.All,
         ["Connections"] = ConnectionScenarios.All,
         ["Memories"] = MemoryScenarios.All,
-        ["WorkflowRuns"] = WorkflowRunScenarios.All,
+        ["WorkflowRuns"] = [.. WorkflowRunScenarios.All, .. WorkflowResumeScenarios.All],
         ["WorkflowReads"] = WorkflowReadScenarios.All,
         ["Resources"] = ResourceScenarios.All,
         ["AgentStarts"] = AgentStartScenarios.All,
         ["Toolkits"] = ToolkitScenarios.All,
         ["Proposals"] = ProposalScenarios.All,
+        ["Digest"] = DigestScenarios.All,
         ["Home"] = HomeScenarios.All,
         ["WorkflowWrites"] = WorkflowWriteScenarios.All,
         ["Messages"] = MessageScenarios.Built,
         ["Links"] = LinkScenarios.All,
+        ["Boards"] = BoardScenarios.All,
+        ["Worktrees"] = WorktreeScenarios.All,
     };
 
     /// <summary>Every (route slug, scenario) pair, group by group.</summary>
@@ -90,7 +93,7 @@ internal static class ApiScenarios
     private static async Task<GoldenHost> StartLaunchOrLater(string slug, string scenario, CancellationToken ct) =>
         HomeScenarios.Handles(slug, scenario)
             ? await HomeScenarios.Start(scenario, ct)
-            : WorkflowRunScenarios.NeedsHost(slug, scenario)
+            : WorkflowRunScenarios.NeedsHost(slug, scenario) || WorkflowResumeScenarios.Handles(slug, scenario)
             ? await WorkflowRunScenarios.Start(ct)
             : IsSkillOrLinear(slug, scenario)
             ? await StartSkillOrLinear(slug, scenario, ct)
@@ -106,13 +109,15 @@ internal static class ApiScenarios
             ? await GoldenHost.Start(temporary: true, ct)
             : await StartSessionOrPlain(slug, scenario, ct);
 
-    /// <summary>The host of a links-resolve, terminal-route, wrapped-session or cgroup scenario, else the plain golden host.</summary>
+    /// <summary>The host of a worktrees, links-resolve, terminal-route, wrapped-session or cgroup scenario, else the plain golden host.</summary>
     private static async Task<GoldenHost> StartSessionOrPlain(string slug, string scenario, CancellationToken ct) =>
-        LinkScenarios.Handles(slug, scenario)
+        WorktreeScenarios.Handles(slug, scenario)
+            ? await WorktreeScenarios.Start(ct)
+            : LinkScenarios.Handles(slug, scenario)
             ? await LinkScenarios.Start(scenario, ct)
             : AgentStartScenarios.NeedsLocator(slug, scenario)
             ? await AgentStartScenarios.StartHost(scenario, ct)
-            : WrapSessionScenarios.Handles(slug, scenario)
+            : WrapSessionScenarios.Handles(slug, scenario) || BindAgentScenarios.Handles(slug, scenario)
             ? await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml)
             : SessionScenarios.NeedsCgroup(slug, scenario)
             ? await SessionScenarios.Start(ct)
@@ -143,11 +148,12 @@ internal static class ApiScenarios
 
     /// <summary>Whether the scenario belongs to the Reviews group (the pages, the login save, the library and one doc of it).</summary>
     private static bool IsReviews(string slug, string scenario) =>
-        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
+        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
 
     /// <summary>The host of a Reviews-group scenario.</summary>
     private static Task<GoldenHost> StartReviews(string slug, string scenario, CancellationToken ct) =>
         ReviewFixScenarios.Handles(slug, scenario) ? ReviewFixScenarios.Start(scenario, ct)
+        : ReviewActionScenarios.Handles(slug, scenario) ? ReviewActionScenarios.Start(scenario, ct)
         : LibraryScenarios.Handles(slug, scenario) ? LibraryScenarios.Start(scenario, ct)
         : LibraryDocScenarios.Handles(slug, scenario) ? LibraryDocScenarios.Start(ct)
         : ReviewScenarios.Start(slug, scenario, ct);
@@ -163,7 +169,7 @@ internal static class ApiScenarios
         : SetupRepoScenarios.Start(scenario, ct);
 
     /// <summary>The live profile the scenario's host starts with: the item scenarios need two repos.</summary>
-    public static string ProfileYaml(string slug, string scenario) => SessionScenarios.Handles(slug, scenario) ? SessionScenarios.ProfileYaml : ItemScenarios.Handles(slug, scenario) || RequestScenarios.Handles(slug, scenario) || StreamScenarios.Handles(slug, scenario) ? ItemScenarios.ProfileYaml : GoldenHost.ProfileYaml;
+    public static string ProfileYaml(string slug, string scenario) => DigestScenarios.Handles(slug, scenario) ? DigestScenarios.ProfileYaml(scenario) : SessionScenarios.Handles(slug, scenario) ? SessionScenarios.ProfileYaml : ItemScenarios.Handles(slug, scenario) || RequestScenarios.Handles(slug, scenario) || StreamScenarios.Handles(slug, scenario) ? ItemScenarios.ProfileYaml : GoldenHost.ProfileYaml;
 
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the body to compare.</summary>
     public static async Task<string> Body(GoldenHost host, string slug, string scenario, CancellationToken ct)
@@ -191,6 +197,7 @@ internal static class ApiScenarios
             ("status", "human-stale-token") => await Ask(host, Get("/sindri/status", Human("token-of-an-earlier-start"))),
             ("status", "unknown-caller") => await Ask(host, Get("/sindri/status", (SindriHeaders.Caller, "admin"))),
             ("status", "prover-refused") => await Ask(host, Get("/sindri/status", Human(token, client: "prover"))),
+            ("status", SelfHealScenario) => await SelfHealDrafts(host, ct),
             ("ping", "running") => await Ask(host, Get("/sindri/ping", Human(token))),
             ("commands", "catalog") => await Ask(host, Get("/sindri/commands", Human(token))),
             ("events", "process-started") => await FirstEventData(host, ct),
@@ -201,7 +208,7 @@ internal static class ApiScenarios
         };
     }
 
-    /// <summary>The scenario's body when the workflow-run class owns it, else <see cref="Delegated"/>'s.</summary>
+    /// <summary>The scenario's body when the workflow-run class owns it, else <see cref="DelegatedHomeOrOther"/>'s.</summary>
     private static Func<Task<string>>? DelegatedOrWorkflow(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         WorkflowRunScenarios.Handles(slug, scenario) ? () => WorkflowRunScenarios.Body(host, slug, scenario, ct)
         : WorkflowReadScenarios.Handles(slug, scenario) ? () => WorkflowReadScenarios.Body(host, slug, scenario, ct)
@@ -209,7 +216,11 @@ internal static class ApiScenarios
         : ResourceScenarios.Handles(slug, scenario) ? () => ResourceScenarios.Body(host, slug, scenario, ct)
         : ToolkitScenarios.Handles(slug, scenario) ? () => ToolkitScenarios.Body(host, slug, scenario, ct)
         : ProposalScenarios.Handles(slug, scenario) ? () => ProposalScenarios.Body(host, slug, scenario, ct)
-        : MessageScenarios.Handles(slug, scenario) ? () => MessageScenarios.Body(host, slug, scenario, ct)
+        : DelegatedHomeOrOther(host, slug, scenario, ct);
+
+    private static Func<Task<string>>? DelegatedHomeOrOther(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
+        MessageScenarios.Handles(slug, scenario) ? () => MessageScenarios.Body(host, slug, scenario, ct)
+        : DigestScenarios.Handles(slug, scenario) ? () => DigestScenarios.Body(host, scenario, ct)
         : HomeScenarios.Handles(slug, scenario) ? () => HomeScenarios.Body(host, slug, scenario, ct)
         : WorkflowWriteScenarios.Handles(slug, scenario) ? () => WorkflowWriteScenarios.Body(host, slug, scenario, ct)
         : Delegated(host, slug, scenario, ct);
@@ -224,34 +235,47 @@ internal static class ApiScenarios
         : JobScenarios.Handles(slug, scenario) ? () => JobScenarios.Body(host, slug, scenario, ct)
         : JobScopeScenarios.Handles(slug, scenario) ? () => JobScopeScenarios.Body(host, slug, scenario, ct)
         : LaunchScenarios.Handles(slug, scenario) ? () => LaunchScenarios.Body(host, slug, scenario, ct)
+        : BoardScenarios.Handles(slug, scenario) ? () => BoardScenarios.Answer(host, scenario, ct)
         : SessionBody(host, slug, scenario, ct);
 
-    /// <summary>The body of an app-challenge (recipes group), collector (sessions) or wrap (launch) session scenario, else null.</summary>
+    /// <summary>The body of an app-challenge (recipes group), collector (sessions), wrap (launch) or bind (agents) session scenario, else of a projects, to-do or skills one.</summary>
     private static Func<Task<string>>? SessionBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         AppChallengeScenarios.Handles(slug, scenario) ? () => AppChallengeScenarios.Body(host, scenario, ct)
         : SetupRepoScenarios.Handles(slug, scenario) ? () => SetupRepoScenarios.Body(host, slug, scenario)
         : SetupAccountScenarios.Handles(slug, scenario) ? () => SetupAccountScenarios.Body(host, slug, scenario)
         : SessionScenarios.Handles(slug, scenario) ? () => SessionScenarios.Body(host, slug, scenario, ct)
         : WrapSessionScenarios.Handles(slug, scenario) ? () => WrapSessionScenarios.Body(host, slug, scenario, ct)
+        : BindAgentScenarios.Handles(slug, scenario) ? () => BindAgentScenarios.Body(host, scenario, ct)
         : SandboxScenarios.Handles(slug, scenario) ? () => SandboxScenarios.Body(host, slug, scenario, ct)
-        : ProjectScenarios.Handles(slug, scenario) ? () => ProjectScenarios.Body(host, slug, scenario, ct)
+        : WorkBody(host, slug, scenario, ct);
+
+    /// <summary>The body of a projects, to-do or skills scenario, else of a Linear hub one.</summary>
+    private static Func<Task<string>>? WorkBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
+        ProjectScenarios.Handles(slug, scenario) ? () => ProjectScenarios.Body(host, slug, scenario, ct)
         : TodoScenarios.Handles(slug, scenario) ? () => TodoScenarios.Body(host, slug, scenario, ct)
         : SkillScenarios.Handles(slug, scenario) ? () => SkillScenarios.Body(host, ct)
         : LinearBody(host, slug, scenario, ct);
 
-    /// <summary>The body of a Linear hub scenario (the issue list and sheet, the lookups and the strip, the write and connection routes), else of a Reviews-group one.</summary>
+    /// <summary>The body of a Linear hub scenario (the issue list and sheet, the lookups and the strip, the write and connection routes) or of the worktree list, else of a Reviews-group one.</summary>
     private static Func<Task<string>>? LinearBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         LinearIssueScenarios.Handles(slug, scenario) ? () => LinearIssueScenarios.Body(host, slug, scenario, ct)
         : LinearReadScenarios.Handles(slug, scenario) ? () => LinearReadScenarios.Body(host, slug, scenario)
         : LinearWriteScenarios.Handles(slug, scenario) ? () => LinearWriteScenarios.Body(host, slug, scenario, ct)
         : LinearConnectionScenarios.Handles(slug, scenario) ? () => LinearConnectionScenarios.Body(host, slug, scenario, ct)
+        : WorktreeScenarios.Handles(slug, scenario) ? () => WorktreeScenarios.Body(host, ct)
         : ReviewBody(host, slug, scenario, ct);
+
+    /// <summary>The body of a Reviews write scenario (the login save, the fix task, the custom action), else null.</summary>
+    private static Func<Task<string>>? ReviewWriteBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
+        ReviewLoginScenarios.Handles(slug, scenario) ? () => ReviewLoginScenarios.Body(host, scenario, ct)
+        : ReviewFixScenarios.Handles(slug, scenario) ? () => ReviewFixScenarios.Body(host, scenario, ct)
+        : ReviewActionScenarios.Handles(slug, scenario) ? () => ReviewActionScenarios.Body(host, scenario, ct)
+        : null;
 
     /// <summary>The body of a Reviews-group scenario (the pages, the login save, the library), else null.</summary>
     private static Func<Task<string>>? ReviewBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         ReviewScenarios.Handles(slug, scenario) ? () => ReviewScenarios.Body(host, slug, scenario, ct)
-        : ReviewLoginScenarios.Handles(slug, scenario) ? () => ReviewLoginScenarios.Body(host, scenario, ct)
-        : ReviewFixScenarios.Handles(slug, scenario) ? () => ReviewFixScenarios.Body(host, scenario, ct)
+        : ReviewWriteBody(host, slug, scenario, ct) is { } write ? write
         : LibraryScenarios.Handles(slug, scenario) ? () => LibraryScenarios.Body(host, scenario, ct)
         : LibraryDocScenarios.Handles(slug, scenario) ? () => LibraryDocScenarios.Body(host, scenario, ct)
         : ConnectionSignInScenarios.Handles(slug, scenario) ? () => ConnectionSignInScenarios.Body(host, scenario, ct)
@@ -272,6 +296,25 @@ internal static class ApiScenarios
         return scenario == "removed"
             ? await Ask(host, Post("/sindri/profile/approve", "{\"hash\":null}", Human(host.Token.Value)))
             : throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "no such profile-approve scenario");
+    }
+
+    /// <summary>The status scenario with two self-heal drafts and a file that is not one (#5152).</summary>
+    public const string SelfHealScenario = "self-heal-drafts";
+
+    // Two drafts with fixed write times, a person's note and a half-written draft beside them: the status counts two and carries the later time.
+    private static async Task<string> SelfHealDrafts(GoldenHost host, CancellationToken ct)
+    {
+        var folder = host.SelfHealDrafts;
+        _ = Directory.CreateDirectory(folder);
+        (string Name, int Day)[] files = [(new string('a', 64) + ".md", 1), (new string('b', 64) + ".md", 2), ("notes.md", 3), (new string('c', 64) + ".md.tmp-4242", 4)];
+        foreach (var (name, day) in files)
+        {
+            var path = Path.Combine(folder, name);
+            await File.WriteAllTextAsync(path, "# Sindri self-heal could not fix this\n", ct);
+            File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, day, 3, 4, 5, DateTimeKind.Utc));
+        }
+
+        return await Ask(host, Get("/sindri/status", Human(host.Token.Value)));
     }
 
     private static async Task<string> Ask(GoldenHost host, HttpRequestMessage request) => (await host.Http.Ask(request)).Body;

@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             x:Class="Aw.Sindri.Ui.Views.Board.BoardSettingsPanel"
+             x:DataType="board:BoardHubViewModel">
+  <!-- Right Board Settings & Stage Workflows panel (issue 5524):
+       Auto-move toggle, quick-add column-to-workflow binding form, and configured bindings list with Pause/Resume and Remove. -->
+  <Border x:Name="BoardSettingsRoot" Classes="board-detail-panel" IsVisible="{Binding IsSettingsOpen}"
+          AutomationProperties.Name="{Binding SettingsTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12">
+        <!-- Header: Title + Close -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="caption mono subtle" Text="{Binding BoardName}" />
+            <TextBlock x:Name="SettingsPanelTitle" Classes="section-title" Text="{Binding SettingsTitle}" />
+          </StackPanel>
+          <Button x:Name="SettingsCloseButton" Grid.Column="1" Classes="board-col-icon" Content="×" Click="OnClose" VerticalAlignment="Top"
+                  AutomationProperties.Name="{Binding SettingsCloseName}" />
+        </Grid>
+
+        <!-- Auto-move Toggle Card -->
+        <Border Classes="board-detail-section">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Classes="body-strong" Text="{Binding SettingsAutoMoveTitle}" VerticalAlignment="Center" />
+              <ToggleSwitch x:Name="SettingsAutoMoveToggle" Grid.Column="1" IsChecked="{Binding BoardAutoMove, Mode=OneWay}"
+                            IsCheckedChanged="OnAutoMoveChanged" OnContent="" OffContent=""
+                            AutomationProperties.Name="{Binding SettingsAutoMoveTitle}" />
+            </Grid>
+            <TextBlock Classes="caption subtle" Text="{Binding SettingsAutoMoveHelp}" TextWrapping="Wrap" />
+            <TextBlock x:Name="SettingsCirclesText" Classes="board-card-status waiting" Text="{Binding BindingCircles}" IsVisible="{Binding HasBindingCircles}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <!-- Quick-add Stage Workflow Form -->
+        <StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow subtle" Text="{Binding SettingsAddTitle}" />
+          <Border Classes="board-detail-section">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="76,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding SettingsColumnLabel}" VerticalAlignment="Center" />
+                <ComboBox x:Name="SettingsColumnPicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding AvailableColumns}" SelectedItem="{Binding DraftColumn, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding SettingsColumnLabel}" />
+              </Grid>
+
+              <Grid ColumnDefinitions="76,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding SettingsTriggerLabel}" VerticalAlignment="Center" />
+                <ComboBox x:Name="SettingsTriggerPicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding TriggerChoices}" SelectedItem="{Binding DraftTrigger, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding SettingsTriggerLabel}" />
+              </Grid>
+
+              <Grid ColumnDefinitions="76,*" ColumnSpacing="8" IsVisible="{Binding HasAvailableWorkflows}">
+                <TextBlock Classes="caption subtle" Text="{Binding SettingsWorkflowLabel}" VerticalAlignment="Center" />
+                <ComboBox x:Name="SettingsWorkflowPicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding AvailableWorkflowSlugs}" SelectedItem="{Binding SelectedWorkflowSlug, Mode=TwoWay}"
+                          PlaceholderText="{Binding SettingsWorkflowPickerName}"
+                          AutomationProperties.Name="{Binding SettingsWorkflowPickerName}" />
+              </Grid>
+
+              <Grid ColumnDefinitions="76,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding SettingsWorkflowLabel}" IsVisible="{Binding !HasAvailableWorkflows}" VerticalAlignment="Center" />
+                <TextBox x:Name="SettingsWorkflowBox" Grid.Column="1" Text="{Binding DraftWorkflowSlug, Mode=TwoWay}"
+                         PlaceholderText="{Binding SettingsWorkflowPrompt}" KeyDown="OnWorkflowKeyDown"
+                         AutomationProperties.Name="{Binding SettingsWorkflowPrompt}" />
+              </Grid>
+
+              <Grid ColumnDefinitions="76,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding SettingsOutcomeLabel}" VerticalAlignment="Center" />
+                <ComboBox x:Name="SettingsOutcomePicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding OutcomeColumnChoices}" SelectedItem="{Binding DraftOutcomeColumn, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding SettingsOutcomeLabel}" />
+              </Grid>
+
+              <Button x:Name="SettingsSaveBindingButton" Classes="board-btn-primary" Content="{Binding SettingsSaveBindingText}"
+                      Click="OnSaveBinding" IsEnabled="{Binding CanSaveBinding}" HorizontalAlignment="Left"
+                      AutomationProperties.Name="{Binding SettingsSaveBindingText}" />
+
+              <TextBlock x:Name="SettingsErrorText" Classes="caption error" Text="{Binding SettingsError}" IsVisible="{Binding HasSettingsError}" TextWrapping="Wrap" />
+              <TextBlock x:Name="SettingsStatusText" Classes="caption subtle" Text="{Binding SettingsStatus}" IsVisible="{Binding HasSettingsStatus}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Existing Stage Workflow Bindings List -->
+        <StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow subtle" Text="{Binding SettingsBindingsTitle}" />
+          <TextBlock x:Name="SettingsNoBindings" Classes="caption quiet" Text="{Binding SettingsNoBindingsText}" IsVisible="{Binding ShowsNoBindings}" TextWrapping="Wrap" />
+          <ItemsControl x:Name="SettingsBindingsList" ItemsSource="{Binding Bindings}" IsVisible="{Binding HasBindings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="board:BoardBindingItemViewModel">
+                <Border Classes="board-detail-section" Margin="0,0,0,8"
+                        AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock Classes="body-strong" Text="{Binding Column}" VerticalAlignment="Center" />
+                        <TextBlock Classes="caption subtle" Text="{Binding TriggerText}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <Border Grid.Column="1" Classes="status-chip" Classes.ok="{Binding IsActive}" Classes.waiting="{Binding Paused}" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StateText}" />
+                      </Border>
+                    </Grid>
+
+                    <WrapPanel Orientation="Horizontal">
+                      <TextBlock Classes="caption mono" Text="{Binding Workflow}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                      <TextBlock Classes="caption subtle" Text="{Binding DestinationText}" IsVisible="{Binding HasDestination}" VerticalAlignment="Center" />
+                    </WrapPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button Content="{Binding ToggleStateText}" Click="OnToggleBindingState"
+                              AutomationProperties.Name="{Binding ToggleStateName}" />
+                      <Button Content="{Binding RemoveText}" Click="OnRemoveBinding"
+                              AutomationProperties.Name="{Binding RemoveName}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Archive / Delete Board Section -->
+        <StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow subtle" Text="{Binding SettingsArchiveTitle}" />
+          <Border Classes="board-detail-section">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="caption subtle" Text="{Binding SettingsArchiveHelp}" TextWrapping="Wrap" />
+              <Button x:Name="SettingsArchiveButton" Content="{Binding SettingsArchiveButtonText}"
+                      Click="OnRequestArchiveBoard" IsVisible="{Binding IsNotArchiveConfirming}" IsEnabled="{Binding CanArchiveBoard}"
+                      HorizontalAlignment="Left" AutomationProperties.Name="{Binding SettingsArchiveButtonText}" />
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsArchiveConfirming}">
+                <Button x:Name="SettingsArchiveConfirmButton" Content="{Binding SettingsArchiveConfirmText}"
+                        Click="OnConfirmArchiveBoard" IsEnabled="{Binding CanArchiveBoard}"
+                        AutomationProperties.Name="{Binding SettingsArchiveConfirmText}" />
+                <Button x:Name="SettingsArchiveCancelButton" Content="{Binding SettingsArchiveCancelText}"
+                        Click="OnCancelArchiveBoard"
+                        AutomationProperties.Name="{Binding SettingsArchiveCancelText}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

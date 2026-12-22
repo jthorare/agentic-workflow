@@ -9,13 +9,14 @@ internal sealed partial class AgentsPageViewModel
     private TerminalSession? _session;
     private CancellationTokenSource? _sessionEnds;
     private (int Cols, int Rows)? _fit;
+    private TerminalAttention? _attention;
 
     // What a socket opens with until the pane has fitted its own size.
     private const int DefaultCols = 120;
     private const int DefaultRows = 36;
 
-    /// <summary>Draws a parsed frame into the pane; the view sets it.</summary>
-    internal Action<TerminalGrid>? DrawFrame { get; set; }
+    /// <summary>Draws a parsed frame into the pane, or clears it on null; the view sets it.</summary>
+    internal Action<TerminalGrid?>? DrawFrame { get; set; }
 
     /// <summary>A key the person typed in the pane goes to the session's socket.</summary>
     /// <param name="name">The route name.</param>
@@ -23,34 +24,86 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>What became of the key.</returns>
     internal Task<TerminalKeyFate> SendPaneKey(string name, string? text) => _session?.SendKey(name, text, CancellationToken.None) ?? Task.FromResult(TerminalKeyFate.Dropped);
 
-    /// <summary>Text pasted into the pane goes to the session's socket as one paste.</summary>
+    /// <summary>Text pasted into the pane goes to the session's socket as one paste; dropped when the target changed before the clipboard read finished (#5449).</summary>
     /// <param name="text">The clipboard's text.</param>
+    /// <param name="targetKey">The session key open when the paste started, or null.</param>
     /// <returns>What became of the paste.</returns>
-    internal async Task<TerminalKeyFate> SendPanePaste(string text)
+    internal async Task<TerminalKeyFate> SendPanePaste(string text, string? targetKey = null)
     {
-        var fate = _session is null ? TerminalKeyFate.Dropped : await _session.SendPaste(text, CancellationToken.None).ConfigureAwait(true);
-        Terminal.NoteFate(fate);
+        if (!IsPasteTarget(targetKey))
+        {
+            return TerminalKeyFate.Dropped;
+        }
+
+        if (_session is not { } session)
+        {
+            Terminal.NoteFate(TerminalKeyFate.Dropped);
+            return TerminalKeyFate.Dropped;
+        }
+
+        var token = _sessionEnds?.Token ?? CancellationToken.None;
+        TerminalKeyFate fate;
+        try
+        {
+            fate = await session.SendPaste(text, token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (IsSessionClosed(ex))
+        {
+            return TerminalKeyFate.Dropped;
+        }
+
+        if (ReferenceEquals(_session, session) && IsPasteTarget(targetKey))
+        {
+            Terminal.NoteFate(fate);
+        }
+
         return fate;
     }
+
+    private bool IsPasteTarget(string? targetKey) =>
+        targetKey is null || (IsTerminalOpen && string.Equals(TerminalKey, targetKey, StringComparison.Ordinal));
+
+    private static bool IsSessionClosed(Exception ex) =>
+        ex is OperationCanceledException or ObjectDisposedException or InvalidOperationException or IOException or System.Net.WebSockets.WebSocketException;
 
     /// <summary>Shift+PageUp or Shift+PageDown in the pane: one screen of tmux history further back or towards live, through the session's socket (#3730).</summary>
     /// <param name="pages">Screens to move: positive back, negative towards live.</param>
     /// <returns>True when a scroll message went out.</returns>
     internal Task<bool> ScrollPane(int pages) => _session?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
 
+    /// <summary>Mouse wheel or trackpad scroll over the pane: scrolls history or forwards wheel events to an alternate-screen TUI.</summary>
+    /// <param name="lines">Signed line delta: positive up / back, negative down / towards live.</param>
+    /// <param name="col">1-based column under the pointer, or 0 when unknown.</param>
+    /// <param name="row">1-based row under the pointer, or 0 when unknown.</param>
+    /// <returns>True when a scroll or wheel message went out.</returns>
+    internal Task<bool> ScrollPaneWheel(int lines, int col, int row) => _session?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
     /// <summary>The pane fitted a new size (columns by rows): the open socket gets it as a `size` message, and a later socket opens with it (#3860).</summary>
     /// <param name="cols">Columns.</param>
     /// <param name="rows">Rows.</param>
     /// <returns>True when a size message went out.</returns>
-    internal Task<bool> FitPane(int cols, int rows)
+    internal Task<bool> FitPane(int cols, int rows) => TerminalSocketOps.Fit(cols, rows, ref _fit, _session);
+
+    /// <summary>The pane got or lost the keys, showed or hid: the open socket gets it as an `attention` message, and a later socket starts with it (boards spec PR 4).</summary>
+    /// <param name="attention">Focused, visible or hidden.</param>
+    /// <returns>True when an attention message went out.</returns>
+    internal async Task<bool> AttendPane(TerminalAttention attention)
     {
-        if (TerminalSession.Bounded(cols, rows) is not { } size)
+        _attention = attention;
+        if (_session is not { } session)
         {
-            return Task.FromResult(false);   // no real fit (zero or less): keep the last one
+            return false;
         }
 
-        _fit = size;   // clamped to what the server accepts, so the next hello never opens with a size it would refuse
-        return _session?.FitSize(size.Cols, size.Rows, CancellationToken.None) ?? Task.FromResult(false);
+        var token = _sessionEnds?.Token ?? CancellationToken.None;
+        try
+        {
+            return await session.Attend(attention, token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (IsSessionClosed(ex))
+        {
+            return false;
+        }
     }
 
     /// <summary>The terminal view's state.</summary>
@@ -85,6 +138,7 @@ internal sealed partial class AgentsPageViewModel
         }
 
         (TerminalKey, IsTerminalOpen) = (row.Ref, true);
+        SyncPane();
         StartSession(row);
     }
 
@@ -112,6 +166,7 @@ internal sealed partial class AgentsPageViewModel
 
         (TerminalKey, IsTerminalOpen) = (null, false);
         StopSession();
+        SyncPane();
         if (SelectedKey is { } key)
         {
             RequestFocus(new AgentFocusEventArgs(key, toFocusLine: false, onlyIfLost: false));
@@ -134,6 +189,7 @@ internal sealed partial class AgentsPageViewModel
         {
             Terminal.SwitchTo(TargetOf(row));
             TerminalKey = row.Ref;
+            SyncPane();
             StartSession(row);
         }
     }
@@ -168,6 +224,13 @@ internal sealed partial class AgentsPageViewModel
         };
     }
 
+    // Replaces the drawn screen on open, switch or close: a cached attachable session paints dimmed at once, and a no-pane or uncached session clears the old screen (#5460).
+    private void SyncPane() =>
+        DrawFrame?.Invoke(
+            IsTerminalOpen && Terminal.Rows.Count > 0
+                ? TerminalFrameParser.Parse(Terminal.Rows, new TerminalStatus { Dead = true })
+                : null);
+
     // Opens the row's terminal socket (and drops the last one): frames draw into the pane, keys go out through it.
     private void StartSession(SessionRowViewModel row)
     {
@@ -182,23 +245,22 @@ internal sealed partial class AgentsPageViewModel
 #pragma warning restore CA2000
         var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid));
         (_sessionEnds, _session) = (ends, session);
-        if (_fit is { } fit)
-        {
-            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);   // the pane fitted before this socket opened: Serve ignores the hello's size, so it goes out after ready
-        }
+        Prime(session);
 
-        _ = Pump(session, new TerminalOpen(api, row.Row.Provider, row.Row.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
+        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, row.Row.Provider, row.Row.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
     }
 
-    private static async Task Pump(TerminalSession session, TerminalOpen open, CancellationToken token)
+    // What the pane already knew before this socket opened goes out after ready: its attention, and its fit (Serve ignores the hello's size).
+    private void Prime(TerminalSession session)
     {
-        try
+        if (_attention is { } attention)
         {
-            await session.Run(open, token).ConfigureAwait(true);
+            _ = session.Attend(attention, CancellationToken.None);
         }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException)
+
+        if (_fit is { } fit)
         {
-            // a socket that broke is a drop: the view model already reports it on the next retry
+            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);
         }
     }
 

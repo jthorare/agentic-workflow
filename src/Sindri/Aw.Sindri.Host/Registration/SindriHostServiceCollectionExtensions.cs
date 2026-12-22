@@ -1,5 +1,7 @@
+using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Host.ContextVectors;
 using Aw.Sindri.Host.Memory;
@@ -24,7 +26,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<Endpoints.ITodoFencing, Mcp.TodoFencing>()   // a session's todo text, a piped CLI's and the ledger's todo events are fenced (todo spec §4.4)
         .AddSingleton<Endpoints.IReviewFencing, Mcp.ReviewFencing>()   // a session's Reviews list is fenced the same way
         .AddSingleton<Endpoints.ILibraryDocFencing, Mcp.LibraryDocFencing>()   // and a design doc's title, path and error text
-        .AddSingleton<Endpoints.IBoardFencing, Mcp.BoardFencing>().AddSingleton<Endpoints.ILinearIssueFencing, Mcp.LinearIssueFencing>()   // and the Linear issue list's titles and names
+        .AddSingleton<Endpoints.IBoardFencing, Mcp.BoardFencing>().AddSingleton<Endpoints.IHomeFencing, Mcp.HomeFencing>().AddSingleton<Endpoints.ILinearIssueFencing, Mcp.LinearIssueFencing>()   // and the Linear issue list's titles and names
         .AddSingleton<ScheduleInputs>()
         .AddScoped<Features.LinearConnection.ILinearKeyChecks>(static sp => new IndexSources.LinearKeyChecks(sp.GetRequiredService<Core.Profile.IProfileSource>(), sp.GetRequiredService<Context.Core.Facade.IContextEngine>(), IndexSources.LinearTeamReader.Create))   // Settings, Connections, Linear asks Linear about a pasted key
         .AddSingleton<Context.Core.Linear.ILinearReadCredential>(static sp => new IndexSources.LinearReadCredential(sp.GetRequiredService<Core.Connections.IConnectionCredentials>()))   // the Linear feed, viewer and lookups read with the connected Linear connection first (#2508)
@@ -34,7 +36,9 @@ internal static class SindriHostServiceCollectionExtensions
         .AddContextVectors()   // Context's query embedder and vector scan over Aw.Embeddings (owned-index spec §9.2)
         .AddScoped<CodeIndexHost.ICodeIndexScopeSource, CodeIndexHost.ProfileCodeIndexScopeSource>()
         .AddScoped<Context.Core.Symbols.ICodeSymbolSource, CodeIndexHost.CodeIndexSymbolSource>()   // Context reads the index through the CodeIndex facade (S-9); replaces the no-index default (TryAdd in AddContextFeatures)
-        .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>();   // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
+        .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>()   // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
+        .AddScoped<IValidator<Sandbox.SandboxGhReadRequest>, AcceptAllValidator<Sandbox.SandboxGhReadRequest>>()
+        .AddCommand<Sandbox.SandboxGhReadRequest, Sandbox.SandboxGhReadResponse, Sandbox.SandboxGhReadRunner>();
 
     /// <summary>
     /// Adds what only 'sindri serve' runs: the port it chooses before it binds (and the check that refuses to start without
@@ -53,9 +57,13 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ToolkitRecoveryHost>()
         .AddHostedService<ToolkitAdoptionHost>()
         .AddHostedService<GraphRunRecoveryHost>()
+        .AddHostedService<WorkflowResumeRecoveryHost>()
+        .AddHostedService<InboxTriageDispatchHost>()   // the queued triage dispatches and their waits run here, off the request that posted the question (Boards PR 7)
         .AddHostedService<RunItemRepairHost>()
+        .AddHostedService<BoardRunOutcomesHost>()   // Auto-move of runs that ended while nothing could move their card (issue 5567)
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
+        .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)
         .AddHostedService<ProfileWatch>()
         .AddSingleton<IFolderWatch, FileFolderWatch>().AddSingleton<NoteFolder>().AddSingleton<NotePasses>().AddSingleton<TodoEventTail>()
         .AddHostedService<TodoNoteWatch>()

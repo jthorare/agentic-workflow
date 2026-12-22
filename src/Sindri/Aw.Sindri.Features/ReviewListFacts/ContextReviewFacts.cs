@@ -27,8 +27,13 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
     private const string GithubSource = "github";
     private const string LibrarySource = "library";
     private const string PullKeyPrefix = "github:pr/";
+    private static readonly ReviewLibraryFacts _emptyLibrary = new(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: []);
 
-    public async ValueTask<Result<ReviewFactsSnapshot>> Read(CancellationToken cancellationToken)
+    public ValueTask<Result<ReviewFactsSnapshot>> Read(CancellationToken cancellationToken) => ReadCore(includeLibrary: true, cancellationToken);
+
+    public ValueTask<Result<ReviewFactsSnapshot>> ReadPulls(CancellationToken cancellationToken) => ReadCore(includeLibrary: false, cancellationToken);
+
+    private async ValueTask<Result<ReviewFactsSnapshot>> ReadCore(bool includeLibrary, CancellationToken cancellationToken)
     {
         if (callers.Current is null)
         {
@@ -43,18 +48,20 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
 
         var (settings, scope, audience) = read.Value;
         var progress = await engine.Progress(scope, cancellationToken).ConfigureAwait(false);
-        var pulls = progress.IsError ? progress.Error : await Pulls(settings.GitHub?.Repos ?? [], audience, cancellationToken).ConfigureAwait(false);
+        var pulls = progress.IsError ? progress.Error : await Pulls(settings.GitHub?.Repos ?? [], audience, includeLibrary, cancellationToken).ConfigureAwait(false);
         if (pulls.IsError)
         {
             return pulls.Error;
         }
 
-        var libraryFacts = await library.Read(settings, scope, audience, progress.Value.FirstOrDefault(static p => p.Source.Value == LibrarySource), cancellationToken).ConfigureAwait(false);
+        var libraryFacts = includeLibrary
+            ? await library.Read(settings, scope, audience, progress.Value.FirstOrDefault(static p => p.Source.Value == LibrarySource), cancellationToken).ConfigureAwait(false)
+            : _emptyLibrary;
         var github = progress.Value.FirstOrDefault(static p => p.Source.Value == GithubSource);
         return new ReviewFactsSnapshot(pulls.Value, github is null ? null : new ProjectSourceFreshness(github.Source.Value, github.Usable, github.LastSync, github.LastCode), libraryFacts);
     }
 
-    private async ValueTask<Result<IReadOnlyList<ReviewPull>>> Pulls(IReadOnlyList<string> repos, AudienceScope audience, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyList<ReviewPull>>> Pulls(IReadOnlyList<string> repos, AudienceScope audience, bool includeClaims, CancellationToken cancellationToken)
     {
         var records = await engine.OpenPulls(audience, cancellationToken).ConfigureAwait(false);
         if (records.IsError)
@@ -69,6 +76,11 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
             {
                 parsed.Add((record.Key, pull));
             }
+        }
+
+        if (!includeClaims)
+        {
+            return Results.Success<IReadOnlyList<ReviewPull>>([.. parsed.Select(static p => p.Pull)]);
         }
 
         // why: one batched read for all the kept PRs, not one library call per PR (#2154)
@@ -86,10 +98,19 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
         }
 
         var (head, requested, reviews) = Reviewers(record.Pull);
+        var (mergeable, headRef, labels, comments) = Kept(record.Pull);
         return new ReviewPull(
             repo, number, record.Title, record.Author ?? string.Empty, record.State == RecordState.Draft, record.CreatedAt ?? record.SyncedAt, record.UpdatedAt ?? record.CreatedAt ?? record.SyncedAt,
-            head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, record.Pull?.Mergeable, record.Pull?.HeadRef);
+            head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, mergeable, headRef, labels, comments)
+        {
+            ProfileRepo = Named(record),
+        };
     }
+
+    private static Core.Ids.RepoName? Named(StoredRecord record) => Core.Ids.RepoName.TryFrom(record.Repo?.Value, out var name) ? name : null;
+
+    // What the stored facts keep besides the reviewers: the merge flag, the head branch, the labels and the comment count (null for a record stored before one was kept).
+    private static (bool? Mergeable, string? HeadRef, IReadOnlyList<string>? Labels, int? Comments) Kept(PullFacts? facts) => (facts?.Mergeable, facts?.HeadRef, facts?.Labels, facts?.Comments);
 
     private static (string? Head, IReadOnlyList<string> Requested, IReadOnlyList<ReviewedAt> Reviews) Reviewers(PullFacts? facts) =>
         facts is null ? (null, [], []) : (facts.HeadSha, facts.RequestedReviewers, [.. facts.Reviews.Select(static r => new ReviewedAt(r.Login, r.Commit, r.NewCommits, r.State))]);

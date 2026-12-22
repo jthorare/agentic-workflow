@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "SND-HOME-004",
+  "status": 400,
+  "detail": "aw-meta is not on the PATH; nothing was recorded",
+  "traceId": "<trace>"
+}

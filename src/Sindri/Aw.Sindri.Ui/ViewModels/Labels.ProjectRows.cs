@@ -106,8 +106,14 @@ internal static partial class Labels
     /// <summary>The Agents column's head.</summary>
     internal const string ProjectsColumnAgents = "Agents";
 
-    /// <summary>The Blocked on column's head.</summary>
-    internal const string ProjectsColumnBlockedOn = "Blocked on";
+    /// <summary>Open the reason when a server omits the distinct count.</summary>
+    internal const string ProjectPrBlockers = "Blockers";
+
+    /// <summary>The blocked subset of the open PR total.</summary>
+    internal static string ProjectBlockedPrs(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} blocked");
+
+    /// <summary>The Waiting on column's head.</summary>
+    internal const string ProjectsColumnBlockedOn = "Waiting on";
 
     /// <summary>The Target column's head.</summary>
     internal const string ProjectsColumnTarget = "Target";
@@ -115,10 +121,10 @@ internal static partial class Labels
     /// <summary>The Active column's head.</summary>
     internal const string ProjectsColumnActive = "Active";
 
-    /// <summary>The Blocked on cell when the server says a PR waits on the owner.</summary>
+    /// <summary>The Waiting on cell when the server says a PR waits on the owner.</summary>
     internal const string ProjectBlockedOnYou = "you";
 
-    /// <summary>The Blocked on cell in Needs me when a PR waits on the owner's review: the ask after "you".</summary>
+    /// <summary>The Waiting on cell in Needs me when a PR waits on the owner's review: the ask after "you".</summary>
     internal const string ProjectBlockedOnYouReview = "you · review";
 
     /// <summary>The search field's placeholder.</summary>
@@ -187,7 +193,7 @@ internal static partial class Labels
     /// <summary>The page width from which the Agents column shows (issue 3717 qa: 868 and up keeps every column).</summary>
     internal const double ProjectsAgentsFrom = 868;
 
-    /// <summary>The page width from which Items, Target and the health reason show (808 to 867 drops Agents only; under 808 the 1000-wide set: name, PRs, Blocked on, Active).</summary>
+    /// <summary>The page width from which Items and the legacy health reason show (808 to 867 drops Agents only; under 808 the 1000-wide set: name, PRs, Waiting on, Target, Active).</summary>
     internal const double ProjectsWideFrom = 808;
 
     /// <summary>The page width from which the Sort and Group buttons keep their label words; narrower, only the values show and the search box gets the width (issue 4153).</summary>
@@ -205,11 +211,40 @@ internal static partial class Labels
     /// <summary>The My work view's empty body (decisions comment: attached projects are not in My work).</summary>
     internal const string ProjectsMyWorkEmptyBody = "Projects you lead or make by hand show here, grouped by state.";
 
-    /// <summary>The Triage view, not built yet.</summary>
-    internal const string ProjectsTriageTitle = "Triage isn’t built yet";
+    /// <summary>The Triage view when Linear is connected and the queue has no active issues (#5249).</summary>
+    internal const string ProjectsTriageClearTitle = "Triage queue is clear";
 
-    /// <summary>The Triage view's body.</summary>
-    internal const string ProjectsTriageBody = "When it is, it will hold new Linear projects and project updates that wait for a decision: accept, decline, mark as duplicate or snooze. It needs Linear connected.";
+    /// <summary>The Triage view's clear-queue explanation.</summary>
+    internal const string ProjectsTriageClearBody = "Incoming Linear triage issues show up here for review, snooze, or starting bug-to-pr.";
+
+    /// <summary>The Triage view when Linear is not connected (#5249).</summary>
+    internal const string ProjectsTriageDisconnectedTitle = "Connect Linear to triage issues";
+
+    /// <summary>The Triage view's disconnected explanation.</summary>
+    internal const string ProjectsTriageDisconnectedBody = "Connect your Linear workspace to review triage issues and auto-start bug-to-pr when you're on call.";
+
+    /// <summary>The On-Call Auto-Triage banner heading.</summary>
+    internal const string ProjectsTriageOnCallHeading = "On-Call Auto-Triage";
+
+    /// <summary>On-Call Auto-Triage pill when enabled.</summary>
+    internal const string ProjectsTriageOnCallOn = "On";
+
+    /// <summary>On-Call Auto-Triage pill when disabled.</summary>
+    internal const string ProjectsTriageOnCallOff = "Off";
+
+    /// <summary>Button text to enable On-Call Auto-Triage.</summary>
+    internal const string ProjectsTriageTurnOn = "Turn on";
+
+    /// <summary>Button text to disable On-Call Auto-Triage.</summary>
+    internal const string ProjectsTriageTurnOff = "Turn off";
+
+    /// <summary>Triage row action button labels.</summary>
+    internal const string ProjectsTriageSendToBoard = "→ Triage board";
+    internal const string ProjectsTriageStartBugToPr = "Start bug-to-pr";
+    internal const string ProjectsTriageAccept = "Accept";
+    internal const string ProjectsTriageSnooze = "Snooze";
+    internal const string ProjectsTriageDuplicate = "Duplicate";
+    internal const string ProjectsTriageDecline = "Decline";
 
     /// <summary>The empty views' button to every project.</summary>
     internal const string ProjectsOpenAll = "Open Projects";

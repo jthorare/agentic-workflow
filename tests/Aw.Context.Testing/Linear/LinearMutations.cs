@@ -19,18 +19,19 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         "attachmentLinkURL" => AttachmentLink(field),
         "issueArchive" => IssueArchive(field),
         "issueLabelCreate" => LabelCreate(field),
+        "projectCreate" or "projectUpdate" or "projectUpdateCreate" => new LinearProjectMutations(store, switches).Run(field),
         _ => throw FakeRequestException.Invalid($"Cannot query field \"{field.Name}\" on type \"Mutation\". The fake Linear answers only: {string.Join(", ", LinearSchema.Mutations)}."),
     };
 
-    private static JsonObject Payload(string name, JsonNode? entity) =>
+    internal static JsonObject Payload(string name, JsonNode? entity) =>
         new() { ["success"] = true, ["lastSyncId"] = 1, [name] = entity };
 
-    private static string? Str(JsonObject input, string key) =>
+    internal static string? Str(JsonObject input, string key) =>
         input.TryGetPropertyValue(key, out var v) && v is not null
             ? v is JsonValue s && s.GetValueKind() == JsonValueKind.String ? s.GetValue<string>() : throw FakeRequestException.Invalid($"Field \"{key}\" takes a String.")
             : null;
 
-    private static string Required(JsonObject input, string key) =>
+    internal static string Required(JsonObject input, string key) =>
         Str(input, key) ?? throw FakeRequestException.Invalid($"Field \"{key}\" of the input is required.");
 
     private static int? Int(JsonObject input, string key) =>
@@ -38,7 +39,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
             ? v is JsonValue n && n.TryGetValue<int>(out var number) ? number : throw FakeRequestException.Invalid($"Field \"{key}\" takes an Int.")
             : null;
 
-    private static JsonObject Input(GraphQlField field, string type, string argument = "input")
+    internal static JsonObject Input(GraphQlField field, string type, string argument = "input")
     {
         var input = field.Arguments.GetValueOrDefault(argument) as JsonObject
             ?? throw FakeRequestException.Invalid($"Field \"{field.Name}\" needs an object '{argument}' argument ({type}).");
@@ -58,10 +59,10 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         return input;
     }
 
-    private static string Id(GraphQlField field) =>
+    internal static string Id(GraphQlField field) =>
         LinearResolver.Text(field, "id") ?? throw FakeRequestException.Invalid($"Field \"{field.Name}\" needs a string 'id' argument.");
 
-    private string? ClientId(JsonObject input, string kind, Func<string, bool> exists)
+    internal static string? ClientId(FakeLinearSwitches switches, JsonObject input, string kind, Func<string, bool> exists)
     {
         var id = Str(input, "id");
         return id is not null && (switches.RepeatClientId || exists(id)) ? throw LinearErrors.DuplicateId(kind, id) : id;
@@ -76,7 +77,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
     private JsonObject IssueCreate(GraphQlField field)
     {
         var input = Input(field, "IssueCreateInput");
-        var clientId = ClientId(input, "Issue", id => store.Issues.Exists(i => i.Id == id));
+        var clientId = ClientId(switches, input, "Issue", id => store.Issues.Exists(i => i.Id == id));
         var teamId = Required(input, "teamId");
         var team = store.Teams.Find(t => t.Id == teamId) ?? throw LinearErrors.NotFound("Team", teamId);
         var now = store.Now();
@@ -165,7 +166,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         return issue;
     }
 
-    private static string? NameOf(List<LinearRow> rows, string? id, string kind) =>
+    internal static string? NameOf(List<LinearRow> rows, string? id, string kind) =>
         id is null ? null : rows.Find(r => r.Id == id)?.Name ?? throw LinearErrors.NotFound(kind, id);
 
     // why: same id, a fresh identifier in the target team; the old identifier keeps resolving, as in Linear (Ph0 checks)
@@ -207,7 +208,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
     private JsonObject CommentCreate(GraphQlField field)
     {
         var input = Input(field, "CommentCreateInput");
-        var clientId = ClientId(input, "Comment", id => store.Comments.Exists(c => c.Id == id));
+        var clientId = ClientId(switches, input, "Comment", id => store.Comments.Exists(c => c.Id == id));
         var issue = Issue(Required(input, "issueId"));
         if (Str(input, "parentId") is { } parent && !store.Comments.Exists(c => c.Id == parent && c.IssueId == issue.Id))
         {
@@ -271,7 +272,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
     private JsonObject LabelCreate(GraphQlField field)
     {
         var input = Input(field, "IssueLabelCreateInput");
-        var clientId = ClientId(input, "IssueLabel", id => store.Labels.Exists(l => l.Id == id));
+        var clientId = ClientId(switches, input, "IssueLabel", id => store.Labels.Exists(l => l.Id == id));
         var label = new LinearRow(clientId ?? store.NewId(), Required(input, "name"), TeamId: Str(input, "teamId"));
         store.Labels.Add(label);
         return Payload("issueLabel", LinearRender.Label(store, label));

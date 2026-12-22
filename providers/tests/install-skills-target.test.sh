@@ -24,7 +24,7 @@ listing() { find "$1" -mindepth 1 -maxdepth 1 | sort | while read -r f; do print
 T="$WORK/claude-home"
 q bash "$ROOT/providers/install-skills.sh" --target-dir "$T"
 check "review links to the toolkit's skill" "$(readlink "$T/skills/review")" "$ROOT/skills/review"
-check "bugFixOrchestrator links too" "$(readlink "$T/skills/bugFixOrchestrator")" "$ROOT/skills/bugFixOrchestrator"
+check "rootCause links too" "$(readlink "$T/skills/rootCause")" "$ROOT/skills/rootCause"
 check "bootstrap links to the toolkit's bootstrap" "$(readlink "$T/skills/bootstrap")" "$ROOT/bootstrap"
 check "the real home is untouched" "$(home_files)" "0"
 

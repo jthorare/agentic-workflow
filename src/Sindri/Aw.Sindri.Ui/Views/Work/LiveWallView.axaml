@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wall="using:Aw.Sindri.Ui.ViewModels.Wall"
+             xmlns:work="using:Aw.Sindri.Ui.Views.Work"
+             x:Class="Aw.Sindri.Ui.Views.Work.LiveWallView"
+             x:DataType="wall:LiveWallViewModel">
+  <!-- Work -> Wall (G L; boards spec PR 12):
+       - Layout toggle: Grid (its label shows the real columns x rows; responsive tiled grid: 2 cols narrow, 3x2 wide, 4x2 ultrawide) | Columns (full-height horizontal strip).
+       - Up to 12 simultaneous live Rex & tmux panes with collision-free Cmd+1..9 + BringIntoView(), Cmd+Shift+[/] / Ctrl+Alt+PageUp/Down, Cmd+Shift+Enter zoom + focus return, Cmd+Shift+L / F6 PTY escape.
+       - Direct horizontal Rex Wall sync button (disabled when 0 Rex/tmux panes; surfaces SND-BOARD-006 partial-sync notice). -->
+  <Grid x:Name="WallRoot" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+    <Border x:Name="WallToolbar" Classes="wall-toolbar"
+            AutomationProperties.Name="Live Wall toolbar"
+            AutomationProperties.AccessibilityView="Control"
+            AutomationProperties.ControlTypeOverride="Group">
+      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,12,2" VerticalAlignment="Center">
+          <Button x:Name="WallGridModeButton" Classes="segment" Classes.selected="{Binding IsGridMode}"
+                  Content="{Binding GridLabel}" Click="OnGridMode" AutomationProperties.Name="{Binding GridLayoutName}" />
+          <Button x:Name="WallColumnsModeButton" Classes="segment" Classes.selected="{Binding IsColumnsMode}"
+                  Content="Columns" Click="OnColumnsMode" AutomationProperties.Name="Columns layout" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,2,12,2" VerticalAlignment="Center">
+          <Button x:Name="WallShrinkButton" Content="−" Click="OnShrinkPanes" ToolTip.Tip="Smaller panes / more columns" AutomationProperties.Name="Smaller panes" />
+          <Button x:Name="WallGrowButton" Content="+" Click="OnGrowPanes" ToolTip.Tip="Larger panes / fewer columns" AutomationProperties.Name="Larger panes" />
+        </StackPanel>
+        <TextBox x:Name="WallFilterBox" Text="{Binding FilterText}" PlaceholderText="Filter panes..." Width="190" Margin="0,2,8,2"
+                 VerticalAlignment="Center" AutomationProperties.Name="Filter live wall panes" />
+        <ToggleButton x:Name="WallWaitingToggle" Classes="toggle-chip" Content="Waiting only" IsChecked="{Binding WaitingOnly, Mode=TwoWay}"
+                      Margin="0,2,8,2" VerticalAlignment="Center" AutomationProperties.Name="Show waiting panes only" />
+        <Button x:Name="WallSortNowButton" Content="Sort now" Click="OnSortNow" Margin="0,2,12,2" VerticalAlignment="Center"
+                ToolTip.Tip="Sort waiting panes first (slots stay pinned while typing)" AutomationProperties.Name="Sort waiting panes first" />
+        <Button x:Name="WallSyncRexButton" Content="Sync to Rex" Click="OnSyncRex" IsEnabled="{Binding CanSyncToRex}"
+                ToolTip.Tip="{Binding SyncToRexTip}" ToolTip.ShowOnDisabled="True"
+                Margin="0,2,12,2" VerticalAlignment="Center" AutomationProperties.Name="Sync to Rex" />
+        <TextBlock x:Name="WallSummaryText" Classes="caption subtle" Text="{Binding SummaryText}" VerticalAlignment="Center" Margin="0,2,0,2" />
+      </WrapPanel>
+    </Border>
+
+    <Border x:Name="WallSyncNotice" Grid.Row="1" IsVisible="{Binding HasSyncNotice}" Padding="10,6"
+            Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="{StaticResource Radius.SM}"
+            AutomationProperties.Name="{Binding SyncNotice}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="caption" Text="{Binding SyncNotice}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
+    <Grid Grid.Row="2">
+      <StackPanel x:Name="WallEmptyState" IsVisible="{Binding ShowsEmpty}" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Classes="body-strong" Text="No live agent panes yet" HorizontalAlignment="Center" />
+        <TextBlock Classes="caption subtle" Text="Start Claude Code, Antigravity, Codex, or a tmux session to see live panes here." HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel x:Name="WallFilterEmptyState" IsVisible="{Binding ShowsFilterEmpty}" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Classes="body-strong" Text="No panes match the active filter" HorizontalAlignment="Center" />
+        <Button x:Name="WallClearFilterButton" Content="Clear" Click="OnClearFilter" HorizontalAlignment="Center" AutomationProperties.Name="Clear filter" />
+      </StackPanel>
+
+      <Grid x:Name="WallZoomedHost" IsVisible="{Binding IsZoomed}" RowDefinitions="Auto,*" RowSpacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="WallUnzoomButton" Content="Unzoom (Cmd+Shift+Enter)" Click="OnUnzoom" AutomationProperties.Name="Unzoom pane" />
+        </StackPanel>
+        <work:WallPaneCard x:Name="WallZoomedCard" Grid.Row="1" DataContext="{Binding ZoomedPane}" />
+      </Grid>
+
+      <ScrollViewer x:Name="WallGridScroll" IsVisible="{Binding ShowsGrid}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ItemsControl x:Name="WallGridItems" ItemsSource="{Binding VisiblePanes}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="{Binding GridColumns}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="wall:WallPaneCardViewModel">
+              <work:WallPaneCard Height="{Binding #WallRoot.((wall:LiveWallViewModel)DataContext).PaneHeight}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <ScrollViewer x:Name="WallColumnsScroll" IsVisible="{Binding ShowsColumns}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="WallColumnItems" ItemsSource="{Binding VisiblePanes}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="wall:WallPaneCardViewModel">
+              <work:WallPaneCard Width="{Binding #WallRoot.((wall:LiveWallViewModel)DataContext).ColumnPaneWidth}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

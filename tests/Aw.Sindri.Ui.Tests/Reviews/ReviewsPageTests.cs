@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using static Aw.Sindri.Ui.Tests.Reviews.ReviewsFixture;
@@ -52,7 +53,7 @@ public sealed class ReviewsPageTests
         Assert.Equal(
             ("Add retry budget to the sync worker", "acme/api#2071", "sam-dev", "2 d", "failing", StateGlyph.Down, "2 open", "claims a doc", "review requested", false),
             (row.Title, row.Ref, row.Author, row.Age, row.Ci, row.CiGlyph, row.Required, row.Doc, row.WaitingChip, row.IsDraft));
-        Assert.Equal("Add retry budget to the sync worker, acme/api#2071, review requested, by sam-dev, 2 d, CI failing, required checks 2 open, claims a doc", row.AutomationName);
+        Assert.Equal("Add retry budget to the sync worker, acme/api#2071, review requested, labels bug, api, by sam-dev, 2 d, CI failing, changes requested, 3 comments, required checks 2 open, claims a doc", row.AutomationName);
     }
 
     [Fact]
@@ -152,9 +153,32 @@ public sealed class ReviewsPageTests
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal(("PR list is from 23:45. GitHub didn't answer.", "SND-INDEX-401"), (page.StaleText, page.StaleDetail));
+        Assert.Equal(("PR list is from 23:45. GitHub didn't answer. These PRs may be stale.", "SND-INDEX-401"), (page.StaleText, page.StaleDetail));
         Assert.Equal(2, page.Groups.Count);
-        Assert.StartsWith("GitHub not answering", page.SubLine, StringComparison.Ordinal);
+        Assert.StartsWith("reviews as joi-example", page.SubLine, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("syncing", "still syncing")]
+    [InlineData("failing", "not answering")]
+    public async Task No_successful_read_means_no_all_clear(string state, string text)
+    {
+        var list = Golden("empty");
+        var source = Assert.IsType<JsonObject>(list["freshness"]?[0]);
+        source["state"] = state;
+        source["text"] = text;
+        source["at"] = null;
+        if (state == "failing")
+        {
+            list["stale"] = Golden("github-failing")["stale"]?.DeepClone();
+            Assert.IsType<JsonObject>(list["stale"])["text"] = "PR list was never read. GitHub didn't answer.";
+        }
+
+        _f.Serve(list);
+        var page = await _f.Shown(Token);
+
+        Assert.Equal(["We couldn't verify the current PR list."], page.EmptyLines, StringComparer.Ordinal);
+        Assert.Equal(state == "failing" ? "PR list was never read. GitHub didn't answer." : null, page.StaleText);
     }
 
     [Fact]

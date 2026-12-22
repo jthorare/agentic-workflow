@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Sandbox.Plan;
 
-/// <summary>SB12, SB-5a: the published product Host registers bubblewrap on Linux and only UnavailableSandbox elsewhere, with no test type.</summary>
+/// <summary>SB12, SB-5a, SB-9c: the published product Host registers bubblewrap on Linux, Seatbelt on macOS, and UnavailableSandbox elsewhere, with no test type.</summary>
 public sealed class ProductHostSandboxTests
 {
     private static IServiceCollection Compose() =>
@@ -27,6 +27,12 @@ public sealed class ProductHostSandboxTests
         {
             Assert.Null(descriptor.ImplementationType);   // the bubblewrap factory
             _ = Assert.IsType<BubblewrapSandbox>(provider.GetRequiredService<ISandbox>());
+            _ = Assert.IsType<FileSessionCap>(provider.GetRequiredService<ISessionCap>());
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            Assert.Null(descriptor.ImplementationType);   // the Seatbelt factory
+            _ = Assert.IsType<SeatbeltSandbox>(provider.GetRequiredService<ISandbox>());
             _ = Assert.IsType<FileSessionCap>(provider.GetRequiredService<ISessionCap>());
         }
         else
@@ -49,21 +55,23 @@ public sealed class ProductHostSandboxTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void The_credential_registry_has_the_owner_copy_and_separate_login_sources_on_Linux_only()
+    public void The_credential_registry_has_the_owner_copy_and_separate_login_sources_on_sandboxed_platforms()
     {
         using var provider = Compose().BuildServiceProvider();
 
         var sources = provider.GetRequiredService<ModelCredentialSources>();
+        var supported = OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
 
-        Assert.Equal(OperatingSystem.IsLinux(), sources.Has(ModelLoginSource.OwnerCopy));
-        Assert.Equal(OperatingSystem.IsLinux(), sources.Has(ModelLoginSource.SeparateLogin));
+        Assert.Equal(supported, sources.Has(ModelLoginSource.OwnerCopy));
+        Assert.Equal(supported, sources.Has(ModelLoginSource.SeparateLogin));
     }
 
     [Fact, Trait("Lane", "unit")]
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    public void On_Linux_the_product_container_resolves_the_sandbox_step_the_launcher_is_given()
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    public void On_sandboxed_platforms_the_product_container_resolves_the_sandbox_step_the_launcher_is_given()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "the sandbox step is registered on Linux only");
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "the sandbox step is registered on Linux and macOS only");
         using var provider = Compose().BuildServiceProvider();
 
         // LauncherParts is private to the launcher registration, which reads exactly this: Sandbox = sp.GetService<ISandboxLaunch>().

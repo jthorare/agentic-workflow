@@ -13,4 +13,8 @@ public enum GithubCredentials
     /// <summary>The 1 h agent GitHub App token (SB-7).</summary>
     [JsonStringEnumMemberName("agent-app")]
     AgentApp,
+
+    /// <summary>The profile's 'context.sources.github.token' secret pointer, resolved host-side and handed to shims via the launch token file.</summary>
+    [JsonStringEnumMemberName("profile-token")]
+    ProfileToken,
 }

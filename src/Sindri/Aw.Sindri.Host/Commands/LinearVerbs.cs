@@ -101,14 +101,14 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         var sent = await client.Post<ChangeLinearIssueBody, LinearChangeApplied>(Route(command.Key) + "/change", new ChangeLinearIssueBody(opened, set), ct).ConfigureAwait(false);
         if (sent.IsError)
         {
-            return await Refused(sent.Error).ConfigureAwait(false);
+            return await Refused(output, sent.Error).ConfigureAwait(false);
         }
 
         return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"edited {command.Key}\n", 0).ConfigureAwait(false);
     }
 
-    // A conflict is attention (exit 1): nothing was sent and the edit can be made again. Its fix names the app's sheet, so only the sentence before it is printed. Every other refusal keeps exit 2.
-    private async Task<int> Refused(Error error)
+    /// <summary>Prints the refusal of an edit of an issue or a project. A conflict is attention (exit 1): nothing was sent and the edit can be made again. Its fix names the app's sheet, so only the sentence before it is printed. Every other refusal keeps its exit code.</summary>
+    internal static async Task<int> Refused(Output output, Error error)
     {
         if (!string.Equals(error.Code, ConflictCode, StringComparison.Ordinal))
         {

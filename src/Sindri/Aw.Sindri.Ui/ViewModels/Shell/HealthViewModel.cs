@@ -139,6 +139,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
     {
         LastEvent = StatusText.Event(e);
         CountWorkflowEvent(e.Type);
+        CountViewEvents(e.Type);
         Heard();
     }
 
@@ -172,6 +173,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
         (_health, _projectedAt) = (status.Health, status.Views?.ProjectedAt);
         IsProfileMissing = StatusText.IsMissing(status.Profile);
         Sessions = status.Sessions;
+        ShowSelfHeal(status.SelfHeal);
         Detail.Show(url, status);
         Api = url.Authority;
         Lease = StatusText.Lease(status);
@@ -233,6 +235,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
         lock (_gate)
         {
             _decisions++;
+            _ = Interlocked.Increment(ref _connectionEpoch);
             Headline = Labels.NotRunning;
             HealthLine = Labels.NotRunning;
             ReasonDetail = detail ?? string.Empty;

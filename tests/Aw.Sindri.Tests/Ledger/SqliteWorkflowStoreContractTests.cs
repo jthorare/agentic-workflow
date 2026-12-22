@@ -78,6 +78,10 @@ public sealed class SqliteWorkflowStoreContractTests : WorkflowStoreContract, ID
         Assert.False((await store.Approved((id, 1), "other", "web", "sha", ct)).Value);
         Assert.False((await store.Approved((id, 1), "fix", "elsewhere", "sha", ct)).Value);
         Assert.False((await store.Approved((id, 1), "fix", "web", "changed", ct)).Value);
+        var other = WorkflowId.From("WF-00000000000000000000000000000002");
+        _ = (await workflows.Create(other, WorkflowSlug.From("other"), Spec("one"), "owner", ct)).Value;
+        _ = (await workflows.Activate(other, 1, ct)).Value;
+        Assert.False((await store.Approved((other, 1), "fix", "web", "sha", ct)).Value);
         _ = (await workflows.Save(id, 1, Spec("two"), "owner", ct)).Value;
         _ = (await workflows.Activate(id, 2, ct)).Value;
         Assert.False((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);

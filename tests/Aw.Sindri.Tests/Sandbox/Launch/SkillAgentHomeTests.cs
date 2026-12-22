@@ -29,4 +29,8 @@ public sealed class SkillAgentHomeTests
     [Fact]
     public void A_separate_login_reads_its_own_folder() =>
         Assert.Equal("/sindri/agent-homes/claude-code", SandboxLaunchStages.AgentHomeFolder(Login(ModelLoginSource.SeparateLogin, "CLAUDE_CONFIG_DIR", "/sindri/agent-homes/claude-code"), SkillTarget.ClaudeCode, Home));
+
+    [Fact]
+    public void An_owner_copy_Antigravity_launch_reads_the_owner_s_gemini_config_folder() =>
+        Assert.Equal("/home/owner/.gemini/config", SandboxLaunchStages.AgentHomeFolder(new PreparedLogin(ModelLoginSource.OwnerCopy, [], new Dictionary<string, string>(StringComparer.Ordinal), [], new LoginHandle("test")), SkillTarget.Antigravity, Home));
 }

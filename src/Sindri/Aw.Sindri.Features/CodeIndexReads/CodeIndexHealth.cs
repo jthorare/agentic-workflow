@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.CodeIndexReads;
 /// Reads every approved or live-only repo's index the way the code-index status read does and maps each to its <see cref="CodeIndexProblems"/> row. The scope is a service's: all the approved profile's repos and the live profile's others (owner q102, CIX-L59),
 /// not one caller's. Nothing approved, or an index, head or job read that fails, adds no row: status never fails over the index.
 /// </summary>
-internal sealed class CodeIndexHealth(ICodeIndex index, RepoHealths healths, IProfileSource live) : ICodeIndexHealth
+internal sealed class CodeIndexHealth(ICodeIndex index, RepoHealths healths, IProfileSource live, CodeIndexHealthCache? cache = null) : ICodeIndexHealth
 {
     public async ValueTask<IReadOnlyList<HealthProblem>> Problems(LoadedProfile? approved, CancellationToken cancellationToken)
     {
@@ -18,7 +18,21 @@ internal sealed class CodeIndexHealth(ICodeIndex index, RepoHealths healths, IPr
         }
 
         var file = await live.Load(cancellationToken).ConfigureAwait(false);
-        var scope = CodeIndexScopes.For(approved.Profile, file.IsError ? null : file.Value.Profile, caller: null);
+        var liveProfile = file.IsError ? null : file.Value;
+        var cacheKey = approved.Hash.Value + "|" + (liveProfile?.Hash.Value ?? string.Empty);
+        if (cache is not null && cache.TryGet(cacheKey, out var cached))
+        {
+            return cached;
+        }
+
+        var problems = await ReadFresh(approved, liveProfile, cancellationToken).ConfigureAwait(false);
+        cache?.Set(cacheKey, problems);
+        return problems;
+    }
+
+    private async ValueTask<IReadOnlyList<HealthProblem>> ReadFresh(LoadedProfile approved, LoadedProfile? liveProfile, CancellationToken cancellationToken)
+    {
+        var scope = CodeIndexScopes.For(approved.Profile, liveProfile?.Profile, caller: null);
         if (scope.IsError)
         {
             return [];

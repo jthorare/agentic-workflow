@@ -1,6 +1,18 @@
 {
   "services": [
     {
+      "name": "board-linear-sync",
+      "every": "2m",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Syncs Linear issues onto project-backed Sindri boards."
+    },
+    {
       "name": "board-pr-sweep",
       "every": "5m",
       "paused": false,
@@ -97,6 +109,18 @@
       "description": "Checkpoints context.db's log and refreshes its query stats."
     },
     {
+      "name": "digest",
+      "every": "1m",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Writes the daily digest of what failed, recovered or still needs an answer, when the profile turns it on."
+    },
+    {
       "name": "heartbeat",
       "every": "5s",
       "paused": false,
@@ -108,6 +132,18 @@
         "pause"
       ],
       "description": "Records that Sindri is alive."
+    },
+    {
+      "name": "home-decisions",
+      "every": "1m",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Puts each decision that waits on the owner on Home once, whatever the number of places that ask for it, and takes it off when it is answered."
     },
     {
       "name": "home-lanes",
@@ -252,6 +288,18 @@
         "run"
       ],
       "description": "Starts a run of each active workflow whose schedule has a tick to fire, once for the latest missed tick."
+    },
+    {
+      "name": "worktree-collision-radar",
+      "every": "30s",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Finds two active worktrees that change the same files or one Terraform root, and records collision.detected."
     }
   ],
   "empty": "Rebuilding views (cursor 1 of 1)…",

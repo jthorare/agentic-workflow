@@ -1,0 +1,286 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Tests.Worktrees;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>What settling a merged card does to its worktrees and its column, over a real git repo (boards spec REQ-9, REQ-10): never forced, all or nothing on the card, and finished by a retry.</summary>
+[Lane(TestLane.Integration)]
+public sealed class BoardSettlerTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_dirty_or_unpushed_tree_stays_on_disk_and_the_card_is_not_settled(bool dirty)
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        if (dirty)
+        {
+            await File.WriteAllTextAsync(Path.Combine(tree.Path, "notes.txt"), "work", Token);
+        }
+        else
+        {
+            await WorktreeRig.Commit(tree.Path);
+        }
+
+        var kept = await rig.Settle(run, card);
+
+        await Untouched(rig, card, kept.IsError ? kept.Error : null, SindriErrors.WorktreeDirty.Code);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Trees.Registry.List(Token));
+    }
+
+    [Theory]
+    [InlineData("open")]
+    [InlineData("closed")]
+    [InlineData("source down")]
+    public async Task A_pr_no_stored_record_says_merged_is_refused_whatever_the_trigger_says(string record)
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        rig.Pulls.Trusted = !string.Equals(record, "source down", StringComparison.Ordinal);
+        rig.Pulls.Set(BoardSettleRig.Pr, string.Equals(record, "closed", StringComparison.Ordinal) ? false : null);
+
+        var refused = await rig.Settle(run, card);
+
+        await Untouched(rig, card, refused.IsError ? refused.Error : null, SindriErrors.GraphBlockFailed.Code);
+        Assert.True(Directory.Exists(tree.Path));
+    }
+
+    [Fact]
+    public async Task A_hands_off_card_keeps_its_tree_and_its_column()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        _ = (await rig.Cards.H.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token)).Value;
+
+        var refused = await rig.Settle(run, card);
+
+        await Untouched(rig, card, refused.IsError ? refused.Error : null, SindriErrors.CardHandsOff.Code);
+        Assert.True(Directory.Exists(tree.Path));
+    }
+
+    [Fact]
+    public async Task An_owners_write_waits_until_the_card_is_settled()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        Task<Result<string>>? write = null;
+        var early = true;
+        rig.Pulls.Reading = () =>
+        {
+            write = rig.Cards.Gate.Owner(card, async _ => Results.Success(await rig.Column(card)), Token).AsTask();
+            early = write.IsCompleted;
+        };
+
+        var settled = await rig.Settle(run, card);
+
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        Assert.False(early);
+        Assert.NotNull(write);
+        Assert.Equal("Done", (await write).Value);
+    }
+
+    [Fact]
+    public async Task A_card_with_no_worktree_left_is_settled()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+
+        var settled = (await rig.Settle(run, card)).Value;
+
+        Assert.Empty(settled.Removed);
+        Assert.True(settled.Changed);
+        Assert.Equal("Done", await rig.Column(card));
+    }
+
+    [Fact]
+    public async Task A_settler_without_the_writer_lease_fails_before_removing_any_worktree()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        var held = rig.Cards.H.Boards.Slice.Held;
+        var grant = held.Current!;
+        held.Clear();
+
+        var stopped = await rig.Settle(run, card);
+
+        Assert.True(stopped.IsError);
+        Assert.Equal(SindriErrors.NotRunning.Code, stopped.Error.Code);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Trees.Registry.List(Token));
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
+        held.Hold(grant);
+    }
+
+    [Fact]
+    public async Task A_retry_after_a_stop_between_the_removal_and_the_move_finishes_once()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        // why: simulates a process crash right after the worktree was removed and before the card moved
+        _ = (await rig.Trees.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value)).Value;
+        Assert.False(Directory.Exists(tree.Path));
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
+
+        var retried = (await rig.Settle(run, card)).Value;
+        var again = (await rig.Settle(run, card)).Value;
+
+        Assert.Empty(retried.Removed);
+        Assert.True(retried.Changed);
+        Assert.False(again.Changed);
+        Assert.Equal(1, rig.Moves);
+        Assert.Equal("Done", await rig.Column(card));
+    }
+
+    [Fact]
+    public async Task A_tree_whose_folder_is_gone_only_loses_its_record()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        Directory.Delete(tree.Path, recursive: true);
+
+        var settled = await rig.Settle(run, card);
+
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        Assert.Empty(await rig.Trees.Registry.List(Token));
+        Assert.Equal("Done", await rig.Column(card));
+    }
+
+    [Fact]
+    public async Task Trees_of_another_card_or_another_pr_or_a_recreated_branch_stay()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var own = await rig.Tree("feat/own", pr: null, card);
+        var otherPr = await rig.Tree("feat/other-pr", BoardSettleRig.OtherPr);
+        var otherCard = await rig.Tree("feat/other-card", BoardSettleRig.Pr, BoardCardId.From("card-other"));
+        var sameCardOtherPr = await rig.Tree("feat/same-card-other-pr", BoardSettleRig.OtherPr, card);
+        var recreated = (await rig.Trees.Create(WorktreeRig.Human(), "feat/recreated-new")).Value;
+        await rig.Cards.H.Record(
+            EventTypes.WorktreeTracked,
+            new WorktreeTracked(recreated.WorktreeId!.Value, "acme/api", recreated.Path, "feat/recreated-old", Session: null, card, BoardSettleRig.Pr),
+            "test.tracked:" + recreated.WorktreeId.Value.Value);
+
+        var settled = (await rig.Settle(run, card)).Value;
+
+        // why: the manager gives every tree it makes an id
+        Assert.Equal([own.WorktreeId!.Value.Value], settled.Removed, StringComparer.Ordinal);
+        Assert.False(Directory.Exists(own.Path));
+        Assert.True(Directory.Exists(otherPr.Path));
+        Assert.True(Directory.Exists(otherCard.Path));
+        Assert.True(Directory.Exists(sameCardOtherPr.Path));
+        Assert.True(Directory.Exists(recreated.Path));
+    }
+
+    [Fact]
+    public async Task A_clean_squash_merged_tree_at_the_merged_prs_head_is_removed_and_settled()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree("feat/squashed");
+        var head = await rig.Trees.SquashMerge(tree.Path, "feat/squashed", Token);
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: true, head);
+
+        var settled = await rig.Settle(run, card);
+
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        // why: the manager gives every tree it makes an id
+        Assert.Equal([tree.WorktreeId!.Value.Value], settled.Value.Removed, StringComparer.Ordinal);
+        Assert.False(Directory.Exists(tree.Path));
+        Assert.Empty(await rig.Trees.Registry.List(Token));
+        Assert.Equal("Done", await rig.Column(card));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_squash_merged_tree_that_is_dirty_or_has_a_commit_after_the_merge_is_kept(bool dirty)
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree("feat/squashed");
+        var mergedHead = await rig.Trees.SquashMerge(tree.Path, "feat/squashed", Token);
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: true, mergedHead);
+        if (dirty)
+        {
+            await File.WriteAllTextAsync(Path.Combine(tree.Path, "extra.txt"), "untracked", Token);
+        }
+        else
+        {
+            await WorktreeRig.Commit(tree.Path);
+        }
+
+        var kept = await rig.Settle(run, card);
+
+        await Untouched(rig, card, kept.IsError ? kept.Error : null, SindriErrors.WorktreeDirty.Code);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Trees.Registry.List(Token));
+    }
+
+    [Fact]
+    public async Task A_damaged_worktree_registry_refuses_with_SND_WT_009_and_does_not_settle_the_card()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        await File.WriteAllTextAsync(rig.Trees.RegistryFile, "{damaged", Token);
+
+        var refused = await rig.Settle(run, card);
+
+        await Untouched(rig, card, refused.IsError ? refused.Error : null, SindriErrors.WorktreeRegistryUnusable.Code);
+        Assert.True(Directory.Exists(tree.Path));
+    }
+
+    [Fact]
+    public async Task Settle_by_pr_resolves_card_case_insensitively_archives_it_and_returns_null_for_untracked_prs()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+
+        var unmatched = await rig.Settler().SettleByPr(run, "acme/api#999", Token);
+        var settled = await rig.Settler().SettleByPr(run, "Acme/Api#42", Token);
+
+        Assert.True(unmatched.IsSuccess);
+        Assert.Null(unmatched.Value);
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        Assert.NotNull(settled.Value);
+        Assert.Equal((card, "Done", true), (settled.Value.Card, settled.Value.Column, settled.Value.Changed));
+        Assert.False(Directory.Exists(tree.Path));
+        var row = await rig.Cards.Row(card);
+        Assert.Equal(("Done", true), (row.Column, row.Archived));
+
+        var reopened = await rig.Cards.H.Cards().Reopen(new BoardCardReopening(card, "Reverted by acme/api#99", "acme/api#99"), Token);
+        Assert.True(reopened.IsSuccess, reopened.IsError ? reopened.Error.Message : null);
+        var afterReopen = await rig.Cards.Row(card);
+        Assert.Equal(("In Progress", false), (afterReopen.Column, afterReopen.Archived));
+    }
+
+    private static async Task<(BoardCardId Card, WorkflowRunId Run)> Ready(BoardSettleRig rig)
+    {
+        await rig.Activate();
+        return (await rig.Card(), await rig.Run(BoardSettleRig.PullEvent()));
+    }
+
+    private static async Task Untouched(BoardSettleRig rig, BoardCardId card, Error? error, string code)
+    {
+        Assert.Equal(code, error?.Code);
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
+        Assert.Equal(0, rig.Moves);
+    }
+}

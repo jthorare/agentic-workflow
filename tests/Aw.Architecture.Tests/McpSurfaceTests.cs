@@ -84,6 +84,22 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.RerunWorkflowRun.RerunWorkflowRunRequest",   // #3204: a session may re-run an ended run from a step exactly as it may start one (workflow_rerun)
         "Aw.Sindri.Features.TestWorkflow.TestWorkflowRequest",   // #3198: a session may start the fenced test of a workflow (workflow_test); the service refuses its model and agents switches
         "Aw.Sindri.Features.ValidateWorkflow.ValidateWorkflowRequest",
+        // why: boards spec D6 (agent_bind): a session ties itself to an issue, a PR or a card; the request names no session, so a session can bind only itself (desk class with SessionOk)
+        "Aw.Sindri.Features.BindAgent.BindAgentRequest",   // internal to Features, so named by its full name
+        // why: boards Ph3d (owner parity decision): agents get full parity with humans to create boards and manage cards via board_* MCP tools; all six are Desk class with SessionOk,
+        // attribute writes to the real session actor, fence every untrusted text response, and leave background automation blocked on hands_off (SND-BOARD-003)
+        "Aw.Sindri.Features.Boards.CreateBoardRequest",
+        "Aw.Sindri.Features.Boards.SyncBoardLinearRequest",
+        "Aw.Sindri.Features.Boards.UpsertBoardCardRequest",
+        "Aw.Sindri.Features.Boards.LinkBoardCardRequest",
+        "Aw.Sindri.Features.Boards.MoveBoardCardRequest",
+        "Aw.Sindri.Features.Boards.ReopenBoardCardRequest",
+        "Aw.Sindri.Features.Boards.SetBoardCardHandsOffRequest",
+        // why: issue 5524 (Board Settings & Stage-to-Workflow Bindings): full human/agent parity for configuring stage workflow bindings and board auto-move via board_binding_* and board_settings_update MCP tools
+        "Aw.Sindri.Features.Boards.SaveBoardBindingRequest",
+        "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
+        "Aw.Sindri.Features.Boards.SetBoardSettingsRequest",
+        "Aw.Sindri.Features.Boards.ArchiveBoardRequest",
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];

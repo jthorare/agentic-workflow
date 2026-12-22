@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launches;
@@ -46,6 +47,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<ILedgerSignal, LedgerSignal>()
             .AddSingleton<IStreamSlots, StreamSlots>()
             .AddScoped<CallerEventView>()
+            .AddSingleton<EffectiveForge>()
             .AddSingleton<IItemRepos, LedgerItemRepos>()
             .AddSingleton<ProjectorProgress>()
             .AddSingleton<IProjectorStatus>(static sp => sp.GetRequiredService<ProjectorProgress>())
@@ -78,7 +80,9 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<IProjection, RunsProjection>()
             .AddSingleton<IProjection, TodosProjection>()
             .AddSingleton<IProjection, HomeProjection>()
-            .AddSingleton<IProjection, BoardsProjection>();
+            .AddSingleton<IProjection, BoardsProjection>()
+            .AddSingleton<IProjection, BoardCardsProjection>()
+            .AddSingleton<IProjection, Triage.InboxTriageProjection>();
 
     /// <summary>
     /// The sandbox port and the credential registry (sandbox spec SB12, SB18). The product registers only <see cref="UnavailableSandbox"/> until SB-5a; test hosts replace it

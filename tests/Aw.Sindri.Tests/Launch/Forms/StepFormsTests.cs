@@ -34,9 +34,30 @@ public sealed class StepFormsTests
         Assert.Equal(Inputs().Seed, args[^1]);
         Assert.Contains("model-id", args, StringComparer.Ordinal);
         Assert.Contains(args, static a => a.Contains("command(sindri workflow complete)", StringComparison.Ordinal));
+        Assert.Contains("--disable-slash-commands", args, StringComparer.Ordinal);
         Assert.DoesNotContain("--prompt-interactive", args, StringComparer.Ordinal);
         Assert.True(ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step with { Policy = policy with { AllowedTools = ["Bash(*)"] } })).IsError);
-        Assert.True(ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step with { Policy = policy with { TurnMarkers = true } })).IsError);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Antigravity_allows_turn_markers_and_stays_interactive_for_skill_steps()
+    {
+        var entry = Config.LauncherText.Entry(Config.LauncherText.Strict("""{ "schema": 1 }"""), "antigravity");
+        var policy = new StepPolicy(["Bash(sindri workflow complete:*)", "mcp__sindri"], StepPermissionMode.Default, "/work/repo", TurnMarkers: true);
+        var step = new StepArgs(Model: null, policy, _ref);
+
+        var built = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step));
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        Assert.Equal("agy", built.Value[0]);
+        Assert.Equal("--settings", built.Value[1]);
+        Assert.Contains("mcp(sindri/*)", built.Value[2], StringComparison.Ordinal);
+        Assert.Contains("\"enableTerminalSandbox\":false", built.Value[2], StringComparison.Ordinal);
+        Assert.Contains("\"allowNonWorkspaceAccess\":true", built.Value[2], StringComparison.Ordinal);
+        Assert.Contains("--dangerously-skip-permissions", built.Value, StringComparer.Ordinal);
+        Assert.DoesNotContain("--disable-slash-commands", built.Value, StringComparer.Ordinal);
+        Assert.DoesNotContain("--print", built.Value, StringComparer.Ordinal);
+        Assert.Equal("--prompt-interactive", built.Value[^2]);
     }
 
     [Fact, Trait("Lane", "unit")]

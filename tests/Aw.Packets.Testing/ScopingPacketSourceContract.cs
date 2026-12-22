@@ -35,6 +35,18 @@ public abstract class ScopingPacketSourceContract
         Expect.That(read.IsSuccess && !read.Value.Present.ContainsKey("lenses.json") && read.Value.Present.Count == 14, "the other fourteen are read");
     }
 
+    /// <summary>The optional scope.json is read like a listed file when it exists, and is never an unlisted entry.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task The_optional_scope_json_is_read_when_present()
+    {
+        var files = A.ScopingPacket().With("scope.json", ScopeFixtures.Gold).Build();
+
+        var read = await Create(files).Read(Directory, CancellationToken.None);
+
+        Expect.That(read.IsSuccess && read.Value.Present.ContainsKey("scope.json") && read.Value.Unlisted.Count == 0, "scope.json is read and not unlisted");
+    }
+
     /// <summary>Other entries are named, sorted, with a sub-directory ending in '/'.</summary>
     /// <returns>A task.</returns>
     [Fact]

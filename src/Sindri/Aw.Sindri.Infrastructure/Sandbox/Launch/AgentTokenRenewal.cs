@@ -1,17 +1,20 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
+using Aw.Sindri.Core.Secrets;
 
 namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 
 /// <summary>
-/// Keeps each agent-app launch's GitHub token: mints it at the request, writes it into the session home's token folder (a temp file renamed in, so a reader never sees half a token),
-/// and renews it every 45 minutes until the launch is released. A failed renewal keeps the old token (valid 60 minutes), says so, and tries again in 5.
+/// Keeps each agent-app or profile-token launch's GitHub token: mints or resolves it at the request, writes it into the session home's token folder (a temp file renamed in, so a reader never sees half a token),
+/// and for agent-app renews it every 45 minutes until the launch is released. A failed renewal keeps the old token (valid 60 minutes), says so, and tries again in 5.
 /// </summary>
-internal sealed class AgentTokenRenewal(IAgentTokenSource source, TimeProvider clock, Action<string>? warn = null)
+internal sealed class AgentTokenRenewal(IAgentTokenSource source, TimeProvider clock, Action<string>? warn = null, ISecretPointers? secrets = null)
 {
     private static readonly TimeSpan _every = TimeSpan.FromMinutes(45);
     private static readonly TimeSpan _retry = TimeSpan.FromMinutes(5);
@@ -30,9 +33,70 @@ internal sealed class AgentTokenRenewal(IAgentTokenSource source, TimeProvider c
             return minted.Error;
         }
 
-        _held[launch] = new Held(repo, minted.Value);
+        _held[launch] = new Held(repo, minted.Value, renews: true);
         return Unit.Value;
     }
+
+    /// <summary>Stores a non-renewing static token (such as a profile token) for <see cref="Write"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="repo">The repository the launch targets.</param>
+    /// <param name="token">The resolved token.</param>
+    internal void StoreStatic(LaunchId launch, RepoName repo, AgentToken token) =>
+        _held[launch] = new Held(repo, token, renews: false);
+
+    /// <summary>Resolves 'context.sources.github.token' via <see cref="ISecretPointers"/> and stores it as a static token for <see cref="Write"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="loaded">The approved profile holding 'context.sources.github.token'.</param>
+    /// <param name="repo">The repository the launch targets.</param>
+    /// <returns>Success, or SND-LAUNCH-018 ('no-key') without leaking secret values.</returns>
+    internal Result<Unit> ResolveProfileToken(LaunchId launch, SindriProfile? loaded, RepoName repo)
+    {
+        var pointer = ProfileGitHubTokenPointer(loaded?.Context);
+        if (string.IsNullOrWhiteSpace(pointer))
+        {
+            return SandboxRefusal.For(
+                SindriErrors.LaunchGitHubTokenFailed,
+                SandboxReasons.NoKey,
+                "sandbox.credentials.github is profile-token, but context.sources.github.token is not set in the profile (fix: configure context.sources.github.token, e.g. keychain:sindri-index/github, or run 'sindri index connect github')");
+        }
+
+        if (secrets is null)
+        {
+            return SandboxRefusal.For(
+                SindriErrors.LaunchGitHubTokenFailed,
+                SandboxReasons.NoKey,
+                "secret pointer resolution is not available in this host to read context.sources.github.token");
+        }
+
+        var resolved = SourceTokens.Look(pointer, secrets);
+        if (resolved is null || resolved.IsError)
+        {
+            var why = resolved?.Error.Message ?? "could not resolve context.sources.github.token";
+            return SandboxRefusal.For(
+                SindriErrors.LaunchGitHubTokenFailed,
+                SandboxReasons.NoKey,
+                $"context.sources.github.token could not be resolved ({why}; fix: verify the secret pointer in context.sources.github.token)");
+        }
+
+        if (string.IsNullOrWhiteSpace(resolved.Value))
+        {
+            return SandboxRefusal.For(
+                SindriErrors.LaunchGitHubTokenFailed,
+                SandboxReasons.NoKey,
+                "context.sources.github.token resolved to an empty value (fix: store a non-empty GitHub token at context.sources.github.token)");
+        }
+
+        StoreStatic(launch, repo, new AgentToken(resolved.Value, DateTimeOffset.MaxValue));
+        return Unit.Value;
+    }
+
+    private static string? ProfileGitHubTokenPointer(JsonElement? context) =>
+        context is { ValueKind: JsonValueKind.Object } c
+        && c.TryGetProperty("sources", out var sources) && sources.ValueKind == JsonValueKind.Object
+        && sources.TryGetProperty("github", out var github) && github.ValueKind == JsonValueKind.Object
+        && github.TryGetProperty("token", out var token) && token.ValueKind == JsonValueKind.String
+            ? token.GetString()
+            : null;
 
     /// <summary>Writes the launch's token into its session home (nothing when it has none) and starts the renewals.</summary>
     /// <param name="launch">The launch.</param>
@@ -55,7 +119,11 @@ internal sealed class AgentTokenRenewal(IAgentTokenSource source, TimeProvider c
         }
 
         held.Home = sessionHome;
-        held.Timer = clock.CreateTimer(_ => _ = Renew(launch, held), state: null, _every, Timeout.InfiniteTimeSpan);
+        if (held.Renews)
+        {
+            held.Timer = clock.CreateTimer(_ => _ = Renew(launch, held), state: null, _every, Timeout.InfiniteTimeSpan);
+        }
+
         return Unit.Value;
     }
 
@@ -140,9 +208,11 @@ internal sealed class AgentTokenRenewal(IAgentTokenSource source, TimeProvider c
     private void Say(Error error) =>
         warn?.Invoke($"{error.Code}: the GitHub token could not be renewed ({SandboxRefusal.ReasonOf(error)}); the old token stays");
 
-    private sealed class Held(RepoName repo, AgentToken token) : IDisposable
+    private sealed class Held(RepoName repo, AgentToken token, bool renews) : IDisposable
     {
         internal RepoName Repo { get; } = repo;
+
+        internal bool Renews { get; } = renews;
 
         internal CancellationTokenSource Cancel { get; } = new();
 

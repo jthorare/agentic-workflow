@@ -10,15 +10,10 @@ internal sealed class SandboxProcesses : ISandboxProcesses
     /// <inheritdoc />
     public ProcessResult Run(string program, IReadOnlyList<string> arguments, TimeSpan timeout)
     {
-        var start = ChildEnvironment.Start(program, arguments);
-        start.UseShellExecute = false;
-        start.RedirectStandardInput = true;
-        start.RedirectStandardOutput = true;
-        start.RedirectStandardError = true;
         Process? process;
         try
         {
-            process = Process.Start(start);
+            process = Process.Start(StartInfo(program, arguments));
         }
         catch (Win32Exception)
         {
@@ -47,5 +42,21 @@ internal sealed class SandboxProcesses : ISandboxProcesses
             return new ProcessResult(Started: true, ExitCode: process.ExitCode, Output: output.GetAwaiter().GetResult(), Error: error.GetAwaiter().GetResult(), TimedOut: false);
 #pragma warning restore RS0030
         }
+    }
+
+    private static ProcessStartInfo StartInfo(string program, IReadOnlyList<string> arguments)
+    {
+        var start = ChildEnvironment.Start(program, arguments);
+        if (!OperatingSystem.IsWindows())
+        {
+            // why: on macOS Seatbelt denies the owner's home; starting a sandboxed child from a denied host CWD makes /bin/sh fail getcwd before cd runs
+            start.WorkingDirectory = "/";
+        }
+
+        start.UseShellExecute = false;
+        start.RedirectStandardInput = true;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        return start;
     }
 }

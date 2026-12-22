@@ -1076,6 +1076,7 @@ static Aw.Meta.Core.Config.WorktreeRoot.Resolve(string? configured, string! repo
 static Aw.Meta.Core.Worktrees.RepoWorktreeRoot.ResolveOrNull(Aw.Meta.Core.Ports.IWorktreeFiles! files, string! repo, string! home, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Meta.Core.Ports.IWorktreeFiles
 Aw.Meta.Core.Ports.IWorktreeFiles.LockSetAt(string! gitDirectory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
+Aw.Meta.Core.Ports.IWorktreeFiles.Resolve(string! path) -> string!
 Aw.Meta.Core.Ports.IWorktreeFiles.ConfiguredRoot(string! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Meta.Core.Ports.IWorktreeFiles.NewestChange(string! directory, System.Collections.Generic.IReadOnlyCollection<string!>! skipNames, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.DateTimeOffset>!>
 Aw.Meta.Core.Ports.ProcessLocation
@@ -1992,6 +1993,7 @@ Aw.Meta.Core.Config.TeamConfig.Context.init -> void
 Aw.Meta.Core.Coordination.LaneContextReader
 Aw.Meta.Core.Coordination.LaneContextReader.LaneContextReader(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.IClaudeTranscripts! transcripts) -> void
 Aw.Meta.Core.Coordination.LaneContextReader.Read(Aw.Meta.Core.Config.TeamConfig! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Lanes.LaneContext!>!>!>
+Aw.Meta.Core.Coordination.LaneContextReader.IsUnused(Aw.Meta.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Meta.Core.Coordination.LaneContextReader.ReadLane(string! team, string! lane, int threshold, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Lanes.LaneContext!>!>
 Aw.Meta.Core.Coordination.PaneSubmitter
 Aw.Meta.Core.Coordination.PaneSubmitter.PaneSubmitter(Aw.Meta.Core.Ports.ILanePane! pane, Aw.Meta.Core.Ports.IDelay! delay) -> void
@@ -2044,6 +2046,23 @@ Aw.Meta.Core.Ports.ILanePane.PressEnter(string! session, System.Threading.Cancel
 Aw.Meta.Core.Ports.ILanePane.PressEscape(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Meta.Core.Ports.ILanePane.Type(string! session, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Meta.Core.Ports.ILaneSessions
+Aw.Meta.Core.Lanes.LaneClaude
+Aw.Meta.Core.Lanes.LaneClaude.<Clone>$() -> Aw.Meta.Core.Lanes.LaneClaude!
+Aw.Meta.Core.Lanes.LaneClaude.Deconstruct(out Aw.Meta.Core.Ids.SessionId Session, out string? Status, out System.DateTimeOffset? Since) -> void
+Aw.Meta.Core.Lanes.LaneClaude.Equals(Aw.Meta.Core.Lanes.LaneClaude? other) -> bool
+Aw.Meta.Core.Lanes.LaneClaude.LaneClaude(Aw.Meta.Core.Ids.SessionId Session, string? Status, System.DateTimeOffset? Since) -> void
+Aw.Meta.Core.Lanes.LaneClaude.Session.get -> Aw.Meta.Core.Ids.SessionId
+Aw.Meta.Core.Lanes.LaneClaude.Session.init -> void
+Aw.Meta.Core.Lanes.LaneClaude.Since.get -> System.DateTimeOffset?
+Aw.Meta.Core.Lanes.LaneClaude.Since.init -> void
+Aw.Meta.Core.Lanes.LaneClaude.Status.get -> string?
+Aw.Meta.Core.Lanes.LaneClaude.Status.init -> void
+override Aw.Meta.Core.Lanes.LaneClaude.Equals(object? obj) -> bool
+override Aw.Meta.Core.Lanes.LaneClaude.GetHashCode() -> int
+override Aw.Meta.Core.Lanes.LaneClaude.ToString() -> string!
+static Aw.Meta.Core.Lanes.LaneClaude.operator !=(Aw.Meta.Core.Lanes.LaneClaude? left, Aw.Meta.Core.Lanes.LaneClaude? right) -> bool
+static Aw.Meta.Core.Lanes.LaneClaude.operator ==(Aw.Meta.Core.Lanes.LaneClaude? left, Aw.Meta.Core.Lanes.LaneClaude? right) -> bool
+Aw.Meta.Core.Ports.ILaneSessions.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Lanes.LaneClaude?>!>
 Aw.Meta.Core.Ports.ILaneSessions.Current(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Ids.SessionId?>!>
 Aw.Meta.Core.Ports.TranscriptTail
 Aw.Meta.Core.Ports.TranscriptTail.<Clone>$() -> Aw.Meta.Core.Ports.TranscriptTail!
@@ -3410,6 +3429,8 @@ override Aw.Meta.Core.Merge.LaneRef.ToString() -> string!
 static Aw.Meta.Core.Merge.LaneRef.operator !=(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
 static Aw.Meta.Core.Merge.LaneRef.operator ==(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
 static Aw.Meta.Core.Coordination.PaneSubmitter.LastLines(string! capture) -> string!
+Aw.Meta.Core.Coordination.StyledCapture
+static Aw.Meta.Core.Coordination.StyledCapture.Plain(string! capture) -> string!
 Aw.Meta.Core.Routing.RouteModelHint
 Aw.Meta.Core.Routing.RouteModelHint.<Clone>$() -> Aw.Meta.Core.Routing.RouteModelHint!
 Aw.Meta.Core.Routing.RouteModelHint.Deconstruct(out string! Lane, out string? FromModel, out string! ToModel, out string! Reason) -> void
@@ -3484,7 +3505,7 @@ Aw.Meta.Core.Config.TeamConfig.Idle.init -> void
 Aw.Meta.Core.Idle.IdleMonitor.IdleMonitor(Aw.Meta.Core.Idle.IdleReader! reader, Aw.Meta.Core.Ports.IKeyValueStore! values, Aw.Meta.Core.Ports.IOwnerStore! owner, Aw.Meta.Core.Ports.IRunningLog! log, System.TimeProvider! clock) -> void
 Aw.Meta.Core.Idle.IdleMonitor
 Aw.Meta.Core.Idle.IdleMonitor.Check(Aw.Meta.Core.Config.TeamConfig! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
-Aw.Meta.Core.Idle.IdleReader.IdleReader(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.IClaudeTranscripts! transcripts, Aw.Meta.Core.Ports.ILanePane! pane, Aw.Meta.Core.Ports.ISessionDirectory! directory, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneBeats! beats) -> void
+Aw.Meta.Core.Idle.IdleReader.IdleReader(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.IClaudeTranscripts! transcripts, Aw.Meta.Core.Ports.ILanePane! pane, Aw.Meta.Core.Ports.ISessionDirectory! directory, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneBeats! beats) -> void
 Aw.Meta.Core.Idle.IdleReader
 const Aw.Meta.Core.KvKeys.IdleWatch = "idle.watch" -> string!
 const Aw.Meta.Core.KvKeys.IdleNudges = "idle.nudges" -> string!

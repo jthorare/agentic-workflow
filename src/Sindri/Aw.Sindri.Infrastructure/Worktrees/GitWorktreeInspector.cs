@@ -37,6 +37,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         return real.StartsWith(prefix, StringComparison.Ordinal) && real.Length > prefix.Length && !real[prefix.Length..].Contains('/', StringComparison.Ordinal);
     }
 
+    public bool FolderExists(string path) => Directory.Exists(path);
+
     public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);
@@ -45,7 +47,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             return new WorktreeState(Exists: false, Dirty: false, Merged: false);
         }
 
-        var status = await GitProcess.Run(worktree.Path, ["status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        // why no optional locks: a plain 'git status' locks the index to save what it refreshed; one that is cut off leaves 'index.lock' behind, and the next commit in that tree is refused
+        var status = await GitProcess.Run(worktree.Path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         var dirty = status.Exit != 0 || status.Output.Trim().Length > 0;
         return new WorktreeState(Exists: true, dirty, await Merged(worktree, cancellationToken).ConfigureAwait(false));
     }
@@ -178,7 +181,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var claude = Path.Combine(repoRoot, ".claude", "worktrees");
         if (Directory.Exists(claude))
         {
-            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => d.TrimEnd('/')).Where(d => !tracked.Contains(d)))
+            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => d.TrimEnd('/')).Where(d => !IsTracked(d, tracked)))
             {
                 _ = found.TryAdd(folder, string.Empty);
             }
@@ -186,6 +189,9 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
         return [.. found.OrderBy(static f => f.Key, StringComparer.Ordinal).Select(static f => new UntrackedWorktree(f.Key, f.Value))];
     }
+
+    // git prints real paths and a folder may be reached through a link: the path counts as written or as it really is
+    private static bool IsTracked(string path, IReadOnlySet<string> tracked) => tracked.Contains(path) || tracked.Contains(RealPath.Of(path) ?? path);
 
     /// <summary>Reads 'git worktree list --porcelain': the first entry is the main checkout and is left out, so are tracked ones.</summary>
     private static void Listed(string output, IReadOnlySet<string> tracked, Dictionary<string, string> found)
@@ -197,7 +203,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             if (line.StartsWith("worktree ", StringComparison.Ordinal))
             {
                 current = line["worktree ".Length..].TrimEnd('/');
-                if (!first && !tracked.Contains(current))
+                if (!first && !IsTracked(current, tracked))
                 {
                     found[current] = string.Empty;
                 }
@@ -213,7 +219,30 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
     public async ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken)
     {
-        var status = await GitProcess.Run(path, ["status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         return status.Exit == 0 ? string.Join('\n', status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(10)) : string.Empty;
+    }
+
+    public async ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
+        var head = await GitProcess.Run(path, ["symbolic-ref", "--short", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
+        return head.Exit == 0 && head.Output.Trim().Length > 0 ? head.Output.Trim() : null;
+    }
+
+    public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
+        var head = await GitProcess.Run(path, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cancellationToken).ConfigureAwait(false);
+        var sha = head.Output.Trim();
+        return head.Exit == 0 && WorktreeMergedHead.IsFullSha(sha) ? sha : null;
     }
 }

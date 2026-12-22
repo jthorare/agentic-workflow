@@ -2,12 +2,14 @@ using Aw.Kernel.Events;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Requests;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -24,6 +26,7 @@ public abstract class ViewStoreContract
     private const string Put = "fixture.put";
     private const string Fail = "fixture.fail";
     private const string Throw = "fixture.throw";
+    private const string PassOver = "fixture.pass-over";
     private const string PutRows = "fixture.rows";
     private const string HitRepo = "hit-repo";
     private static readonly ItemId _hitItem = ItemId.From("ITM-00000000000000000000000000000002");
@@ -80,6 +83,33 @@ public abstract class ViewStoreContract
         Expect.Sequence(["alpha", "beta"], (await reader.List<ServiceRow>(ViewNames.Services, Token)).Value.Select(r => r.Name.Value));
         Expect.Sequence(["alpha", "beta"], (await reader.List<ServiceRow>(ViewNames.Profile, Token)).Value.Select(r => r.Name.Value));
         Expect.Equal(3L, (await reader.State(Token)).Value?.Cursor);
+        var snapshot = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.Equal("alpha", snapshot.Row?.Name.Value);
+        Expect.Equal(3L, snapshot.State?.Cursor);
+        Expect.True(snapshot.State is { Rebuilding: false, StalledAt: null });
+    }
+
+    /// <summary>GetSnapshot returns the row together with the rebuilding projector state from the same read snapshot.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task GetSnapshot_returns_row_and_state_from_the_same_snapshot()
+    {
+        var (store, reader) = Create();
+        var missing = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.True(missing.Row is null && missing.State is null);
+
+        _ = await store.Open(ViewSchema.Version, Token);
+        _ = await store.Reset([ViewNames.Services], ViewSchema.Version, Clock.GetUtcNow(), 1, Token);
+        _ = await store.Apply([Event(1, Put, "alpha")], Projections(), Clock.GetUtcNow(), Token);
+
+        var duringRebuild = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.Equal("alpha", duringRebuild.Row?.Name.Value);
+        Expect.True(duringRebuild.State is { Rebuilding: true, Cursor: 1 });
+
+        _ = await store.FinishRebuild(Token);
+        var afterRebuild = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.Equal("alpha", afterRebuild.Row?.Name.Value);
+        Expect.True(afterRebuild.State is { Rebuilding: false, Cursor: 1 });
     }
 
     /// <summary>A failing event stops the page: the events before it stay, its own writes and the later events don't, and the stall is recorded.</summary>
@@ -98,6 +128,25 @@ public abstract class ViewStoreContract
         Expect.Equal(2L, state?.StalledAt);
         Expect.Equal(Fail, state?.StalledType);
         Expect.Sequence(["alpha"], (await reader.List<ServiceRow>(ViewNames.Services, Token)).Value.Select(r => r.Name.Value));
+    }
+
+    /// <summary>An event a projection passes over moves the cursor and is reported; one that also fails stalls the page and is not, while the ones before it still are.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_passed_over_event_is_reported_and_the_page_goes_on_but_a_failed_one_is_not()
+    {
+        var (store, _) = Create();
+        _ = await store.Open(ViewSchema.Version, Token);
+        IReadOnlyList<IProjection> projections = [new PassingOver(), .. Projections()];
+
+        var clean = (await store.Apply([Event(1, PassOver, "a"), Event(2, Put, "alpha")], projections, Clock.GetUtcNow(), Token)).Value;
+        var stalled = (await store.Apply([Event(3, PassOver, "b"), Event(4, Fail, "bad")], projections, Clock.GetUtcNow(), Token)).Value;
+
+        Expect.True(clean.Stall is null);
+        Expect.Equal(2L, clean.State.Cursor);
+        Expect.Sequence([new ViewSkip(1, PassOver, "fixture: a")], clean.Skipped ?? []);
+        Expect.Equal(4L, stalled.Stall?.Sequence);
+        Expect.Sequence([new ViewSkip(3, PassOver, "fixture: b")], stalled.Skipped ?? []);
     }
 
     /// <summary>A reset empties the named views, sets the cursor to 0, clears the stall and marks rebuilding until FinishRebuild.</summary>
@@ -348,7 +397,7 @@ public abstract class ViewStoreContract
             ViewColumn.Kind => string.Equals(view, ViewNames.HomeRows, StringComparison.Ordinal) ? "run-failed" : "failure",
             ViewColumn.State => view switch { ViewNames.Requests => "accepted", ViewNames.Items => "running", ViewNames.HomeRows => "done", _ => "decided" },
             ViewColumn.Reason or ViewColumn.Instance => throw new InvalidOperationException("the launches view's columns are pinned by SqliteLaunchViewsTests"),
-            ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable => throw new InvalidOperationException("only the views.db 0018 views index these"),
+            ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable or ViewColumn.Card or ViewColumn.Target => throw new InvalidOperationException("only the views.db 0018 and 0019 views index these"),
             _ => throw new ArgumentOutOfRangeException(nameof(column), column, "not a view column"),
         };
         var found = view switch
@@ -364,26 +413,32 @@ public abstract class ViewStoreContract
         Expect.Sequence([view switch { ViewNames.Requests => _hitRequest.Value, ViewNames.Decisions => _hitDecision.Value, ViewNames.Items => _hitItem.Value, ViewNames.HomeRows => HitHomeRow, ViewNames.HomeLinks => "hit|other", _ => _hitNeedsYou.Value }], found);
     }
 
-    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees];
+    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.InboxTriage];
 
     // the views.db 0018 views: the 'hit' row matches every column's value (a boolean column as 1), the 'miss' row none
     private static async Task<IEnumerable<string>> BoardHits(IViewReader reader, string view, ViewColumn column)
     {
         var value = column switch
         {
+            ViewColumn.State when string.Equals(view, ViewNames.InboxTriage, StringComparison.Ordinal) => "held",
             ViewColumn.Board => "hit-board",
             ViewColumn.HandsOff or ViewColumn.Reclaimable => "1",
             ViewColumn.PrimaryPr => HitPr,
             ViewColumn.IssueKey => HitIssue,
             ViewColumn.ProjectId => _hitProject.Value,
             ViewColumn.Repo => HitRepo,
+            ViewColumn.Card => "hit",
+            ViewColumn.Target => "pr:" + HitPr,
             ViewColumn.Item or ViewColumn.State or ViewColumn.Kind or ViewColumn.Reason or ViewColumn.Instance => throw new ArgumentOutOfRangeException(nameof(column), column, "not a views.db 0018 column"),
             _ => throw new ArgumentOutOfRangeException(nameof(column), column, "not a views.db 0018 column"),
         };
         return view switch
         {
             ViewNames.BoardCards => (await reader.Where<BoardCardRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
+            ViewNames.BoardBindings => (await reader.Where<BoardBindingRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
             ViewNames.SessionLinks => (await reader.Where<SessionLinkRow>(view, column, value, Token)).Value.Select(static r => r.Session.Value),
+            ViewNames.BoardCardHistory => (await reader.Where<BoardCardHistoryRow>(view, column, value, Token)).Value.Select(static r => r.Card.Value),
+            ViewNames.InboxTriage => (await reader.Where<InboxTriageRow>(view, column, value, Token)).Value.Select(static r => r.Node.Value),
             _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Path["/w/".Length..]),   // the id is A.Worktree(name); the path keeps the name
         };
     }
@@ -406,13 +461,19 @@ public abstract class ViewStoreContract
         [
         (ViewNames.BoardCards, "hit", new BoardCardRow(BoardCardId.From("hit"), BoardId.From("hit-board"), "Todo", "t", HitIssue, HitPr, HandsOff: true, 1, KnownInstants.Epoch)),
         (ViewNames.BoardCards, "miss", new BoardCardRow(BoardCardId.From("miss"), BoardId.From("miss-board"), "Todo", "t", "ENG-2", "miss/repo#2", HandsOff: false, 1, KnownInstants.Epoch)),
+        (ViewNames.BoardBindings, "hit", new BoardBindingRow(BoardBindingId.From("hit"), BoardId.From("hit-board"), "Todo", BoardBindingRules.EventEnter, ActionName: null, Filter: null, WorkflowSlug.From("bug-to-pr"), WorkflowRevision: 1, SpecHash: "sha256:00", Repo: null, InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, KnownInstants.Epoch)),
+        (ViewNames.BoardBindings, "miss", new BoardBindingRow(BoardBindingId.From("miss"), BoardId.From("miss-board"), "Todo", BoardBindingRules.EventEnter, ActionName: null, Filter: null, WorkflowSlug.From("bug-to-pr"), WorkflowRevision: 1, SpecHash: "sha256:00", Repo: null, InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "hit", new SessionLinkRow(SessionId.From("hit"), _hitProject, HitIssue, HitPr, Card: null, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "miss", new SessionLinkRow(SessionId.From("miss"), ProjectId: null, "ENG-2", "miss/repo#2", Card: null, KnownInstants.Epoch)),
         (ViewNames.Worktrees, "hit", new WorktreeRow(A.Worktree("hit"), HitRepo, "/w/hit", "b", Session: null, Card: null, HitPr, Reclaimable: true, KnownInstants.Epoch)),
+        (ViewNames.BoardCardHistory, "hit/1", new BoardCardHistoryRow(BoardCardId.From("hit"), BoardId.From("hit-board"), 1, KnownInstants.Epoch, "human:cli", BoardCardChange.Linked, "pr:" + HitPr)),
+        (ViewNames.BoardCardHistory, "miss/2", new BoardCardHistoryRow(BoardCardId.From("miss"), BoardId.From("miss-board"), 2, KnownInstants.Epoch, "human:cli", BoardCardChange.Linked, "pr:miss/repo#2")),
+        (ViewNames.InboxTriage, "hit", new InboxTriageRow(WorkflowRunId.From("hit@1:1"), NodeId.From("hit"), Item: null, TriageState.Held, TriageRisk.High, "Push?", ["yes"], AnsweredBy: null, KnownInstants.Epoch)),
+        (ViewNames.InboxTriage, "miss", new InboxTriageRow(WorkflowRunId.From("miss@1:1"), NodeId.From("miss"), Item: null, TriageState.Open, TriageRisk.Low, "Style?", ["short"], AnsweredBy: null, KnownInstants.Epoch)),
         (ViewNames.Worktrees, "miss", new WorktreeRow(A.Worktree("miss"), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
         ];
 
-        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees];
+        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.InboxTriage];
 
         public bool Handles(string eventType) => string.Equals(eventType, PutRows, StringComparison.Ordinal);
 
@@ -437,19 +498,7 @@ public abstract class ViewStoreContract
             ];
             foreach (var (view, key, row) in rows)
             {
-                var put = row switch
-                {
-                    RequestRow r => await target.Put(view, key, r, cancellationToken).ConfigureAwait(false),
-                    HumanDecisionRow d => await target.Put(view, key, d, cancellationToken).ConfigureAwait(false),
-                    NeedsYouRowRecord n => await target.Put(view, key, n, cancellationToken).ConfigureAwait(false),
-                    ItemRow i => await target.Put(view, key, i, cancellationToken).ConfigureAwait(false),
-                    HomeRow h => await target.Put(view, key, h, cancellationToken).ConfigureAwait(false),
-                    HomeEdge e => await target.Put(view, key, e, cancellationToken).ConfigureAwait(false),
-                    BoardCardRow c => await target.Put(view, key, c, cancellationToken).ConfigureAwait(false),
-                    SessionLinkRow l => await target.Put(view, key, l, cancellationToken).ConfigureAwait(false),
-                    WorktreeRow w => await target.Put(view, key, w, cancellationToken).ConfigureAwait(false),
-                    _ => throw new InvalidOperationException("not a row of these views"),
-                };
+                var put = await PutRow(target, view, key, row, cancellationToken).ConfigureAwait(false);
                 if (put.IsError)
                 {
                     return put.Error;
@@ -458,6 +507,28 @@ public abstract class ViewStoreContract
 
             return Kernel.Unit.Value;
         }
+
+        private static ValueTask<Kernel.Result<Kernel.Unit>> PutRow(IViewRows target, string view, string key, object row, CancellationToken cancellationToken) => row switch
+        {
+            RequestRow r => target.Put(view, key, r, cancellationToken),
+            HumanDecisionRow d => target.Put(view, key, d, cancellationToken),
+            NeedsYouRowRecord n => target.Put(view, key, n, cancellationToken),
+            ItemRow i => target.Put(view, key, i, cancellationToken),
+            HomeRow h => target.Put(view, key, h, cancellationToken),
+            HomeEdge e => target.Put(view, key, e, cancellationToken),
+            _ => PutBoardRow(target, view, key, row, cancellationToken),
+        };
+
+        private static ValueTask<Kernel.Result<Kernel.Unit>> PutBoardRow(IViewRows target, string view, string key, object row, CancellationToken cancellationToken) => row switch
+        {
+            BoardCardRow c => target.Put(view, key, c, cancellationToken),
+            BoardBindingRow bb => target.Put(view, key, bb, cancellationToken),
+            SessionLinkRow l => target.Put(view, key, l, cancellationToken),
+            WorktreeRow w => target.Put(view, key, w, cancellationToken),
+            BoardCardHistoryRow b => target.Put(view, key, b, cancellationToken),
+            InboxTriageRow t => target.Put(view, key, t, cancellationToken),
+            _ => throw new InvalidOperationException("not a row of these views"),
+        };
     }
 
     private sealed class PutDecisions(Dictionary<string, HumanDecisionRow> rows) : IProjection
@@ -519,6 +590,20 @@ public abstract class ViewStoreContract
             Expect.True(done.IsSuccess && (after is null) == (before is not null));
             seen.Add($"{key}:{(before is null ? "absent" : "present")}:{(before is null ? "put" : "delete")}");
             return Kernel.Unit.Value;
+        }
+    }
+
+    /// <summary>Passes over the 'fixture.pass-over' events, and over the failing ones too, which the next projection then fails.</summary>
+    private sealed class PassingOver : IProjection
+    {
+        public IReadOnlyList<string> Views => [];
+
+        public bool Handles(string eventType) => string.Equals(eventType, PassOver, StringComparison.Ordinal) || string.Equals(eventType, Fail, StringComparison.Ordinal);
+
+        public ValueTask<Kernel.Result<Kernel.Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+        {
+            rows.PassOver(recorded, $"fixture: {recorded.IdempotencyKey}");
+            return ValueTask.FromResult<Kernel.Result<Kernel.Unit>>(Kernel.Unit.Value);
         }
     }
 

@@ -1,0 +1,42 @@
+namespace Aw.Sindri.Ui.Api.Boards;
+
+/// <summary>The paths of the board calls (boards spec D14, D6). The board's id is escaped, so a slash in it never becomes a segment.</summary>
+internal static class BoardRoutes
+{
+    /// <summary>GET / POST /sindri/boards: list or create a board.</summary>
+    internal const string Root = "/sindri/boards";
+
+    /// <summary>POST /sindri/board-cards: add or update a card on a board.</summary>
+    internal const string Cards = "/sindri/board-cards";
+
+    /// <summary>POST /sindri/board-cards/move: move a card to another column.</summary>
+    internal const string CardMove = "/sindri/board-cards/move";
+
+    /// <summary>POST /sindri/board-cards/hands-off: toggle a card's hands-off flag.</summary>
+    internal const string CardHandsOff = "/sindri/board-cards/hands-off";
+
+    /// <summary>POST /sindri/rex/focus: Open in Rex.</summary>
+    internal const string RexFocus = "/sindri/rex/focus";
+
+    /// <summary>GET /sindri/mate: where the Centralized Mate stands.</summary>
+    internal const string Mate = "/sindri/mate";
+
+    /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
+    internal const string MateRestart = "/sindri/mate/restart";
+
+    internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
+
+    internal static string Wall(string board) => $"{One(board)}/wall";
+
+    internal static string WallRestore(string board) => $"{One(board)}/wall/restore";
+
+    internal static string SyncLinear(string board) => $"{One(board)}/sync-linear";
+
+    internal static string Bindings(string board) => $"{One(board)}/bindings";
+
+    internal static string BindingState(string board, string binding) => $"{Bindings(board)}/{Uri.EscapeDataString(binding)}/state";
+
+    internal static string Settings(string board) => $"{One(board)}/settings";
+
+    internal static string Archive(string board) => $"{One(board)}/archive";
+}

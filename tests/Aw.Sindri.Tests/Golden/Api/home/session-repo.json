@@ -18,19 +18,22 @@
       "version": 1,
       "kind": "lane-recycle",
       "group": "needs-you",
-      "title": "meta: at 205k, recycle from a digest",
+      "title": "<untrusted source=\"sindri:decision\">meta: at 205k, recycle from a digest</untrusted>",
       "facts": [
         {
           "kind": "why",
-          "text": "blocks 3"
+          "text": "<untrusted source=\"sindri:decision\">blocks 3</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "object",
-          "text": "meta"
+          "text": "<untrusted source=\"sindri:decision\">meta</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "from",
-          "text": "lane meta"
+          "text": "<untrusted source=\"sindri:decision\">lane meta</untrusted>",
+          "trust": "untrusted"
         }
       ],
       "waitsOn": "you",
@@ -77,26 +80,31 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": null
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "blocking",
+      "trust": "untrusted"
     },
     {
       "id": "gh:review:jthorare/agentic-workflow#3120",
       "version": 1,
       "kind": "review-requested",
       "group": "needs-you",
-      "title": "Review requested: PR 3120",
+      "title": "<untrusted source=\"sindri:decision\">Review requested: PR 3120</untrusted>",
       "facts": [
         {
           "kind": "why",
-          "text": "blocks 2"
+          "text": "<untrusted source=\"sindri:decision\">blocks 2</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "object",
-          "text": "#3120"
+          "text": "<untrusted source=\"sindri:decision\">#3120</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "from",
-          "text": "Sam"
+          "text": "<untrusted source=\"sindri:decision\">Sam</untrusted>",
+          "trust": "untrusted"
         }
       ],
       "waitsOn": "you",
@@ -145,26 +153,31 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": "jthorare"
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "blocking",
+      "trust": "untrusted"
     },
     {
       "id": "gh:ready:jthorare/agentic-workflow#3099",
       "version": 1,
       "kind": "pr-ready-merge",
       "group": "needs-you",
-      "title": "PR 3099 is ready to merge",
+      "title": "<untrusted source=\"sindri:decision\">PR 3099 is ready to merge</untrusted>",
       "facts": [
         {
           "kind": "why",
-          "text": "blocks 2"
+          "text": "<untrusted source=\"sindri:decision\">blocks 2</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "object",
-          "text": "#3099"
+          "text": "<untrusted source=\"sindri:decision\">#3099</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "from",
-          "text": "meta queue"
+          "text": "<untrusted source=\"sindri:decision\">meta queue</untrusted>",
+          "trust": "untrusted"
         }
       ],
       "waitsOn": "you",
@@ -206,26 +219,31 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": null
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "blocking",
+      "trust": "untrusted"
     },
     {
       "id": "lane:recycle:ideas",
       "version": 1,
       "kind": "lane-recycle",
       "group": "needs-you",
-      "title": "ideas: at 210k, recycle from a digest",
+      "title": "<untrusted source=\"sindri:decision\">ideas: at 210k, recycle from a digest</untrusted>",
       "facts": [
         {
           "kind": "why",
-          "text": "blocks 2"
+          "text": "<untrusted source=\"sindri:decision\">blocks 2</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "object",
-          "text": "ideas"
+          "text": "<untrusted source=\"sindri:decision\">ideas</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "from",
-          "text": "lane ideas"
+          "text": "<untrusted source=\"sindri:decision\">lane ideas</untrusted>",
+          "trust": "untrusted"
         }
       ],
       "waitsOn": "you",
@@ -267,26 +285,31 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": null
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "blocking",
+      "trust": "untrusted"
     },
     {
       "id": "gh:ready:jthorare/agentic-workflow#3101",
       "version": 1,
       "kind": "pr-ready-merge",
       "group": "needs-you",
-      "title": "PR 3101 is ready to merge",
+      "title": "<untrusted source=\"sindri:decision\">PR 3101 is ready to merge</untrusted>",
       "facts": [
         {
           "kind": "why",
-          "text": "blocks 1"
+          "text": "<untrusted source=\"sindri:decision\">blocks 1</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "object",
-          "text": "#3101"
+          "text": "<untrusted source=\"sindri:decision\">#3101</untrusted>",
+          "trust": "untrusted"
         },
         {
           "kind": "from",
-          "text": "meta queue"
+          "text": "<untrusted source=\"sindri:decision\">meta queue</untrusted>",
+          "trust": "untrusted"
         }
       ],
       "waitsOn": "you",
@@ -323,14 +346,16 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": null
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "blocking",
+      "trust": "untrusted"
     },
     {
       "id": "slack:dm:sam-0902",
       "version": 1,
       "kind": "dm",
       "group": "needs-you",
-      "title": "",
+      "title": "<untrusted source=\"sindri:decision\"></untrusted>",
       "facts": [],
       "waitsOn": "you",
       "since": "2026-11-12T09:02:00.0000000Z",
@@ -354,10 +379,44 @@
         "readAt": "2026-11-12T09:10:00.0000000Z",
         "connection": "work-slack"
       },
-      "repo": null
+      "repo": null,
+      "urgency": "waiting",
+      "trust": "untrusted"
     }
   ],
   "moving": [],
   "cursor": null,
-  "degraded": []
+  "degraded": [],
+  "sources": [
+    {
+      "name": "aw-meta-owner",
+      "state": "not-set-up",
+      "lastGoodRead": null
+    },
+    {
+      "name": "home-lanes",
+      "state": "not-set-up",
+      "lastGoodRead": null
+    },
+    {
+      "name": "home-runs",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "name": "reviews",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "name": "skill-sessions",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "name": "workflow-questions",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    }
+  ]
 }

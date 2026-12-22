@@ -167,7 +167,18 @@ internal sealed class LedgerDatabase : IDisposable
 
     /// <summary>The first migration with 'workflow_run.token_budget' (#4550); the frozen-budget store reads and writes it, and a file from before it answers "not recorded".</summary>
     internal const int RunTokenBudgetVersion = 25;
-    internal const int SkillPushVersion = 26;
+
+    /// <summary>The first migration with 'skill_push' (#4964); reads of an older file find no grant.</summary>
+    internal const int SkillPushVersion = 31;
+
+    /// <summary>The first migration with 'proposal.released_by' and 'released_at' (the owner's release of a held proposal); a file from before it reads them as null.</summary>
+    internal const int ProposalReleaseVersion = 26;
+
+    /// <summary>The first migration with the 'workflow_run_in_flight' partial index (boards REQ-9); an older file still answers cross-workflow in-flight reads via table scan.</summary>
+    internal const int WorkflowRunInFlightVersion = 27;
+
+    /// <summary>The first migration with the memory_fact provenance columns (scope, trust_level, provider, source_path, content_hash); a fact read of an older file answers empty until serve migrates it (the same rule as the earlier memory migrations).</summary>
+    internal const int MemoryProvenanceVersion = 28;
 
     private static IReadOnlyList<Migration> LoadMigrations()
     {

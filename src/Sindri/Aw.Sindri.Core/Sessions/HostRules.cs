@@ -17,12 +17,13 @@ public static partial class HostRules
         ArgumentNullException.ThrowIfNull(sources);
         var chain = HostChain.Ancestors(query.Table, query.Agent);
         var hit = HostChain.Classify(chain, sources.Terminals, allowTmux: true);
+        var rexBlock = query.AgentEnvironment.TryGetValue("REX_BLOCK", out var block) && RexBlockId.IsValid(block) ? block : null;
         if (hit is null)
         {
-            return Fallback(query);
+            return Fallback(query, rexBlock);
         }
 
-        return hit.Kind switch
+        var detected = hit.Kind switch
         {
             HostKind.Tmux => Tmux(query, chain, hit, sources),
             HostKind.Ssh => new HostInfo("ssh", "ssh"),
@@ -30,6 +31,7 @@ public static partial class HostRules
             HostKind.Terminal or HostKind.Warp => Terminal(hit, sources) is { } terminal ? Shown(terminal) : HostInfo.Unknown,
             _ => HostInfo.Unknown,
         };
+        return rexBlock is null ? detected : detected with { RexBlock = rexBlock };
     }
 
     /// <summary>The kind of a tmux socket: 'sindri' for a path ending /sindri or /sindri-launch (the launcher's own socket), 'default' for /default, 'team' for a team's lane session or a socket named for a team, else 'other'.</summary>
@@ -55,12 +57,17 @@ public static partial class HostRules
         return named || (session is not null && teams.Any(t => t.Lanes.Any(l => string.Equals(session, t.Team + "-" + l, StringComparison.Ordinal)))) ? "team" : "other";
     }
 
-    private static HostInfo Fallback(HostQuery query)
+    private static HostInfo Fallback(HostQuery query, string? rexBlock)
     {
         var env = query.AgentEnvironment;
         if (env.TryGetValue("TERM_PROGRAM", out var program) && string.Equals(program, TermProgramWarp, StringComparison.Ordinal))
         {
-            return Shown(new TerminalFacts("warp", 0) { WarpFocusUrl = FocusUrl(env) });
+            return Shown(new TerminalFacts("warp", 0) { WarpFocusUrl = FocusUrl(env) }) with { RexBlock = rexBlock };
+        }
+
+        if (rexBlock is not null)
+        {
+            return new HostInfo("rex", "Rex") { RexBlock = rexBlock };
         }
 
         return query.T3 ? new HostInfo("t3", "t3") : HostInfo.Unknown;

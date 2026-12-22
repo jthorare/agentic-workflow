@@ -118,7 +118,7 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
     {
         var member = comment.AuthorId is { } id ? team?.Members.FirstOrDefault(m => m.Id == id) : null;
         var author = comment.AuthorId is { } who ? new LinearPersonView(who.Value, member?.DisplayName ?? member?.Name ?? who.Value) : new LinearPersonView(string.Empty, "Unknown");
-        return new LinearCommentView(comment.Id.Value, author, comment.CreatedAt, comment.Body, comment.Sindri);
+        return new LinearCommentView(comment.Id.Value, author, comment.CreatedAt, comment.Body, comment.Sindri, comment.ParentId?.Value);
     }
 
     private static LinearFeedView Feed(Context.Core.Sync.SourceProgress row)
@@ -173,19 +173,20 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
             new LinearTeamView(f.TeamId?.Value ?? string.Empty, issue.TeamKey ?? string.Empty),
             State(issue, team),
             f.Priority,
-            Assignee(f, team),
+            Assignee(f, team, names),
             f.ProjectId is { } projectId ? new LinearNamedView(projectId.Value, names.Projects.GetValueOrDefault(ProjectPrefix + projectId.Value, projectId.Value)) : null,
             Cycle(f, team),
-            Labels(f, team),
+            Labels(f, team, names),
             f.UpdatedAt,
             Link: null,
             Pr: null);
     }
 
-    private static List<LinearLabelView> Labels(LinearIssueFields f, LinearTeamLookups? team) =>
+    private static List<LinearLabelView> Labels(LinearIssueFields f, LinearTeamLookups? team, Lookups names) =>
         [.. f.LabelIds.Select(id =>
         {
-            var label = team?.Labels.FirstOrDefault(x => x.Id == id);
+            var label = team?.Labels.FirstOrDefault(x => x.Id == id)
+                ?? names.Teams.Values.SelectMany(static t => t.Labels).FirstOrDefault(x => x.Id == id);
             return new LinearLabelView(id.Value, label?.Name ?? id.Value, label?.Color);
         })];
 
@@ -198,14 +199,15 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
 
     private static string First(params string?[] options) => options.FirstOrDefault(static o => o is not null) ?? string.Empty;
 
-    private static LinearPersonView? Assignee(LinearIssueFields f, LinearTeamLookups? team)
+    private static LinearPersonView? Assignee(LinearIssueFields f, LinearTeamLookups? team, Lookups names)
     {
         if (f.AssigneeId is not { } id)
         {
             return null;
         }
 
-        var member = team?.Members.FirstOrDefault(m => m.Id == id);
+        var member = team?.Members.FirstOrDefault(m => m.Id == id)
+            ?? names.Teams.Values.SelectMany(static t => t.Members).FirstOrDefault(m => m.Id == id);
         return new LinearPersonView(id.Value, member?.DisplayName ?? member?.Name ?? id.Value);
     }
 

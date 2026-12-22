@@ -105,7 +105,7 @@ surfaces_of() {
     # The file name comes from the "+++ " line (a text diff prints it; busybox prints no "diff -ruN" line). A file
     # header is a "--- " line then a "+++ " line outside a hunk; the @@ counts say when a hunk ends. A changed
     # binary file has no such lines: GNU diff prints "Binary files X and Y differ", busybox "Files X and Y differ".
-    inhunk > 0 && /^\\/ { next }
+    # A "\ No newline at end of file" marker inside a hunk matches no case below: it is no line of either side.
     inhunk > 0 {
       c = substr($0, 1, 1)
       if (c == " " || c == "") { ol--; nl-- } else if (c == "-") ol--; else if (c == "+") nl--
@@ -116,7 +116,7 @@ surfaces_of() {
     inhunk == 0 && /^(Binary files|Files) .* differ$/ {
       t = $0; sub(/^(Binary files|Files) /, "", t); sub(/ differ$/, "", t)
       k = index(t, " and ")
-      if (k > 0) { ob = name(substr(t, 1, k - 1)); nb = name(substr(t, k + 5)); byfile((nb == "/dev/null") ? ob : nb) }
+      if (k > 0) byfile(name(substr(t, k + 5)))
       next
     }
     inhunk == 0 && /^--- / { old = name(substr($0, 5)); next }
@@ -257,6 +257,18 @@ header_value() {
   ' "$1"
 }
 
+# canon_lens <name>: normalizes either the skill name (archReview, planDesignReview, planDevexReview, cso, productReview) or its short surface name (arch, design, devex, security, product).
+canon_lens() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    product|productreview) printf 'productReview\n' ;;
+    arch|archreview) printf 'archReview\n' ;;
+    design|plandesignreview) printf 'planDesignReview\n' ;;
+    devex|plandevexreview) printf 'planDevexReview\n' ;;
+    security|cso) printf 'cso\n' ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
 # check_review <file> <lens|""> <header 0|1>: prints the verdict, or the reasons on stderr and returns 1.
 check_review() {
   local f="$1" lens="$2" header="$3" tv hv bad=0 k
@@ -272,7 +284,7 @@ check_review() {
     if [ -n "$hv" ] && [ -n "$tv" ] && [ "$hv" != "$tv" ]; then
       echo "rounds: $f: header verdict $hv differs from the last line's $tv" >&2; bad=1
     fi
-    if [ -n "$lens" ] && [ "$(header_value "$f" lens)" != "$lens" ]; then
+    if [ -n "$lens" ] && [ "$(canon_lens "$(header_value "$f" lens)")" != "$(canon_lens "$lens")" ]; then
       echo "rounds: $f: header lens '$(header_value "$f" lens)' is not $lens" >&2; bad=1
     fi
   fi
@@ -323,7 +335,7 @@ cmd_finish() {
   [ -f "$rd/lenses.tsv" ] || die "round $n was never started (no $rd/lenses.tsv)"
   tv="$(check_review "$c" "" 0)" || fail "the consolidated review fails its verdict check; fix it, then run finish again"
 
-  local tmp; tmp="$(mktemp -d)" || die "mktemp failed"
+  local tmp; tmp="$(mktemp -d "$rd/.finish.XXXXXX")" || die "mktemp failed"
   # shellcheck disable=SC2064
   trap "rm -rf '$tmp'" EXIT
   local lens action reason out prior st capped=0

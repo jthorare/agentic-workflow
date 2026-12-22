@@ -172,15 +172,16 @@ internal sealed partial class GraphAgentLoop
         await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
         if (ending.Failure is not null || outcome is null)
         {
-            return Failed(started.Started.Input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
+            var failure = ending.Failure ?? "the skill ended with no outcome";
+            return Failed(started.Started.Input, skill.PushWithheld is { } why ? $"{failure}; {why}" : failure, ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
         var succeeded = Succeeded(started.Started.Input, ending.Outputs, address, closed);
-        return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
+        return SkillOutcome(succeeded, outcome, ending.Outputs, skill.PushWithheld) with { Tokens = closed.Tokens };
     }
 
     // The outputs gain the outcome, and the node leaves by 'out' and by the outcome, so an edge on 'pass' runs only when the skill said pass. A block output wins over a standard field of its name.
-    private static GraphBlockOutcome SkillOutcome(GraphBlockOutcome succeeded, string outcome, string? declared)
+    private static GraphBlockOutcome SkillOutcome(GraphBlockOutcome succeeded, string outcome, string? declared, string? pushWithheld)
     {
         var output = succeeded.Output is { } text && JsonNode.Parse(text) is JsonObject parsed ? parsed : [];
         foreach (var (name, value) in declared is not null && JsonNode.Parse(declared) is JsonObject outputs ? outputs : [])
@@ -189,6 +190,11 @@ internal sealed partial class GraphAgentLoop
         }
 
         output["outcome"] = outcome;
+        if (pushWithheld is not null)
+        {
+            output["pushWithheld"] = pushWithheld;
+        }
+
         var fitted = StoredJson.Fit(output.ToJsonString());
         return succeeded with { Output = fitted.Text, Truncated = fitted.Cut, Taken = string.Equals(outcome, "out", StringComparison.Ordinal) ? ["out"] : ["out", outcome] };
     }

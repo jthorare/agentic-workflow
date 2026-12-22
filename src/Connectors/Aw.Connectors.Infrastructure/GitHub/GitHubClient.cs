@@ -18,6 +18,9 @@ internal sealed partial class GitHubClient : IGitHubReader
 {
     private const string DefaultRoot = "https://api.github.com";
     private const int DefaultWaitSeconds = 60;
+    private const int MaxForbiddenBodyBytes = 8 * 1024;
+    private const string SsoHeader = "X-GitHub-SSO";
+    private const string SecondaryRateLimitWords = "secondary rate";
     private const int MaxFilePages = 3;
     private const int MaxIssueCommentPages = 10;
     private const string TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";

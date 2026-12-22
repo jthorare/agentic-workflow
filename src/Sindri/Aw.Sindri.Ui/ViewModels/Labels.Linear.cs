@@ -159,7 +159,12 @@ internal static partial class Labels
     /// <summary>The strip's region name.</summary>
     /// <param name="count">How many changes.</param>
     /// <returns>"Since you last looked, 3 items".</returns>
-    internal static string LinearStripName(int count) => string.Create(CultureInfo.InvariantCulture, $"Since you last looked, {count} {(count == 1 ? "item" : "items")}");
+    internal static string LinearStripName(int count) => "Since you last looked, " + ItemCount(count);
+
+    /// <summary>Scope of Mark all seen, including updates hidden in collapsed groups.</summary>
+    /// <param name="count">Total distinct issues with changes.</param>
+    /// <returns>The count across all groups.</returns>
+    internal static string LinearMarkAllScope(int count) => "All groups · " + ItemCount(count);
 
     /// <summary>One change in the strip.</summary>
     /// <param name="item">The change.</param>
@@ -213,11 +218,16 @@ internal static partial class Labels
         _ => "New state",
     };
 
-    /// <summary>A since-you-looked row's second line.</summary>
+    /// <summary>The extra changes on a since-you-looked row.</summary>
+    /// <param name="changes">Changes in display order.</param>
+    /// <returns>The changes separated by middle dots.</returns>
+    internal static string LinearSinceChanges(IEnumerable<string> changes) => string.Join(" · ", changes);
+
+    /// <summary>A since-you-looked row's key and extra changes.</summary>
     /// <param name="key">The issue key.</param>
     /// <param name="changes">What the chips don't show, newest first; may be empty.</param>
     /// <returns>"ENG-12" or "ENG-12 · Sam Lee mentioned you".</returns>
-    internal static string LinearSinceDetail(string key, IEnumerable<string> changes) => string.Join(" · ", new[] { key }.Concat(changes));
+    internal static string LinearSinceDetail(string key, string changes) => WithOptionalDetail(key, changes);
 
     /// <summary>A since-you-looked row's note when its moves end where they started.</summary>
     /// <param name="moves">How many moves; at least two.</param>
@@ -258,6 +268,12 @@ internal static partial class Labels
 
     /// <summary>The card's one action: moves the marker.</summary>
     internal const string LinearMarkAllSeen = "Mark all seen";
+
+    /// <summary>The fold button's tooltip while the card's rows show.</summary>
+    internal const string LinearHideUpdates = "Hide updates";
+
+    /// <summary>The fold button's tooltip while the card is folded to its header.</summary>
+    internal const string LinearShowUpdates = "Show updates";
 
     /// <summary>The card's line when the changes cannot be read.</summary>
     internal const string LinearStripFailed = "Couldn't load what changed";

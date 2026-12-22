@@ -1,0 +1,174 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Terminal;
+
+namespace Aw.Sindri.Ui.Views.Board;
+
+/// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
+internal sealed partial class BoardCardDetailPanel : UserControl
+{
+    public BoardCardDetailPanel()
+    {
+        InitializeComponent();
+        DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
+        DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);
+        DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);
+        DetailChatTerminal.AddHandler(PointerPressedEvent, (_, _) => _ = DetailChatTerminal.Focus(NavigationMethod.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
+        DetailChatTerminal.AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private void OnChatKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Hub is not { ShowDetailChat: true } hub)
+        {
+            return;
+        }
+
+        var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);
+        switch (hub.DetailTerminal.Route(name))
+        {
+            case TerminalKeyRoute.Handled:
+                e.Handled = true;
+                break;
+            case TerminalKeyRoute.Pane:
+                e.Handled = true;
+                DispatchChatKey(hub, name, e.KeySymbol);
+                break;
+            case TerminalKeyRoute.Page:
+            default:
+                break;
+        }
+    }
+
+    private void DispatchChatKey(BoardHubViewModel hub, string name, string? symbol)
+    {
+        if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
+        {
+            _ = hub.ScrollDetail(1);
+            return;
+        }
+
+        if (string.Equals(name, "Shift+PageDown", StringComparison.Ordinal))
+        {
+            _ = hub.ScrollDetail(-1);
+            return;
+        }
+
+        _ = TerminalKeyNames.IsPaste(name) ? PasteIntoChatAsync(hub) : hub.SendDetailKey(name, symbol);
+    }
+
+    private async Task PasteIntoChatAsync(BoardHubViewModel hub)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        string? text;
+        try
+        {
+            text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or System.Runtime.InteropServices.ExternalException or IOException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(text))
+        {
+            _ = await hub.SendDetailPaste(text).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
+    internal EmbeddedTerminalPane ChatTerminal => DetailChatTerminal;
+
+    private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
+
+    private BoardCardViewModel? CurrentCard => Hub?.SelectedCard;
+
+    private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseDetail();
+
+    private void OnShowChat(object? sender, RoutedEventArgs e) => Hub?.ShowDetailChatTab();
+
+    private void OnShowDetails(object? sender, RoutedEventArgs e) => Hub?.ShowDetailPropertiesTab();
+
+    private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
+
+    private void OnOpenWorkflowRun(object? sender, RoutedEventArgs e) => CurrentCard?.OpenWorkflowRun();
+
+    private void OnQuickActionMenu(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && CurrentCard is { IsDraggable: true } card)
+        {
+            BoardView.OpenQuickActionMenu(button, card);
+        }
+    }
+
+#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnStatusChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { SelectedItem: string target } combo && CurrentCard is { } card && !string.Equals(card.Column, target, StringComparison.OrdinalIgnoreCase))
+        {
+            await card.MoveTo(target, CancellationToken.None).ConfigureAwait(true);
+            if (ReferenceEquals(CurrentCard, card))
+            {
+                combo.SetCurrentValue(Avalonia.Controls.Primitives.SelectingItemsControl.SelectedItemProperty, card.Column);
+            }
+        }
+    }
+
+    private async void OnHandsOffChanged(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleSwitch toggle && CurrentCard is { } card)
+        {
+            var desired = toggle.IsChecked == true;
+            if (card.IsHandsOff != desired)
+            {
+                await card.SetHandsOff(desired, CancellationToken.None).ConfigureAwait(true);
+                if (ReferenceEquals(CurrentCard, card))
+                {
+                    toggle.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, card.IsHandsOff);
+                }
+            }
+        }
+    }
+
+    private async void OnOpenInRex(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.OpenInRex(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnOpenLink(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            _ = await card.OpenLink(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnStart(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.Start(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnQuickActionPrimary(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.RunPrimaryQuickActionAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+#pragma warning restore MA0155
+}

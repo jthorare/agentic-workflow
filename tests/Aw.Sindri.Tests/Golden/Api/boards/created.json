@@ -1,0 +1,23 @@
+{
+  "accepted": {
+    "commandId": "00000000-0000-0000-0000-000000000006",
+    "sequence": 2
+  },
+  "board": {
+    "id": "brd_00000000000000000000000000000008",
+    "name": "Sprint 12",
+    "columns": [
+      "Backlog",
+      "To Do",
+      "In Progress",
+      "Drafts",
+      "In Review",
+      "Done"
+    ],
+    "repo": null,
+    "createdAt": "2026-01-01T00:00:00.0000000Z",
+    "autoMove": false,
+    "projectKey": null,
+    "archived": false
+  }
+}

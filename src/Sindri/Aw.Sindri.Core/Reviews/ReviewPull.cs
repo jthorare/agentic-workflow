@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Ids;
+
 namespace Aw.Sindri.Core.Reviews;
 
 /// <summary>An open stored PR record of a synced repo, with what the Reviews list needs of it (PR review page spec §5.6, §6.1).</summary>
@@ -16,6 +18,8 @@ namespace Aw.Sindri.Core.Reviews;
 /// <param name="Url">The PR's link on the forge, which the forge port takes; null when the record has none.</param>
 /// <param name="Mergeable">Whether GitHub says the PR can merge (false: a conflict); null when unknown (stored before it was kept, or GitHub had not worked it out yet), which reads as neither (#4333).</param>
 /// <param name="HeadRef">The PR's head branch name, for a project that names branches as sources (#4333); null when the record was stored before it was kept.</param>
+/// <param name="Labels">The label names on the PR, for the queue's row; null when the record was stored before they were kept.</param>
+/// <param name="CommentCount">The PR's comments and review comments together, for the queue's row; null when the record was stored before it was kept.</param>
 public sealed record ReviewPull(
     string Repo,
     int Number,
@@ -31,4 +35,10 @@ public sealed record ReviewPull(
     IReadOnlyList<ReviewClaim> Claims,
     string? Url = null,
     bool? Mergeable = null,
-    string? HeadRef = null);
+    string? HeadRef = null,
+    IReadOnlyList<string>? Labels = null,
+    int? CommentCount = null)
+{
+    /// <summary>The profile's name for the checkout of <see cref="Repo"/>, which scopes what a session may read (issue 5250); null when the record was stored without one.</summary>
+    public RepoName? ProfileRepo { get; init; }
+}

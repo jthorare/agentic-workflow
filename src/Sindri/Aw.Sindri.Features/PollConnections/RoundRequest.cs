@@ -8,4 +8,5 @@ namespace Aw.Sindri.Features.PollConnections;
 /// <param name="Connection">The connection record.</param>
 /// <param name="Poller">The poller for the connection's preset.</param>
 /// <param name="Cursor">The saved cursor, or null when the group was never polled.</param>
-internal sealed record RoundRequest(PollGroup Group, Connection Connection, IEventPoller Poller, PollCursor? Cursor);
+/// <param name="Babysitter">Optional PR babysitter allowlist and hands-off gate (enforced in production before starting pr-babysitter-* triggers).</param>
+internal sealed record RoundRequest(PollGroup Group, Connection Connection, IEventPoller Poller, PollCursor? Cursor, PollBabysitterGate? Babysitter = null);

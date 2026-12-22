@@ -12,6 +12,12 @@ namespace Aw.Sindri.Ui.Views.Shell;
 /// <summary>The shell window (continued): the page's single keys (UI spec §8), passed to the shell view model.</summary>
 internal sealed partial class ShellWindow
 {
+    // Collision-free Work -> Wall chords (boards spec PR 12): Cmd+1..9, Cmd+Shift+[/] (Ctrl+Alt+PageUp/Down), Cmd+Shift+Enter, Cmd+Shift+L.
+    // Runs only while Work -> Wall is shown and no overlay is open; never collides with RegionStep (Cmd+Opt+Left/Right) or TextBox Redo (Cmd+Shift+Z).
+    private bool WallKey(KeyEventArgs e) =>
+        Shell is { IsWallShown: true } shell && !AnyLayerOpen(shell)
+        && BuiltOrNull<Work.LiveWallView>("WorkWall")?.HandleChord(e) == true;
+
     // §8: single keys never fire while typing in a field, over a layer, or with a modifier other than Shift ('.').
     private bool PageKey(KeyEventArgs e)
     {
@@ -104,7 +110,7 @@ internal sealed partial class ShellWindow
     private static bool IsLastStopOf(Border frame, Visual focused) =>
         frame.GetVisualDescendants().OfType<InputElement>().LastOrDefault(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled) is not { } last || ReferenceEquals(last, focused);
 
-    private static bool AnyLayerOpen(ViewModels.Shell.ShellViewModel shell) => shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen;
+    private static bool AnyLayerOpen(ViewModels.Shell.ShellViewModel shell) => shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen;
 
     // The frame of the row that the focused control is in, when that row is the one the sheet shows.
     private Border? OpenRowFrame(Visual focused) =>
@@ -233,8 +239,23 @@ internal sealed partial class ShellWindow
             return true;
         }
 
-        // §8: the filter is the last layer, after the sheet.
-        if (shell.IsSheetShown || !shell.Queue.IsFiltering)
+        return EscapeFilter(shell);
+    }
+
+    // §8: the filter is the last layer, after the sheet: Home's filters while its rows show, else the Queue page's.
+    private static bool EscapeFilter(ViewModels.Shell.ShellViewModel shell)
+    {
+        if (shell.IsSheetShown)
+        {
+            return false;
+        }
+
+        if (shell.IsHomeRowsShown && shell.HomeRows.ClearFilters())
+        {
+            return true;
+        }
+
+        if (!shell.Queue.IsFiltering)
         {
             return false;
         }

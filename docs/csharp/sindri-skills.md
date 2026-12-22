@@ -38,6 +38,9 @@ blocks:
 
 ## Approve a push
 
+A live run pushes only when the profile sets `sandbox.repos.<repo>.allowPush: true` and the node holds this grant.
+Without either one the session can't push: its commits stay on the run's local `wf/<slug>/<short run>/work` branch,
+and the node's output (`pushWithheld`) or failure says what to do next.
 Only a human can preview, grant or revoke access. Use the node ID in the active workflow revision.
 Check the skill, repository, revision, spec hash and folder hash in the preview before copying its digest.
 The GitHub API can act on any branch the agent App permits. The [pre-push hook](sindri-sandbox.md) limits Git pushes only.

@@ -195,13 +195,21 @@ internal static partial class ContextTools
         return property;
     }
 
-    /// <summary>The limit and offset arguments, for a tool whose other properties are none.</summary>
-    /// <returns>The page properties.</returns>
-    internal static JsonObject PageProperties() => new()
+    /// <summary>The limit and offset arguments, optionally preceded by tool-specific properties.</summary>
+    /// <param name="extra">Tool-specific properties to include before limit and offset.</param>
+    /// <returns>The properties.</returns>
+    internal static JsonObject PageProperties(params (string Name, JsonObject Prop)[] extra)
     {
-        ["limit"] = Property("integer", "How many items to keep from each list (default 100)", minimum: 1),
-        ["offset"] = Property("integer", "How many items to skip in each list (default 0)", minimum: 0),
-    };
+        var props = new JsonObject();
+        foreach (var (name, prop) in extra)
+        {
+            props[name] = prop;
+        }
+
+        props["limit"] = Property("integer", "How many items to keep from each list (default 100)", minimum: 1);
+        props["offset"] = Property("integer", "How many items to skip in each list (default 0)", minimum: 0);
+        return props;
+    }
 
     /// <summary>The optional limits of a string property.</summary>
     /// <param name="Allowed">The only values allowed, or null.</param>

@@ -7,19 +7,20 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
-/// Folds the board, session-link and worktree events into the views.db 0018 views (boards spec, D13, D14): a pure fold a 'views rebuild' reproduces. An event for a card or
-/// worktree the view doesn't hold is skipped. Nothing here reads Context: the open-PR radar and the PR-only cards are composed at read time.
+/// Folds the board, session-link and worktree events into the views.db 0018 views (boards spec, D13, D14): a pure fold a 'views rebuild' reproduces. An event for a
+/// worktree the view doesn't hold is skipped. The cards and their history are <see cref="BoardCardsProjection"/>'s. Nothing here reads Context: the open-PR radar and the
+/// PR-only cards are composed at read time.
 /// </summary>
 /// <param name="events">Reads the payloads through the package's AwJson options.</param>
 internal sealed class BoardsProjection(EventFactory events) : IProjection
 {
     private static readonly HashSet<string> _types =
     [
-        EventTypes.BoardCreated, EventTypes.BoardCardAdded, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved,
+        EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardArchived, EventTypes.BoardBindingSaved, EventTypes.BoardBindingStateSet,
         EventTypes.BoardPrClosed, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
     ];
 
-    public IReadOnlyList<string> Views => [ViewNames.Boards, ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees];
+    public IReadOnlyList<string> Views => [ViewNames.Boards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees];
 
     public bool Handles(string eventType) => _types.Contains(eventType);
 
@@ -30,13 +31,11 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         var at = recorded.Envelope.OccurredAt;
         return recorded.Envelope.Type switch
         {
-            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at)), cancellationToken),
-            EventTypes.BoardCardAdded => Put<BoardCardAdded, BoardCardRow>(recorded, rows, ViewNames.BoardCards,
-                p => (p.Card.Value, new BoardCardRow(p.Card, p.Board, p.Column, p.Title, p.IssueKey, p.PrimaryPr, HandsOff: false, Version: 1, at)), cancellationToken),
-            EventTypes.BoardCardMoved => Edit<BoardCardMoved, BoardCardRow>(recorded, rows, static p => Card(p.Card), (c, p) => c with { Column = p.Column, Version = p.Version, UpdatedAt = at }, cancellationToken),
-            EventTypes.BoardCardPrBound => Edit<BoardCardPrBound, BoardCardRow>(recorded, rows, static p => Card(p.Card), (c, p) => c with { PrimaryPr = p.PrimaryPr, Version = p.Version, UpdatedAt = at }, cancellationToken),
-            EventTypes.BoardCardFlagsSet => Edit<BoardCardFlagsSet, BoardCardRow>(recorded, rows, static p => Card(p.Card), (c, p) => c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at }, cancellationToken),
-            EventTypes.BoardCardRemoved => Delete<BoardCardRemoved>(recorded, rows, static p => Card(p.Card), cancellationToken),
+            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at, AutoMove: false, ProjectKey: p.ProjectKey)), cancellationToken),
+            EventTypes.BoardSettingsUpdated => Edit<BoardSettingsUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { AutoMove = p.AutoMove }, cancellationToken),
+            EventTypes.BoardArchived => Edit<BoardArchived, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Archived = p.Archived }, cancellationToken),
+            EventTypes.BoardBindingSaved => SavedBinding(recorded, rows, at, cancellationToken),
+            EventTypes.BoardBindingStateSet => Edit<BoardBindingStateSet, BoardBindingRow>(recorded, rows, static p => (ViewNames.BoardBindings, p.Id.Value), (b, p) => b with { Paused = p.Paused, Disabled = p.Disabled, Revision = Math.Max(b.Revision, p.Revision), UpdatedAt = at }, cancellationToken),
             EventTypes.SessionLinked => Put<SessionLinked, SessionLinkRow>(recorded, rows, ViewNames.SessionLinks,
                 p => (p.Session.Value, new SessionLinkRow(p.Session, p.ProjectId, p.IssueKey, p.PrimaryPr, p.Card, at)), cancellationToken),
             EventTypes.SessionUnlinked => Delete<SessionUnlinked>(recorded, rows, static p => (ViewNames.SessionLinks, p.Session.Value), cancellationToken),
@@ -50,9 +49,31 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         };
     }
 
-    private static (string View, string Key) Card(BoardCardId card) => (ViewNames.BoardCards, card.Value);
-
     private static (string View, string Key) Worktree(WorktreeId worktree) => (ViewNames.Worktrees, worktree.Value);
+
+    private async ValueTask<Result<Unit>> SavedBinding(LedgerEvent recorded, IViewRows rows, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var saved = events.Payload<BoardBindingSaved>(recorded);
+        if (saved.IsError)
+        {
+            return saved.Error;
+        }
+
+        var p = saved.Value;
+        var prior = await rows.Get<BoardBindingRow>(ViewNames.BoardBindings, p.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (prior.IsError)
+        {
+            return prior.Error;
+        }
+
+        var row = new BoardBindingRow(
+            p.Id, p.Board, p.Column, p.Event, p.ActionName, p.Filter, p.Workflow, p.WorkflowRevision, p.SpecHash, p.Repo, p.InputMap, p.OutcomeDestination,
+            Paused: prior.Value?.Paused ?? false,
+            Disabled: prior.Value?.Disabled ?? false,
+            Revision: Math.Max(prior.Value?.Revision ?? 0, p.Revision),
+            UpdatedAt: at);
+        return await rows.Put(ViewNames.BoardBindings, p.Id.Value, row, cancellationToken).ConfigureAwait(false);
+    }
 
     // the named worktrees turn reclaimable; one the view no longer holds is skipped
     private async ValueTask<Result<Unit>> Closed(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)

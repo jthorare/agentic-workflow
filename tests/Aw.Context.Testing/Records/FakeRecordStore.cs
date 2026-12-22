@@ -375,7 +375,8 @@ public sealed class FakeRecordStore : IRecordStore
         a is null || b is null
             ? a is null && b is null
             : a.RequestedReviewers.SequenceEqual(b.RequestedReviewers, StringComparer.Ordinal) && string.Equals(a.HeadSha, b.HeadSha, StringComparison.Ordinal)
-              && a.Reviews.SequenceEqual(b.Reviews) && a.Mergeable == b.Mergeable && string.Equals(a.HeadRef, b.HeadRef, StringComparison.Ordinal);
+              && a.Reviews.SequenceEqual(b.Reviews) && a.Mergeable == b.Mergeable && string.Equals(a.HeadRef, b.HeadRef, StringComparison.Ordinal)
+              && string.Equals(a.HeadRepo, b.HeadRepo, StringComparison.Ordinal);
 
     // The stored record is strictly newer than the incoming one; an equal time passes, and so does a record with no time on either side.
     private bool Stale(StoredRecord incoming) =>

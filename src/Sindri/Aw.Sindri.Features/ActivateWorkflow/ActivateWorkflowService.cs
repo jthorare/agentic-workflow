@@ -1,9 +1,11 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Resources;
@@ -19,14 +21,15 @@ namespace Aw.Sindri.Features.ActivateWorkflow;
 /// <param name="log">Writes the lifecycle event.</param>
 /// <param name="callers">The current caller.</param>
 /// <param name="provisioner">Makes the revision's declared resources exist (agent-first PR 14); null on a build with no resources.</param>
-internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflowChecker checker, WorkflowChangeLog log, ICallerContextAccessor callers, IResourceProvisioner? provisioner = null) : IService<ActivateWorkflowRequest, ActivateWorkflowResponse>
+/// <param name="boardBindings">Refreshes non-disabled board bindings pinned to this workflow; null when boards are not wired.</param>
+internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflowChecker checker, WorkflowChangeLog log, ICallerContextAccessor callers, IResourceProvisioner? provisioner = null, IBoardBindingSync? boardBindings = null) : IService<ActivateWorkflowRequest, ActivateWorkflowResponse>
 {
     public async ValueTask<Result<ActivateWorkflowResponse>> Handle(ActivateWorkflowRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
+        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Session or CallerClass.Service))
         {
-            return SindriErrors.AuthRefused.With("Turning a workflow on is the owner's to do; a session can't (fix: ask the owner to press Activate)");
+            return SindriErrors.AuthRefused.With("Workflow activation requires a recognized caller");
         }
 
         var found = await FindActive(request.Slug, cancellationToken).ConfigureAwait(false);
@@ -40,6 +43,11 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
         if (revision.IsError)
         {
             return revision.Error;
+        }
+
+        if (RunSkillStartGuard.ActivationRefusal(revision.Value.Spec, callers.Current?.Class) is { } refusedActivation)
+        {
+            return SindriErrors.AuthRefused.With(refusedActivation);
         }
 
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);
@@ -90,7 +98,21 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
         }
 
         var recorded = await log.Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(record.Id, record.Slug, revision.Revision, revision.SpecHash, by), cancellationToken).ConfigureAwait(false);
-        return recorded.IsError ? recorded.Error : new ActivateWorkflowResponse(record.Slug, revision.Revision, revision.SpecHash);
+        if (recorded.IsError)
+        {
+            return recorded.Error;
+        }
+
+        if (boardBindings is not null)
+        {
+            var refreshed = await boardBindings.RefreshForWorkflow(record.Slug, revision.Revision, GraphJson.Hash(revision.Spec), cancellationToken).ConfigureAwait(false);
+            if (refreshed.IsError)
+            {
+                return refreshed.Error;
+            }
+        }
+
+        return new ActivateWorkflowResponse(record.Slug, revision.Revision, revision.SpecHash);
     }
 
     // why: the same files a run gets (GraphResourceEnsurer before each node), made here so a bad declaration or a full disk shows at activate, not at the first run

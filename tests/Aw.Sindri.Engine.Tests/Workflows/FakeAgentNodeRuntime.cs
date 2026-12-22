@@ -48,6 +48,9 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>The interpolated config the launch reports as the node's input.</summary>
     public string Input { get; init; } = """{"repo":"web"}""";
 
+    /// <summary>What a skill launch's watch says was withheld, or null.</summary>
+    public string? PushWithheld { get; init; }
+
     /// <summary>Why the launch fails, or null for a launch that starts.</summary>
     public AgentLaunchFailure? Failure { get; init; }
 
@@ -78,6 +81,9 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>The marks the idle sweep was told: true for a takeover, false for a handback.</summary>
     public IReadOnlyList<bool> Holds => [.. _holds];
 
+    /// <summary>The simulated launch output of an agent-free test run.</summary>
+    public string? AgentStandIn { get; init; }
+
     /// <summary>A 'run_skill' test run's stand-in output and its branches, answered instead of a launch (#4915); null launches a session.</summary>
     public (string Output, IReadOnlyList<string> Taken)? SkillStandIn { get; init; }
 
@@ -94,6 +100,11 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     public async Task<AgentNodeLaunched> Launch(AgentNodeRef node, CancellationToken cancellationToken)
     {
+        if (AgentStandIn is { } output)
+        {
+            return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input, Timeout, TestOutput: output);
+        }
+
         _launches.Enqueue(node);
         _ = _launching.TrySetResult();
         if (LaunchThrows is { } thrown)
@@ -174,7 +185,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
         var started = await Launch(node, cancellationToken).ConfigureAwait(false);
         var watch = started.Launched.Failure is null && !started.Launched.Waiting
-            ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillFixtures.Review, "/home/nodes/run", DateTimeOffset.UnixEpoch)
+            ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillFixtures.Review, "/home/nodes/run", DateTimeOffset.UnixEpoch) { PushWithheld = PushWithheld }
             : null;
         return new SkillNodeLaunched(started, watch);
     }

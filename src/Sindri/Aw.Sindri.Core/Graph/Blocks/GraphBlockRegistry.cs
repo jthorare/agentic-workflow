@@ -53,6 +53,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     public static IReadOnlyList<IGraphBlock> ParkingBlocks(IQuestionPort questions, TimeProvider clock) =>
         [new WaitBlock(clock), new AskOwnerBlock(questions, clock)];
 
+    /// <summary>The 'pr_wait' block (#5511 PR 1): waits for a pull request's checks, merge or attention on a durable timer, never a polling loop.</summary>
+    /// <param name="pulls">Reads the pull request (a plain forge GET, so a test run makes it for real).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls)];
+
     /// <summary>The 'workflow_result' block of agent-first PR 9: it reads a finished run's outputs.</summary>
     /// <param name="results">Where 'workflow_result' reads a run.</param>
     /// <returns>The block.</returns>
@@ -85,6 +90,38 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <param name="skills">The skill blocks this process loaded.</param>
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> RunSkillBlocks(Skills.ISkillBlocks skills) => [new RunSkillBlock(skills)];
+
+    /// <summary>The board write blocks (Ph3d): board_create, board_card_upsert and board_card_link.</summary>
+    /// <param name="boards">Where the blocks create boards, upsert cards and link cards (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
+    /// <returns>The three blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardWriteBlocks(IBoardWritePort boards) => [new BoardCreateBlock(boards), new BoardCardUpsertBlock(boards), new BoardCardLinkBlock(boards)];
+
+    /// <summary>The 'board_settle' block (boards spec REQ-10): removes a merged card's worktrees and moves the card to its board's last column.</summary>
+    /// <param name="boards">Settles the card.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardSettleBlocks(IBoardSettlePort boards) => [new BoardSettleBlock(boards)];
+
+    /// <summary>The 'triage_answer' block (Boards PR 7): answers a low-risk question for the owner, or holds it.</summary>
+    /// <param name="triage">Answers or holds the question.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> TriageBlocks(ITriageAnswerPort triage) => [new TriageAnswerBlock(triage)];
+
+    /// <summary>The 'linear_move_state' block (boards spec REQ-9, REQ-10): moves the Linear issue of the run's card to a named state.</summary>
+    /// <param name="linear">Where the move goes.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> LinearStateBlocks(ILinearStatePort linear) => [new LinearMoveStateBlock(linear)];
+
+    /// <summary>The 'meta_gate_run' block (D12): a pull request's local gate handed to the aw-meta team that gates the repo.</summary>
+    /// <param name="gates">Where the block reaches aw-meta.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> MetaGateBlocks(IMetaGatePort gates) => [new MetaGateRunBlock(gates)];
+
+    /// <summary>The deterministic gate and timer blocks: invariant_gate (assertions on a command's output), command_gate (one command, once, behind a person's yes when risky) and schedule_once (one durable timer).</summary>
+    /// <param name="commands">Where 'command_gate' runs its command (fenced by <see cref="GraphFence.CommandGate"/> during test runs).</param>
+    /// <param name="clock">The clock 'schedule_once' reads.</param>
+    /// <returns>The three blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> GateBlocks(ICommandGatePort commands, TimeProvider clock) =>
+        [new InvariantGateBlock(), new CommandGateBlock(commands), new ScheduleOnceBlock(clock)];
 
     /// <summary>Finds the block of a type.</summary>
     /// <param name="type">The type name, such as 'condition'.</param>

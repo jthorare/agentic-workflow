@@ -63,7 +63,7 @@ public sealed class CommandTableContainerTests : IDisposable
         "", "--headless", "status", "status --follow", "stop", "views rebuild --no-start", "handoff", "open", "ledger",
         "queue", "items", "item add title", "project list", "projects", "connections", "memories", "resources", "toolkits",
         "requests", "decisions", "decide r1 yes", "needs-you", "services", "jobs", "index embed", "index status",
-        "agents", "skills", "code-index status", "library sync", "setup --apply", "repo add /nowhere", "repo onboard",
+        "agents", "skills", "code-index status", "library sync", "digest", "setup --apply", "repo add /nowhere", "repo onboard",
         "launch probe", "launch picks",
         "context sources sync", "context map build", "context map refresh", "context show x", "context eval backtest",
         "context filemap accept l1", "context page list", "context search words", "context subgraph x", "context code x",

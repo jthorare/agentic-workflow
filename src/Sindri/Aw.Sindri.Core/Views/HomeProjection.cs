@@ -125,13 +125,15 @@ internal sealed class HomeProjection(EventFactory events) : IProjection
         Rank = p.Rank ?? row.Rank,
     };
 
-    // ... and its links, actions and source
+    // ... and its links, actions and source; the repo is only ever filled in, since it decides which sessions read the row
     private static HomeRow MergeLinks(HomeRow row, HomeRowChanged p) => row with
     {
         BlocksList = p.BlocksList ?? row.BlocksList,
         Links = p.Links ?? row.Links,
         Actions = p.Actions ?? row.Actions,
         Source = p.Source ?? row.Source,
+        Decision = p.Decision ?? row.Decision,
+        Repo = row.Repo ?? p.Repo,
     };
 
     private async ValueTask<Result<Unit>> Cleared(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)

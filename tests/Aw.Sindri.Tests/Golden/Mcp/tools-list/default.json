@@ -565,7 +565,7 @@
   },
   {
     "name": "sindri_handoff",
-    "description": "Hand work to Sindri on this machine: makes a work item and keeps the whole prompt, branch, links and labels in it. The prompt may be 65,536 characters; the item body keeps its first 4,000. Same as 'sindri handoff send'.",
+    "description": "Hand work to Sindri on this machine: makes a work item and keeps the whole prompt, branch, links and labels in it. Every handoff carries a 5-line brief (goal, currentState, openFiles, nextAction, blockers; one line each) so the next session can pick the work up cold. The prompt may be 65,536 characters; the item body starts with the brief and keeps its first 4,000 characters. Same as 'sindri handoff send'.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -622,10 +622,44 @@
           "items": {
             "type": "string"
           }
+        },
+        "brief": {
+          "type": "object",
+          "description": "The 5-line cold-switch brief: each value is one line of 1 to 300 characters; write 'none' when there is nothing",
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "What the work is for"
+            },
+            "currentState": {
+              "type": "string",
+              "description": "Where it stands now"
+            },
+            "openFiles": {
+              "type": "string",
+              "description": "The files to open first"
+            },
+            "nextAction": {
+              "type": "string",
+              "description": "The one thing to do next"
+            },
+            "blockers": {
+              "type": "string",
+              "description": "What stops it, or none"
+            }
+          },
+          "required": [
+            "goal",
+            "currentState",
+            "openFiles",
+            "nextAction",
+            "blockers"
+          ]
         }
       },
       "required": [
-        "title"
+        "title",
+        "brief"
       ]
     },
     "annotations": {
@@ -747,6 +781,603 @@
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_list",
+    "description": "List Sindri boards with their ids, names, columns, repos and active session links. Names and PR text are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_get",
+    "description": "Read one Sindri board composed with its stored cards, live open-PR radar and session links. Board names, card titles and PR text are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_pr_radar",
+    "description": "List the open PRs the radar says are getting left behind (conflicts, failing CI, ready to merge, review waiting, stale), most idle first, from one board or from every board. Titles and authors are forge text, fenced as untrusted; PR bodies and comments are never returned.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id to read one board; leave out to read every board"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_create",
+    "description": "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Board name, 1 to 80 characters on one line"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Optional profile repo name or owner/name whose open PRs this board reads"
+        },
+        "projectKey": {
+          "type": "string",
+          "description": "Optional Linear project key ('linear:project/<id>') or attached project id ('prj_...') to pull Linear issues from"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_sync_linear",
+    "description": "Pull Linear issues from a project-backed Sindri board's linked Linear project onto the board as cards (idempotent; respects hands-off cards).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_get",
+    "description": "Read one Sindri board card with its links, conflicts and history. Titles, issue keys, reasons and link notes are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_upsert",
+    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). Optionally link a primary PR in the same call.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "title": {
+          "type": "string",
+          "description": "Card title, 1 to 300 characters on one line"
+        },
+        "column": {
+          "type": "string",
+          "description": "Initial column for a new card; existing cards keep their column"
+        },
+        "source": {
+          "type": "string",
+          "description": "Work source kind: 'linear' (requires linearIssue) or 'local'",
+          "enum": [
+            "linear",
+            "local"
+          ]
+        },
+        "linearIssue": {
+          "type": "string",
+          "description": "Linear issue immutable UUID or 'linear:issue/<uuid>' (never the issue key)"
+        },
+        "workspace": {
+          "type": "string",
+          "description": "Linear workspace slug for display"
+        },
+        "localKey": {
+          "type": "string",
+          "description": "Stable caller key for local work without a Linear issue"
+        },
+        "issueKey": {
+          "type": "string",
+          "description": "Display issue key, e.g. AW-4916"
+        },
+        "pr": {
+          "type": "string",
+          "description": "Optional PR reference ('owner/name#42') to link as the card's primary PR"
+        }
+      },
+      "required": [
+        "board",
+        "title"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_link",
+    "description": "Link a Sindri board card to a PR, workflow run, session, branch or evidence reference. Pass exactly one of pr, run, session, branch or evidence.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "pr": {
+          "type": "string",
+          "description": "PR reference in owner/name#number form"
+        },
+        "run": {
+          "type": "string",
+          "description": "Workflow run id"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id"
+        },
+        "branch": {
+          "type": "string",
+          "description": "Branch reference in owner/name:branch form"
+        },
+        "evidence": {
+          "type": "string",
+          "description": "Evidence link or file path"
+        },
+        "primary": {
+          "type": "boolean",
+          "description": "Mark a linked PR as the card's primary PR"
+        },
+        "from": {
+          "type": "string",
+          "description": "One-line note describing what created the link"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_move",
+    "description": "Move a Sindri board card to another column on its board (case-insensitive match).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "column": {
+          "type": "string",
+          "description": "Target column name on the card's board"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card",
+        "column"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_reopen",
+    "description": "Reopen a Sindri board card with a reason and optional reverting PR reference.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the card is reopened, 1 to 300 characters on one line"
+        },
+        "revertPr": {
+          "type": "string",
+          "description": "Optional PR that reverted the fix, in owner/name#number form"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card",
+        "reason"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_hands_off",
+    "description": "Turn a Sindri board card's hands-off flag on (pauses background automation and cancels in-flight automated runs) or off. Pass on (true/false) or off (true).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "on": {
+          "type": "boolean",
+          "description": "True turns hands-off on; false turns it off"
+        },
+        "off": {
+          "type": "boolean",
+          "description": "True turns hands-off off (alternative to on: false)"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_bindings_list",
+    "description": "List a Sindri board's auto-move setting and its configured column-to-workflow bindings. Filter and input template strings are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_binding_save",
+    "description": "Create or update a board column-to-workflow binding, pinning the workflow's active revision and spec hash. Self-trigger loops and inactive workflows are refused.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "column": {
+          "type": "string",
+          "description": "Board column name to watch (case-insensitive match)"
+        },
+        "event": {
+          "type": "string",
+          "description": "Trigger event kind: 'enter', 'exit' or 'action'",
+          "enum": [
+            "enter",
+            "exit",
+            "action"
+          ]
+        },
+        "workflow": {
+          "type": "string",
+          "description": "Active workflow slug to dispatch, e.g. bug-to-pr"
+        },
+        "actionName": {
+          "type": "string",
+          "description": "Required action name when event is 'action'"
+        },
+        "outcomeDestination": {
+          "type": "string",
+          "description": "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"
+        },
+        "id": {
+          "type": "string",
+          "description": "Optional existing binding id ('bnd_...') to update in place"
+        },
+        "hasIssue": {
+          "type": "boolean",
+          "description": "Optional filter: require cards with (true) or without (false) a linked issue key"
+        },
+        "hasPr": {
+          "type": "boolean",
+          "description": "Optional filter: require cards with (true) or without (false) a linked primary PR"
+        },
+        "issueKeyPrefix": {
+          "type": "string",
+          "description": "Optional filter: require issue key starting with this prefix, e.g. ENG-"
+        },
+        "sourceKind": {
+          "type": "string",
+          "description": "Optional filter: require card source kind ('linear' or 'local')"
+        },
+        "titleContains": {
+          "type": "string",
+          "description": "Optional filter: require card title containing this substring"
+        }
+      },
+      "required": [
+        "board",
+        "column",
+        "event",
+        "workflow"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_binding_set_state",
+    "description": "Pause, resume or disable (remove) a board column-to-workflow binding. Disabling preserves all cards, decisions and history.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "binding": {
+          "type": "string",
+          "description": "The binding's id, e.g. bnd_0123456789abcdef"
+        },
+        "paused": {
+          "type": "boolean",
+          "description": "True pauses automatic dispatch; false resumes"
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "True disables (removes) the binding; false keeps it enabled"
+        }
+      },
+      "required": [
+        "board",
+        "binding"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_settings_update",
+    "description": "Update board-level automation settings, such as turning auto-move on or off when bound workflows succeed.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "autoMove": {
+          "type": "boolean",
+          "description": "True lets bound workflows move cards to their outcome destination on success; false disables auto-move"
+        }
+      },
+      "required": [
+        "board",
+        "autoMove"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_archive",
+    "description": "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "True (default) archives the board; false restores it"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
       "openWorldHint": false
     }
   },
@@ -1577,7 +2208,7 @@
   },
   {
     "name": "workflow_answer",
-    "description": "Answer the question a workflow's ask_owner node is waiting on. Give the run id (<slug>@<revision>:<occurrence>), the node id and exactly one of text or choice; a node inside a for_each loop also needs the item. The answer is recorded under your session. The workflow takes it only while that node waits, and a choice must be one the node offers.",
+    "description": "Answer the question a workflow's ask_owner node is waiting on. Give the run id (<slug>@<revision>:<occurrence>), the node id and exactly one of text or choice; a node inside a for_each loop also needs the item. The answer is recorded under your session. A high-risk question (a push, merge, deploy, delete or extra usage) is refused with SND-TRIAGE-001: the person at the keyboard answers it. The workflow takes it only while that node waits, and a choice must be one the node offers.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1613,6 +2244,42 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "agent_bind",
+    "description": "Tie this session to what it works on, so its card on the board shows it: a tracker issue, a PR or a board card (give at least one; one left out keeps the old link). It binds only the calling session. In a session Sindri did not start, pass rexBlock: the REX_BLOCK of your own environment.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issue": {
+          "type": "string",
+          "description": "A tracker issue key, e.g. AW-4916 or GH-5430"
+        },
+        "pr": {
+          "type": "string",
+          "description": "A PR as owner/name#number, e.g. jthorare/agentic-workflow#4916"
+        },
+        "card": {
+          "type": "string",
+          "description": "A board card id"
+        },
+        "rexBlock": {
+          "type": "string",
+          "description": "The REX_BLOCK of your own environment; needed only when Sindri did not start this session"
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional issue title when auto-creating a board card for a GitHub or non-Linear issue"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
       "openWorldHint": false
     }
   },
@@ -1661,7 +2328,7 @@
   },
   {
     "name": "worktree_create",
-    "description": "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new. A session holds at most 3. Answers the worktreeId and path.",
+    "description": "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new, or at base when given. A branch that exists is checked out as it is when base is its own tip (a PR branch: base 'origin/<branch>' or the branch itself). Nothing is fetched. A session holds at most 3. With reuseClean, an idle worktree of yours (clean, branch merged) is re-pointed to the branch and keeps its path and worktreeId, in place of making a new one; with none, a new one is made as usual. Answers the worktreeId and path.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1673,6 +2340,14 @@
         "issue": {
           "type": "string",
           "description": "An issue key that prefixes the folder name"
+        },
+        "base": {
+          "type": "string",
+          "description": "Where the branch starts: a commit sha, a branch, 'origin/<branch>' or a tag the repo already has; it does not start with '-'. HEAD and '@' are refused (they would be the main checkout's): pass the sha of 'git rev-parse HEAD'. Default: the repo's main branch. SND-WT-008 when the repo has no such commit"
+        },
+        "reuseClean": {
+          "type": "boolean",
+          "description": "Re-point one of your idle worktrees (folder there, no uncommitted files, branch merged) to this branch instead of making a new one; it keeps its path and worktreeId. Default false"
         }
       },
       "required": [
@@ -1727,6 +2402,41 @@
       "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false
+    }
+  },
+  {
+    "name": "pr_wait",
+    "description": "Wait for a pull request instead of polling it with a bash sleep loop. Blocks until the checks on its head finish (until checks_done, the default), pass (checks_pass), it merges (merged), it closes or merges (closed), or it needs attention (attention: checks failed, changes requested, a conflict or open review threads). A merged or closed pull request ends every wait. One call blocks at most 10 minutes; it answers timedOut: true when it gave up, and you call again. Answers state, checks, failing check names, reviewDecision, unresolvedThreads and headSha.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pr": {
+          "type": "string",
+          "description": "The pull request: 'owner/name#42' or its link"
+        },
+        "until": {
+          "type": "string",
+          "description": "checks_done (default), checks_pass, merged, closed or attention"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "description": "How long this call blocks, 1 to 600 (default 300)"
+        },
+        "intervalSeconds": {
+          "type": "integer",
+          "description": "Seconds between two reads of the forge, 5 to 120 (default 20)"
+        }
+      },
+      "required": [
+        "pr"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": true
     }
   },
   {

@@ -1,0 +1,122 @@
+using Aw.Sindri.Ui.Terminal;
+using Aw.Sindri.Ui.ViewModels.Agents;
+
+namespace Aw.Sindri.Ui.ViewModels.Wall;
+
+/// <summary>Live terminal WebSocket streaming and Rex focus for <see cref="WallPaneCardViewModel"/> (boards spec PR 12).</summary>
+internal sealed partial class WallPaneCardViewModel
+{
+    /// <summary>Starts or refreshes the live terminal WebSocket stream for this pane.</summary>
+    internal void Connect(Uri? apiUrl)
+    {
+        _apiUrl = apiUrl;
+        if (_connector is not { } connector || apiUrl is null || !CanStream || _socket is not null)
+        {
+            return;
+        }
+
+        StartPump(connector, apiUrl);
+    }
+
+    /// <summary>Stops the live WebSocket stream (e.g. when over the 12-pane cap or leaving Wall).</summary>
+    internal void Disconnect()
+    {
+        _socketEnds?.Cancel();
+        _socketEnds?.Dispose();
+        (_socketEnds, _socket) = (null, null);
+    }
+
+    /// <summary>Forwards adaptive attention (15 Hz focused / 5 Hz visible / 0 Hz off-screen) to Serve.</summary>
+    internal Task<bool> Attend(TerminalAttention attention)
+    {
+        _attention = attention;
+        return _socket?.Attend(attention, CancellationToken.None) ?? Task.FromResult(false);
+    }
+
+    /// <summary>Forwards fitted terminal size to Serve.</summary>
+    internal Task<bool> Fit(int cols, int rows) => TerminalSocketOps.Fit(cols, rows, ref _fit, _socket);
+
+    /// <summary>Sends one key press into this pane's socket.</summary>
+    internal Task<TerminalKeyFate> SendKey(string name, string? text) =>
+        _socket?.SendKey(name, text, CancellationToken.None) ?? Task.FromResult(TerminalKeyFate.Dropped);
+
+    /// <summary>Sends pasted text into this pane's socket.</summary>
+    internal Task<TerminalKeyFate> SendPaste(string text) => TerminalSocketOps.SendPaste(text, _socket, Terminal.NoteFate);
+
+    /// <summary>Scrolls tmux history for this pane.</summary>
+    internal Task<bool> Scroll(int pages) =>
+        _socket?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
+
+    /// <summary>Scrolls this pane by a mouse wheel or trackpad line delta.</summary>
+    internal Task<bool> ScrollWheel(int lines, int col, int row) =>
+        _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
+    /// <summary>Asks Rex to focus this pane's Rex block, or open its tmux session in Rex.</summary>
+    internal async Task<bool> OpenInRex(CancellationToken cancellationToken)
+    {
+        bool ok;
+        if (RexBlock is { Length: > 0 } block)
+        {
+            ok = await _focusRex(block, cancellationToken).ConfigureAwait(true);
+        }
+        else if (IsTmuxBacked)
+        {
+            ok = await (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken).ConfigureAwait(true);
+        }
+        else
+        {
+            return false;
+        }
+
+        RexNote = ok ? string.Empty : "Rex unavailable (SND-BOARD-005); use embedded pane.";
+        OnChanged(nameof(HasRexNote));
+        return ok;
+    }
+
+    private void StartPump(ITerminalConnector connector, Uri apiUrl)
+    {
+#pragma warning disable CA2000 // Dispose() and Disconnect() cancel and dispose _socketEnds
+        var ends = new CancellationTokenSource();
+#pragma warning restore CA2000
+        var session = new TerminalSession(connector, Terminal, RaiseFrameDrawn);
+        (_socketEnds, _socket) = (ends, session);
+        _ = session.Attend(_attention, CancellationToken.None);
+        var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
+        if (_fit.HasValue)
+        {
+            _ = session.FitSize(cols, rows, CancellationToken.None);
+        }
+
+        _ = TerminalSocketOps.Pump(
+            session,
+            new TerminalOpen(apiUrl, Provider, Id, cols, rows),
+            ends.Token,
+            onExit: () =>
+            {
+                if (ReferenceEquals(_socket, session))
+                {
+                    _socket = null;
+                }
+            });
+    }
+
+    private void OpenTerminalTarget()
+    {
+        var target = new TerminalTarget
+        {
+            Key = SessionRef,
+            Name = Title,
+            Kind = TerminalKind.Listed,
+            CanAttach = CanStream,
+            CantAttachReason = CanStream ? string.Empty : "No tmux pane or Rex block attached.",
+            RexBlock = RexBlock ?? string.Empty,
+        };
+        Terminal.Open(target, TerminalOpenIntent.Look);
+    }
+
+    private void Reconnect()
+    {
+        Disconnect();
+        Connect(_apiUrl);
+    }
+}

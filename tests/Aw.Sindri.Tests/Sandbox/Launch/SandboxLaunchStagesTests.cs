@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Sandbox.Resources;
+using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
@@ -162,6 +163,40 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         Expect.True(plan.Environment.All(e => !string.Equals(e.Name, PrReference.BranchVariable, StringComparison.Ordinal)));
         string[] skillVariables = ["AW_RESULT", "AW_RESULT_SKILL", "AW_RESULT_FILE", "AW_DIR"];
         Expect.True(plan.Environment.Select(e => e.Name).Order(StringComparer.Ordinal).SequenceEqual(plain.Environment.Select(e => e.Name).Concat(skillVariables).Order(StringComparer.Ordinal), StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_pushing_graph_run_skill_with_a_PR_head_branch_exposes_PR_env_and_allows_pushing_that_branch_only()
+    {
+        var address = NodeRunAddress.Of(Core.Graph.Ids.WorkflowRunId.From("champion@3:1"), Core.Graph.Ids.NodeId.From("champion"));
+        var worktree = "/work/web/.claude/worktrees/wf-champion-1";
+        var prSkill = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
+        var request = PlannedStep() with
+        {
+            Instance = null,
+            Run = null,
+            Worktree = worktree,
+            Node = address,
+            GithubPushApproved = true,
+            PrHeadBranch = "wf/stage-in-progress-build/2-1-build/work",
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.Default, worktree, Github: GithubCredentials.AgentApp) },
+            Skill = new SkillLaunch("prChampion", SkillTarget.ClaudeCode, prSkill, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "5714" }),
+        };
+
+        var stages = MakeWith(GithubCredentials.AgentApp);
+        var asked = (await stages.Request(request, chosenSession: null, CancellationToken.None)).Value;
+        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, asked).Value;
+
+        Expect.Equal(address.RefNamespace + "/pr", plan.Environment.Single(e => string.Equals(e.Name, PrReference.BranchVariable, StringComparison.Ordinal)).Value);
+        Expect.Equal("wf/stage-in-progress-build/2-1-build/work", plan.Environment.Single(e => string.Equals(e.Name, PrReference.HeadBranchVariable, StringComparison.Ordinal)).Value);
+        Expect.Equal("wf/stage-in-progress-build/2-1-build/work", plan.AllowedPushBranch);
+
+        var mainAsked = (await stages.Request(request with { PrHeadBranch = "main" }, chosenSession: null, CancellationToken.None)).Value;
+        var mainPlan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, mainAsked).Value;
+        Expect.True(mainPlan.AllowedPushBranch is null);
+        Expect.True(mainPlan.Environment.All(e => !string.Equals(e.Name, PrReference.HeadBranchVariable, StringComparison.Ordinal)));
+
+        await stages.Release(plan.Launch, CancellationToken.None);
     }
 
     [Fact]
@@ -343,19 +378,6 @@ public sealed class SandboxLaunchStagesTests : IDisposable
     }
 
     [Fact]
-    public async Task Graph_skill_without_a_grant_does_not_inherit_profile_push_credentials()
-    {
-        var step = AgentAppSkillStep(SkillFixtures.BugFixOrchestrator, trial: false);
-        var args = step.Step ?? throw new InvalidOperationException();
-        step = step with { Step = args with { Ref = new StepRef("fix", "run_skill") } };
-        var built = await MakeWith(GithubCredentials.AgentApp).Request(step, chosenSession: null, CancellationToken.None);
-        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, built.Value).Value;
-
-        Expect.Equal(0, _tokens.Calls);
-        Expect.Equal(GithubCredentials.None, plan.Github);
-    }
-
-    [Fact]
     public async Task A_trial_run_never_gets_the_token_even_with_an_approved_ask()
     {
         var step = AskingSkillStep(approved: true);
@@ -366,6 +388,70 @@ public sealed class SandboxLaunchStagesTests : IDisposable
 
         Expect.Equal(0, _tokens.Calls);
         Expect.Equal(GithubCredentials.None, plan.Github);
+    }
+
+    [Fact]
+    public async Task Profile_token_resolves_context_github_secret_writes_token_file_and_never_calls_agent_app_or_renews()
+    {
+        var context = System.Text.Json.JsonDocument.Parse("""{"sources":{"github":{"token":"keychain:sindri-index/github"}}}""").RootElement.Clone();
+        var secrets = new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal) { ["keychain:sindri-index/github"] = "ghp_profile_secret_123" });
+        var stages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken, context), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: secrets));
+
+        var asked = await stages.Request(AskingSkillStep(approved: true), chosenSession: null, CancellationToken.None);
+
+        Expect.True(asked.IsSuccess);
+        Expect.Equal(0, _tokens.Calls);
+        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, asked.Value).Value;
+        Expect.Equal(GithubCredentials.ProfileToken, plan.Github);
+        var written = await stages.WritePolicy(asked.Value, plan, Home, CancellationToken.None);
+        Expect.True(written.IsSuccess);
+        Expect.Equal("ghp_profile_secret_123\n", await File.ReadAllTextAsync(SessionHomePaths.GhTokenFile(Home), Token));
+        Expect.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, Mode(SessionHomePaths.GhTokenFile(Home)));
+
+        // Static profile tokens must never trigger the 45-minute GitHub App renewal timer.
+        _clock.Advance(TimeSpan.FromHours(2));
+        await Task.Delay(50, Token);
+        Expect.Equal(0, _tokens.Calls);
+        await stages.Release(plan.Launch, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Unapproved_graph_node_gets_no_profile_token_even_when_sandbox_credentials_is_profile_token()
+    {
+        var context = System.Text.Json.JsonDocument.Parse("""{"sources":{"github":{"token":"keychain:sindri-index/github"}}}""").RootElement.Clone();
+        var secrets = new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal) { ["keychain:sindri-index/github"] = "ghp_profile_secret_123" });
+        var stages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken, context), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: secrets));
+        var address = NodeRunAddress.Of(Core.Graph.Ids.WorkflowRunId.From("walk@1:1"), Core.Graph.Ids.NodeId.From("check"));
+        var nodeStep = PlannedStep() with { Node = address, GithubPushApproved = false };
+
+        var asked = await stages.Request(nodeStep, chosenSession: null, CancellationToken.None);
+
+        Expect.True(asked.IsSuccess);
+        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, asked.Value).Value;
+        Expect.Equal(GithubCredentials.None, plan.Github);
+        var written = await stages.WritePolicy(asked.Value, plan, Home, CancellationToken.None);
+        Expect.True(written.IsSuccess);
+        Expect.True(!File.Exists(SessionHomePaths.GhTokenFile(Home)));
+        await stages.Release(plan.Launch, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Profile_token_refuses_with_LaunchGitHubTokenFailed_when_context_pointer_is_missing_or_unresolved()
+    {
+        var missingStages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal))));
+        var missing = await missingStages.Request(PlannedStep(), chosenSession: null, CancellationToken.None);
+
+        Expect.True(missing.IsError && string.Equals(missing.Error.Code, SindriErrors.LaunchGitHubTokenFailed.Code, StringComparison.Ordinal));
+        Expect.Equal(SandboxReasons.NoKey, missing.Error.Extensions!.Single(e => e.Key == "reason").Value.GetString());
+
+        var context = System.Text.Json.JsonDocument.Parse("""{"sources":{"github":{"token":"keychain:sindri-index/github"}}}""").RootElement.Clone();
+        var failingSecrets = new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal) { ["keychain:sindri-index/github"] = SindriErrors.SecretUnresolved.With("keychain locked") });
+        var unresolvedStages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken, context), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: failingSecrets));
+        var unresolved = await unresolvedStages.Request(PlannedStep(), chosenSession: null, CancellationToken.None);
+
+        Expect.True(unresolved.IsError && string.Equals(unresolved.Error.Code, SindriErrors.LaunchGitHubTokenFailed.Code, StringComparison.Ordinal));
+        Expect.Equal(SandboxReasons.NoKey, unresolved.Error.Extensions!.Single(e => e.Key == "reason").Value.GetString());
+        Expect.True(unresolved.Error.Message.Contains("context.sources.github.token", StringComparison.Ordinal));
     }
 
     private async Task<(SandboxLaunchStages Stages, SandboxPlan Plan)> WriteAgentAppToken(Action<string>? warn = null)
@@ -447,6 +533,155 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         Expect.True(!File.Exists(StepPolicyFile.PathFor(Home, plan.Launch)));
     }
 
+    private void SeedAntigravityLogin(string ownerHome)
+    {
+        _ = Directory.CreateDirectory(Path.Combine(ownerHome, ".gemini", "antigravity-cli"));
+        File.WriteAllText(Path.Combine(ownerHome, ".gemini", "antigravity-cli", "antigravity-oauth-token"),
+            $$$"""{"token":{"access_token":"tok","expiry":"{{{_clock.GetUtcNow().AddHours(2):O}}}"}}""");
+    }
+
+    private string SeedAntigravitySkills(string ownerHome)
+    {
+        var toolkitSkills = Path.Combine(_temp.Path, "toolkit", "skills");
+        _ = Directory.CreateDirectory(Path.Combine(toolkitSkills, "review"));
+        _ = Directory.CreateDirectory(Path.Combine(toolkitSkills, "formal-verify"));
+        _ = Directory.CreateDirectory(Path.Combine(toolkitSkills, "_shared"));
+        File.WriteAllText(Path.Combine(toolkitSkills, "review", "SKILL.md"), "# review\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "review", "block.yaml"), "schema: 1\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "review", "requires.yaml"), "skills: [formal-verify]\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "formal-verify", "SKILL.md"), "# formal\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "_shared", "helper.sh"), "#!/bin/sh\n");
+        _ = Directory.CreateDirectory(Path.Combine(ownerHome, ".gemini", "config", "skills"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(ownerHome, ".gemini", "config", "skills", "review"), Path.Combine(toolkitSkills, "review"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(ownerHome, ".gemini", "config", "skills", "formal-verify"), Path.Combine(toolkitSkills, "formal-verify"));
+        return toolkitSkills;
+    }
+
+    [Fact]
+    public async Task Antigravity_run_skill_stages_mcp_hooks_and_real_skill_files_into_the_login_dir()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner");
+        var sindriHome = Path.Combine(_temp.Path, "sindri");
+        SeedAntigravityLogin(ownerHome);
+        var toolkitSkills = SeedAntigravitySkills(ownerHome);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(ownerHome, sindriHome), _clock);
+        var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("# review\n")));
+        var skill = new SkillLaunch("review", SkillTarget.Antigravity, SkillFixtures.Review, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "42" })
+        {
+            ManifestPath = Path.Combine(toolkitSkills, "review", "block.yaml"),
+            SkillMdSha = sha,
+        };
+        var request = PlannedStep() with
+        {
+            Agent = AgentId.From("antigravity"),
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.Default, "/work/web", TurnMarkers: true) },
+            Skill = skill,
+        };
+
+        var built = await Make(source).Request(request, chosenSession: null, CancellationToken.None);
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        var loginDir = built.Value.Login!.Handle.Value;
+        Assert.True(File.Exists(Path.Combine(loginDir, "config", "mcp_config.json")));
+        Assert.Equal("{}\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "settings.json"), Token));
+        Assert.Contains("\"onboardingComplete\":true", await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "cache", "onboarding.json"), Token), StringComparison.Ordinal);
+        using var hooksDoc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "hooks.json"), Token));
+        var named = hooksDoc.RootElement.GetProperty("aw:sindri-turn-hooks");
+        Assert.Contains(LaunchFiles.TurnEndedSuffix, named.GetProperty("Stop")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
+        Assert.Contains(LaunchFiles.PromptedSuffix, named.GetProperty("PreInvocation")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
+        var preToolCmd = named.GetProperty("PreToolUse")[0].GetProperty("hooks")[0].GetProperty("command").GetString();
+        Assert.Contains(LaunchFiles.ToolRunningSuffix, preToolCmd, StringComparison.Ordinal);
+        Assert.Contains("""{"decision":"allow"}""", preToolCmd, StringComparison.Ordinal);
+        Assert.Contains(LaunchFiles.ToolRunningSuffix, named.GetProperty("PostToolUse")[0].GetProperty("hooks")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
+        Assert.Equal("# review\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "skills", "review", "SKILL.md"), Token));
+        Assert.Equal("# formal\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "skills", "formal-verify", "SKILL.md"), Token));
+        Assert.Equal("#!/bin/sh\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "skills", "_shared", "helper.sh"), Token));
+        Assert.Null(new FileInfo(Path.Combine(loginDir, "config", "skills", "review", "SKILL.md")).LinkTarget);
+        Assert.Null(new DirectoryInfo(Path.Combine(loginDir, "config", "skills", "review")).LinkTarget);
+    }
+
+    [Fact]
+    public async Task Antigravity_plain_step_without_turn_markers_stages_mcp_only_without_hooks_or_skills()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner-plain");
+        var sindriHome = Path.Combine(_temp.Path, "sindri-plain");
+        SeedAntigravityLogin(ownerHome);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(ownerHome, sindriHome), _clock);
+        var request = PlannedStep() with
+        {
+            Agent = AgentId.From("antigravity"),
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.Default, "/work/web", TurnMarkers: false) },
+        };
+
+        var built = await Make(source).Request(request, chosenSession: null, CancellationToken.None);
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        var loginDir = built.Value.Login!.Handle.Value;
+        Assert.True(File.Exists(Path.Combine(loginDir, "config", "mcp_config.json")));
+        Assert.Equal("{}\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "settings.json"), Token));
+        Assert.False(File.Exists(Path.Combine(loginDir, "config", "hooks.json")));
+        Assert.False(Directory.Exists(Path.Combine(loginDir, "config", "skills")));
+    }
+
+    [Fact]
+    public async Task Antigravity_staging_preserves_owner_mcp_servers_merges_sindri_and_allowlists_http_mcp_hosts()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner-mcp");
+        var sindriHome = Path.Combine(_temp.Path, "sindri-mcp");
+        SeedAntigravityLogin(ownerHome);
+        var configDir = Directory.CreateDirectory(Path.Combine(ownerHome, ".gemini", "config"));
+        const string OwnerMcp = """{"mcpServers":{"vitalize":{"serverUrl":"https://skippy.vitalize-perview.com/mcp"},"linear":{"url":"https://mcp.linear.app/mcp"},"posthog":{"httpUrl":"https://mcp.posthog.com/mcp"},"serena":{"command":"uvx","args":["serena"]},"sindri":{"url":"http://127.0.0.1:9999/old"}}}""";
+        await File.WriteAllTextAsync(Path.Combine(configDir.FullName, "mcp_config.json"), OwnerMcp, Token);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(ownerHome, sindriHome), _clock);
+        var request = PlannedStep() with
+        {
+            Agent = AgentId.From("antigravity"),
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.ReadOnly, WritablePath: null, TurnMarkers: false) },
+        };
+
+        var built = await Make(source).Request(request, chosenSession: null, CancellationToken.None);
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        using var mcpDoc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(built.Value.Login!.Handle.Value, "config", "mcp_config.json"), Token));
+        var servers = mcpDoc.RootElement.GetProperty("mcpServers");
+        Assert.Equal("https://skippy.vitalize-perview.com/mcp", servers.GetProperty("vitalize").GetProperty("serverUrl").GetString());
+        Assert.Equal("https://mcp.linear.app/mcp", servers.GetProperty("linear").GetProperty("url").GetString());
+        Assert.Equal("https://mcp.posthog.com/mcp", servers.GetProperty("posthog").GetProperty("httpUrl").GetString());
+        Assert.Equal("uvx", servers.GetProperty("serena").GetProperty("command").GetString());
+        Assert.Equal("http://127.0.0.1:7480/sindri/mcp", servers.GetProperty("sindri").GetProperty("url").GetString());
+
+        var plan = SandboxPlanner.Build(SandboxMechanism.Seatbelt, built.Value).Value;
+        var mcpGroup = Assert.Single(plan.Network.Groups, g => string.Equals(g.Name, "mcp", StringComparison.Ordinal));
+        Assert.Equal(["mcp.linear.app", "mcp.posthog.com", "skippy.vitalize-perview.com"], mcpGroup.Hosts);
+    }
+
+    [Fact]
+    public async Task Claude_and_codex_host_mcp_configs_populate_sandbox_mcp_host_group()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner-cc-codex");
+        var sindriHome = Path.Combine(_temp.Path, "sindri-cc-codex");
+        _ = Directory.CreateDirectory(ownerHome);
+        const string ClaudeJson = """{"mcpServers":{"linear":{"type":"http","url":"https://mcp.linear.app/mcp"}},"projects":{"/work/web":{"mcpServers":{"buildkite":{"type":"http","url":"https://api.buildkite.com/mcp"}}},"/work/other":{"mcpServers":{"other":{"type":"http","url":"https://ignored.other.example/mcp"}}}}}""";
+        await File.WriteAllTextAsync(Path.Combine(ownerHome, ".claude.json"), ClaudeJson, Token);
+        var codexDir = Directory.CreateDirectory(Path.Combine(ownerHome, ".codex"));
+        var codexToml = string.Join('\n', "[mcp_servers.vitalize]", "url = \"https://skippy.vitalize-perview.com/mcp\"", "[mcp_servers.local]", "url = \"http://127.0.0.1:7410/sindri/mcp\"");
+        await File.WriteAllTextAsync(Path.Combine(codexDir.FullName, "config.toml"), codexToml, Token);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+
+        var claudeLogin = new FakeModelCredentialSource(ModelLoginSource.OwnerCopy).With(AgentId.From("claude-code"), LoginState.Ready);
+        var claudeReq = (await Make(claudeLogin).Request(PlannedStep(), chosenSession: null, CancellationToken.None)).Value;
+        var claudePlan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, claudeReq).Value;
+        Assert.Equal(["api.buildkite.com", "mcp.linear.app"], Assert.Single(claudePlan.Network.Groups, g => g.Name == "mcp").Hosts);
+
+        var codexLogin = new FakeModelCredentialSource(ModelLoginSource.OwnerCopy).With(AgentId.From("codex"), LoginState.Ready);
+        var codexReq = (await Make(codexLogin).Request(PlannedStep() with { Agent = AgentId.From("codex") }, chosenSession: null, CancellationToken.None)).Value;
+        var codexPlan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, codexReq).Value;
+        Assert.Equal(["skippy.vitalize-perview.com"], Assert.Single(codexPlan.Network.Groups, g => g.Name == "mcp").Hosts);
+    }
+
     [Fact]
     public void Extra_arguments_go_right_after_the_program_and_before_the_prompt()
     {
@@ -471,11 +706,17 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<LoadedProfile?>(value: null));
     }
 
-    private sealed class GithubProfile(GithubCredentials github) : IApprovedProfile
+    private sealed class GithubProfile(GithubCredentials github, System.Text.Json.JsonElement? context = null) : IApprovedProfile
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Success<LoadedProfile?>(new LoadedProfile(
-                new SindriProfile(1, "thor", Sandbox: new SandboxSettings(Credentials: new SandboxCredentials(github))), ProfileHashing.Of("{}"u8), "/home/profile.yaml")));
+                new SindriProfile(1, "thor", Context: context, Sandbox: new SandboxSettings(Credentials: new SandboxCredentials(github))), ProfileHashing.Of("{}"u8), "/home/profile.yaml")));
+    }
+
+    private sealed class StubSecretPointers(IReadOnlyDictionary<string, Result<string>> values) : ISecretPointers
+    {
+        public Result<string> Resolve(SecretPointer secretPointer) =>
+            values.TryGetValue(secretPointer.ToString(), out var value) ? value : SindriErrors.SecretUnresolved.With("not found");
     }
 
     internal sealed class EmptyLearn : ILearnHistory
@@ -487,19 +728,21 @@ public sealed class SandboxLaunchStagesTests : IDisposable
     {
         public PolicyForm Form { get; set; }
 
+        public SandboxHostFacts? HostOverride { get; set; }
+
         public string PolicyDirectory() => directory;
 
         public PolicyForm PolicyFormOf(AgentId agent) => Form;
 
         public DenialCounter? DenialCounterFor(LaunchId launch) => null;
 
-        public SandboxHostFacts Host() => SandboxRequests.Host;
+        public SandboxHostFacts Host() => HostOverride ?? SandboxRequests.Host;
 
         public ValueTask<string> GitCommonDir(string repoPath, CancellationToken cancellationToken) => ValueTask.FromResult(repoPath + "/.git");
 
-        public string RunAreaFor(LaunchId launch) => SandboxRequests.SindriHome + "/launch/areas/" + launch.Value;
+        public string RunAreaFor(LaunchId launch) => Host().SindriHome + "/launch/areas/" + launch.Value;
 
-        public string? RunDirectoryFor(LaunchRequest request) => SandboxRequests.SindriHome + "/workflow/runs/WFI-1/build/" + request.Launch.Value;
+        public string? RunDirectoryFor(LaunchRequest request) => Host().SindriHome + "/workflow/runs/WFI-1/build/" + request.Launch.Value;
 
         public string NetDirFor(LaunchId launch) => "/net/" + launch.Value;
 

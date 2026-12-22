@@ -1,0 +1,14 @@
+flowchart TB
+  Q["Question Shape"] --> T["Time: Calendar, Swimlane, Sequence"]
+  Q --> F["Flow: Queue, Funnel"]
+  Q --> C["Quant: Bar, Line, Pie"]
+  Q --> M["Matrix: Quadrant, Heatmap"]
+  Q --> S["Structure: Stack, Split, Rings, Anatomy"]
+  Q --> E["Schema: DBChart ER-Schema"]
+  Q --> M0["Branching Logic Only: .mmd Flowchart"]
+  T --> OUT["Validated .diagram.json Spec"]
+  F --> OUT
+  C --> OUT
+  M --> OUT
+  S --> OUT
+  E --> OUT

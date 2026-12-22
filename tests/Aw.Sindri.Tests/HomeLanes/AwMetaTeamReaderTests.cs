@@ -11,6 +11,7 @@ namespace Aw.Sindri.Tests.HomeLanes;
 /// <summary>
 /// The aw-meta adapter of the home-lanes collector (home spec §3.3, §8) against the reader contract, on aw-meta's own JSON shapes (camelCase keys, PascalCase enum values),
 /// and its edges: exit 1 still parses, exit 2, a missing program or JSON this build can't read is unavailable, team-list is optional, and it only ever runs the four reads.
+/// A missing program and a box with no team are not set up; every other failure, teams that are not live included, is not (issue 5250).
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
@@ -71,17 +72,57 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
         Assert.All(runner.Calls, static c => Assert.Equal("/opt/aw/aw-meta", c.FileName));
     }
 
+    [Theory]
+    [InlineData("bin/aw-meta")]
+    [InlineData("aw-meta-dev")]
+    public async Task A_non_absolute_program_override_is_ignored_and_falls_back_to_PATH(string overrideValue)
+    {
+        var runner = new FakeToolRunner(Script(Team));
+        var reader = new AwMetaTeamReader(runner, name => name == AwMetaTeamReader.ProgramVariable ? overrideValue : null);
+
+        _ = await reader.Read(Token);
+
+        Assert.All(runner.Calls, static c => Assert.Equal("aw-meta", c.FileName));
+    }
+
     [Fact]
     public async Task A_board_read_asks_owner_for_the_named_team_and_reads_its_open_questions()
     {
-        const string Owner = """{"questions":[{"number":4,"askedBy":"aw-dec15-boards","text":"ship it?","askedAt":"2026-12-15T09:00:00+00:00"}]}""";
+        const string Owner = """{"questions":[{"number":4,"askedBy":"aw-dec15-boards","text":"ship it?","askedAt":"2026-12-15T09:00:00+00:00"},{"number":3,"askedBy":"aw-dec15-ui","text":"old","askedAt":"2026-12-15T08:00:00+00:00","answer":"yes"}]}""";
         var runner = new FakeToolRunner((_, args) => args[0] == "owner" ? new ToolRun(ToolOutcome.Exited, 0, Owner) : new ToolRun(ToolOutcome.Exited, 2, ""));
 
         var board = await new AwMetaTeamReader(runner, static _ => null).ReadBoard("aw-dec15", Token);
 
-        Assert.Equal(["owner --json --team aw-dec15"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
+        Assert.Equal(["owner --json --team aw-dec15 --all"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
         Assert.Equal(MetaReadOutcome.Cli, board.Outcome);
         Assert.Equal(new MetaOwnerQuestion(4, "aw-dec15-boards", "ship it?", new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero), Answer: null, AnsweredAt: null), Assert.Single(board.OwnerQuestions));
+        Assert.Equal((3, "yes"), (Assert.Single(board.AnsweredQuestions).Number, board.AnsweredQuestions[0].Answer ?? ""));
+    }
+
+    [Fact]
+    public async Task A_board_read_that_names_no_team_reads_the_team_aw_meta_selected_and_says_which()
+    {
+        var teams = Script(Team);
+        var runner = new FakeToolRunner((file, args) => args[0] == "owner" ? new ToolRun(ToolOutcome.Exited, 0, """{"questions":[]}""") : teams(file, args));
+
+        var board = await new AwMetaTeamReader(runner, static _ => null).ReadBoard(team: null, Token);
+
+        Assert.Equal((MetaReadOutcome.Cli, "sindri-v3"), (board.Outcome, board.Team));
+        Assert.Equal(["team-list --json", "owner --json --team sindri-v3 --all"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
+    }
+
+    // why: the one team on the box is not the one AW_META_TEAM asks for, so its name must not stand in for the team that was read
+    [Theory]
+    [InlineData("""{"teams":[{"name":"aa","selected":false}]}""")]
+    [InlineData("""{"teams":[{"name":"(unnamed)","selected":true}]}""")]
+    [InlineData("""{"teams":["aa"]}""")]
+    [InlineData("not json")]
+    public async Task A_board_read_names_no_team_when_aw_meta_does_not_say_which_is_selected(string teamList)
+    {
+        var board = await Reader((_, args) => new ToolRun(ToolOutcome.Exited, 0, args[0] == "owner" ? """{"questions":[]}""" : teamList)).ReadBoard(team: null, Token);
+
+        Assert.Equal(MetaReadOutcome.Cli, board.Outcome);
+        Assert.Null(board.Team);
     }
 
     [Fact]
@@ -104,8 +145,64 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
         Assert.Empty(runner.Calls);
     }
 
+    // What aw-meta prints on a box with no team: every team command exits 2 with AW-META-002 on stderr, and team-list says there is none.
+    [Fact]
+    public async Task A_box_with_no_team_is_not_set_up()
+    {
+        var reader = Reader(Exits2With("""{"teams":[]}"""));
+
+        var lanes = await reader.Read(Token);
+        var board = await reader.ReadBoard(team: null, Token);
+
+        Assert.Equal((true, "aw-meta has no team on this box"), (lanes.NotSetUp, lanes.Unavailable));
+        Assert.Equal((MetaReadOutcome.NotSetUp, "aw-meta has no team on this box"), (board.Outcome, board.Problem));
+    }
+
+    [Fact]
+    public async Task A_board_read_without_the_program_is_not_set_up_and_says_how_to_install_it()
+    {
+        var board = await new AwMetaTeamReader(new FakeToolRunner(ToolRun.Missing), static _ => null).ReadBoard(team: null, Token);
+
+        Assert.Equal(MetaReadOutcome.NotSetUp, board.Outcome);
+        Assert.Contains("install aw-meta", board.Problem, StringComparison.Ordinal);
+    }
+
+    // why: aw-meta prints live: false for a stopped team, a damaged meta.db and an unreadable sessions folder alike, so teams that are not live stay a failure
+    [Theory]
+    [InlineData("""{"teams":[{"name":"aa","metaSession":"aa-meta","live":true,"selected":false},{"name":"bb","metaSession":"bb-meta","live":true,"selected":false}]}""")]
+    [InlineData("""{"teams":[{"name":"aa","live":false,"selected":false},{"name":"bb","live":false,"selected":false}]}""")]
+    [InlineData("""{"teams":null}""")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    [InlineData("not json")]
+    public async Task Exit_2_stays_a_failure_unless_aw_meta_lists_no_team(string teamList)
+    {
+        var reader = Reader(Exits2With(teamList));
+
+        var lanes = await reader.Read(Token);
+        var board = await reader.ReadBoard(team: null, Token);
+
+        Assert.Equal((false, "aw-meta lanes-context exited 2"), (lanes.NotSetUp, lanes.Unavailable));
+        Assert.Equal((MetaReadOutcome.Unavailable, "aw-meta owner exited 2"), (board.Outcome, board.Problem));
+    }
+
+    [Fact]
+    public async Task A_read_that_runs_out_of_time_or_prints_bad_json_is_a_failure_though_no_team_is_listed()
+    {
+        static Func<string, IReadOnlyList<string>, ToolRun> Answers(ToolRun run) => (_, args) => args[0] == "team-list" ? new ToolRun(ToolOutcome.Exited, 0, """{"teams":[]}""") : run;
+
+        foreach (var run in new[] { ToolRun.TimedOut, new ToolRun(ToolOutcome.Exited, 0, "not json") })
+        {
+            Assert.False((await Reader(Answers(run)).Read(Token)).NotSetUp);
+            Assert.Equal(MetaReadOutcome.Unavailable, (await Reader(Answers(run)).ReadBoard(team: null, Token)).Outcome);
+        }
+    }
+
+    private static Func<string, IReadOnlyList<string>, ToolRun> Exits2With(string teamList) =>
+        (_, args) => args[0] == "team-list" ? new ToolRun(ToolOutcome.Exited, 0, teamList) : new ToolRun(ToolOutcome.Exited, 2, "");
+
     protected override IMetaTeamReader Create(MetaTeamRead team) =>
-        team.Unavailable is null ? Reader(Script(team)) : new AwMetaTeamReader(new FakeToolRunner(ToolRun.Missing), static _ => null);
+        team.Unavailable is null ? Reader(Script(team)) : new AwMetaTeamReader(new FakeToolRunner(team.NotSetUp ? ToolRun.Missing : ToolRun.TimedOut), static _ => null);
 
     private static AwMetaTeamReader Reader(Func<string, IReadOnlyList<string>, ToolRun> script) => new(new FakeToolRunner(script), static _ => null);
 

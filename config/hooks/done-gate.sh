@@ -29,28 +29,52 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_JUDGE_CHILD:-}" ]; then
     if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
   done
   type _aw_kill_tree > /dev/null 2>&1 || _aw_kill_tree() { local _c _k; kill -STOP "$1" 2> /dev/null; _k="$(pgrep -P "$1" 2> /dev/null)"; kill -9 "$1" 2> /dev/null; for _c in $_k; do _aw_kill_tree "$_c"; done; return 0; }
+  # The trap is set before anything it cleans up exists: a TERM right after the script starts must find it (#5391).
+  _aw_tmp=""; _aw_child=""; _aw_wd=""
+  # End everything this wrapper started, then the wrapper. bash sets $! at the fork, one command before _aw_child or _aw_wd has it,
+  # so a signal between the two takes the pid from $! (set +u: bash 3.2 stops on an unset $!). Before the second fork $! is still the
+  # script, not the watchdog. stderr is closed for good: bash prints a "Killed" notice for a job that ends in here.
+  _aw_end() {
+    exec 2> /dev/null; set +u
+    [ -n "$_aw_child" ] || _aw_child="$!"
+    [ -n "$_aw_wd" ] || [ "$!" = "$_aw_child" ] || _aw_wd="$!"
+    [ -z "$_aw_child" ] || _aw_kill_tree "$_aw_child"
+    [ -z "$_aw_wd" ] || _aw_kill_tree "$_aw_wd"
+    [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"
+    exit 0
+  }
+  # Claude Code's host timeout sends TERM to the whole process group, so the wrapper logs `host-term` first, then ends as
+  # before (exit 0). INT is not a host timeout and logs nothing.
+  trap '_aw_end' INT
+  trap 'failopen host-term; _aw_end' TERM
+  # No command substitution from here to the wrapper's end: bash 5.2 runs a trap inside its parser when the signal lands as it reads
+  # one to expand it, the trap dies on "unexpected EOF" and the signal is lost (#5391).
   # The script's temp files go in a dir this bash owns and removes on every path: a killed script runs no EXIT trap.
-  _aw_tmp="$(mktemp -d 2> /dev/null)" || _aw_tmp=""
+  # The braces hold bash's own "Terminated" notice too, when the host's group TERM ends the mkdir.
+  _aw_tmp="${TMPDIR:-/tmp}/aw-hook.$$.$RANDOM$RANDOM"; { mkdir -m 700 "$_aw_tmp"; } 2> /dev/null || _aw_tmp=""
   AW_HOOK_WD_INNER=1 AW_HOOK_WD_TMP="$_aw_tmp" "$BASH" "${BASH_SOURCE[0]}" "$@" 0<&0 &
   _aw_child=$!
+  # The watchdog ignores TERM and says so with .wd-up. One group TERM can be lost twice: in the script, which has the wrapper's handler
+  # for a moment after the fork, and here, when bash 3.2 blocks in wait with its trap pending. The watchdog then still ends the script.
   (
-    set +eu
-    sleep "$((_aw_ms / 1000)).$(printf '%03d' "$((_aw_ms % 1000))")" 2> /dev/null || exit 0
+    trap '' TERM; set +eu
+    [ -z "$_aw_tmp" ] || : > "$_aw_tmp/.wd-up"
+    printf -v _aw_s '%d.%03d' "$((_aw_ms / 1000))" "$((_aw_ms % 1000))"; sleep "$_aw_s" || exit 0
     [ -z "$_aw_tmp" ] || : > "$_aw_tmp/.wd-fired"
     failopen timeout
     _aw_kill_tree "$_aw_child"
   ) > /dev/null 2>&1 < /dev/null &
   _aw_wd=$!
-  # Claude Code's host timeout sends TERM to the whole process group, so the wrapper logs `host-term` first, then ends as
-  # before (exit 0). INT is not a host timeout and logs nothing.
-  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' INT
-  trap 'failopen host-term; _aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
+  # Don't wait before the watchdog is up: until then a TERM ends it. Builtins only, under 1 ms on an idle box, and with a limit.
+  _aw_n=0
+  while [ -n "$_aw_tmp" ] && [ ! -e "$_aw_tmp/.wd-up" ] && [ "$_aw_n" -lt 20000 ] && kill -0 "$_aw_wd" 2> /dev/null; do _aw_n=$((_aw_n + 1)); done
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
   # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.
   if [ -z "$_aw_tmp" ] || [ ! -e "$_aw_tmp/.wd-fired" ]; then
-    pkill -P "$_aw_wd" 2> /dev/null
-    kill "$_aw_wd" 2> /dev/null
+    # KILL, not TERM: when the host starts the hook with TERM ignored, the watchdog and its sleep ignore it too (#5356). STOP first, so
+    # it can't start its sleep in between. Reaped here with stderr closed, or bash prints the "Killed" notice.
+    { kill -STOP "$_aw_wd"; pkill -9 -P "$_aw_wd"; kill -9 "$_aw_wd"; wait "$_aw_wd"; } 2> /dev/null
   fi
   [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"
   if [ "$_aw_rc" -eq 137 ]; then _aw_rc=0; fi
@@ -68,6 +92,7 @@ type aw_images_attach > /dev/null 2>&1 || { aw_images_attach() { printf '%s' "$1
 
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || { failopen empty-input; exit 0; }
+command -v jq > /dev/null 2>&1 || { failopen jq-missing; exit 0; }
 
 STOP_HOOK_ACTIVE="$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false')"
 [ "$STOP_HOOK_ACTIVE" = "true" ] && exit 0
@@ -196,12 +221,52 @@ is_done_claim() {
 SESSION_ID="$(printf '%s' "$INPUT" | jq -r '.session_id // empty')"
 SESSIONS_DIR="${AW_JUDGE_SESSIONS_DIR:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/judge/sessions}"
 
+# The session's saved brief, read first: ask-check sends it to the model, and the done-claim check below needs it too.
+# judge says "no brief for …" (exit 1) when there simply is none. Any other
+# failure falls to the RF-2 evidence check below.
+# judge runs as a DIRECT child of this bash (in the background, output to a file), so the watchdog's tree kill reaches it
+# on a spent budget. Inside $( … ) it can be a grandchild (bash 3.2 always forks one) and outlive the hook (#3778).
+BRIEF_ERR="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_ERR=/dev/null
+BRIEF_OUT="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_OUT=""
+BRIEF_RC=0
+if [ -n "$BRIEF_OUT" ]; then
+  judge brief get "task:$SESSION_ID" > "$BRIEF_OUT" 2>"$BRIEF_ERR" &
+  { wait "$!"; } 2>/dev/null || BRIEF_RC=$?
+  BRIEF_JSON="$(cat "$BRIEF_OUT" 2>/dev/null)"
+  rm -f "$BRIEF_OUT"
+else
+  BRIEF_JSON="$(judge brief get "task:$SESSION_ID" 2>"$BRIEF_ERR")" || BRIEF_RC=$?
+fi
+if [ "$BRIEF_RC" -ne 0 ] && ! grep -q '^no brief for' "$BRIEF_ERR" 2>/dev/null; then
+  failopen "judge-brief-exit-$BRIEF_RC"
+fi
+[ "$BRIEF_ERR" = /dev/null ] || rm -f "$BRIEF_ERR"
+
 if ! is_done_claim "$CLAIM_TEXT"; then
   # Not a done claim — ask whether auto-continue is already authorized
   # (Task 4, N2/R2). judge ask-check's own CLI contract is inverted from
   # every other subcommand here: exit 2 means "continue" (don't actually
   # stop), exit 0 means "ask" (a real stop is fine).
-  ASK_INPUT="$(jq -nc --rawfile t <(printf '%s' "$CLAIM_TEXT") '{transcriptTail: $t}')"
+  # The saved brief as text, and the working tree's changed lines (git diff --numstat HEAD: added plus removed). A small diff lets
+  # ask-check continue without a model. Either is left out when it can't be read; the judge then decides as before.
+  BRIEF_TEXT=""
+  if [ -n "${BRIEF_JSON:-}" ]; then
+    BRIEF_TEXT="$(printf '%s' "$BRIEF_JSON" | jq -r '(.brief // .) | select(type == "object") | [(if .goal then "Goal: \(.goal)" else empty end), (if .acceptanceCriteria then "Acceptance criteria: \(.acceptanceCriteria)" else empty end), (if .proofCommand then "Proof command: \(.proofCommand)" else empty end)] | join("\n")' 2>/dev/null || true)"
+  fi
+  DIFF_LINES=""
+  WORK_DIR="$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null || true)"
+  if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
+    # Against the merge base with origin/main when there is one (so a committed branch still counts as its full size), else HEAD;
+    # plus the lines of untracked files (up to 50 of them), which numstat never sees.
+    DIFF_BASE="$(GIT_OPTIONAL_LOCKS=0 git -C "$WORK_DIR" merge-base HEAD origin/main 2>/dev/null)" || DIFF_BASE=""
+    [ -n "$DIFF_BASE" ] || DIFF_BASE=HEAD
+    TRACKED_LINES="$(GIT_OPTIONAL_LOCKS=0 git -C "$WORK_DIR" diff --numstat "$DIFF_BASE" 2>/dev/null | awk '$1 ~ /^[0-9]+$/ {n += $1} $2 ~ /^[0-9]+$/ {n += $2} END {print n + 0}')" || TRACKED_LINES=""
+    UNTRACKED_LINES="$(cd "$WORK_DIR" 2>/dev/null && GIT_OPTIONAL_LOCKS=0 git ls-files --others --exclude-standard 2>/dev/null | head -50 | while IFS= read -r f; do wc -l < "$f" 2>/dev/null; done | awk '{n += $1} END {print n + 0}')" || UNTRACKED_LINES=0
+    case "$TRACKED_LINES" in '' | *[!0-9]*) ;; *) DIFF_LINES=$((TRACKED_LINES + ${UNTRACKED_LINES:-0})) ;; esac
+    case "$DIFF_LINES" in '' | *[!0-9]*) DIFF_LINES="" ;; esac
+  fi
+  ASK_INPUT="$(jq -nc --rawfile t <(printf '%s' "$CLAIM_TEXT") --arg brief "$BRIEF_TEXT" --arg diff "$DIFF_LINES" \
+    '{transcriptTail: $t} + (if $brief != "" then {brief: $brief} else {} end) + (if $diff != "" then {diffLines: ($diff | tonumber)} else {} end)')"
   ASK_INPUT="$(aw_images_attach "$ASK_INPUT" "$(turn_images)")"
   set +e
   printf '%s' "$ASK_INPUT" | AW_SESSION_ID="$SESSION_ID" judge ask-check > /dev/null 2>&1
@@ -233,26 +298,6 @@ if grep -qE '^[A-Za-z0-9._-]{1,80}$' <<<"$SESSION_ID" && [ "${SESSION_ID#*..}" =
     jq 'del(.requirements.uiEvidence)' "$SORT_FILE" > "$SORT_FILE.tmp" 2>/dev/null && mv "$SORT_FILE.tmp" "$SORT_FILE" || rm -f "$SORT_FILE.tmp"
   fi
 fi
-
-# judge says "no brief for …" (exit 1) when there simply is none. Any other
-# failure falls to the RF-2 evidence check below.
-# judge runs as a DIRECT child of this bash (in the background, output to a file), so the watchdog's tree kill reaches it
-# on a spent budget. Inside $( … ) it can be a grandchild (bash 3.2 always forks one) and outlive the hook (#3778).
-BRIEF_ERR="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_ERR=/dev/null
-BRIEF_OUT="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_OUT=""
-BRIEF_RC=0
-if [ -n "$BRIEF_OUT" ]; then
-  judge brief get "task:$SESSION_ID" > "$BRIEF_OUT" 2>"$BRIEF_ERR" &
-  { wait "$!"; } 2>/dev/null || BRIEF_RC=$?
-  BRIEF_JSON="$(cat "$BRIEF_OUT" 2>/dev/null)"
-  rm -f "$BRIEF_OUT"
-else
-  BRIEF_JSON="$(judge brief get "task:$SESSION_ID" 2>"$BRIEF_ERR")" || BRIEF_RC=$?
-fi
-if [ "$BRIEF_RC" -ne 0 ] && ! grep -q '^no brief for' "$BRIEF_ERR" 2>/dev/null; then
-  failopen "judge-brief-exit-$BRIEF_RC"
-fi
-[ "$BRIEF_ERR" = /dev/null ] || rm -f "$BRIEF_ERR"
 
 if [ -z "$BRIEF_JSON" ]; then
   # RF-2: no brief at all — only check that SOME evidence is mentioned.

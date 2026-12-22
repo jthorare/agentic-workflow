@@ -7,7 +7,7 @@ internal interface ITerminalPane
     /// <summary>Raised when the drawing area changes the number of columns or rows it fits.</summary>
     public event EventHandler<TerminalSizeEventArgs>? FitChanged;
 
-    /// <summary>Draws a frame.</summary>
-    /// <param name="grid">The frame.</param>
-    public void Draw(TerminalGrid grid);
+    /// <summary>Draws a frame, or clears the screen when <paramref name="grid"/> is null.</summary>
+    /// <param name="grid">The frame, or null to clear.</param>
+    public void Draw(TerminalGrid? grid);
 }

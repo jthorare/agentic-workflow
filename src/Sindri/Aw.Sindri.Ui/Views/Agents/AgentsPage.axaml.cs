@@ -25,9 +25,11 @@ internal sealed partial class AgentsPage : UserControl
         AddHandler(TextInputEvent, OnTextInputTunnel, RoutingStrategies.Tunnel);
         TerminalPanel.ShowsList = false;
         TerminalPanel.PaneKeyPressed += (_, e) => _ = Page?.SendPaneKey(e.Name, e.Text);
-        TerminalPanel.PanePasted += (_, e) => _ = Page?.SendPanePaste(e.Text);
+        TerminalPanel.PanePasted += (_, e) => _ = Page?.SendPanePaste(e.Text, e.TargetKey);
         TerminalPanel.PaneScrollRequested += (_, e) => _ = Page?.ScrollPane(e.Pages);
+        TerminalPanel.PaneWheelScrolled += (_, e) => _ = Page?.ScrollPaneWheel(e.Lines, e.Column, e.Row);
         TerminalPanel.PaneFitChanged += OnPaneFit;
+        TerminalPanel.PaneAttentionChanged += (_, e) => _ = Page?.AttendPane(e.Attention);
         _fitDebounce.Tick += OnFitDebounced;
         _tick.Tick += (_, _) => Page?.Terminal.Tick();
         TerminalPanel.TranscriptRequested += (_, _) => Page?.OpenTranscript();

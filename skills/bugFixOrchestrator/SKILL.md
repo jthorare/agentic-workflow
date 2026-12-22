@@ -115,7 +115,7 @@ contain explicit `Goal:`, `Acceptance criteria:` and `Proof command:` lines.
    - Origin: `regression (introduced by <PR>)` | `as designed` | `long-standing bug`.
 
    When Baseline is `matches baseline` or `differs (intended)`, or Origin is `as designed`, **stop before Phase 3**: no branch, no regression test, no implementer. Draft the reply for the ticket (what the screen does, which variant, why that is the intended behaviour, with the handoff's evidence) and **Ask the user** whether to post it and close the ticket (`mcp: linear/save_comment`; closing follows `tickets` in repo.json when set). Then `bugfix-state advance report --state "$STATE" --unresolved`, and report the status as `unresolved` with the summary "closed as designed" or "waiting for the owner's answer". A handoff with no Classification section: carry on as before and say so in `resolution.md`. `differs (bug)` with any Origin continues to Phase 3.
-6. **Explain it in product words.** Before Phase 3, tell the person (and later put in the report) the bug and the planned fix as: which screen, which variant, who sees what, before -> after. One short paragraph, no file names. When the mechanism has more than two steps, add a diagram (tldraw per the user's global rules; Mermaid when it isn't running).
+6. **Explain it in product words.** Before Phase 3, tell the person (and later put in the report) the bug and the planned fix as: which screen, which variant, who sees what, before -> after. One short paragraph, no file names. When the mechanism has more than two steps, add a diagram (tldraw per the user's global rules; Mermaid when it isn't running). Pick the format with `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`; a flowchart is never the default.
 7. **Start the sweep.** The handoff's Affected scope and Sweep sections are the starting list; Phase 4 and 5 finish it (see `$SHARED_DIR/prevent-the-class.md`, "Sweep for the other instances").
 
 **Race or ordering bug.** Concurrency means two or more actors that can interleave: locks, leases, retries with idempotency, queues and workers, multi-step writes across actors, failover or leader election, ordering between processes. If rootCause's handoff came from a `formal-verify` counterexample whose steps reproduce the report, accept that trace as root-cause proof and keep its `report.md` path with the handoff evidence. It adds to Phase 3, never replaces it: the failing check below is still required before any fix, and the before/after run of that check stays the proof of resolution. Put the `report.md` path (and the `--rerun` result after the fix) in `resolution.md`. Otherwise `resolution.md` says in one line: "Formal check: skipped (not a race, ordering or state-machine bug)".
@@ -129,6 +129,10 @@ base they want the fix built on.
 
 Create the working branch — **never commit to the base branch**: `git checkout -b bugfix/<ticket-slug>`.
 The check is committed here; that commit is the **baseline**, and every candidate starts from it.
+
+**Stacked on another PR?** When the base branch is another PR's branch, not main, keep the commit you cut from, before the check is
+committed: `git -C "$REPO" rev-parse HEAD > "$STATE/red-base"`. Phase 3 passes it on below; without it the judge sees that PR's whole
+diff as part of the red. If you merge the other PR's branch again before the baseline, write the file again with the commit you merged.
 
 **UI bug** (rootCause's repro steps are navigate/click/fill against the web app):
 
@@ -160,11 +164,14 @@ The check is committed here; that commit is the **baseline**, and every candidat
    the command must execute the test.
 
 Then: `bugfix-state advance reproduce --state "$STATE" --evidence <evidence> --check <script-or-test-file> --cwd "$REPO"`
+When the branch is stacked on another PR, add `--red-base "$(cat "$STATE/red-base")"`. It can't be added later.
 
 - Refused because the check **passed** → the bug is not reproduced. **Ask the user**: refine the
   check, or stop. A check that already passes can never prove a fix.
 - Refused because steps are **broken** (selector problem, no failed step) → have `qa-runner` repair
   the script once, commit, and re-run; if still broken, **Ask the user**.
+- Refused with AW-BUGFIX-025 → the red base is not a commit below the baseline. The message names the commit to pass when the other
+  PR's branch moved on; check that it is the commit you cut from, then run the command again with it.
 
 From here on the check is **frozen**: the helper refuses any later run whose check file, executed
 script, or test command differs from the baseline. Implementers must never edit it.
@@ -182,12 +189,25 @@ Choose the mode, then `bugfix-state start-attempt --state "$STATE" --mode <A|B|C
 Create each worktree from the **baseline commit** (`bugfix-state status --state "$STATE"` shows
 `baseline.commit`), never from a failed attempt:
 
-Get each path from the shared helper, which keeps every skill's worktrees under one root per repo
-(`AW_WORKTREE_ROOT`, or `.agentic-workflow/worktrees.json`, or `~/repos/aw-wt/<repo>`):
-`WT=$("${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/worktree-path.sh" bugfix-<ticket-slug>-a<attempt>)`. If it exits non-zero, stop and show its message.
+The branch is `bugfix/<ticket-slug>-a<attempt>` in modes A and C, and `bugfix/<ticket-slug>-a<attempt>-h<hypothesis#>` in mode B. Ask Sindri for the tree first, in a Bash call of its own:
 
-- A and C: `git worktree add -b bugfix/<ticket-slug>-a<attempt> "$WT" <baseline-commit>`
-- B: `git worktree add -b bugfix/<ticket-slug>-a<attempt>-h<hypothesis#> "$WT" <baseline-commit>` (use `bugfix-<ticket-slug>-a<attempt>-h<hypothesis#>` as the name)
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+"$SHARED_DIR/sindri-worktree.sh" create <branch> <baseline-commit>; echo "exit $?"
+```
+
+- `exit 0`: the printed path is the worktree. A new one is at the baseline commit. Asking again for the same attempt returns its tree with the commits it already has.
+- `exit 3`: the repo is not Sindri-profiled and nothing was made. Run the second block.
+- Any other exit: stop and show the message. Sindri names its reason by code. `SND-WT-008` means the repo lacks the baseline commit. `SND-WT-005` means a quota is full. An agent session holds at most 3 trees, and one repo holds at most 12 from everyone together. A CLI that can read the human token is no agent session, so it meets only the 12.
+
+Only after `exit 3`, run the git fallback as a **separate** Bash call. Never join the two blocks: the worktree hook reads the whole text of a Bash call before it runs. In a profiled repo it denies a call that holds a `git worktree add` anywhere, so the helper would never start. Shell variables don't survive between calls, so this block sets its own:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+WT=$("$SHARED_DIR/worktree-path.sh" <branch with each / as ->) && git worktree add -b <branch> "$WT" <baseline-commit> && echo "$WT"
+```
+
+It prints the worktree's path. `worktree-path.sh` keeps every skill's worktrees under one root per repo (`AW_WORKTREE_ROOT`, or `.agentic-workflow/worktrees.json`, or `~/repos/aw-wt/<repo>`).
 
 A fresh worktree has no installed dependencies. If the implementer needs them to run the check,
 install once per worktree under `locked`.
@@ -203,6 +223,7 @@ Every implementer is a **Spawn a subagent** of type `lean-coder`. Its brief cont
   only to iterate; the recorded run is yours);
 - whether the worktree needs a one-time dependency install (say so explicitly; the agent otherwise
   won't install);
+- the reuse check: before it creates a new file, helper, hook, query, schema or shared constant, it follows part 1 of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/reuse-gate.md` (Sindri `context_query` and `context_neighbors`, then `rg` in `packages/` and the sibling folders) and reports each `reused <symbol>` or `new <symbol>: <why distinct>` line in its final reply, for `resolution.md`;
 - the handoff block (Failure class, Invariant, Affected scope, Prevention decision, Mitigation, Proof) verbatim, and
   the instruction to ask the prevention question in `$SHARED_DIR/prevent-the-class.md` and build the chosen mechanism
   beside the instance fix, with its own proof (a second representative bad instance rejected, or more than one case
@@ -281,7 +302,8 @@ Outcome:
 - `partial` / `unresolved` / a failing run → back to Phase 4 with the failure reasons.
 - Attempt cap reached (the helper refuses a 6th) → Phase 6 as unresolved.
 - Outside a meta lane, remove every worktree except the winning candidate's once it is evaluated
-  (`git worktree remove`). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
+  (`git worktree remove <path>`, then `"$SHARED_DIR/sindri-worktree.sh" forget <path>`: in a profiled repo that drops
+  Sindri's record of the tree; elsewhere it does nothing). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
   worktrees: leave them, and once each losing one is evaluated tell the team's meta by path and branch
   ("evaluated, lost: <path> on bugfix/<ticket-slug>-a<n>, free to remove"); meta picks how to remove it.
   Keep the branches until the ticket closes either way.
@@ -295,11 +317,12 @@ Outcome:
 3. **Ask the user** before posting anything: offer to post `resolution.md` to the Linear issue with
    `mcp: linear/save_comment`. Screenshots and traces follow `ui-evidence`'s publish rules (local runs
    use seeded data; upload directly without a provenance block).
-4. Outside a meta lane, remove the winning candidate's worktree (`git worktree remove <path>`; the branch
-   and commit stay) — git won't check out a branch that another worktree holds, so `/shipRelease` could
+4. Outside a meta lane, remove the winning candidate's worktree (`git worktree remove <path>`, then
+   `"$SHARED_DIR/sindri-worktree.sh" forget <path>`; the branch and commit stay) — git won't check out a branch that another worktree holds, so `/shipRelease` could
    not use it. Then `git -C "$REPO" checkout bugfix/<ticket-slug>`. In a meta lane (`AW_META_TEAM` and
    `AW_META_LANE` set) don't remove it: ship from that worktree, where the branch is checked out; the tree
    goes away through meta's merge and close triggers or a sweep meta runs.
+4a. **Duplicate gate, before any push and before you spawn `shipRelease`.** Run part 2 of `$SHARED_DIR/reuse-gate.md` against the winning branch: set its `REPO` to the winning worktree (or `$REPO` once it is checked out) and its `BASE` to `baseline.commit` from `bugfix-state status`. A blocking or issue logic duplicate goes back to the implementer to collapse into the existing helper, as a new commit that keeps the frozen check passing; or it gets an `intentional` disposition with a reason. Add the gate's state and each disposition to `resolution.md`. An `unavailable` answer is written down, never a pass. Under Sindri this runs before the push in the Push bullet above.
 5. **Ship (default).** A resolved fix ships unless the person said not to. An explicit "do not open a PR" or "stop at the branch" wins over everything here.
    - **Spawn a subagent** (tier: default) whose brief is **Invoke skill `shipRelease`** with args `--no-deploy --skip-docs` for the winning branch. Outside a meta lane it runs in the main checkout; in one, in the worktree that holds the branch.
    - `shipRelease` opens the PR and runs `/prChampion` on it (one review, then the watch until all four HEAD gates hold). `--no-champion` passes on to it.

@@ -1,17 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
-using Aw.Context.Core.Audience;
-using Aw.Context.Core.ConceptSynthesis;
-using Aw.Context.Core.Engine;
-using Aw.Context.Core.Facade;
 using Aw.Context.Core.Records;
-using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
-using Aw.Context.Core.Sync;
 using Aw.Context.Testing.Records;
-using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Lease;
@@ -47,18 +41,19 @@ public sealed class ContextOpenPrIndexTests
     private ContextOpenPrIndex Index() => new(_v.Slice.Profiles, EngineProxy.Of(new StoreContext(_store)));
 
     // The profile names one repo, 'api'; 'acme/lib' is listed for the GitHub source with no profile repo of that name.
-    private async Task Approve()
+    private async Task Approve(string context = Context)
     {
-        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api")], Context: JsonDocument.Parse(Context).RootElement.Clone())).Value;
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api")], Context: JsonDocument.Parse(context).RootElement.Clone())).Value;
         _ = await _v.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Ct);
     }
 
-    private static RecordWrite Pull(int number, RecordState state) =>
+    private static RecordWrite Pull(int number, RecordState state, string? headSha = null) =>
         RecordSamples.Write(RecordSamples.Record(string.Create(CultureInfo.InvariantCulture, $"github:pr/Acme/api/{number}"), source: RecordSamples.Github) with
         {
             Kind = RecordKind.Pr,
             State = state,
             Audience = AudienceKey.From("repo:Acme/api"),
+            Pull = headSha is null ? null : new PullFacts([], headSha, []),
         }, "body");
 
     // One committed page of the GitHub source that leaves it in 'phase', as a sync tick does.
@@ -198,12 +193,56 @@ public sealed class ContextOpenPrIndexTests
         Assert.Empty((await Index().Closed(["acme/api#7", "acme/api#8"], Ct)).Value!);
     }
 
+    [Fact]
+    public async Task Closed_returns_the_stored_head_sha_only_for_merged_records()
+    {
+        await Approve();
+        var mergedSha = new string('a', 40);
+        await Synced(SyncPhase.Incremental, Pull(7, RecordState.Closed, new string('b', 40)), Pull(8, RecordState.Merged, mergedSha));
+
+        var read = (await Index().Closed(["acme/api#7", "acme/api#8"], Ct)).Value!;
+
+        Assert.Equal(new ClosedPull(Merged: false, HeadSha: null), read["acme/api#7"]);
+        Assert.Equal(new ClosedPull(Merged: true, HeadSha: mergedSha), read["acme/api#8"]);
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("invalid-profile")]
+    [InlineData("invalid-context")]
+    public async Task No_profile_an_invalid_profile_or_invalid_context_settings_leave_the_revert_watch_and_sweep_quiet(string kind)
+    {
+        if (string.Equals(kind, "invalid-profile", StringComparison.Ordinal))
+        {
+            _v.Slice.Profiles.Live = SindriErrors.ProfileInvalid.With("bad profile");
+        }
+        else if (string.Equals(kind, "invalid-context", StringComparison.Ordinal))
+        {
+            await Approve("""{"sources":{"github":{"repos":["not-a-repo"]}}}""");
+        }
+
+        var index = Index();
+        var open = await index.Open(Ct);
+        Assert.True(open.IsSuccess, open.IsError ? open.Error.Message : null);
+        Assert.Null(open.Value);
+
+        // why: the index returns null and history is empty, so the watch never calls the card writer
+        var reverts = new BoardRevertWatch(index, index, null!, _v.Views);
+        var service = new BoardPrSweepService(_v.Views, index, _v.Slice.Store, _v.Slice.Events, reverts, _v.Watch(index), BoardSweepParts.NoHandsOff(_v.Views));
+        _grant ??= await _v.Slice.HoldLease();
+        var result = await service.Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.True(result.Value.Idle);
+    }
+
     private async Task Tick()
     {
         _grant ??= await _v.Slice.HoldLease();
         _v.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
         var before = (await Closed()).Count;
-        var result = await new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events).Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
+        var service = new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events, BoardSweepParts.NoReverts(Index(), _v.Views), _v.Watch(Index()), BoardSweepParts.NoHandsOff(_v.Views));
+        var result = await service.Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         foreach (var closed in (await Closed()).Skip(before))
         {
@@ -216,51 +255,4 @@ public sealed class ContextOpenPrIndexTests
 
     private async Task<string[]> Reclaimable() =>
         [.. (await _v.Views.Where<WorktreeRow>(ViewNames.Worktrees, ViewColumn.Reclaimable, "1", Ct)).Value.Select(static w => w.Path["/w/".Length..]).Order(StringComparer.Ordinal)];
-
-    /// <summary>
-    /// Context's two reads the index makes, answered from a record store the way the engine answers them: <c language="text">StoredPulls</c> as ContextReads does (one Get per key),
-    /// <c language="text">Progress</c> as IndexSync.ProgressRow does (the stored phase, the last outcome's code and the persisted failure count). Every other call goes to the fake engine.
-    /// </summary>
-    private sealed class StoreContext(FakeRecordStore store) : IContextPulls, IIndexSync
-    {
-        public ValueTask<Result<IReadOnlyList<StoredRecord>>> OpenPulls(AudienceScope audience, CancellationToken cancellationToken) =>
-            throw new NotSupportedException("the sweep must not read the open list: a PR missing from it is not a closed PR");
-
-        public async ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken)
-        {
-            var pulls = new List<StoredRecord>();
-            foreach (var key in keys)
-            {
-                if ((await store.Get(key, cancellationToken)).Value is { Kind: RecordKind.Pr, RemovedAt: null } pull && audience.Allows(pull.Audience, pull.Key))
-                {
-                    pulls.Add(pull);
-                }
-            }
-
-            return pulls;
-        }
-
-        public async ValueTask<Result<IReadOnlyList<SourceProgress>>> Progress(ContextScope scope, CancellationToken cancellationToken)
-        {
-            var position = await store.Position(RecordSamples.Github, cancellationToken);
-            var last = (await store.LastOutcome(RecordSamples.Github, cancellationToken)).Value;
-            var backoff = (await store.Backoff(RecordSamples.Github, cancellationToken)).Value;
-            return new[]
-            {
-                SourceProgress.From(RecordSamples.Github, position.Value.Phase, last?.At, last?.Code) with { LastError = last?.Code, Failures = backoff.Failures, NextTry = backoff.NextTry },
-            };
-        }
-
-        public ValueTask<Result<SyncReport>> Tick(ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<SyncReport>> Tick(ContextScope scope, SourceId source, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<DecisionReport>> Decide(ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<ConceptStatus>> ConceptStatus(ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<SourceCounts>> Counts(SourceId source, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<int>> Purge(SourceId source, CancellationToken cancellationToken) => throw new NotSupportedException();
-    }
 }

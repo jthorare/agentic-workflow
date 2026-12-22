@@ -11,7 +11,7 @@ namespace Aw.Sindri.Core.Forge;
 /// </summary>
 public interface IPullRequests
 {
-    /// <summary>Reads a pull request: its state, its head, its checks and what asks for attention.</summary>
+    /// <summary>Reads a pull request: its state, its head, its checks, its review decision and whether it merges. It does not read the review threads; <see cref="Threads"/> does.</summary>
     /// <param name="link">The pull request's link, as 'fact:pr' holds it.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The pull request, or the error.</returns>
@@ -139,4 +139,14 @@ public interface IPullRequests
 
     /// <summary>The most pull requests one forge call carries in <see cref="Digest"/>.</summary>
     public const int DigestBatchSize = 20;
+
+    /// <summary>
+    /// Reads a pull request strictly for a readiness decision (issue 5222): every page of every source at the pinned head, the
+    /// base branch's required checks, and the target read before and after. Read-only. An incomplete reading is a success whose
+    /// gaps say why; an error means nothing usable was read.
+    /// </summary>
+    /// <param name="link">The pull request's link.</param>
+    /// <param name="cancellationToken">Cancels the reading; a cancelled reading never returns a result.</param>
+    /// <returns>The reading, or the error.</returns>
+    public ValueTask<Result<Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken);
 }

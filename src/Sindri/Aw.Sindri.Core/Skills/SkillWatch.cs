@@ -12,4 +12,8 @@ namespace Aw.Sindri.Core.Skills;
 /// <param name="Instance">The workflow instance, or null.</param>
 /// <param name="State">The Step's state id, or null.</param>
 /// <param name="Attempt">The Step run's number, or null.</param>
-public sealed record SkillWatch(string Launch, ItemId Item, string Skill, SkillBlockManifest Block, string RunDirectory, DateTimeOffset Started, string? Instance = null, string? State = null, int? Attempt = null);
+public sealed record SkillWatch(string Launch, ItemId Item, string Skill, SkillBlockManifest Block, string RunDirectory, DateTimeOffset Started, string? Instance = null, string? State = null, int? Attempt = null)
+{
+    /// <summary>Why this session may not push and what the owner does next; null when nothing was withheld.</summary>
+    public string? PushWithheld { get; init; }
+}

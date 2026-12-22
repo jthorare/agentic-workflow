@@ -55,6 +55,8 @@ internal sealed partial class ProjectSheetView : UserControl
 
     private void OnEdit(object? sender, RoutedEventArgs e) => Sheet?.BeginEdit();
 
+    private void OnCreateBoard(object? sender, RoutedEventArgs e) => _ = Sheet?.CreateBoard(CancellationToken.None);
+
     // Edit notes: a led sheet opens its form (focus in its notes box), any other the row's notes box (#4702 item 8).
     private void OnEditNotes(object? sender, EventArgs e)
     {

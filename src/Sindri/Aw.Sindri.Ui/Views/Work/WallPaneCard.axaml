@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wall="using:Aw.Sindri.Ui.ViewModels.Wall"
+             xmlns:terminal="using:Aw.Sindri.Ui.Views.Terminal"
+             x:Class="Aw.Sindri.Ui.Views.Work.WallPaneCard"
+             x:DataType="wall:WallPaneCardViewModel">
+  <!-- One live Rex/tmux pane card (boards spec PR 12):
+       - Group landmark (WCAG)
+       - Flexible sanitized header (MinHeight=32 px) where Slot #, State dot, and Quota Alert chip sit in Auto columns so they NEVER collapse at 340 px @ 1.3x while Title (*) trims cleanly.
+       - Hosts EmbeddedTerminalPane directly with TakenOver / Gone / Reconnecting / ReadOnly overlays. -->
+  <Border x:Name="PaneCardBorder" Classes="wall-pane" Classes.active="{Binding IsActive}" Focusable="True"
+          AutomationProperties.Name="{Binding AccessibleGroupName}"
+          AutomationProperties.AccessibilityView="Control"
+          AutomationProperties.ControlTypeOverride="Group">
+    <Grid RowDefinitions="Auto,Auto,*">
+      <Border x:Name="PaneHeader" Classes="wall-head">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+          <Border x:Name="SlotBadge" Grid.Column="0" Classes="wall-slot"
+                  AutomationProperties.Name="{Binding SlotBadgeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption mono" Text="{Binding SlotBadgeText}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border x:Name="StateDot" Grid.Column="1" Classes="wall-dot"
+                  Classes.waiting="{Binding IsWaiting}"
+                  Classes.gone="{Binding IsGone}"
+                  Classes.reconnecting="{Binding IsReconnecting}"
+                  ToolTip.Tip="{Binding StateLabel}"
+                  AutomationProperties.Name="{Binding StateLabel}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" />
+          <TextBlock x:Name="PaneTitle" Grid.Column="2" Classes="body-strong" Text="{Binding Title}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"
+                     ToolTip.Tip="{Binding Title}" />
+          <Border x:Name="RepoChip" Grid.Column="3" Classes="wall-badge" IsVisible="{Binding HasRepo}"
+                  ToolTip.Tip="{Binding Repo}"
+                  AutomationProperties.Name="{Binding RepoBadge}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption mono" Text="{Binding RepoBadge}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border x:Name="ProviderChip" Grid.Column="4" Classes="wall-badge"
+                  ToolTip.Tip="{Binding SourceBadge}"
+                  AutomationProperties.Name="{Binding ProviderBadge}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption subtle" Text="{Binding ProviderBadge}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border x:Name="QuotaAlertChip" Grid.Column="5" Classes="wall-alert" Classes.error="{Binding IsQuotaError}"
+                  IsVisible="{Binding HasQuotaAlert}"
+                  AutomationProperties.Name="{Binding QuotaAlertText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock x:Name="QuotaAlertText" Classes="caption" Text="{Binding QuotaAlertText}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button x:Name="PaneOpenInRex" Content="Rex" Click="OnOpenInRex" IsVisible="{Binding CanOpenInRex}"
+                    ToolTip.Tip="Open in Rex" AutomationProperties.Name="Open in Rex" />
+            <Button x:Name="PaneZoomButton" Content="{Binding ZoomButtonText}" Click="OnToggleZoom"
+                    ToolTip.Tip="Zoom pane (Cmd+Shift+Enter)" AutomationProperties.Name="Zoom pane" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border x:Name="PaneRexNote" Grid.Row="1" IsVisible="{Binding HasRexNote}" Padding="8,3"
+              Background="{DynamicResource Brush.Surface3}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,0,0,1">
+        <TextBlock Classes="caption subtle" Text="{Binding RexNote}" TextTrimming="CharacterEllipsis" />
+      </Border>
+      <terminal:EmbeddedTerminalPane x:Name="Embedded" Grid.Row="2" DataContext="{Binding Terminal}" />
+    </Grid>
+  </Border>
+</UserControl>

@@ -27,11 +27,20 @@ public static partial class EventTypes
     /// <summary>A graph 'notify' node posted a note for the owner (issue 2258, PR 6).</summary>
     public const string WorkflowNotify = "workflow.notify";
 
+    /// <summary>The owner opened a run or dismissed its notes, so they leave Needs you (issue 5368).</summary>
+    public const string WorkflowNotesCleared = "workflow.notes.cleared";
+
     /// <summary>A graph 'ask_owner' node asked a question for the owner (issue 2258, PR 9).</summary>
     public const string WorkflowQuestion = "workflow.question";
 
     /// <summary>An 'ask_owner' node's question was answered, by the owner or by a session (issue 2258, PR 9).</summary>
     public const string WorkflowAnswered = "workflow.answered";
+
+    /// <summary>The owner's answer and exact-once resume intent were persisted before delivering to the waiting workflow (issue 5252).</summary>
+    public const string WorkflowResumeRequested = "workflow.resume.requested";
+
+    /// <summary>A persisted workflow resume intent stopped cleanly without delivering because a guard tripped (changed branch, expired question, paused card, replaced workflow; issue 5252).</summary>
+    public const string WorkflowResumeStopped = "workflow.resume.stopped";
 
     /// <summary>A person or an agent session took a 'run_agent' node over (#2497).</summary>
     public const string WorkflowNodeTakenOver = "workflow.node.taken-over";

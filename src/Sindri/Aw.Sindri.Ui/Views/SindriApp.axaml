@@ -33,6 +33,8 @@
       <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
     </Style>
     <StyleInclude Source="avares://Aw.Sindri.Ui/Views/Queue/QueueStyles.axaml" />
+    <StyleInclude Source="avares://Aw.Sindri.Ui/Views/Board/BoardStyles.axaml" />
+    <StyleInclude Source="avares://Aw.Sindri.Ui/Views/Work/WallStyles.axaml" />
     <StyleInclude Source="avares://Aw.Sindri.Ui/Views/NeedsYou/NeedsYouStyles.axaml" />
     <StyleInclude Source="avares://Aw.Sindri.Ui/Views/Setup/SetupStyles.axaml" />
     <Style Selector="Window">

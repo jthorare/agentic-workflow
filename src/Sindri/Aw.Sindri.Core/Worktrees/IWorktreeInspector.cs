@@ -16,6 +16,11 @@ public interface IWorktreeInspector
     /// <returns>True when it is inside.</returns>
     public bool IsContained(string root, string path);
 
+    /// <summary>Whether the folder of a tracked worktree is still there. One look at the disk and no git call, so a create can ask it for every record.</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <returns>True when the folder exists; false when it is gone or can't be seen.</returns>
+    public bool FolderExists(string path);
+
     /// <summary>What the worktree is like now.</summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
@@ -39,7 +44,7 @@ public interface IWorktreeInspector
 
     /// <summary>The worktrees git lists for the repo, and the folders under '.claude/worktrees', that are not in <paramref name="tracked"/>. The main checkout is left out.</summary>
     /// <param name="repoRoot">The repo's main checkout.</param>
-    /// <param name="tracked">The absolute paths the registry tracks.</param>
+    /// <param name="tracked">The absolute paths the registry tracks, each as registered and as its real path.</param>
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>Each orphan's path and branch (empty for a detached or plain folder).</returns>
     public ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken);
@@ -49,4 +54,16 @@ public interface IWorktreeInspector
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>At most 10 lines.</returns>
     public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken);
+
+    /// <summary>The commit the worktree's HEAD sits on (40 hex digits), or null when the folder is gone or git cannot read it.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The 40-char commit sha, or null.</returns>
+    public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken);
+
+    /// <summary>The branch the worktree has checked out, or null when the folder is gone, HEAD is detached or this inspector can't tell.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The short branch name, or null.</returns>
+    public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
 }

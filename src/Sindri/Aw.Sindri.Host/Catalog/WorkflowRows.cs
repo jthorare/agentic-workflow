@@ -13,7 +13,7 @@ using Aw.Sindri.Features.ValidateWorkflow;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The workflow write commands (issue 2258, PR 8b): create, edit by ops, replace, validate, activate, pause and archive. Desk class, and an agent session may run every one but activate, pause, skill-push, test and pin (workflows page spec §8: those are the owner's, SND-AUTH-002); the run and cancel rows are <see cref="WorkflowRunRows"/>.</summary>
+/// <summary>The workflow write commands (issue 2258, PR 8b): create, edit by ops, replace, validate, activate, pause and archive. Desk class, and an agent session may run every one but pause and skill-push (owner only, SND-AUTH-002); the run and cancel rows are <see cref="WorkflowRunRows"/>.</summary>
 internal static class WorkflowRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =
@@ -22,7 +22,7 @@ internal static class WorkflowRows
         Row("ApplyWorkflowOps", typeof(ApplyWorkflowOpsRequest), new RowRoute("POST", "/sindri/workflows/{slug}/ops"), "sindri wf edit <slug> --base <revision> [--ops <json>] [--ops-file <file>]", destructive: false),
         Row("ReplaceWorkflow", typeof(ReplaceWorkflowRequest), new RowRoute("PUT", "/sindri/workflows/{slug}"), "sindri wf edit <slug> --base <revision> --file <specFile>", destructive: false),
         Row("ValidateWorkflow", typeof(ValidateWorkflowRequest), new RowRoute("POST", "/sindri/workflows/validate"), "sindri wf validate --slug <slug> [--revision <n>]", destructive: false),
-        Row("ActivateWorkflow", typeof(ActivateWorkflowRequest), new RowRoute("POST", "/sindri/workflows/{slug}/activate"), "sindri wf activate <slug> [--revision <n>]", destructive: false) with { SessionOk = false, ServiceGrants = ["setup"] },
+        Row("ActivateWorkflow", typeof(ActivateWorkflowRequest), new RowRoute("POST", "/sindri/workflows/{slug}/activate"), "sindri wf activate <slug> [--revision <n>]", destructive: false) with { ServiceGrants = ["setup"] },
         Row("SkillPush", typeof(SkillPushRequest), new RowRoute("POST", "/sindri/workflows/{slug}/skill-push"), "sindri wf skill-push <slug> <node> <action> [--digest <digest>]", destructive: false) with { SessionOk = false, HumanOnly = true },
         Row("PauseWorkflow", typeof(PauseWorkflowRequest), new RowRoute("POST", "/sindri/workflows/{slug}/pause"), "sindri wf pause <slug>", destructive: false) with { SessionOk = false },
         Row("DeleteWorkflow", typeof(DeleteWorkflowRequest), new RowRoute("DELETE", "/sindri/workflows/{slug}"), "sindri wf delete <slug>", destructive: true),

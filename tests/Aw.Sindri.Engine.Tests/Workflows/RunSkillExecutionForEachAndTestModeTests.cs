@@ -54,6 +54,32 @@ public sealed class RunSkillExecutionForEachAndTestModeTests
         Assert.True(Assert.Single(runtime.Closes).Measure);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_withheld_push_tells_the_owner_what_to_do_however_the_skill_ends(bool fails)
+    {
+        const string note = "push withheld: any commits stay on local branch wf/push/1/work";
+        var runtime = new FakeAgentNodeRuntime { PushWithheld = note };
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await StartBranching(rig);
+        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        runtime.EndSkill(fails
+            ? new SkillNodeEnded(AgentSessionState.Live, Outcome: null, Outputs: null, "SND-SKILL-003: push refused")
+            : new SkillNodeEnded(AgentSessionState.Live, "pass", """{"findings":"/r.md"}""", Failure: null));
+        _ = await rig.Final(run);
+
+        if (fails)
+        {
+            Assert.Contains(note, (await rig.Runs.NodeRuns(run, Token)).Value.Single(static r => r.NodeId == _skill).Error, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Equal(note, (await rig.NodeOutput(run, "skill"))!["pushWithheld"]!.GetValue<string>());
+        }
+    }
+
     [Fact]
     public async Task A_block_author_bug_fails_the_node_with_its_code_and_closes_the_run()
     {

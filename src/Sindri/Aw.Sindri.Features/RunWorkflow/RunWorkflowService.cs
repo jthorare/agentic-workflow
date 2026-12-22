@@ -19,11 +19,12 @@ namespace Aw.Sindri.Features.RunWorkflow;
 /// and a payload that is not a JSON object (SND-GRAPH-106), and a loop (SND-GRAPH-109: the caller's session was launched by a run of this same workflow), then asks <see cref="IGraphRunStarter"/>, which starts, queues or skips by the workflow's concurrency.
 /// A request that names a saved revision (#3691) runs that one once instead, and the active revision stays: the workflow must still have an active revision, the named one must exist
 /// (SND-GRAPH-008) and pass the activation checks (their findings, SND-GRAPH-002, as activate refuses them). The run's id and row carry the revision it ran.
+/// A run an agent session starts takes the board card of the run that launched the session (boards spec REQ-9), so hands-off refuses and cancels it too; when that run can't be read, nothing starts.
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The runs; the next occurrence comes from their manual runs and re-runs.</param>
 /// <param name="starter">Starts, queues or skips the run.</param>
-/// <param name="launches">Which run launched a session; the loop guard (SND-GRAPH-109) reads it.</param>
+/// <param name="launches">Which run launched a session; the loop guard (SND-GRAPH-109) and the inherited card read it.</param>
 /// <param name="callers">The caller; its launch is the session the guard looks up.</param>
 /// <param name="clock">The start time a schedule trigger's fields are read from on a hand start.</param>
 /// <param name="checker">The activation checks a named revision must pass (#3691).</param>
@@ -43,9 +44,10 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
             return payload.Error;
         }
 
-        if (await LoopRefusal(request.Slug, cancellationToken).ConfigureAwait(false) is { } loop)
+        var launching = await Launching(request.Slug, cancellationToken).ConfigureAwait(false);
+        if (launching.IsError)
         {
-            return loop;
+            return launching.Error;
         }
 
         var found = await Find(request.Slug, cancellationToken).ConfigureAwait(false);
@@ -71,8 +73,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
             return revision.Error;
         }
 
-        var trigger = ManualTrigger.Build(revision.Value, payload.Value, request.By, clock.GetUtcNow());
-        return await Start(new Trigger(record, revision.Value, trigger.ToJsonString()), cancellationToken).ConfigureAwait(false);
+        return await Start(new Trigger(record, revision.Value, ManualTrigger.Build(revision.Value, payload.Value, request.By, clock.GetUtcNow()), launching.Value), cancellationToken).ConfigureAwait(false);
     }
 
     // The active revision, or the saved one the request names (#3691): one the workflow has, checked as activate checks it. The active revision is not changed.
@@ -84,21 +85,33 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         }
 
         var revision = await workflows.GetRevision(record.Id, asked ?? active, cancellationToken).ConfigureAwait(false);
-        if (revision.IsError || asked is null)
+        if (revision.IsError)
         {
             return revision;
         }
 
-        // why: D7, only the human starts a revision that is not active when it runs a skill (#4915); the push rule waits on the push approval, which no session gets yet
-        if (RunSkillStartGuard.Refusal(revision.Value.Spec, callers.Current?.Class, draft: asked != active, static _ => false) is { } skillRefused)
+        if (StartGuardRefusal(revision.Value.Spec, asked, active) is { } refused)
         {
-            return SindriErrors.AuthRefused.With(skillRefused);
+            return refused;
+        }
+
+        if (asked is null)
+        {
+            return revision;
         }
 
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);
         var result = validator.Validate(revision.Value.Spec, GraphMode.Activate);
         return result.Passed ? revision : SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Select(static f => f.ToString())));
     }
+
+    // why: D7, only the human (or the verified Centralized Mate) starts a draft with sensitive steps or a workflow with a pushing run_skill / run_agent(allowPush)
+    private Error? StartGuardRefusal(GraphSpec spec, int? asked, int active) =>
+        callers.Current is { IsMate: true }
+            ? null
+            : RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft: asked is not null && asked != active, checker.SkillPushes) is { } reason
+                ? SindriErrors.AuthRefused.With(reason)
+                : null;
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
     {
@@ -163,19 +176,47 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         }
     }
 
-    private async ValueTask<Error?> LoopRefusal(WorkflowSlug slug, CancellationToken cancellationToken)
+    // The run whose agent session asks, or null when no graph run launched the caller (the owner, the Mate, a service, a click launch); a run of this same workflow is refused.
+    private async ValueTask<Result<WorkflowRunId?>> Launching(WorkflowSlug slug, CancellationToken cancellationToken)
     {
-        if (callers.Current?.Launch is not { } launch)
+        if (callers.Current is { IsMate: true } || callers.Current?.Launch is not { } launch)
         {
-            return null;
+            return (WorkflowRunId?)null;
         }
 
         var parent = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
-        return parent.IsError ? parent.Error : WorkflowLoopRule.Decide(parent.Value, slug);
+        return parent.IsSuccess && WorkflowLoopRule.Decide(parent.Value, slug) is { } loop ? loop : parent;
+    }
+
+    private async ValueTask<Result<string>> Json(Trigger trigger, CancellationToken cancellationToken)
+    {
+        if (trigger.Launching is { } launching)
+        {
+            var parent = await runs.Get(launching, cancellationToken).ConfigureAwait(false);
+            if (parent.IsError)
+            {
+                return parent.Error;   // why: without that run's row nobody knows whether a hands-off card holds the new run
+            }
+
+            if (CardBoundRun.CardOf(parent.Value.Trigger) is { } own && CardBoundRun.CardOf(trigger.Json.ToJsonString()) is { } asked && asked != own)
+            {
+                return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot start a run for another card ({asked.Value}).");
+            }
+
+            CardBoundRun.Inherit(trigger.Json, parent.Value);
+        }
+
+        return trigger.Json.ToJsonString();
     }
 
     private async ValueTask<Result<RunWorkflowResponse>> Start(Trigger trigger, CancellationToken cancellationToken)
     {
+        var json = await Json(trigger, cancellationToken).ConfigureAwait(false);
+        if (json.IsError)
+        {
+            return json.Error;
+        }
+
         var next = await WorkflowRunNumbers.Next(runs, trigger.Record.Id, cancellationToken).ConfigureAwait(false);
         if (next.IsError)
         {
@@ -186,7 +227,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         // why: manual runs and re-runs share one count (WorkflowRunNumbers), so a re-run's number is never the next manual one; two manual runs at once read the same number, and the starter refuses the second with SND-GRAPH-100, which gets the next number once.
         for (var attempt = 0; ; attempt++)
         {
-            var request = new GraphStartRequest(trigger.Record.Id, trigger.Record.Slug, trigger.Revision.Revision, occurrence, trigger.Json, Concurrency(trigger.Revision.Spec.Concurrency));
+            var request = new GraphStartRequest(trigger.Record.Id, trigger.Record.Slug, trigger.Revision.Revision, occurrence, json.Value, Concurrency(trigger.Revision.Spec.Concurrency));
             var started = await starter.Start(request, cancellationToken).ConfigureAwait(false);
             if (started.IsSuccess)
             {
@@ -217,5 +258,5 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         _ => GraphConcurrency.OnePerWorkflow,
     };
 
-    private sealed record Trigger(WorkflowRecord Record, WorkflowRevision Revision, string Json);
+    private sealed record Trigger(WorkflowRecord Record, WorkflowRevision Revision, JsonObject Json, WorkflowRunId? Launching);
 }

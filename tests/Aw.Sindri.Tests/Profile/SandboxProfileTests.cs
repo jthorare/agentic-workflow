@@ -26,6 +26,7 @@ public sealed class SandboxProfileTests : IDisposable
         "      cachePaths: [ .cache/pip ]",
         "      login: { source: separate-login }",
         "      prepare: { dirs: [ { dir: sindri, tool: npm ci, allowScripts: [ better-sqlite3 ] } ] }",
+        "      allowPush: true",
         "  inner: on",
         "  credentials: { github: agent-app }",
         "  login: { source: separate-login, targets: { codex: owner-copy } }",
@@ -76,8 +77,8 @@ public sealed class SandboxProfileTests : IDisposable
         Assert.Equal(("auto", "50%", 2048, 3, "60%", "10m", "256MiB", "24h", "off"),
             (SandboxDefaults.Memory, SandboxDefaults.Cpu, SandboxDefaults.Tasks, SandboxDefaults.Sessions, SandboxDefaults.Total,
              SandboxDefaults.WallGrace, SandboxDefaults.HomeTmpfs, SandboxDefaults.ParkMax, SandboxDefaults.AttendedWall));
-        Assert.Equal((ModelLoginSource.OwnerCopy, NetworkMode.Enforce, InnerSandbox.Auto, GithubCredentials.None),
-            (SandboxDefaults.Login, SandboxDefaults.Network, SandboxDefaults.Inner, SandboxDefaults.Github));
+        Assert.Equal((ModelLoginSource.OwnerCopy, NetworkMode.Enforce, InnerSandbox.Auto, GithubCredentials.None, SandboxMode.Enforce),
+            (SandboxDefaults.Login, SandboxDefaults.Network, SandboxDefaults.Inner, SandboxDefaults.Github, SandboxDefaults.Mode));
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -92,6 +93,21 @@ public sealed class SandboxProfileTests : IDisposable
         Assert.Equal(ModelLoginSource.OwnerCopy, sandbox.Login.Targets!["codex"]);
         Assert.Equal(ModelLoginSource.SeparateLogin, sandbox.Repos!["web"].Login!.Source);
         Assert.Equal("npm ci", sandbox.Repos["web"].Prepare!.Dirs![0].Tool);
+        Assert.True(sandbox.Repos["web"].AllowPush);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Profile_token_credentials_and_repo_allowPush_round_trip_and_appear_in_diff()
+    {
+        _files.Write(Base + "sandbox:\n  credentials: { github: profile-token }\n  repos:\n    web: { allowPush: true }\n");
+
+        var loaded = (await _files.Source.Load(Token)).Value;
+
+        Assert.Equal(GithubCredentials.ProfileToken, loaded.Profile.Sandbox!.Credentials!.Github);
+        Assert.True(loaded.Profile.Sandbox.Repos!["web"].AllowPush);
+        var paths = ProfileDiff.Between(new SindriProfile(1, "thor"), loaded.Profile);
+        Assert.Contains("sandbox.credentials.github", paths, StringComparer.Ordinal);
+        Assert.Contains("sandbox.repos.web.allowPush", paths, StringComparer.Ordinal);
     }
 
     [Theory, Trait("Lane", "integration")]
@@ -124,7 +140,41 @@ public sealed class SandboxProfileTests : IDisposable
         Assert.Contains(path, result.Error.Message, StringComparison.Ordinal);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task Sandbox_mode_global_and_per_repo_round_trip_and_appear_in_diff()
+    {
+        _files.Write(Base + "sandbox:\n  mode: off\n  repos:\n    web: { mode: enforce }\n");
+
+        var loaded = (await _files.Source.Load(Token)).Value;
+
+        Assert.Equal(SandboxMode.Off, loaded.Profile.Sandbox!.Mode);
+        Assert.Equal(SandboxMode.Enforce, loaded.Profile.Sandbox.Repos!["web"].Mode);
+        var paths = ProfileDiff.Between(new SindriProfile(1, "thor"), loaded.Profile);
+        Assert.Contains("sandbox.mode", paths, StringComparer.Ordinal);
+        Assert.Contains("sandbox.repos.web.mode", paths, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null, null, SandboxMode.Enforce)]
+    [InlineData(SandboxMode.Enforce, null, SandboxMode.Enforce)]
+    [InlineData(SandboxMode.Off, null, SandboxMode.Off)]
+    [InlineData(SandboxMode.Off, SandboxMode.Enforce, SandboxMode.Enforce)]
+    [InlineData(SandboxMode.Enforce, SandboxMode.Off, SandboxMode.Off)]
+    [InlineData(null, SandboxMode.Off, SandboxMode.Off)]
+    public void Sandbox_mode_resolver_prefers_per_repo_then_global_then_default_enforce(SandboxMode? global, SandboxMode? repo, SandboxMode expected)
+    {
+        var settings = new SandboxSettings(
+            Mode: global,
+            Repos: repo is null ? null : new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal) { ["web"] = new(Mode: repo) });
+
+        Assert.Equal(expected, SandboxModeResolver.For(settings, Core.Ids.RepoName.From("web")));
+        Assert.Equal(expected, SandboxModeResolver.For(settings, "web"));
+        Assert.Equal(global ?? SandboxMode.Enforce, SandboxModeResolver.For(settings, Core.Ids.RepoName.From("other")));
+    }
+
     [Theory, Trait("Lane", "integration")]
+    [InlineData("mode: disabled")]
+    [InlineData("repos: { web: { mode: disabled } }")]
     [InlineData("login: { source: shared-login }")]
     [InlineData("repos: { web: { login: { source: nope } } }")]
     [InlineData("login: { targets: { codex: nope } }")]

@@ -53,6 +53,14 @@ internal partial interface ISindriApi
     /// <returns><see cref="LinearCommentPosted"/>, <see cref="LinearWriteUnknown"/> (with the client id), <see cref="LinearWriteRateLimited"/>, or the refusal as the error.</returns>
     public Task<Result<LinearWriteOutcome>> LinearComment(Uri api, string key, string clientId, string body, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/linear/issues/{key}/comments with a parent (boards spec D5): answer a comment in its thread.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="key">The issue key.</param>
+    /// <param name="reply">The reply: its client id (a retry sends the same one), its text and the Linear id of the comment answered (its thread's first comment).</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>As <see cref="LinearComment"/>: posted, unknown, rate-limited, or the refusal as the error.</returns>
+    public Task<Result<LinearWriteOutcome>> LinearReply(Uri api, string key, LinearCommentBody reply, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/linear/issues (Linear hub 1b contract §3): create an issue.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="body">The new issue's fields.</param>
@@ -87,4 +95,25 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Removed (approved or waiting), SND-AUTH-002, or SND-UI-002/003.</returns>
     public Task<Result<LinearDisconnected>> LinearDisconnectWrite(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/linear/triage (#5249): active Linear triage items and on-call auto-triage status.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The triage queue, or SND-UI-002/003.</returns>
+    public Task<Result<LinearTriageQueue>> LinearTriage(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/linear/triage/{key}/act (#5249): accept, start bug-to-pr, send to Triage board, decline, duplicate, or snooze a triage issue.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="key">Linear issue key.</param>
+    /// <param name="body">Action and client idempotency ID.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The applied/replayed outcome, or the API refusal.</returns>
+    public Task<Result<LinearTriageActResult>> ActLinearTriage(Uri api, string key, LinearTriageActBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/linear/triage/on-call (#5249): enable or disable on-call auto-triage.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="enabled">Desired enabled state.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated on-call state, or the API refusal.</returns>
+    public Task<Result<LinearTriageOnCallResult>> SetLinearTriageOnCall(Uri api, bool enabled, CancellationToken cancellationToken);
 }

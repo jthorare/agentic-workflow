@@ -91,6 +91,7 @@ public sealed class GoldenContractTests
         ["reviews"] = As<ReviewList>,   // GET /reviews: the Reviews tab, its badge and Home's waiting line (review page spec §6.1)
         ["reviews-login"] = As<ReviewLoginSaved>,   // POST /reviews/login: the Reviews tab's login Save (review page spec §6.1); the refusals are ProblemDetails
         ["reviews-fix"] = As<ReviewFixSent>,   // POST /reviews/{owner}/{repo}/{number}/fix: Send as fix task (review page spec §8.2); the 403, 404, 409 refusals are ProblemDetails
+        ["reviews-action"] = As<ReviewActionRan>,   // POST /reviews/{owner}/{repo}/{number}/action: a custom shell action of the review bar (#5525 R3); the 403 and 400 refusals are ProblemDetails
         ["reviews-pr"] = As<Ui.Api.Reviews.ReviewPage>,   // GET /reviews/{owner}/{repo}/{number}: the review page (review page spec §6.2); the 404, 409 refusals are ProblemDetails
         ["review-settings"] = As<ReviewSettingsRead>,   // GET /reviews/settings?project=: the project sheet's Review settings (Ph9, hand-written until the route lands)
         ["review-settings-save"] = As<ReviewSettingsSaved>,   // PUT /reviews/settings: Save and approve (Ph9); the 400 SND-REVIEW-001/002 and 403 refusals are ProblemDetails
@@ -151,6 +152,7 @@ public sealed class GoldenContractTests
         ["memories-id-facts"] = As<MemoryFactWritten>,   // POST /sindri/memories/{name}/facts; the forgot* scenarios are DELETE's MemoryForgotten (_readByScenario)
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
+        ["worktrees"] = As<Ui.Api.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
     };
 
     // A scenario of a slug that holds files of another shape than the rest of its folder (todos-note/conflict.json is the TodoItem GET /todos/{id} serves).
@@ -180,6 +182,8 @@ public sealed class GoldenContractTests
         "toolkits", "toolkits-build", "toolkits-name-start", "toolkits-name-stop", "toolkits-name-pause", "toolkits-name-resume", "toolkits-name-calls",   // agent-first PR 16c: the app has no Toolkits page; the CLI's `toolkit` verbs and the toolkit_* MCP tools call these
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it
         "workflow-runs-run-nodes-node-answer",   // #2425: POST .../nodes/{node}/answer, the engine's answer to an ask_owner question; the app calls it once the Needs-you question row has its answer form (UI lane)
+        "workflow-runs-run-nodes-node-resume",   // #5252: POST .../nodes/{node}/resume, owner-only exact-once resume; wired into Home/Boards UI in follow-up
+        "home-rows-id-act",   // #5251: POST /home/rows/{id}/act settles a decision; the app calls it once the decision's peek has its answer controls
         "todos-id",   // the app never calls GET /sindri/todos/{id}; the CLI's `todo show` does
         "todos-keep", "todos-keep-undo", "todos-hold-apply", "todos-hold-undo",   // the picks (todo Ph3b): the conflict and hold rows that call them are ui's Ph4
         "workflow-instances", "workflow-instance", "workflow-instance-fact", "workflow-status", "workflow-recipe", "workflow-recipes", "workflow-recipes-id-stats", "workflow-instances-start", "workflow-recipes-approve-all",   // the app has no Recipes or workflow-instance pages (the Workflows page reads only workflows, workflows-slug, workflows-slug-runs and workflow-runs-run); these routes stay served until the backend PR removes them
@@ -192,6 +196,7 @@ public sealed class GoldenContractTests
         "handoff",   // POST /sindri/handoff (#2258 PR 12): a local app or script's call; the CLI's `handoff send`, never the app's
         "ledger",   // API P5: the audit read is the CLI's; the app follows the stream and re-queries
         "services-name-run", "services-name-pause", "services-name-resume",   // API P6: the services calls are U4's (Services); the job calls are read below
+        "agents-bind",   // POST /sindri/agents/bind (boards spec D6): a session's own call (MCP agent_bind, `sindri session bind`), never the app's
         "sessions-id-heartbeat", "sessions-id-exit", "sessions-start", "sessions-worktree", "sessions-last-start", "sessions-id-id-terminal", "launch-targets", "launch-targets-probe",   // API P10a (U8): U10's session wrap's own calls and the launch-target reads, never the app's
         "workflow-instance-scoping",   // API2 (SC-K2): the scoping stop view; the app reads it in SC-U (U2)
         "workflow-instance-line",   // LN-API1 (LN-L): the line board of a workflow.line instance; the app reads it in LN-U (LN-UI1)
@@ -203,7 +208,10 @@ public sealed class GoldenContractTests
         "home-rank-id",   // GET /sindri/home/rank/{id}: the explain data is the CLI's `home rank --explain` and the home_rank MCP tool; the row's why chip reads the rank inside the row
         "library-doc",   // PR review page Ph5b: GET /sindri/library/{doc} is the CLI's `library show` for now; the app reads it when its doc sheet lands (UI lane)
         "links-resolve",   // QUERY /sindri/links/resolve (messages spec §9.3, M1g): the conversation's link rows read it with their view (M1l)
-        "proposals", "proposals-id", "proposals-id-reject",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject` call these
+        "linear-project-create", "linear-project-change", "linear-project-update",   // #4980: the CLI's `linear project create|edit|update`; the app calls them once the project sheet has the forms
+        "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
+        "digest",   // issue 5255: GET /sindri/digest is the CLI's `sindri digest` for now; the app reads it when its digest lands
+        "proposals", "proposals-id", "proposals-id-reject", "proposals-id-release",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject|release` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views
     };
 
@@ -278,6 +286,16 @@ public sealed class GoldenContractTests
     }
 
     [Fact]
+    public void The_self_heal_status_golden_carries_the_count_the_newest_time_and_the_folder()
+    {
+        var drafts = Read<StatusView>("status", "self-heal-drafts").SelfHeal;
+
+        Assert.Equal((2, DateTimeOffset.Parse("2026-01-02T03:04:05Z", CultureInfo.InvariantCulture), false), (drafts!.Count, drafts.NewestAt, drafts.Unreadable));
+        Assert.EndsWith("/self-heal/drafts", drafts.Folder, StringComparison.Ordinal);
+        Assert.Null(Read<StatusView>("status", "running-unapproved").SelfHeal);
+    }
+
+    [Fact]
     public void The_code_index_status_golden_carries_each_repos_health()
     {
         var status = Read<CodeIndexStatusView>("code-index-status", "all-repos");
@@ -311,7 +329,7 @@ public sealed class GoldenContractTests
     [Fact]
     public void The_fake_handler_writes_the_goldens_status_ping_and_event_shapes()
     {
-        foreach (var scenario in (string[])["running-unapproved"])
+        foreach (var scenario in (string[])["running-unapproved", "self-heal-drafts"])
         {
             var golden = GoldenFiles.Api("status", scenario);
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(golden), JsonNode.Parse(FakeSindriHandler.Status(Read<StatusView>("status", scenario)))), scenario);
@@ -404,6 +422,20 @@ public sealed class GoldenContractTests
         Assert.Equal([("auth", "Sign in", 2), (null, null, 1)], [.. moved.To.Select(t => (t.Id, t.Name, t.Features))]);
         Assert.Null(pins.Pins[1].Moved);
         Assert.All(Read<PinsView>("context-pins", "approved").Pins, p => Assert.Null(p.Moved));
+    }
+
+    // Every optional field is asserted by value: a renamed one would still read, as null.
+    [Fact]
+    public void The_worktrees_golden_carries_the_cap_and_each_rows_size_pr_state_and_session()
+    {
+        var list = Read<Ui.Api.Worktrees.WorktreeList>("worktrees", "listed");
+
+        Assert.Equal(64, list.Cap);
+        Assert.Equal(["wt_00000000000a", "wt_00000000000b", null], list.Worktrees.Select(static w => w.WorktreeId), StringComparer.Ordinal);
+        Assert.Equal([true, true, false], list.Worktrees.Select(static w => w.Tracked));
+        Assert.Equal((long?[])[4_294_967_296L, null, null], list.Worktrees.Select(static w => w.DiskBytes));
+        Assert.Equal(["open", null, null], list.Worktrees.Select(static w => w.PrState), StringComparer.Ordinal);
+        Assert.Equal(["claude-code/s-1", null, null], list.Worktrees.Select(static w => w.Session), StringComparer.Ordinal);
     }
 
     // A refusal's ProblemDetails names its SND code in title; any other body has none.

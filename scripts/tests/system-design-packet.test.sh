@@ -33,13 +33,15 @@ cat >"$P/prs/pr-10.md" <<'MD'
 Readers use the ledger. Rollback: flip the flag back.
 MD
 cat >"$P/tdd.html" <<'HTML'
-<html><body><section id="model"><h2>The <b>model</b></h2><img src="diagrams/model.svg"></section>
+<html><body><section id="model"><h2>The <b>model</b></h2><img src="diagrams/model.svg"><img src="diagrams/rollout.svg"></section>
 <section id="pr-order"><h2>PR order</h2><!-- PR-CARDS --></section></body></html>
 HTML
 echo '<html></html>' >"$P/product-design.html"
 echo '<html></html>' >"$P/product-design.src.html"
 printf 'flowchart TB\n  a["Orders"] --> b["Ledger"]\n' >"$P/diagrams/model.mmd"
 echo '<svg/>' >"$P/diagrams/model.svg"
+cp "$DIR/../../tests/fixtures/diagram-specs/valid/calendar.diagram.json" "$P/diagrams/rollout.diagram.json"
+echo '<svg/>' >"$P/diagrams/rollout.svg"
 
 test_build_prs_cards_and_idempotent() {
   python3 -I -B "$SD/build_prs.py" "$P/tdd.html" "$P/prs" >/dev/null || fail "build_prs failed"
@@ -75,9 +77,10 @@ m = json.load(open(sys.argv[1]))
 assert m["slug"] == "demo" and m["title"] == "Demo", m
 assert set(m["personas"]) == {"engineering", "product-design"}, m["personas"]  # no product-design.src
 assert m["diagrams"]["model"] == {"mmd": "diagrams/model.mmd", "svg": "diagrams/model.svg"}, m["diagrams"]
+assert m["diagrams"]["rollout"] == {"spec": "diagrams/rollout.diagram.json", "format": "calendar", "mmd": None, "svg": "diagrams/rollout.svg"}, m["diagrams"]
 assert [s["id"] for s in m["sections"]] == ["model", "pr-order"], m["sections"]
 assert m["sections"][0]["title"] == "The model" and m["sections"][0]["anchor"] == "#model"
-assert m["sections"][0]["diagrams"] == ["model"] and m["sections"][1]["diagrams"] == []
+assert m["sections"][0]["diagrams"] == ["model", "rollout"] and m["sections"][1]["diagrams"] == []  # a .mmd and a .diagram.json, in page order
 assert m["prs"] == ["prs/pr-2.md", "prs/pr-10.md"], m["prs"]  # numeric order
 PY
   echo "PASS: test_write_packet_manifest"
@@ -90,6 +93,10 @@ test_write_packet_refusals() {
   [ "$rc" -eq 1 ] || fail "packet without tdd.html should exit 1, got $rc"
   rc=0; python3 -I -B "$SD/write_packet.py" >/dev/null 2>&1 || rc=$?
   [ "$rc" -eq 1 ] || fail "no arguments should exit 1, got $rc"
+  # one key as both a .mmd and a .diagram.json is refused, whichever file sorts first
+  cp -R "$P" "$TMP/dup"; cp "$P/diagrams/rollout.diagram.json" "$TMP/dup/diagrams/model.diagram.json"
+  rc=0; python3 -I -B "$SD/write_packet.py" "$TMP/dup" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "model.mmd and model.diagram.json together should be refused"
   echo "PASS: test_write_packet_refusals"
 }
 
@@ -137,9 +144,10 @@ test_write_packet_doc_md() {
   [ "$(grep -A2 '^### Ph5 Bug sweep' "$D/doc.md" | sed -n 3p | cut -c1-12)" = 'Exit check: ' ] || fail "the bug sweep has no exit check"
   has -e '^\| TP-5 \| Performance sweep: every data or interactive surface .* \| Ph4 \|$' "$D/doc.md" || fail "TP-5 should verify the performance sweep"
   has -e '^\| TP-6 \| Bug sweep: every finding is an issue in the repo.s tracker.* \| Ph5 \|$' "$D/doc.md" || fail "TP-6 should verify the bug sweep"
-  local sh="$DIR/../../skills/_shared/closing-sweeps.md" c
+  local sh="$DIR/../../skills/_shared/closing-sweeps.md" c sweeps
+  sweeps="$(tr '\n' ' ' <"$sh")"
   for c in "$(sed -n '/^### Ph4/,/^### Ph5/p' "$D/doc.md" | grep '^Exit check: ')" "$(sed -n '/^### Ph5/,/^## /p' "$D/doc.md" | grep '^Exit check: ')"; do
-    tr '\n' ' ' <"$sh" | grep -qF "**${c%%:*}:**${c#Exit check:}" || fail "exit check not word for word in closing-sweeps.md: $c"
+    grep -qF "**${c%%:*}:**${c#Exit check:}" <<< "$sweeps" || fail "exit check not word for word in closing-sweeps.md: $c"
   done
   local err; err="$(python3 -I -B "$SD/write_packet.py" "$D" --slug harbor-booking --title "Harbor: ferry booking" 2>&1 >/dev/null)"
   [ -z "$err" ] || fail "a TDD that opens with the ROI plan should not warn: $err"

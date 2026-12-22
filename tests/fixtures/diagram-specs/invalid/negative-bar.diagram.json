@@ -1,0 +1,10 @@
+{
+  "format": "bar-chart",
+  "title": "x",
+  "bars": [
+    {
+      "label": "a",
+      "value": -1
+    }
+  ]
+}

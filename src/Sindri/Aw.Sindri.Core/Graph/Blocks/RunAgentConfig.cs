@@ -17,7 +17,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Timeout">How long the node may run (taken-over time excluded).</param>
 /// <param name="Connections">The connections the node names; each one adds its sandbox host group (PR 10).</param>
 /// <param name="Wall">The sandbox's wall-clock limit from 'resources.wall', or null for the default.</param>
-public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> ReadOnlyRepos, string? Agent, string Prompt, IReadOnlyDictionary<string, string> Outputs, TimeSpan Timeout, IReadOnlyList<string> Connections, TimeSpan? Wall)
+/// <param name="AllowPush">Whether the node asks for push and PR credentials (granted only when the owner also sets 'sandbox.repos.&lt;repo&gt;.allowPush: true').</param>
+public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> ReadOnlyRepos, string? Agent, string Prompt, IReadOnlyDictionary<string, string> Outputs, TimeSpan Timeout, IReadOnlyList<string> Connections, TimeSpan? Wall, bool AllowPush = false)
 {
     private static readonly string[] _types = ["string", "number", "boolean", "object", "array"];
 
@@ -49,11 +50,22 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             return SindriErrors.GraphBlockFailed.With($"run_agent's 'agent' is '{agent}'; use one of {string.Join(", ", Agents)}");
         }
 
+        return ParseOptions(config, repo, agent, prompt);
+    }
+
+    private static Result<RunAgentConfig> ParseOptions(JsonObject config, string repo, string? agent, string prompt)
+    {
         var (timeout, timeoutBad) = Duration(config["timeout"]);
         var (wall, wallBad) = Duration((config["resources"] as JsonObject)?["wall"]);
+        var (allowPush, allowPushBad) = OptionalBool(config["allowPush"]);
+        if (allowPushBad)
+        {
+            return SindriErrors.GraphBlockFailed.With("run_agent's 'allowPush' must be true or false");
+        }
+
         return timeoutBad || wallBad
             ? SindriErrors.GraphBlockFailed.With("run_agent's 'timeout' and 'resources.wall' are a whole number and m, h or d, such as '45m'")
-            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall);
+            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall, allowPush);
     }
 
     /// <summary>Problems in a node's config that the field types can't express: a bad agent, a bad output name or type, a reserved name, a bad duration.</summary>
@@ -84,8 +96,18 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             problems.Add(("resources", "'wall' " + wall));
         }
 
+        if (AllowPushProblem(config["allowPush"]) is { } allowPush)
+        {
+            problems.Add(("allowPush", allowPush));
+        }
+
         return problems;
     }
+
+    private static string? AllowPushProblem(JsonNode? node) =>
+        node is not null && node.GetValueKind() is not (System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)
+            ? "must be a literal true or false (references are not allowed)"
+            : null;
 
     private static bool UnsupportedPaths(JsonObject config) =>
         (Text(config["agent"]) == "codex" || Text(config["agent"]) == "antigravity" || Text(config["agent"]) == "agy") && Strings(config["readOnlyRepos"]).Count > 0;
@@ -133,6 +155,15 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
 
     private static (TimeSpan? Value, bool Bad) Duration(JsonNode? node) =>
         Text(node) is not { } text ? (null, false) : RecipeDuration.TryFrom(text, out var duration) ? (duration.Span, false) : (null, true);
+
+    private static (bool Value, bool Bad) OptionalBool(JsonNode? node) =>
+        node is null ? (false, false)
+        : node is JsonValue value && value.TryGetValue<bool>(out var flag) ? (flag, false)
+        : (false, true);
+
+    /// <summary>Whether the raw node config declares literal 'allowPush: true' (used by <see cref="RunSkillStartGuard"/>).</summary>
+    internal static bool AllowsPush(JsonObject config) =>
+        config["allowPush"] is JsonValue value && value.TryGetValue<bool>(out var allow) && allow;
 
     [GeneratedRegex("^[a-z][A-Za-z0-9]*\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex FieldName { get; }

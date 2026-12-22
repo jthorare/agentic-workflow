@@ -1,0 +1,80 @@
+using Aw.Kernel;
+using Aw.Kernel.Json;
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.Api;
+
+/// <summary>The board calls (<see cref="SindriApiClient"/>, continued). Open in Rex is sent once.</summary>
+internal sealed partial class SindriApiClient
+{
+    /// <inheritdoc />
+    public Task<Result<BoardsView>> ListBoards(Uri api, CancellationToken cancellationToken) =>
+        Get<BoardsView>(api, BoardRoutes.Root, cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken) =>
+        Get<BoardsView>(api, BoardRoutes.One(board), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken) =>
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(Block: block), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken) =>
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(Session: session), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Get, BoardRoutes.Mate, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart, cancellationToken, new CallOptions());
+
+    /// <inheritdoc />
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken) =>
+        Call<RestoreRexWallResult>(api, HttpMethod.Post, BoardRoutes.WallRestore(board), cancellationToken);
+
+    public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken) =>
+        Call<SyncRexWallResult>(api, HttpMethod.Post, BoardRoutes.Wall(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SyncRexWallBody(board, rebuild), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken) =>
+        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(new CreateBoardBody(name, repo, projectKey), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken) =>
+        Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.SyncLinear(board), cancellationToken, new CallOptions());
+
+    /// <inheritdoc />
+    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, AddBoardCardBody body, CancellationToken cancellationToken) =>
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.Cards, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken) =>
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardMove, cancellationToken, new CallOptions(Content: AwJson.Serialize(new MoveBoardCardBody(card, column, version), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken) =>
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardHandsOff, cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardCardHandsOffBody(card, on, version), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken) =>
+        Get<BoardBindingsListView>(api, BoardRoutes.Bindings(board), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken) =>
+        Call<BoardBindingResult>(api, HttpMethod.Post, BoardRoutes.Bindings(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardBindingResult>> SetBoardBindingState(Uri api, string board, string binding, SetBoardBindingStateBody body, CancellationToken cancellationToken) =>
+        Call<BoardBindingResult>(api, HttpMethod.Post, BoardRoutes.BindingState(board, binding), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken) =>
+        Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Settings(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardSettingsBody(autoMove), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken) =>
+        Call<ArchiveBoardResult>(api, HttpMethod.Post, BoardRoutes.Archive(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new ArchiveBoardBody(archived), Json)));
+}

@@ -1,11 +1,13 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Triage;
 
 namespace Aw.Sindri.Host.Models;
 
@@ -14,8 +16,9 @@ namespace Aw.Sindri.Host.Models;
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entry.</param>
 /// <param name="callers">The caller, when there is one.</param>
-/// <param name="scrubber">Scrubs the question, choices and default before the ledger stores them.</param>
-internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, ITextScrubber scrubber) : IQuestionPort
+/// <param name="scrubber">Scrubs every text of the question before the ledger stores them.</param>
+/// <param name="triage">Queues a posted question for the owner-activated 'inbox-triage' workflow (Boards PR 7); the tries and waits run on the host's loop, not on this request.</param>
+internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, ITextScrubber scrubber, IInboxTriageScheduler triage) : IQuestionPort
 {
     public async ValueTask<Result<Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken)
     {
@@ -26,11 +29,27 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         }
 
         var by = callers.Current?.Actor ?? "service:workflow";
-        var entry = events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(ask.Run, ask.Node, scrubber.Scrub(ask.Question), [.. ask.Choices.Select(scrubber.Scrub)], ask.Default is null ? null : scrubber.Scrub(ask.Default), ask.TimeoutAt, by) { Item = ask.Item, BatchWorkflow = ask.BatchWorkflow }, $"{EventTypes.WorkflowQuestion}:{ask.Run.Value}:{ask.Node.Value}{ItemSuffix(ask.Item)}");
+        var payload = new WorkflowQuestionPayload(ask.Run, ask.Node, scrubber.Scrub(ask.Question), [.. ask.Choices.Select(scrubber.Scrub)], Scrubbed(ask.Default), ask.TimeoutAt, by)
+        {
+            Item = ask.Item,
+            BatchWorkflow = ask.BatchWorkflow,
+            Observed = Scrubbed(ask.Observed),
+            Recommended = Scrubbed(ask.Recommended),
+            Tradeoff = Scrubbed(ask.Tradeoff),
+            Action = Scrubbed(ask.Action),
+            Proof = ask.Proof?.Select(scrubber.Scrub).ToList(),
+        };
+        var entry = events.Entry(EventTypes.WorkflowQuestion, payload, QuestionAsks.Key(EventTypes.WorkflowQuestion, ask.Run, ask.Node, ask.Item));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Unit.Value;
+        if (appended.IsError)
+        {
+            return appended.Error;
+        }
+
+        // why: the question is in the ledger and shows to the owner whatever the triage does, so a start that fails after its tries costs the owner nothing but the help
+        triage.Schedule(payload, attempt: 1);
+        return Unit.Value;
     }
 
-    // why: the key of a question outside a loop stays as it was; an item adds its position, so each item of a loop is its own event
-    private static string ItemSuffix(int? item) => item is { } at ? ":" + at.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+    private string? Scrubbed(string? text) => text is null ? null : scrubber.Scrub(text);
 }

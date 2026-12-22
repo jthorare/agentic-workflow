@@ -65,13 +65,53 @@ internal sealed partial class ShellViewModel
         }
         while (after is not null && pages.Count < MaxHomePages);
 
-        var now = _clock.GetUtcNow();
-        HomeRows.Show(pages[0], now);
-        foreach (var more in pages.Skip(1))
+        var minion = await ReadMinionPages(url, cancellationToken).ConfigureAwait(true);
+        HomeRows.Show(pages, _clock.GetLocalNow(), _clock.LocalTimeZone, minion);
+        ShowHomeCounts();
+    }
+
+    // The minion queue's pages, read after the owner's. A failed read leaves the queue out of this pass: the owner's rows must show whole, and the next event reads again.
+    private async Task<IReadOnlyList<HomeView>> ReadMinionPages(Uri url, CancellationToken cancellationToken)
+    {
+        var pages = new List<HomeView>();
+        string? after = null;
+        do
         {
-            HomeRows.Add(more, now);
+            var page = await _api.HomeMinion(url, after, cancellationToken).ConfigureAwait(true);
+            if (page.IsError)
+            {
+                return [];
+            }
+
+            pages.Add(page.Value);
+            after = page.Value.Cursor;
+        }
+        while (after is not null && pages.Count < MaxHomePages);
+
+        return pages;
+    }
+
+    // While Home shows as rows its keys are the page's own: / focuses the filters and J or K enters the list. A, X, Y and Enter outside the list do
+    // nothing, so a row selected on the hidden panels is never approved or opened unseen.
+    private bool HomeRowsKeyPressed(string key, bool inSheet)
+    {
+        if (inSheet || !IsHomeRowsShown)
+        {
+            return false;
         }
 
-        ShowHomeCounts();
+        return key switch
+        {
+            "/" => HomeRows.FocusFilters(),
+            "J" or "K" => FocusRows(),
+            "A" or "X" or "Y" or "Enter" => true,
+            _ => false,
+        };
+
+        bool FocusRows()
+        {
+            HomeRows.FocusRows();
+            return true;
+        }
     }
 }

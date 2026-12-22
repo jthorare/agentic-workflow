@@ -26,6 +26,7 @@ public static class SeatbeltProfile
         var sb = new StringBuilder();
         Header(sb, plan, runArea, path, process);
         List<(PlanMount Mount, string Path)> done = [];
+        HashSet<string> metadataAllowed = new(StringComparer.Ordinal);
         foreach (var mount in plan.Mounts)
         {
             if (mount.Kind is PlanMountKind.Link or PlanMountKind.Dev or PlanMountKind.Proc || string.Equals(mount.Path, "/", StringComparison.Ordinal))
@@ -34,11 +35,37 @@ public static class SeatbeltProfile
             }
 
             var real = path(mount.Path);
-            Entry(sb, mount, real, done);
+            if (mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs)
+            {
+                _ = metadataAllowed.RemoveWhere(p => Under(p, real));
+            }
+
+            Entry(sb, mount, real, done, metadataAllowed);
             done.Add((mount, real));
         }
 
+        if (!process)
+        {
+            AppendMacOsToolchainRules(sb);
+        }
+
         return sb.ToString();
+    }
+
+    private static void AppendMacOsToolchainRules(StringBuilder sb)
+    {
+        // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR;
+        // SBPL is last-match-wins, so this narrow rule must come AFTER the per-user TMPDIR deny mount above.
+        _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
+            .AppendLine("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))");
+
+        // why: MSBuild on macOS hardcodes /tmp/MSBuild<pid> and Microsoft.Testing.Platform (dotnet test) hardcodes /tmp/<32-hex-guid> (resolved to /private/tmp/...) for named pipes regardless of TMPDIR;
+        // allowing only those patterns lets multi-node dotnet restore/build and dotnet test communicate without opening /private/tmp broadly (note: Apple SBPL regex has no {N} brace quantifier).
+        _ = sb.AppendLine("; MSBuild worker nodes (/tmp/MSBuild*) and dotnet test MTP IPC (/tmp/<hex>) hardcode named pipes in /tmp on macOS regardless of TMPDIR")
+            .AppendLine("(allow file-read* file-write* (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\"))")
+            .AppendLine("(allow network-bind (local unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))")
+            .AppendLine("(allow network-inbound (local unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))")
+            .AppendLine("(allow network-outbound (remote unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))");
     }
 
     /// <summary>Renders the profile of a plain process's plan (a toolkit; built by <see cref="ProcessSandboxPlanner"/> for <see cref="SandboxMechanism.Seatbelt"/>): the plan is rewritten for Seatbelt first.</summary>
@@ -57,6 +84,43 @@ public static class SeatbeltProfile
         return _systemLinks.Any(p => string.Equals(path, p, StringComparison.Ordinal) || path.StartsWith(p + "/", StringComparison.Ordinal)) ? "/private" + path : path;
     }
 
+    /// <summary>Returns the denied paths in <paramref name="plan"/> that receive literal-only <c lang="text">file-read-metadata</c> as ancestors of a realpath-resolved mount (worktree, run directory, HOME).</summary>
+    /// <param name="plan">The Seatbelt plan.</param>
+    /// <returns>The denied paths whose literal directory metadata is intentionally allowed for traversal and <c lang="text">getcwd()</c>.</returns>
+    public static IReadOnlySet<string> TraversalAncestors(SandboxPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var ancestors = new HashSet<string>(StringComparer.Ordinal);
+        List<PlanMount> seen = [];
+        foreach (var mount in plan.Mounts)
+        {
+            if (mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs)
+            {
+                _ = ancestors.RemoveWhere(p => Under(p, mount.Path));
+            }
+            else if (mount.ResolveRealPath)
+            {
+                AddTraversalAncestors(mount.Path, seen, ancestors);
+            }
+
+            seen.Add(mount);
+        }
+
+        return ancestors;
+    }
+
+    private static void AddTraversalAncestors(string path, List<PlanMount> seen, HashSet<string> ancestors)
+    {
+        for (var i = path.LastIndexOf('/'); i > 0; i = path.LastIndexOf('/', i - 1))
+        {
+            var parent = path[..i];
+            if (seen.Exists(d => d.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs && Under(parent, d.Path)))
+            {
+                _ = ancestors.Add(parent);
+            }
+        }
+    }
+
     private static void Header(StringBuilder sb, SandboxPlan plan, string runArea, Func<string, string> canonical, bool process)
     {
         var net = plan.Network;
@@ -66,9 +130,12 @@ public static class SeatbeltProfile
             .AppendLine("(deny network*)")
             .AppendLine(Ports(plan, net, process))
             .AppendLine(UnixSockets(plan, runArea, canonical))
-            // why: denying ~/Library/Keychains is not enough, the keychain is read through securityd, so `security find-generic-password` would hand a Step the owner's login.
-            .AppendLine("; the Keychain service: a Step never reads the owner's Keychain, its login comes from its credential source")
-            .AppendLine("(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd\"))")
+            // why: denying ~/Library/Keychains blocks file-based login.keychain-db (opened in-process by Security.framework), while denying securityd/secd blocks the Data Protection Keychain.
+            // Denying /usr/bin/security and the SecurityAgent/authhost Mach services also prevents go-keyring (agy) or Security.framework from popping macOS "Keychain Not Found" GUI modals.
+            // com.apple.SecurityServer stays reachable because .NET's Apple SecureTransport / CSSM_ModuleLoad() needs it for HTTPS TLS handshakes (NuGet restore and vulnerability audit).
+            .AppendLine("; the Keychain service: a Step never reads the owner's Keychain or pops Keychain modals (login.keychain-db is denied on disk; securityd/secd/agent and /usr/bin/security are denied); SecurityServer stays open for .NET TLS")
+            .AppendLine("(deny mach-lookup (global-name \"com.apple.securityd\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.secd\") (global-name \"com.apple.security.agent\") (global-name \"com.apple.security.agent.login\") (global-name \"com.apple.security.authhost\"))")
+            .AppendLine("(deny process-exec (literal \"/usr/bin/security\"))")
             // Known gap, on purpose: loopback stays strict. A test that starts its own localhost server (Kestrel on :0, a dev server) can't run in a Mac Step,
             // because a Mac's loopback is shared with the owner's own services, serve included.
             .AppendLine("; nothing is writable until a rule below says so")
@@ -76,6 +143,7 @@ public static class SeatbeltProfile
             .AppendLine("; the terminal and the null device")
             .AppendLine("(allow file-write* (literal \"/dev/null\"))")
             .AppendLine("(allow file-write* (literal \"/dev/tty\"))")
+            .AppendLine("(allow file-write* (literal \"/dev/ptmx\"))")
             .AppendLine("(allow file-write* (regex #\"^/dev/ttys[0-9]+$\"))");
     }
 
@@ -94,17 +162,24 @@ public static class SeatbeltProfile
 
     // A process reaches nothing on this machine but its egress proxy, and only when it declared a host group: Sindri's own port stays closed.
     private static string Ports(SandboxPlan plan, PlanNetwork net, bool process) =>
-        !process ? Port(net.SindriPort) + "\n" + Port(net.ProxyPort) : plan.Network.Groups.Count > 0 ? Port(net.ProxyPort) : "; this process declared no host: no loopback port is open";
+        process
+            ? plan.Network.Groups.Count > 0 ? Port(net.ProxyPort) : "; this process declared no host: no loopback port is open"
+            : net.AllowLoopback
+                ? "; Antigravity binds an embedded language server on 127.0.0.1:0 (no network namespace on macOS); external egress stays locked to the proxy\n"
+                  + "(allow network-bind (local ip \"localhost:*\"))\n"
+                  + "(allow network-inbound (local ip \"localhost:*\"))\n"
+                  + "(allow network-outbound (remote ip \"localhost:*\"))"
+                : Port(net.SindriPort) + "\n" + Port(net.ProxyPort);
 
     private static string Port(int port) => string.Create(CultureInfo.InvariantCulture, $"(allow network-outbound (remote ip \"localhost:{port}\"))");
 
-    private static void Entry(StringBuilder sb, PlanMount mount, string path, List<(PlanMount Mount, string Path)> done)
+    private static void Entry(StringBuilder sb, PlanMount mount, string path, List<(PlanMount Mount, string Path)> done, HashSet<string> metadataAllowed)
     {
         var target = $"(subpath \"{Escape(path)}\")";
         var denied = done.Exists(d => d.Mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs && Under(path, d.Path));
         var writable = done.Exists(d => d.Mount.Kind is PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir or PlanMountKind.State && Under(path, d.Path));
         var rules = Rules(mount.Kind, target, denied, writable);
-        AddRealPathMetadata(mount, path, done, rules);
+        AddRealPathMetadata(mount, path, done, metadataAllowed, rules);
         if (writable && mount.Kind == PlanMountKind.ReadOnly && path.EndsWith("/.git", StringComparison.Ordinal))
         {
             rules.Add($"(deny file-write-unlink (literal \"{Escape(path)}\"))");   // why: a standalone clone's git metadata can't be renamed away from under its read-only rule ('mv .git .git.bak')
@@ -122,15 +197,15 @@ public static class SeatbeltProfile
         }
     }
 
-    private static void AddRealPathMetadata(PlanMount mount, string path, List<(PlanMount Mount, string Path)> done, List<string> rules)
+    private static void AddRealPathMetadata(PlanMount mount, string path, List<(PlanMount Mount, string Path)> done, HashSet<string> metadataAllowed, List<string> rules)
     {
         if (mount.ResolveRealPath)
         {
-            // macOS realpath stats each ancestor when .NET loads the runner and its assembly. Grant only the literal directories, never their contents.
+            // macOS getcwd() and realpath() stat each ancestor directory up to '/'. Grant file-read-metadata ONLY on the literal ancestor directories, never file-read-data or subpath.
             for (var i = path.LastIndexOf('/'); i > 0; i = path.LastIndexOf('/', i - 1))
             {
                 var parent = path[..i];
-                if (done.Exists(d => d.Mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs && Under(parent, d.Path)))
+                if (done.Exists(d => d.Mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs && Under(parent, d.Path)) && metadataAllowed.Add(parent))
                 {
                     rules.Add($"(allow file-read-metadata (literal \"{Escape(parent)}\"))");
                 }

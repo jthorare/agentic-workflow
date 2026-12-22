@@ -57,4 +57,8 @@ public sealed record LaunchRequest(
     /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool GithubPushApproved { get; init; }
+
+    /// <summary>Null, or the resolved non-protected head branch name of a PR-scoped skill Step (e.g. 'pr-champion', 'address-review'): allowed in the sandbox pre-push hook and exposed as <see cref="PrReference.HeadBranchVariable"/>. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? PrHeadBranch { get; init; }
 }

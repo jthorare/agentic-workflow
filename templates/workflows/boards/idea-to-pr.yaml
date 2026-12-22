@@ -1,0 +1,85 @@
+version: 1
+name: Idea to PR
+description: Single-trigger board lifecycle DAG from feature idea through /officeHours spec sign-off and /specToProvenPR to In Review.
+concurrency: one-per-workflow
+nodes:
+  - id: start
+    type: manual
+    title: Card enters Ready
+    config: {}
+  - id: read_card
+    type: board_card
+    title: Read board card
+    config:
+      cardId: "{{trigger.payload.cardId}}"
+  - id: check_hands_off
+    type: condition
+    title: Skip when hands-off
+    config:
+      when: "not read_card.handsOff"
+  - id: move_in_progress
+    type: linear_move_state
+    title: Move Linear issue to In Progress
+    config:
+      state: "In Progress"
+  - id: office_hours
+    type: run_skill
+    title: Draft spec with officeHours
+    config:
+      skill: office-hours
+      repo: "{{read_card.boardRepo}}"
+      agent: claude-code
+      timeout: "3h"
+      inputs:
+        idea: "{{trigger.payload.idea}}"
+  - id: approve_spec
+    type: ask_owner
+    title: Owner spec sign-off
+    config:
+      question: "Approve the spec at {{office_hours.plan}} for card {{read_card.cardId}} before shipping a PR?"
+      choices:
+        - approve
+        - revise
+        - stop
+      timeout: "24h"
+      default: stop
+  - id: spec_approved
+    type: condition
+    title: Check owner approval
+    config:
+      when: 'approve_spec.answer == "approve"'
+  - id: ship_pr
+    type: run_skill
+    title: Ship proven PR with specToProvenPR
+    config:
+      skill: spec-to-proven-pr
+      repo: "{{read_card.boardRepo}}"
+      agent: claude-code
+      timeout: "24h"
+      inputs:
+        spec: "{{office_hours.plan}}"
+  - id: move_in_review
+    type: linear_move_state
+    title: Move Linear issue to In Review
+    config:
+      state: "In Review"
+edges:
+  - from: start
+    to: read_card
+  - from: read_card
+    to: check_hands_off
+  - from: check_hands_off
+    to: move_in_progress
+    output: "true"
+  - from: move_in_progress
+    to: office_hours
+  - from: office_hours
+    to: approve_spec
+  - from: approve_spec
+    to: spec_approved
+    output: answered
+  - from: spec_approved
+    to: ship_pr
+    output: "true"
+  - from: ship_pr
+    to: move_in_review

@@ -1,19 +1,19 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Core.Profile;
 using Results = Aw.Kernel.Results;
 
 namespace Aw.Sindri.Host.Forge;
 
 /// <summary>
-/// The <see cref="IPullRequests"/> Sindri registers: each call reads the approved profile's 'workflow.forge' block and goes to the adapter it names
-/// (<see cref="ForgePullRequests"/>), or to <see cref="NoForgePullRequests"/> when the block names none, so approving a profile switches the forge
-/// without a restart. The adapter is built once per distinct block.
+/// The <see cref="IPullRequests"/> Sindri registers: each call asks <see cref="EffectiveForge"/> for the approved profile's 'workflow.forge' block
+/// (falling back to GitHub on github.com when a GitHub connection exists) and goes to the adapter it names (<see cref="ForgePullRequests"/>);
+/// otherwise it falls back to <see cref="NoForgePullRequests"/>. Approving a profile or connecting GitHub switches the forge without a restart,
+/// and the adapter is built once per distinct block.
 /// </summary>
-/// <param name="approved">The approved profile.</param>
+/// <param name="effective">Resolves the effective forge configuration.</param>
 /// <param name="environment">Reads an environment variable.</param>
 /// <param name="clock">The clock.</param>
-internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<string, string?> environment, TimeProvider clock) : IPullRequests
+internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<string, string?> environment, TimeProvider clock) : IPullRequests
 {
     private static readonly NoForgePullRequests _none = new();
 
@@ -71,6 +71,9 @@ internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<str
     public ValueTask<Result<PullFiles>> Files(string link, CancellationToken cancellationToken)
         => Call(pulls => pulls.Files(link, cancellationToken), cancellationToken);
 
+    public ValueTask<Result<Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken)
+        => Call(pulls => pulls.Observe(link, cancellationToken), cancellationToken);
+
     public ValueTask<Result<string>> FileText(string link, string path, string sha, CancellationToken cancellationToken)
         => Call(pulls => pulls.FileText(link, path, sha, cancellationToken), cancellationToken);
 
@@ -85,13 +88,13 @@ internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<str
 
     private async ValueTask<Result<IPullRequests>> Resolve(CancellationToken cancellationToken)
     {
-        var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
-        if (latest.IsError)
+        var resolved = await effective.Current(cancellationToken).ConfigureAwait(false);
+        if (resolved.IsError)
         {
-            return latest.Error;
+            return resolved.Error;
         }
 
-        if (latest.Value?.Profile.Workflow?.Forge is not { Adapter: not null } settings)
+        if (resolved.Value is not { } settings)
         {
             return _none;
         }

@@ -1,6 +1,6 @@
 # `run_skill`
 
-Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent session in a repo, and goes on by the outcome the skill's result names. The session's first prompt is the skill's invocation alone (`/review 42` for Claude Code, `$review 42` for Codex), as a recipe's skill Step gets it.
+Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent session in a repo, and goes on by the outcome the skill's result names. The session's first prompt is the skill's invocation alone (`/review 42` for Claude Code and Antigravity, `$review 42` for Codex), as a recipe's skill Step gets it.
 
 | Config | Type | Meaning |
 |---|---|---|
@@ -8,7 +8,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 | `repo` | text | The repo name in the profile. The session works in its own worktree of it. |
 | `inputs` | object, optional | One text per block input, keyed by input name. A required input must be set; an input with fixed values takes one of them. A value may read upstream outputs (`{{trigger.payload.number}}`). |
 | `timeout` | text | Required. How long the session may run before the node fails: `30m`, `2h`, `1d`, at most `48h`. A literal: a reference is refused. |
-| `agent` | text, optional | `claude-code` or `codex`. Default: the profile's `workflow.agent.target`. |
+| `agent` | text, optional | `claude-code`, `codex`, `antigravity` or `agy` (alias for `antigravity`). Default: the profile's `workflow.agent.target`. |
 | `connections` | list, optional | The connections the session may use, as for `run_agent`. |
 
 | Output | Type | Meaning |
@@ -23,7 +23,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 
 **Inputs from outside.** A text input that reads a reference is fenced as untrusted and handed over only as `<run dir>/<key>.json`: the seed names the file, never the text. A path input that reads a reference must be one absolute path with no control character.
 
-**Pushes.** A session gets the GitHub hosts and the push credential only for a block with `pushes: true` and the owner's approval of that push. Use [the owner preview, grant and revoke commands](../../csharp/sindri-skills.md#approve-a-push) for the active revision. Test runs never use the grant.
+**Pushes.** A session gets the GitHub hosts, `git push`/`gh pr`/`gh issue` permissions, and the push credential (`agent-app` or `profile-token` per `sandbox.credentials.github`) only when the skill block declares `pushes: true`, the owner sets `sandbox.repos.<repo>.allowPush: true` in the profile, the run is not a trial or test run, and the owner has [granted that node's push](../../csharp/sindri-skills.md#approve-a-push) for the active revision. Pushes are confined by the sandbox pre-push hook to the run's `wf/<slug>/<short run>/*` branch and scanned by `sindri scrub --pushed`.
 
 **Token budget.** The session's tokens count toward the run's token budget, as a `run_agent` session's do. A `run_skill` node that would start once the run has used its budget fails with `SND-GRAPH-135` and starts no session ([token budget](../spec.md#token-budget)).
 

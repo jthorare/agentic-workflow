@@ -7,6 +7,7 @@ using Aw.Sindri.Features.GetLibraryDoc;
 using Aw.Sindri.Features.GetReviewPage;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Features.ReviewListFacts;
+using Aw.Sindri.Features.RunReviewAction;
 using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Features.SetReviewLogin;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,8 @@ internal static class ReviewServiceCollectionExtensions
         return services
             .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>().AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
             .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>().AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()
+            .AddScoped<IValidator<RunReviewActionRequest>, RunReviewActionValidator>().AddCommand<RunReviewActionRequest, RunReviewActionResponse, RunReviewActionService>()
+            .AddScoped<IValidator<RecordReviewReceipt.RecordReviewReceiptRequest>, AcceptAllValidator<RecordReviewReceipt.RecordReviewReceiptRequest>>().AddCommand<RecordReviewReceipt.RecordReviewReceiptRequest, RecordReviewReceipt.RecordReviewReceiptResponse, RecordReviewReceipt.RecordReviewReceiptService>()
             .AddScoped<FixThreadPoster>().AddScoped<FixRoute>().AddScoped<FixSentRecorder>().AddScoped<FixTargets>()
             .AddScoped<IFixItems, FixItemMaker>().AddScoped<IReviewRepos, ContextReviewRepos>();
     }
@@ -38,6 +41,7 @@ internal static class ReviewServiceCollectionExtensions
         return services
             .AddScoped<ReviewAccountReader>().AddScoped<IValidator<ListReviewsRequest>, AcceptAllValidator<ListReviewsRequest>>().AddQuery<ListReviewsRequest, ListReviewsResponse, ListReviewsService>()
             .AddScoped<IValidator<GetReviewPageRequest>, AcceptAllValidator<GetReviewPageRequest>>().AddQuery<GetReviewPageRequest, ReviewPageModel, GetReviewPageService>()
+            .AddScoped<IValidator<GetReviewReadiness.GetReviewReadinessRequest>, AcceptAllValidator<GetReviewReadiness.GetReviewReadinessRequest>>().AddQuery<GetReviewReadiness.GetReviewReadinessRequest, GetReviewReadiness.GetReviewReadinessResponse, GetReviewReadiness.GetReviewReadinessService>()
             .AddScoped<IReviewPageStore, ContextReviewPageStore>().AddScoped<ReviewPageReader>().AddScoped<ReviewPageFactsReader>().AddScoped<ReviewPageCache>().AddScoped<ReviewPageLibraryReader>()
             .AddScoped<IReviewFacts, ContextReviewFacts>()
             .AddScoped<IReviewLibraryState, ContextLibraryState>()

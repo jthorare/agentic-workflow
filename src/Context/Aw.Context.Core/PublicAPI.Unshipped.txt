@@ -1255,6 +1255,11 @@ Aw.Context.Core.Extract.IRepoReader.Changes(Aw.Context.Core.Engine.ContextRepo! 
 Aw.Context.Core.Extract.IRepoReader.Head(Aw.Context.Core.Engine.ContextRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Context.Core.Extract.IRepoReader.ListFiles(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Context.Core.Extract.IRepoReader.ReadBatch(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, System.Collections.Generic.IReadOnlyList<string!>! paths, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Extract.RepoFile!>!>!>
+Aw.Context.Core.Extract.FileTake
+Aw.Context.Core.Extract.FileTake.FileTake(int maxChars, System.Action<string!, string?>! take) -> void
+Aw.Context.Core.Extract.FileTake.MaxChars.get -> int
+Aw.Context.Core.Extract.FileTake.Take.get -> System.Action<string!, string?>!
+Aw.Context.Core.Extract.IRepoReader.ReadEach(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, System.Collections.Generic.IReadOnlyList<string!>! paths, Aw.Context.Core.Extract.FileTake! take, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Context.Core.Extract.IRepoReader.Read(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Context.Core.Extract.LabelHow
 Aw.Context.Core.Extract.LabelHow.<Clone>$() -> Aw.Context.Core.Extract.LabelHow!
@@ -4912,7 +4917,7 @@ const Aw.Context.Core.History.HistoryRules.ChangesPerRepo = 2147483646 -> int
 const Aw.Context.Core.History.HistoryRules.SubjectChars = 200 -> int
 const Aw.Context.Core.Linking.DecisionExtractor.MaxQuote = 600 -> int
 const Aw.Context.Core.Map.MapChecks.SizeCap = 150 -> int
-const Aw.Context.Core.Map.MapRetention.RetainedVersions = 100 -> int
+const Aw.Context.Core.Map.MapRetention.RetainedVersions = 10 -> int
 const Aw.Context.Core.Models.ChoiceReasons.NoKey = "no-key" -> string!
 const Aw.Context.Core.Models.ChoiceReasons.Off = "off" -> string!
 const Aw.Context.Core.Models.ChoiceReasons.OverCap = "over-cap" -> string!
@@ -9333,6 +9338,7 @@ Aw.Context.Core.Sync.IExternalRecordFeeds.For(Aw.Context.Core.Engine.ContextSett
 Aw.Context.Core.Engine.SlackSource.Workspace.get -> string?
 Aw.Context.Core.Engine.SlackSource.Workspace.init -> void
 Aw.Context.Core.Records.IRecordStore.Count(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Records.SourceCounts!>!>
+Aw.Context.Core.Records.IRecordStore.RecordCount(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Context.Core.Records.SourceCounts
 Aw.Context.Core.Records.SourceCounts.<Clone>$() -> Aw.Context.Core.Records.SourceCounts!
 Aw.Context.Core.Records.SourceCounts.Chunks.get -> int
@@ -10288,9 +10294,13 @@ const Aw.Context.Core.Engine.PageRules.MaxNameLength = 80 -> int
 const Aw.Context.Core.Engine.PageRules.MaxPages = 200 -> int
 Aw.Context.Core.Engine.ContextRepo.Pages.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.PagePin!>!
 Aw.Context.Core.Engine.ContextRepo.Pages.init -> void
+Aw.Context.Core.Engine.ContextRepo.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Engine.ContextRepo.LivingDocs.init -> void
 Aw.Context.Core.Engine.PageSlugs
 Aw.Context.Core.Engine.ProfileRepoEntry.Pages.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.PagePin!>?
 Aw.Context.Core.Engine.ProfileRepoEntry.Pages.init -> void
+Aw.Context.Core.Engine.ProfileRepoEntry.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Context.Core.Engine.ProfileRepoEntry.LivingDocs.init -> void
 static Aw.Context.Core.Engine.PageSlugs.Of(string? name) -> string!
 static Aw.Context.Core.Engine.PageSlugs.Unique(string! slug, System.Collections.Generic.ISet<string!>! taken) -> string!
 Aw.Context.Core.Concepts.PinScope
@@ -11297,6 +11307,12 @@ Aw.Context.Core.Records.PullFacts.Mergeable.get -> bool?
 Aw.Context.Core.Records.PullFacts.Mergeable.init -> void
 Aw.Context.Core.Records.PullFacts.HeadRef.get -> string?
 Aw.Context.Core.Records.PullFacts.HeadRef.init -> void
+Aw.Context.Core.Records.PullFacts.HeadRepo.get -> string?
+Aw.Context.Core.Records.PullFacts.HeadRepo.init -> void
+Aw.Context.Core.Records.PullFacts.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Context.Core.Records.PullFacts.Labels.init -> void
+Aw.Context.Core.Records.PullFacts.Comments.get -> int?
+Aw.Context.Core.Records.PullFacts.Comments.init -> void
 override Aw.Context.Core.Records.PullFacts.ToString() -> string!
 static Aw.Context.Core.Records.PullFacts.operator !=(Aw.Context.Core.Records.PullFacts? left, Aw.Context.Core.Records.PullFacts? right) -> bool
 static Aw.Context.Core.Records.PullFacts.operator ==(Aw.Context.Core.Records.PullFacts? left, Aw.Context.Core.Records.PullFacts? right) -> bool
@@ -11304,7 +11320,7 @@ override Aw.Context.Core.Records.PullFacts.GetHashCode() -> int
 override Aw.Context.Core.Records.PullFacts.Equals(object? obj) -> bool
 Aw.Context.Core.Records.PullFacts.Equals(Aw.Context.Core.Records.PullFacts? other) -> bool
 Aw.Context.Core.Records.PullFacts.<Clone>$() -> Aw.Context.Core.Records.PullFacts!
-Aw.Context.Core.Records.PullFacts.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, out string? HeadSha, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, out bool? Mergeable, out string? HeadRef) -> void
+Aw.Context.Core.Records.PullFacts.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, out string? HeadSha, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, out bool? Mergeable, out string? HeadRef, out string? HeadRepo, out System.Collections.Generic.IReadOnlyList<string!>? Labels, out int? Comments) -> void
 Aw.Context.Core.Records.StoredRecord.Deconstruct(out Aw.Context.Core.Sources.RecordKey Key, out Aw.Context.Core.Sources.SourceId Source, out Aw.Context.Core.Sources.RecordKind Kind, out Aw.Context.Core.Engine.ContextRepoName? Repo, out Aw.Context.Core.Records.AudienceKey? Audience, out string! Title, out string? Url, out string? Author, out Aw.Context.Core.Records.RecordState? State, out string? StateRaw, out System.DateTimeOffset? CreatedAt, out System.DateTimeOffset? UpdatedAt, out System.DateTimeOffset? ClosedAt, out Aw.Context.Core.Sources.SourceVersion Version, out string! TextHash, out string! Ruleset, out bool Blocked, out System.DateTimeOffset? RemovedAt, out System.DateTimeOffset SyncedAt, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordLink!>! Links, out string? Health, out System.DateOnly? DueAt, out string? Description, out Aw.Context.Core.Records.PullFacts? Pull) -> void
 Aw.Context.Core.Records.StoredRecord.Pull.get -> Aw.Context.Core.Records.PullFacts?
 Aw.Context.Core.Records.StoredRecord.Pull.init -> void
@@ -11329,7 +11345,7 @@ Aw.Context.Core.Sync.RecordItem.Pull.get -> Aw.Context.Core.Records.PullFacts?
 Aw.Context.Core.Sync.RecordItem.Pull.init -> void
 Aw.Context.Core.Records.StoredRecord.StoredRecord(Aw.Context.Core.Sources.RecordKey Key, Aw.Context.Core.Sources.SourceId Source, Aw.Context.Core.Sources.RecordKind Kind, Aw.Context.Core.Engine.ContextRepoName? Repo, Aw.Context.Core.Records.AudienceKey? Audience, string! Title, string? Url, string? Author, Aw.Context.Core.Records.RecordState? State, string? StateRaw, System.DateTimeOffset? CreatedAt, System.DateTimeOffset? UpdatedAt, System.DateTimeOffset? ClosedAt, Aw.Context.Core.Sources.SourceVersion Version, string! TextHash, string! Ruleset, bool Blocked, System.DateTimeOffset? RemovedAt, System.DateTimeOffset SyncedAt, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordLink!>! Links, string? Health = null, System.DateOnly? DueAt = null, string? Description = null, Aw.Context.Core.Records.PullFacts? Pull = null) -> void
 Aw.Context.Core.Records.ReviewedCommit.ReviewedCommit(string! Login, string! Commit, int? NewCommits, string? State = null) -> void
-Aw.Context.Core.Records.PullFacts.PullFacts(System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, string? HeadSha, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, bool? Mergeable = null, string? HeadRef = null) -> void
+Aw.Context.Core.Records.PullFacts.PullFacts(System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, string? HeadSha, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, bool? Mergeable = null, string? HeadRef = null, string? HeadRepo = null, System.Collections.Generic.IReadOnlyList<string!>? Labels = null, int? Comments = null) -> void
 Aw.Context.Core.Linear.ILinearLookups
 Aw.Context.Core.Linear.ILinearLookups.Fetch(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamLookups!>!>!>
 Aw.Context.Core.Linear.ILinearLookups.FetchWorkspaceUrlKey(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
@@ -11624,6 +11640,7 @@ Aw.Context.Core.Records.RecordBatch.Guard.init -> void
 Aw.Context.Core.Records.RecordBatch.Position.get -> Aw.Context.Core.Records.SyncPosition?
 Aw.Context.Core.Records.RecordBatch.RecordBatch(Aw.Context.Core.Sources.SourceId Source, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordWrite!>! Records, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! Removed, Aw.Context.Core.Records.SyncPosition? Position, System.DateTimeOffset At, bool Guard = false) -> void
 static Aw.Context.Core.Sync.RecordBatches.From(Aw.Context.Core.Sources.SourceId source, Aw.Context.Core.Sync.RecordPage! page, Aw.Context.Core.Trust.Scrubbers! scrubbers, System.DateTimeOffset at) -> Aw.Context.Core.Records.RecordBatch!
+static Aw.Context.Core.Sync.RecordBatches.Stored(string! title, string? description, string! withheld, Aw.Context.Core.Trust.Scrubbers! scrubbers) -> (string! Title, string? Description)
 virtual Aw.Context.Core.Sync.RecordFeed.Guard.get -> bool
 Aw.Context.Core.Linear.LinearHubErrors
 Aw.Context.Core.Sync.ILinearIssueReads
@@ -12691,6 +12708,8 @@ Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!
 Aw.Context.Core.Records.IRecordStore.DueForReread(Aw.Context.Core.Sources.SourceId source, System.DateTimeOffset staleBefore, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!>!>
 virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.RecordKey, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
 Aw.Context.Core.Sync.SourceProgress.NeedsRecovery() -> bool
+Aw.Context.Core.Linear.ILinearProjectUpdates
+Aw.Context.Core.Linear.ILinearProjectUpdates.Fetch(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!>!>
 Aw.Context.Core.Linear.ILinearProjectUpdateStore
 Aw.Context.Core.Linear.ILinearProjectUpdateStore.ForProject(Aw.Context.Core.Sources.ExternalId projectId, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!>!>
 Aw.Context.Core.Linear.ILinearProjectUpdateStore.Put(Aw.Context.Core.Linear.LinearProjectUpdateRow! update, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
@@ -12734,3 +12753,166 @@ override Aw.Context.Core.Linear.LinearReplyDraft.GetHashCode() -> int
 override Aw.Context.Core.Linear.LinearReplyDraft.ToString() -> string!
 static Aw.Context.Core.Linear.LinearReplyDraft.operator !=(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
 static Aw.Context.Core.Linear.LinearReplyDraft.operator ==(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
+Aw.Context.Core.Facade.IContextLinearProjectWrites
+Aw.Context.Core.Facade.IContextLinearProjectWrites.AsStored(Aw.Context.Core.Linear.LinearProjectView! live, Aw.Context.Core.Engine.ContextScope! scope) -> Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView!>!
+Aw.Context.Core.Facade.IContextLinearProjectWrites.ChangeProject(Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectChange! change, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectWriteOutcome!>!>
+Aw.Context.Core.Facade.IContextLinearProjectWrites.CreateProject(Aw.Context.Core.Linear.LinearProjectDraft! draft, Aw.Context.Core.Linear.LinearClientId! clientId, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectWriteOutcome!>!>
+Aw.Context.Core.Facade.IContextLinearProjectWrites.LiveProject(Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView!>!>
+Aw.Context.Core.Facade.IContextLinearProjectWrites.PostProjectUpdate(Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectUpdateDraft! update, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectWriteOutcome!>!>
+Aw.Context.Core.Linear.ILinearProjectLiveReads
+Aw.Context.Core.Linear.ILinearProjectLiveReads.Project(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId projectId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView?>!>
+Aw.Context.Core.Linear.ILinearProjectLiveReads.ProjectUpdate(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId updateId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectUpdateRow?>!>
+Aw.Context.Core.Linear.ILinearProjectWrites
+Aw.Context.Core.Linear.ILinearProjectWrites.CreateProject(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Linear.LinearProjectDraft! draft, Aw.Context.Core.Linear.LinearClientId! clientId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView!>!>
+Aw.Context.Core.Linear.ILinearProjectWrites.CreateProjectUpdate(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectUpdateDraft! update, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!>
+Aw.Context.Core.Linear.ILinearProjectWrites.UpdateProject(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectChange! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView!>!>
+Aw.Context.Core.Linear.LinearProjectChange
+Aw.Context.Core.Linear.LinearProjectChange.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectChange!
+Aw.Context.Core.Linear.LinearProjectChange.Deconstruct(out Aw.Context.Core.Linear.LinearFieldChange<string!> Name, out Aw.Context.Core.Linear.LinearFieldChange<string?> Description, out Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?> LeadId, out Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> StartDate, out Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> TargetDate) -> void
+Aw.Context.Core.Linear.LinearProjectChange.Name.get -> Aw.Context.Core.Linear.LinearFieldChange<string!>
+Aw.Context.Core.Linear.LinearProjectChange.Name.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.Description.get -> Aw.Context.Core.Linear.LinearFieldChange<string?>
+Aw.Context.Core.Linear.LinearProjectChange.Description.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.LeadId.get -> Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?>
+Aw.Context.Core.Linear.LinearProjectChange.LeadId.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.StartDate.get -> Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>
+Aw.Context.Core.Linear.LinearProjectChange.StartDate.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.TargetDate.get -> Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>
+Aw.Context.Core.Linear.LinearProjectChange.TargetDate.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.Equals(Aw.Context.Core.Linear.LinearProjectChange? other) -> bool
+Aw.Context.Core.Linear.LinearProjectChange.LinearProjectChange(Aw.Context.Core.Linear.LinearFieldChange<string!> Name = default(Aw.Context.Core.Linear.LinearFieldChange<string!>), Aw.Context.Core.Linear.LinearFieldChange<string?> Description = default(Aw.Context.Core.Linear.LinearFieldChange<string?>), Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?> LeadId = default(Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?>), Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> StartDate = default(Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>), Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> TargetDate = default(Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>)) -> void
+override Aw.Context.Core.Linear.LinearProjectChange.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectChange.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectChange.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectChange.operator !=(Aw.Context.Core.Linear.LinearProjectChange? left, Aw.Context.Core.Linear.LinearProjectChange? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectChange.operator ==(Aw.Context.Core.Linear.LinearProjectChange? left, Aw.Context.Core.Linear.LinearProjectChange? right) -> bool
+Aw.Context.Core.Linear.LinearProjectChange.IsEmpty.get -> bool
+Aw.Context.Core.Linear.LinearProjectDraft
+Aw.Context.Core.Linear.LinearProjectDraft.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectDraft!
+Aw.Context.Core.Linear.LinearProjectDraft.Deconstruct(out string! Name, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! TeamIds, out string? Description, out Aw.Context.Core.Sources.ExternalId? LeadId, out System.DateOnly? StartDate, out System.DateOnly? TargetDate) -> void
+Aw.Context.Core.Linear.LinearProjectDraft.Name.get -> string!
+Aw.Context.Core.Linear.LinearProjectDraft.Name.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.TeamIds.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>!
+Aw.Context.Core.Linear.LinearProjectDraft.TeamIds.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.Description.get -> string?
+Aw.Context.Core.Linear.LinearProjectDraft.Description.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.LeadId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearProjectDraft.LeadId.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.StartDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectDraft.StartDate.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.TargetDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectDraft.TargetDate.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.Equals(Aw.Context.Core.Linear.LinearProjectDraft? other) -> bool
+Aw.Context.Core.Linear.LinearProjectDraft.LinearProjectDraft(string! Name, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! TeamIds, string? Description = null, Aw.Context.Core.Sources.ExternalId? LeadId = null, System.DateOnly? StartDate = null, System.DateOnly? TargetDate = null) -> void
+override Aw.Context.Core.Linear.LinearProjectDraft.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectDraft.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectDraft.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectDraft.operator !=(Aw.Context.Core.Linear.LinearProjectDraft? left, Aw.Context.Core.Linear.LinearProjectDraft? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectDraft.operator ==(Aw.Context.Core.Linear.LinearProjectDraft? left, Aw.Context.Core.Linear.LinearProjectDraft? right) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdateDraft
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectUpdateDraft!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Deconstruct(out string! Health, out string! Body, out Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Health.get -> string!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Health.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Body.get -> string!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Body.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.ClientId.get -> Aw.Context.Core.Linear.LinearClientId!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.ClientId.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Equals(Aw.Context.Core.Linear.LinearProjectUpdateDraft? other) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.LinearProjectUpdateDraft(string! Health, string! Body, Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+override Aw.Context.Core.Linear.LinearProjectUpdateDraft.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectUpdateDraft.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectUpdateDraft.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectUpdateDraft.operator !=(Aw.Context.Core.Linear.LinearProjectUpdateDraft? left, Aw.Context.Core.Linear.LinearProjectUpdateDraft? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectUpdateDraft.operator ==(Aw.Context.Core.Linear.LinearProjectUpdateDraft? left, Aw.Context.Core.Linear.LinearProjectUpdateDraft? right) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectUpdatePosted!
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Deconstruct(out Aw.Context.Core.Linear.LinearProjectUpdateRow! Update, out bool Stored) -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Update.get -> Aw.Context.Core.Linear.LinearProjectUpdateRow!
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Update.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Stored.get -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Stored.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.FoundOnReread.get -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.FoundOnReread.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Equals(Aw.Context.Core.Linear.LinearProjectUpdatePosted? other) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.LinearProjectUpdatePosted(Aw.Context.Core.Linear.LinearProjectUpdateRow! Update, bool Stored) -> void
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectUpdatePosted.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectUpdatePosted.operator !=(Aw.Context.Core.Linear.LinearProjectUpdatePosted? left, Aw.Context.Core.Linear.LinearProjectUpdatePosted? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectUpdatePosted.operator ==(Aw.Context.Core.Linear.LinearProjectUpdatePosted? left, Aw.Context.Core.Linear.LinearProjectUpdatePosted? right) -> bool
+Aw.Context.Core.Linear.LinearProjectView
+Aw.Context.Core.Linear.LinearProjectView.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectView!
+Aw.Context.Core.Linear.LinearProjectView.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Name, out string? Description, out string? Url, out string? State, out Aw.Context.Core.Sources.ExternalId? LeadId, out System.DateOnly? StartDate, out System.DateOnly? TargetDate, out System.Collections.Generic.IReadOnlyList<string!>! TeamKeys, out System.DateTimeOffset UpdatedAt) -> void
+Aw.Context.Core.Linear.LinearProjectView.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearProjectView.Id.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Name.get -> string!
+Aw.Context.Core.Linear.LinearProjectView.Name.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Description.get -> string?
+Aw.Context.Core.Linear.LinearProjectView.Description.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Url.get -> string?
+Aw.Context.Core.Linear.LinearProjectView.Url.init -> void
+Aw.Context.Core.Linear.LinearProjectView.State.get -> string?
+Aw.Context.Core.Linear.LinearProjectView.State.init -> void
+Aw.Context.Core.Linear.LinearProjectView.LeadId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearProjectView.LeadId.init -> void
+Aw.Context.Core.Linear.LinearProjectView.StartDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectView.StartDate.init -> void
+Aw.Context.Core.Linear.LinearProjectView.TargetDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectView.TargetDate.init -> void
+Aw.Context.Core.Linear.LinearProjectView.TeamKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Linear.LinearProjectView.TeamKeys.init -> void
+Aw.Context.Core.Linear.LinearProjectView.UpdatedAt.get -> System.DateTimeOffset
+Aw.Context.Core.Linear.LinearProjectView.UpdatedAt.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Equals(Aw.Context.Core.Linear.LinearProjectView? other) -> bool
+Aw.Context.Core.Linear.LinearProjectView.LinearProjectView(Aw.Context.Core.Sources.ExternalId Id, string! Name, string? Description, string? Url, string? State, Aw.Context.Core.Sources.ExternalId? LeadId, System.DateOnly? StartDate, System.DateOnly? TargetDate, System.Collections.Generic.IReadOnlyList<string!>! TeamKeys, System.DateTimeOffset UpdatedAt) -> void
+override Aw.Context.Core.Linear.LinearProjectView.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectView.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectView.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectView.operator !=(Aw.Context.Core.Linear.LinearProjectView? left, Aw.Context.Core.Linear.LinearProjectView? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectView.operator ==(Aw.Context.Core.Linear.LinearProjectView? left, Aw.Context.Core.Linear.LinearProjectView? right) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteApplied
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteApplied!
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Deconstruct(out Aw.Context.Core.Linear.LinearProjectView! Project) -> void
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Project.get -> Aw.Context.Core.Linear.LinearProjectView!
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Project.init -> void
+Aw.Context.Core.Linear.LinearProjectWriteApplied.FoundOnReread.get -> bool
+Aw.Context.Core.Linear.LinearProjectWriteApplied.FoundOnReread.init -> void
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Equals(Aw.Context.Core.Linear.LinearProjectWriteApplied? other) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteApplied.LinearProjectWriteApplied(Aw.Context.Core.Linear.LinearProjectView! Project) -> void
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectWriteApplied.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteApplied.operator !=(Aw.Context.Core.Linear.LinearProjectWriteApplied? left, Aw.Context.Core.Linear.LinearProjectWriteApplied? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteApplied.operator ==(Aw.Context.Core.Linear.LinearProjectWriteApplied? left, Aw.Context.Core.Linear.LinearProjectWriteApplied? right) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteUnknown
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteUnknown!
+Aw.Context.Core.Linear.LinearProjectWriteUnknown.Equals(Aw.Context.Core.Linear.LinearProjectWriteUnknown? other) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteUnknown.LinearProjectWriteUnknown() -> void
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectWriteUnknown.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteUnknown.operator !=(Aw.Context.Core.Linear.LinearProjectWriteUnknown? left, Aw.Context.Core.Linear.LinearProjectWriteUnknown? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteUnknown.operator ==(Aw.Context.Core.Linear.LinearProjectWriteUnknown? left, Aw.Context.Core.Linear.LinearProjectWriteUnknown? right) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteOutcome
+Aw.Context.Core.Linear.LinearProjectWriteOutcome.LinearProjectWriteOutcome(Aw.Context.Core.Linear.LinearProjectWriteOutcome! original) -> void
+abstract Aw.Context.Core.Linear.LinearProjectWriteOutcome.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteOutcome!
+override Aw.Context.Core.Linear.LinearProjectWriteOutcome.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteOutcome.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteOutcome.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectWriteOutcome.operator !=(Aw.Context.Core.Linear.LinearProjectWriteOutcome? left, Aw.Context.Core.Linear.LinearProjectWriteOutcome? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteOutcome.operator ==(Aw.Context.Core.Linear.LinearProjectWriteOutcome? left, Aw.Context.Core.Linear.LinearProjectWriteOutcome? right) -> bool
+virtual Aw.Context.Core.Linear.LinearProjectWriteOutcome.EqualityContract.get -> System.Type!
+virtual Aw.Context.Core.Linear.LinearProjectWriteOutcome.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+virtual Aw.Context.Core.Linear.LinearProjectWriteOutcome.PrintMembers(System.Text.StringBuilder! builder) -> bool
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectName(string? name) -> Aw.Kernel.Error?
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectDraft(Aw.Context.Core.Linear.LinearProjectDraft! draft) -> Aw.Kernel.Error?
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectChange(Aw.Context.Core.Linear.LinearProjectChange! change) -> Aw.Kernel.Error?
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectUpdate(Aw.Context.Core.Linear.LinearProjectUpdateDraft! update) -> Aw.Kernel.Error?
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.init -> void
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.get -> Aw.Context.Core.Sources.RecordKey?
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.init -> void

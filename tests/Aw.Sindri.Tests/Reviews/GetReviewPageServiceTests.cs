@@ -140,6 +140,21 @@ public sealed class GetReviewPageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_header_links_the_issue_keys_the_title_and_the_branch_name_next_to_the_records_own()
+    {
+        await Approve();
+        _pull.Title = "ENG-12 add retry budget";
+        var pull = _forge.Add(new PullRepo("github.com", "acme", "api"), 2072, "joi/ops-7-fix-queue", Head);
+        pull.Title = "ENG-12 add retry budget";
+        pull.Author = "sam-dev";
+        _ = _store.With(new ReviewPageStored(Title: null, Author: null, Draft: false, Url: null, UpdatedAt: null, ["WEB-1"], new ReviewPageLibraryFacts(Error: null, [], Doc: null, [], [], Hidden: 0), ["ENG", "OPS"]));
+
+        var page = await Read(number: 2072);
+
+        Assert.Equal(["WEB-1", "ENG-12", "OPS-7"], page.Value.Pr.Issues.Select(i => i.Key), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_credential_that_posts_as_the_author_makes_the_pr_one_a_fix_thread_can_be_posted_on()
     {
         await Approve();
@@ -230,6 +245,17 @@ public sealed class GetReviewPageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task When_no_forge_is_configured_the_page_surfaces_no_forge_instead_of_offline()
+    {
+        await Approve();
+        _forge.GetFailure = SindriErrors.NoForge.With("the profile has no workflow.forge.adapter");
+
+        var error = (await Read()).Error;
+
+        Assert.Equal(SindriErrors.NoForge.Code, error.Code);
+    }
+
+    [Fact]
     public async Task A_failed_files_read_makes_error_panels_not_a_failed_page()
     {
         await Approve();
@@ -284,4 +310,73 @@ public sealed class GetReviewPageServiceTests : IDisposable
 
         Assert.Equal(none.IsError ? none.Error.Code : "ok", invalid.IsError ? invalid.Error.Code : "ok");
     }
+
+    [Fact]
+    public async Task A_jev_guide_is_cached_per_head_sha_and_reclassified_when_head_or_model_changes()
+    {
+        await Approve();
+        var home = new FakeSindriHome(_home.Path);
+        var classifier = new FakeReviewGuideClassifier(
+            input => ReviewGuideBuilder.FromScores(input, new Dictionary<string, ReviewGuideFile>(StringComparer.Ordinal)
+            {
+                ["src/A.cs"] = new("src/A.cs", ReviewGuideBuilder.MustReviewKey, 2.9, "logic", ["auth"]),
+            }, "jev-1.16.0"),
+            model: "jev-1.16.0");
+        var service = WithGuide(home, classifier);
+
+        var first = (await service.Handle(new GetReviewPageRequest("acme", "api", 2071), Token)).Value;
+        var second = (await service.Handle(new GetReviewPageRequest("acme", "api", 2071), Token)).Value;
+
+        Assert.Equal(1, classifier.Calls);
+        Assert.Equal(("jev", "jev-1.16.0"), (first.Guide?.Source, first.Guide?.Model));
+        Assert.Equal(("jev", "jev-1.16.0"), (second.Guide?.Source, second.Guide?.Model));
+
+        // Model upgrade is a deliberate cache miss even on the same headSha.
+        classifier.Model = "jev-1.17.0";
+        classifier.Handler = input => ReviewGuideBuilder.FromScores(input, new Dictionary<string, ReviewGuideFile>(StringComparer.Ordinal)
+        {
+            ["src/A.cs"] = new("src/A.cs", ReviewGuideBuilder.MustReviewKey, 2.8, "logic", []),
+        }, "jev-1.17.0");
+        var upgraded = (await service.Handle(new GetReviewPageRequest("acme", "api", 2071), Token)).Value;
+
+        Assert.Equal(2, classifier.Calls);
+        Assert.Equal("jev-1.17.0", upgraded.Guide?.Model);
+
+        // Moving to a new headSha invokes the classifier again.
+        var nextHead = new string('b', 40);
+        _forge.HeadScript.Enqueue(nextHead);
+        _forge.HeadScript.Enqueue(nextHead);
+        var moved = (await service.Handle(new GetReviewPageRequest("acme", "api", 2071), Token)).Value;
+
+        Assert.Equal(3, classifier.Calls);
+        Assert.Equal(nextHead, moved.Pr.Head.Sha);
+    }
+
+    [Fact]
+    public async Task A_heuristic_fallback_guide_is_not_permanently_cached_so_jev_recovery_upgrades_the_same_head()
+    {
+        await Approve();
+        var home = new FakeSindriHome(_home.Path);
+        var classifier = new FakeReviewGuideClassifier(ReviewGuideBuilder.BuildHeuristic, model: "jev-1.16.0");
+        var service = WithGuide(home, classifier);
+
+        var fallback = (await service.Handle(new GetReviewPageRequest("acme", "api", 2071), Token)).Value;
+        Assert.Equal("heuristic", fallback.Guide?.Source);
+        Assert.Null(fallback.Guide?.Model);
+        Assert.Equal(1, classifier.Calls);
+
+        classifier.Handler = input => ReviewGuideBuilder.FromScores(input, new Dictionary<string, ReviewGuideFile>(StringComparer.Ordinal)
+        {
+            ["src/A.cs"] = new("src/A.cs", ReviewGuideBuilder.MustReviewKey, 2.9, "logic", []),
+        }, "jev-1.16.0");
+        var recovered = (await service.Handle(new GetReviewPageRequest("acme", "api", 2071), Token)).Value;
+        var cached = (await service.Handle(new GetReviewPageRequest("acme", "api", 2071), Token)).Value;
+
+        Assert.Equal(2, classifier.Calls);
+        Assert.Equal(("jev", "jev-1.16.0"), (recovered.Guide?.Source, recovered.Guide?.Model));
+        Assert.Equal(("jev", "jev-1.16.0"), (cached.Guide?.Source, cached.Guide?.Model));
+    }
+
+    private GetReviewPageService WithGuide(FakeSindriHome home, IReviewGuideClassifier classifier) =>
+        new(_h.Profiles, _store, new ReviewPageReader(_forge), new ReviewPageFactsReader(_forge, new FakeReviewEvidence(), new Status(), _h.Clock), new ReviewPageCache(new FileReviewPages(home, _h.Clock), _summaries, new Status(), _h.Clock), new FakeGitHubAccount(), classifier);
 }

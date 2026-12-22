@@ -15,4 +15,6 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Actions">The new action ids, or null.</param>
 /// <param name="Source">The new source, or null.</param>
 /// <param name="Edges">The row's whole edge set when it changed, or null.</param>
-public sealed record HomeRowChanged(HomeRowId Id, long Version, string? Title, IReadOnlyList<HomeFact>? Facts, string? WaitsOn, HomeRank? Rank, IReadOnlyList<HomeBlocked>? BlocksList, IReadOnlyList<HomeLink>? Links, IReadOnlyList<string>? Actions, HomeSource? Source, IReadOnlyList<HomeEdge>? Edges);
+/// <param name="Decision">The row's whole decision record when it changed (issue 5250), or null.</param>
+/// <param name="Repo">The row's profile repo, or null. It fills in a row that has none; a row that has one keeps it.</param>
+public sealed record HomeRowChanged(HomeRowId Id, long Version, string? Title, IReadOnlyList<HomeFact>? Facts, string? WaitsOn, HomeRank? Rank, IReadOnlyList<HomeBlocked>? BlocksList, IReadOnlyList<HomeLink>? Links, IReadOnlyList<string>? Actions, HomeSource? Source, IReadOnlyList<HomeEdge>? Edges, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] HomeDecision? Decision = null, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] RepoName? Repo = null);

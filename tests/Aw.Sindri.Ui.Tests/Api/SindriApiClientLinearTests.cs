@@ -230,16 +230,16 @@ public sealed class SindriApiClientLinearTests
     }
 
     [Theory]
-    [InlineData("applied", null, null)]
-    [InlineData("applied-store-failed", "SND-LINEAR-013", null)]
-    [InlineData("already-applied", null, true)]
-    [InlineData("session", null, null)]
-    public async Task LinearChange_reads_an_applied_edit_with_the_re_read_issue(string scenario, string? warning, bool? already)
+    [InlineData("applied", null, null, "In Review")]
+    [InlineData("applied-store-failed", "SND-LINEAR-013", null, "In Review")]
+    [InlineData("already-applied", null, true, "In Review")]
+    [InlineData("session", null, null, "<untrusted source=\"sindri:linear\">In Review</untrusted>")]   // #4980: a session's answer is fenced, as its read is
+    public async Task LinearChange_reads_an_applied_edit_with_the_re_read_issue(string scenario, string? warning, bool? already, string state)
     {
         var result = await Client(Served("linear-change", scenario)).LinearChange(_api, "ENG-12", _noFields, _noFields, Token);
 
         var applied = Assert.IsType<LinearChangeApplied>(result.Value);
-        Assert.Equal(("applied", warning, already, "ENG-12", "In Review"), (applied.Outcome, applied.Warning, applied.AlreadyApplied, applied.Issue.Key, applied.Issue.State.Name));
+        Assert.Equal(("applied", warning, already, "ENG-12", state), (applied.Outcome, applied.Warning, applied.AlreadyApplied, applied.Issue.Key, applied.Issue.State.Name));
         Assert.Equal(true, applied.Issue.Write?.Allowed);
     }
 
@@ -290,6 +290,39 @@ public sealed class SindriApiClientLinearTests
         Assert.Equal("""{"clientId":"c-1","body":"Say \"hi\""}""", canned.Bodies[0], StringComparer.Ordinal);
         Assert.Equal((false, "5d0a4f6e-3b1c-4c0e-9a57-2f1d8c9b7e01", true, "Joi Example"), (posted.Slow, posted.ClientId, posted.Comment.Sindri, posted.Comment.Author.Name));
         Assert.True(Assert.IsType<LinearCommentPosted>(slow.Value).Slow);
+    }
+
+    [Fact]
+    public async Task LinearReply_posts_to_the_comment_route_with_the_parent_and_reads_the_comment()
+    {
+        var canned = Served("linear-comment", "applied");
+
+        var posted = Assert.IsType<LinearCommentPosted>((await Client(canned).LinearReply(_api, "ENG-12", new LinearCommentBody("c-1", "hi", "parent-1"), Token)).Value);
+
+        Assert.Equal(HttpMethod.Post, canned.Methods[0]);
+        Assert.Equal("/sindri/linear/issues/ENG-12/comments", canned.Seen[0].AbsolutePath);
+        Assert.Equal("""{"clientId":"c-1","body":"hi","parentId":"parent-1"}""", canned.Bodies[0], StringComparer.Ordinal);
+        Assert.Equal("00000000-0000-4000-8000-0000000000f3", posted.Comment.Id);
+    }
+
+    [Fact]
+    public async Task LinearIssue_reads_a_replys_parent_id_and_none_for_a_top_level_comment()
+    {
+        var body = JsonNode.Parse(GoldenFiles.Api("linear-issue", "full"))!;
+        body["comments"]![0]!["parentId"] = "00000000-0000-4000-8000-0000000000f1";
+
+        var issue = (await Client(new Canned(HttpStatusCode.OK, body.ToJsonString())).LinearIssue(_api, "ENG-12", Token)).Value;
+
+        Assert.Equal(("00000000-0000-4000-8000-0000000000f1", null), (issue.Comments[0].ParentId, issue.Comments[1].ParentId));
+    }
+
+    // The served body itself, not a name typed here: renaming the field on the server must turn this red.
+    [Fact]
+    public async Task LinearIssue_reads_the_parent_id_the_route_serves_for_a_reply()
+    {
+        var issue = (await Client(Ok("linear-issue", "session")).LinearIssue(_api, "ENG-12", Token)).Value;
+
+        Assert.Equal("00000000-0000-4000-8000-0000000000f2", Assert.Single(issue.Comments, c => c.ParentId is not null).ParentId);
     }
 
     [Fact]

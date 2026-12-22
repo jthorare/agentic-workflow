@@ -31,6 +31,9 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `todo` | `TodoSettings` | no | none | The todo list's settings (todo spec `2026-11-07-sindri-todo-design.md` §4.5). `todo.obsidian` (`{ vault, note }`) is the one Obsidian note the todos sync with: `vault` is the `name` of one of `context.sources.library.vaults`, and `note` is a path inside that vault, such as `Todo.md`: relative, ending `.md`, no `..`, not inside a dot folder, not matched by the vault's `deny` globs. A bad value is `SND-TODO-002` with the key path (`profile validate`, `profile set`, `todo note set` and the Settings card all refuse it). Write both fields with `sindri todo note set <vault> <note>` and take the key out with `sindri todo note stop`; both are live at once. The note must not be a symlink or have more than one hard link, which `POST /sindri/todos/note/check` and the sync check where the file is read. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `worktrees` | `WorktreeSettings` | no | none | How Sindri makes the worktrees its launches work in, and the worktree root (boards spec PR 2). `worktrees.strategy` is `git_worktree` (the default, `git worktree add`) or `clove` (a copy-on-write clone through the clove CLI); `worktrees.root` is the folder of per-repo roots. A bad value is `SND-PROFILE-002` with the key path. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `boards` | `BoardSettings` | no | none | The boards' settings (boards spec `2026-12-15-sindri-clawban-boards`, D14). `boards.prSync` says which open PRs a board shows beside its cards and when one counts as stale. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `digest` | `DigestSettings` | no | off | The daily digest and the maintenance notes that stay quiet (issue 5255). Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `mcp` | `McpProfileSettings` | no | `surface: full` | Which tools `/sindri/mcp` lists (Executor MCP layer, PR 2). `mcp.surface: compact` lists the eight core tools (`sindri_status`, `sindri_queue`, `sindri_item`, `sindri_request`, `sindri_handoff`, `agent_bind`, `worktree_create`, `workflow_run`); every other tool stays callable by name, and a request with `X-Sindri-Catalog: full` (an Executor indexing the long tail) lists all of them. `full` lists every tool. Edits apply on save. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `harness` | `HarnessProfileSettings` | no | none | Agent-harness runtime settings. `harness.gateway` (`{ enabled }`; `harness.gateway.enabled: true`) turns on the tokenized gateway: `POST /sindri/gateway/tokens` (the owner's; `sindri gateway token`) mints a one-hour bearer token scoped to the profiled repo that holds the caller's directory, and `/sindri/gateway/mcp` serves the same tools as `/sindri/mcp` to a caller that sends it as `Authorization: Bearer <token>`. The repo comes from the token, never from a header. Off by default (`SND-GATEWAY-001`); a missing, unknown or expired token is 401 `SND-GATEWAY-003`. Tokens live in memory, only their SHA-256 is kept, and a restart ends them. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 
 ### `repos[]`
 
@@ -74,7 +77,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `design` | object (`models`) | no | none | The design writer and lens models (line spec §4; see `workflow.design` below) |
 | `review` | object (`models`) | no | none | The review lens model (line spec §7.4) |
 | `steps` | object (`longMax`) | no | none | The longest a block Step may declare (line spec LN-WF7) |
-| `docs` | object (`globs`, `sync`) | no | none | Where docs sync may write (line spec §7.6) and whether it runs (`workflow.docs.sync`, below) |
+| `docs` | object (`globs`, `sync`, `livingDocs`) | no | none | Where docs sync may write (line spec §7.6) and whether it runs (`workflow.docs.sync`, below) |
 | `scoping` | object (`historyWindow`) | no | none | The scoping recipe's keys (see `workflow.scoping.historyWindow` below) |
 | `poll` | object (`intervalSeconds`, `catchUpPages`) | no | none | How connections are polled for events that start workflows (`connection_event` trigger, `docs/workflows/blocks/poll.md`); see `workflow.poll.intervalSeconds` and `workflow.poll.catchUpPages` below |
 | `http` | object (`hosts`) | no | none | What a workflow `http` node may reach (agent-first PR 9; see `workflow.http.hosts` below) |
@@ -136,6 +139,7 @@ Line spec Appendix D and LN-WF9. Every key is optional and applies on save. A pr
 | `workflow.budget.tokens` | integer, above 0 | no | none (no cap) | The most tokens one workflow run's `prompt`, `run_agent` and `run_skill` nodes may use when the workflow's spec sets no `budget.tokens` (#3805). A node that would start at or over it fails with `SND-GRAPH-135`. The spec's own budget wins. 0 or less is refused when you save it. A change needs a re-approval (it is in the profile diff) |
 | `workflow.editor` | `sheet` or `steps` | no | `sheet` | Which workflow editor the app opens. Any other value is a profile error that names both. `sindri profile set workflow.editor steps` sets it; `GET /sindri/profile` serves it as `workflowEditor` (null when unset) |
 | `workflow.docs.globs` | string[] | no | `docs/**`, `*.md` | The paths docs sync may write (BD5): repo-relative globs with `/` separators and no `..`, as `index.denyPaths` takes them |
+| `workflow.docs.livingDocs` | string[] | no | unset (off) | Repo-relative globs of git-tracked living docs, such as `infra/projects/**/*.md`. The repo-docs pass indexes the files they match beside the default doc globs, once per path, and `index.denyPaths` still wins. Same glob rules as `index.denyPaths`. Unset leaves the key out of the canonical JSON, so an existing profile's hash holds. The doc stays a `doc` record: there is no separate `living-doc` kind |
 
 `workflow.effects` gains no key of its own: the line's effects (`effect.line.start-phase`, `effect.line.report`, `effect.pr.open`) are entries of the allowlist. Code reads the values with their defaults through `LineProfile` (`Aw.Sindri.Core.Profile`).
 
@@ -435,6 +439,7 @@ In the spec's terms tightening needs no re-approval and loosening (a longer limi
 | `cachePaths` | list of relative paths | none | Extra cache paths |
 | `login` | `{ source }` | none | This repo's login source; the most specific value wins (repo, then target, then profile) |
 | `prepare` | `{ dirs }` | none | The host-side prepare (spec §3.8): `dirs` is a list of `{ dir, tool, allowScripts }` (`tool` is `npm ci`, `allowScripts` the packages whose install scripts may run) |
+| `allowPush` | boolean | `false` | Owner approval for sandboxed `run_skill` (with `pushes: true`) and `run_agent` (with `allowPush: true`) steps on this repo to push to their run branch (`wf/<slug>/<short run>/*`) and open PRs |
 
 `sandbox.repos.<repo>.prepare.dirs[]`: `dir` (a path relative to the repo, no `..`), `tool` (`npm ci`, the only prepare tool) and `allowScripts` (the packages whose install scripts may run; none by default).
 
@@ -446,7 +451,7 @@ sandbox:
         dirs: [{dir: scripts, tool: npm ci}]   # this repo's only lockfile is scripts/package-lock.json
 ```
 
-`sandbox.credentials`: `github` is `none` (default) or `agent-app` (SB-7).
+`sandbox.credentials`: `github` is `none` (default), `agent-app` (SB-7: mints a 1 h GitHub App installation token), or `profile-token` (resolves `context.sources.github.token` host-side via `ISecretPointers` and hands it to the `gh` and `git-credential-sindri` shims via the same 0600 token file).
 
 `sandbox.login`: `source` is `owner-copy` (default) or `separate-login`; `targets` is a map of agent id to source (a per-agent override). A
 recipe or Step may ask for a stricter source and never a looser one (`owner-copy` < `separate-login`). An unknown source id is a profile
@@ -477,4 +482,35 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |
 | `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
+| `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
+| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter` (`boards.babysitter.allowedReviewers`): GitHub logins whose PR review comments may trigger automated `address-review` runs. Comments from any login outside this list are ignored (fail closed). |
+| `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |
+| `enabled` | `true` or `false` | no | `false` | Under `boards.triage`: whether incoming on-call Linear bug assignments auto-start the configured workflow (`bug-to-pr` by default). Disabling preserves existing cards, decisions and history. |
+| `connection` | string | no | none | Under `boards.triage`: Linear connection name to poll (for example `linear:work`). |
+| `assigneeId` | string | no | viewer | Under `boards.triage` (`assignee`): immutable Linear user ID watched for on-call assignment; defaults to the connected Linear viewer. |
+| `bugLabelId` | string | no | none | Under `boards.triage` (`bugLabel`): immutable Linear label ID required before auto-starting the workflow. |
+| `allowedStateIds` | list of strings | no | none | Under `boards.triage` (`allowedStates`): immutable Linear workflow state IDs eligible for auto-start. |
+| `allowedStateTypes` | list of strings | no | non-terminal | Under `boards.triage`: Linear workflow state types eligible for auto-start (for example `triage`, `backlog`, `unstarted`). |
+| `workflowSlug` | string | no | `bug-to-pr` | Under `boards.triage`: workflow slug started for matching on-call bugs. |
+| `defaultRepo` | string | no | none | Under `boards.triage`: destination repository name when no team mapping matches. |
+| `teamRepos` | mapping of string to string | no | none | Under `boards.triage`: map of immutable Linear team ID (or team key) to destination repository name; ambiguous repos escalate to the owner instead of guessing. |
+| `boardId` | string | no | none | Under `boards.triage` (`board`): optional destination board ID passed to the workflow payload. |
 
+### `digest`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `enabled` | bool | no | `false` | Turns on the digest and the `quiet` list. While it is off, the other keys are checked and do nothing. |
+| `timezone` | IANA id | no | the machine's timezone | The timezone of `at` and `quietHours`, such as `America/Los_Angeles`. |
+| `at` | `HH:mm` | no | `09:00` | The local time of the digest. A time that a clock change skips is delivered at the first minute after the gap. A time that comes twice is delivered the first time only. |
+| `quietHours` | `HH:mm-HH:mm` | no | none | A local span with no digest; it may cross midnight. A digest due inside it is delivered when it ends. It holds back the digest only: failures, approvals and questions show at once. |
+| `quiet` | list of `<workflow>/<notify node>` | no | none | The success notes that raise no Needs You row, such as `nightly/all-good`. The note stays on its run. Each entry names one notify node, so another note of the same workflow still shows. |
+
+```yaml
+digest:
+  enabled: true
+  timezone: America/Los_Angeles
+  at: "08:30"
+  quietHours: "22:00-07:00"
+  quiet: [nightly/all-good]
+```

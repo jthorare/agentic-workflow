@@ -39,7 +39,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var loaded = approved.Value?.Profile;
         var settings = loaded?.Sandbox;
         var repo = RepoNameOf(loaded, request.RepoPath);
-        var prepared = await Admit(request, settings, repo, cancellationToken).ConfigureAwait(false);
+        var prepared = await Admit(request, loaded, repo, cancellationToken).ConfigureAwait(false);
         if (prepared.IsError)
         {
             return prepared.Error;
@@ -49,20 +49,22 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var common = await inputs.GitCommonDir(request.RepoPath, cancellationToken).ConfigureAwait(false);
         var run = RunDirectory(request);
         var skill = await SkillEnvironment(request, run, cancellationToken).ConfigureAwait(false);
+        var host = inputs.Host();
         var built = new SandboxRequest(
             request.Launch, request.Item, request.Agent, repo, request.Instance,
             new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)) { Facts = SandboxFactProbe.Probe(request.RepoPath, common, request.Worktree, await WorktreeRoot(request.RepoPath, cancellationToken).ConfigureAwait(false)) },
-            RunNamespace(request),
-            request.Step?.Policy, request.Attended,
+            RunNamespace(request), request.Step?.Policy, request.Attended,
             request.StepTimeout, LongMax: request.Skill is null ? LongMax(loaded) : null, SlotHeld: false,   // why: a skill launch skips the longMax cap, its state timeout is the only bound (RCP-SKILL-001); the heavy-slot fact is not on the launch request
             new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()),
-            inputs.Host(), settings, prepared.Value)
+            host, settings, prepared.Value)
         {
             Learn = new LearnContext(history, clock.GetUtcNow()),
             SkillEnvironment = skill,
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
+            AllowedPushBranch = request.PrHeadBranch,
+            McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
         return WithTask(built, request.Task);
     }
@@ -85,12 +87,18 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             env[PrReference.BranchVariable] = branch;
         }
 
+        if (request.PrHeadBranch is { } prHead && PrReference.IsAllowedPushTarget(prHead))
+        {
+            env[PrReference.HeadBranchVariable] = prHead;
+        }
+
         return env;
     }
 
     // What a launch needs before a plan is worth building: its login, a skill launch's two checks (SND-SKILL-005 and -007: the Step fails before any session starts), and the agent token.
-    private async ValueTask<Result<PreparedLogin>> Admit(LaunchRequest request, SandboxSettings? settings, RepoName repo, CancellationToken cancellationToken)
+    private async ValueTask<Result<PreparedLogin>> Admit(LaunchRequest request, SindriProfile? loaded, RepoName repo, CancellationToken cancellationToken)
     {
+        var settings = loaded?.Sandbox;
         var prepared = await Login(request, settings, repo, cancellationToken).ConfigureAwait(false);
         if (prepared.IsError)
         {
@@ -102,12 +110,17 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return error;
         }
 
+        if (ConfigureCodexHooks(request, prepared.Value) is { } codexError)
+        {
+            return codexError;
+        }
+
         if (SkillGate(request, prepared.Value) is { } refused)
         {
             return refused;
         }
 
-        var minted = await MintAgentToken(request, settings, repo, cancellationToken).ConfigureAwait(false);
+        var minted = await MintAgentToken(request, loaded, repo, cancellationToken).ConfigureAwait(false);
         return minted.IsError ? minted.Error : prepared.Value;
     }
 
@@ -116,29 +129,28 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
         {
             var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
-            if (!StageAntigravityConfig(login, target, request.Launch))
+            if (!AntigravityLoginStaging.Stage(login, target, request, inputs.Host().Home))
             {
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
-                return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity MCP settings");
+                return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity launch settings");
             }
         }
 
         return null;
     }
 
-    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchId launch)
+    private Error? ConfigureCodexHooks(LaunchRequest request, PreparedLogin login)
     {
-        try
+        if (request.Agent.Value == "codex"
+            && login.Source == ModelLoginSource.OwnerCopy
+            && (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
+            && !CodexTurnHooks.MergeInto(login.Handle.Value + "/" + SessionHookFiles.CodexFile))
         {
-            var config = login.Handle.Value + "/config";
-            OwnerOnly.EnsureDirectory(config);
-            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, launch));
-            return true;
+            logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
+            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Codex turn hooks");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+
+        return null;
     }
 
     // A skill launch's two checks (requires.yaml, and the agent home's SKILL.md against the loaded one) read the agent home this launch uses: a separate login's own folder, else the owner's.
@@ -153,13 +165,18 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         return SkillLaunchGate.Check(skill, new FileAgentHome(AgentHomeFolder(login, skill.Target, host.Home), skill.Target, host.Home, host.Environment.GetValueOrDefault("PATH", string.Empty)), request.GithubPushApproved);
     }
 
-    /// <summary>The agent home a skill launch's checks read on the host: a separate login's own folder, else the owner's '~/.claude' or '~/.codex'.</summary>
+    /// <summary>The agent home a skill launch's checks read on the host: a separate login's own folder, else the owner's '~/.claude', '~/.codex' or '~/.gemini/config'.</summary>
     /// <param name="login">The launch's prepared login.</param>
     /// <param name="target">The agent the launch runs.</param>
     /// <param name="home">The owner's home on the host.</param>
     /// <returns>The folder.</returns>
     internal static string AgentHomeFolder(PreparedLogin login, SkillTarget target, string home)
     {
+        if (target == SkillTarget.Antigravity)
+        {
+            return Path.Combine(home, ".gemini", "config");
+        }
+
         // why: only a separate login's folder is bound at its own path; the owner copy's ('~/.claude-run') exists inside the sandbox only, and holds the owner's agent home bound read-only
         var variable = target == SkillTarget.Codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR";
         return login.Source == ModelLoginSource.SeparateLogin && login.Environment.TryGetValue(variable, out var separate) && separate.Length > 0
@@ -200,7 +217,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return Done(new PolicyFiles([], from, to));
         }
 
-        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy)) : PolicyFiles.None);
+        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy, plan.Mechanism)) : PolicyFiles.None);
     }
 
     /// <inheritdoc/>
@@ -236,20 +253,26 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
     private static RepoName RepoNameOf(SindriProfile? loaded, string repoPath) =>
         RepoName.From(loaded?.Repos?.FirstOrDefault(r => string.Equals(r.Path.TrimEnd('/'), repoPath.TrimEnd('/'), StringComparison.Ordinal))?.Name ?? Path.GetFileName(repoPath.TrimEnd('/')));
 
-    private static bool? SkillPushes(LaunchRequest request) => request.Skill is { } skill
-        ? skill.Block.Pushes && !skill.Trial && (request.Step?.Ref.Block != "run_skill" || request.GithubPushApproved)
+    private static bool? SkillPushes(LaunchRequest request) =>
+        request.Node is not null ? request.GithubPushApproved
+        : request.Skill is { } skill ? skill.Block.Pushes && !skill.Trial
         : null;
 
     // why: the same resolution PlanContext makes (an attended session never gets one); minting here makes a failure a Step failure, not an unconfined launch with no token
-    private async ValueTask<Result<Unit>> MintAgentToken(LaunchRequest request, SandboxSettings? settings, RepoName repo, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> MintAgentToken(LaunchRequest request, SindriProfile? loaded, RepoName repo, CancellationToken cancellationToken)
     {
-        var github = GithubCredentialResolver.For(request.Attended, settings, SkillPushes(request), request.Step?.Policy, request.GithubPushApproved);
-        if (github != GithubCredentials.AgentApp)
+        var github = GithubCredentialResolver.For(request.Attended, loaded?.Sandbox, SkillPushes(request), request.Step?.Policy, request.GithubPushApproved);
+        if (github == GithubCredentials.AgentApp)
         {
-            return Unit.Value;
+            return await agentTokens.Mint(request.Launch, repo, cancellationToken).ConfigureAwait(false);
         }
 
-        return await agentTokens.Mint(request.Launch, repo, cancellationToken).ConfigureAwait(false);
+        if (github == GithubCredentials.ProfileToken)
+        {
+            return agentTokens.ResolveProfileToken(request.Launch, loaded, repo);
+        }
+
+        return Unit.Value;
     }
 
     private async ValueTask<Result<PreparedLogin>> Login(LaunchRequest request, SandboxSettings? settings, RepoName repo, CancellationToken cancellationToken)

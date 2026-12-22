@@ -32,6 +32,7 @@ internal static class ConnectionServiceCollectionExtensions
             .AddSingleton<PollWake>()
             .AddSingleton<RecentEvents>()   // the events each poll saw, for GET /sindri/workflows/trigger-events (#3201)
             .AddScoped<PollRound>()
+            .AddScoped<PollBabysitterGate>()
             .AddScoped<CatchUp>()
             .AddScoped<GroupReader>()
             .AddScoped<PollGroupSource>()

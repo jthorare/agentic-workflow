@@ -59,6 +59,174 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
+    public async Task Create_with_a_base_commit_starts_the_new_branch_at_that_commit_and_not_at_main()
+    {
+        using var rig = await WorktreeRig.Create();
+        var baseline = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.CommitOnMain("main moves on");
+
+        var made = await rig.Create(WorktreeRig.Human(), "bugfix/eng-1-a1", from: baseline);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(baseline, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
+        Assert.Equal("bugfix/eng-1-a1", await TempGitRepo.GitOut(made.Value.Path, "symbolic-ref", "--short", "HEAD"));
+        Assert.Equal(Path.Combine(rig.Root, "bugfix-eng-1-a1"), made.Value.Path);
+    }
+
+    [Fact]
+    public async Task The_view_names_the_commit_the_tree_was_made_from_on_create_on_asking_again_and_in_the_list()
+    {
+        using var rig = await WorktreeRig.Create();
+        var baseline = await rig.Repo.Git("rev-parse", "HEAD");
+        var main = await rig.CommitOnMain("main moves on");
+        _ = Directory.CreateDirectory(Path.Combine(rig.Repo.Path, ".claude", "worktrees", "left-behind"));
+
+        var based = await rig.Create(WorktreeRig.Human(), "fix/x", from: baseline);
+        var plain = await rig.Create(WorktreeRig.Human(), "fix/y");
+        await WorktreeRig.Commit(based.Value.Path);
+        var again = await rig.Create(WorktreeRig.Human(), "fix/x", from: "fix/x");
+        var listed = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
+
+        Assert.Equal((baseline, main, baseline), (based.Value.BaseCommit, plain.Value.BaseCommit, again.Value.BaseCommit));
+        Assert.Equal([baseline, main], listed.Where(w => w.Tracked).Select(w => w.BaseCommit), StringComparer.Ordinal);
+        Assert.Null(Assert.Single(listed, w => !w.Tracked).BaseCommit);
+    }
+
+    [Fact]
+    public async Task Create_with_a_short_sha_as_the_base_starts_at_that_commit()
+    {
+        using var rig = await WorktreeRig.Create();
+        var baseline = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.CommitOnMain("main moves on");
+
+        var made = await rig.Create(WorktreeRig.Human(), "fix/short", from: baseline[..12]);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(baseline, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
+    }
+
+    [Fact]
+    public async Task Create_with_a_branch_as_the_base_starts_the_new_branch_at_that_branch_tip()
+    {
+        using var rig = await WorktreeRig.Create();
+        _ = await rig.Repo.Git("branch", "release/1", "HEAD");
+        var release = await rig.Repo.Git("rev-parse", "release/1");
+        _ = await rig.CommitOnMain("main moves on");
+
+        var made = await rig.Create(WorktreeRig.Human(), "fix/on-release", from: "release/1");
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(release, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
+        Assert.Equal("fix/on-release", await TempGitRepo.GitOut(made.Value.Path, "symbolic-ref", "--short", "HEAD"));
+        Assert.Equal(release, await rig.Repo.Git("rev-parse", "release/1"));
+    }
+
+    [Fact]
+    public async Task Create_with_the_branch_itself_as_the_base_checks_out_an_existing_branch_as_it_is()
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.Repo.Git("branch", "feat/pr", first);
+        _ = await rig.CommitOnMain("main moves on");
+
+        var withoutBase = await rig.Create(WorktreeRig.Human(), "feat/pr");
+        var made = await rig.Create(WorktreeRig.Human(), "feat/pr", from: "feat/pr");
+
+        Assert.Equal(SindriErrors.WorktreeConflict.Code, withoutBase.Error.Code);   // why: without a base the branch would have to sit at main, and nothing is reset
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(first, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
+        Assert.Equal("feat/pr", await TempGitRepo.GitOut(made.Value.Path, "symbolic-ref", "--short", "HEAD"));
+        Assert.Equal(first, await rig.Repo.Git("rev-parse", "feat/pr"));
+    }
+
+    [Fact]
+    public async Task Create_with_the_remote_branch_as_the_base_makes_the_local_pr_branch_at_the_fetched_head()
+    {
+        using var rig = await WorktreeRig.Create();
+        var head = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.Repo.Git("update-ref", "refs/remotes/origin/feat/pr", head);   // why: what 'git fetch origin feat/pr' leaves, with no remote to fetch from
+        _ = await rig.CommitOnMain("main moves on");
+        _ = await rig.Repo.Git("branch", "origin/feat/pr", "HEAD");   // a local branch of that name must not stand in for the remote one
+
+        var made = await rig.Create(WorktreeRig.Human(), "feat/pr", from: "origin/feat/pr");
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(head, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
+        Assert.Equal("feat/pr", await TempGitRepo.GitOut(made.Value.Path, "symbolic-ref", "--short", "HEAD"));
+    }
+
+    [Fact]
+    public async Task Create_with_a_base_other_than_the_tip_of_an_existing_branch_is_SND_WT_002_and_resets_nothing()
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.Repo.Git("branch", "feat/pr", first);
+        var main = await rig.CommitOnMain("main moves on");
+
+        var made = await rig.Create(WorktreeRig.Human(), "feat/pr", from: main);
+
+        Assert.Equal(SindriErrors.WorktreeConflict.Code, made.Error.Code);
+        Assert.Equal(first, await rig.Repo.Git("rev-parse", "feat/pr"));
+        Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
+    }
+
+    [Fact]
+    public async Task Create_with_a_base_the_repo_does_not_have_is_SND_WT_008_and_makes_nothing()
+    {
+        using var rig = await WorktreeRig.Create();
+
+        var noBranch = await rig.Create(WorktreeRig.Human(), "fix/a", from: "no/such-branch");
+        var noCommit = await rig.Create(WorktreeRig.Human(), "fix/b", from: new string('0', 39) + "1");
+        var noRemote = await rig.Create(WorktreeRig.Human(), "fix/c", from: "origin/never-fetched");
+
+        Assert.Equal(SindriErrors.WorktreeBaseUnknown.Code, noBranch.Error.Code);
+        Assert.Equal(SindriErrors.WorktreeBaseUnknown.Code, noCommit.Error.Code);
+        Assert.Equal(SindriErrors.WorktreeBaseUnknown.Code, noRemote.Error.Code);
+        Assert.Contains("no/such-branch", noBranch.Error.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(rig.Root));
+        Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
+        Assert.Equal("main", await rig.Repo.Git("branch", "--format=%(refname:short)"));
+    }
+
+    [Fact]
+    public async Task Create_again_with_the_same_base_answers_the_same_worktree_also_after_a_commit_in_it()
+    {
+        using var rig = await WorktreeRig.Create();
+        var baseline = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.CommitOnMain("main moves on");
+        var first = await rig.Create(WorktreeRig.Human(), "fix/x", from: baseline);
+        await WorktreeRig.Commit(first.Value.Path);
+
+        var sameCommit = await rig.Create(WorktreeRig.Human(), "fix/x", from: baseline);
+        var ownBranch = await rig.Create(WorktreeRig.Human(), "fix/x", from: "fix/x");
+        var noBase = await rig.Create(WorktreeRig.Human(), "fix/x");
+
+        Assert.True(sameCommit.IsSuccess, sameCommit.IsError ? sameCommit.Error.Message : null);
+        Assert.True(ownBranch.IsSuccess, ownBranch.IsError ? ownBranch.Error.Message : null);
+        Assert.True(noBase.IsSuccess, noBase.IsError ? noBase.Error.Message : null);
+        Assert.Equal((first.Value.WorktreeId, first.Value.WorktreeId, first.Value.WorktreeId), (sameCommit.Value.WorktreeId, ownBranch.Value.WorktreeId, noBase.Value.WorktreeId));
+        _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
+    }
+
+    [Fact]
+    public async Task Create_again_with_another_base_is_SND_WT_002_and_leaves_the_tree_as_it_is()
+    {
+        using var rig = await WorktreeRig.Create();
+        var baseline = await rig.Repo.Git("rev-parse", "HEAD");
+        var main = await rig.CommitOnMain("main moves on");
+        var first = await rig.Create(WorktreeRig.Human(), "fix/x", from: baseline);
+
+        var other = await rig.Create(WorktreeRig.Human(), "fix/x", from: main);
+        var unknown = await rig.Create(WorktreeRig.Human(), "fix/x", from: "no/such-branch");
+
+        Assert.Equal(SindriErrors.WorktreeConflict.Code, other.Error.Code);
+        Assert.Contains(first.Value.WorktreeId!.Value.Value, other.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(SindriErrors.WorktreeBaseUnknown.Code, unknown.Error.Code);
+        Assert.Equal(baseline, await TempGitRepo.GitOut(first.Value.Path, "rev-parse", "HEAD"));
+        _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
+    }
+
+    [Fact]
     public async Task Remove_of_a_clean_tree_with_an_unpushed_commit_is_SND_WT_004_and_leaves_it_on_disk()
     {
         using var rig = await WorktreeRig.Create();
@@ -285,6 +453,69 @@ public sealed class WorktreeManagerFlowTests
         Assert.True(untracked.Contains(orphan, StringComparer.Ordinal) && untracked.Contains(byHand, StringComparer.Ordinal));
         Assert.Equal(all.Count(w => !w.Tracked), stale.Count);
         Assert.DoesNotContain(stale, w => w.WorktreeId == tracked.WorktreeId);
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("{}")]
+    [InlineData("""{"worktrees": null}""")]
+    [InlineData("""{"worktrees": [null]}""")]
+    public async Task Damaged_registry_refuses_create_remove_and_sweep_without_creating_orphan_worktrees_or_changing_bytes(string raw)
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var seeded = (await rig.Create(human, "feat/existing")).Value;
+        var bytes = System.Text.Encoding.UTF8.GetBytes(raw);
+        await File.WriteAllBytesAsync(rig.RegistryFile, bytes, Token);
+
+        var created = await rig.Create(human, "feat/should-not-exist");
+        var removed = await rig.Remove(human, seeded.WorktreeId!.Value.Value);
+        var swept = await rig.Sweep(human, apply: false);
+
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, created.Error.Code);
+        Assert.Contains(rig.RegistryFile, created.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, removed.Error.Code);
+        Assert.Contains(rig.RegistryFile, removed.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, swept.Error.Code);
+        Assert.Contains(rig.RegistryFile, swept.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(rig.RegistryFile, Token));
+        Assert.False(Directory.Exists(Path.Combine(rig.Root, "feat-should-not-exist")));
+        Assert.DoesNotContain("feat/should-not-exist", await rig.Repo.Git("branch", "--list", "feat/should-not-exist"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task Unreadable_registry_refuses_create_remove_and_sweep_without_creating_orphan_worktrees_or_changing_bytes()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "root ignores file permissions");
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var seeded = (await rig.Create(human, "feat/kept")).Value;
+        var original = await File.ReadAllBytesAsync(rig.RegistryFile, Token);
+        File.SetUnixFileMode(rig.RegistryFile, UnixFileMode.None);
+        try
+        {
+            var created = await rig.Create(human, "feat/unreadable-create");
+            var removed = await rig.Remove(human, seeded.WorktreeId!.Value.Value);
+            var swept = await rig.Sweep(human, apply: false);
+
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, created.Error.Code);
+            Assert.Contains(rig.RegistryFile, created.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, removed.Error.Code);
+            Assert.Contains(rig.RegistryFile, removed.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, swept.Error.Code);
+            Assert.Contains(rig.RegistryFile, swept.Error.Message, StringComparison.Ordinal);
+            Assert.False(Directory.Exists(Path.Combine(rig.Root, "feat-unreadable-create")));
+            Assert.DoesNotContain("feat/unreadable-create", await rig.Repo.Git("branch", "--list", "feat/unreadable-create"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetUnixFileMode(rig.RegistryFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(rig.RegistryFile, Token));
+        var listed = (await rig.List(human)).Value.Worktrees;
+        Assert.Equal(seeded.WorktreeId, Assert.Single(listed, w => w.Tracked).WorktreeId);
     }
 
     private static async Task MergeIntoMain(WorktreeRig rig, params string[] branches)

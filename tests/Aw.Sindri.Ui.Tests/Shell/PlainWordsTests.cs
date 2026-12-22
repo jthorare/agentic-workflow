@@ -18,7 +18,7 @@ public sealed class PlainWordsTests
     [Fact]
     public void The_agents_page_words_are_plain() =>
         Assert.Equal(
-            ("Not part of a workflow", "Agent session", "Any status", "Watch the agent", "Coming soon", "3 agents · 1 asking you", "1 agent · 0 asking you", "Lane sindri/ideas"),
+            ("Started by you", "Agent session", "Any status", "Watch the agent", "Coming soon", "3 agents · 1 asking you", "1 agent · 0 asking you", "Lane sindri/ideas"),
             (Labels.OutsideWorkflow, Labels.LaunchLine, Labels.AllStates, Labels.FocusLabel, Labels.FocusSoon, Labels.AgentsHead(3, 1), Labels.AgentsHead(1, 0), Labels.LaneLine("sindri", "ideas")));
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class PlainWordsTests
     {
         var go = Labels.FixedKeys.Single(k => k.Keys.StartsWith("G then", StringComparison.Ordinal));
 
-        Assert.Equal("Go to a page: H or N Home, D Decisions on Home, T Todo on Home, P Projects, Q Work, C Context, A Agents, . or S System, V Reviews, J Jobs, O Connections, M Memory, W Workflows, R Resources, U Settings", go.Action);
+        Assert.Equal("Go to a page: H or N Home, D Decisions on Home, T Todo on Home, P Projects, Q Work, B Work on the board, L Work on the live wall, C Context, A Agents, . or S System, V Reviews, J Jobs, O Connections, M Memory, W Workflows, R Resources, U Settings", go.Action);
         Assert.Contains(("O", "Open the linked page"), Labels.FixedKeys);
         Assert.Contains(("Y", "Copy the row's command"), Labels.FixedKeys);
         Assert.Contains(("X", "Decline"), Labels.FixedKeys);

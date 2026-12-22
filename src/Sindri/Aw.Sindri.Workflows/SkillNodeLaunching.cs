@@ -29,6 +29,9 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 {
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
+    /// <summary>Optional forge resolver for PR-scoped skill runs' head branch names.</summary>
+    internal SkillPrResolver? PrResolver { get; init; }
+
     /// <summary>Launches the node run's session, or answers the stand-in of a test run.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
@@ -90,9 +93,11 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
             return Failed(input, placed.Error);
         }
 
-        var target = placed.Value.Target.Agent.Value.StartsWith("codex", StringComparison.Ordinal) ? SkillTarget.Codex : SkillTarget.ClaudeCode;
+        var target = SkillLaunches.TargetOf(placed.Value.Target.Agent);
         var launch = prepared.Loaded.LaunchWith(target, prepared.Text) with { FileOnly = prepared.FileOnly };
-        var store = PushStore(read.Run, prepared);
+        // why: hash the skill folder only when a grant could matter: the profile's 'allowPush' comes first
+        var pushes = prepared.Loaded.Manifest.Pushes && !launch.Trial && placed.Value.RepoAllowsPush && string.Equals(read.Run.Mode, WorkflowRunMode.Live, StringComparison.Ordinal);
+        var store = pushes ? workflows as ISkillPushStore : null;
         // Start mints the credential during sandbox admission. Revoke must wait until that attempt ends.
         using var turn = store is null ? null : await store.PushTurn(read.Run.WorkflowId, address.Node.Value, cancellationToken).ConfigureAwait(false);
         var approval = await PushApproved(store, (read.Run, address.Node), prepared, placed.Value.Target.RepoPath, cancellationToken).ConfigureAwait(false);
@@ -101,18 +106,28 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
             return Failed(input, approval.Error);
         }
 
-        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved: approval.Value);
+        var request = await WithPrHeadBranch(RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, approval.Value), placed.Value.Target.RepoPath, prepared.Text, cancellationToken).ConfigureAwait(false);
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
             ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
+            {
+                PushWithheld = prepared.Loaded.Manifest.Pushes && !launch.Trial && !approval.Value && string.Equals(read.Run.Mode, WorkflowRunMode.Live, StringComparison.Ordinal)
+                    ? Withheld(address, prepared.Config.Repo, placed.Value.Target.RepoPath)
+                    : null,
+            }
             : null;
         return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut), watch);
     }
 
-    private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly);
+    // What the owner reads on the node when a pushing skill ran without push access.
+    private static string Withheld(NodeRunAddress address, string repo, string path) =>
+        $"push withheld: any commits stay on local branch {address.WorkBranch} in {path}. Push it yourself (git -C {path} push origin {address.WorkBranch}), " +
+        $"or allow the next run: set sandbox.repos.{repo}.allowPush: true, run 'sindri wf skill-push {address.Workflow.Value} {address.Node.Value} preview', then 'grant --digest <digest>', and start the run again.";
 
-    private ISkillPushStore? PushStore(WorkflowRun run, Prepared prepared) =>
-        prepared.Loaded.Manifest.Pushes && run.Mode == WorkflowRunMode.Live ? workflows as ISkillPushStore : null;
+    private async ValueTask<LaunchRequest> WithPrHeadBranch(LaunchRequest request, string repoPath, IReadOnlyDictionary<string, string> inputs, CancellationToken cancellationToken) =>
+        PrResolver is not null && await PrResolver.ResolveHeadBranch(repoPath, inputs, cancellationToken).ConfigureAwait(false) is { } branch
+            ? request with { PrHeadBranch = branch }
+            : request;
 
     private static ValueTask<Result<bool>> PushApproved(ISkillPushStore? store, (WorkflowRun Run, NodeId Node) target, Prepared prepared, string path, CancellationToken cancellationToken)
     {
@@ -127,6 +142,8 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
             : store.Approved((target.Run.WorkflowId, target.Run.Revision), target.Node.Value, prepared.Config.Repo + "\n" + path, sha.Value, cancellationToken);
     }
 
+    private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly);
+
     // A test run starts an agent only when asked ('--with-agents'); otherwise the node says what it would have run and hands on a placeholder per output, so the walk goes on as on the success outcome.
     /// <summary>A test run's stand-in, or null when the node starts a session.</summary>
     /// <param name="row">The run.</param>
@@ -136,7 +153,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     /// <returns>The stand-in, or null.</returns>
     internal static SkillNodeLaunched? StandIn(WorkflowRun row, LoadedSkillBlock loaded, RunSkillConfig config, NodeRunAddress address)
     {
-        if (!string.Equals(row.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) || WithAgents(row.TestOptions))
+        if (!GraphTestWalk.StubAgent(row))
         {
             return null;
         }
@@ -158,9 +175,6 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var started = new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input: null, config.Timeout);
         return new SkillNodeLaunched(started, Watch: null, output.ToJsonString(GraphTestWalk.Readable), ["out", success]);
     }
-
-    private static bool WithAgents(string? options) =>
-        options is not null && JsonNode.Parse(options) is JsonObject parsed && parsed["withAgents"] is JsonValue value && value.TryGetValue<bool>(out var on) && on;
 
     // The block's input values: a literal as written; a text input that reads a reference has every value fenced as untrusted and is only ever handed over as its file; a path that reads one must still be one absolute path.
     /// <summary>The block's input values (#4915).</summary>

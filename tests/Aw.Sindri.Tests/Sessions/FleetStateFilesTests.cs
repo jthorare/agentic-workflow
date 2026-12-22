@@ -94,4 +94,53 @@ public sealed class FleetStateFilesTests
         Assert.Equal(FleetStateFiles.MaxPerProvider, fleet.Names("claude-code").Count);
         Assert.DoesNotContain("s0514.json", fleet.Names("claude-code"), StringComparer.Ordinal);
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_env_names_the_hook_wrote_are_read_and_a_bad_rex_block_or_an_unlisted_name_is_dropped()
+    {
+        using var fleet = new TempFleet();
+        var at = new DateTimeOffset(2026, 12, 16, 9, 0, 0, TimeSpan.Zero);
+        fleet.Write("antigravity", "agy-1", at, env: """{ "REX_BLOCK": "blk_01.ab:c-d", "AW_META_TEAM": "aw-dec15", "AW_META_LANE": "boards", "TERM_PROGRAM": "WezTerm", "HOME": "/home/x" }""");
+        fleet.Write("codex", "cdx-1", at, env: """{ "REX_BLOCK": "../escape", "TERM_PROGRAM": "iTerm.app" }""");
+        fleet.Write("claude-code", "clc-1", at);
+
+        var read = fleet.Files(pruning: false).Read(TestContext.Current.CancellationToken).Value.ToDictionary(static f => f.Session.Value, StringComparer.Ordinal);
+
+        Assert.Equal(3, read.Count);
+        Assert.Equal("antigravity", read["agy-1"].Provider.Value);
+        Assert.Equal(
+            ["AW_META_LANE=boards", "AW_META_TEAM=aw-dec15", "REX_BLOCK=blk_01.ab:c-d", "TERM_PROGRAM=WezTerm"],
+            read["agy-1"].Env.Select(static e => e.Key + "=" + e.Value).Order(StringComparer.Ordinal),
+            StringComparer.Ordinal);
+        Assert.Equal(["TERM_PROGRAM=iTerm.app"], read["cdx-1"].Env.Select(static e => e.Key + "=" + e.Value), StringComparer.Ordinal);
+        Assert.Empty(read["clc-1"].Env);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void Read_for_named_sessions_enforces_provider_and_session_id_guards()
+    {
+        using var fleet = new TempFleet();
+        var at = new DateTimeOffset(2026, 12, 16, 9, 0, 0, TimeSpan.Zero);
+        fleet.Write("claude-code", "live-1", at, env: """{ "REX_BLOCK": "blk-1" }""");
+        fleet.Write("claude-code", "other-2", at, env: """{ "REX_BLOCK": "blk-2" }""");
+        fleet.Write("unknown-prov", "u-1", at, env: """{ "REX_BLOCK": "blk-u" }""");
+        // Mismatched sessionId inside file vs filename: must be rejected by state.Session == session.Id
+        File.WriteAllText(
+            Path.Combine(fleet.Root, "claude-code", "spoof-file.json"),
+            $$"""{ "schema": 1, "provider": "claude-code", "sessionId": "different-id", "event": "Stop", "state": "idle", "at": "{{at:O}}", "env": { "REX_BLOCK": "blk-spoof" } }""");
+
+        SessionRef[] query =
+        [
+            new(AgentId.From("claude-code"), SessionId.From("live-1")),
+            new(AgentId.From("claude-code"), SessionId.From("missing-id")),
+            new(AgentId.From("claude-code"), SessionId.From("spoof-file")),
+            new(AgentId.From("unknown-prov"), SessionId.From("u-1")),
+        ];
+
+        var read = fleet.Files(pruning: false).Read(query, TestContext.Current.CancellationToken).Value;
+
+        var only = Assert.Single(read);
+        Assert.Equal("live-1", only.Session.Value);
+        Assert.Equal("blk-1", only.Env["REX_BLOCK"]);
+    }
 }

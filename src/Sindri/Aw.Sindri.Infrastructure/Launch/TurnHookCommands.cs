@@ -16,10 +16,26 @@ internal static class TurnHookCommands
     private const string Tool = Prefix + LaunchFiles.ToolRunningSuffix + "\"";
     private const string Prompted = Prefix + LaunchFiles.PromptedSuffix + "\"";
     private const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
-    private const string MakeDirectory = "mkdir -p \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\"; ";
+    // why: inside macOS Seatbelt $AW_SINDRI_HOME/launches already exists as a symlink under a denied parent, so checking -d first avoids mkdir -p failing EPERM on the parent.
+    private const string MakeDirectory = "[ -d \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\" ] || mkdir -p \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\"; ";
 
     /// <summary>The turn ended: mark it, and no tool is running.</summary>
     internal static string Stop => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Tool);
+
+    /// <summary>
+    /// Antigravity's Stop hook fires both when a turn truly finishes (fullyIdle=true) and when the parent pauses
+    /// after spawning background subagents/tasks (terminationReason=NO_TOOL_CALL with fullyIdle false or omitted).
+    /// Only mark .turn-ended when fullyIdle is true, on non-NO_TOOL_CALL terminations (e.g. ERROR), or on empty stdin,
+    /// so pausing for subagents never triggers a false Needs-you alert.
+    /// </summary>
+    internal static string StopWhenFullyIdle =>
+        Run(MakeDirectory
+            + "body=$(cat 2>/dev/null || true); "
+            + "case \"$body\" in "
+            + "*'\"terminationReason\":\"NO_TOOL_CALL\"'*|*'\"terminationReason\": \"NO_TOOL_CALL\"'*) "
+            + "case \"$body\" in *'\"fullyIdle\":true'*|*'\"fullyIdle\": true'*) touch " + Ended + " ;; esac ;; "
+            + "*) touch " + Ended + " ;; "
+            + "esac; rm -f " + Tool);
 
     /// <summary>An API error ended the turn.</summary>
     internal static string StopFailure => Run(MakeDirectory + "touch " + Failed + "; rm -f " + Tool);
@@ -29,11 +45,28 @@ internal static class TurnHookCommands
     /// <returns>The command.</returns>
     internal static string Prompt(bool markers) => Run(markers ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted : "rm -f " + Ended + "; rm -f " + Failed);
 
+    /// <summary>
+    /// Antigravity's PreInvocation fires before every model call in a turn, not only on user prompt submission.
+    /// Touch .prompted only when a previous turn ended (.turn-ended or .turn-failed exists) so mid-turn LLM calls
+    /// after writing result.json never push .prompted past result.json's mtime and strand SkillNodeWatching in Working.
+    /// </summary>
+    internal static string PromptAfterTurnEnd =>
+        Run(MakeDirectory + "if [ -e " + Ended + " -o -e " + Failed + " ]; then touch " + Prompted + "; rm -f " + Ended + " " + Failed + "; fi");
+
     /// <summary>A tool call starts: the turn is running again, and a tool is in flight.</summary>
     internal static string PreTool => Run(MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Tool);
 
     /// <summary>A tool call returned or failed.</summary>
     internal static string PostTool => Run("rm -f " + Tool);
+
+    /// <summary>The same command printing <paramref name="json"/> on stdout before exiting 0 (Antigravity's PreToolUse denies any tool call when a hook prints nothing or '{}').</summary>
+    /// <param name="command">A command built by this class.</param>
+    /// <param name="json">The single-line JSON document to print (must contain no single quotes).</param>
+    /// <returns>The command with the stdout print before exit 0.</returns>
+    internal static string Printing(string command, string json) =>
+        command.EndsWith("; exit 0", StringComparison.Ordinal)
+            ? $"{command[..^"; exit 0".Length]}; printf '%s\\n' '{json}'; exit 0"
+            : $"{command}; printf '%s\\n' '{json}'; exit 0";
 
     private static string Run(string commands) => Guard + commands + "; fi; exit 0";
 }

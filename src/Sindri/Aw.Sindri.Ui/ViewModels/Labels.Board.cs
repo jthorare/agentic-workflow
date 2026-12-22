@@ -1,0 +1,201 @@
+using System.Globalization;
+using Aw.Kernel;
+
+namespace Aw.Sindri.Ui.ViewModels;
+
+/// <summary>The app's own copy (<see cref="Labels"/>, continued): the Work page's board and its open-PR radar (boards spec PR 4, D14). Never a served sentence.</summary>
+internal static partial class Labels
+{
+    /// <summary>The Board | List switcher's Board side.</summary>
+    internal const string BoardLayout = "Board";
+
+    /// <summary>The Board | List | Wall switcher's List side.</summary>
+    internal const string ListLayout = "List";
+
+    /// <summary>The Board | List | Wall switcher's Wall side (boards spec PR 12).</summary>
+    internal const string WallLayout = "Wall";
+
+    /// <summary>The switcher's accessible name.</summary>
+    internal const string WorkLayoutSwitch = "Work layout";
+
+    /// <summary>The board picker's accessible name.</summary>
+    internal const string BoardPicker = "Choose a board";
+
+    /// <summary>The board before its first answer.</summary>
+    internal const string BoardReading = "Reading the board…";
+
+    /// <summary>Work with no board at all.</summary>
+    internal const string BoardNone = "No board yet. Cards and open PRs show here once Sindri has a board.";
+
+    /// <summary>A column with no card.</summary>
+    internal const string BoardColumnEmpty = "No cards";
+
+    /// <summary>A column whose name has nothing visible in it.</summary>
+    internal const string BoardColumnUnnamed = "Unnamed column";
+
+    /// <summary>The radar filter with nothing to show.</summary>
+    internal const string BoardRadarEmpty = "No PRs left behind. Every open PR is moving.";
+
+    /// <summary>The call to action when no GitHub source feeds the radar.</summary>
+    internal const string BoardConnectGithub = "Connect GitHub for PR Radar";
+
+    /// <summary>The tag on a card that is an open PR and nothing else.</summary>
+    internal const string BoardPrOnly = "PR only";
+
+    /// <summary>Why a live-session card can't be moved.</summary>
+    internal const string BoardSessionPinnedTip = "This card comes from a live agent session. It can't be moved.";
+
+    /// <summary>Badge on a running live-session card.</summary>
+    internal const string BoardSessionRunning = "Running";
+
+    /// <summary>Badge on an asking live-session card.</summary>
+    internal const string BoardSessionWaiting = "Waiting";
+
+    /// <summary>Badge on an idle live-session card.</summary>
+    internal const string BoardSessionIdle = "Idle";
+
+    /// <summary>The tag on a card the owner took out of automation.</summary>
+    internal const string BoardHandsOffTag = "Hands-off";
+
+    /// <summary>The tag on a draft PR.</summary>
+    internal const string BoardDraft = "Draft";
+
+    /// <summary>The card action that opens the PR popover.</summary>
+    internal const string BoardOpenPr = "Open PR";
+
+    /// <summary>The popover's link button.</summary>
+    internal const string BoardOpenOnGithub = "Open on GitHub";
+
+    /// <summary>The popover's line when the PR has no https link.</summary>
+    internal const string BoardNoLink = "This PR has no https link, so there is nothing to open.";
+
+    /// <summary>The line when the system refused the link.</summary>
+    internal const string BoardLinkRefused = "Couldn't open the link.";
+
+    /// <summary>Why Open in Rex is off.</summary>
+    internal const string BoardRexOff = "No Rex block is linked to this card.";
+
+    /// <summary>The card action that starts the PR babysitter.</summary>
+    internal const string BoardStartBabysitter = "Start babysitter";
+
+    /// <summary>The card action that takes the card out of automation.</summary>
+    internal const string BoardHandsOff = "Hands-off";
+
+    /// <summary>Why an action is off when Sindri has no route for it yet.</summary>
+    internal const string BoardNotYet = "Not available yet.";
+
+    /// <summary>The radar bucket of a PR that only needs its merge.</summary>
+    internal const string BoardBucketReady = "Ready to merge";
+
+    /// <summary>The radar bucket of a PR whose review sat for an hour.</summary>
+    internal const string BoardBucketReview = "Review waiting";
+
+    /// <summary>The radar bucket of a PR with a failing check.</summary>
+    internal const string BoardBucketCi = "CI failing";
+
+    /// <summary>The radar bucket of a PR that can't merge.</summary>
+    internal const string BoardBucketConflicts = "Conflicts";
+
+    /// <summary>The radar bucket of a PR nobody touched.</summary>
+    internal const string BoardBucketStale = "Stale > 24h";
+
+    /// <summary>The Open in Rex action.</summary>
+    internal static string BoardOpenInRex => Action("FocusRexSession");
+
+    /// <summary>The radar pill: "PRs left behind (3)".</summary>
+    /// <param name="count">How many PRs are left behind.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardLeftBehind(int count) => string.Create(CultureInfo.InvariantCulture, $"PRs left behind ({count})");
+
+    /// <summary>The radar pill's accessible name: "PRs left behind (3), filter on".</summary>
+    /// <param name="count">How many PRs are left behind.</param>
+    /// <param name="on">Whether the filter is on.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardLeftBehindName(int count, bool on) => BoardLeftBehind(count) + (on ? ", filter on" : ", filter off");
+
+    /// <summary>The strip's card count: "7 cards".</summary>
+    /// <param name="count">How many cards the board shows.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardCards(int count) => Count(count, "card", "cards");
+
+    /// <summary>The strip's PR-only count: "3 PR only".</summary>
+    /// <param name="count">How many PR-only cards the board shows.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardPrOnlyCount(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {BoardPrOnly}");
+
+    /// <summary>A bucket with its count: "Ready to merge 2".</summary>
+    /// <param name="label">The bucket.</param>
+    /// <param name="count">How many PRs are in it.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardBucketCount(string label, int count) => string.Create(CultureInfo.InvariantCulture, $"{label} {count}");
+
+    /// <summary>A column's accessible name: "In Review, 3 cards".</summary>
+    /// <param name="column">The column.</param>
+    /// <param name="count">How many cards it shows.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardColumnName(string column, int count) => column + ", " + BoardCards(count);
+
+    /// <summary>A card's sessions: "2 sessions".</summary>
+    /// <param name="count">How many sessions are linked.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardSessions(int count) => Count(count, "session", "sessions");
+
+    /// <summary>A card's worktrees: "1 worktree".</summary>
+    /// <param name="count">How many worktrees are tracked.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardWorktrees(int count) => Count(count, "worktree", "worktrees");
+
+    /// <summary>The strip's line when the GitHub source can't be trusted: "GitHub isn't syncing (SND-INDEX-401). The radar may be out of date."</summary>
+    /// <param name="code">The source's last failure code, or null.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardGithubStale(string? code) =>
+        code is { Length: > 0 } ? $"GitHub isn't syncing ({code}). The radar may be out of date." : "GitHub hasn't synced yet. The radar may be out of date.";
+
+    /// <summary>A read that failed: the reason follows. The cards stay.</summary>
+    /// <param name="error">The failure.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardFailed(Error error) => "Couldn't read the board just now. " + InstanceRefused(error);
+
+    /// <summary>Open in Rex that failed: the reason follows.</summary>
+    /// <param name="error">The failure.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardRexFailed(Error error) => "Couldn't open it in Rex. " + InstanceRefused(error);
+
+    /// <summary>A PR's review state in words; empty when there is none to say.</summary>
+    /// <param name="review">none, waiting, changes_requested or approved, as served.</param>
+    /// <returns>The words; a word this build doesn't know shows as itself.</returns>
+    internal static string BoardReview(string? review) => review switch
+    {
+        null or "" or "none" => string.Empty,
+        "waiting" => "Review requested",
+        "changes_requested" => "Changes requested",
+        "approved" => "Approved",
+        _ => review,
+    };
+
+    /// <summary>A PR's CI state in words.</summary>
+    /// <param name="ci">none, pass, fail or running, as served; null when unknown.</param>
+    /// <returns>The words; a word this build doesn't know shows as itself.</returns>
+    internal static string BoardCi(string? ci) => ci switch
+    {
+        null or "" => "CI unknown",
+        "none" => "No CI",
+        "pass" => "CI passing",
+        "fail" => "CI failing",
+        "running" => "CI running",
+        _ => ci,
+    };
+
+    /// <summary>Display label for a live session's provider id.</summary>
+    /// <param name="provider">Wire provider id ('claude-code', 'antigravity', 'codex', 'cursor').</param>
+    /// <returns>Human-readable label.</returns>
+    internal static string BoardProvider(string? provider) => provider?.Trim().ToUpperInvariant() switch
+    {
+        null or "" => string.Empty,
+        "CLAUDE-CODE" or "CLAUDE" => "Claude Code",
+        "ANTIGRAVITY" or "AGY" => "Antigravity",
+        "CODEX" => "Codex",
+        "CURSOR" => "Cursor",
+        _ => provider.Trim(),
+    };
+}

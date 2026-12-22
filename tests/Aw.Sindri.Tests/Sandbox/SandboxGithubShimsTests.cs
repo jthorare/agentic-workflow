@@ -141,6 +141,35 @@ public sealed class SandboxGithubShimsTests : IDisposable
         Assert.Equal(1, code);
     }
 
+    [Theory]
+    [InlineData("refs/heads/wf/build/2-1/work", Sha, true)]
+    [InlineData("refs/heads/sindri/run-7/work", Sha, true)]
+    [InlineData("refs/heads/wf/build/2-1/work/sub", Sha, false)]
+    [InlineData("refs/heads/main", Sha, false)]
+    [InlineData("refs/heads/master", Sha, false)]
+    [InlineData("refs/heads/HEAD", Sha, false)]
+    [InlineData("refs/heads/wf/build/2-1/work", Zeros, false)]
+    public void The_pre_push_hook_allows_exact_PR_head_branch_when_configured_and_never_deletes_or_protected_branches(string remoteRef, string localSha, bool allowed)
+    {
+        var plan = AgentApp() with { AllowedPushBranch = "wf/build/2-1/work" };
+
+        var (_, error, code) = RunHook(plan, $"refs/heads/work {localSha} {remoteRef} {Zeros}\n");
+
+        Assert.Equal(allowed ? 0 : 1, code);
+        if (!allowed)
+        {
+            Assert.Contains("refs/heads/wf/build/2-1/work", error, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void The_pre_push_hook_ignores_protected_AllowedPushBranch_even_if_passed_directly()
+    {
+        var (_, _, code) = RunHook(AgentApp() with { AllowedPushBranch = "main" }, $"refs/heads/work {Sha} refs/heads/main {Zeros}\n");
+
+        Assert.Equal(1, code);
+    }
+
     [Fact]
     public void A_none_plan_keeps_the_refusing_hook_and_writes_no_gh_or_helper_shim()
     {
@@ -182,6 +211,92 @@ public sealed class SandboxGithubShimsTests : IDisposable
         Assert.True(File.Exists(other.Root + "/area/shims/" + SandboxShims.CredentialHelperName));
     }
 
+    [Fact]
+    public void A_profile_token_plan_writes_github_shims_and_branch_only_pre_push_hook()
+    {
+        using var other = new TempRunArea();
+        var plan = AgentAppIn(other) with { Github = GithubCredentials.ProfileToken };
+
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+
+        Assert.True(File.Exists(other.Root + "/area/shims/gh"));
+        Assert.True(File.Exists(other.Root + "/area/shims/" + SandboxShims.CredentialHelperName));
+        var hook = File.ReadAllText(other.Root + "/area/githooks/pre-push");
+        Assert.Contains("refs/heads/$ns", hook, StringComparison.Ordinal);
+        Assert.Contains("scrub --pushed", hook, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_non_push_plan_with_installed_sindri_writes_read_only_gh_proxy_and_no_credential_helper()
+    {
+        using var other = new TempRunArea();
+        var plan = AgentAppIn(other) with { Github = GithubCredentials.None };
+
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+
+        var gh = File.ReadAllText(other.Root + "/area/shims/gh");
+        Assert.Contains("sandbox gh-read -- \"$@\"", gh, StringComparison.Ordinal);
+        Assert.DoesNotContain("GH_TOKEN", gh, StringComparison.Ordinal);
+        Assert.False(File.Exists(other.Root + "/area/shims/" + SandboxShims.CredentialHelperName));
+    }
+
+    [Fact]
+    public void A_macos_seatbelt_plan_writes_mktemp_shim_that_pins_tmpdir_even_when_caller_strips_it()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        using var other = new TempRunArea();
+        var seatTemp = other.Root + "/seat-tmp";
+        Directory.CreateDirectory(seatTemp);
+        var plan = other.Plan with
+        {
+            Mechanism = SandboxMechanism.Seatbelt,
+            Environment = [.. other.Plan.Environment, new PlanEnvVar("TMPDIR", seatTemp, "test")],
+        };
+
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+
+        var shim = other.Root + "/area/shims/mktemp";
+        Assert.True(File.Exists(shim));
+
+        var bareDir = RunMktemp(shim, other.Root + "/does-not-exist", "-d");
+        Assert.StartsWith(seatTemp + "/tmp.", bareDir, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(bareDir));
+
+        var prefixedDir = RunMktemp(shim, other.Root + "/does-not-exist", "-d", "-t", "autoplan");
+        Assert.StartsWith(seatTemp + "/autoplan.", prefixedDir, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(prefixedDir));
+
+        var bareFile = RunMktemp(shim, other.Root + "/does-not-exist");
+        Assert.StartsWith(seatTemp + "/tmp.", bareFile, StringComparison.Ordinal);
+        Assert.True(File.Exists(bareFile));
+
+        var explicitFile = RunMktemp(shim, other.Root + "/does-not-exist", seatTemp + "/custom.XXXXXX");
+        Assert.StartsWith(seatTemp + "/custom.", explicitFile, StringComparison.Ordinal);
+        Assert.True(File.Exists(explicitFile));
+    }
+
+    private static string RunMktemp(string shim, string bogusTmpDir, params string[] args)
+    {
+        var start = new ProcessStartInfo(shim) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        start.Environment["TMPDIR"] = bogusTmpDir;
+        using var proc = ExecutableScript.StartWhenNotBusy(start);
+        var created = proc.StandardOutput.ReadToEnd().Trim();
+        var err = proc.StandardError.ReadToEnd();
+        proc.WaitForExit();
+        Assert.Equal(0, proc.ExitCode);
+        Assert.Equal(string.Empty, err);
+        return created;
+    }
+
     private SandboxPlan AgentApp() => AgentAppIn(_area);
 
     // The plan's PATH carries the host toolchain directory after the run area's shims; the session home is the plan's AW_SINDRI_HOME.
@@ -193,8 +308,16 @@ public sealed class SandboxGithubShimsTests : IDisposable
             _ = ExecutableScript.Write(area.Root + "/tools/gh", string.Empty);
         }
 
+        var stamp = area.Root + "/state/bin/cs/stamp-1";
+        Directory.CreateDirectory(stamp);
+        if (!File.Exists(stamp + "/sindri"))
+        {
+            _ = ExecutableScript.Write(stamp + "/sindri", "exit 0\n");   // the hook's secret scan finds nothing: SandboxPrePushScanTests has the rest
+        }
+
         return area.Plan with
         {
+            Mounts = [.. area.Plan.Mounts, new PlanMount(stamp, PlanMountKind.ReadOnly, Reason: "test")],
             Github = GithubCredentials.AgentApp,
             RunNamespace = Namespace,
             Environment =

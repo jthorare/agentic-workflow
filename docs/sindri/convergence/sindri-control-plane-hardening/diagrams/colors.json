@@ -1,0 +1,41 @@
+{
+  "overview": [
+    ["PR 1", "blue"],
+    ["PR 2", "red"],
+    ["PR 3", "blue"],
+    ["PR 4", "violet"],
+    ["PR 5", "blue"],
+    ["PR 6", "green"],
+    ["GitHub", "grey"],
+    ["SQLite", "grey"]
+  ],
+  "approval-lifecycle": [
+    ["Issued", "blue"],
+    ["OwnerInbox", "violet"],
+    ["MinionInbox", "grey"],
+    ["Refused", "red"],
+    ["ReplayRejected", "red"],
+    ["Expired", "red"],
+    ["Consumed", "green"]
+  ],
+  "routing-guard": [
+    ["Risk Tag", "red"],
+    ["Strong Tier Floor", "red"],
+    ["Cached Prefix", "violet"],
+    ["PromptCacheSwitchGuard", "violet"],
+    ["ModelPicker", "blue"],
+    ["SessionUsage", "blue"],
+    ["AgentNodeLaunching", "green"],
+    ["GraphTokenBudget", "green"],
+    ["GraphWorkflow", "grey"]
+  ],
+  "pr-dag": [
+    ["PR 1", "blue"],
+    ["PR 2", "red"],
+    ["PR 3", "blue"],
+    ["PR 4", "violet"],
+    ["PR 5", "blue"],
+    ["PR 6", "green"],
+    ["Closing", "grey"]
+  ]
+}

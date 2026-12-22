@@ -21,17 +21,27 @@ public static class GraphTestBindings
         typeof(IGraphCallPort),
         typeof(IConnectionToolPort),
         typeof(IRunningToolkits),
+        typeof(IBoardWritePort),
+        typeof(IBoardSettlePort),
+        typeof(ITriageAnswerPort),
+        typeof(ILinearStatePort),
+        typeof(IMetaGatePort),
+        typeof(ICommandGatePort),
     };
 
     /// <summary>The types that are read-only and run for real in a test: the clock, the sandboxed code runner, the result reader, the loop limits, the skill catalog, the transcript reader and the loaded skill blocks ('run_skill' only reads them; its session runs in the agent loop, which a test run never starts).</summary>
     public static IReadOnlySet<Type> ReadOnly { get; } = new HashSet<Type>
     {
         typeof(TimeProvider),
+        typeof(Views.IViewReader),
+        typeof(Views.IProjectorStatus),
+        typeof(Ledger.ILedgerReader),
         typeof(ICodeRunPort),
         typeof(IGraphResultPort),
         typeof(IForEachLimitSource),
         typeof(ISkillCatalogPort),
         typeof(IGraphTranscriptPort),
         typeof(Skills.ISkillBlocks),
+        typeof(Forge.IPullRequests),
     };
 }
