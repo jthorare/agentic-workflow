@@ -37,7 +37,7 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 ## Inputs
 
 - **Subject:** a ticket or project from the project's tracker, plus any brief. Read the ticket's decisions and the owner's replies first; never re-ask what they already answered. Reach the tracker through whatever the project provides (an MCP server or CLI named in `AGENTS.md`); if there is none, ask the user to paste the ticket.
-- **Code and surfaces:** Sindri context when the `sindri` MCP server is registered for the repo (`mcp: sindri/context_lenses`, `context_query`, `context_neighbors`, line runs) plus the repo's `AGENTS.md`. Sindri output is a lead, not a verdict: reconcile it against a hand map of readers, writers and screens, read from the remote default branch (`git fetch`, then `git show origin/<default>:<path>`), never a stale checkout.
+- **Code and surfaces:** Start with Sindri context whenever the `sindri` MCP server is registered for the repo: call `mcp: sindri/context_lenses`, `context_query`, and `context_neighbors` first to seed the surface map (skip only if Sindri reports the repo has no published map or returns empty anchors, and note that in `status.md`), plus read the repo's `AGENTS.md`. Sindri output is a lead, not a verdict: reconcile it against a hand map of readers, writers and screens read from the remote default branch (`git fetch`, then `git show origin/<default>:<path>`), never a stale checkout.
 - **Data:** read-only counts from whatever read access the project documents (`AGENTS.md` or its rules). Writes are out of scope. If none is documented, say so in the status doc and ask the user rather than guessing sizes.
 - **Style:** the repo's `design-tokens.json` and `.impeccable.md` from `/design-language` (see `_shared/design-artifact-paths.md`), or the tokens file the repo's `AGENTS.md` points to. They layer on top of the default look, Sindri's dark tokens in `$S/assets/sindri-tokens.json`. With no tokens file in the repo, use the Sindri tokens and carry on; do not stop to run `/design-language`, and the "No design language found" stop in the design preamble does not apply to this skill.
 
@@ -131,6 +131,7 @@ Run it when a later round changes an existing packet: `/autoplan` findings, revi
 4. **Prune the visuals.** Remove a diagram, mockup or screenshot that shows the old design; redraw it or delete its file and its embed.
 5. **Write "What changed since the last review"** at the top of `status.md`: 10 bullets at most, each one change in plain words. Copy the same bullets into the `<details class="review-banner">` at the top of `tdd.html`, below the summary. A reviewer of round N reads it in 60 seconds instead of the whole page.
 6. **Rebuild everything derived:** `build_prs.py`, the style pass and `build_share.py`, `write_packet.py`, then `verify_page.mjs` on every page (step 11).
+7. **End with the Result block:** Revision mode still finishes with [Result block](#result-block) — under `AW_RESULT_SKILL=system-design`, write the full JSON (`skill`, `slug`, `packet_dir`, `status_doc`, `artifacts`, `summary`) to `AW_RESULT_FILE`, never a plain `status: ok` summary alone.
 
 ## Diagrams
 

@@ -57,7 +57,7 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(23, hosted.Count);
+        Assert.Equal(25, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, RemoteStart (issue 5561) the 25th
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
         _ = Assert.Single(hosted.OfType<QueuedClockStart>());
         _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());
@@ -81,6 +81,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<SpendWarmHost>());
         _ = Assert.Single(hosted.OfType<RunItemRepairHost>());
         _ = Assert.Single(hosted.OfType<RemoteStart>());
+        _ = Assert.Single(hosted.OfType<BoardRunOutcomesHost>());
     }
 
     [Fact, Trait("Lane", "unit")]

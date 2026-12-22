@@ -33,6 +33,24 @@ internal sealed record PlanContext(
         }
     }
 
+    /// <summary>The resolved toolkit directory to expose read-only via its skill/config/schemas/scripts/docs subfolders, or null when absent, unnormalized, or equal to / holding a masked root.</summary>
+    internal string? ToolkitFolder
+    {
+        get
+        {
+            var host = Request.Host;
+            var folder = host.ToolkitDir?.TrimEnd('/');
+            if (folder is not { Length: > 1 } || folder[0] != '/' || folder.Contains("//", StringComparison.Ordinal)
+                || folder.Split('/').Any(s => string.Equals(s, ".", StringComparison.Ordinal) || string.Equals(s, "..", StringComparison.Ordinal)))
+            {
+                return null;
+            }
+
+            string[] masked = [host.Home, host.StateDir, host.SindriHome];
+            return masked.Any(p => p.StartsWith(folder + "/", StringComparison.Ordinal) || string.Equals(p, folder, StringComparison.Ordinal)) ? null : folder;
+        }
+    }
+
     internal string SessionHome => SessionHomePaths.For(Request.Host.SindriHome, Request.Launch);
 
     internal string RunArea => Request.Paths.RunArea;
@@ -50,7 +68,7 @@ internal sealed record PlanContext(
         var github = GithubCredentialResolver.For(request.Attended, settings, request.SkillPushes, request.Policy, request.GithubPushApproved);
         var limits = LimitsResolver.Resolve(new LimitsInput(
             settings?.Limits, settings?.Attended, request.Attended, request.StepTimeout, request.LongMax, request.Host.TotalMemoryBytes, request.Host.CpuCores, request.ResourceLimits));
-        var groups = HostGroups.Resolve(new GroupsInput(settings, repo, request.Target, writable is not null, request.Attended, github, request.OmitGroups) { AddGroups = request.AddGroups });
+        var groups = HostGroups.Resolve(new GroupsInput(settings, repo, request.Target, writable is not null, request.Attended, github, request.OmitGroups) { AddGroups = request.AddGroups, McpHosts = request.McpHosts });
         return new PlanContext(request, writable, LoginSourceResolver.Resolve(settings, request.Target, request.Repo, request.Policy?.LoginSource), github, limits, groups, repo);
     }
 

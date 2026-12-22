@@ -15,12 +15,12 @@ AW_STATE_DIR="$(mktemp -d)" || exit 2; export AW_STATE_DIR
 # exits without reading lets the hook's `printf | judge` die of SIGPIPE (141) when the stub wins the race, which a loaded
 # box makes common: a spurious fail-open allow where the test expects deny or a queued item.
 setup_fake_judge() {
-  local bin_dir decision; bin_dir="$(mktemp -d)"; decision="$1"
+  local bin_dir decision reason; bin_dir="$(mktemp -d)"; decision="$1"; reason="${2:-model}"
   cat > "$bin_dir/judge" <<EOF
 #!/usr/bin/env bash
 cat > /dev/null
 printf '%s' "\${AW_SESSION_ID:-}" > "$bin_dir/session-id"
-echo '{"decision":"$decision","confidence":0.9,"model":"claude-cli","reason_code":"model","id":"fixed-id"}'
+echo '{"decision":"$decision","confidence":0.9,"model":"claude-cli","reason_code":"$reason","id":"fixed-id"}'
 EOF
   chmod +x "$bin_dir/judge"
   echo "$bin_dir"
@@ -275,6 +275,70 @@ test_a_200kb_send_with_a_pending_digest_is_still_rewritten() {
     || { echo "FAIL: expected updatedInput with the 200 KB message and the digest, got $(printf '%s' "$out" | head -c 200)"; exit 1; }
   echo "PASS: test_a_200kb_send_with_a_pending_digest_is_still_rewritten"
 }
+
+# Burst debounce (packet judge-gate-calibration PR 2).
+SEND_A='{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"progress A"}}'
+SEND_B='{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"progress B"}}'
+SEND_OTHER='{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"lead2","message":"progress C"}}'
+
+test_a_second_model_send_within_the_window_is_queued() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
+  out="$(run_hook "$SEND_A" "$bin_dir" "$outbox")"
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: first send must be allowed, got $out"; exit 1; }
+  out="$(run_hook "$SEND_B" "$bin_dir" "$outbox")"
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' > /dev/null || { echo "FAIL: second send inside 90s must be queued, got $out"; exit 1; }
+  grep -q 'progress B' "$outbox/s1.jsonl" || { echo "FAIL: the debounced message must be in the outbox"; exit 1; }
+  echo "PASS: test_a_second_model_send_within_the_window_is_queued"
+}
+
+test_the_debounce_is_per_recipient() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
+  run_hook "$SEND_A" "$bin_dir" "$outbox" > /dev/null
+  out="$(run_hook "$SEND_OTHER" "$bin_dir" "$outbox")"
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: a send to another recipient must not be debounced, got $out"; exit 1; }
+  echo "PASS: test_the_debounce_is_per_recipient"
+}
+
+test_a_pre_rule_send_bypasses_the_debounce_and_flushes_the_queue() {
+  local bin_dir urgent_dir out outbox; bin_dir="$(setup_fake_judge send)"; urgent_dir="$(setup_fake_judge send pre-rule)"; outbox="$(mktemp -d)"
+  run_hook "$SEND_A" "$bin_dir" "$outbox" > /dev/null
+  run_hook "$SEND_B" "$bin_dir" "$outbox" > /dev/null
+  out="$(run_hook '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"Blocked on credentials"}}' "$urgent_dir" "$outbox")"
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow" and (.hookSpecificOutput.updatedInput.message | contains("[queued progress, now attached]: progress B"))' > /dev/null \
+    || { echo "FAIL: an urgent pre-rule send must go through with the queued progress attached, got $out"; exit 1; }
+  echo "PASS: test_a_pre_rule_send_bypasses_the_debounce_and_flushes_the_queue"
+}
+
+test_the_debounce_expires_after_the_window() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
+  printf '{"main":%s}' "$(( $(date +%s) - 100 ))" > "$outbox/s1.debounce.json"
+  out="$(run_hook "$SEND_B" "$bin_dir" "$outbox")"
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: a send 100s after the last one must be allowed, got $out"; exit 1; }
+  echo "PASS: test_the_debounce_expires_after_the_window"
+}
+
+test_debounce_zero_turns_it_off() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
+  AW_SEND_GATE_DEBOUNCE_SEC=0 run_hook "$SEND_A" "$bin_dir" "$outbox" > /dev/null
+  out="$(AW_SEND_GATE_DEBOUNCE_SEC=0 run_hook "$SEND_B" "$bin_dir" "$outbox")"
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: AW_SEND_GATE_DEBOUNCE_SEC=0 must allow back-to-back sends, got $out"; exit 1; }
+  echo "PASS: test_debounce_zero_turns_it_off"
+}
+
+test_an_unreadable_debounce_file_fails_open() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
+  echo 'not json' > "$outbox/s1.debounce.json"
+  out="$(run_hook "$SEND_A" "$bin_dir" "$outbox")"
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: a broken debounce file must not block a send, got $out"; exit 1; }
+  echo "PASS: test_an_unreadable_debounce_file_fails_open"
+}
+
+test_a_second_model_send_within_the_window_is_queued
+test_the_debounce_is_per_recipient
+test_a_pre_rule_send_bypasses_the_debounce_and_flushes_the_queue
+test_the_debounce_expires_after_the_window
+test_debounce_zero_turns_it_off
+test_an_unreadable_debounce_file_fails_open
 
 test_a_200kb_message_still_reaches_wake_gate
 test_a_200kb_batched_message_is_queued_whole

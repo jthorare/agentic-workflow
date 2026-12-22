@@ -23,7 +23,9 @@ internal sealed class DesktopStack(IDesktopCommands commands, IScratchDirectorie
             return home.Error;
         }
 
-        var environment = new Dictionary<string, string>(plan.Settings.Env, StringComparer.Ordinal) { [plan.Settings.HomeEnv] = home.Value };
+        // why: DesktopRunService already holds the heavy-job lock for this run; passing AW_HEAVY_LOCK_HELD=1 prevents
+        // child fixture/app/driver scripts (which invoke dotnet through the sandbox shim -> heavy) from deadlocking on a second slot.
+        var environment = new Dictionary<string, string>(plan.Settings.Env, StringComparer.Ordinal) { [plan.Settings.HomeEnv] = home.Value, ["AW_HEAVY_LOCK_HELD"] = "1" };
         try
         {
             return await UpAndDriveAsync(plan, environment, cancellationToken).ConfigureAwait(false);

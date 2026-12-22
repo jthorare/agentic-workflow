@@ -5,6 +5,7 @@ using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Profile;
@@ -15,15 +16,14 @@ namespace Aw.Sindri.Features.LinearIssues;
 /// Acts on a Linear triage issue (POST /sindri/linear/triage/{key}/act, #5249): enforces owner-only caller (SND-AUTH-002),
 /// validates <see cref="LinearClientId"/> for idempotency, optionally writes state through to Linear, persists a pending
 /// receipt before starting 'bug-to-pr' with fenced untrusted issue data for 'accept_and_start' (never auto-closing or
-/// auto-merging), and records the final outcome.
+/// auto-merging), adds a card to the dedicated Triage board for 'send_to_board', and records the final outcome.
 /// </summary>
 internal sealed class ActLinearTriageService(
     ICallerContextAccessor callers,
     ILinearIssueFacts facts,
     ILinearTriageStore store,
     LinearTriageWriter linearWriter,
-    LinearTriageWorkflowStarter starter,
-    IApprovedProfile profiles,
+    LinearTriageDispatcher dispatcher,
     TimeProvider clock) : IService<ActLinearTriageRequest, ActLinearTriageResponse>
 {
     private const int DefaultSnoozeHours = 24;
@@ -75,7 +75,7 @@ internal sealed class ActLinearTriageService(
 
         if (!LinearTriageActionKind.IsKnown(request.Action))
         {
-            return SindriErrors.InvalidInput.With($"'{request.Action}' is not a triage action (use accept, accept_and_start, decline, duplicate or snooze)");
+            return SindriErrors.InvalidInput.With($"'{request.Action}' is not a triage action (use accept, accept_and_start, send_to_board, decline, duplicate or snooze)");
         }
 
         return (key.Value, client.Value);
@@ -132,9 +132,12 @@ internal sealed class ActLinearTriageService(
             return pushed.Error;
         }
 
-        return string.Equals(request.Action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal)
-            ? await AcceptAndStart(request, issue, clientId, pushed.Value, cancellationToken).ConfigureAwait(false)
-            : await Persist(new PersistArgs(request, key.ToString(), clientId, pushed.Value, new StartOutcome(RunId: null, Status: null, BoardTriageSettings.DefaultWorkflowSlug)), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return request.Action switch
+        {
+            LinearTriageActionKind.AcceptAndStart => await AcceptAndStart(request, issue, clientId, pushed.Value, cancellationToken).ConfigureAwait(false),
+            LinearTriageActionKind.SendToBoard => await SendToBoard(request, issue, clientId, pushed.Value, cancellationToken).ConfigureAwait(false),
+            _ => await Persist(new PersistArgs(request, key.ToString(), clientId, pushed.Value, new StartOutcome(RunId: null, Status: null, BoardTriageSettings.DefaultWorkflowSlug)), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false),
+        };
     }
 
     private async ValueTask<Result<ActLinearTriageResponse>> AcceptAndStart(
@@ -144,7 +147,7 @@ internal sealed class ActLinearTriageService(
         bool syncedToLinear,
         CancellationToken cancellationToken)
     {
-        var (slug, repo, boardId) = await LoadStartConfig(issue.Row.Team, request.Repo, cancellationToken).ConfigureAwait(false);
+        var (slug, repo, boardId) = await dispatcher.LoadStartConfig(issue.Row.Team, request.Repo, cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         var pending = await Persist(new PersistArgs(request, issue.Row.Key, clientId, syncedToLinear, new StartOutcome(RunId: null, Status: PendingStatus, slug)), now, cancellationToken).ConfigureAwait(false);
         if (pending.IsError)
@@ -153,31 +156,28 @@ internal sealed class ActLinearTriageService(
         }
 
         var payload = BuildManualPayload(issue, repo, boardId, clientId);
-        var run = await starter.StartActive(slug, payload, ManualActor, cancellationToken).ConfigureAwait(false);
+        var run = await dispatcher.StartWorkflow(slug, payload, ManualActor, cancellationToken).ConfigureAwait(false);
         return run.IsError
             ? run.Error
             : await Persist(new PersistArgs(request, issue.Row.Key, clientId, syncedToLinear, new StartOutcome(run.Value.RunId, run.Value.Status, slug)), now, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<(string Slug, string? Repo, string? BoardId)> LoadStartConfig(LinearTeamView team, string? repoOverride, CancellationToken cancellationToken)
+    private async ValueTask<Result<ActLinearTriageResponse>> SendToBoard(
+        ActLinearTriageRequest request,
+        LinearIssueDetailFacts issue,
+        string clientId,
+        bool syncedToLinear,
+        CancellationToken cancellationToken)
     {
-        var loaded = await profiles.Latest(cancellationToken).ConfigureAwait(false);
-        var profile = loaded.IsSuccess ? loaded.Value?.Profile : null;
-        var triage = profile?.Boards?.Triage;
-        var slug = triage?.EffectiveWorkflowSlug ?? BoardTriageSettings.DefaultWorkflowSlug;
-        var repo = PickRepo(triage, profile, team, repoOverride);
-        return (slug, repo, triage?.Board);
-    }
-
-    private static string? PickRepo(BoardTriageSettings? triage, SindriProfile? profile, LinearTeamView team, string? repoOverride)
-    {
-        if (!string.IsNullOrWhiteSpace(repoOverride))
+        var added = await dispatcher.SendToBoard(issue.Row, request.Repo, cancellationToken).ConfigureAwait(false);
+        if (added.IsError)
         {
-            return repoOverride.Trim();
+            return added.Error;
         }
 
-        string[] repos = profile?.Repos is { } list ? [.. list.Select(static r => r.Name)] : [];
-        return OnCallIntakeRules.ResolveRepo(triage, team.Id, team.Key, repos);
+        var runId = added.Value.DispatchedRun?.Value;
+        var outcome = new StartOutcome(runId, runId is not null ? "started" : null, BoardTriageSettings.DefaultWorkflowSlug, added.Value);
+        return await Persist(new PersistArgs(request, issue.Row.Key, clientId, syncedToLinear, outcome), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<ActLinearTriageResponse>> Persist(PersistArgs args, DateTimeOffset now, CancellationToken cancellationToken)
@@ -229,6 +229,7 @@ internal sealed class ActLinearTriageService(
     {
         LinearTriageActionKind.Accept => $"Accepted {key}",
         LinearTriageActionKind.AcceptAndStart => AcceptAndStartSummary(key, workflow),
+        LinearTriageActionKind.SendToBoard => SendToBoardSummary(key, workflow.Board),
         LinearTriageActionKind.Decline => $"Declined {key}",
         LinearTriageActionKind.Duplicate => string.IsNullOrWhiteSpace(duplicateOf) ? $"Marked {key} as duplicate" : $"Marked {key} duplicate of {duplicateOf.Trim()}",
         LinearTriageActionKind.Snooze => string.Create(CultureInfo.InvariantCulture, $"Snoozed {key} for {snoozeHours}h"),
@@ -241,7 +242,13 @@ internal sealed class ActLinearTriageService(
             ? $"Accepted {key} · starting {workflow.Slug}"
             : $"Accepted {key} · activate '{workflow.Slug}' to auto-run it";
 
-    private sealed record StartOutcome(string? RunId, string? Status, string Slug);
+    private static string SendToBoardSummary(string key, TriageBoardCardAdded? added) => added is null
+        ? $"Added {key} to Triage board"
+        : added.DispatchedRun is { } run
+            ? $"Added {key} to {added.BoardName} board ({added.Column}) · started {run.Value}"
+            : $"Added {key} to {added.BoardName} board ({added.Column})";
+
+    private sealed record StartOutcome(string? RunId, string? Status, string Slug, TriageBoardCardAdded? Board = null);
 
     private sealed record PersistArgs(ActLinearTriageRequest Request, string Key, string ClientId, bool SyncedToLinear, StartOutcome Workflow);
 }

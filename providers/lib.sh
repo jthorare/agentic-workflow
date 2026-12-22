@@ -695,12 +695,16 @@ aw_remove_retired_dir() {
 # Cheap-agent-harness lever hooks for one provider. Each scripts/install-*.sh
 # takes --provider (default claude) and no-ops with a note where a lever is
 # unsupported on that provider.
-AW_LEVER_INSTALLERS="install-wake-gating install-context-guard install-scope-gate install-done-gate install-external-write-guard"
+# install-scope-gate is opt-in (./setup.sh --with-scope-gate, AW_WITH_SCOPE_GATE=1): brief-scope rubber-stamped 97.6% of 1,611 dispatches and
+# added a model call to every one. A box that already has it keeps it; run scripts/install-scope-gate.sh --uninstall to remove it.
+AW_LEVER_INSTALLERS="install-wake-gating install-context-guard install-done-gate install-external-write-guard"
 aw_install_levers() {
   local provider="$1" inst
   echo ""
   echo "=== Installing lever hooks for $provider (wake gating 1A, context-guard 2B, evaluator gates 3) ==="
-  for inst in $AW_LEVER_INSTALLERS; do
+  local installers="$AW_LEVER_INSTALLERS"
+  [ "${AW_WITH_SCOPE_GATE:-0}" != "1" ] || installers="install-wake-gating install-context-guard install-scope-gate install-done-gate install-external-write-guard"
+  for inst in $installers; do
     if aw_dry; then
       echo "  [dry-run] would run scripts/$inst.sh --provider $provider"
     else

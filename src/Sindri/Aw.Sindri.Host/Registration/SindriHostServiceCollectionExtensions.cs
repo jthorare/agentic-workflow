@@ -1,5 +1,7 @@
+using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Host.ContextVectors;
 using Aw.Sindri.Host.Memory;
@@ -34,7 +36,9 @@ internal static class SindriHostServiceCollectionExtensions
         .AddContextVectors()   // Context's query embedder and vector scan over Aw.Embeddings (owned-index spec §9.2)
         .AddScoped<CodeIndexHost.ICodeIndexScopeSource, CodeIndexHost.ProfileCodeIndexScopeSource>()
         .AddScoped<Context.Core.Symbols.ICodeSymbolSource, CodeIndexHost.CodeIndexSymbolSource>()   // Context reads the index through the CodeIndex facade (S-9); replaces the no-index default (TryAdd in AddContextFeatures)
-        .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>();   // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
+        .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>()   // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
+        .AddScoped<IValidator<Sandbox.SandboxGhReadRequest>, AcceptAllValidator<Sandbox.SandboxGhReadRequest>>()
+        .AddCommand<Sandbox.SandboxGhReadRequest, Sandbox.SandboxGhReadResponse, Sandbox.SandboxGhReadRunner>();
 
     /// <summary>
     /// Adds the remote port (boards PR 13): the endpoint Kestrel watches, the listener over it, the pairing cap, the last-seen throttle and the page's files.
@@ -81,6 +85,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<WorkflowResumeRecoveryHost>()
         .AddHostedService<InboxTriageDispatchHost>()   // the queued triage dispatches and their waits run here, off the request that posted the question (Boards PR 7)
         .AddHostedService<RunItemRepairHost>()
+        .AddHostedService<BoardRunOutcomesHost>()   // Auto-move of runs that ended while nothing could move their card (issue 5567)
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
         .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)

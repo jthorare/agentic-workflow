@@ -15,10 +15,10 @@ internal static class CliCompositions
     {
         ["help" or "--help" or "-h"] => CliComposition.None,
         [] or ["--headless"] => CliComposition.Client,
-        ["status" or "stop" or "views" or "handoff" or "open" or "ledger" or "answer", ..] => CliComposition.Client,
+        ["status" or "stop" or "views" or "handoff" or "open" or "ledger" or "answer" or "gateway", ..] => CliComposition.Client,
         ["queue" or "items" or "item" or "project" or "projects" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "board", ..] => CliComposition.Client,
         ["request" or "requests" or "decisions" or "decide" or "needs-you" or "services" or "jobs", ..] => CliComposition.Client,
-        ["agents" or "skills" or "code-index" or "library" or "digest" or "remote", ..] => CliComposition.Client,
+        ["agents" or "skills" or "code-index" or "library" or "digest" or "remote" or "mate", ..] => CliComposition.Client,
         ["index", "connect", ..] => CliComposition.Full,   // IndexConnectVerbs reads the profile writers
         ["index", "duplicates", ..] => CliComposition.Full,   // the duplicate check reads the code index and the profile in process
         ["index", ..] => CliComposition.Client,

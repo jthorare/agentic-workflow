@@ -16,6 +16,8 @@ export type PrRow = {
   ci: { state: 'pass' | 'fail' | 'running' | 'none'; failing: string[]; done: number; total: number }
   bots: { name: string; isOnHead: boolean }[] | null
   threads: number
+  // True when some thread pages could not be read: `threads` is then a floor, drawn with a "+".
+  hasMoreThreads: boolean
   isNewThread: boolean
   people: Person[]
   next: string

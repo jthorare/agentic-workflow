@@ -31,6 +31,22 @@ public sealed class BoxHostFactsTests : IDisposable
     }
 
     [Fact]
+    public void The_toolkit_dir_follows_symlinks_and_requires_a_skills_folder()
+    {
+        Assert.Null(BoxHostFacts.ToolkitDir(static _ => null, _dir));
+
+        var real = Directory.CreateDirectory(Path.Combine(_dir, "real-toolkit")).FullName;
+        var link = Path.Combine(_dir, "toolkit");
+        _ = Directory.CreateSymbolicLink(link, real);
+        Assert.Null(BoxHostFacts.ToolkitDir(static _ => null, _dir));   // no skills/ folder yet
+
+        _ = Directory.CreateDirectory(Path.Combine(real, "skills"));
+        Assert.Equal(real, BoxHostFacts.ToolkitDir(static _ => null, _dir));
+        Assert.Equal(real, BoxHostFacts.ToolkitDir(n => n == "AW_TOOLKIT" ? link : null, "/nowhere"));
+        Assert.Null(BoxHostFacts.ToolkitDir(static n => n == "AW_TOOLKIT" ? "/nowhere/missing" : null, _dir));
+    }
+
+    [Fact]
     public void Bin_cs_current_resolves_to_its_stamp_and_none_installed_is_empty()
     {
         Assert.Equal(string.Empty, BoxHostFacts.CsBinDir(_dir));

@@ -130,6 +130,7 @@ public sealed class ApiGoldenTests
     private static readonly HashSet<string> _ownerOnlySlugs = new(StringComparer.Ordinal)
     {
         "workflows-slug-pause",   // a session is refused (#3199)
+        "reviews-action",   // why: a custom review action is a shell script on the owner's machine (#5525 R3): a session gets SND-AUTH-002
         "sessions-start", "sessions-worktree",
         "proposals-id-reject",   // why: rejecting a proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
         "proposals-id-release",   // why: releasing a parked proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
@@ -138,6 +139,7 @@ public sealed class ApiGoldenTests
         "remote",   // why: who may connect is the owner's to read (issue 5561): a session gets SND-AUTH-002
         "workflow-runs-run-seen",   // why: "seen" is the owner's own read of a failed run (#3733); a session that marked it would take the row off Home before the owner saw it
         "workflow-runs-run-nodes-node-resume",   // why: exact-once owner resume (#5252) is owner-only (SND-AUTH-002)
+        "home-rows-id-act",   // why: settling a Home decision is the owner's (#5251): a session gets SND-AUTH-002, and the session-refused golden pins it
     };
 
     private static bool IsStillOwnerOnly(string slug) =>

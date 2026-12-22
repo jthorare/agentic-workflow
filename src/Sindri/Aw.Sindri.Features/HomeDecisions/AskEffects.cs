@@ -35,7 +35,7 @@ internal static class AskEffects
             effects.AddRange(ask.Options.Select(o => new HomeAskEffect(Choose, o, Sends(o, where))));
             if (ask.TakesText)
             {
-                effects.Add(new HomeAskEffect(Choose, Option: null, $"Sends your text as the answer to {where}. The run goes on with it."));
+                effects.Add(new HomeAskEffect(Choose, Option: null, $"Sends your text as the answer to {where}. {Goes(ask)}"));
             }
         }
 
@@ -49,6 +49,9 @@ internal static class AskEffects
     }
 
     private static string Sends(string answer, string where) => $"Answers \"{answer}\" to {where}. The run goes on with it.";
+
+    // why: an answer to a lane's question is not a run's; aw-meta carries it to the lane
+    private static string Goes(HomeAsk ask) => ask.Target.Run is null ? "aw-meta relays it to the lane." : "The run goes on with it.";
 
     // why: a snooze does not stop the question's own clock, so the person has to see that it may be answered without them
     private static string Deadline(HomeAsk ask) => ask.ExpiresAt is { } until

@@ -17,6 +17,8 @@ namespace Aw.Sindri.Host;
 /// </summary>
 internal static partial class CallerContextMiddleware
 {
+    private const string MateActor = "human:mate";
+
     internal static WebApplication UseCallerContext(this WebApplication app)
     {
         _ = app.Use(Invoke);
@@ -61,7 +63,7 @@ internal static partial class CallerContextMiddleware
         }
 
         var ids = context.RequestServices.GetRequiredService<IIdGenerator>();
-        await As(context, next, CallerContext.Http(new HttpCaller(caller.Class, caller.Terminal, caller.Client, caller.Repo, caller.Launch), ids)).ConfigureAwait(false);
+        await As(context, next, ResolveCaller(context, caller, ids)).ConfigureAwait(false);
     }
 
     private static ParsedCaller Known(ParsedCaller caller, ILogger log, string method, string path)
@@ -81,6 +83,12 @@ internal static partial class CallerContextMiddleware
             await next(context).ConfigureAwait(false);
         }
     }
+
+    // why: a request verified by Host.Auth on /sindri/mate/mcp is the Centralized Mate acting with full owner authority (no Step launch binding, human:mate actor); ordinary Step launches stay CallerClass.Session
+    private static CallerContext ResolveCaller(HttpContext context, ParsedCaller caller, IIdGenerator ids) =>
+        MateLaunchAuthMiddleware.IsVerified(context)
+            ? CallerContext.Http(new HttpCaller(CallerClass.Human, Terminal: false, caller.Client, caller.Repo, Launch: null), ids) with { Actor = MateActor, IsMate = true }
+            : CallerContext.Http(new HttpCaller(caller.Class, caller.Terminal, caller.Client, caller.Repo, caller.Launch), ids);
 
     /// <summary>A request carrying a launch secret comes from a session Sindri launched: it is a session whatever X-Sindri-Caller and X-Sindri-Token say (#1002).</summary>
     internal static ParsedCaller AsLaunched(ParsedCaller caller, bool carriesLaunchSecret) =>

@@ -30,7 +30,7 @@ public sealed class FrozenBudgetLoadTests
         _ = (await rig.Runs.Insert(new WorkflowRun(run, id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, DateTimeOffset.UnixEpoch, EndedAt: null), Token)).Value;
         var frozen = new InMemoryFrozenRunBudgets(rig.Runs);
         rig.Budgets.Tokens = 1000;
-        return (rig, new GraphRunActivities(rig.Runs, rig.Workflows, queue: null!, mirror: null!, itemRepair: null, rig.Budgets, frozen), frozen, run);
+        return (rig, new GraphRunActivities(rig.Runs, rig.Workflows, queue: null!, mirror: null!, aftermath: null, rig.Budgets, frozen), frozen, run);
     }
 
     private static Task<GraphSpec> Load(GraphRunActivities activities, WorkflowRunId run, bool keep) => new ActivityEnvironment().RunAsync(() => activities.LoadAsync(run, keep));

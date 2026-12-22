@@ -91,10 +91,10 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> RunSkillBlocks(Skills.ISkillBlocks skills) => [new RunSkillBlock(skills)];
 
-    /// <summary>The board write blocks (Ph3d): board_create and board_card_upsert.</summary>
-    /// <param name="boards">Where the blocks create boards and upsert cards (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
-    /// <returns>The two blocks.</returns>
-    public static IReadOnlyList<IGraphBlock> BoardWriteBlocks(IBoardWritePort boards) => [new BoardCreateBlock(boards), new BoardCardUpsertBlock(boards)];
+    /// <summary>The board write blocks (Ph3d): board_create, board_card_upsert and board_card_link.</summary>
+    /// <param name="boards">Where the blocks create boards, upsert cards and link cards (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
+    /// <returns>The three blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardWriteBlocks(IBoardWritePort boards) => [new BoardCreateBlock(boards), new BoardCardUpsertBlock(boards), new BoardCardLinkBlock(boards)];
 
     /// <summary>The 'board_settle' block (boards spec REQ-10): removes a merged card's worktrees and moves the card to its board's last column.</summary>
     /// <param name="boards">Settles the card.</param>

@@ -20,13 +20,12 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// <param name="asks">Reads the decision as it is now.</param>
 /// <param name="answers">Checks the caller, then delivers an answer.</param>
 /// <param name="marks">Records the act on the row.</param>
-/// <param name="scrubber">Scrubs a clarification before it is stored.</param>
+/// <param name="metaAnswers">Writes the answer to a lane's question back to aw-meta.</param>
 /// <param name="callers">Who acts.</param>
 /// <param name="clock">Bounds a snooze time.</param>
-internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, CallerAnswers answers, DecisionMarks marks, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
+internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, CallerAnswers answers, DecisionMarks marks, MetaQuestionWriteBack metaAnswers, ICallerContextAccessor callers, TimeProvider clock)
     : IService<ActOnDecisionRequest, ActOnDecisionResponse>
 {
-    private const int ClarifyMax = 8000;
     private const int SnoozeDays = 365;
     private const string ReadAgain = "nothing was sent (fix: read the decision again)";
     private static readonly HashSet<string> _actions = new([AskEffects.Accept, AskEffects.Choose, AskEffects.Clarify, AskEffects.Defer], StringComparer.Ordinal);
@@ -135,6 +134,11 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
 
     private async ValueTask<Result<ActOnDecisionResponse>> Answer(ActOnDecisionRequest request, HomeRow row, DecisionSnapshot now, CancellationToken cancellationToken)
     {
+        if (now.Question is null && now.Ask.CannotAnswer is null && MetaQuestionRef.Of(row.Decision) is { } lane)
+        {
+            return await AnswerLane(request, row, now.Ask, lane, cancellationToken).ConfigureAwait(false);
+        }
+
         if (now is not { Ask.CannotAnswer: null, Question: { Payload: { } payload } question })
         {
             return SindriErrors.HomeActionRefused.With(now.Ask.CannotAnswer ?? "Sindri can't answer this decision yet (fix: answer it where it was asked).");
@@ -156,6 +160,24 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
         return Did(request, now.Ask, string.Equals(request.Action, AskEffects.Choose, StringComparison.Ordinal) ? request.Choice : null, delivered.Value, until: null);
     }
 
+    // A lane's question: only the owner's own words answer it ('accept' has nothing recommended to accept), and aw-meta takes them through its own command.
+    private async ValueTask<Result<ActOnDecisionResponse>> AnswerLane(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, MetaQuestionRef lane, CancellationToken cancellationToken)
+    {
+        if (string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal))
+        {
+            return SindriErrors.HomeActionRefused.With("nothing is recommended for this decision (fix: choose it with your answer in 'text')");
+        }
+
+        var written = await metaAnswers.Answer(lane, request.Text?.Trim(), cancellationToken).ConfigureAwait(false);
+        if (written.IsError)
+        {
+            return written.Error;
+        }
+
+        await MarkAnswered(row).ConfigureAwait(false);
+        return Did(request, ask, option: null, request.Text?.Trim(), until: null);
+    }
+
     private GraphAnswer BuildAnswer(WorkflowQuestionPayload payload, string picked)
     {
         var choices = payload.Choices.Count > 0;
@@ -170,7 +192,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return;
         }
 
-        var surface = row.Decision?.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal));
+        var surface = row.Decision?.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal) || string.Equals(s.Source, MetaOwnerQueueSource.SourceName, StringComparison.Ordinal));
         if (surface is not null)
         {
             _ = await marks.Answered(row, surface, CancellationToken.None).ConfigureAwait(false);
@@ -210,12 +232,12 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
     private async ValueTask<Result<ActOnDecisionResponse>> Clarify(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, CancellationToken cancellationToken)
     {
         var text = request.Text?.Trim() ?? string.Empty;
-        if (text.Length is 0 or > ClarifyMax)
+        if (text.Length is 0 or > DecisionMarks.ClarifyMax)
         {
-            return SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"a clarification is 1 to {ClarifyMax} characters, not {text.Length} (fix: write what you want to know in 'text')"));
+            return SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"a clarification is 1 to {DecisionMarks.ClarifyMax} characters, not {text.Length} (fix: write what you want to know in 'text')"));
         }
 
-        var kept = await marks.Clarified(row, ask.Expect.Ask, SafeText.CleanBlock(scrubber, text, ClarifyMax), By(), cancellationToken).ConfigureAwait(false);
+        var kept = await marks.Clarified(row, ask.Expect.Ask, text, By(), cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : Did(request, ask, option: null, answer: null, until: null);
     }
 

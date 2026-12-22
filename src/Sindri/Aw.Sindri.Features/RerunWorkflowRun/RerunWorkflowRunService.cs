@@ -213,11 +213,11 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         return SindriErrors.GraphRunIdTaken.With("no free run number after 50 tries");
     }
 
-    // why: a session of a card-bound run takes that card (boards spec REQ-9), so it cannot re-run a run bound to another card; the owner and an unbound session keep the source run's card.
+    // why: a session of a card-bound run takes that card (boards spec REQ-9), so it cannot re-run a run bound to another card; the owner, the Mate and an unbound session keep the source run's card.
     private async ValueTask<Result<string>> Bound(JsonObject trigger, CancellationToken cancellationToken)
     {
         var json = trigger.ToJsonString();
-        if (launches is null || callers?.Current?.Launch is not { } launch)
+        if (launches is null || callers?.Current is not { IsMate: false, Launch: { } launch })
         {
             return json;
         }
@@ -284,15 +284,17 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
 
     // why: the re-run keeps the test options, so a session re-running the owner's test would start the model or agents that the test route refuses it (#5218)
     private Error? TestRefusal(WorkflowRun source) =>
-        callers?.Current?.Class is CallerClass.Session
+        callers?.Current is { Class: CallerClass.Session, IsMate: false }
         && string.Equals(source.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
         && !string.Equals(TestedMode.Of(source.TestOptions), TestedMode.Fenced, StringComparison.Ordinal)
             ? SindriErrors.AuthRefused.With("That test ran the model or agents, so its re-run spends the owner's usage; a session can re-run a fenced test only (fix: ask the owner to re-run it)")
             : null;
 
-    // why: D7 holds on every start path (#4915): a session may not re-run a draft or a pushing run_skill workflow
+    // why: D7 holds on every start path (#4915): a session (other than the verified Mate) may not re-run a draft or a pushing run_skill workflow
     private Error? SkillRefusal(GraphSpec spec, bool draft) =>
-        RunSkillStartGuard.Refusal(spec, callers?.Current?.Class, draft, Pushes) is { } reason ? SindriErrors.AuthRefused.With(reason) : null;
+        callers?.Current is { IsMate: true }
+            ? null
+            : RunSkillStartGuard.Refusal(spec, callers?.Current?.Class, draft, Pushes) is { } reason ? SindriErrors.AuthRefused.With(reason) : null;
 
     private bool Pushes(string id) => skills?.Loaded.Any(b => string.Equals(b.Manifest.Name, id, StringComparison.Ordinal) && b.Manifest.Pushes) == true;
 }
