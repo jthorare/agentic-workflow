@@ -44,7 +44,7 @@ internal sealed class NodeAgentRecorder(WorkflowRunId run, NodeId node, int item
 
     /// <summary>Remembers when the node's timeout ends it.</summary>
     /// <param name="deadline">Launch time plus the timeout.</param>
-    public void DeadlineAt(DateTimeOffset deadline) => _deadline = deadline;
+    public void DeadlineAt(DateTimeOffset? deadline) => _deadline = deadline;
 
     /// <summary>Moves the deadline (a handback restarts the clock with what was left) and records the current state again, which carries the new deadline.</summary>
     /// <param name="deadline">Now plus the time left.</param>

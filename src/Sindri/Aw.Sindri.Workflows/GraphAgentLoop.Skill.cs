@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Temporalio.Exceptions;
 using Temporalio.Workflows;
@@ -171,13 +172,12 @@ internal sealed partial class GraphAgentLoop
             }
 
             wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
-            started = started with { Started = started.Started with { Timeout = ending.Left } };
+            // why: the node's start commit, so the publication check counts what the first session committed
+            started = started with { Started = started.Started with { Timeout = ending.Left, Launched = started.Started.Launched with { StartHead = startHead } } };
             (ending, outcome, closed) = await WatchSkillSession(wait, started, reference, events, startHead).ConfigureAwait(true);
         }
 
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        var finished = FinishSkill(started.Started.Input, ending, outcome, address, closed, started.Watch!.Block.Pushes, started.Started.Branch);
-        return finished with { Tokens = spent + closed.Tokens };
+        return await Conclude(started, (ending, outcome), closed with { Tokens = spent + closed.Tokens }, address, events).ConfigureAwait(true);
     }
 
     // Waits on one skill session and closes it.
@@ -214,6 +214,31 @@ internal sealed partial class GraphAgentLoop
         return (ending, outcome, closed);
     }
 
+    // The node's outcome once the session is closed: an address-review node first waits for its fix to reach the PR.
+    private async Task<GraphBlockOutcome> Conclude(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
+    {
+        var (ending, outcome) = ended;
+        var work = started.Started.Branch ?? address.WorkBranch;
+        var published = started.Publication is { } publication && ending.Failure is null && outcome is not null
+            ? await Published(publication, started.Started.Launched, closed, work, events).ConfigureAwait(true)
+            : new PublicationEnd();
+        await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? published.Failure)).ConfigureAwait(true);
+        return Leave(started, ended, published, closed, address);
+    }
+
+    private static GraphBlockOutcome Leave(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, PublicationEnd published, AgentNodeClosed closed, NodeRunAddress address)
+    {
+        var (ending, outcome) = ended;
+        var input = started.Started.Input;
+        if (published.Failure is { } unpublished)
+        {
+            return Failed(input, unpublished, Succeeded(input, ending.Outputs, started.Started.Branch ?? address.WorkBranch, closed).Output) with { Tokens = closed.Tokens };
+        }
+
+        var done = FinishSkill(input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false, started.Started.Branch);
+        return published.Branch is { } only ? done with { Taken = [only] } : done;
+    }
+
     internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false, string? branch = null)
     {
         if (ending.Failure is not null || outcome is null)
@@ -225,6 +250,12 @@ internal sealed partial class GraphAgentLoop
             }
 
             return Failed(input, failure, ending.FailureOutput) with { Tokens = closed.Tokens };
+        }
+
+        if (closed.Unpublished && string.Equals(outcome, SkillReport.NoCodeOutcome, StringComparison.Ordinal))
+        {
+            var unpublished = $"waiting: ready to publish, not finished: the step reported done but branch {branch ?? address.WorkBranch} holds uncommitted or unpushed changes";
+            return Failed(input, unpublished, ending.Outputs) with { Tokens = closed.Tokens };
         }
 
         var succeeded = Succeeded(input, ending.Outputs, branch ?? address.WorkBranch, closed);
@@ -242,8 +273,16 @@ internal sealed partial class GraphAgentLoop
 
         output["outcome"] = outcome;
         var fitted = StoredJson.Fit(output.ToJsonString());
-        return succeeded with { Output = fitted.Text, Truncated = fitted.Cut, Taken = string.Equals(outcome, "out", StringComparison.Ordinal) ? ["out"] : ["out", outcome] };
+        return succeeded with { Output = fitted.Text, Truncated = fitted.Cut, Taken = TakenBy(outcome) };
     }
+
+    // why: a done-without-code step leaves by no handle, so nothing after it (review, merge, a tracker move) runs
+    private static IReadOnlyList<string> TakenBy(string outcome) => outcome switch
+    {
+        SkillReport.NoCodeOutcome => [],
+        "out" => ["out"],
+        _ => ["out", outcome],
+    };
 
     // Waits for the result, the session's end or the timeout, whichever comes first; a takeover stops the clock and a handback starts it again with what was left, as for a 'run_agent' node.
     private static async Task<(AgentNodeEnding Ending, string? Outcome)> WaitForSkill(AgentWait wait, Task<SkillNodeEnded> watch, TimeSpan timeout, Session session)
@@ -259,7 +298,7 @@ internal sealed partial class GraphAgentLoop
 
             await (session.Poll?.Sync(wait, held) ?? Task.CompletedTask).ConfigureAwait(true);
             var began = Workflow.UtcNow;
-            var met = await Round(wait, watch, held, remaining, session.Poll).ConfigureAwait(true);
+            var met = await Round(wait, watch, held, remaining, session.Poll, static () => false).ConfigureAwait(true);
             if (!held)
             {
                 remaining -= Workflow.UtcNow - began;
@@ -316,7 +355,7 @@ internal sealed partial class GraphAgentLoop
             return (new AgentNodeEnding(Outputs: null, $"{what} {detail}"), null);
         }
 
-        return (new AgentNodeEnding(Outputs: null, Unrecoverable(ended.Session) ?? NoResult(ended.Session)), null);
+        return (new AgentNodeEnding(Outputs: null, Unrecoverable(ended.Session) ?? (ended.Question is { } question ? "waiting: " + question : NoResult(ended.Session))), null);
     }
 
     private static string NoResult(AgentSessionState state) => state.EndedAs switch

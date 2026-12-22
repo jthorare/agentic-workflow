@@ -68,7 +68,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         var run = parsed.Value;
         if (node.Pivot)
         {
-            if (await StopFirst(node, address, cancellationToken).ConfigureAwait(false) is { } running)
+            if (await StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running)
             {
                 return Failed(input, running);
             }
@@ -126,15 +126,15 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         return await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
     }
 
-    // why: one agent per step. The close already stopped the first session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
-    internal async ValueTask<Error?> StopFirst(AgentNodeRef node, NodeRunAddress address, CancellationToken cancellationToken)
+    // why: one agent per step. The close already stopped the earlier session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
+    internal async ValueTask<Error?> StopFirst(LaunchId first, CancellationToken cancellationToken)
     {
         if (launcher is null)
         {
             return SindriErrors.LaunchAgentMissing.With("this build can't confirm the first session is stopped, so no second one starts");
         }
 
-        var stopped = await launcher.Stop(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false);
+        var stopped = await launcher.Stop(first, cancellationToken).ConfigureAwait(false);
         return stopped.IsError ? stopped.Error : null;
     }
 

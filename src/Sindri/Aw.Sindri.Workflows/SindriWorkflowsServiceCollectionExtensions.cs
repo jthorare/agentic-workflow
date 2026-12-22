@@ -125,7 +125,8 @@ public static class SindriWorkflowsServiceCollectionExtensions
             {
                 PrResolver = new SkillPrResolver(p.GetService<IPullRequests>(), p.GetService<IForgeRepos>()),
             },
-            ActivatorUtilities.CreateInstance<SkillNodeWatching>(p)))   // #4915: a 'run_skill' node's launch and result watch
+            ActivatorUtilities.CreateInstance<SkillNodeWatching>(p),
+            new SkillPublicationWatching(p.GetRequiredService<Core.Launch.IPrHead>(), p.GetRequiredService<AgentRuntimeOptions>(), p.GetRequiredService<TimeProvider>(), p.GetService<IForgeRepos>(), p.GetService<IPullRequests>())))   // #4915: a 'run_skill' node's launch and result watch
         .AddSingleton(static p => new AgentNodeFiles(p.GetRequiredService<ILaunchFiles>(), p.GetRequiredService<Core.Sandbox.Denials.IDenialFiles>()))
         .AddSingleton<IAgentNodeRuntime, AgentNodeRuntime>().AddSingleton<AgentNodeActivities>()
         .AddSingleton<AgentTimerActivities>()
