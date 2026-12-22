@@ -115,4 +115,17 @@ public sealed class BoardPrObservationTests
         Assert.Single(world.Poll.Starter.Requests);
         Assert.Equal("next", (await world.Cursor(EventKind.GitHubPrChecks))?.Value);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_disconnected_connection_keeps_its_observed_cursors()
+    {
+        var world = await BoardPrWorld.Create(observe: true);
+        _ = await world.Tick();
+        await world.Disconnect();
+        world.Poll.Connections.Clock.Advance(TimeSpan.FromHours(1));
+
+        _ = await world.Tick();
+
+        Assert.Equal("next", (await world.Cursor(EventKind.GitHubPrChecks))?.Value);
+    }
 }

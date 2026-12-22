@@ -1,0 +1,102 @@
+using Aw.Sindri.Core.Launch;
+using Temporalio.Workflows;
+
+namespace Aw.Sindri.Infrastructure.Workflows;
+
+/// <summary>
+/// The agent timers of <see cref="GraphAgentLoop"/> (issue 5555). This workflow alone delivers a fired timer, so two agents are never started: a live session gets one typed line;
+/// a session that ended with a timer pending parks the node and, when one fires, a follow-up launch resumes its saved context. Nothing here adds a command to a run no timer was armed on.
+/// </summary>
+internal sealed partial class GraphAgentLoop
+{
+    private readonly Dictionary<string, AgentTimerSignal> _timers = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _delivered = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _untyped = new(StringComparer.Ordinal);
+
+    /// <summary>A timer was armed or fired.</summary>
+    /// <param name="signal">The timer.</param>
+    public void Timer(AgentTimerSignal signal)
+    {
+        if (!_delivered.Contains(signal.Timer) && (signal.Fired || !_timers.ContainsKey(signal.Timer)))
+        {
+            _timers[signal.Timer] = signal;
+        }
+    }
+
+    private bool HasTimers(AgentWait wait) => _timers.Values.Any(t => Of(t, wait));
+
+    private static bool Of(AgentTimerSignal timer, AgentWait wait) => timer.ItemIndex == wait.ItemIndex && string.Equals(timer.Node, wait.Node.Value, StringComparison.Ordinal);
+
+    // The next fired timer of the node; 'typing' leaves out those a live session could not be typed, which wait for it to end.
+    private string? Due(AgentWait wait, bool typing) =>
+        _timers.Values.Where(t => t.Fired && Of(t, wait) && !(typing && _untyped.Contains(t.Timer))).Select(static t => t.Timer).Order(StringComparer.Ordinal).FirstOrDefault();
+
+    private void Delivered(string timer)
+    {
+        _ = _timers.Remove(timer);
+        _ = _delivered.Add(timer);
+    }
+
+    private async Task Prompt(AgentWait wait, string timer)
+    {
+        if (await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.PromptAsync(timer, wait.Launch), _agentRead).ConfigureAwait(true))
+        {
+            Delivered(timer);
+        }
+        else
+        {
+            _ = _untyped.Add(timer);
+        }
+    }
+
+    // The node's session ended with a timer pending: wait for one to fire (or for a report), then start the agent again.
+    private async Task<Parked> Park(AgentWait wait, AgentNodeRef reference)
+    {
+        while (true)
+        {
+            // why: a taken-over node gets no agent; a fired timer waits for the handback
+            await Workflow.WaitConditionAsync(() => wait.Report is not null || (!wait.TakenOver && Due(wait, typing: false) is not null)).ConfigureAwait(true);
+            if (wait.Report is { } report)
+            {
+                return new Parked(new AgentNodeEnding(report.Outputs, Failure: null), Resumed: null);
+            }
+
+            var timer = Due(wait, typing: false)!;
+            Delivered(timer);
+
+            // why: the wait names the follow-up before it is launched, so a cancel closes the session being started and not the ended one
+            var ended = wait.Launch;
+            wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(timer).Value;
+            TimerResumed resumed;
+            do
+            {
+                await Workflow.WaitConditionAsync(() => !wait.TakenOver).ConfigureAwait(true);   // a takeover while the session cap is full holds the next try
+                resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, ended), _agentLaunch).ConfigureAwait(true);
+                Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: as for a launch, the catch in Run closes the session
+            }
+            while (resumed.Launched.Launched.Waiting);
+
+            if (resumed.Launched.Launched.Failure is not { } failure)
+            {
+                if (wait.TakenOver)
+                {
+                    await Hold(wait, held: true).ConfigureAwait(true);   // why: the takeover landed during the resume, so the idle sweep must leave the new launch alone
+                    if (!wait.TakenOver)
+                    {
+                        await Hold(wait, held: false).ConfigureAwait(true);
+                    }
+                }
+
+                return new Parked(Ending: null, resumed);
+            }
+
+            wait.Launch = ended;   // nothing started: the next timer resumes the same saved context
+            if (!HasTimers(wait))
+            {
+                return new Parked(new AgentNodeEnding(Outputs: null, $"a timer fired but the agent could not be started again: {failure.Text}"), Resumed: null);
+            }
+        }
+    }
+
+    private sealed record Parked(AgentNodeEnding? Ending, TimerResumed? Resumed);
+}

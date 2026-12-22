@@ -16,5 +16,14 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-004: the scratch store of a ledger scan for the Mate watch could not be written, so no event is offered and no progress is saved (issue 5730).</summary>
     public static readonly ErrorDefinition MateScanFailed = new("SND-MATE-004", ErrorKind.Unavailable, "The Mate watch could not scan the ledger");
 
-    private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed];
+    /// <summary>SND-MATE-005: a watch is already running, and a home has one (issue 5730).</summary>
+    public static readonly ErrorDefinition MateWatchBusy = new("SND-MATE-005", ErrorKind.Conflict, "A Mate watch is already running");
+
+    /// <summary>SND-MATE-006: the watch's 'after' is neither an older cursor nor the offered one, so passing it would skip events (issue 5730).</summary>
+    public static readonly ErrorDefinition MateCursorRefused = new("SND-MATE-006", ErrorKind.Invalid, "The Mate watch cursor was refused");
+
+    /// <summary>SND-MATE-007: the watch's saved progress can't be read, saved or matched to the ledger; it is never reset (issue 5730).</summary>
+    public static readonly ErrorDefinition MateProgressInvalid = new("SND-MATE-007", ErrorKind.Unavailable, "The Mate watch progress can't be used");
+
+    private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid];
 }

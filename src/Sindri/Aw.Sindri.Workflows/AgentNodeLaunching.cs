@@ -77,6 +77,36 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 
+    /// <summary>Starts an ended node's agent again with its saved context (issue 5555): the same worktree, policy and model as its launch, under the follow-up launch id.</summary>
+    /// <param name="node">The node run.</param>
+    /// <param name="launch">The follow-up launch id.</param>
+    /// <param name="session">The ended session to resume.</param>
+    /// <param name="line">What the agent is told.</param>
+    /// <param name="cancellationToken">Cancels the launch.</param>
+    /// <returns>The launch's outcome.</returns>
+    public async Task<AgentLaunched> Resume(AgentNodeRef node, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
+        var parsed = RunAgentConfig.Parse(read.Config);
+        var placed = parsed.IsError ? parsed.Error : await Place(parsed.Value, read.Run, cancellationToken).ConfigureAwait(false);
+        if (placed.IsError)
+        {
+            return new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, placed.Error.Code, placed.Error.Message));
+        }
+
+        var request = BuildRequest(read, node, NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex), parsed.Value, placed.Value);
+        request = request with
+        {
+            Launch = launch,
+            Mode = LaunchMode.Resume,
+            Resume = session,
+            Step = request.Step is { } step ? step with { Brief = line } : null,
+            Task = request.Task is { } task ? task with { Brief = line } : null,
+        };
+        return await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+    }
+
     // SND-WT-011: fails open, like every part of the radar: no port, no data for the folder or a failed read lets the launch go on
     private async ValueTask<Error?> TerraformClaimed(LaunchRequest request, CancellationToken cancellationToken)
     {
