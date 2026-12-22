@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Infrastructure.Forge;
 using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Launch;
@@ -31,10 +32,16 @@ internal static class PrHeadFetch
             return number.Error;
         }
 
+        if (!await MatchesOrigin(request.RepoPath, input, cancellationToken).ConfigureAwait(false))
+        {
+            return SindriErrors.SkillPrInputInvalid.With("the PR repository could not be matched to origin (fix: select the checkout for this PR and verify its origin)");
+        }
+
         var fetched = await GitProcess.Run(request.RepoPath, ["fetch", "--quiet", "origin", PrReference.Refspec(number.Value, branch)], cancellationToken).ConfigureAwait(false);
         if (fetched.Exit != 0)
         {
-            return SindriErrors.SkillPrFetchFailed.With($"git fetch origin pull/{number.Value.ToString(CultureInfo.InvariantCulture)}/head failed: {Words(fetched)} (fix: check that the PR exists on origin and that origin is reachable)");
+            var words = Words(fetched);
+            return SindriErrors.SkillPrFetchFailed.With($"git fetch origin pull/{number.Value.ToString(CultureInfo.InvariantCulture)}/head failed: {words} (fix: {FetchAdvice(words)})");
         }
 
         var head = await GitProcess.Run(request.RepoPath, ["rev-parse", "--verify", "refs/heads/" + branch], cancellationToken).ConfigureAwait(false);
@@ -47,6 +54,19 @@ internal static class PrHeadFetch
             ? request.PrHeadBranch
             : await UniqueRemoteBranchAt(request.RepoPath, head.Output, cancellationToken).ConfigureAwait(false);
         return new FetchedPr(branch, head.Output, headBranch);
+    }
+
+    private static async ValueTask<bool> MatchesOrigin(string repoPath, string input, CancellationToken cancellationToken)
+    {
+        // Number() already validated the input. Bare numbers are scoped to this checkout.
+        if (PrReference.PullLink(input) is null)
+        {
+            return true;
+        }
+
+        var origin = await GitProcess.Run(repoPath, ["remote", "get-url", "origin"], cancellationToken).ConfigureAwait(false);
+        return origin.Exit == 0 && GitForgeRepos.Parse(origin.Output.Trim()) is { } repo
+            && PrReference.PullLink(input, repo.Host, repo.Owner, repo.Name) is not null;
     }
 
     // Fallback when IPullRequests did not supply the PR's head branch: match the fetched PR head SHA against origin's heads,
@@ -92,6 +112,11 @@ internal static class PrHeadFetch
 
         return match;
     }
+
+    private static string FetchAdvice(string words) =>
+        words.Contains("couldn't find remote ref", StringComparison.Ordinal)
+            ? "check that the PR exists on origin"
+            : "check access to origin and its availability";
 
     private static string Words(GitRun run) =>
         Redactor.Default.Scrub(run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(CultureInfo.InvariantCulture)).Text;
