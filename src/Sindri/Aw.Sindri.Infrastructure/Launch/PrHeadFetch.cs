@@ -40,8 +40,7 @@ internal static class PrHeadFetch
         var fetched = await GitProcess.Run(request.RepoPath, ["fetch", "--quiet", "origin", PrReference.Refspec(number.Value, branch)], cancellationToken).ConfigureAwait(false);
         if (fetched.Exit != 0)
         {
-            var words = Words(fetched);
-            return SindriErrors.SkillPrFetchFailed.With($"git fetch origin pull/{number.Value.ToString(CultureInfo.InvariantCulture)}/head failed: {words} (fix: {FetchAdvice(words)})");
+            return SindriErrors.SkillPrFetchFailed.With(FetchFailure(number.Value, fetched));
         }
 
         var head = await GitProcess.Run(request.RepoPath, ["rev-parse", "--verify", "refs/heads/" + branch], cancellationToken).ConfigureAwait(false);
@@ -113,10 +112,32 @@ internal static class PrHeadFetch
         return match;
     }
 
-    private static string FetchAdvice(string words) =>
-        words.Contains("couldn't find remote ref", StringComparison.Ordinal)
-            ? "check that the PR exists on origin"
-            : "check access to origin and its availability";
+    internal static string FetchFailure(int number, GitRun run)
+    {
+        var words = Words(run);
+        return $"git fetch origin pull/{number.ToString(CultureInfo.InvariantCulture)}/head failed: {words} (fix: {FetchAdvice(words)})";
+    }
+
+    private static string FetchAdvice(string words)
+    {
+        if (words.Contains("couldn't find remote ref", StringComparison.OrdinalIgnoreCase)
+            || words.Contains("remote ref does not exist", StringComparison.OrdinalIgnoreCase))
+        {
+            return "check that the PR exists on origin";
+        }
+
+        if (words.Contains("authentication failed", StringComparison.OrdinalIgnoreCase)
+            || words.Contains("permission denied", StringComparison.OrdinalIgnoreCase)
+            || words.Contains("access denied", StringComparison.OrdinalIgnoreCase)
+            || words.Contains("returned error: 401", StringComparison.OrdinalIgnoreCase)
+            || words.Contains("returned error: 403", StringComparison.OrdinalIgnoreCase)
+            || words.Contains("could not read Username", StringComparison.OrdinalIgnoreCase))
+        {
+            return "check credentials and read permission for origin";
+        }
+
+        return "check the Git error and whether origin is reachable";
+    }
 
     private static string Words(GitRun run) =>
         Redactor.Default.Scrub(run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(CultureInfo.InvariantCulture)).Text;
