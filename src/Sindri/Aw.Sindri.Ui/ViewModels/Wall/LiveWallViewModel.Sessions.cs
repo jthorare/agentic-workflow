@@ -71,7 +71,7 @@ internal sealed partial class LiveWallViewModel
             }
             else
             {
-                var added = new WallPaneCardViewModel(row, nextSlot++, _clock, _isMac, _connector, FocusRexBlock);
+                var added = new WallPaneCardViewModel(row, nextSlot++, _clock, _isMac, _connector, FocusRexBlock, FocusRexSession);
                 Panes.Add(added);
             }
         }
@@ -177,6 +177,17 @@ internal sealed partial class LiveWallViewModel
         }
 
         var result = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
+        return !result.IsError;
+    }
+
+    private async Task<bool> FocusRexSession(string session, CancellationToken cancellationToken)
+    {
+        if (_apiUrl is not { } url)
+        {
+            return false;
+        }
+
+        var result = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
         return !result.IsError;
     }
 }

@@ -77,4 +77,20 @@ public sealed class SkillTurnHooksTests
         Assert.Contains("touch \\\"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.prompted\\\"", skill, StringComparison.Ordinal);
         Assert.DoesNotContain(".prompted", plain, StringComparison.Ordinal);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task MergeInto_appends_codex_turn_hooks_while_preserving_existing_user_hooks()
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "hooks.json");
+        await File.WriteAllTextAsync(path, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo existing"}]}]}}""", TestContext.Current.CancellationToken);
+
+        Assert.True(CodexTurnHooks.MergeInto(path));
+
+        var merged = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        Assert.Contains("echo existing", merged, StringComparison.Ordinal);
+        Assert.Contains(".turn-ended", merged, StringComparison.Ordinal);
+        Assert.Contains(".prompted", merged, StringComparison.Ordinal);
+        Assert.Contains(".tool-running", merged, StringComparison.Ordinal);
+    }
 }

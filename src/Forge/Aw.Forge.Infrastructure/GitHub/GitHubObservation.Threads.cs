@@ -7,15 +7,12 @@ namespace Aw.Forge.Infrastructure.GitHub;
 /// <summary>The thread flags (GraphQL, paged by cursor) and the threads they key: inline root comments joined to their flags.</summary>
 internal sealed partial class GitHubObservation
 {
-    private const string ThreadsQuery =
-        "query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100,after:$c){totalCount pageInfo{hasNextPage endCursor} nodes{isResolved isOutdated comments(first:1){nodes{databaseId}}}}}}}";
-
     private async ValueTask<(Dictionary<long, (bool Resolved, bool Outdated)> Flags, int? Total)> ThreadFlags(CancellationToken cancellationToken)
     {
-        var walk = new CursorWalk();
+        var walk = new ThreadFlagPages.Walk();
         for (var page = 1; !_stopped && !walk.Done && !walk.Stopped; page++)
         {
-            var sent = await api.StrictQuery(pull.Host, QueryBody(walk.Cursor), cancellationToken).ConfigureAwait(false);
+            var sent = await api.StrictQuery(pull.Host, ThreadFlagPages.Body(pull, walk.Cursor), cancellationToken).ConfigureAwait(false);
             ThreadPage(walk, page, sent);
         }
 
@@ -27,7 +24,7 @@ internal sealed partial class GitHubObservation
         return (walk.Flags, walk.Total);
     }
 
-    private void ThreadPage(CursorWalk walk, int page, Result<GitHubReply> sent)
+    private void ThreadPage(ThreadFlagPages.Walk walk, int page, Result<GitHubReply> sent)
     {
         if (!Usable("threads", sent, missingIsEmpty: false, out var reply) || reply is null || Connection(reply, page) is not { } connection)
         {
@@ -35,29 +32,17 @@ internal sealed partial class GitHubObservation
             return;
         }
 
-        walk.Total = connection.At("totalCount") is { ValueKind: JsonValueKind.Number } t ? (int)t.GetInt64() : walk.Total;
         AddFlags(connection.At("nodes") ?? default, page, walk.Flags);
-        Advance(walk, connection.At("pageInfo") ?? default, page);
+        var step = ThreadFlagPages.Advance(walk, connection, page, PageLimit);
+        if (step == ThreadFlagPages.Step.BadCursor)
+        {
+            Add(ObservationGapKind.RepeatedCursor, "threads", Inv.S($"page {page} had a next page but a missing or repeated cursor"));
+        }
+        else if (step == ThreadFlagPages.Step.PageLimit)
+        {
+            Add(ObservationGapKind.PageLimit, "threads", Inv.S($"reached the {PageLimit}-page limit with pages left"));
+        }
     }
-
-    private byte[] QueryBody(string? cursor) => J.Object(w =>
-    {
-        w.WriteString("query", ThreadsQuery);
-        w.WriteStartObject("variables");
-        w.WriteString("o", pull.Owner);
-        w.WriteString("r", pull.Repo);
-        w.WriteNumber("n", pull.Number);
-        if (cursor is null)
-        {
-            w.WriteNull("c");
-        }
-        else
-        {
-            w.WriteString("c", cursor);
-        }
-
-        w.WriteEndObject();
-    });
 
     private JsonElement? Connection(GitHubReply reply, int page)
     {
@@ -67,8 +52,7 @@ internal sealed partial class GitHubObservation
             return null;
         }
 
-        var connection = reply.Body.At("data")?.At("repository")?.At("pullRequest")?.At("reviewThreads");
-        if (connection?.At("nodes") is not { ValueKind: JsonValueKind.Array })
+        if (ThreadFlagPages.Connection(reply.Body) is not { } connection)
         {
             Add(ObservationGapKind.MalformedList, "threads", Inv.S($"page {page} had no thread list"));
             return null;
@@ -94,31 +78,6 @@ internal sealed partial class GitHubObservation
 
     private static bool IsBool(JsonElement node, string name) => node.At(name) is { ValueKind: JsonValueKind.True or JsonValueKind.False };
 
-    private void Advance(CursorWalk walk, JsonElement info, int page)
-    {
-        if (!info.Flag("hasNextPage"))
-        {
-            walk.Done = true;
-            return;
-        }
-
-        var end = info.Str("endCursor");
-        if (end.Length == 0 || !walk.Cursors.Add(end))
-        {
-            Add(ObservationGapKind.RepeatedCursor, "threads", Inv.S($"page {page} had a next page but a missing or repeated cursor"));
-            walk.Stopped = true;
-        }
-        else if (page >= PageLimit)
-        {
-            Add(ObservationGapKind.PageLimit, "threads", Inv.S($"reached the {PageLimit}-page limit with pages left"));
-            walk.Stopped = true;
-        }
-        else
-        {
-            walk.Cursor = end;
-        }
-    }
-
     private List<ObservedThread> Threads(List<JsonElement> inline, Dictionary<long, (bool Resolved, bool Outdated)> flags)
     {
         var replies = inline.Where(c => c.At("in_reply_to_id") is not null).ToLookup(c => c.Long("in_reply_to_id"));
@@ -139,22 +98,5 @@ internal sealed partial class GitHubObservation
         }
 
         return [.. threads.OrderBy(t => t.CreatedAt).ThenBy(t => t.RootId)];
-    }
-
-    /// <summary>The thread connection being paged.</summary>
-    private sealed class CursorWalk
-    {
-        internal Dictionary<long, (bool Resolved, bool Outdated)> Flags { get; } = [];
-
-        internal HashSet<string> Cursors { get; } = new(StringComparer.Ordinal);
-
-        internal string? Cursor { get; set; }
-
-        internal int? Total { get; set; }
-
-        internal bool Done { get; set; }
-
-        /// <summary>Whether a gap ended the walk early; <see cref="Done"/> stays false, so no count check runs.</summary>
-        internal bool Stopped { get; set; }
     }
 }

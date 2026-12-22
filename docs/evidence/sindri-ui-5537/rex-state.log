@@ -1,0 +1,18 @@
+A=session:01a28d0f-1ca5-7b75-9057-a1d6b1057d67/block:01a28d0f-1ca5-7f07-988a-6375341fb996 B=session:01a28d0f-1e0a-7274-8a0b-a381ee1e85b0/block:01a28d0f-1e0a-74ed-8f4f-644ed5990d10 C=session:01a28d0f-1e79-7c48-b8b6-60f37b3eb69f/block:01a28d0f-1e79-7d71-8c9f-fbb2cba2492a
+[{"ref":"antigravity/wall-agy-2","rex":"block:01a28d0f-1e0a-74ed-8f4f-644ed5990d10"},{"ref":"claude-code/wall-claude-1","rex":"block:01a28d0f-1ca5-7f07-988a-6375341fb996"},{"ref":"codex/wall-codex-3","rex":"block:01a28d0f-1e79-7d71-8c9f-fbb2cba2492a"}]
+== before
+{"session":"aw5537-scratch-a","windows":[{"window":"window:01a28d0f-1cde-74f1-b896-17d9d32a73ad","blocks":["block:01a28d0f-1ca5-7f07-988a-6375341fb996"]},{"window":"window:01a28d0f-1f2b-7c6b-9545-75595c1547dc","blocks":["block:01a28d0f-1eeb-7520-ad6c-dae1f27e8cb9"]}]}
+{"session":"aw5537-scratch-b","windows":[{"window":"window:01a28d0f-1e25-70da-869a-0ee54879cbe6","blocks":["block:01a28d0f-1e0a-74ed-8f4f-644ed5990d10"]},{"window":"window:01a28d0f-202e-7c7b-ac86-1ed87493e871","blocks":["block:01a28d0f-2012-79d3-871e-0b1ed3440ca6"]}]}
+{"session":"aw5537-scratch-c","windows":[{"window":"window:01a28d0f-1e90-71c5-a9de-8df4e009189f","blocks":["block:01a28d0f-1e79-7d71-8c9f-fbb2cba2492a","block:01a28d0f-2079-75bc-b665-85a5f078c508"]}]}
+== after-make-rex-wall
+{"session":"aw5537-scratch-a","windows":[{"window":"window:01a28d0f-1f2b-7c6b-9545-75595c1547dc","blocks":["block:01a28d0f-1eeb-7520-ad6c-dae1f27e8cb9"]}]}
+{"session":"aw5537-scratch-b","windows":[{"window":"window:01a28d0f-202e-7c7b-ac86-1ed87493e871","blocks":["block:01a28d0f-2012-79d3-871e-0b1ed3440ca6"]}]}
+{"session":"aw5537-scratch-c","windows":[{"window":"window:01a28d0f-1e90-71c5-a9de-8df4e009189f","blocks":["block:01a28d0f-1e79-7d71-8c9f-fbb2cba2492a","block:01a28d0f-2079-75bc-b665-85a5f078c508"]}]}
+{"session":"fx-board-wall","windows":[{"window":"window:01a28d0f-1e25-70da-869a-0ee54879cbe6","blocks":["block:01a28d0f-1e0a-74ed-8f4f-644ed5990d10","block:01a28d0f-1ca5-7f07-988a-6375341fb996"]}]}
+== after-restore
+{"session":"aw5537-scratch-a","windows":[{"window":"window:01a28d0f-1f2b-7c6b-9545-75595c1547dc","blocks":["block:01a28d0f-1eeb-7520-ad6c-dae1f27e8cb9"]},{"window":"window:01a28d0f-1e25-70da-869a-0ee54879cbe6","blocks":["block:01a28d0f-1ca5-7f07-988a-6375341fb996"]}]}
+{"session":"aw5537-scratch-b","windows":[{"window":"window:01a28d0f-202e-7c7b-ac86-1ed87493e871","blocks":["block:01a28d0f-2012-79d3-871e-0b1ed3440ca6"]},{"window":"window:01a28d10-85f9-723e-9898-bffba7b08e94","blocks":["block:01a28d0f-1e0a-74ed-8f4f-644ed5990d10"]}]}
+{"session":"aw5537-scratch-c","windows":[{"window":"window:01a28d0f-1e90-71c5-a9de-8df4e009189f","blocks":["block:01a28d0f-1e79-7d71-8c9f-fbb2cba2492a","block:01a28d0f-2079-75bc-b665-85a5f078c508"]}]}
+88|rex.wall.synced|moving|2
+89|rex.wall.synced|SND-BOARD-006|2
+115|rex.wall.synced|restored|2

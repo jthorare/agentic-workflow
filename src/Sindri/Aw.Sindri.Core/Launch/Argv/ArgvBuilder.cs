@@ -58,10 +58,15 @@ public static class ArgvBuilder
 
         if (entry.PolicyForm == PolicyForm.Antigravity)
         {
-            // Never replace arbitrary user arguments. Only the exact interactive template has a print equivalent.
-            return step.Policy is not null && entry.Open is ["{bin}", "--prompt-interactive", "{seed}"] && argv.Count == 3
-                ? Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, "--print", argv[2]])
-                : SindriErrors.LaunchFormUnsupported.With("agy-print requires the built-in Antigravity open template");
+            // Never replace arbitrary user arguments. Only the exact interactive template has a Step equivalent:
+            // skill Steps (TurnMarkers) stay interactive in tmux across multi-turn owner waits; single-turn Steps print.
+            if (step.Policy is not { } policy || entry.Open is not ["{bin}", "--prompt-interactive", "{seed}"] || argv.Count != 3)
+            {
+                return SindriErrors.LaunchFormUnsupported.With("agy-print requires the built-in Antigravity open template");
+            }
+
+            var promptFlag = policy.TurnMarkers ? "--prompt-interactive" : "--print";
+            return Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, promptFlag, argv[2]]);
         }
 
         return Results.Success<IReadOnlyList<string>>([.. argv, .. forms.Value]);

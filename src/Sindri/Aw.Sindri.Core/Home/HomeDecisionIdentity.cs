@@ -44,6 +44,12 @@ public static class HomeDecisionIdentity
     public static string MetaQuestion(string team, int number) =>
         string.Create(CultureInfo.InvariantCulture, $"{MetaTeam(team)}q{number}");
 
+    /// <summary>A health alert aw-meta's event log holds open: 'meta:&lt;team&gt;/alert:&lt;id&gt;' (a lane that is down, a session stuck at an escalated problem). The event's id is a fact, not part of the key.</summary>
+    /// <param name="team">The name of the team the alert was read from.</param>
+    /// <param name="alert">The alert's stable name, such as 'lane-down:api'.</param>
+    /// <returns>The key.</returns>
+    public static string MetaAlert(string team, string alert) => $"{MetaTeam(team)}alert:{alert}";
+
     /// <summary>What the key of every question of one aw-meta team starts with: 'meta:&lt;team&gt;/'.</summary>
     /// <param name="team">The team's name.</param>
     /// <returns>The prefix.</returns>

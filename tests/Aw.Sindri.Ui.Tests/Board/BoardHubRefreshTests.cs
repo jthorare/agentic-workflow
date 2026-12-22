@@ -189,4 +189,30 @@ public sealed class BoardHubRefreshTests
 
         Assert.Equal((true, false, string.Empty), (hub.HasBoard, hub.IsStale, hub.FailedText));
     }
+
+    [Fact]
+    public async Task Picking_unloaded_board_selects_and_shows_reading_immediately_and_revisiting_shows_cached_board_before_fetch()
+    {
+        var hub = await Shown(BoardSamples.Typical, _billing);
+
+        // Unloaded board: selection updates and loading state shows immediately while GetBoard is held.
+        var holdBilling = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("get brd_2", holdBilling.Task);
+        var pickBilling = hub.Pick("brd_2", Token);
+
+        Assert.Equal(("brd_2", true, true, false), (hub.SelectedBoard?.Id, hub.SelectedBoard?.IsSelected, hub.IsReading, hub.HasBoard));
+        holdBilling.SetResult();
+        await pickBilling;
+        Assert.Equal(("Billing", false, true), (hub.BoardName, hub.IsReading, hub.HasBoard));
+
+        // Revisiting Engineering: cached board renders synchronously before GetBoard completes, then updates on revalidate.
+        var holdEng = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("get brd_1", holdEng.Task);
+        var pickEng = hub.Pick("brd_1", Token);
+
+        Assert.Equal(("Engineering", false, true, true), (hub.BoardName, hub.IsReading, hub.HasBoard, hub.SelectedBoard?.IsSelected));
+        holdEng.SetResult();
+        await pickEng;
+        Assert.Equal("Engineering", hub.BoardName);
+    }
 }

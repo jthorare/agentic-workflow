@@ -23,6 +23,13 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher.</param>
 /// <param name="WallViewEnabled">The Work page's Wall segment; false hides it and disables G L.</param>
 /// <param name="WallDisplayMode">The Live Wall layout mode: grid or columns.</param>
+/// <param name="ReviewsBoard">The Reviews sidebar entry last picked: needs or mine.</param>
+/// <param name="ReviewsRepoOrder">The Reviews queue's repo order.</param>
+/// <param name="ReviewsFoldedRepos">The Reviews queue's folded repo headings.</param>
+/// <param name="ReviewsHiddenRepos">The Reviews queue's hidden repos.</param>
+/// <param name="ReviewsViewed">The files marked Viewed per PR, with their fingerprints.</param>
+/// <param name="ReviewsSeenHeads">The head each PR had when the viewer last opened it.</param>
+/// <param name="ReviewsChat">The review chat pane's width and the custom review buttons.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -40,4 +47,11 @@ internal sealed record PreferencesFile(
     bool? BoardHubEnabled = null,
     string? WorkLayout = null,
     bool? WallViewEnabled = null,
-    string? WallDisplayMode = null);
+    string? WallDisplayMode = null,
+    string? ReviewsBoard = null,
+    IReadOnlyList<string>? ReviewsRepoOrder = null,
+    IReadOnlyList<string>? ReviewsFoldedRepos = null,
+    IReadOnlyList<string>? ReviewsHiddenRepos = null,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
+    IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
+    ReviewChatPrefs? ReviewsChat = null);

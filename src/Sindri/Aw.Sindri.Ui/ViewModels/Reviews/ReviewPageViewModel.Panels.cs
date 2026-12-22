@@ -119,7 +119,12 @@ internal sealed partial class ReviewPageViewModel
 
             if (answer.IsSuccess)
             {
-                Show(answer.Value);
+                var viewed = await StoredViewed(load.Token).ConfigureAwait(true);
+                if (read == _reads)
+                {
+                    Show(answer.Value, viewed);
+                }
+
                 return;
             }
 

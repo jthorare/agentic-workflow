@@ -27,6 +27,7 @@ internal sealed partial class AgentsPage : UserControl
         TerminalPanel.PaneKeyPressed += (_, e) => _ = Page?.SendPaneKey(e.Name, e.Text);
         TerminalPanel.PanePasted += (_, e) => _ = Page?.SendPanePaste(e.Text, e.TargetKey);
         TerminalPanel.PaneScrollRequested += (_, e) => _ = Page?.ScrollPane(e.Pages);
+        TerminalPanel.PaneWheelScrolled += (_, e) => _ = Page?.ScrollPaneWheel(e.Lines, e.Column, e.Row);
         TerminalPanel.PaneFitChanged += OnPaneFit;
         TerminalPanel.PaneAttentionChanged += (_, e) => _ = Page?.AttendPane(e.Attention);
         _fitDebounce.Tick += OnFitDebounced;

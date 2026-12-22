@@ -99,6 +99,7 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.SaveBoardBindingRequest",
         "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
         "Aw.Sindri.Features.Boards.SetBoardSettingsRequest",
+        "Aw.Sindri.Features.Boards.ArchiveBoardRequest",
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];
