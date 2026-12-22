@@ -86,7 +86,3 @@ Use `snapshot_ui` by default — it returns a structured view hierarchy that's f
 
 Serena requires `.serena/project.yml` in the repo root. Run `/bootstrap` on any repo that
 lacks it — the skill detects languages and writes the config automatically.
-
-## Claude Code Settings
-
-`disableBypassPermissionsMode: "disable"` in `.claude/settings.json` prevents `--dangerously-skip-permissions` mode. This value is a string `"disable"` (not a boolean) per Claude Code 1.x settings schema.
