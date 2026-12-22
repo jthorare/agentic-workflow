@@ -63,6 +63,30 @@ internal sealed partial class TmuxTerminalPaneSource
             return rows.Count > height && height > 0 ? rows[..height] : rows;
         }
 
+        // Every producer shares this gate. Only the frame pump consumes the pending refresh.
+        private void WakeCapture()
+        {
+            lock (_view)
+            {
+                if (_kick.CurrentCount == 0)
+                {
+                    _ = _kick.Release();
+                }
+            }
+        }
+
+        /// <summary>A key, text or paste that went through returns the view to the live screen and wakes capture.</summary>
+        private Result<Unit> Live(Result<Unit> sent)
+        {
+            if (sent.IsSuccess)
+            {
+                lock (_view) { _back = 0; }
+                WakeCapture();
+            }
+
+            return sent;
+        }
+
         private async ValueTask<Result<Unit>> Typed(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
             if (Volatile.Read(ref _gone))
@@ -76,7 +100,6 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
             }
 
-            _ = _kick.Release();   // capture right away instead of waiting for the next tick
             return Unit.Value;
         }
 
