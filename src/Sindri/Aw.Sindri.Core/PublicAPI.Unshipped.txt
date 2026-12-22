@@ -31490,3 +31490,9 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+Aw.Sindri.Core.Launch.LaunchGates
+Aw.Sindri.Core.Launch.LaunchGates.LaunchGates() -> void
+Aw.Sindri.Core.Launch.LaunchGates.Turn(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.IDisposable!>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.EndIfSilent(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.Beat(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launches.LaunchSecret secret, Aw.Sindri.Core.Ids.SessionId? reported, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.Exit(Aw.Sindri.Core.Events.SessionEnded! ended, Aw.Sindri.Core.Launches.LaunchSecret secret, Aw.Sindri.Core.Ids.SessionId? reported, Aw.Sindri.Core.Launches.ISessionUsageSampler! sampler, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
