@@ -1023,6 +1023,9 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
 | `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
 | `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
+| `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
+| `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
+| `SND-MATE-007` | The saved watch progress can't be read, saved or matched to the ledger; it is never reset (503; CLI exit 5) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
 | `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
@@ -1235,6 +1238,16 @@ The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR
 4. On that route `tools/list` shows only the allowlist in `MateToolPolicy` (every tool is read-only), and `tools/call` for any other name is `SND-AUTH-002` before dispatch. Toolkit tools never show.
 5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session.
 6. The forwarder port and the secret live in memory: after a control plane restart, run `sindri mate restart`.
+
+### Watching for events (issue 5730)
+
+`sindri mate watch --until-event [--after CURSOR] [--for DURATION] [--json]` (`GET /sindri/mate/events?after=&for=`) waits for one batch, prints it with its cursor and exits. Nothing is read while nothing is appended to the ledger; events within 500 ms of the first are one batch. What wakes it: a card's run ending or waiting for the owner, card moves, blocked moves, link conflicts and primary PR changes, every pending decision and workflow question, and merged, reviewed, checked or conflicting PRs that a card links (the PR ones need `workflow.poll.observeBoardPrs: true`).
+
+- Passing the printed cursor as `--after` on the next watch acknowledges the batch. Without it the same batch is delivered again. An older cursor reads history and moves nothing (`historyAfter` is the next page).
+- The first watch of a home starts at the ledger's head. Progress is in `<home>/mate/cursor.json`; a damaged file is never reset (`SND-MATE-007`).
+- One watch at a time per home (`SND-MATE-005`). Any caller may watch, and may act on what it sees with any Sindri command: an event grants and removes nothing.
+- Exit codes: 0 a batch or history, 1 `--for` passed (silent), 2 usage or a refused cursor, 3 a watch already runs, 4 disconnected or Sindri not running, 5 the progress or scan store can't be used. `--for` takes `30s`, `5m` or `2h`.
+- With `workflow.poll.observeBoardPrs: true`, `sindri mate restart` gives the Mate the watch instructions and a first task that starts it. Not yet proven on real providers: that each of Claude Code, Codex and Antigravity resumes on the command's exit without polling.
 
 `board_pr_radar` (MCP, read-only) lists the open PRs on the boards with CI and conflict state, oldest first; `FencePlan.BoardPrRadar` puts each PR title, author, ref and board name inside the untrusted fence.
 
