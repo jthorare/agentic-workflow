@@ -43,6 +43,6 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
         var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
         return target.IsError
             ? new CardReplyState("unavailable", Reason: target.Error.Message)
-            : new CardReplyState("ready", target.Value.Route, target.Value.Token, Question: target.Value.Question);
+            : new CardReplyState("ready", target.Value.Route, target.Value.Token, Question: target.Value.Choices.Count == 0 ? target.Value.Question : $"{target.Value.Question} (answer with one of: {string.Join(" | ", target.Value.Choices)})");
     }
 }
