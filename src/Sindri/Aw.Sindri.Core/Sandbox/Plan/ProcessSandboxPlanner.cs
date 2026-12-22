@@ -151,6 +151,7 @@ public static class ProcessSandboxPlanner
             new("HOME", r.Host.Home, "an empty home"),
             new("LANG", FromHost("LANG", "C.UTF-8"), "the locale"),
             new("TMPDIR", "/tmp", "the private scratch"),
+            new("TMPPREFIX", "/tmp/zsh", "zsh heredoc temp files go to the private scratch"),
             new("DOTNET_NOLOGO", "1", "no first-run banner"),
             new("DOTNET_CLI_TELEMETRY_OPTOUT", "1", "no telemetry"),
         ];

@@ -565,7 +565,7 @@
   },
   {
     "name": "sindri_handoff",
-    "description": "Hand work to Sindri on this machine: makes a work item and keeps the whole prompt, branch, links and labels in it. The prompt may be 65,536 characters; the item body keeps its first 4,000. Same as 'sindri handoff send'.",
+    "description": "Hand work to Sindri on this machine: makes a work item and keeps the whole prompt, branch, links and labels in it. Every handoff carries a 5-line brief (goal, currentState, openFiles, nextAction, blockers; one line each) so the next session can pick the work up cold. The prompt may be 65,536 characters; the item body starts with the brief and keeps its first 4,000 characters. Same as 'sindri handoff send'.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -622,10 +622,44 @@
           "items": {
             "type": "string"
           }
+        },
+        "brief": {
+          "type": "object",
+          "description": "The 5-line cold-switch brief: each value is one line of 1 to 300 characters; write 'none' when there is nothing",
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "What the work is for"
+            },
+            "currentState": {
+              "type": "string",
+              "description": "Where it stands now"
+            },
+            "openFiles": {
+              "type": "string",
+              "description": "The files to open first"
+            },
+            "nextAction": {
+              "type": "string",
+              "description": "The one thing to do next"
+            },
+            "blockers": {
+              "type": "string",
+              "description": "What stops it, or none"
+            }
+          },
+          "required": [
+            "goal",
+            "currentState",
+            "openFiles",
+            "nextAction",
+            "blockers"
+          ]
         }
       },
       "required": [
-        "title"
+        "title",
+        "brief"
       ]
     },
     "annotations": {
@@ -801,6 +835,36 @@
       "required": [
         "board"
       ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_pr_radar",
+    "description": "List the open PRs the radar says are getting left behind (conflicts, failing CI, ready to merge, review waiting, stale), most idle first, from one board or from every board. Titles and authors are forge text, fenced as untrusted; PR bodies and comments are never returned.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id to read one board; leave out to read every board"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      }
     },
     "annotations": {
       "readOnlyHint": true,
@@ -1286,6 +1350,33 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_archive",
+    "description": "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "True (default) archives the board; false restores it"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false
     }
@@ -2165,7 +2256,7 @@
       "properties": {
         "issue": {
           "type": "string",
-          "description": "A tracker issue key, e.g. AW-4916"
+          "description": "A tracker issue key, e.g. AW-4916 or GH-5430"
         },
         "pr": {
           "type": "string",
@@ -2178,6 +2269,10 @@
         "rexBlock": {
           "type": "string",
           "description": "The REX_BLOCK of your own environment; needed only when Sindri did not start this session"
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional issue title when auto-creating a board card for a GitHub or non-Linear issue"
         }
       }
     },
@@ -2233,7 +2328,7 @@
   },
   {
     "name": "worktree_create",
-    "description": "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new, or at base when given. A branch that exists is checked out as it is when base is its own tip (a PR branch: base 'origin/<branch>' or the branch itself). Nothing is fetched. A session holds at most 3. Answers the worktreeId and path.",
+    "description": "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new, or at base when given. A branch that exists is checked out as it is when base is its own tip (a PR branch: base 'origin/<branch>' or the branch itself). Nothing is fetched. A session holds at most 3. With reuseClean, an idle worktree of yours (clean, branch merged) is re-pointed to the branch and keeps its path and worktreeId, in place of making a new one; with none, a new one is made as usual. Answers the worktreeId and path.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2249,6 +2344,10 @@
         "base": {
           "type": "string",
           "description": "Where the branch starts: a commit sha, a branch, 'origin/<branch>' or a tag the repo already has; it does not start with '-'. HEAD and '@' are refused (they would be the main checkout's): pass the sha of 'git rev-parse HEAD'. Default: the repo's main branch. SND-WT-008 when the repo has no such commit"
+        },
+        "reuseClean": {
+          "type": "boolean",
+          "description": "Re-point one of your idle worktrees (folder there, no uncommitted files, branch merged) to this branch instead of making a new one; it keeps its path and worktreeId. Default false"
         }
       },
       "required": [

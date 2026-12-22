@@ -169,6 +169,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
     ]);
 
+    /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>
+    internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
+
     /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
     internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
 
@@ -187,6 +190,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     [
         new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
         new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
+    ]);
+
+    /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
+    internal static FencePlan HomeRows { get; } = new("sindri:decision",
+    [
+        new("needsYou[].title"), new("needsYou[].facts[].text"), new("needsYou[].decision.nextAction"), new("needsYou[].decision.project"),
+        new("moving[].title"), new("moving[].facts[].text"), new("moving[].decision.nextAction"), new("moving[].decision.project"),
     ]);
 
     /// <summary>GET /sindri/home/rows/{id} of a decision for a fenced caller: the title and every text the asker or a person wrote (issue 5251).</summary>

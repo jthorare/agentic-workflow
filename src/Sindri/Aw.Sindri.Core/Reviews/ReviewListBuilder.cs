@@ -82,7 +82,7 @@ public static class ReviewListBuilder
     private static ReviewRow Row(ReviewPull pull, ReviewWait? wait, ReviewSummary? summary) =>
         new(pull.Repo, pull.Number, pull.Title, pull.Author, pull.Draft, pull.OpenedAt, pull.UpdatedAt, wait?.Kind, wait?.Text, wait?.NewCommits,
             summary?.Ci ?? ReviewCi.None, summary?.RequiredOpen, RequiredState(summary), summary?.RequiredText, pull.Claims.Count > 0, string.Create(CultureInfo.InvariantCulture, $"/reviews/{pull.Repo}/{pull.Number}"),
-            pull.Labels ?? [], pull.CommentCount, DecisionOf(pull));
+            pull.Labels ?? [], pull.CommentCount, DecisionOf(pull), pull.HeadSha);
 
     /// <summary>What the reviewers' latest verdicts add up to, as GitHub's review decision does: a change request outweighs an approval, and a PR nobody gave a verdict has none.</summary>
     /// <param name="pull">The PR record.</param>

@@ -132,6 +132,14 @@ public sealed class ReviewListBuilderTests
     }
 
     [Fact]
+    public void A_row_carries_the_head_commit_so_the_app_can_tell_when_the_head_moved()
+    {
+        var row = ReviewListBuilder.Build(Login, [Pull("acme/api", 2071, requested: [Login])], static _ => null, static _ => null).Groups[0].Sections[0].Rows[0];
+
+        Assert.Equal(Head, row.HeadSha);
+    }
+
+    [Fact]
     public void A_PR_stored_before_labels_and_comments_were_kept_has_no_labels_and_an_unknown_count()
     {
         var row = ReviewListBuilder.Build(Login, [Pull("acme/api", 2071, requested: [Login])], static _ => null, static _ => null).Groups[0].Sections[0].Rows[0];

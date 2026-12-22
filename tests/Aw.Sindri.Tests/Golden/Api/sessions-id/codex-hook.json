@@ -23,7 +23,8 @@
       "terminal": "warp",
       "session": null,
       "pane": null,
-      "socket": null
+      "socket": null,
+      "rexBlock": null
     },
     "lane": null,
     "launchId": null,

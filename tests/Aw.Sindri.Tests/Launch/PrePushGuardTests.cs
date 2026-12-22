@@ -88,6 +88,89 @@ public sealed class PrePushGuardTests : IDisposable
         Assert.Null(await PrePushGuard.Install(temp.Path, Token));
     }
 
+    [Fact]
+    public async Task An_empty_foreign_hook_is_refused_with_SND_LAUNCH_022_and_never_overwritten()
+    {
+        var repo = await Repo();
+        var hook = HookPath(repo);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
+        await File.WriteAllTextAsync(hook, string.Empty, Token);
+
+        var error = await PrePushGuard.Install(repo.Path, Token);
+
+        Assert.Equal(SindriErrors.LaunchPrePushForeign.Code, error?.Code);
+        Assert.Equal(string.Empty, await File.ReadAllTextAsync(hook, Token));
+    }
+
+    [Fact]
+    public async Task Concurrent_installs_across_many_tasks_never_fail_with_SND_LAUNCH_022_or_leave_temp_files()
+    {
+        var repo = await Repo();
+        var worktreeA = Path.Combine(repo.Path, ".claude", "worktrees", "step-a");
+        var worktreeB = Path.Combine(repo.Path, ".claude", "worktrees", "step-b");
+        _ = await repo.Git("worktree", "add", "--detach", worktreeA);
+        _ = await repo.Git("worktree", "add", "--detach", worktreeB);
+        string[] targets = [repo.Path, worktreeA, worktreeB];
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => PrePushGuard.Install(targets[i % targets.Length], Token).AsTask()));
+
+        Assert.All(results, Assert.Null);
+        var hook = HookPath(repo);
+        Assert.True(File.Exists(hook));
+        Assert.Equal(1, (await RunHook(hook, worktree: "/work/wt")).Exit);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(hook)!, ".pre-push.*.tmp"));
+    }
+
+    [Fact]
+    public async Task Concurrent_readers_never_observe_an_empty_or_partial_hook_during_repeated_atomic_reinstalls()
+    {
+        using var temp = new TempHome();
+        var hooksDir = Path.Combine(temp.Path, "hooks");
+        _ = Directory.CreateDirectory(hooksDir);
+        var hook = Path.Combine(hooksDir, "pre-push");
+        Assert.Null(await PrePushGuard.InstallAt(hooksDir, Token));
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var sawPartial = 0;
+        var readers = Enumerable.Range(0, 4).Select(_ => WatchHook(hook, () => Interlocked.Increment(ref sawPartial), stop.Token)).ToArray();
+
+        // Force repeated atomic rewrites by writing an older marker-bearing hook before each batch of parallel installs.
+        for (var round = 0; round < 15; round++)
+        {
+            var oldTemp = Path.Combine(hooksDir, ".seed-" + round.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".tmp");
+            await File.WriteAllTextAsync(oldTemp, "#!/bin/sh\n# aw-sindri pre-push guard (LN-LCH1)\nexit 0\n", Token);
+            File.Move(oldTemp, hook, overwrite: true);
+
+            var batch = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => PrePushGuard.InstallAt(hooksDir, Token).AsTask()));
+            Assert.All(batch, Assert.Null);
+        }
+
+        await stop.CancelAsync();
+        await Task.WhenAll(readers);
+
+        Assert.Equal(0, Volatile.Read(ref sawPartial));
+        Assert.Empty(Directory.GetFiles(hooksDir, ".pre-push.*.tmp"));
+    }
+
+    private static Task WatchHook(string hook, Action onPartial, CancellationToken ct) => Task.Run(async () =>
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var content = await File.ReadAllTextAsync(hook, ct);
+                if (!content.Contains("# aw-sindri pre-push guard (LN-LCH1)", StringComparison.Ordinal))
+                {
+                    onPartial();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // expected when readers stop
+        }
+    }, Token);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static string HookPath(TempGitRepo repo) => Path.Combine(repo.Path, ".git", "hooks", "pre-push");

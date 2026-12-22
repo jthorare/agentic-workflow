@@ -20,7 +20,15 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="launchFiles">The launch marker files for live skill waiting state, when wired.</param>
-internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer composer, DefaultBoards defaults, IProjectorStatus status, ICallerContextAccessor callers, ILaunchFiles? launchFiles = null) : IService<GetBoardsRequest, GetBoardsResponse>
+/// <param name="runProgress">Loads live workflow step progress and launch heartbeats, when wired.</param>
+internal sealed class GetBoardsService(
+    IViewReader views,
+    OpenPrBoardComposer composer,
+    DefaultBoards defaults,
+    IProjectorStatus status,
+    ICallerContextAccessor callers,
+    ILaunchFiles? launchFiles = null,
+    CardRunProgressReader? runProgress = null) : IService<GetBoardsRequest, GetBoardsResponse>
 {
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
@@ -44,7 +52,7 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
 
         var sessions = links.Value.OrderByDescending(static l => l.At).ThenBy(static l => l.Session.Value, StringComparer.Ordinal).ToList();
         var made = await defaults.Ensure(rows.Value, cancellationToken).ConfigureAwait(false);
-        var boards = rows.Value.Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        var boards = rows.Value.Where(static b => !b.Archived).Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         return request.Board is null
             ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
             : await One(request.Board, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
@@ -77,7 +85,7 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
             return joined.Error;
         }
 
-        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken).ConfigureAwait(false);
+        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, runProgress).ConfigureAwait(false);
         return withRuns.IsError ? withRuns.Error : list with { Board = withRuns.Value };
     }
 }

@@ -190,6 +190,17 @@ internal sealed partial class BoardCardViewModel
         QuickActionStatusText = FormatWorkflowOutcome(slug, started.Value);
     }
 
+    private static string MovedTo(string column) => $"Moved to {column}";
+
+    // "Moved to To Do" is wrong once the card left To Do, as Auto-move does by itself (issue 5567)
+    private void ForgetMoveOf(string before, string now)
+    {
+        if (!string.Equals(before, now, StringComparison.OrdinalIgnoreCase) && string.Equals(QuickActionStatusText, MovedTo(before), StringComparison.OrdinalIgnoreCase))
+        {
+            QuickActionStatusText = string.Empty;
+        }
+    }
+
     private async Task ExecuteMoveQuickActionAsync(string? targetColumn, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(targetColumn) || string.Equals(Column, targetColumn, StringComparison.OrdinalIgnoreCase))
@@ -200,7 +211,7 @@ internal sealed partial class BoardCardViewModel
         if (_ports.MoveCard is null)
         {
             ApplyColumn(targetColumn);
-            QuickActionStatusText = $"Moved to {targetColumn}";
+            QuickActionStatusText = MovedTo(targetColumn);
             return;
         }
 
@@ -210,7 +221,7 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        QuickActionStatusText = $"Moved to {targetColumn}";
+        QuickActionStatusText = MovedTo(targetColumn);
     }
 
     private async Task ExecuteHandsOffQuickActionAsync(bool on, CancellationToken cancellationToken)
@@ -252,12 +263,12 @@ internal sealed partial class BoardCardViewModel
 
     private async Task ExecuteOpenRexQuickActionAsync(CancellationToken cancellationToken)
     {
-        if (RexBlock is not { } block)
-        {
-            return;
-        }
-
-        if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
+        var failed = RexBlock is { } block
+            ? await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true)
+            : PrimarySessionId is { Length: > 0 } session
+                ? await (_ports.FocusRexSession ?? _ports.FocusRex)(session, cancellationToken).ConfigureAwait(true)
+                : null;
+        if (failed is not null)
         {
             NoteText = Labels.BoardRexFailed(failed);
         }

@@ -29,6 +29,7 @@ public static class SeatbeltProcessPlan
         {
             "HOME" => e with { Value = home },
             "TMPDIR" => e with { Value = real },
+            "TMPPREFIX" => e with { Value = real + "/zsh" },
             _ => e,
         }).ToList();
         return plan with { Mounts = mounts, Environment = environment, RunDirectory = real };

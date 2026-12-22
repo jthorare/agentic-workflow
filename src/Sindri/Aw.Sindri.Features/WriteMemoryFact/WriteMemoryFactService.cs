@@ -53,11 +53,15 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
         var embedded = await _embedder.Embed([text], cancellationToken).ConfigureAwait(false);
         var vector = embedded.Vectors is { Count: 1 } vectors ? vectors[0] : ReadOnlyMemory<float>.Empty;
         var key = "mf_" + _ids.NewId().ToString("N", System.Globalization.CultureInfo.InvariantCulture);
-        var fact = new MemoryFact(key, name.Value, text, tags, request.Provenance ?? MemoryProvenance.None, request.ExpiresAt, now, now, vector, vector.IsEmpty ? null : embedded.Model, Writer);   // why: the writer is the caller, never the request
+        var fact = new MemoryFact(key, name.Value, text, tags, Origin(request.Provenance), request.ExpiresAt, now, now, vector, vector.IsEmpty ? null : embedded.Model, Writer);   // why: the writer is the caller, never the request
         // the dedupe decision and the write are one store transaction, so two near-same writes at once add one fact
         var written = await _store.AddOrRefresh(fact, cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : new WriteMemoryFactResponse(written.Value.Key, written.Value.Refreshed ? "refreshed" : "added");
     }
+
+    // A request names where a fact came from (workflow, run, item, session) and nothing else: scope, trust level, provider, source path and content hash are set by an importer inside Sindri, never by a caller, so a session can't mint an OwnerAuthored fact.
+    private static MemoryProvenance Origin(MemoryProvenance? requested) =>
+        requested is null ? MemoryProvenance.None : new MemoryProvenance(requested.Workflow, requested.Run, requested.Item, requested.Session);
 
     // the name must parse, and an owner-only memory takes a write from the owner alone
     private Result<MemoryName> AllowedName(string text)
