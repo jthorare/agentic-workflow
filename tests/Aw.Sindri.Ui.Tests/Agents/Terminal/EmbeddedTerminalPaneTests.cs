@@ -286,4 +286,42 @@ public sealed class EmbeddedTerminalPaneTests
             return true;
         }, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task Pointer_wheel_accumulates_trackpad_deltas_and_ignores_horizontal_swipes_and_cards()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var scrolled = new List<int>();
+            pane.WheelScrolled += (_, e) => scrolled.Add(e.Lines);
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                var center = new Point(450, 300);
+
+                window.MouseWheel(center, new Vector(0, 0.2));
+                Assert.Empty(scrolled);
+                window.MouseWheel(center, new Vector(0, 0.2));
+                window.MouseWheel(center, new Vector(0, -1.0));
+                window.MouseWheel(center, new Vector(1.0, 0));
+
+                f.View.Open(TerminalFixture.Warp(), TerminalOpenIntent.Look);
+                Settle(window);
+                window.MouseWheel(center, new Vector(0, 1.0));
+
+                Assert.Equal([1, -3], scrolled);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
 }

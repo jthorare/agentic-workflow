@@ -105,7 +105,8 @@ public sealed class InMemoryMemoryStore : IMemoryStore
                 return ValueTask.FromResult<Result<FactWritten>>(NotFound(fact.Store));
             }
 
-            var duplicate = fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, [.. _facts.Where(f => f.Store == fact.Store && !f.IsExpired(fact.RefreshedAt))]);
+            var live = _facts.Where(f => f.Store == fact.Store && !f.IsExpired(fact.RefreshedAt)).ToList();
+            var duplicate = MemoryDedupe.FindExact(fact, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
             if (duplicate is null)
             {
                 _facts.Add(fact with { RefreshedBy = null });
@@ -113,7 +114,7 @@ public sealed class InMemoryMemoryStore : IMemoryStore
             }
 
             var index = _facts.FindIndex(f => string.Equals(f.Key, duplicate.Key, StringComparison.Ordinal));
-            _facts[index] = _facts[index] with { RefreshedAt = fact.RefreshedAt, ExpiresAt = fact.ExpiresAt ?? _facts[index].ExpiresAt, RefreshedBy = fact.WrittenBy ?? _facts[index].RefreshedBy };
+            _facts[index] = _facts[index] with { Provenance = MemoryDedupe.Upgrades(_facts[index], fact) is { } higher ? _facts[index].Provenance with { TrustLevel = higher } : _facts[index].Provenance, RefreshedAt = fact.RefreshedAt, ExpiresAt = fact.ExpiresAt ?? _facts[index].ExpiresAt, RefreshedBy = fact.WrittenBy ?? _facts[index].RefreshedBy };
             return ValueTask.FromResult<Result<FactWritten>>(new FactWritten(duplicate.Key, Refreshed: true));
         }
     }

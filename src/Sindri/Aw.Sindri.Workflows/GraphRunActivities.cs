@@ -17,10 +17,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="workflows">Where the revisions live.</param>
 /// <param name="queue">Starts the next queued run when one ends.</param>
 /// <param name="mirror">Appends the events to the ledger.</param>
-/// <param name="itemRepair">Repairs the item links of a run that ended (issue 2588); null does nothing.</param>
+/// <param name="aftermath">Repairs the item links of a run that ended (issue 2588) and moves the board card of one that succeeded (issue 5567); null does nothing.</param>
 /// <param name="budgets">The token budget of a run whose spec sets none (#3805); null sets no cap.</param>
 /// <param name="frozen">Where the budget a run started with is kept (#4550), so the run page shows the cap the walk used; null keeps none.</param>
-internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunItemRepair? itemRepair = null, IRunBudgetSource? budgets = null, IFrozenRunBudgets? frozen = null)
+internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, IRunBudgetSource? budgets = null, IFrozenRunBudgets? frozen = null)
 {
     /// <summary>Reads the spec of the revision the run walks, with the profile's token budget filled in when the spec sets none.</summary>
     /// <param name="run">The run.</param>
@@ -239,10 +239,10 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
             }
         }
 
-        // why: best effort and never an error here (issue 2588): a repair that fails must not retry the finish
-        if (itemRepair is not null)
+        // why: best effort and never an error here (issue 2588): a step that fails must not retry the finish
+        if (aftermath is not null)
         {
-            await itemRepair.AfterFinish(finish.Run, cancel).ConfigureAwait(false);
+            await aftermath.AfterFinish(finish.Run, ended.Status, cancel).ConfigureAwait(false);
         }
 
         var next = await queue.StartNextQueued(ended.WorkflowId, cancel).ConfigureAwait(false);

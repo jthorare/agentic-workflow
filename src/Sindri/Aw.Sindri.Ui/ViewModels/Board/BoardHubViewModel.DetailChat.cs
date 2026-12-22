@@ -10,6 +10,9 @@ internal sealed partial class BoardHubViewModel
     private const int DetailDefaultRows = 30;
 
     private CancellationTokenSource? _detailSessionEnds;
+    private TerminalSession? _detailSession;
+    private (int Cols, int Rows)? _detailFit;
+    private TerminalAttention? _detailAttention;
     private string? _detailChatKey;
     private bool _showDetailProperties;
 
@@ -84,7 +87,7 @@ internal sealed partial class BoardHubViewModel
             {
                 _detailChatKey = null;
                 StopDetailSession();
-                DetailTerminal.Close();
+                DetailTerminal.Detach();
             }
 
             Changed(nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
@@ -129,6 +132,41 @@ internal sealed partial class BoardHubViewModel
         DetailTerminal.PropertyChanged += (_, _) => Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
     }
 
+    /// <summary>Sends one typed keystroke into the live side-rail agent chat session.</summary>
+    internal Task<TerminalKeyFate> SendDetailKey(string name, string? text) =>
+        _detailSession is { } session
+            ? session.SendKey(name, text, CancellationToken.None)
+            : Task.FromResult(TerminalKeyFate.Dropped);
+
+    /// <summary>Pastes clipboard text into the live side-rail agent chat session.</summary>
+    internal Task<TerminalKeyFate> SendDetailPaste(string text) =>
+        TerminalSocketOps.SendPaste(text, _detailSession, DetailTerminal.NoteFate);
+
+    /// <summary>Scrolls the live side-rail agent chat pane by whole screens.</summary>
+    internal Task<bool> ScrollDetail(int pages) =>
+        _detailSession is { } session
+            ? session.ScrollPage(pages, CancellationToken.None)
+            : Task.FromResult(false);
+
+    /// <summary>Scrolls the live side-rail agent chat pane by a mouse wheel or trackpad line delta.</summary>
+    internal Task<bool> ScrollDetailWheel(int lines, int col, int row) =>
+        _detailSession is { } session
+            ? session.ScrollWheel(lines, col, row, CancellationToken.None)
+            : Task.FromResult(false);
+
+    /// <summary>Resizes the live side-rail agent chat pane to fit the rendered side-rail width and height.</summary>
+    internal Task<bool> FitDetailPane(int cols, int rows) =>
+        TerminalSocketOps.Fit(cols, rows, ref _detailFit, _detailSession);
+
+    /// <summary>Reports visibility and focus attention for the live side-rail agent chat pane.</summary>
+    internal Task<bool> AttendDetailPane(TerminalAttention attention)
+    {
+        _detailAttention = attention;
+        return _detailSession is { } session
+            ? session.Attend(attention, CancellationToken.None)
+            : Task.FromResult(false);
+    }
+
     private void StartDetailSession(BoardCardViewModel card)
     {
         StopDetailSession();
@@ -143,11 +181,37 @@ internal sealed partial class BoardHubViewModel
 #pragma warning restore CA2000
         _detailSessionEnds = ends;
         var session = new TerminalSession(_connector, DetailTerminal, grid => DrawDetailFrame?.Invoke(grid));
-        _ = PumpPeekSession(session, new TerminalOpen(api, provider, sessionId, DetailDefaultCols, DetailDefaultRows), ends.Token);
+        _detailSession = session;
+        SeedDetailSessionState(session);
+
+        var open = new TerminalOpen(api, provider, sessionId, _detailFit?.Cols ?? DetailDefaultCols, _detailFit?.Rows ?? DetailDefaultRows);
+        _ = TerminalSocketOps.Pump(session, open, ends.Token, () => ClearDetailSession(session));
+    }
+
+    private void SeedDetailSessionState(TerminalSession session)
+    {
+        if (_detailFit is { } fit)
+        {
+            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);
+        }
+
+        if (_detailAttention is { } attention)
+        {
+            _ = session.Attend(attention, CancellationToken.None);
+        }
+    }
+
+    private void ClearDetailSession(TerminalSession session)
+    {
+        if (ReferenceEquals(_detailSession, session))
+        {
+            _detailSession = null;
+        }
     }
 
     private void StopDetailSession()
     {
+        _detailSession = null;
         _detailSessionEnds?.Cancel();
         _detailSessionEnds?.Dispose();
         _detailSessionEnds = null;

@@ -126,6 +126,25 @@ public sealed class BoardSettingsPanelTests
     }, BoardSamples.Typical);
 
     [Fact]
+    public Task A_circle_of_saved_bindings_is_named_on_the_board_and_in_the_drawer_while_auto_move_is_on() => OnBoard(async (window, hub) =>
+    {
+        const string circle = "In Review -> In Progress -> In Review: bug-to-pr (on exit of In Progress) and bug-to-pr (on enter of In Progress) send a card round.";
+        _server.BoardBindingCircles = [circle];
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+        var chip = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardCirclesPill", StringComparison.Ordinal));
+        var note = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "SettingsCirclesText", StringComparison.Ordinal));
+        Assert.False(chip.IsEffectivelyVisible || note.IsEffectivelyVisible);
+
+        await hub.SetAutoMoveAsync(enabled: true, Token);
+        Settle(window);
+
+        Assert.True(chip.IsEffectivelyVisible && note.IsEffectivelyVisible);
+        Assert.Equal(circle, note.Text);
+        Assert.Equal(circle, AutomationProperties.GetName(chip));
+    }, BoardSamples.Typical);
+
+    [Fact]
     public Task Clicking_a_card_closes_settings_panel_and_opens_card_detail() => OnBoard(async (window, hub) =>
     {
         await hub.OpenSettingsAsync(Token);

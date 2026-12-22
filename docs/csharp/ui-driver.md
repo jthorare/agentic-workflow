@@ -118,6 +118,9 @@ Desktop UI evidence (`desktop-run`, docs/csharp/evidence.md "Desktop evidence") 
 (the user's, else `xvfb-run -a`), runs `aw-ui-driver ready`, `window` and then each step of a screen's script (`click`, `type`, `key`, `wait-for`, `screenshot`)
 through this command line, and stops the app. Sindri's `sindri-ui` opts in with `UseAwUiDriver(args)`.
 
+The boards' end-to-end check (`tests/ui-checks/run-e2e.sh`, `docs/testing/board-e2e.md`) drives `sindri-ui` through the same command line: a card
+through the six columns, Auto-move, Hands-off, `board_settle`, the Live Wall and Reviews, against a real `sindri serve`.
+
 ## Not in this version
 
 Clicks and drags by pointer (only `hover` moves the pointer), and multi-window addressing (the main window only), and a `launch` verb (the caller starts the app with `AW_UI_DRIVER=1`, then

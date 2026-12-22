@@ -78,14 +78,17 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size and the path.</summary>
     public string AccessibleName => string.Join(", ", ((string[])
     [
-        TitleText, RepoText, KindText, IsDirty ? Labels.WorktreeDirty : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
+        TitleText, RepoText, KindText, IsDirty ? DirtyText : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
         IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, PathText,
     ]).Where(static part => part.Length > 0));
 
-#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
-    /// <summary>The dirty badge's words.</summary>
-    public string DirtyText => Labels.WorktreeDirty;
+    /// <summary>The dirty badge's words: "Not read in time" for a worktree the server could not read, which counts as having changes.</summary>
+    public string DirtyText => View.NotRead ? Labels.WorktreeNotRead : Labels.WorktreeDirty;
 
+    /// <summary>What "Not read in time" means: the badge's tip and the row's help text; null for a worktree that was read.</summary>
+    public string? DirtyTip => View.NotRead ? Labels.WorktreeNotReadTip : null;
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The missing badge's words.</summary>
     public string MissingText => Labels.WorktreeMissing;
 

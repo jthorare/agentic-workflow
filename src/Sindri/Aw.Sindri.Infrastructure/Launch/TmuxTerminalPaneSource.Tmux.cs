@@ -21,7 +21,7 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid}";
+            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag}";
             var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
@@ -42,7 +42,9 @@ internal sealed partial class TmuxTerminalPaneSource
                 return null;   // another tmux server answers on this socket: the pane this stream opened is gone
             }
 
-            return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8]);
+            var mouseAny = n.Length > 10 && n[10] == 1;
+            var mouseSgr = n.Length > 11 && n[11] == 1;
+            return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
         }
 
         private static List<string> Rows(string output, int height)
@@ -61,6 +63,30 @@ internal sealed partial class TmuxTerminalPaneSource
             return rows.Count > height && height > 0 ? rows[..height] : rows;
         }
 
+        // Every producer shares this gate. Only the frame pump consumes the pending refresh.
+        private void WakeCapture()
+        {
+            lock (_view)
+            {
+                if (_kick.CurrentCount == 0)
+                {
+                    _ = _kick.Release();
+                }
+            }
+        }
+
+        /// <summary>A key, text or paste that went through returns the view to the live screen and wakes capture.</summary>
+        private Result<Unit> Live(Result<Unit> sent)
+        {
+            if (sent.IsSuccess)
+            {
+                lock (_view) { _back = 0; }
+                WakeCapture();
+            }
+
+            return sent;
+        }
+
         private async ValueTask<Result<Unit>> Typed(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
             if (Volatile.Read(ref _gone))
@@ -74,7 +100,6 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
             }
 
-            _ = _kick.Release();   // capture right away instead of waiting for the next tick
             return Unit.Value;
         }
 
@@ -150,4 +175,11 @@ internal sealed partial class TmuxTerminalPaneSource
             }
         }
     }
+
+    private sealed record PaneFacts(int CursorX, int CursorY, int Width, int Height, bool InMode, bool Alt, bool Dead, int Hist, int Limit, bool MouseAny = false, bool MouseSgr = false)
+    {
+        public string Signature => string.Create(CultureInfo.InvariantCulture, $"|{CursorX},{CursorY},{Width},{Height},{InMode},{Alt},{Dead}");
+    }
+
+    private readonly record struct TmuxOutput(int ExitCode, string Output);
 }

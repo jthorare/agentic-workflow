@@ -1704,3 +1704,19 @@ override Aw.CodeIndex.Core.Facade.StructureStampCheck.ToString() -> string!
 static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator !=(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
 static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator ==(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
 static Aw.CodeIndex.Core.Planning.StructureStamp.ParserVersions(System.Collections.Generic.IEnumerable<string!>! versions) -> string!
+Aw.CodeIndex.Core.Graph.ParsedCover
+Aw.CodeIndex.Core.Graph.ParsedCover.<Clone>$() -> Aw.CodeIndex.Core.Graph.ParsedCover!
+Aw.CodeIndex.Core.Graph.ParsedCover.Deconstruct(out System.Collections.Generic.IReadOnlySet<string!>! Files, out System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ResolutionSymbol!>! Symbols) -> void
+Aw.CodeIndex.Core.Graph.ParsedCover.Equals(Aw.CodeIndex.Core.Graph.ParsedCover? other) -> bool
+Aw.CodeIndex.Core.Graph.ParsedCover.Files.get -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.CodeIndex.Core.Graph.ParsedCover.Files.init -> void
+Aw.CodeIndex.Core.Graph.ParsedCover.ParsedCover(System.Collections.Generic.IReadOnlySet<string!>! Files, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ResolutionSymbol!>! Symbols) -> void
+Aw.CodeIndex.Core.Graph.ParsedCover.Symbols.get -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ResolutionSymbol!>!
+Aw.CodeIndex.Core.Graph.ParsedCover.Symbols.init -> void
+override Aw.CodeIndex.Core.Graph.ParsedCover.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Graph.ParsedCover.GetHashCode() -> int
+override Aw.CodeIndex.Core.Graph.ParsedCover.ToString() -> string!
+static Aw.CodeIndex.Core.Graph.GraphMerge.Plan(Aw.CodeIndex.Core.Values.RepoName repo, Aw.CodeIndex.Core.Model.GraphSnapshot! graph, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.SnapshotFile!>! files, Aw.CodeIndex.Core.Graph.ParsedCover! cover) -> Aw.CodeIndex.Core.Graph.GraphMerged!
+static Aw.CodeIndex.Core.Graph.ParsedCover.None.get -> Aw.CodeIndex.Core.Graph.ParsedCover!
+static Aw.CodeIndex.Core.Graph.ParsedCover.operator !=(Aw.CodeIndex.Core.Graph.ParsedCover? left, Aw.CodeIndex.Core.Graph.ParsedCover? right) -> bool
+static Aw.CodeIndex.Core.Graph.ParsedCover.operator ==(Aw.CodeIndex.Core.Graph.ParsedCover? left, Aw.CodeIndex.Core.Graph.ParsedCover? right) -> bool

@@ -140,6 +140,21 @@ public sealed class GetReviewPageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_header_links_the_issue_keys_the_title_and_the_branch_name_next_to_the_records_own()
+    {
+        await Approve();
+        _pull.Title = "ENG-12 add retry budget";
+        var pull = _forge.Add(new PullRepo("github.com", "acme", "api"), 2072, "joi/ops-7-fix-queue", Head);
+        pull.Title = "ENG-12 add retry budget";
+        pull.Author = "sam-dev";
+        _ = _store.With(new ReviewPageStored(Title: null, Author: null, Draft: false, Url: null, UpdatedAt: null, ["WEB-1"], new ReviewPageLibraryFacts(Error: null, [], Doc: null, [], [], Hidden: 0), ["ENG", "OPS"]));
+
+        var page = await Read(number: 2072);
+
+        Assert.Equal(["WEB-1", "ENG-12", "OPS-7"], page.Value.Pr.Issues.Select(i => i.Key), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_credential_that_posts_as_the_author_makes_the_pr_one_a_fix_thread_can_be_posted_on()
     {
         await Approve();

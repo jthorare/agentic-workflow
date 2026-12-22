@@ -11,6 +11,21 @@ internal static class RexArgv
     /// <summary>`rex version`: the probe that a Rex server answers.</summary>
     internal static string[] Version() => [.. _common, "version"];
 
+    /// <summary>`rex ls --json`: lists sessions with their session_id and label.</summary>
+    internal static string[] ListSessions() => [.. _common, "ls", "--json"];
+
+    /// <summary>`rex client ls --json`: lists connected Rex clients so a new session can be selected in the desktop app.</summary>
+    internal static string[] ListClients() => [.. _common, "client", "ls", "--json"];
+
+    /// <summary>`rex block ls -s &lt;session&gt; --json`: lists the blocks of one Rex session.</summary>
+    internal static string[] ListSessionBlocks(string session) => [.. _common, "block", "ls", "-s", session, "--json"];
+
+    /// <summary>`rex kill &lt;session&gt;`: removes a dead or empty Rex session before recreating it.</summary>
+    internal static string[] KillSession(string session) => [.. _common, "kill", session];
+
+    /// <summary>`rex new &lt;label&gt; --json -- &lt;argv...&gt;`: creates a Rex session running one command.</summary>
+    internal static string[] NewSession(string label, IReadOnlyList<string> command) => [.. _common, "new", label, "--json", "--", .. command];
+
     /// <summary>`rex block ls -A --short=false`: lists every block with its session across all sessions (needed when Sindri runs headless outside any Rex session).</summary>
     internal static string[] ListAllBlocks() => [.. _common, "block", "ls", "-A", "--short=false"];
 
@@ -25,6 +40,9 @@ internal static class RexArgv
 
     /// <summary>`rex focus -s &lt;session&gt; &lt;block&gt;`: focuses a block inside its Rex session (positional target, no `-b` flag).</summary>
     internal static string[] Focus(string session, string block) => [.. _common, "focus", "-s", session, block];
+
+    /// <summary>`rex -C &lt;client&gt; do client.window.new`: opens a new workspace window on the Rex desktop app client.</summary>
+    internal static string[] NewWindow(string client) => [.. _common, "-C", client, "do", "client.window.new"];
 
     /// <summary>`rex -C &lt;client&gt; do session.select session_id=&lt;session&gt; [window_id=&lt;window&gt;]`: switches the Rex desktop app client to that session.</summary>
     internal static string[] SelectSession(string client, string session, string? window) =>

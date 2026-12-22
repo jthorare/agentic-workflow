@@ -79,6 +79,15 @@ internal static class TerminalSocketMessages
         w.WriteNumber("back", back);
     });
 
+    /// <summary>Mouse wheel or trackpad scroll: positive delta scrolls up / back, negative scrolls down / towards live, at 1-based cell coordinates.</summary>
+    internal static string Wheel(int delta, int col, int row) => Write(w =>
+    {
+        w.WriteString("t", "wheel");
+        w.WriteNumber("delta", delta);
+        w.WriteNumber("col", col);
+        w.WriteNumber("row", row);
+    });
+
     /// <summary>How much attention the pane has: Serve captures a focused pane 15 times a second, a visible one 5 times, a hidden one not at all.</summary>
     internal static string Attention(TerminalAttention attention) => Write(w =>
     {

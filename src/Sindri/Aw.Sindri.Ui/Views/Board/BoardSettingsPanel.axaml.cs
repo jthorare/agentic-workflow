@@ -68,5 +68,17 @@ internal sealed partial class BoardSettingsPanel : UserControl
             await hub.RemoveBindingAsync(item, CancellationToken.None).ConfigureAwait(true);
         }
     }
+
+    private void OnRequestArchiveBoard(object? sender, RoutedEventArgs e) => Hub?.RequestArchiveBoard();
+
+    private void OnCancelArchiveBoard(object? sender, RoutedEventArgs e) => Hub?.CancelArchiveBoard();
+
+    private async void OnConfirmArchiveBoard(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub)
+        {
+            await hub.ConfirmArchiveBoardAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
 #pragma warning restore MA0155
 }
