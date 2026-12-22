@@ -245,6 +245,11 @@ internal static class PlanMounts
         var paths = c.Request.Paths;
         m.Add(new PlanMount(paths.RunDirectory, PlanMountKind.ReadWrite, Reason: "the Step's outputs"));
         m.Add(new PlanMount(paths.GitCommonDir, PlanMountKind.ReadOnly, Reason: "the git directory: config, hooks, packed-refs, tags and other runs' refs stay read-only"));   // why: PlanChecks proved it is a clean path inside the repo
+        if (paths.Worktree is { } nestedWt && nestedWt.StartsWith(paths.Repo + "/", StringComparison.Ordinal))
+        {
+            // why: when a worktree sits inside the main repo (e.g. <repo>/.claude/worktrees/...), Codex walks up from cwd to read <repo>/.codex/config.toml and fails with EPERM if ancestor metadata is visible but .codex is denied
+            m.Add(new PlanMount(paths.Repo + "/.codex", PlanMountKind.ReadOnly, Reason: "the repo's project .codex config, read-only for nested worktrees", Optional: true));
+        }
 
         if (c.WritablePath is not { } worktree)
         {

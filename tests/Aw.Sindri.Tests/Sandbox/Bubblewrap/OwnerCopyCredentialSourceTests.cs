@@ -260,6 +260,24 @@ public sealed class OwnerCopyCredentialSourceTests
         Assert.True(File.Exists(prepared.Handle.Value + "/.credentials.json"));
     }
 
+    [Fact]
+    public async Task Codex_owner_copy_excludes_runtime_sqlite_and_lock_files_from_readonly_binds()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        await File.WriteAllTextAsync(home.Root + "/.codex/state_5.sqlite", "db", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(home.Root + "/.codex/memories_1.sqlite-wal", "wal", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(home.Root + "/.codex/auth.lock", "", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(home.Root + "/.codex/history.jsonl", "", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(home.Root + "/.codex/config.toml", "model = \"o3\"\n", TestContext.Current.CancellationToken);
+
+        var prepared = (await home.Source().Prepare(AgentId.From("codex"), _launch, TestContext.Current.CancellationToken)).Value;
+
+        Assert.Contains(prepared.Mounts, m => m.SandboxPath.EndsWith("/.codex-run/config.toml", StringComparison.Ordinal));
+        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.Contains(".sqlite", StringComparison.Ordinal));
+        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.EndsWith(".lock", StringComparison.Ordinal));
+        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.EndsWith("/history.jsonl", StringComparison.Ordinal));
+    }
+
     // The four dropped hooks as the lever installers write them (config/hooks/adapters/install-lib.sh): two inside the cost wrapper, all tagged; and one kept guard.
     private static readonly string _ownerSettingsWithDroppedHooks = string.Join(
         '\n',
