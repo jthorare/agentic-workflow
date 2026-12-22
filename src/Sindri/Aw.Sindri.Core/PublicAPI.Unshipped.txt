@@ -30707,6 +30707,7 @@ static readonly Aw.Sindri.Core.SindriErrors.RemoteOriginRefused -> Aw.Kernel.Err
 static readonly Aw.Sindri.Core.SindriErrors.RemotePairRateLimited -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemotePairRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemoteUnauthorized -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.RemoteDataUnreadable -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Remote.IRemoteAppAssets
 Aw.Sindri.Core.Remote.IRemoteAppAssets.Find(string! path) -> Aw.Sindri.Core.Remote.RemoteAppAsset?
 Aw.Sindri.Core.Remote.RemoteAppAsset

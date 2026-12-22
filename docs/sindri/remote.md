@@ -77,7 +77,7 @@ On Linux a sandboxed agent can't reach the remote port. Its network namespace fo
 
 Any local process on the host can connect to the remote port. So the port trusts nothing but a paired device's credential. It checks each request in this order:
 
-1. Remote access is off (someone ran `sindri remote off`): 503 `SND-REMOTE-004`.
+1. Remote access is off (someone ran `sindri remote off`): 503 `SND-REMOTE-004`. A read of Sindri's data that fails, here or at any later step, is 503 `SND-REMOTE-009` and never 401: a client forgets its credential only on 401.
 2. The `Host` header is not `127.0.0.1`, `localhost` or `[::1]`, with any port: 400 `SND-REMOTE-003`.
 3. An `Origin` header that is not `http://<Host>`, or a `Sec-Fetch-Site` other than `same-origin` or `none`: 403 `SND-REMOTE-003`.
 4. The caller headers of Sindri's own port (`X-Sindri-Caller`, `X-Sindri-Token`, `X-Sindri-Launch` and the rest) are removed. They prove nothing here.

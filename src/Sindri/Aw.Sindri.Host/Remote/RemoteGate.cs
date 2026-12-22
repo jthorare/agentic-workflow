@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -9,7 +10,7 @@ namespace Aw.Sindri.Host.Remote;
 /// The remote port's gate (boards PR 13, issue 5561). A request that arrived on the remote port never reaches the caller headers Sindri's own port trusts:
 /// this decides who it is, in one fixed order, and refuses everything else.
 /// <list type="number">
-/// <item>Remote access is off, in the ledger or because an off is under way (<see cref="RemoteConnections.Off"/>): 503 SND-REMOTE-004.</item>
+/// <item>Remote access is off, in the ledger or because an off is under way (<see cref="RemoteConnections.Off"/>): 503 SND-REMOTE-004. Any read of the ledger that fails, here or later: 503 SND-REMOTE-009, never 401.</item>
 /// <item>The Host isn't a loopback name: 400 SND-REMOTE-003 (a rebound DNS name still sends its own Host).</item>
 /// <item>An Origin that isn't this page's own, or a cross-site fetch: 403 SND-REMOTE-003 (another page on localhost has another port, so another Origin).</item>
 /// <item>The X-Sindri-* caller headers are dropped: nothing a client sends names its class.</item>
@@ -33,6 +34,12 @@ internal static partial class RemoteGate
     private static readonly Refusal _off = new(SindriErrors.RemoteOff.Code, StatusCodes.Status503ServiceUnavailable, "Remote access is off (fix: on the host run 'sindri remote on')");
     private static readonly Refusal _unknown = new(SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
         "This device isn't paired, was revoked, or wasn't used for 30 days (fix: on the host run 'sindri remote pair', then pair again)");
+
+    private static readonly Refusal _ended = new(SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
+        "This device was revoked or its pairing ran out (fix: on the host run 'sindri remote status')");
+
+    // why: a failed read is never a 401: a client forgets its credential on 401
+    private static readonly Refusal _unreadable = new(SindriErrors.RemoteDataUnreadable.Code, StatusCodes.Status503ServiceUnavailable, SindriErrors.RemoteDataUnreadable.Title);
 
     private static readonly Refusal _closedRoute = new(SindriErrors.AuthRefused.Code, StatusCodes.Status403Forbidden,
         "This route isn't open to a paired device: it reaches boards, what needs you, the wall, the open-PR radar and Linear (fix: run it on the host)");
@@ -61,7 +68,7 @@ internal static partial class RemoteGate
         var request = context.Request;
         var log = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RemoteGate));
         var state = await services.GetRequiredService<IPairedDeviceStore>().State(context.RequestAborted).ConfigureAwait(false);
-        if ((services.GetRequiredService<RemoteConnections>().Off || state.IsError || !state.Value.Enabled ? _off : HeaderRefusal(request)) is { } refusal)
+        if ((Closed(services.GetRequiredService<RemoteConnections>(), state) ?? HeaderRefusal(request)) is { } refusal)
         {
             await Refuse(context, log, refusal).ConfigureAwait(false);
             return;
@@ -79,12 +86,17 @@ internal static partial class RemoteGate
         await Paired(context, next, log, credential).ConfigureAwait(false);
     }
 
+    // Why no request is served at all, or null: remote access is off, or whether it is can't be read.
+    private static Refusal? Closed(RemoteConnections connections, Result<RemoteState> state) =>
+        connections.Off || (state.IsSuccess && !state.Value.Enabled) ? _off : state.IsError ? _unreadable : null;
+
     // Every route that isn't open to all: a live device first, then the allow list, then the registered run.
     private static async Task Paired(HttpContext context, RequestDelegate next, ILogger log, string? credential)
     {
-        if (await Device(context, credential).ConfigureAwait(false) is not { } known)
+        var device = await Device(context, credential).ConfigureAwait(false);
+        if (device.IsError || device.Value is not { } known)
         {
-            await Refuse(context, log, _unknown).ConfigureAwait(false);
+            await Refuse(context, log, device.IsError ? _unreadable : _unknown).ConfigureAwait(false);
             return;
         }
 
@@ -139,17 +151,22 @@ internal static partial class RemoteGate
         await next(context).ConfigureAwait(false);
     }
 
-    // The device a request speaks for: its header credential, or with none a page's socket ticket. Null when neither names a live device.
-    private static async ValueTask<DeviceId?> Device(HttpContext context, string? credential)
+    // The device a request speaks for: its header credential, or with none a page's socket ticket. Null when neither names a live device; an error when the store can't say.
+    private static async ValueTask<Result<DeviceId?>> Device(HttpContext context, string? credential)
     {
         var services = context.RequestServices;
         if (credential is null)
         {
-            return Ticket(context, services.GetRequiredService<RemoteTickets>());
+            return Results.Success(Ticket(context, services.GetRequiredService<RemoteTickets>()));
         }
 
         var found = await services.GetRequiredService<IPairedDeviceStore>().FindByToken(RemoteSecrets.Hash(credential), context.RequestAborted).ConfigureAwait(false);
-        return found.IsSuccess && found.Value is { } row && row.LiveAt(services.GetRequiredService<TimeProvider>().GetUtcNow()) ? row.Id : null;
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        return Results.Success<DeviceId?>(found.Value is { } row && row.LiveAt(services.GetRequiredService<TimeProvider>().GetUtcNow()) ? row.Id : null);
     }
 
     // A page's WebSocket: the ticket is one of the subprotocols it offers. It is used up here, taken off the request (the route behind knows no subprotocol), and the
@@ -191,12 +208,9 @@ internal static partial class RemoteGate
         var connections = services.GetRequiredService<RemoteConnections>();
         using var connection = connections.Register(device);
         // why: register first, read the revoke mark second. A revoke that committed before this read is seen here; one that commits after it finds the registration and cancels it
-        var live = await store.IsLive(device, context.RequestAborted).ConfigureAwait(false);
-        var state = await store.State(context.RequestAborted).ConfigureAwait(false);
-        if (connections.Off || live.IsError || !live.Value || state.IsError || !state.Value.Enabled)
+        if (await Recheck(store, connections, device, context.RequestAborted).ConfigureAwait(false) is { } refusal)
         {
-            await Refuse(context, log, new Refusal(SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
-                "This device was revoked, its pairing ran out, or remote access was turned off (fix: on the host run 'sindri remote status')")).ConfigureAwait(false);
+            await Refuse(context, log, refusal).ConfigureAwait(false);
             return;
         }
 
@@ -221,6 +235,13 @@ internal static partial class RemoteGate
                 LogClosed(log, context.Request.Method, context.Request.Path.Value ?? string.Empty, device.Value);
             }
         }
+    }
+
+    private static async ValueTask<Refusal?> Recheck(IPairedDeviceStore store, RemoteConnections connections, DeviceId device, CancellationToken cancellationToken)
+    {
+        var live = await store.IsLive(device, cancellationToken).ConfigureAwait(false);
+        var state = await store.State(cancellationToken).ConfigureAwait(false);
+        return Closed(connections, state) ?? (live.IsError ? _unreadable : live.Value ? null : _ended);
     }
 
     // why: a header only. A native client sets it on purpose; a page reads its credential from its own storage and sets it on each fetch

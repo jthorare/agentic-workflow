@@ -253,3 +253,4 @@ The remote port and its paired devices (`docs/sindri/remote.md`). The port answe
 | `SND-REMOTE-006` | `sindri serve install-daemon` can't install the launchd job: the system isn't macOS, or `launchctl` refused. | On Linux start serve yourself with `sindri --headless`. On macOS read the `launchctl` text in the message. |
 | `SND-REMOTE-007` | No paired device has that id. | `sindri remote status` lists the ids. |
 | `SND-REMOTE-008` | The remote page has no file by that name, or the request for `/app` came through Sindri's own port. | Open `/app` on the remote port. |
+| `SND-REMOTE-009` | Sindri can't read its data, so the remote port can't check the device. It answers 503. The device keeps its pairing. | Try again. If it stays, run `sindri doctor` on the host. |
