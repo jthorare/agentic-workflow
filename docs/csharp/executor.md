@@ -6,6 +6,8 @@ The owner amended phase 1 of the Executor MCP design on 2026-12-22. Claude Code,
 
 The C# installer publishes `aw-executor-stdio` beside Sindri in the stamped build. Run `./setup.sh --providers claude,codex,cursor,antigravity --dry-run` to preview the candidate for each provider. The preview keeps the active catalog separate. `--no-executor` skips the preview. Setup still installs direct routes. It cannot migrate or restore them yet.
 
+Nothing registers the worker, so no session changes and no tool call can reach Sindri through it. It forwards bytes and makes no authorization decision. Before any provider entry is written, the listener needs a test that a call it forwards for an agent session to an owner-only tool is refused (`SND-AUTH-002`), and that repository scope comes from the session binding.
+
 The production launcher, credential broker, listener, release checks, migration and doctor integration remain outstanding. Do not register the test broker in a real provider profile. The fixture deliberately grants access without checking the caller.
 
 ## Worker protocol v1
