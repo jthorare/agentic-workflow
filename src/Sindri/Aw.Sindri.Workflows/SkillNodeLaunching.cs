@@ -105,11 +105,13 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         }
 
         var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved) with { PrHeadBranch = branch.Value };
+        var continued = ContinuedStep.Of(read.Run.Trigger, address.Node, address.ItemIndex);
+        request = continued?.Apply(request) ?? request;
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
             ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
             : null;
-        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut), watch, Publication: pushApproved ? PublicationOf(prepared, placed.Value.Target.RepoPath) : null);
+        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch, Publication: pushApproved ? PublicationOf(prepared, placed.Value.Target.RepoPath) : null);
     }
 
     // The one skill whose success claims a change to the PR. Asked only of a launch that may push: a trial, a test run and a repo that forbids pushes have no push to wait for.

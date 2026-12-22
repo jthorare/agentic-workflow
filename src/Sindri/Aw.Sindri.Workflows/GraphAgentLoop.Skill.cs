@@ -177,32 +177,32 @@ internal sealed partial class GraphAgentLoop
     {
         var (ending, outcome) = ended;
         var published = started.Publication is { } publication && ending.Failure is null && outcome is not null
-            ? await Published(publication, started.Started.Launched, closed, address, events).ConfigureAwait(true)
+            ? await Published(publication, started.Started.Launched, closed, started.Started.Branch ?? address.WorkBranch, events).ConfigureAwait(true)
             : new PublicationEnd();
         await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? published.Failure)).ConfigureAwait(true);
         if (published.Failure is { } unpublished)
         {
-            return Failed(started.Started.Input, unpublished, Succeeded(started.Started.Input, ending.Outputs, address, closed).Output) with { Tokens = closed.Tokens };
+            return Failed(started.Started.Input, unpublished, Succeeded(started.Started.Input, ending.Outputs, started.Started.Branch ?? address.WorkBranch, closed).Output) with { Tokens = closed.Tokens };
         }
 
-        var done = FinishSkill(started.Started.Input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false);
+        var done = FinishSkill(started.Started.Input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false, started.Started.Branch);
         return published.Branch is { } only ? done with { Taken = [only] } : done;
     }
 
-    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false)
+    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false, string? branch = null)
     {
         if (ending.Failure is not null || outcome is null)
         {
             var failure = ending.Failure ?? "the skill ended with no outcome";
             if (pushes)
             {
-                failure += $"; any commits stay on local branch {address.WorkBranch}, and if git rejected a push its reason is in the session's output";
+                failure += $"; any commits stay on local branch {branch ?? address.WorkBranch}, and if git rejected a push its reason is in the session's output";
             }
 
             return Failed(input, failure, ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
-        var succeeded = Succeeded(input, ending.Outputs, address, closed);
+        var succeeded = Succeeded(input, ending.Outputs, branch ?? address.WorkBranch, closed);
         return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
     }
 

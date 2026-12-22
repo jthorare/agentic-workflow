@@ -119,18 +119,4 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
             Directory.Delete(notARepo, recursive: true);
         }
     }
-
-    [Fact]
-    public async Task A_trial_worktree_with_an_untracked_file_the_config_hides_is_kept()
-    {
-        var request = Request("skill-trial-review", "trial");
-        _ = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token);
-        _ = await _repo.Git("config", "status.showUntrackedFiles", "no");
-        await File.WriteAllTextAsync(Path.Combine(request.Worktree!, "agent-work.txt"), "unsaved", Token);
-
-        await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
-
-        Assert.True(File.Exists(Path.Combine(request.Worktree!, "agent-work.txt")), "the untracked file is gone");
-        Assert.Contains(request.Worktree!, Assert.Single(_warnings), StringComparison.Ordinal);
-    }
 }

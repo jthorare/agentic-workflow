@@ -21,7 +21,7 @@ internal sealed class SkillPublicationWatching(IPrHead heads, AgentRuntimeOption
     public async Task<PrPublicationState> Check(PrPublication ask, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ask);
-        var read = await heads.Read(ask.RepoPath, ask.Number, ask.Commit, ask.Since, cancellationToken).ConfigureAwait(false);
+        var read = await heads.Read(ask.RepoPath, ask.Number, ask.Commit, cancellationToken).ConfigureAwait(false);
         var state = read.IsError ? new PrPublicationState(Head: null, Holds: false) : new PrPublicationState(read.Value.Head, read.Value.Holds);
         return state.Holds ? state : state with { Closed = await Closed(ask, cancellationToken).ConfigureAwait(false) };
     }

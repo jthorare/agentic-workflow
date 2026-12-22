@@ -65,9 +65,6 @@ internal static class Packages
         "Aw.Transcripts.Core",
         "Aw.Transcripts.Features",
         "Aw.Transcripts.Infrastructure",
-        "Aw.RemoteLink.Core",
-        "Aw.RemoteLink.Features",
-        "Aw.RemoteLink.Infrastructure",
     ];
 
     /// <summary>

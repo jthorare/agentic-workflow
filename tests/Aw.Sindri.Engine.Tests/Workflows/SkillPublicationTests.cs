@@ -99,7 +99,7 @@ public sealed class SkillPublicationTests
     public async Task A_node_with_nothing_to_review_succeeds_and_skips_its_default_edge(string commit, bool closed, string outcome)
     {
         var runtime = Runtime(commit);
-        runtime.Head = new PrPublicationState("0123abc", Holds: false, closed);
+        runtime.Head = new PrPublicationState("0123abc", Holds: !closed, closed);
         await using var rig = await GraphRig.StartAsync(runtime);
         var run = await Start(rig);
         await Finish(runtime);

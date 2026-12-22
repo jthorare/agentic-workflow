@@ -94,7 +94,7 @@ public sealed class PrPublicationTests : IDisposable
         var fix = Commit("fix");
         var reads = 0;
 
-        var state = await Watching().Await(new PrPublication(_work, 5, fix, _reviewed), () =>
+        var state = await Watching().Await(new PrPublication(_work, 5, fix), () =>
         {
             if (++reads == 3)
             {
@@ -110,14 +110,14 @@ public sealed class PrPublicationTests : IDisposable
     [Fact]
     public async Task An_origin_that_cannot_be_read_holds_nothing()
     {
-        var state = await Watching().Check(new PrPublication(_work, 6, _reviewed, _reviewed), Token);
+        var state = await Watching().Check(new PrPublication(_work, 6, _reviewed), Token);
 
         Assert.Equal(new PrPublicationState(Head: null, Holds: false), state);
     }
 
     private static SkillPublicationWatching Watching() => new(new GitPrHead(), AgentRuntimeOptions.Default with { PublicationPoll = TimeSpan.FromMilliseconds(10) }, TimeProvider.System, repos: null, pulls: null);
 
-    private Task<PrPublicationState> Check(string commit) => Watching().Check(new PrPublication(_work, 5, commit, _reviewed), Token);
+    private Task<PrPublicationState> Check(string commit) => Watching().Check(new PrPublication(_work, 5, commit), Token);
 
     private string Commit(string message)
     {
