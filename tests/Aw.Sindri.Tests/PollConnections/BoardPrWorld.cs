@@ -31,6 +31,8 @@ internal sealed class BoardPrWorld
 
     public BoardPrPoller Poller { get; } = new();
 
+    public InMemorySindriStore Ledger => Poll.Connections.Ledger;
+
     private static ConnectionName Name { get; } = ConnectionName.From("github:work");
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -75,7 +77,7 @@ internal sealed class BoardPrWorld
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken)
         {
             var profile = new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Poll: new PollSettings(ObserveBoardPrs: observe)));
-            return ValueTask.FromResult<Result<LoadedProfile?>>(new LoadedProfile(profile, ProfileHashing.Of("p"), "/home/profile.yaml"));
+            return ValueTask.FromResult<Result<LoadedProfile?>>(new LoadedProfile(profile, ProfileHashing.Of("p"u8), "/home/profile.yaml"));
         }
     }
 }

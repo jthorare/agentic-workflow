@@ -1,13 +1,6 @@
-using System.Text.Json;
-using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Features.PollConnections;
-using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.PollConnections;
 
@@ -71,12 +64,14 @@ public sealed class BoardPrObservationTests
     {
         var world = await BoardPrWorld.Create(observe: true);
         world.Poller.Events[EventKind.GitHubPrMerged] = [BoardPrWorld.Pull("d1", EventKind.GitHubPrMerged, "acme/web", 7)];
-        world.Ledger.FailWith = EventTypes.BoardPrObserved;
+        world.Ledger.FailAppend = static entry => string.Equals(entry.Envelope.Type, EventTypes.BoardPrObserved, StringComparison.Ordinal)
+            ? SindriErrors.EngineUnavailable.With("the append is down")
+            : null;
 
         _ = await world.Tick();
         Assert.Null((await world.Cursor(EventKind.GitHubPrMerged))?.Value);
 
-        world.Ledger.FailWith = null;
+        world.Ledger.FailAppend = null;
         world.Poll.Connections.Clock.Advance(TimeSpan.FromHours(1));
         _ = await world.Tick();
         world.Poll.Connections.Clock.Advance(TimeSpan.FromHours(1));
