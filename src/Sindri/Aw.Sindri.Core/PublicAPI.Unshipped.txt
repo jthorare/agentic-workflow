@@ -6736,6 +6736,9 @@ Aw.Sindri.Core.Launches.BudgetFacts.Tokens.get -> long
 Aw.Sindri.Core.Launches.BudgetFacts.Tokens.init -> void
 Aw.Sindri.Core.Launches.Budgets
 Aw.Sindri.Core.Launches.ILaunchSpend.Today(Aw.Sindri.Core.Launch.AgentId target, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.AgentSpend?>!>
+Aw.Sindri.Core.Launches.IProxyUsage
+Aw.Sindri.Core.Launches.IProxyUsage.Feed(System.ReadOnlySpan<byte> bytes) -> void
+Aw.Sindri.Core.Launches.IProxyUsage.Finish() -> Aw.Sindri.Core.Launches.ModelTokens?
 Aw.Sindri.Core.Launches.IUsageReader
 Aw.Sindri.Core.Launches.IUsageReader.Between(System.DateTimeOffset from, System.DateTimeOffset to, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.ModelTokens!>!>
 Aw.Sindri.Core.Launches.IUsageReader.Name.get -> string!
@@ -31363,6 +31366,7 @@ Aw.Sindri.Core.Billing.IQuotaLedgerStore.AbortedAsync(Aw.Sindri.Core.Ids.QuotaRe
 Aw.Sindri.Core.Billing.IQuotaLedgerStore.HeartbeatAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReconcileOnStartupAsync(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReserveAsync(string! run, long worstMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaReservation!>!>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.SettleCallAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, Aw.Sindri.Core.Billing.ProxyCallRecord! call, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Core.Billing.IQuotaLedgerStore.SettleAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.BoardCardLinkBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
@@ -31417,6 +31421,7 @@ static Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.operator ==(Aw.Sindri.Core.Gr
 Aw.Sindri.Core.Billing.IProxyCallWriter
 Aw.Sindri.Core.Billing.IProxyCallWriter.EnqueueProxyCallAsync(Aw.Sindri.Core.Billing.ProxyCallRecord! record, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Billing.ProxyCallRecord
+static Aw.Sindri.Core.Billing.ProxyCallRecord.ToMicroUsd(decimal usd) -> long
 Aw.Sindri.Core.Billing.ProxyCallRecord.<Clone>$() -> Aw.Sindri.Core.Billing.ProxyCallRecord!
 Aw.Sindri.Core.Billing.ProxyCallRecord.CacheReadTokens.get -> long
 Aw.Sindri.Core.Billing.ProxyCallRecord.CacheReadTokens.init -> void
@@ -31493,6 +31498,13 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.get -> int?
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.get -> int?
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.init -> void
+static Aw.Sindri.Core.Sandbox.Plan.HostGroups.BaseUrlVariable(string! target) -> string!
 Aw.Sindri.Core.Launch.LaunchGates
 Aw.Sindri.Core.Launch.LaunchGates.LaunchGates() -> void
 Aw.Sindri.Core.Launch.LaunchGates.Turn(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.IDisposable!>

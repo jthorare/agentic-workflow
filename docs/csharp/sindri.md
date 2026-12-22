@@ -163,6 +163,39 @@ only a live file that doesn't load, and `profile.modelPick` (`on` or `off`) come
 `<home>/approved` folder is removed once at the first start, after one ledger note, and `profile.approved` events already in the
 ledger stay as history (the projector reads and ignores them).
 
+## Metering sandboxed inference calls
+
+To opt in, set the following variables on the process that starts `sindri serve` and restart it.
+Leave both provider pointers unset to retain the existing launch behavior.
+
+| Variable | Value |
+|---|---|
+| `AW_SINDRI_PROXY_ANTHROPIC` | A Sindri connection secret pointer for Claude Code, such as `keychain:sindri-connection/anthropic.work` |
+| `AW_SINDRI_PROXY_OPENAI` | A Sindri connection secret pointer for Codex |
+| `AW_SINDRI_PROXY_DAILY_USD` | The shared daily budget in USD, required when either pointer is set |
+
+Use a pointer to a stored Sindri token set. Never put a raw upstream key in these variables.
+For configured providers, the sandbox supplies the launch-specific base URL through the same channel as the launch secret.
+The host binds a separate loopback listener on a free port. It accepts POST requests to the provider's inference path only.
+A metered launch can't reach its provider's API host any other way: the egress proxy denies `api.anthropic.com` (Claude Code) or
+`api.openai.com` (Codex), in learn mode too. `chatgpt.com` stays open for Codex, so a ChatGPT sign-in isn't metered.
+An unusable proxy setting stops `serve` with `SND-QUOTA-002`. An event stream that doesn't report a successful end counts at the
+reservation amount.
+An invalid launch proof returns 403. An unreadable credential or unavailable database returns 503.
+
+Before forwarding a request, the proxy reserves enough for input at the highest input or cache rate and output at the model's output rate.
+For plain text it counts one token per request byte, plus 1,024 tokens for framing and 32 per message.
+For media, tools, references and other expanded inputs it budgets 1,048,576 input tokens.
+It uses Anthropic's `max_tokens` or OpenAI's `max_output_tokens` for output, budgeting 1,048,576 tokens when omitted.
+These bounds assume supported models stay within that context size. A missing price or invalid limit returns 400.
+A request that cannot fit the remaining daily budget returns 429 without contacting the provider.
+
+The proxy renews the lease every minute and writes usage and settlement together in
+`telemetry.db`. It uses the local `Budgets` price table. OpenAI input excludes its cached portion before pricing.
+An interrupted call or a successful response without a usable price or usage report counts against the budget at the reservation
+amount. The `error_summary` column identifies these estimates. This measures requests that reach the proxy. It does not query
+the provider's remaining subscription balance.
+
 ## Host lease
 
 One control plane per host (design spec §9.1, factory addendum §17.22 D2). The lease is one row in `ledger.db`: holder

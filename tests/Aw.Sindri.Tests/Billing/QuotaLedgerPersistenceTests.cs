@@ -35,6 +35,9 @@ public sealed class QuotaLedgerPersistenceTests
         await using var db2 = new TelemetryDatabase(dbPath, 5m);
         var init2 = await db2.InitializeAsync(now.AddMinutes(2), ct);
         Assert.True(init2.IsSuccess);
+        var exceedsRemaining = await db2.ReserveAsync("run-3", 3_500_001, now.AddMinutes(2), ct);
+        Assert.True(exceedsRemaining.IsError);
+        Assert.True((await db2.ReserveAsync("run-4", 3_500_000, now.AddMinutes(2), ct)).IsSuccess);
     }
 
     [Fact]
