@@ -18,7 +18,6 @@ namespace Aw.Sindri.Tests.Server;
 internal sealed class SchedulerRig : IAsyncDisposable
 {
     private readonly ServiceProvider _provider;
-    private readonly SteppedClock _clock;
     private readonly IReadOnlyList<BuiltInService> _builtIns;
     private SchedulerHost _scheduler;
     private readonly InMemoryViewStore _views = new(SliceHarness.Json);
@@ -43,7 +42,7 @@ internal sealed class SchedulerRig : IAsyncDisposable
 
         Progress = FirstPass.Progress(H.Clock);
         _provider = collection.BuildServiceProvider();
-        _clock = new SteppedClock(H.Clock);
+        Clock = new SteppedClock(H.Clock);
         _builtIns = [.. builtIns];
         _scheduler = NewScheduler();
     }
@@ -55,6 +54,9 @@ internal sealed class SchedulerRig : IAsyncDisposable
 
     /// <summary>What the scheduler logged.</summary>
     public ListLogger<SchedulerHost> Log { get; } = new();
+
+    /// <summary>The waits the scheduler arms.</summary>
+    internal SteppedClock Clock { get; }
 
     /// <summary>The projector status the pause view reads.</summary>
     internal ProjectorProgress Progress { get; }
@@ -94,8 +96,8 @@ internal sealed class SchedulerRig : IAsyncDisposable
     {
         for (var n = 0; n < seconds; n++)
         {
-            await _clock.Step(TimeSpan.FromSeconds(1));
-            await _clock.Armed();
+            await Clock.Step(TimeSpan.FromSeconds(1));
+            await Clock.Armed();
         }
     }
 
@@ -179,7 +181,7 @@ internal sealed class SchedulerRig : IAsyncDisposable
         await _provider.DisposeAsync();
     }
 
-    private SchedulerHost NewScheduler() => new(_provider.GetRequiredService<IServiceScopeFactory>(), new ScheduleInputs(H.Profiles, _builtIns, new ViewServicePauses(_views, Progress), Live), Guard, H.Held, H.Callers, _clock, Log);
+    private SchedulerHost NewScheduler() => new(_provider.GetRequiredService<IServiceScopeFactory>(), new ScheduleInputs(H.Profiles, _builtIns, new ViewServicePauses(_views, Progress), Live), Guard, H.Held, H.Callers, Clock, Log);
 
     private async Task Fold<TPayload>(string type, TPayload payload)
     {
