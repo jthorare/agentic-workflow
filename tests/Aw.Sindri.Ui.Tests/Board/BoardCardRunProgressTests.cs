@@ -97,6 +97,12 @@ public sealed class BoardCardRunProgressTests
             ports);
         Assert.Equal((true, false, false, "⏳ Needs you · interview · 5m"), (waitingCard.IsRunChipWaiting, waitingCard.IsRunChipStale, waitingCard.IsRunChipRunning, waitingCard.LatestRunText));
 
+        // Queued for a lock: still running, not quiet, not "Needs you"; the chip says what it waits for and how long.
+        var queuedSummary = running with { LockWait = new BoardCardLockWaitView("qa-stack", t0.AddMinutes(7)), LastActivityAt = t0 };
+        var queuedCard = new BoardCardViewModel(BoardSamples.Card("crd_queued", "In Progress", "Queued") with { LatestRun = queuedSummary }, ports);
+        Assert.Equal((true, false, false, "⏳ Queued for the QA stack · 12m · bugfix"), (queuedCard.IsRunChipRunning, queuedCard.IsRunChipStale, queuedCard.IsRunChipWaiting, queuedCard.LatestRunText));
+        Assert.Contains("Queued for the QA stack 12m", queuedCard.LatestRunTooltip, StringComparison.Ordinal);
+
         var doneSummary = new BoardCardRunSummaryView(
             "stage-build@2:7", "stage-build", "succeeded", Error: null, StartedAt: t0, EndedAt: t0.AddMinutes(6), CompletedSteps: 3, TotalSteps: 3,
             Steps:

@@ -31494,3 +31494,38 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardLockWait
+Aw.Sindri.Core.Boards.BoardCardLockWait.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardLockWait!
+Aw.Sindri.Core.Boards.BoardCardLockWait.BoardCardLockWait(string! Lock, System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Boards.BoardCardLockWait.Deconstruct(out string! Lock, out System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Boards.BoardCardLockWait.Equals(Aw.Sindri.Core.Boards.BoardCardLockWait? other) -> bool
+Aw.Sindri.Core.Boards.BoardCardLockWait.Lock.get -> string!
+Aw.Sindri.Core.Boards.BoardCardLockWait.Lock.init -> void
+Aw.Sindri.Core.Boards.BoardCardLockWait.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardLockWait.Since.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LockWait.get -> Aw.Sindri.Core.Boards.BoardCardLockWait?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LockWait.init -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.LockWait(Aw.Sindri.Core.Launch.LaunchId launch) -> Aw.Sindri.Core.Launches.LaunchLockWait?
+Aw.Sindri.Core.Launches.LaunchLockWait
+Aw.Sindri.Core.Launches.LaunchLockWait.<Clone>$() -> Aw.Sindri.Core.Launches.LaunchLockWait!
+Aw.Sindri.Core.Launches.LaunchLockWait.Deconstruct(out string! Lock, out System.DateTimeOffset Since, out System.DateTimeOffset Beat) -> void
+Aw.Sindri.Core.Launches.LaunchLockWait.Equals(Aw.Sindri.Core.Launches.LaunchLockWait? other) -> bool
+Aw.Sindri.Core.Launches.LaunchLockWait.LaunchLockWait(string! Lock, System.DateTimeOffset Since, System.DateTimeOffset Beat) -> void
+const Aw.Sindri.Core.Launch.LaunchFiles.LockWaitSuffix = ".lock-wait" -> string!
+override Aw.Sindri.Core.Boards.BoardCardLockWait.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardLockWait.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardLockWait.ToString() -> string!
+override Aw.Sindri.Core.Launches.LaunchLockWait.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.LaunchLockWait.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.LaunchLockWait.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardLockWait.operator !=(Aw.Sindri.Core.Boards.BoardCardLockWait? left, Aw.Sindri.Core.Boards.BoardCardLockWait? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardLockWait.operator ==(Aw.Sindri.Core.Boards.BoardCardLockWait? left, Aw.Sindri.Core.Boards.BoardCardLockWait? right) -> bool
+static Aw.Sindri.Core.Launch.LaunchFiles.LockWaitName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launches.LaunchLockWait.operator !=(Aw.Sindri.Core.Launches.LaunchLockWait? left, Aw.Sindri.Core.Launches.LaunchLockWait? right) -> bool
+static Aw.Sindri.Core.Launches.LaunchLockWait.operator ==(Aw.Sindri.Core.Launches.LaunchLockWait? left, Aw.Sindri.Core.Launches.LaunchLockWait? right) -> bool
+Aw.Sindri.Core.Launches.LaunchLockWait.Lock.get -> string!
+Aw.Sindri.Core.Launches.LaunchLockWait.Lock.init -> void
+Aw.Sindri.Core.Launches.LaunchLockWait.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Launches.LaunchLockWait.Since.init -> void
+Aw.Sindri.Core.Launches.LaunchLockWait.Beat.get -> System.DateTimeOffset
+Aw.Sindri.Core.Launches.LaunchLockWait.Beat.init -> void

@@ -74,6 +74,13 @@ internal static class BoardRunFormatting
 
     internal static string FormatRunningText(BoardCardRunSummaryView run, string wf, DateTimeOffset now, bool stale)
     {
+        if (run.LockWait is { } wait)
+        {
+            var queued = FormatElapsed(wait.Since, now);
+            var label = $"⏳ {LockWaitLabel(wait)}";
+            return queued.Length > 0 ? $"{label} · {queued} · {wf}" : $"{label} · {wf}";
+        }
+
         var step = ActiveStepLabel(run);
         var elapsed = FormatElapsed(run.CurrentStepStartedAt ?? run.StartedAt, now);
         var activity = FormatChipActivityCue(ActivityAge(run, now), stale);
@@ -97,6 +104,9 @@ internal static class BoardRunFormatting
 
         return string.Join(" · ", parts);
     }
+
+    private static string LockWaitLabel(BoardCardLockWaitView wait) =>
+        string.Equals(wait.Lock, "heavy-job", StringComparison.Ordinal) ? "Queued for a heavy-job slot" : "Queued for the QA stack";
 
     internal static string FormatWaitingText(BoardCardRunSummaryView run, string wf, DateTimeOffset now)
     {
@@ -135,7 +145,9 @@ internal static class BoardRunFormatting
     {
         var wf = WorkflowName(run);
         var err = BoardText.Clean(run.Error);
-        var status = stale ? "stale" : BoardText.Clean(run.Status);
+        var status = stale ? "stale"
+            : run.LockWait is { } wait && active ? $"{LockWaitLabel(wait)} {FormatElapsed(wait.Since, now)}".TrimEnd()
+            : BoardText.Clean(run.Status);
         var parts = new List<string>(5)
         {
             err.Length > 0 ? $"{wf} ({status}): {err}" : $"{wf} · {status} ({BoardText.Clean(run.RunId)})",

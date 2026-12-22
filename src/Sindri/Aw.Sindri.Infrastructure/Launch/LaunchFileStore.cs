@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -51,6 +52,29 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     public bool TakenOver(LaunchId launch) => MarkAt(LaunchFiles.TakenOverName(launch)) is not null;
 
     public void MarkTakenOver(LaunchId launch, bool taken) => Mark(LaunchFiles.TakenOverName(launch), taken);
+
+    // why: the session writes this file, so only the two lock names and a plain epoch are read; anything else is no wait.
+    public LaunchLockWait? LockWait(LaunchId launch)
+    {
+        var path = Path.Combine(options.LaunchesDirectory, LaunchFiles.LockWaitName(launch));
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists || file.LinkTarget is not null || file.Length is 0 or > 64)
+            {
+                return null;
+            }
+
+            return File.ReadAllText(path).Trim().Split(' ') is [var since, ("qa-stack" or "heavy-job") and var held]
+                && long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) && seconds is > 0 and < 100_000_000_000
+                ? new LaunchLockWait(held, DateTimeOffset.FromUnixTimeSeconds(seconds), new DateTimeOffset(file.LastWriteTimeUtc))
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     public bool OwnerWaiting(LaunchId launch) => MarkAt(LaunchFiles.OwnerWaitingName(launch)) is not null;
 
@@ -262,6 +286,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerWaitingName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.LockWaitName(launch)));
     }
 
     /// <summary>Deletes <paramref name="file"/> when its <paramref name="directory"/> exists; whatever is gone is fine.</summary>
@@ -275,6 +300,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|nudged|prompted)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|nudged|prompted|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

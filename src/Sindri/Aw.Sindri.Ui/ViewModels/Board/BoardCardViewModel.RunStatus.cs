@@ -21,7 +21,7 @@ internal sealed partial class BoardCardViewModel
     private DateTimeOffset RunClockNow => (_ports.Clock ?? TimeProvider.System).GetUtcNow();
 
     private bool IsActivityStale =>
-        IsRunRunning && !IsRunWaiting
+        IsRunRunning && !IsRunWaiting && _latestRun?.LockWait is null   // a queued run's wait file is its sign of life
         && BoardRunFormatting.ActivityAge(_latestRun, RunClockNow) is { } age
         && age >= BoardRunFormatting.StaleThreshold(_latestRun);
 
