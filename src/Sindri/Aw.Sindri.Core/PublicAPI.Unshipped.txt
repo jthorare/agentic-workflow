@@ -7668,9 +7668,9 @@ const Aw.Sindri.Core.Profile.SandboxDefaults.Mode = Aw.Sindri.Core.Sandbox.Sandb
 Aw.Sindri.Core.Sandbox.SandboxMode
 Aw.Sindri.Core.Sandbox.SandboxMode.Enforce = 0 -> Aw.Sindri.Core.Sandbox.SandboxMode
 Aw.Sindri.Core.Sandbox.SandboxMode.Off = 1 -> Aw.Sindri.Core.Sandbox.SandboxMode
-Aw.Sindri.Core.Sandbox.SandboxModeResolver
-static Aw.Sindri.Core.Sandbox.SandboxModeResolver.For(Aw.Sindri.Core.Profile.SandboxSettings? settings, Aw.Sindri.Core.Ids.RepoName repo) -> Aw.Sindri.Core.Sandbox.SandboxMode
-static Aw.Sindri.Core.Sandbox.SandboxModeResolver.For(Aw.Sindri.Core.Profile.SandboxSettings? settings, string? repo) -> Aw.Sindri.Core.Sandbox.SandboxMode
+Aw.Sindri.Core.Profile.SandboxModeResolver
+static Aw.Sindri.Core.Profile.SandboxModeResolver.For(Aw.Sindri.Core.Profile.SandboxSettings? settings, Aw.Sindri.Core.Ids.RepoName repo) -> Aw.Sindri.Core.Sandbox.SandboxMode
+static Aw.Sindri.Core.Profile.SandboxModeResolver.For(Aw.Sindri.Core.Profile.SandboxSettings? settings, string? repo) -> Aw.Sindri.Core.Sandbox.SandboxMode
 Aw.Sindri.Core.Sandbox.Plan.GroupsInput.McpHosts.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Sandbox.Plan.GroupsInput.McpHosts.init -> void
 Aw.Sindri.Core.Sandbox.Plan.McpHostExtractor

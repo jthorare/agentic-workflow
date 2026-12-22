@@ -56,6 +56,8 @@ public sealed class SandboxCanariesTests
         Assert.Contains("judge brief get task:selfcheck", canary.Script, StringComparison.Ordinal);
         Assert.Contains("judge/sessions", canary.Script, StringComparison.Ordinal);
         Assert.Contains("aw_failopen", canary.Script, StringComparison.Ordinal);
+        Assert.Contains("L=\"${AW_LOG_DIR:-$S/logs}/failopen.log\"", canary.Script, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"$S/logs/failopen.log\"", canary.Script, StringComparison.Ordinal);
         Assert.Contains("meta-outbox.sh", canary.Script, StringComparison.Ordinal);
     }
 

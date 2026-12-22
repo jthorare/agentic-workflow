@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sandbox;
 
-namespace Aw.Sindri.Core.Sandbox;
+namespace Aw.Sindri.Core.Profile;
 
 /// <summary>Resolves whether a launch runs confined or unconfined: per-repo 'sandbox.repos.&lt;repo&gt;.mode', then global 'sandbox.mode', else <see cref="SandboxDefaults.Mode"/>.</summary>
 public static class SandboxModeResolver
