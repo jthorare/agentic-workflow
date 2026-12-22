@@ -20,7 +20,7 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <param name="clock">The time of the record.</param>
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
 /// <param name="removals">The trees a remove is deleting: a create in such a folder is refused.</param>
-internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking, WorktreeRemovals removals)
+internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking, WorktreeRemovals removals)
     : IService<CreateWorktreeRequest, WorktreeView>
 {
     private static readonly string[] _bases = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master", "HEAD"];   // why: full refs, so a local branch named 'origin/main' never stands in for the remote one
@@ -81,47 +81,6 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             ?? await Make(request, spot, (now.Caller, held), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// The tree the caller holds at this path, after a person moved it to the request's branch ('git switch -c feat-x' in the 'feat/x' tree: both names share the folder 'feat-x' and so the id). The
-    /// strategy is asked whether the folder is a checkout of that branch at the head it has now, so commits made since the switch don't matter. When it is, the record follows the tree
-    /// (issue 5488): it gets the branch and a time of its own, like a tree made again, so the boards track the new branch and don't keep the old branch's PR. A folder on any other branch is the
-    /// strategy's SND-WT-002. Null when nothing is held here, the record has this branch already, or the folder is gone or has no head to read: then <see cref="Make"/> answers.
-    /// </summary>
-    private async ValueTask<Result<WorktreeView>?> Switched(CreateWorktreeRequest request, Spot spot, ManagedWorktree? held, CancellationToken cancellationToken)
-    {
-        if (held is null || !SameSpot(held, spot) || string.Equals(held.Branch, request.Branch, StringComparison.Ordinal) || !inspector.HasGit(held.Path))   // why: read in a folder without its own '.git', HEAD is the HEAD of a checkout above it
-        {
-            return null;
-        }
-
-        var head = await worktrees.BaseOf(held.Path, "HEAD", cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return null;
-        }
-
-        var checkout = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, head.Value, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
-        if (checkout.IsError)
-        {
-            return checkout.Error;
-        }
-
-        var moved = held with { Branch = request.Branch, CreatedAt = clock.GetUtcNow() };
-        if (request.Base is { } named && await OtherBase(named, spot, moved, cancellationToken).ConfigureAwait(false) is { } other)
-        {
-            return other;
-        }
-
-        var added = await registry.Add(moved, cancellationToken).ConfigureAwait(false);
-        if (added.IsError)
-        {
-            return added.Error;
-        }
-
-        await tracking.Track(moved, cancellationToken).ConfigureAwait(false);
-        return WorktreeAccess.View(moved, await inspector.Inspect(moved, cancellationToken).ConfigureAwait(false));
-    }
-
     private static bool SameSpot(ManagedWorktree held, Spot spot) =>
         string.Equals(held.Repo, spot.Repo, StringComparison.Ordinal) && string.Equals(held.Path, spot.Path, StringComparison.Ordinal);
 
@@ -170,7 +129,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
 
     /// <summary>Re-points an idle tree of the caller's to the request's branch (reuse-clean); null when none qualifies. The start is resolved only once a tree qualifies.</summary>
     private ValueTask<Result<WorktreeView>?> Reuse(CreateWorktreeRequest request, Spot spot, CallerContext caller, CancellationToken cancellationToken) =>
-        new IdleWorktreeClaim(worktrees, registry, inspector, clock, tracking).Claim(
+        new IdleWorktreeClaim(worktrees, registry, inspector, clock, tracking, removals).Claim(
             new IdleWorktreeClaim.Want(spot.Repo, request.Branch, caller.Actor, request.Base is not null),
             ct => request.Base is { } named ? Named(spot.RepoRoot, named, ct) : BaseOf(spot.RepoRoot, ct),
             cancellationToken);
@@ -232,17 +191,17 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
         return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
     }
 
-    /// <summary>
-    /// The record of a tree that had one already. Made again in place of a gone one it is a new tree: it gets its own time and the branch of the request, so the boards don't keep the old tree's PR
-    /// (issue 5328). So is a tree the strategy just made on another branch in a folder that was still there (an empty one): the record never keeps a branch the tree is not on (issue 5488).
-    /// With its folder still there and on the same branch it is the same tree, and a new time would track it twice.
-    /// </summary>
     // a folder git is deleting right now (SND-WT-007), or what a cut-off remove left of one (SND-WT-004): no tree is made in either (issue 5497)
     private Error? Unusable(Spot spot) =>
         removals.Since(Core.Ids.WorktreeId.From(spot.Ref)) is { } since ? WorktreeRemovals.Busy(Core.Ids.WorktreeId.From(spot.Ref), since)
         : inspector.IsLeftover(spot.Path) ? SindriErrors.WorktreeDirty.With($"{spot.Path} is what a remove that was cut off part-way left: files, and no '.git'. Nothing can check what is in it, so no worktree is made over it (fix: look at what is left, delete the folder yourself, then create again)")
         : null;
 
+    /// <summary>
+    /// The record of a tree that had one already. Made again in place of a gone one it is a new tree: it gets its own time and the branch of the request, so the boards don't keep the old tree's PR
+    /// (issue 5328). So is a tree the strategy just made on another branch in a folder that was still there (an empty one): the record never keeps a branch the tree is not on (issue 5488).
+    /// With its folder still there and on the same branch it is the same tree, and a new time would track it twice.
+    /// </summary>
     private ManagedWorktree Renewed(ManagedWorktree held, string branch, bool gone) =>
         gone || !string.Equals(held.Branch, branch, StringComparison.Ordinal) ? held with { Branch = branch, CreatedAt = clock.GetUtcNow() } : held;
 
