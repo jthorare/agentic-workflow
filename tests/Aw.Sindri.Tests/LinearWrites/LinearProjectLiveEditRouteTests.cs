@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.LinearWrites;
 
 /// <summary>
 /// 'sindri linear project edit' over HTTP as the verb does it (#5489): GET /sindri/linear/projects/{project} reads the project live, and the value it answers goes out as the opened one of POST …/change.
-/// The four 'Done when' lines of the issue, and the read itself: the owner gets Linear's own text, an agent session gets none of it. Sindri stores nothing of this project (it is on no Projects page), so every check here is against Linear.
+/// The four 'Done when' lines of the issue, and the read itself: the owner and an agent session get Linear's own text. Sindri stores nothing of this project (it is on no Projects page), so every check here is against Linear.
 /// </summary>
 public sealed class LinearProjectLiveEditRouteTests
 {
@@ -93,28 +93,20 @@ public sealed class LinearProjectLiveEditRouteTests
     }
 
     [Fact(Timeout = 30_000), Trait("Lane", "integration")]
-    public async Task The_owner_reads_Linears_own_description_and_an_agent_session_gets_none_of_the_project()
+    public async Task The_owner_and_an_agent_session_read_Linears_own_description()
     {
         var writes = Writes(LinearProjectWriteScenarios.Live() with { Description = Linked });
         var ct = TestContext.Current.CancellationToken;
         await using var host = await Start(writes, ct);
 
         var owner = await host.Http.Ask(Get(Route, ItemScenarios.Human(host)));
-        var read = writes.Calls.Count;
         var session = await host.Http.Ask(Get(Route, ItemScenarios.Session("demo")));
-        var fenced = await host.Http.Ask(Get(Route + "?fence=1", ItemScenarios.Session("demo")));
 
-        Assert.Equal(HttpStatusCode.OK, owner.Status);
-        Assert.Contains("https://docs.example/plan", owner.Body, StringComparison.Ordinal);
-        foreach (var refused in new[] { session, fenced })
+        foreach (var answer in new[] { owner, session })
         {
-            Assert.Equal(HttpStatusCode.Forbidden, refused.Status);
-            Assert.Contains("SND-AUTH-002", refused.Body, StringComparison.Ordinal);
-            Assert.DoesNotContain("plan", refused.Body, StringComparison.Ordinal);
-            Assert.DoesNotContain("Sync worker", refused.Body, StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.OK, answer.Status);
+            Assert.Contains("https://docs.example/plan", answer.Body, StringComparison.Ordinal);
         }
-
-        Assert.Equal(read, writes.Calls.Count);   // why: the session's two calls read nothing from Linear
     }
 
     // one 'sindri linear project edit <project> --<field> <value>': the live read, what a teammate does meanwhile, then the send with the read's value as the opened one

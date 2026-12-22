@@ -20,6 +20,17 @@ public interface ILaunchWorktrees
     /// <returns>The checkout at the caller's path, or the SND-WT-001..003 error of <see cref="IWorktrees.Create"/>.</returns>
     public ValueTask<Result<WorktreeCheckout>> Ensure(WorktreeRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Re-points the clean worktree at <paramref name="path"/> to <paramref name="branch"/> at <paramref name="baseCommit"/> instead of making a new one ('git switch', hardened like other agent-tree git calls). A branch that exists is
+    /// switched to only when its tip is <paramref name="baseCommit"/>; it is never reset. The caller has checked that the tree is clean.
+    /// </summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <param name="branch">The branch to check out.</param>
+    /// <param name="baseCommit">The full 40-hex commit the branch starts at.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>Success; SND-WT-001 for a bad argument or a strategy that cannot re-point (clove); SND-WT-003 when git refuses (the tree is left as it was).</returns>
+    public ValueTask<Result<Unit>> Reuse(string path, string branch, string baseCommit, CancellationToken cancellationToken);
+
     /// <summary>The full 40-hex commit a ref of the repo points at (a branch, 'origin/main', 'HEAD'). Nothing is fetched.</summary>
     /// <param name="repoRoot">The repo's main checkout, an absolute path.</param>
     /// <param name="reference">The ref; one that starts with '-' is refused.</param>

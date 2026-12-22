@@ -64,6 +64,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("workflow.scoping.historyWindow", _approved with { Workflow = new WorkflowSettings(Scoping: new ScopingSettings(new HistoryWindowSettings(Since: "2026-01-01"))) }),
             ("workflow.poll.intervalSeconds", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(IntervalSeconds: 60)) }),
             ("workflow.poll.catchUpPages", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(CatchUpPages: 5)) }),
+            ("workflow.poll.observeBoardPrs", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(ObserveBoardPrs: true)) }),
             ("workflow.http.hosts", _approved with { Workflow = new WorkflowSettings { Http = new HttpSettings(["api.example.com"]) } }),
             ("workflow.callDepth", _approved with { Workflow = new WorkflowSettings { CallDepth = 2 } }),
             ("workflow.editor", _approved with { Workflow = new WorkflowSettings { Editor = "steps" } }),
@@ -94,6 +95,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("boards.triage.defaultRepo", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(DefaultRepo: "acme/api")) }),
             ("boards.triage.teamRepos", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(TeamRepos: new Dictionary<string, string>(StringComparer.Ordinal) { ["team-eng"] = "acme/api" })) }),
             ("boards.triage.boardId", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(Board: "brd_oncall")) }),
+            ("boards.babysitter.allowedReviewers", _approved with { Boards = new BoardSettings(Babysitter: new BoardBabysitterSettings(AllowedReviewers: ["jthorare"])) }),
         ];
 
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
@@ -115,6 +117,14 @@ public sealed class DiffCoversHashedKeysCheckTests
         AssertDiffSees("digest.quietHours", _approved with { Digest = new DigestSettings(QuietHours: "22:00-07:00") });
         AssertDiffSees("digest.quiet", _approved with { Digest = new DigestSettings(Quiet: ["nightly/notify"]) });
     }
+
+    [Fact]
+    public void Every_change_to_an_mcp_key_changes_the_diff() =>
+        AssertDiffSees("mcp.surface", _approved with { Mcp = new McpProfileSettings(Surface: McpProfileSettings.Compact) });
+
+    [Fact]
+    public void Every_change_to_a_harness_key_changes_the_diff() =>
+        AssertDiffSees("harness.gateway.enabled", _approved with { Harness = new HarnessProfileSettings(new GatewayProfileSettings(Enabled: true)) });
 
     private static void AssertDiffSees(string key, SindriProfile live)
     {

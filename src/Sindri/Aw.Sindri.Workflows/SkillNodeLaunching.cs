@@ -29,6 +29,11 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 {
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
+    /// <summary>Optional forge resolver for PR-scoped skill runs' head branch names.</summary>
+    internal SkillPrResolver? PrResolver { get; init; }
+
+    private SkillPrResolver Resolver => PrResolver ?? new SkillPrResolver(pulls: null, forgeRepos: null);
+
     /// <summary>Launches the node run's session, or answers the stand-in of a test run.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
@@ -93,7 +98,13 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var target = SkillLaunches.TargetOf(placed.Value.Target.Agent);
         var launch = prepared.Loaded.LaunchWith(target, prepared.Text) with { FileOnly = prepared.FileOnly };
         var pushApproved = prepared.Loaded.Manifest.Pushes && !launch.Trial && placed.Value.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
-        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved);
+        var branch = await Resolver.ResolveForLaunch(placed.Value.Target.RepoPath, prepared.Text, cancellationToken).ConfigureAwait(false);
+        if (branch.IsError)
+        {
+            return Failed(input, branch.Error);
+        }
+
+        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved) with { PrHeadBranch = branch.Value };
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
             ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)

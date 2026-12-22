@@ -10,7 +10,7 @@ using Aw.Sindri.Tests.ApiGoldens;
 
 namespace Aw.Sindri.Tests.LinearWrites;
 
-/// <summary>GetLiveLinearProject (#5489): the owner reads one project as Linear has it now, with Linear's own text; a session is refused before anything is read, because that text never went through the ingest clean.</summary>
+/// <summary>GetLiveLinearProject (#5489): the owner reads one project as Linear has it now, with Linear's own text; an agent session reads it too, because a session may run every command.</summary>
 [Lane(TestLane.Unit)]
 public sealed class GetLiveLinearProjectTests
 {
@@ -50,16 +50,16 @@ public sealed class GetLiveLinearProjectTests
     }
 
     [Fact]
-    public async Task A_session_is_refused_before_anything_is_read()
+    public async Task A_session_reads_the_project_as_the_owner_does()
     {
         _writes.SetLive(LinearProjectWriteScenarios.Live() with { Description = Raw });
         using var entered = _slice.Callers.Enter(A.Caller().Launched().InRepo("web").Build());
 
         var result = await Read();
 
-        Assert.Equal("SND-AUTH-002", result.Error.Code);
-        Assert.DoesNotContain("plan", result.Error.Message, StringComparison.Ordinal);
-        Assert.Empty(_writes.Calls);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(Raw, result.Value.Description);
+        Assert.Equal("LiveProject", Assert.Single(_writes.Calls).Method);
     }
 
     [Fact]

@@ -179,12 +179,13 @@ typed id of `AW_SINDRI_LAUNCH`; a value of another shape is dropped.
 
 ## Routes and CLI (CO-3)
 
-`GET /sindri/sessions?provider=&state=&repo=&inWorkflow=` (`ListSessions`, CA-1) and `GET /sindri/sessions/{provider}/{id}` (`GetSession`, CA-2) read the collector's in-memory
+`GET /sindri/sessions?provider=&state=&repo=&inWorkflow=&board=` (`ListSessions`, CA-1) and `GET /sindri/sessions/{provider}/{id}` (`GetSession`, CA-2) read the collector's in-memory
 snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` is the one place that turns an `ObservedSession` into a `SessionRow` and decides who sees what.
 
 - **Callers:** a human or service caller sees every session. A `session` caller sees only the sessions whose repo is its `X-Sindri-Repo` (a session with no repo header sees none), and
   `title`, `pid`, `host.session`, `host.pane`, `recentlyEnded[].resume`, `cwd`, `host.socket` and `stateHistory` are null for it. The 404 of `GetSession` is the same for an unknown ref
   and one in another repo.
+- **Board filter (issue 5537):** `?board=<id>` keeps the sessions on one board, by the rule `Core/Boards/BoardSessionScope`, the same one the Rex Wall sync uses. A repo's default board (id `repo:owner:name`, no Linear project) holds every live session of its repo. A Linear-project or custom board holds only sessions linked to one of its open cards, by card id, by the card's PR or by the card's issue key (the `session_links` view); a repo match alone never puts a session there. An unknown board is `SND-BOARD-404`. The Work -> Wall asks with the picked board and applies no rule of its own.
 - **Row:** `ref`, `provider`, `providerLabel`, `id`, `idKnown`, `state`, `asking`, `stateSource` (`none`, `record`, `hook`, `transcript`), `estimated`, `repo`, `worktree` (the directory
   below the repo's checkout in the approved profile, else null), `host{kind, label, socketKind, attachedClients, terminal}`, `lane{team, lane}`, `launchId`, `startedAt`, `since`,
   `focus`. `focus` is `{method: none, possible: false, why: not-built}` until CO-4a (a stable code; the `FocusSession` catalog row keeps the phase label `pending:CO-4a`). `item` and `instance` come with CA-6.
@@ -195,7 +196,7 @@ snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` 
 - **`SessionList`:** `sessions`, `recentlyEnded` (each `{session, endedAt, resume}`), `problems`, `counts{live, asking, outsideWorkflow}` (over what the caller may see, before the
   filters), `empty` (`No agent sessions are running.` when no row is shown), `asOf` (the last pass). Before the first pass the list is empty, with `asOf` the time of the request (no pass has run yet; `GetSession` answers 404). A `SND-SESSION-002` problem in the pass
   replaces the list (`503`, `detail` the reason); `-001` and `-003` stay problem rows.
-- **Ended by Stop:** stopping a Sindri launch records `session.ended` with reason `exit` once the host stop succeeded, so its launches row is no longer live and is never marked `lost`; nothing is recorded if the row isn't live (`docs/csharp/sindri-launcher.md`, "Stop ends the session").
+- **Ended by Stop:** stopping a Sindri launch records `session.ended` with reason `exit` once the host stop succeeded, so its launches row is no longer live and is never marked `lost`; a session ended because `sindri serve` is stopping is recorded as `interrupted` instead; nothing is recorded if the row isn't live (`docs/csharp/sindri-launcher.md`, "Stop ends the session").
 - **`SessionView`:** `{session, cwd, stateHistory, asOf}`. `stateHistory` is the snapshot's `History` (`StateHistoryRules`): per live session, the first state and each change of state or
   asking reason, at most 20, oldest first, in memory for this Sindri run.
 - **Status:** `GET /status` has `sessions{live, asking, problems, running}`, box-wide for every caller and deliberately public: a `session` caller sees the numbers (also through the MCP `sindri_status` tool), never the rows. `problems` counts every problem row, `SND-SESSION-003` (a test override) included.
@@ -245,7 +246,7 @@ The API lane reviews these rows (spec §7; the ideas lane builds them in the pha
 | # | Row | Phase |
 |---|---|---|
 | CA-0 | The launcher reader: `AgentId`, `IAgentCatalog` (`Resolve`, `All`), `AgentCatalog` over `builtins.json` merged with `launcher.json`'s `agents`, `LauncherConfigFile` (reads `agents` and `sessions`; accepts `viewer`, `host`, `meta` unread; rejects unknown keys per section) | CO-2a |
-| CA-1 | `GET /sessions?provider=&state=&repo=&inWorkflow=` to `ListSessions`: `SessionList`, `SessionRow`, human-only fields, `problems[]` | CO-3 |
+| CA-1 | `GET /sessions?provider=&state=&repo=&inWorkflow=&board=` to `ListSessions`: `SessionList`, `SessionRow`, human-only fields, `problems[]` | CO-3 |
 | CA-2 | `GET /sessions/{provider}/{id}` to `GetSession`: the row plus human-only `cwd`, `host.socket`, `stateHistory[]` | CO-3 |
 | CA-3 | `fleet.changed` event (`appeared`, `asking`, `gone`), public, no text, `Invalidates = [ApiViews.Status]` | CO-2a, CO-3 |
 | CA-4 | `POST /sessions/{provider}/{id}/focus` to `FocusSession` (class `desk`, human only), `sindri agents focus` | CO-4a |

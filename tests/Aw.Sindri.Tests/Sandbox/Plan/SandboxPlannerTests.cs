@@ -23,6 +23,32 @@ public sealed class SandboxPlannerTests
     private static int IndexOf(SandboxPlan plan, string path, PlanMountKind kind) =>
         plan.Mounts.ToList().FindLastIndex(m => string.Equals(m.Path, path, StringComparison.Ordinal) && m.Kind == kind);
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("claude-code", "api.anthropic.com")]
+    [InlineData("codex", "api.openai.com")]
+    public void Metered_launch_removes_direct_provider_access(string target, string host)
+    {
+        var request = Req.ReadOnly with { Target = AgentId.From(target) };
+        var metered = Build(request with { InferencePort = 34211 }).Network;
+
+        Assert.Equal(host, metered.InferenceHost, StringComparer.Ordinal);
+        Assert.Null(HostGroups.Allowing(metered.Groups, host));
+        Assert.NotNull(HostGroups.Allowing(Build(request).Network.Groups, host));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Inference_port_adds_only_the_launchers_base_url_placeholder()
+    {
+        var plan = Build(Req.ReadOnly with { InferencePort = 34211 });
+        Assert.Equal(34211, plan.Network.InferencePort);
+        Assert.Null(Assert.Single(plan.Environment, entry => entry.Name == "ANTHROPIC_BASE_URL").Value);
+        Assert.DoesNotContain(plan.Environment, entry => entry.Name == "OPENAI_BASE_URL");
+        Assert.Contains("localhost:34211", SeatbeltProfile.Render(plan, Req.RunDirectory), StringComparison.Ordinal);
+        var unmetered = Build(Req.ReadOnly).Network;
+        Assert.Null(unmetered.InferencePort);
+        Assert.Null(unmetered.InferenceHost);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void ReadOnly_makes_only_the_run_directory_writable()
     {
@@ -175,7 +201,11 @@ public sealed class SandboxPlannerTests
         var afterDeny = plan.Mounts.Skip(denyAt + 1).Where(m => m.Path.StartsWith(Req.StateDir + "/", StringComparison.Ordinal) && m.Kind != PlanMountKind.Deny).Select(m => m.Path).ToList();
         Assert.All(afterDeny, p => Assert.True(
             HookInventory.StatePaths.Any(e => p.StartsWith($"{Req.StateDir}/{e.Path}", StringComparison.Ordinal))
-            || string.Equals(p, Req.SindriHome, StringComparison.Ordinal) || p.StartsWith(Req.SindriHome + "/", StringComparison.Ordinal) || p.StartsWith(Req.SindriHome + "-sessions", StringComparison.Ordinal) || p.StartsWith(Req.StateDir + "/bin/cs/", StringComparison.Ordinal), p));
+            || string.Equals(p, Req.SindriHome, StringComparison.Ordinal)
+            || p.StartsWith(Req.SindriHome + "/", StringComparison.Ordinal)
+            || p.StartsWith(Req.SindriHome + "-sessions", StringComparison.Ordinal)
+            || p.StartsWith(Req.StateDir + "/bin/cs/", StringComparison.Ordinal)
+            || string.Equals(p, Req.StateDir + "/cache/bin", StringComparison.Ordinal), p));
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -74,16 +74,22 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
     /// <inheritdoc/>
     public async ValueTask<int> StopAll(CancellationToken cancellationToken)
     {
-        var ended = 0;
-        foreach (var (launch, started) in _started.ToArray())
+        // only sessions on Sindri's own tmux socket; a host that can't be asked leaves its row to the sweep. Together, so one slow final token read doesn't hold up the others' stops
+        var stops = _started.ToArray().Where(static s => s.Value.Host.Kind == HostKind.Tmux).Select(s => Interrupt(s.Key, cancellationToken));
+        var ended = await Task.WhenAll(stops).ConfigureAwait(false);
+        return ended.Count(static e => e);
+    }
+
+    private async Task<bool> Interrupt(LaunchId launch, CancellationToken cancellationToken)
+    {
+        parts.Interrupting(launch, true);
+        var stopped = (await Stop(launch, cancellationToken).ConfigureAwait(false)).IsSuccess;
+        if (!stopped)
         {
-            if (started.Host.Kind == HostKind.Tmux && (await Stop(launch, cancellationToken).ConfigureAwait(false)).IsSuccess)   // only sessions on Sindri's own tmux socket; a host that can't be asked leaves its row to the sweep
-            {
-                ended++;
-            }
+            parts.Interrupting(launch, false);
         }
 
-        return ended;
+        return stopped;
     }
 
     /// <inheritdoc/>
@@ -117,7 +123,8 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
 
     private async ValueTask<LaunchResult> Start(LaunchRequest request, CancellationToken cancellationToken)
     {
-        request = InWorktree(request);
+        var sandboxEnabled = await SandboxEnabled(request, cancellationToken).ConfigureAwait(false);
+        request = InWorktree(request, sandboxEnabled);
         if (Refusal(request) is { } refused)
         {
             return Fail(refused);
@@ -138,7 +145,7 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
 
         try
         {
-            var prepared = await Prepare(request, entry, cancellationToken).ConfigureAwait(false);
+            var prepared = await Prepare(request, entry, sandboxEnabled, cancellationToken).ConfigureAwait(false);
             if (prepared.IsError)
             {
                 await Cleanup(request.Launch).ConfigureAwait(false);
@@ -156,8 +163,8 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
     }
 
     // why: a sandboxed session the owner opens never writes in the main checkout (sandbox spec 3.9).
-    private LaunchRequest InWorktree(LaunchRequest request) =>
-        request.Attended && parts.Sandbox is not null && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
+    private static LaunchRequest InWorktree(LaunchRequest request, bool sandboxEnabled) =>
+        request.Attended && sandboxEnabled && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
 
     /// <summary>The launch's session when it is already running and this launch's files exist (a relaunch after a restart): answered as started, with nothing rewritten and nothing stopped.</summary>
     private async ValueTask<StartedLaunch?> Running(LaunchRequest request, AgentEntry entry, ISessionHost host, CancellationToken cancellationToken)

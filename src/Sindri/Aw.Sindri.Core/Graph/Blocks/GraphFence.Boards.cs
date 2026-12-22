@@ -35,5 +35,16 @@ public static partial class GraphFence
             var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(card.Board.Value + "\n" + card.Title + "\n" + card.LinearIssue + "\n" + card.LocalKey));
             return Done(new BoardCardMade(BoardCardId.From("crd_" + Convert.ToHexStringLower(hash)[..16]), card.Board, card.Column ?? Boards.DefaultBoard.Columns[0], Version: 1, Changed: true));
         }
+
+        public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active)
+            {
+                return live.LinkCard(link, cancellationToken);
+            }
+
+            GraphTestRecorder.Record($"would have: link {link.Kind.ToString().ToLowerInvariant()} '{link.Reference}' onto '{link.Card.Value}'");
+            return Done(new BoardCardLinkedResult(link.Card, Version: 1, link.Primary && link.Kind == Events.BoardCardLinkKind.Pr ? link.Reference : null, Changed: true));
+        }
     }
 }

@@ -1,3 +1,5 @@
+using Aw.Kernel;
+
 namespace Aw.Sindri.Core.Sessions;
 
 /// <summary>The direct horizontal Rex Wall sync plan built from a board's live panes (boards spec PR 12).</summary>
@@ -11,4 +13,11 @@ public sealed record RexWallSyncPlan(
     string Cwd,
     bool Rebuild,
     IReadOnlyList<RexWallPane> TmuxPanes,
-    IReadOnlyList<RexWallPane> ExternalRexPanes);
+    IReadOnlyList<RexWallPane> ExternalRexPanes)
+{
+    /// <summary>
+    /// Called once with the windows the sync is about to move, before the first move (issue 5537): the origin of each is on the ledger before any of them leaves its session,
+    /// so a crash half way can't lose where they came from. An error stops the sync before it moves anything. Null: nothing is recorded first.
+    /// </summary>
+    public Func<IReadOnlyList<RexWallMove>, CancellationToken, ValueTask<Result<Unit>>>? BeforeMoves { get; init; }
+}

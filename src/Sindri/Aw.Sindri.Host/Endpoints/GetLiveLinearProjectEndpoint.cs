@@ -4,8 +4,8 @@ using Aw.Sindri.Features.LinearIssues;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// GET /sindri/linear/projects/{project} (#5489; query): one project as Linear has it now, for the values 'sindri linear project edit' opens with. The owner's only: every other caller is 403 SND-AUTH-002 before anything is read,
-/// because the answer is Linear's own name and description, not the cleaned copy Sindri stores. So there is no fenced form of it.
+/// GET /sindri/linear/projects/{project} (#5489; query): one project as Linear has it now, for the values 'sindri linear project edit' opens with. For a person or an agent session. The answer is Linear's own name and description, not the cleaned copy Sindri stores,
+/// and there is no fenced form of it.
 /// </summary>
 internal static class GetLiveLinearProjectEndpoint
 {

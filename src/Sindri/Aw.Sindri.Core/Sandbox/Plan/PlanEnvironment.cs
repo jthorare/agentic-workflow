@@ -13,13 +13,15 @@ internal static class PlanEnvironment
         var r = c.Request;
         var host = r.Host.Environment;
         string FromHost(string name, string fallback) => host.TryGetValue(name, out var v) && v.Length > 0 ? v : fallback;
+        string Term() => host.TryGetValue("TERM", out var v) && v.Length > 0 && !string.Equals(v, "dumb", StringComparison.OrdinalIgnoreCase) ? v : "xterm-256color";
         List<PlanEnvVar> env =
         [
             Var("PATH", $"{c.RunArea}/shims:{c.StateDir}/bin-r1b:{ToolPath(r.Host, FromHost("PATH", FallbackPath))}"),
             Var("HOME", c.Home),
             Var("LANG", FromHost("LANG", "C.UTF-8")),
-            Var("TERM", FromHost("TERM", "xterm-256color")),
+            Var("TERM", Term()),
             Var("TMPDIR", "/tmp"),
+            Var("TMPPREFIX", "/tmp/zsh"),
             Var("USER", FromHost("USER", "owner")),
             Var("SHELL", FromHost("SHELL", "/bin/sh")),
             Var("DOTNET_ROOT", FromHost("DOTNET_ROOT", c.Home + "/.dotnet")),
@@ -43,8 +45,18 @@ internal static class PlanEnvironment
         env.AddRange(GitSettings.ToEnvironment(Git(c), c.RunArea + "/gitconfig.empty"));
         env.AddRange(Proxy(r.Net.ProxyPort));
         env.AddRange(Sindri(c));
-        env.AddRange((r.Login?.Environment ?? new Dictionary<string, string>(StringComparer.Ordinal)).OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => Var(e.Key, EnvironmentAllowlist.IsModelKey(e.Key) ? null : e.Value)));
+        AddModelEnvironment(env, r);
         return env;
+    }
+
+    private static void AddModelEnvironment(List<PlanEnvVar> env, SandboxRequest r)
+    {
+        if (r.InferencePort is not null)
+        {
+            env.Add(Var(HostGroups.BaseUrlVariable(r.Target.Value), value: null));
+        }
+
+        env.AddRange((r.Login?.Environment ?? new Dictionary<string, string>(StringComparer.Ordinal)).OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => Var(e.Key, EnvironmentAllowlist.IsModelKey(e.Key) ? null : e.Value)));
     }
 
     // The hooks default to $HOME/.agentic-workflow; anywhere else they need to be told.
@@ -102,6 +114,11 @@ internal static class PlanEnvironment
         if (c.ProfileFolder is not null)
         {
             yield return Var("AW_SINDRI_PROFILE", r.Host.ProfilePath);
+        }
+
+        if (c.ToolkitFolder is { } toolkit)
+        {
+            yield return Var("AW_TOOLKIT", toolkit);
         }
 
         if (r.SlotHeld)

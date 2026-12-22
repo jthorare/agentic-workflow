@@ -8,9 +8,9 @@ using Aw.Sindri.Core.Commands;
 namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
-/// Reads one Linear project live as the owner (#5489), in this order: the owner check (SND-AUTH-002 for a session, before anything is read); the project (SND-CLI-003); Linear's live read (SND-LINEAR-005 when Linear has none in the
+/// Reads one Linear project live as the owner (#5489), in this order: the caller check (a person or an agent session, SND-AUTH-002 for anyone else, before anything is read); the project (SND-CLI-003); Linear's live read (SND-LINEAR-005 when Linear has none in the
 /// profile's teams). 'sindri linear project edit' sends these values as the opened ones, so the edit's conflict check compares Linear with Linear and never with Sindri's stored copy.
-/// The answer is Linear's own text, which the ingest clean never saw: no agent session gets it, fenced or not.
+/// The answer is Linear's own text, which the ingest clean never saw and nothing fences: an agent session gets it too, because a session may run every command (#5765).
 /// </summary>
 /// <param name="callers">The current caller.</param>
 /// <param name="scopes">The owner's scope.</param>

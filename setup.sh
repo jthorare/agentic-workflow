@@ -5,8 +5,10 @@
 #   ./setup.sh [--providers claude,codex,cursor,antigravity] [--dry-run]
 #   ./setup.sh --install-agents [--providers ...] [--dry-run]
 #   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
+#   ./setup.sh [--providers ...] --no-executor   # retain direct MCP routes and skip the Executor preview
 #   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
-#   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher (opt-in)
+#   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher and the meta skill (opt-in)
+#   ./setup.sh [--providers ...] --with-scope-gate  # also install the brief-scope gate on Agent dispatches (opt-in: 97.6% of its verdicts were rubber-stamps)
 #   ./setup.sh [--providers ...] --no-fleet      # skip the aw:fleet session-state hook (default-on for claude, codex, cursor and antigravity; --with-fleet is accepted and does nothing)
 #   ./setup.sh [--providers ...] --no-tldraw     # skip the tldraw offline app (the canvas agents draw diagrams on)
 #   ./setup.sh [--providers ...] --no-clove      # skip installing clove (copy-on-write git worktrees)
@@ -14,12 +16,16 @@
 #   ./setup.sh [--providers ...] --with-mods     # also install the Claude Code mods in mods/ (pr-line, my-prs) through `claude plugin` (opt-in)
 #   ./setup.sh [--providers ...] --with-tmux     # also install the toolkit's tmux config to ~/.tmux.conf (opt-in; old file backed up)
 #   ./setup.sh [--providers ...] --with-memory-sync  # also copy Claude's memories to codex, cursor and antigravity as an index + files (opt-in; they can hold work details)
+#   ./setup.sh [--providers ...] --with-planning # also link the planning skill pack (autoplan, the plan reviews, cso, system-design, formal-verify)
+#   ./setup.sh [--providers ...] --with-scaffolds # also link the C# scaffold skill pack (new-package, new-slice, new-toolkit)
 #   ./setup.sh [--providers ...] --with-design   # also link the design skill pack (web and desktop) and the external packs
 #   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios, verify-ios), and, on macOS only, register the xcodebuildmcp MCP server and install Claude's swift-lsp plugin (both need Xcode)
 #   ./setup.sh [--providers ...] --with-external # also link the external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
-#   ./setup.sh [--providers ...] --with-all      # link every skill pack (design, ios, external and the rarely used extra pack)
-#     Without these, only the core skill pack is linked. Each run links the packs it names and unlinks the toolkit's links of
-#     the others; $AW_STATE_DIR/installed-packs records them. Pack lists: providers/skill-packs.sh.
+#   ./setup.sh [--providers ...] --with-extra    # also link the rarely used extra pack (meta, judge, bugFixOrchestrator, syncDocs, verify-web, ...)
+#   ./setup.sh [--providers ...] --with-all      # link every skill pack (planning, scaffolds, design, ios, extra, external)
+#     Without these, only the 18 core skills (+ bootstrap) are linked. Each run links the packs it names and unlinks the toolkit's
+#     links of the others, and its last lines name every skill it unlinked with the flag that brings it back;
+#     $AW_STATE_DIR/installed-packs records the packs. Pack lists: providers/skill-packs.sh.
 #     Without the ios pack, a run also removes the xcodebuildmcp MCP server an older setup registered (every other server stays).
 #   ./setup.sh [--providers ...] --prune-plugins # also remove the plugins an older setup installed and this one no longer does
 #     (Claude: github, superpowers, compound-engineering with its compound-engineering-plugin marketplace, and swift-lsp without
@@ -36,6 +42,8 @@
 #   ~/.agentic-workflow/toolkit    → this repo (skills read _shared via it)
 #   ~/.agentic-workflow/providers  → "<name> <skills-dir>" per installed provider
 set -euo pipefail
+# No setup child should inherit an Executor bearer, including path and package probes.
+unset AW_EXECUTOR_TOKEN
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 130' INT
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 143' TERM
 
@@ -46,7 +54,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -156,9 +164,11 @@ MODE="install"
 PROVIDERS_ARG=""
 AW_DRY_RUN=0
 WITH_SINDRI=0
+WITH_EXECUTOR=1
 WITH_META=0
 WITH_FLEET=1
 WITH_MODS=0
+WITH_SCOPE_GATE=0
 WITH_TLDRAW=1
 WITH_CLOVE=1
 WITH_TMUX=0
@@ -173,26 +183,32 @@ while [ $# -gt 0 ]; do
     --install-agents) MODE="agents"; shift ;;
     --dry-run) AW_DRY_RUN=1; shift ;;
     --with-sindri) WITH_SINDRI=1; echo "--with-sindri: accepted, does nothing (the C# Sindri is always installed)"; shift ;;
-    --with-meta) WITH_META=1; shift ;;
+    --with-meta) WITH_META=1; AW_PACKS="$AW_PACKS meta"; shift ;;
     --no-onyx) shift ;;
+    --no-executor) WITH_EXECUTOR=0; shift ;;
     --with-fleet) WITH_FLEET=1; shift ;;
     --no-fleet) WITH_FLEET=0; shift ;;
     --with-mods) WITH_MODS=1; shift ;;
+    --with-scope-gate) WITH_SCOPE_GATE=1; shift ;;
     --no-tldraw) WITH_TLDRAW=0; shift ;;
     --no-clove) WITH_CLOVE=0; shift ;;
     --with-tmux) WITH_TMUX=1; shift ;;
     --with-warp-layout) WITH_WARP_LAYOUT=1; shift ;;
     --with-memory-sync) WITH_MEMORY_SYNC=1; shift ;;
+    --with-planning) AW_PACKS="$AW_PACKS planning"; shift ;;
+    --with-scaffolds) AW_PACKS="$AW_PACKS scaffolds"; shift ;;
     --with-design) AW_PACKS="$AW_PACKS design external"; shift ;;
     --with-ios) AW_PACKS="$AW_PACKS ios"; shift ;;
     --with-external) AW_PACKS="$AW_PACKS external"; shift ;;
-    --with-all) AW_PACKS="$AW_PACKS design ios extra external"; shift ;;
+    --with-extra) AW_PACKS="$AW_PACKS extra"; shift ;;
+    --with-all) AW_PACKS="$AW_PACKS planning scaffolds design ios extra external"; shift ;;
     --prune-plugins) AW_PRUNE_PLUGINS=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
   esac
 done
-export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS
+AW_WITH_SCOPE_GATE="$WITH_SCOPE_GATE"
+export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS AW_WITH_SCOPE_GATE
 
 # shellcheck source=providers/lib.sh
 source "$SCRIPT_DIR/providers/lib.sh"
@@ -254,7 +270,7 @@ fi
 source "$SCRIPT_DIR/providers/skill-packs.sh"
 # One copy of each pack, in AW_ALL_PACKS order (no case inside $(...): bash 3.2 ends $( at a bare pattern's ')').
 _aw_packs=""
-for _pk in $AW_ALL_PACKS; do
+for _pk in $AW_ALL_PACKS $AW_PACK_MARKERS; do
   if aw_pack_on "$_pk"; then _aw_packs="$_aw_packs $_pk"; fi
 done
 AW_PACKS="${_aw_packs# }"
@@ -267,6 +283,16 @@ echo "=== Agentic Workflow Setup ==="
 echo "  providers: $PROVIDERS"
 aw_dry && echo "  mode:      DRY RUN — nothing will be written"
 echo ""
+
+# Show the candidate separately from the active catalog. Until the broker and
+# cold-launch checks pass, never replace a working direct route with this entry.
+if aw_dry && [ "$WITH_EXECUTOR" = 1 ]; then
+  _candidate="$(aw_executor_catalog "$AW_STATE_ROOT/bin/cs/current/aw-executor-stdio" "$AW_STATE_ROOT/executor/broker.sock")"
+  for _p in $PROVIDERS; do
+    printf '  [dry-run] %s: candidate %s via stdio (%s), retaining direct routes pending broker verification\n' \
+      "$_p" "$(jq -r '.[0].name' <<< "$_candidate")" "$(jq -r '.[0].command' <<< "$_candidate")"
+  done
+fi
 
 # Prism provisions its startup skill into the shared native-skills directory.
 ( DEPRECATED_SKILLS=(prism-startup prismStatus); aw_remove_deprecated_skills "$HOME/.agents/skills" )
@@ -766,10 +792,10 @@ for _pk in $AW_ALL_PACKS; do
   fi
   [ "$_pk" = core ] && _pk_list="$_pk_list, bootstrap"
   if aw_pack_on "$_pk"; then _pk_state="on"; else
-    case "$_pk" in extra) _pk_state="off (--with-all)" ;; *) _pk_state="off (--with-$_pk or --with-all)" ;; esac
+    _pk_state="off (--with-$_pk or --with-all)"
   fi
-  printf '  %-9s %s\n' "$_pk:" "$_pk_state"
-  printf '%s\n' "$_pk_list" | fold -s -w 100 | sed -e 's/ *$//' -e 's/^/            /'
+  printf '  %-10s %s\n' "$_pk:" "$_pk_state"
+  printf '%s\n' "$_pk_list" | fold -s -w 100 | sed -e 's/ *$//' -e 's/^/             /'
 done
 echo ""
 echo "Providers:          $PROVIDERS"
@@ -784,5 +810,8 @@ case " $PROVIDERS " in *" claude "*)
   echo "Claude plugins:     $(claude_plugins_wanted | sed 's/@[^ ]*//g; s/ /, /g')" ;;
 esac
 echo "Custom agents:      run ./setup.sh --install-agents to install lean agent types"
+# Every skill this run unlinked because its pack is off, with the flag that links it again. A box upgraded from the
+# 39-skill core loses planning, scaffolds, extra and two design skills on its first plain run; this says so last.
+aw_print_unlinked_skills
 # The meta step's failure (if any) comes last, after everything else has been installed.
 if [ "$WITH_META" = "1" ]; then aw_setup_meta_finish "$META_RC" || exit "$?"; fi
