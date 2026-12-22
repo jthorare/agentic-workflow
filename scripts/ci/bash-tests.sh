@@ -110,6 +110,7 @@ EXCLUDED=(
 # Everything else must be safe to run beside any other suite (its own mktemp dirs, its
 # own HOME or AW_STATE_DIR, stubs on PATH, no fixed ports: scripts/ci/test-ports.sh checks it).
 SERIAL=(
+  "scripts/tests/executor-stdio.test.sh	dotnet-builds src/Executor in the shared checkout (obj dirs) and binds the fixed port 4312, so it can't run beside another build or another copy of itself"
   "scripts/tests/agent-token.test.sh	starts a fake HTTP server under a 30 s start budget and sends signals mid-request, asserting the script exits before the fake answers and its curl is gone"
   "scripts/tests/formal-verify-tlc.test.sh	SIGHUPs and TERMs tlc.sh while a real TLC java run is going and asserts the signal exit code (129) and that java and the temp dir are gone; a loaded box lets the run finish first or exit 2"
   "scripts/tests/signal-suites-ignored-hup.test.sh	runs agent-token.test.sh, formal-verify-tlc.test.sh and meta-launch.test.sh again with SIGHUP ignored, so it carries all three timing budgets (#2377, #2566)"
