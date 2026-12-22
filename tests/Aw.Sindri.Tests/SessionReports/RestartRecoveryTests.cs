@@ -14,6 +14,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
+using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 using static Aw.Sindri.Tests.ApiGoldens.WrapSessionScenarios;
 using static Aw.Sindri.Tests.Callers.CallerRequests;

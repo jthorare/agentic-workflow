@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using HostKind = Aw.Sindri.Core.Launch.HostKind;
@@ -35,63 +34,6 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
 
         await Cleanup(launch).ConfigureAwait(false);
         return stopped;
-    }
-
-    /// <summary>
-    /// Stops the launch's session on the tmux host and on every other host (T3): a launch's row doesn't say which host it used, and a stop of a session a host
-    /// doesn't have is a success. The stop succeeds only when every host could be asked.
-    /// </summary>
-    private async ValueTask<Result<Unit>> StopOnEveryHost(LaunchId launch, CancellationToken cancellationToken)
-    {
-        var stopped = await parts.HostFor(false).Stop(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false);
-        foreach (var other in parts.OtherHosts)
-        {
-            var also = await other.Stop(new HostRef(other.Kind, SessionName(launch)), cancellationToken).ConfigureAwait(false);
-            stopped = stopped.IsError ? stopped : also;
-        }
-
-        return stopped;
-    }
-
-    /// <inheritdoc/>
-    public async ValueTask<int> StopAll(CancellationToken cancellationToken)
-    {
-        // only sessions on Sindri's own tmux socket; a host that can't be asked leaves its row to the sweep. Together, so one slow final token read doesn't hold up the others' stops
-        var stops = _started.ToArray().Where(static s => s.Value.Host.Kind == HostKind.Tmux).Select(s => Interrupt(s.Key, cancellationToken));
-        var ended = await Task.WhenAll(stops).ConfigureAwait(false);
-        return ended.Count(static e => e);
-    }
-
-    private async Task<bool> Interrupt(LaunchId launch, CancellationToken cancellationToken)
-    {
-        parts.Interrupting(launch, true);
-        var stopped = (await Stop(launch, cancellationToken).ConfigureAwait(false)).IsSuccess;
-        if (!stopped)
-        {
-            parts.Interrupting(launch, false);
-        }
-
-        return stopped;
-    }
-
-    /// <inheritdoc/>
-    public async ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(origin);
-        var present = await parts.HostFor(false).Presence(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false);
-        if (present != false)
-        {
-            return present is null ? "the session host can't say whether the earlier session is gone" : "the earlier session is still running";
-        }
-
-        if (parts.Processes is not { } processes || processes.Read(cancellationToken) is not { IsSuccess: true } table)
-        {
-            return "the process table can't be read, so an agent may still work in the step's worktree";
-        }
-
-        var worktree = RunAgentLaunches.WorktreeFor(origin, string.Empty);   // "/.claude/worktrees/wf-<slug>-<run>", whatever the repo's path
-        var worker = table.Value.FirstOrDefault(p => processes.Cwd(p.Pid) is { } cwd && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)));
-        return worker is null ? null : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {worker.Pid} ({worker.Comm}) still works in the step's worktree");
     }
 
     /// <inheritdoc/>

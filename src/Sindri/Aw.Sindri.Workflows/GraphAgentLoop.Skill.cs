@@ -194,21 +194,17 @@ internal sealed partial class GraphAgentLoop
             return Failed(input, unpublished, Succeeded(input, ending.Outputs, started.Started.Branch ?? address.WorkBranch, closed).Output) with { Tokens = closed.Tokens };
         }
 
-        var done = FinishSkill(input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false, started.Started.Branch);
+        var left = published.Branch ?? outcome;
+        var kept = started.Watch?.Block.Pushes ?? false ? KeptBranch(ending, left, started.Started.Branch ?? address.WorkBranch) : ending;
+        var done = FinishSkill(input, kept, left, address, closed, started.Started.Branch);
         return published.Branch is { } only ? done with { Taken = [only] } : done;
     }
 
-    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false, string? branch = null)
+    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, string? branch = null)
     {
         if (ending.Failure is not null || outcome is null)
         {
-            var failure = ending.Failure ?? "the skill ended with no outcome";
-            if (pushes)
-            {
-                failure += $"; any commits stay on local branch {branch ?? address.WorkBranch}, and if git rejected a push its reason is in the session's output";
-            }
-
-            return Failed(input, failure, ending.FailureOutput) with { Tokens = closed.Tokens };
+            return Failed(input, ending.Failure ?? NoOutcome, ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
         if (closed.Unpublished && string.Equals(outcome, SkillReport.NoCodeOutcome, StringComparison.Ordinal))
@@ -220,6 +216,14 @@ internal sealed partial class GraphAgentLoop
         var succeeded = Succeeded(input, ending.Outputs, branch ?? address.WorkBranch, closed);
         return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
     }
+
+    private const string NoOutcome = "the skill ended with no outcome";
+
+    // A block that pushes says where its commits are when it fails.
+    private static AgentNodeEnding KeptBranch(AgentNodeEnding ending, string? outcome, string branch) =>
+        ending.Failure is null && outcome is not null
+            ? ending
+            : ending with { Failure = $"{ending.Failure ?? NoOutcome}; any commits stay on local branch {branch}, and if git rejected a push its reason is in the session's output" };
 
     // The outputs gain the outcome, and the node leaves by 'out' and by the outcome, so an edge on 'pass' runs only when the skill said pass. A block output wins over a standard field of its name.
     private static GraphBlockOutcome SkillOutcome(GraphBlockOutcome succeeded, string outcome, string? declared)

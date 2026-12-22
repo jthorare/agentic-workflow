@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using System.Text.Json;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Infrastructure.Launch.Usage;
@@ -56,21 +57,28 @@ internal sealed class ProxyUsage(bool events) : IProxyUsage
         }
 
         var root = document.RootElement;
-        var type = UsageJson.Text(root, "type");
-        _ended |= string.Equals(type, "message_stop", StringComparison.Ordinal)
-            || string.Equals(type, "response.completed", StringComparison.Ordinal)
-            || string.Equals(type, "response.incomplete", StringComparison.Ordinal);
+        _ended |= EndsStream(UsageJson.Text(root, "type"));
         var message = UsageJson.Object(root, "response") ?? UsageJson.Object(root, "message") ?? root;
         _model = UsageJson.Text(message, "model") ?? _model;
         if (UsageJson.Object(message, "usage") is { } usage)
         {
-            _seenInput |= UsageJson.TryCount(usage, "input_tokens", out var input);
-            _seenOutput |= UsageJson.TryCount(usage, "output_tokens", out var output);
-            var cached = UsageJson.Object(usage, "input_tokens_details") is { } details ? UsageJson.Count(details, "cached_tokens") : 0;
-            _input = Math.Max(_input, input - cached);
-            _read = Math.Max(_read, Math.Max(cached, UsageJson.Count(usage, "cache_read_input_tokens")));
-            _write = Math.Max(_write, UsageJson.Count(usage, "cache_creation_input_tokens"));
-            _output = Math.Max(_output, output);
+            Count(usage);
         }
+    }
+
+    private static bool EndsStream(string? type) =>
+        string.Equals(type, "message_stop", StringComparison.Ordinal)
+        || string.Equals(type, "response.completed", StringComparison.Ordinal)
+        || string.Equals(type, "response.incomplete", StringComparison.Ordinal);
+
+    private void Count(JsonElement usage)
+    {
+        _seenInput |= UsageJson.TryCount(usage, "input_tokens", out var input);
+        _seenOutput |= UsageJson.TryCount(usage, "output_tokens", out var output);
+        var cached = UsageJson.Object(usage, "input_tokens_details") is { } details ? UsageJson.Count(details, "cached_tokens") : 0;
+        _input = Math.Max(_input, input - cached);
+        _read = Math.Max(_read, Math.Max(cached, UsageJson.Count(usage, "cache_read_input_tokens")));
+        _write = Math.Max(_write, UsageJson.Count(usage, "cache_creation_input_tokens"));
+        _output = Math.Max(_output, output);
     }
 }
