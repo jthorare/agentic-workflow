@@ -39,6 +39,9 @@ internal static partial class BoardTools
     /// <summary>board_card_reopen's name.</summary>
     internal const string CardReopen = "board_card_reopen";
 
+    /// <summary>board_card_remove's name.</summary>
+    internal const string CardRemove = "board_card_remove";
+
     /// <summary>board_card_hands_off's name.</summary>
     internal const string CardHandsOff = "board_card_hands_off";
 
@@ -185,6 +188,19 @@ internal static partial class BoardTools
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };
 
+    private static Tool CardRemoveTool { get; } = new()
+    {
+        Name = CardRemove,
+        Description = "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["card"] = CardIdProp,
+            ["restore"] = ContextTools.Property("boolean", "True puts a removed card back; leave out to remove it"),
+            ["version"] = VersionProp,
+        }, required: ["card"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
+    };
+
     private static Tool CardHandsOffTool { get; } = new()
     {
         Name = CardHandsOff,
@@ -269,5 +285,5 @@ internal static partial class BoardTools
 
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
-        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardHandsOffTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool];
+        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool];
 }

@@ -61,26 +61,6 @@ public sealed class SessionRefusalTests : IDisposable
         [Edge("daily", "go")]);
 
     [Fact]
-    public async Task A_session_can_not_activate_a_workflow_with_a_command_gate_but_the_human_is_not_refused()
-    {
-        await _rig.Seed();
-        _ = (await _rig.Workflows.Save(Id, 1, WithCommandGate(), "owner", Token)).Value;
-
-        using (EnterSession())
-        {
-            var refused = await Activate().Handle(new ActivateWorkflowRequest(Slug, Revision: 2, "session:s1"), Token);
-
-            Assert.True(refused.IsError);
-            Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
-            Assert.Contains("command_gate", refused.Error.Message, StringComparison.Ordinal);
-        }
-
-        using var human = EnterHuman();
-        var answer = await Activate().Handle(new ActivateWorkflowRequest(Slug, Revision: 2, "human:cli"), Token);
-        Assert.True(answer.IsSuccess || answer.Error.Code != SindriErrors.AuthRefused.Code);
-    }
-
-    [Fact]
     public async Task A_session_can_activate_the_latest_revision_and_resume_after_a_pause()
     {
         await _rig.Seed();
@@ -99,20 +79,6 @@ public sealed class SessionRefusalTests : IDisposable
     }
 
     [Fact]
-    public async Task A_session_that_pauses_is_refused_and_the_workflow_stays_on()
-    {
-        await _rig.Seed();
-        _ = (await _rig.Workflows.Activate(Id, 1, Token)).Value;
-        using var caller = EnterSession();
-
-        var result = await Pause().Handle(new PauseWorkflowRequest(Slug, "session:s1"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
-        Assert.Empty(_rig.Recorded(EventTypes.WorkflowPaused));
-    }
-
-    [Fact]
     public async Task The_owner_still_activates_and_pauses()
     {
         await _rig.Seed();
@@ -124,22 +90,5 @@ public sealed class SessionRefusalTests : IDisposable
         Assert.True(on.IsSuccess);
         Assert.True(off.IsSuccess);
         Assert.Null((await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
-    }
-
-    [Fact]
-    public async Task workflow_activate_allows_a_session_but_workflow_pause_still_refuses_it()
-    {
-        await _rig.Seed();
-        await using var services = Services();
-        using var caller = EnterSession();
-
-        var activate = await Call(services, HostWorkflowTools.Activate);
-        var pause = await Call(services, HostWorkflowTools.Pause);
-
-        Assert.False(activate.IsError is true);
-        Assert.True(pause.IsError);
-        Assert.Equal("SND-AUTH-002", Structured(pause)["code"]!.GetValue<string>());
-        Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
-        _ = Assert.Single(_rig.Recorded(EventTypes.WorkflowActivated));
     }
 }

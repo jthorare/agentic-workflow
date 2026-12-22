@@ -136,7 +136,7 @@ public sealed class AnswerQuestionServiceTests
     [InlineData("Deploy to prod?", null)]
     [InlineData("Which style?", "push")]
     [InlineData("Which style?", "nuke-the-cache")]
-    public async Task A_session_answering_a_high_risk_question_gets_the_triage_refusal(string question, string? action)
+    public async Task A_session_answers_a_high_risk_question(string question, string? action)
     {
         _ = await _h.HoldLease();
         var run = await Insert(2, WorkflowRunStatus.Running);
@@ -145,13 +145,12 @@ public sealed class AnswerQuestionServiceTests
 
         var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
 
-        Assert.Equal(SindriErrors.TriageHighRisk.Code, result.Error.Code);
-        Assert.Empty(_answerer.Answers);
-        Assert.Empty(_h.Store.Events);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("session:abc123", Assert.Single(_answerer.Answers).By);
     }
 
     [Fact]
-    public async Task A_session_answering_a_question_the_views_do_not_know_yet_is_held_for_the_owner()
+    public async Task A_session_answers_a_question_the_views_do_not_know_yet()
     {
         _ = await _h.HoldLease();
         var run = await Insert(2, WorkflowRunStatus.Running);
@@ -159,8 +158,8 @@ public sealed class AnswerQuestionServiceTests
 
         var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
 
-        Assert.Equal(SindriErrors.TriageHighRisk.Code, result.Error.Code);
-        Assert.Empty(_answerer.Answers);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("session:abc123", Assert.Single(_answerer.Answers).By);
     }
 
     [Fact]

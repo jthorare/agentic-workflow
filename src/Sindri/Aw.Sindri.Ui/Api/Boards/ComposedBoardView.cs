@@ -7,6 +7,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="LeftBehind">"PRs left behind (N)", as served.</param>
 /// <param name="Github">The GitHub source's state; null when no GitHub source is configured.</param>
 /// <param name="SessionOnly">Live agent sessions working on the repo not linked to a card or open PR; null or empty when none.</param>
+/// <param name="Removed">The cards removed from this board, each restorable; null or empty when none.</param>
 internal sealed record ComposedBoardView(
     BoardRowView Board,
     IReadOnlyList<BoardCardView>? Cards,
@@ -14,4 +15,5 @@ internal sealed record ComposedBoardView(
     int LeftBehind,
     BoardSourceView? Github = null,
     IReadOnlyList<BoardSessionOnlyCardView>? SessionOnly = null,
-    IReadOnlyList<BoardCardRowView>? Saved = null);
+    IReadOnlyList<BoardCardRowView>? Saved = null,
+    IReadOnlyList<BoardCardRowView>? Removed = null);

@@ -36,6 +36,13 @@
       ]
     },
     {
+      "type": "board.card.archive.set",
+      "keyShape": "board.card:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.link.conflicted",
       "keyShape": "board.card.link.conflicted:<card>:<kind>:<refHash>:<heldBy>",
       "invalidates": [

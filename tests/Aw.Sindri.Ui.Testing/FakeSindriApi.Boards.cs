@@ -375,6 +375,24 @@ internal sealed partial class FakeSindriApi
         return Held<BoardCardChangedResult>(call, new Error("SND-CARD-404", ErrorKind.NotFound, "no such card"));
     }
 
+    public Task<Result<BoardCardChangedResult>> SetBoardCardArchived(Uri api, string card, bool archived, long? version, CancellationToken cancellationToken)
+    {
+        var call = $"{(archived ? "remove" : "restore")} {card}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardCardChangedResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        return BoardWriteError is { } refused
+            ? Held<BoardCardChangedResult>(call, refused)
+            : Held<BoardCardChangedResult>(call, new BoardCardChangedResult());
+    }
+
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken)
     {
         var call = $"hands-off {card}|{(on ? "on" : "off")}";

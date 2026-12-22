@@ -89,6 +89,7 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
         Assert.Equal(2, bug.Nodes.Count(static n => HasConfig(n, "run_skill", "skill", "address-review")));
         Assert.Contains(bug.Nodes, static n => string.Equals(n.Type, "ask_owner", StringComparison.Ordinal));
         Assert.Contains(bug.Nodes, static n => HasConfig(n, "linear_move_state", "state", "In Review"));
+        Assert.Equal(1, ReportVersionOf(bug, "bug_fix"));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -102,10 +103,14 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
 
         var idea = LoadSpec(Path.Combine(templateDir, "idea-to-pr.yaml"));
         Assert.Contains(idea.Nodes, static n => HasConfig(n, "board_card", "cardId", "{{trigger.payload.cardId}}"));
+        Assert.Equal(1, ReportVersionOf(idea, "ship_pr"));
 
         var core = LoadSpec(Path.Combine(templateDir, "pr-babysitter-core.yaml"));
         Assert.Contains(core.Nodes, static n => HasConfig(n, "board_card", "pr", "{{called.payload.repo}}#{{called.payload.prNumber}}"));
     }
+
+    private static int? ReportVersionOf(GraphSpec spec, string node) =>
+        spec.Nodes.Single(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal)).Config["reportVersion"]?.GetValue<int>();
 
     private static bool HasConfig(GraphNode node, string type, string key, string value) =>
         string.Equals(node.Type, type, StringComparison.Ordinal) && string.Equals(node.Config[key]?.GetValue<string>(), value, StringComparison.Ordinal);

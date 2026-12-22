@@ -127,7 +127,9 @@ internal sealed partial class BoardLinearProjectSync(
         var cardId = BoardCardIds.For(target.Board.Id, source);
         var hasCard = target.Existing.TryGetValue(cardId, out var current);
         var column = BoardLinearColumnMap.Map(issue.Fields.StateType, target.Board.Columns, hasCard);
-        if (column is null || current is { HandsOff: true } or { Archived: true })
+        // why: a removed card for the same issue under another source (added by hand) must not come back as a Linear card
+        var removed = !hasCard && target.Existing.Values.Any(c => c.Removed && string.Equals(c.IssueKey?.Trim(), issue.Fields.Identifier?.Trim(), StringComparison.OrdinalIgnoreCase) && c.IssueKey is not null);
+        if (column is null || removed || current is { HandsOff: true } or { Archived: true })
         {
             return IssueOutcome.Skip();
         }

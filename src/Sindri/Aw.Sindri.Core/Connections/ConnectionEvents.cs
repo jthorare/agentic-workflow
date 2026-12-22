@@ -103,6 +103,19 @@ public sealed class ConnectionEvents(HeldLease held, ILedgerStore ledger, EventF
         _ = await ledger.Append(entry, lease, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Appends 'board.pr.observed' (issue 5730). Unlike the counts, a failed append is the poll's error: the cursor must not pass a change nobody recorded.</summary>
+    /// <param name="observed">The change.</param>
+    /// <param name="grant">The lease to append under.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>Success, also when an earlier poll recorded it.</returns>
+    public async ValueTask<Kernel.Result<Kernel.Unit>> PrObserved(BoardPrObserved observed, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(observed);
+        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.BoardPrObserved}:{observed.Kind}:{observed.Repo}#{observed.Number}:{observed.Delivery}");
+        var appended = await ledger.Append(events.Entry(EventTypes.BoardPrObserved, observed, key), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : Kernel.Unit.Value;
+    }
+
     /// <summary>Appends 'workflow.trigger.skipped' for a polled event that started no run. The key holds the workflow, the delivery id and the reason, so a repeat of the same skip writes one event.</summary>
     /// <param name="skipped">The workflow, the connection, the event kind, the delivery id and the reason.</param>
     /// <param name="grant">The lease to append under; null uses the one this process holds.</param>

@@ -95,7 +95,14 @@ internal sealed partial class WorkflowResumeGuards
             return cards.Error;
         }
 
-        foreach (var card in cards.Value)
+        // why: main prefers a live card over a removed one; a hands-off live card stops the resume whichever board it is on
+        var ordered = cards.Value.OrderBy(static c => c.Removed).ToList();
+        if (ordered.FirstOrDefault(static c => c.HandsOff && !c.Removed) is { } paused)
+        {
+            return paused;
+        }
+
+        foreach (var card in ordered.Where(static c => !c.Removed))
         {
             var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
             if (board.IsError)
@@ -110,7 +117,7 @@ internal sealed partial class WorkflowResumeGuards
             }
         }
 
-        return (BoardCardRow?)null;
+        return ordered.FirstOrDefault();
     }
 
     private static Result<BoardCardRow?> ValidateCard(BoardCardRow? card, long? expectedCardVersion)
@@ -120,6 +127,11 @@ internal sealed partial class WorkflowResumeGuards
             return expectedCardVersion is not null
                 ? SindriErrors.GraphResumeCardPaused.With("no linked board card was found for the expected card version; reload and retry")
                 : (BoardCardRow?)null;
+        }
+
+        if (card.Removed)
+        {
+            return SindriErrors.GraphResumeCardPaused.With($"card '{card.Id.Value}' ('{card.Title}') was removed from its board; restore it before resuming");
         }
 
         if (card.HandsOff)

@@ -22,7 +22,11 @@ public sealed class ListWorktreeSlowTreeTests
         using var rig = await WorktreeRig.Create();
         await rig.SeedTrackedWorktrees(12);
         var stuck = Path.Combine(rig.Root, "feat-seed-7");
-        rig.ListInspector = new SlowInspector(rig.Inspector, (path, _) => string.Equals(path, stuck, StringComparison.Ordinal) ? new TaskCompletionSource().Task : Task.CompletedTask);
+        // Only the stalled read should race the 300 ms clock. Spawning real Git for the other eleven makes this a machine-load test.
+        rig.ListInspector = new SlowInspector(
+            rig.Inspector,
+            (path, _) => string.Equals(path, stuck, StringComparison.Ordinal) ? new TaskCompletionSource().Task : Task.CompletedTask,
+            ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
         rig.Limits = new WorktreeReadLimits(TimeSpan.FromMilliseconds(300), Whole: TimeSpan.FromHours(1), Parallel: 4);
 
         var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
@@ -196,12 +200,12 @@ public sealed class ListWorktreeSlowTreeTests
     }
 
     // the real inspector, with a wait in front of each tree's state: a git that is slow, or that never answers
-    private sealed class SlowInspector(IWorktreeInspector real, Func<string, CancellationToken, Task> wait, Func<Task>? untracked = null) : IWorktreeInspector
+    private sealed class SlowInspector(IWorktreeInspector real, Func<string, CancellationToken, Task> wait, Func<Task>? untracked = null, WorktreeState? ready = null) : IWorktreeInspector
     {
         public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
         {
             await wait(worktree.Path, cancellationToken).ConfigureAwait(false);
-            return await real.Inspect(worktree, cancellationToken).ConfigureAwait(false);
+            return ready ?? await real.Inspect(worktree, cancellationToken).ConfigureAwait(false);
         }
 
         public ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken) => real.IsBranchName(repoRoot, branch, cancellationToken);

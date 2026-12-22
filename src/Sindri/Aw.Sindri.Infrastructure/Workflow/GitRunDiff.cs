@@ -32,6 +32,42 @@ internal sealed class GitRunDiff : IRunDiff
         return status.Exit == 0 ? status.Output.Length == 0 : WorkflowErrors.EffectFailed.With($"git status failed in {worktree}: {status.Error.Trim()}");
     }
 
+    public async ValueTask<Result<bool>> IsUnpublished(string worktree, string? startHead, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        var status = await GitProcess.Run(worktree, ["status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        if (status.Exit != 0)
+        {
+            return WorkflowErrors.EffectFailed.With($"git status failed in {worktree}: {status.Error.Trim()}");
+        }
+
+        if (status.Output.Length > 0)
+        {
+            return true;
+        }
+
+        return await HasOwnCommits(worktree, startHead, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the branch's own commits are those no remote and no OTHER local branch holds, so a step continued on earlier commits still counts them
+    private static async ValueTask<Result<bool>> HasOwnCommits(string worktree, string? startHead, CancellationToken cancellationToken)
+    {
+        var current = await GitProcess.Run(worktree, ["symbolic-ref", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
+        var branch = current.Exit == 0 ? current.Output.Trim() : null;
+        var refs = await GitProcess.Run(worktree, ["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"], cancellationToken).ConfigureAwait(false);
+        if (refs.Exit != 0)
+        {
+            return WorkflowErrors.EffectFailed.With($"git for-each-ref failed in {worktree}: {refs.Error.Trim()}");
+        }
+
+        string[] others = [.. refs.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(r => !string.Equals(r, branch, StringComparison.Ordinal))];
+
+        // why: a repo with no other ref has nothing to compare with but where the session started
+        string[] held = others.Length > 0 || startHead is null ? others : [startHead];
+        var ahead = await GitProcess.Run(worktree, ["rev-list", "--max-count=1", "HEAD", "--not", .. held], cancellationToken).ConfigureAwait(false);
+        return ahead.Exit == 0 ? ahead.Output.Trim().Length > 0 : WorkflowErrors.EffectFailed.With($"git rev-list failed in {worktree}: {ahead.Error.Trim()}");
+    }
+
     public async ValueTask<Result<IReadOnlyList<string>>> ChangedPaths(string worktree, string baseCommit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(baseCommit);

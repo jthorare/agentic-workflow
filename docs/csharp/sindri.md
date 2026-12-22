@@ -97,6 +97,17 @@ calling process, read-only, because they must work while the control plane is do
 
 **External executables.** `deps.yaml` models edges between this repo's packages only, so the programs Sindri runs on the host are listed here instead. `sindri index connect` stores a token with `security -i` (macOS) or `secret-tool store` (Linux) with the secret on standard input, and reads it back with `security find-generic-password` / `secret-tool lookup` to check it was stored; the sources are read over https by Sindri itself, with no program. `sindri onyx down --purge` runs `docker` to find and remove the leftover containers and volumes of an old Onyx by their compose label. In later phases, the clipboards: `pbcopy`, `wl-copy`, `xclip` and `xsel`. `DOCKER_HOST` is read by the purge (it says where the docker CLI sends its commands; a remote one is refused).
 
+## Agent sessions
+
+An agent session may run every command over HTTP, MCP and the CLI, with the owner's authority. The ledger still records which session acted (`session:...`).
+Other text on this page that says a session is refused `SND-AUTH-002` is out of date. These rules stay, because they are not owner-only gates:
+
+- a card's hands-off flag stops automation on it;
+- version checks refuse a stale write;
+- one agent per step: a Step is completed with its own launch secret, and a workflow Step's session can't manage worktrees;
+- a session releases only the worktrees it made;
+- Sindri's own services keep their grants, and text shown to a session is still fenced and scrubbed.
+
 ## Files
 
 `AW_SINDRI_HOME`, default `$AW_STATE_DIR/sindri-app` (`$AW_STATE_DIR` defaults to `~/.agentic-workflow`). No TS state is read. Each directory Sindri asks for (the home,
@@ -151,6 +162,39 @@ A file that doesn't load is `SND-PROFILE-001/002` for the writer and a `profile`
 only a live file that doesn't load, and `profile.modelPick` (`on` or `off`) comes from the live `workflow.agent.pick`. The old
 `<home>/approved` folder is removed once at the first start, after one ledger note, and `profile.approved` events already in the
 ledger stay as history (the projector reads and ignores them).
+
+## Metering sandboxed inference calls
+
+To opt in, set the following variables on the process that starts `sindri serve` and restart it.
+Leave both provider pointers unset to retain the existing launch behavior.
+
+| Variable | Value |
+|---|---|
+| `AW_SINDRI_PROXY_ANTHROPIC` | A Sindri connection secret pointer for Claude Code, such as `keychain:sindri-connection/anthropic.work` |
+| `AW_SINDRI_PROXY_OPENAI` | A Sindri connection secret pointer for Codex |
+| `AW_SINDRI_PROXY_DAILY_USD` | The shared daily budget in USD, required when either pointer is set |
+
+Use a pointer to a stored Sindri token set. Never put a raw upstream key in these variables.
+For configured providers, the sandbox supplies the launch-specific base URL through the same channel as the launch secret.
+The host binds a separate loopback listener on a free port. It accepts POST requests to the provider's inference path only.
+A metered launch can't reach its provider's API host any other way: the egress proxy denies `api.anthropic.com` (Claude Code) or
+`api.openai.com` (Codex), in learn mode too. `chatgpt.com` stays open for Codex, so a ChatGPT sign-in isn't metered.
+An unusable proxy setting stops `serve` with `SND-QUOTA-002`. An event stream that doesn't report a successful end counts at the
+reservation amount.
+An invalid launch proof returns 403. An unreadable credential or unavailable database returns 503.
+
+Before forwarding a request, the proxy reserves enough for input at the highest input or cache rate and output at the model's output rate.
+For plain text it counts one token per request byte, plus 1,024 tokens for framing and 32 per message.
+For media, tools, references and other expanded inputs it budgets 1,048,576 input tokens.
+It uses Anthropic's `max_tokens` or OpenAI's `max_output_tokens` for output, budgeting 1,048,576 tokens when omitted.
+These bounds assume supported models stay within that context size. A missing price or invalid limit returns 400.
+A request that cannot fit the remaining daily budget returns 429 without contacting the provider.
+
+The proxy renews the lease every minute and writes usage and settlement together in
+`telemetry.db`. It uses the local `Budgets` price table. OpenAI input excludes its cached portion before pricing.
+An interrupted call or a successful response without a usable price or usage report counts against the budget at the reservation
+amount. The `error_summary` column identifies these estimates. This measures requests that reach the proxy. It does not query
+the provider's remaining subscription balance.
 
 ## Host lease
 
@@ -279,6 +323,8 @@ foreign browser `Origin` a 403):
 | `GET /sindri/events?after=N[&item=<id-or-alias>][&types=<globs>][&instance=<address>]` | `StreamEvents` as server-sent events, the ledger's public events as `PublicEvent` envelopes (see Event stream); a bad cursor, filter or item is refused as a plain 400 or 404 before the first frame, a full house is 429 `SND-API-012` |
 | `GET /sindri/events/catalog` | `GetEventCatalog` (a query): each public event type that maps to at least one API view, with its idempotency key shape and `invalidates`, the API views (`status`, `services`, `profile`, `commands`, `queue`, `items`, `item`, `timeline`) a consumer re-queries when it arrives (UI E-15). `command.handled` and the other non-public types are not listed, and neither is a public type with no view yet (the `context.*`, `recipe.*` and `workflow.*` types): the app reads a type that isn't listed as unknown and re-queries every visible view, where an empty `invalidates` would mean "re-query nothing"; an empty list is never served |
 | `GET /sindri/ledger?after=N&item=&type=&max=` | `ReadLedger` (a query): pages the ledger for audits as `{events, next}` (see Event stream) |
+
+**A queued test run on a board card.** While `/bugFixOrchestrator` waits for the QA-stack or heavy-job lock, its `skills/bugFixOrchestrator/scripts/locked.sh` rewrites `$AW_SINDRI_HOME/launches/<launch>.lock-wait` (`<since epoch seconds> <qa-stack|heavy-job>`) every 5 s and removes it when it stops waiting. `GET /sindri/boards` puts it on the card's run as `lockWait: {lock, since}` while the file is at most 30 s old; the chip reads "Queued for the QA stack · 12m". The run stays `running`: a queued check has no verdict.
 
 `sindri setup [--json]` reads `GET /sindri/setup`. With serve down it answers in process (first-run spec decision 8): `serve` is `todo` with "Sindri isn't running.", `repo`, `profile` and `agent` come from the live profile through the same `SetupDeriver` rules (`SetupDeriver.WithoutServe`), and `sources`, `mcp`, `map` and `first-workflow` are `todo` with "Waits for Sindri to run." `SND-API-001` goes to stderr first, `--json` keeps the route's shape with an all-zero `asOf`, and the exit is 1. Exit 3 means every open step waits on the person at the keyboard (state `needs-you` and no `cli`).
 
@@ -835,7 +881,7 @@ The `board-linear-sync` service refreshes these boards every two minutes.
 
 One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb (no caller gets `SND-AUTH-002`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
 
-MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
+MCP exposes full human/agent parity through these `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, `board_card_remove`, and `board_card_hands_off`. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
 
 | Verb | Route | What it does |
 |---|---|---|
@@ -844,9 +890,25 @@ MCP exposes full human/agent parity through nine `board_*` tools: `board_list`, 
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
+| `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
+| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a removed card back in its column. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
-`--version <n>` on `link`, `reopen`, `hands-off` and `move` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+`--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+
+### Remove from board and restore
+
+The card menu's **Remove from board** (with **Undo**), MCP `board_card_remove` and `sindri board card remove` record one event, `board.card.archive.set`. The card, its column, links and history stay, so `sindri views rebuild` keeps it removed. Sindri never touches the Linear issue, pull request, branch, worktree or run history.
+
+While a card is removed:
+
+- A move or a reopen is refused (`SND-CARD-409`), and automation treats it like a hands-off card (`SND-BOARD-003`), so no run starts on it.
+- Linear sync, an upsert and `sindri session bind` don't bring it back. Its open PR doesn't come back as a PR-only card.
+- The board lists it: **Removed (N)** on the page, the `Removed` block of `sindri board show`, and `board.removed` in the API.
+
+A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
+
+`restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
 
 ### Hands-off
 
@@ -1003,6 +1065,10 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-001` | The Centralized Mate is not running, so there is no session to attach to (404; fix: `sindri mate restart`) |
 | `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
 | `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
+| `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
+| `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
+| `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
+| `SND-MATE-007` | The saved watch progress can't be read, saved or matched to the ledger; it is never reset (503; CLI exit 5) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
 | `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
@@ -1036,7 +1102,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-GW-003` | Sindri answered the stdio gateway with a body that is not a JSON-RPC reply; the client sees `-32603`. Tools are not affected on the next call |
 | `SND-GW-002` | The MCP stdio gateway (`sindri gateway stdio`) got no answer from Sindri within its 30 s call deadline; the client sees JSON-RPC error `-32001`. The gateway keeps retrying (100 ms doubling to 5 s) and tells the client `notifications/tools/list_changed` once Sindri is back |
 | `SND-AUTH-001` | A `human` caller without the valid per-start token: missing or stale (403; restart the app or rerun the command), or a `prover` label outside a temp or proof home |
-| `SND-AUTH-002` | No caller context, or a local-only row (never through the API). An agent session is not refused with it (403; only the `command.handled` audit row is written) |
+| `SND-AUTH-002` | The caller may not run the command: no caller, or one of Sindri's own services on a command it has no grant for. Agent sessions are not refused; see "Agent sessions" below |
 | `SND-AUTH-003` | The launch secret doesn't match an open launch, or its launch already ended (403; API P10a, `session wrap` calls; a takeover check on the secret arrives with `step-report` in a later phase) |
 | `SND-CLI-001` | Unknown command |
 | `SND-CLI-002` | `sindri serve` didn't come up after starting it, or serve couldn't bring up the Temporal dev server (the pinned CLI is missing, it exited, or it didn't answer within 30 s), or `sindri stop` couldn't stop it |
@@ -1099,9 +1165,8 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-019` | A sandbox limit ended the session (`reason`: `memory`, `wall`). Kind **step failure** (`step.failed(limit)`), never auto-retried. Catalogue only: it rides on `session.ended` and `step.failed` and has no HTTP class |
 | `SND-LAUNCH-020` | The cap on concurrent sandboxed sessions is reached (`reason`: `sessions`). Kind **resource wait**: the launch activity retries until the state timeout; an attended open is refused at once (503) |
 | `SND-LAUNCH-021` | The host-side prepare of the repo's packages failed (`reason`: `install-failed`, `lockfile-missing`, `timeout`). Kind **step failure** (503) |
+| `SND-LAUNCH-022` | The `pre-push` guard of a Step's worktree couldn't be written, so the Step isn't launched without it (409) |
 | `SND-SANDBOX-001` | The Allow button can't allow that (`POST /sindri/sandbox/allow`): a blocked tool, a path that is never allowed, a host or path nothing was blocked on in that run, a path outside the home, or a run whose item has no repo. The detail is the owner's sentence. Kind **conflict** (409) |
-| `SND-LAUNCH-022` | The Step's worktree already has a `pre-push` hook that isn't Sindri's (no `# aw-sindri pre-push guard` marker line); the launch is refused (409) and the hook is never changed. `-014`..`-021` belong to the sandbox spec (LN-LCH1) |
-| `SND-LAUNCH-023` | Printed by the pre-push hook Sindri installs, when an agent Step tries to push: "agent Steps can't push; Sindri pushes" (LN-LCH1; the hook exits 1, so this is git's refusal, not an API response) |
 | `SND-LAUNCH-025` | The launcher's host is `t3` and T3 Code can't be reached: not running, its `t3` CLI missing, or a tool call failed or answered something Sindri can't read; nothing starts, or a stop records nothing (`docs/csharp/sindri-launcher.md` "The t3 host") |
 | `SND-LAUNCH-026` | The launcher's host is `t3` and no T3 Code project's folder holds the item's repo; nothing starts (fix: `t3 project add <repo>`) |
 | `SND-LAUNCH-027` | The launcher's host is `t3` and T3 Code has no enabled provider for the launch's agent (`claude-code` → Claude, `codex` → Codex, `cursor` → Cursor); nothing starts (fix: enable it in T3's settings, or open with another `--agent`) |
@@ -1216,6 +1281,16 @@ The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR
 4. On that route `tools/list` shows only the allowlist in `MateToolPolicy` (every tool is read-only), and `tools/call` for any other name is `SND-AUTH-002` before dispatch. Toolkit tools never show.
 5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session.
 6. The forwarder port and the secret live in memory: after a control plane restart, run `sindri mate restart`.
+
+### Watching for events (issue 5730)
+
+`sindri mate watch --until-event [--after CURSOR] [--for DURATION] [--json]` (`GET /sindri/mate/events?after=&for=`) waits for one batch, prints it with its cursor and exits. Nothing is read while nothing is appended to the ledger; events within 500 ms of the first are one batch. What wakes it: a card's run ending or waiting for the owner, card moves, blocked moves, link conflicts and primary PR changes, every pending decision and workflow question, and merged, reviewed, checked or conflicting PRs that a card links (the PR ones need `workflow.poll.observeBoardPrs: true`).
+
+- Passing the printed cursor as `--after` on the next watch acknowledges the batch. Without it the same batch is delivered again. An older cursor reads history and moves nothing (`historyAfter` is the next page).
+- The first watch of a home starts at the ledger's head. Progress is in `<home>/mate/cursor.json`; a damaged file is never reset (`SND-MATE-007`).
+- One watch at a time per home (`SND-MATE-005`). Any caller may watch, and may act on what it sees with any Sindri command: an event grants and removes nothing.
+- Exit codes: 0 a batch or history, 1 `--for` passed (silent), 2 usage or a refused cursor, 3 a watch already runs, 4 disconnected or Sindri not running, 5 the progress or scan store can't be used. `--for` takes `30s`, `5m` or `2h`.
+- With `workflow.poll.observeBoardPrs: true`, `sindri mate restart` gives the Mate the watch instructions and a first task that starts it. Not yet proven on real providers: that each of Claude Code, Codex and Antigravity resumes on the command's exit without polling.
 
 `board_pr_radar` (MCP, read-only) lists the open PRs on the boards with CI and conflict state, oldest first; `FencePlan.BoardPrRadar` puts each PR title, author, ref and board name inside the untrusted fence.
 

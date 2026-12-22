@@ -15,6 +15,10 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardCardRow>? Saved { get; init; }
 
+    /// <summary>The cards the owner took off this board, newest change first, each restorable; left out when empty.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BoardCardRow>? Removed { get; init; }
+
     /// <summary>Live agent sessions working on this board's repo that are not linked to any stored card or open PR (never stored; not draggable); left out when empty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardSessionOnlyCard>? SessionOnly { get; init; }

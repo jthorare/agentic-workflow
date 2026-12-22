@@ -90,8 +90,9 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
     {
         var activeIds = activeBoards.Select(static b => b.Id).ToHashSet();
         var preferredIds = preferredBoards.Select(static b => b.Id).ToHashSet();
-        var matches = cards.Where(c => !c.Archived && activeIds.Contains(c.Board) && !string.IsNullOrWhiteSpace(c.IssueKey) && string.Equals(c.IssueKey.Trim(), issueKey, StringComparison.OrdinalIgnoreCase)).ToList();
-        return matches.FirstOrDefault(c => preferredIds.Contains(c.Board)) ?? matches.FirstOrDefault();
+        // why: a removed card still stands for its issue, so a bind doesn't make a second one; a card on the board wins over it
+        var matches = cards.Where(c => (!c.Archived || c.Removed) && activeIds.Contains(c.Board) && !string.IsNullOrWhiteSpace(c.IssueKey) && string.Equals(c.IssueKey.Trim(), issueKey, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matches.OrderBy(static c => c.Removed).ThenBy(c => preferredIds.Contains(c.Board) ? 0 : 1).FirstOrDefault();
     }
 
     private static BoardRow? PickBoard(List<BoardRow> matchingBoards, List<BoardRow> allBoards)
