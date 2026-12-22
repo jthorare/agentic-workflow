@@ -41,7 +41,7 @@
                     AutomationProperties.Name="{Binding OpenWorkflowRunName}" />
           </Grid>
 
-          <SelectableTextBlock Classes="caption error" Text="{Binding LatestRunError}" IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
+          <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" IsVisible="{Binding HasStopDetail}" TextWrapping="Wrap" />
 
           <!-- Compact Step Progress Strip (completed / active / pending nodes with durations) -->
           <Border x:Name="DetailRunProgressStrip" Classes="board-run-progress" IsVisible="{Binding HasRunSteps}">

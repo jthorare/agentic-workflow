@@ -360,10 +360,10 @@
                                   <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
                                 </Border>
 
-                                <TextBlock Classes="board-card-status failed" Text="{Binding LatestRunError}"
-                                           IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
-                                <TextBlock Classes="board-card-status" Text="Open run in card details to inspect the failed step."
-                                           IsVisible="{Binding IsRunChipFailed}" TextWrapping="Wrap" />
+                                <!-- Why the run stopped, and what to do next -->
+                                <TextBlock Classes="board-card-status" Classes.failed="{Binding IsRunChipFailed}" Classes.waiting="{Binding IsRunChipWaiting}"
+                                           Text="{Binding StopReasonText}" IsVisible="{Binding HasStopReason}" TextWrapping="Wrap" />
+                                <TextBlock Classes="board-card-status" Text="{Binding StopNextStep}" IsVisible="{Binding HasStopReason}" TextWrapping="Wrap" />
 
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"

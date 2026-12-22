@@ -11,6 +11,7 @@ internal sealed partial class BoardCardViewModel
         nameof(HasActiveRun), nameof(IsRunChipRunning), nameof(IsRunChipStale), nameof(IsRunChipWaiting),
         nameof(LatestRunId), nameof(CanOpenWorkflowRun), nameof(OpenWorkflowRunTip), nameof(OpenWorkflowRunName),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
+        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
     ];
@@ -82,7 +83,7 @@ internal sealed partial class BoardCardViewModel
     public string OpenWorkflowRunName => CanOpenWorkflowRun ? $"Open workflow run {LatestRunId}" : "Open workflow run";
 
     /// <summary>Compact inline workflow run status text (e.g. "⚡ Running bugfix · 14m · active 8s ago" or "⚠ Running bugfix · 14m · quiet 4m").</summary>
-    public string LatestRunText => IsRunFailed ? $"{RunChipLabel}: {LatestRunError}" : RunChipLabel;
+    public string LatestRunText => IsRunFailed ? $"{RunChipLabel}: {StopReasonText}" : RunChipLabel;
 
     /// <summary>Compact label. The failure reason wraps separately so a long step cannot hide it.</summary>
     public string RunChipLabel => BuildLatestRunText();
@@ -92,11 +93,26 @@ internal sealed partial class BoardCardViewModel
         ? BoardRunFormatting.BuildTooltip(run, RunClockNow, HasActiveRun, IsRunWaiting, IsRunChipStale)
         : null;
 
-    /// <summary>A short diagnostic or an explicit fallback, only while the run is failed.</summary>
-    public string LatestRunError => IsRunFailed ? BoardRunFormatting.ShortRunError(_latestRun?.Error) : string.Empty;
+    /// <summary>Why the latest run stopped and what to do, or null while it has not: only a failed or waiting run has a reason.</summary>
+    private BoardStopReason? StopReason =>
+        IsRunFailed ? BoardStopReason.Failed(_latestRun?.Error)
+        : IsRunWaiting ? BoardStopReason.Waiting(WaitingQuestion)
+        : null;
 
-    /// <summary>True when the latest workflow run needs a failure explanation.</summary>
-    public bool HasLatestRunError => LatestRunError.Length > 0;
+    /// <summary>The reason the card draws under the run chip, or empty.</summary>
+    public string StopReasonText => StopReason?.Short ?? string.Empty;
+
+    /// <summary>What the owner does next, or empty.</summary>
+    public string StopNextStep => StopReason?.NextStep ?? string.Empty;
+
+    /// <summary>True when the run stopped and the card says why.</summary>
+    public bool HasStopReason => StopReason is not null;
+
+    /// <summary>The detail panel's selectable text: the whole reason, the failed step and the run.</summary>
+    public string StopDetail => BuildStopDetail();
+
+    /// <summary>True when the panel draws <see cref="StopDetail"/>; a served question already has its own banner there.</summary>
+    public bool HasStopDetail => HasStopReason && !HasWaitingQuestion;
 
     /// <summary>Ordered workflow steps (completed, active, pending) rendered in the Card Detail Panel progress strip.</summary>
     public IReadOnlyList<BoardRunStepViewModel> RunSteps { get; private set => Set(ref field, value); } = [];
@@ -246,6 +262,18 @@ internal sealed partial class BoardCardViewModel
         }
 
         return $"{wf} · {BoardText.Clean(run.Status)}";
+    }
+
+    private string BuildStopDetail()
+    {
+        if (StopReason is not { } stop || _latestRun is not { } run)
+        {
+            return string.Empty;
+        }
+
+        var step = BoardRunFormatting.ActiveStepLabel(run);
+        var at = step.Length > 0 ? $"\n{(IsRunFailed ? "Failed step" : "Step")}: {step}" : string.Empty;
+        return $"{stop.Reason}\n{stop.NextStep}{at}\nRun: {LatestRunId}";
     }
 
     private string BuildRunProgressHeader()

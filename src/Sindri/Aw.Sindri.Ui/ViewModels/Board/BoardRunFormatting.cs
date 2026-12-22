@@ -134,7 +134,7 @@ internal static class BoardRunFormatting
     internal static string BuildTooltip(BoardCardRunSummaryView run, DateTimeOffset now, bool active, bool waiting, bool stale)
     {
         var wf = WorkflowName(run);
-        var err = string.Equals(run.Status, "failed", StringComparison.OrdinalIgnoreCase) ? ShortRunError(run.Error) : string.Empty;
+        var err = string.Equals(run.Status, "failed", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Failed(run.Error).Short : string.Empty;
         var status = stale ? "stale" : BoardText.Clean(run.Status);
         var parts = new List<string>(5)
         {
@@ -162,24 +162,6 @@ internal static class BoardRunFormatting
         }
 
         return [.. served.Select(step => BuildStep(step, now, stale))];
-    }
-
-    internal static string ShortRunError(string? raw)
-    {
-        // Only surface a Sindri diagnostic. Exception dumps and agent output belong in the run.
-        var firstLine = raw?.Split(['\r', '\n'], 2, StringSplitOptions.TrimEntries)[0];
-        var clean = BoardText.Clean(firstLine);
-        if (!clean.StartsWith("SND-", StringComparison.Ordinal)
-            || clean.Contains("token", StringComparison.OrdinalIgnoreCase)
-            || clean.Contains("password", StringComparison.OrdinalIgnoreCase)
-            || clean.Contains("secret", StringComparison.OrdinalIgnoreCase)
-            || clean.Contains("Bearer ", StringComparison.OrdinalIgnoreCase)
-            || clean.Contains('=', StringComparison.Ordinal))
-        {
-            return "Reason unavailable";
-        }
-
-        return clean.Length > 80 ? clean[..79] + "…" : clean;
     }
 
     private static BoardRunStepViewModel BuildStep(BoardCardRunStepView step, DateTimeOffset now, bool stale)
