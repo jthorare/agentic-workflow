@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_51() =>
-        Assert.Equal(51, ViewSchema.Version);   // board card replies (views.db 0022)
+    public void Version_is_52() =>
+        Assert.Equal(52, ViewSchema.Version);   // removed cards, assigned boards and card replies changed the row shapes
 }

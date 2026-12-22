@@ -35,7 +35,7 @@ public sealed class LinearTriageServiceTests
     private static readonly DateTimeOffset _now = new(2026, 12, 18, 2, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Session_caller_is_refused_SND_AUTH_002_on_act_and_on_call_toggle()
+    public async Task A_session_may_act_and_turn_on_call_on_like_the_owner()
     {
         var harness = await Rig.Create(CallerClass.Session);
         var ct = TestContext.Current.CancellationToken;
@@ -43,11 +43,8 @@ public sealed class LinearTriageServiceTests
         var acted = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.Accept, ClientA), ct);
         var toggled = await harness.OnCall.Handle(new SetLinearTriageOnCallRequest(Enabled: true), ct);
 
-        Assert.True(acted.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, acted.Error.Code);
-        Assert.True(toggled.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, toggled.Error.Code);
-        Assert.Empty(harness.Starter.Started);
+        Assert.True(acted.IsSuccess, acted.IsError ? acted.Error.Message : null);
+        Assert.True(toggled.IsSuccess, toggled.IsError ? toggled.Error.Message : null);
     }
 
     [Fact]

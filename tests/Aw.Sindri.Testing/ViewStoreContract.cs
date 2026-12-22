@@ -413,7 +413,7 @@ public abstract class ViewStoreContract
         Expect.Sequence([view switch { ViewNames.Requests => _hitRequest.Value, ViewNames.Decisions => _hitDecision.Value, ViewNames.Items => _hitItem.Value, ViewNames.HomeRows => HitHomeRow, ViewNames.HomeLinks => "hit|other", _ => _hitNeedsYou.Value }], found);
     }
 
-    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.InboxTriage];
+    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies, ViewNames.InboxTriage];
 
     // the views.db 0018 views: the 'hit' row matches every column's value (a boolean column as 1), the 'miss' row none
     private static async Task<IEnumerable<string>> BoardHits(IViewReader reader, string view, ViewColumn column)
@@ -438,6 +438,7 @@ public abstract class ViewStoreContract
             ViewNames.BoardBindings => (await reader.Where<BoardBindingRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
             ViewNames.SessionLinks => (await reader.Where<SessionLinkRow>(view, column, value, Token)).Value.Select(static r => r.Session.Value),
             ViewNames.BoardCardHistory => (await reader.Where<BoardCardHistoryRow>(view, column, value, Token)).Value.Select(static r => r.Card.Value),
+            ViewNames.BoardCardReplies => (await reader.Where<BoardCardReplyRow>(view, column, value, Token)).Value.Select(static r => r.Card.Value),
             ViewNames.InboxTriage => (await reader.Where<InboxTriageRow>(view, column, value, Token)).Value.Select(static r => r.Node.Value),
             _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Path["/w/".Length..]),   // the id is A.Worktree(name); the path keeps the name
         };
@@ -461,6 +462,8 @@ public abstract class ViewStoreContract
         [
         (ViewNames.BoardCards, "hit", new BoardCardRow(BoardCardId.From("hit"), BoardId.From("hit-board"), "Todo", "t", HitIssue, HitPr, HandsOff: true, 1, KnownInstants.Epoch)),
         (ViewNames.BoardCards, "miss", new BoardCardRow(BoardCardId.From("miss"), BoardId.From("miss-board"), "Todo", "t", "ENG-2", "miss/repo#2", HandsOff: false, 1, KnownInstants.Epoch)),
+        (ViewNames.BoardCardReplies, "hit", new BoardCardReplyRow(BoardCardId.From("hit"), BoardReplyId.From("7c9e6679-7425-40de-944b-e07fc1f90ae7"), "human:cli", "LCH-1", "terminal", "target", 1, KnownInstants.Epoch, "yes")),
+        (ViewNames.BoardCardReplies, "miss", new BoardCardReplyRow(BoardCardId.From("miss"), BoardReplyId.From("7c9e6679-7425-40de-944b-e07fc1f90ae8"), "human:cli", "LCH-2", "terminal", "target", 2, KnownInstants.Epoch, "no")),
         (ViewNames.BoardBindings, "hit", new BoardBindingRow(BoardBindingId.From("hit"), BoardId.From("hit-board"), "Todo", BoardBindingRules.EventEnter, ActionName: null, Filter: null, WorkflowSlug.From("bug-to-pr"), WorkflowRevision: 1, SpecHash: "sha256:00", Repo: null, InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, KnownInstants.Epoch)),
         (ViewNames.BoardBindings, "miss", new BoardBindingRow(BoardBindingId.From("miss"), BoardId.From("miss-board"), "Todo", BoardBindingRules.EventEnter, ActionName: null, Filter: null, WorkflowSlug.From("bug-to-pr"), WorkflowRevision: 1, SpecHash: "sha256:00", Repo: null, InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "hit", new SessionLinkRow(SessionId.From("hit"), _hitProject, HitIssue, HitPr, Card: null, KnownInstants.Epoch)),
@@ -473,7 +476,7 @@ public abstract class ViewStoreContract
         (ViewNames.Worktrees, "miss", new WorktreeRow(A.Worktree("miss"), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
         ];
 
-        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.InboxTriage];
+        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.BoardCardReplies, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.InboxTriage];
 
         public bool Handles(string eventType) => string.Equals(eventType, PutRows, StringComparison.Ordinal);
 
