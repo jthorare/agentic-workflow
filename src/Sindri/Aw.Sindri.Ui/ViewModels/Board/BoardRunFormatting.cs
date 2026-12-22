@@ -74,14 +74,15 @@ internal static class BoardRunFormatting
 
     internal static string FormatRunningText(BoardCardRunSummaryView run, string wf, DateTimeOffset now, bool stale)
     {
+        var step = ActiveStepLabel(run);
+        var target = step.Length > 0 ? step : wf;
         if (run.LockWait is { } wait)
         {
             var queued = FormatElapsed(wait.Since, now);
             var label = $"⏳ {LockWaitLabel(wait)}";
-            return queued.Length > 0 ? $"{label} · {queued} · {wf}" : $"{label} · {wf}";
+            return queued.Length > 0 ? $"{label} · {queued} · {target}" : $"{label} · {target}";
         }
 
-        var step = ActiveStepLabel(run);
         var elapsed = FormatElapsed(run.CurrentStepStartedAt ?? run.StartedAt, now);
         var activity = FormatChipActivityCue(ActivityAge(run, now), stale);
         if (step.Length == 0 && elapsed.Length == 0 && activity.Length == 0)
@@ -89,7 +90,6 @@ internal static class BoardRunFormatting
             return $"⚡ Running {wf}…";
         }
 
-        var target = step.Length > 0 ? step : wf;
         var glyph = stale ? "⚠" : "⚡";
         return string.Join(" · ", new[] { $"{glyph} Running {target}", elapsed, activity }.Where(static part => part.Length > 0));
     }
