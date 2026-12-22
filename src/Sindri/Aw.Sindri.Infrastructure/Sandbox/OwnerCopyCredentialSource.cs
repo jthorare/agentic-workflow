@@ -22,7 +22,7 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
     // What a session writes in its own config directory instead of the owner's: everything else in the agent home is bound read-only into it.
     // The Claude Code list is the write set of spike item 2, minus the two login files (rename-written, so they live in the copy directory); a test compares it with the spike.
     private static readonly string[] _claudeScratch = ["projects", "sessions", "session-env", "shell-snapshots", "file-history", "todos", "history.jsonl", "backups", "cache", "state", "mcp-needs-auth-cache.json", ".last-update-result.json", ".last-cleanup"];
-    private static readonly string[] _codexScratch = ["sessions", "log", "memories", "shell_snapshots", "cache", "tmp"];
+    private static readonly string[] _codexScratch = ["sessions", "log", "memories", "shell_snapshots", "cache", "tmp", ".tmp", "history.jsonl", "app-server-daemon", "thread-writer-locks"];
 
     private readonly OwnerCopyOptions _options;
     private readonly TimeProvider _clock;
@@ -171,13 +171,18 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
 
     private static LoginStatus Corrupt(string what) => Status(LoginState.Missing, what + " could not be read");
 
-    private static IEnumerable<LoginMount> ReadOnlyEntries(string home, string config, string[] scratch) =>
+    private static IEnumerable<LoginMount> ReadOnlyEntries(string home, string config, string[] scratch, bool excludeSqliteAndLocks = false) =>
         Directory.EnumerateFileSystemEntries(home)
             .Select(Path.GetFileName)
             .OfType<string>()
-            .Where(name => !scratch.Contains(name, StringComparer.Ordinal) && !IsLoginFile(name))
+            .Where(name => !scratch.Contains(name, StringComparer.Ordinal) && !IsLoginFile(name) && (!excludeSqliteAndLocks || !IsRuntimeStateFile(name)))
             .Order(StringComparer.Ordinal)
             .Select(name => new LoginMount($"{home}/{name}", $"{config}/{name}", MountMode.ReadOnly));
+
+    // Codex opens state/memories/logs/goals/queue SQLite DBs and lock files read-write inside CODEX_HOME; binding the owner's copies read-only makes SQLite fail with code 14.
+    private static bool IsRuntimeStateFile(string name) =>
+        name.Contains(".sqlite", StringComparison.Ordinal)
+        || name.EndsWith(".lock", StringComparison.Ordinal);
 
     // The login files are rename-written inside their directory and never bound as files; the backups of ~/.claude.json carry the same content.
     private static bool IsLoginFile(string name) =>

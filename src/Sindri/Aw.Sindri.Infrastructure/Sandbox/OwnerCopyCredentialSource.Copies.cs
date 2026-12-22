@@ -39,7 +39,7 @@ internal sealed partial class OwnerCopyCredentialSource
         SessionHookFiles.Write(_codexHome, directory, SessionHookFiles.CodexFile);   // #4712: Codex's user-level hooks, filtered like Claude Code's settings
         var config = _options.Home + "/.codex-run";
         List<LoginMount> mounts = [new(_codexHome, _codexHome, MountMode.ReadOnly), new(directory, config, MountMode.ReadWrite)];
-        mounts.AddRange(SessionHookFiles.Except(ReadOnlyEntries(_codexHome, config, _codexScratch), config, SessionHookFiles.CodexFile));
+        mounts.AddRange(SessionHookFiles.Except(ReadOnlyEntries(_codexHome, config, _codexScratch, excludeSqliteAndLocks: true), config, SessionHookFiles.CodexFile));
         if (Directory.Exists(_codexHome + "/sessions"))
         {
             mounts.Add(new LoginMount(_codexHome + "/sessions", config + "/sessions", MountMode.ReadWrite));   // Sindri's readers find Codex transcripts in the owner's sessions
