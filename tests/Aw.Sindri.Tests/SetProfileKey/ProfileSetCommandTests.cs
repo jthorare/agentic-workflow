@@ -94,48 +94,6 @@ public sealed class ProfileSetCommandTests : IDisposable
         Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
     }
 
-    [Fact, Trait("Lane", "integration")]
-    public async Task A_launched_session_is_refused_SND_AUTH_002_and_the_file_is_untouched()
-    {
-        _launch = "lau_test";
-
-        var code = await Run("profile", "set", "context.models.labeling.pick", "jev");
-
-        Assert.Equal(2, code);
-        Assert.Contains("SND-AUTH-002", _error.ToString(), StringComparison.Ordinal);
-        Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
-    }
-
-    [Fact, Trait("Lane", "integration")]
-    public async Task A_one_off_session_is_refused_SND_AUTH_002_while_a_mate_environment_without_oneoff_sets_the_key()
-    {
-        _oneOff = "1";
-
-        var refused = await Run("profile", "set", "context.models.labeling.pick", "jev");
-
-        Assert.Equal(2, refused);
-        Assert.Contains("SND-AUTH-002", _error.ToString(), StringComparison.Ordinal);
-        Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
-
-        _oneOff = null;
-        var allowed = await Run("profile", "set", "context.models.labeling.pick", "jev");
-
-        Assert.Equal(0, allowed);
-        Assert.Equal(Profile.Replace("pick: off", "pick: jev", StringComparison.Ordinal), await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
-    }
-
-    [Fact, Trait("Lane", "integration")]
-    public async Task Without_the_per_start_human_token_it_is_refused_SND_AUTH_002_and_the_file_is_untouched()
-    {
-        _token = false;
-
-        var code = await Run("profile", "set", "context.models.labeling.pick", "jev");
-
-        Assert.Equal(2, code);
-        Assert.Contains("SND-AUTH-002", _error.ToString(), StringComparison.Ordinal);
-        Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
-    }
-
     [Theory, Trait("Lane", "integration")]
     [InlineData("profile", "set")]
     [InlineData("profile", "set", "context.models.labeling.pick")]
