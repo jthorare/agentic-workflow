@@ -32,6 +32,14 @@ aw_sb_no_keychain() {
   echo '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))'
 }
 
+# aw_fenced SOURCE: stdin is text a PR's code may have written. It comes out marked the way Sindri marks such text, cut, and
+# unable to close its own mark. A Claude session reads it as data.
+aw_fenced() {
+  printf '<untrusted source="%s">\n' "$1"
+  tr -d '\000-\010\013-\037\177' | head -n 40 | cut -c1-300 | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
+  echo '</untrusted>'
+}
+
 # aw_private PATH: 0 when nobody but the owner has any access to it
 aw_private() {
   [ -e "$1" ] && [ -z "$(find -L "$1" -maxdepth 0 \( -perm -040 -o -perm -020 -o -perm -010 -o -perm -004 -o -perm -002 -o -perm -001 \) 2>/dev/null)" ]

@@ -24,7 +24,12 @@ PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 DOMAIN=gui/$(id -u)
 FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example"
 NO_SANDBOX="WARNING: SANDBOX=0: jobs run WITHOUT Seatbelt and can read everything you can"
-pause_for() { echo "$1" >"$MACBOX/STOP"; ev "PAUSED: $1"; }
+# pause_for TEXT [FILE]: TEXT is the box's own words. FILE may hold what a PR's code printed; status shows it marked.
+pause_for() {
+  echo "$1" >"$MACBOX/STOP"; rm -f "$MACBOX/STOP.detail"
+  [ -z "${2:-}" ] || [ ! -f "$2" ] || cp "$2" "$MACBOX/STOP.detail"
+  ev "PAUSED: $1"
+}
 need_authors() { need_key_folder; [ -n "$(echo "$authors" | tr -d ' ')" ] || die "ALLOWED_AUTHORS is empty in $CONF, so nobody can start a job. Put your GitHub login there."; }
 
 # next_job: the oldest request that may run, as its issue number. Each one that may not is noted once and skipped from then on.
@@ -51,7 +56,7 @@ finish() {
   read -r pr sha <"$MACBOX/job"; O=$MACBOX/runs/$sha; v=$(cat "$O/verdict" 2>/dev/null || echo box-error)
   if [ "$v" = box-error ]; then
     if [ "$(free_gb)" -lt 2 ]; then rm -rf "$O"; pause_for "disk: ${sha:0:7} stopped on a full disk; it runs again once there is room"; return 1; fi
-    pause_for "${sha:0:7}: $(cat "$O/box-error.txt" 2>/dev/null || echo "the job stopped without a verdict; see $O"). Then: macbox.sh resume"
+    pause_for "${sha:0:7}: $(cat "$O/box-error.txt" 2>/dev/null || echo "the job stopped without a verdict; see $O"). Then: macbox.sh resume" "$O/box-error.detail"
     rm -f "$O/verdict"; return 1
   fi
   if [ "$pr" = main ] && [ "$v" != compile-fail ]; then mkdir -p "$MACBOX/baseline"; cp "$O/fails.txt" "$MACBOX/baseline/fails.txt"; echo "$sha" >"$MACBOX/baseline/sha"; fi
@@ -90,7 +95,7 @@ once() {
   if ! make_room; then pause_for "disk: $(free_gb) GB free, a job needs $min_free; it goes on by itself once there is room"; return 0; fi
   if [ "$n" = 0 ]; then echo "job: main, for its own list of reds" >"$MACBOX/now"; else echo "job: #$n" >"$MACBOX/now"; fi
   run_job "$n"; rc=$?
-  case $rc in 0) finish "$n" ;; 3) echo refused >"$MACBOX/done/$n" ;; 4) ;; *) ev "job #$n ended with $rc: $(tail -n 1 "$MACBOX/job.log" 2>/dev/null)"; pause_for "a job ended with $rc; see $MACBOX/job.log. Then: macbox.sh resume" ;; esac
+  case $rc in 0) finish "$n" ;; 3) echo refused >"$MACBOX/done/$n" ;; 4) ;; *) ev "job #$n ended with $rc"; pause_for "a job ended with $rc; see $MACBOX/job.log. Then: macbox.sh resume" ;; esac
   echo "idle: the last job is done" >"$MACBOX/now"
 }
 
@@ -142,6 +147,7 @@ status() {
   age=$(($(date +%s) - $(cat "$MACBOX/heartbeat" 2>/dev/null || echo 0)))
   if [ -n "$pid" ] && [ "$age" -gt $((poll * 3 + 60)) ]; then echo "heartbeat: ${age}s ago, too old: it hangs. uninstall, then start"; else echo "heartbeat: ${age}s ago"; fi
   [ ! -f "$MACBOX/STOP" ] || echo "PAUSED: $(cat "$MACBOX/STOP")"
+  [ ! -f "$MACBOX/STOP" ] || [ ! -f "$MACBOX/STOP.detail" ] || aw_fenced mac-box-error <"$MACBOX/STOP.detail"
   [ "$sandbox" != 0 ] || echo "$NO_SANDBOX"
   echo "now: $(cat "$MACBOX/now" 2>/dev/null || echo "never ran")"
   # shellcheck disable=SC2012
