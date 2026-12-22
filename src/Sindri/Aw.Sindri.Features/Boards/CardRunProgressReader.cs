@@ -16,7 +16,9 @@ internal sealed class CardRunProgressReader(
     IWorkflowStore? workflows = null,
     TimeProvider? clock = null)
 {
-    internal DateTimeOffset Now => (clock ?? TimeProvider.System).GetUtcNow();
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+    internal DateTimeOffset Now => _clock.GetUtcNow();
 
     internal LaunchLiveness? Liveness { get; } = liveness;
 

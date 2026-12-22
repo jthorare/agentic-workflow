@@ -184,7 +184,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var target = detail.Reply?.Target ?? "replay";
         if (parsed.Value("--reply-id") is null && detail.Reply is not { Availability: "ready" })
         {
-            return await output.Error(SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId, ")")}")).ConfigureAwait(false);
+            return await output.Error(SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId?.Value, ")")}")).ConfigureAwait(false);
         }
 
         var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);

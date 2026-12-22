@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using ModelContextProtocol.Protocol;
@@ -167,7 +168,7 @@ internal static partial class BoardTools
         }
 
         var sent = await services.GetRequiredService<IService<ReplyToCardRequest, ReplyToCardResponse>>()
-            .Handle(new ReplyToCardRequest(card.Value, replyId.Value ?? Guid.NewGuid().ToString("D"), text.Value, read.Value.Card.Version, read.Value.Reply?.Target ?? "none"), ct).ConfigureAwait(false);
+            .Handle(new ReplyToCardRequest(card.Value, BoardReplyId.TryFrom(replyId.Value ?? Guid.NewGuid().ToString("D"), out var reply) ? reply : null, text.Value, read.Value.Card.Version, read.Value.Reply?.Target ?? "none"), ct).ConfigureAwait(false);
         return McpResults.From(services, sent, static r => $"reply {r.ReplyId}: {r.Outcome}", FencePlan.BoardCard);
     }
 

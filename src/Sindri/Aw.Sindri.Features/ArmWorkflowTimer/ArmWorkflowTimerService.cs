@@ -114,7 +114,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
             return parsed.IsError ? parsed.Error : clock.GetUtcNow() + parsed.Value;
         }
 
-        var at = request.At!.Trim();
+        var at = (request.At ?? string.Empty).Trim();
         var zoned = at.EndsWith('Z') || (at.Length > 6 && at[^6] is '+' or '-' && at[^3] == ':');
         if (!zoned || !DateTimeOffset.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time))
         {
@@ -135,21 +135,25 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
                 : SindriErrors.InvalidInput.With($"'{named}' is not a run_agent node of this run's workflow (only an agent's node takes a timer)");
         }
 
-        if (request.Caller is { } caller)
+        return request.Caller is { } caller && Calling(request.Run, caller, agents, armed) is { } own
+            ? own
+            : SindriErrors.InvalidInput.With("this call is not a session of an agent node of the run; name the node");
+    }
+
+    private static NodeRunAddress? Calling(WorkflowRunId run, LaunchId caller, IReadOnlyList<NodeId> agents, IReadOnlyList<WorkflowTimer> armed)
+    {
+        foreach (var node in agents)
         {
-            foreach (var node in agents)
+            for (var item = 0; item <= MaxItems; item++)
             {
-                for (var item = 0; item <= MaxItems; item++)
+                var address = NodeRunAddress.Of(run, node, item);
+                if (address.Launch() == caller || address.PivotLaunch() == caller || armed.Any(t => t.Node == node && t.ItemIndex == item && address.FollowUp(t.Id) == caller))
                 {
-                    var address = NodeRunAddress.Of(request.Run, node, item);
-                    if (address.Launch() == caller || address.PivotLaunch() == caller || armed.Any(t => t.Node == node && t.ItemIndex == item && address.FollowUp(t.Id) == caller))
-                    {
-                        return address;
-                    }
+                    return address;
                 }
             }
         }
 
-        return SindriErrors.InvalidInput.With("this call is not a session of an agent node of the run; name the node");
+        return null;
     }
 }

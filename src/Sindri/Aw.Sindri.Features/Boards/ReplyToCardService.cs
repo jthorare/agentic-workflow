@@ -35,8 +35,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return card.Error;
         }
 
-        if (!BoardReplyId.TryFrom(request.ReplyId, out var reply) || string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > TextMax
-            || request.ExpectedVersion < 1 || string.IsNullOrWhiteSpace(request.ExpectedTarget))
+        if (request.ReplyId is not { } reply || !Sendable(request))
         {
             return SindriErrors.InvalidInput.With($"a reply needs a new lower-case UUID, 1 to {TextMax} characters, the card version and the target");
         }
@@ -54,15 +53,37 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         }
 
         var head = await records.Ledger.Head(cancellationToken).ConfigureAwait(false);
-        var read = await cards.Get(card.Value, cancellationToken).ConfigureAwait(false);
-        if (head.IsError || read.IsError)
+        if (head.IsError)
         {
-            return head.IsError ? head.Error : read.Error;
+            return head.Error;
+        }
+
+        var target = await Target(card.Value, request, cancellationToken).ConfigureAwait(false);
+        if (target.IsError)
+        {
+            return target.Error;
+        }
+
+        var intent = new BoardCardReplyRequested(card.Value, reply, caller.Actor, target.Value.Launch, target.Value.Route, target.Value.Canonical,
+            fingerprint, request.ExpectedVersion, request.ExpectedTarget);
+        return await Deliver(intent, target.Value, request.Text, head.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool Sendable(ReplyToCardRequest request) =>
+        !string.IsNullOrWhiteSpace(request.Text) && request.Text.Length <= TextMax && request.ExpectedVersion >= 1 && !string.IsNullOrWhiteSpace(request.ExpectedTarget);
+
+    // where this reply goes now, refused unless it is still where the sender saw it and can take the text
+    private async ValueTask<Result<CardReplyTarget>> Target(BoardCardId card, ReplyToCardRequest request, CancellationToken cancellationToken)
+    {
+        var read = await cards.Get(card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
         }
 
         if (read.Value is not { } detail)
         {
-            return SindriErrors.CardNotFound.With($"No card {card.Value.Value}");
+            return SindriErrors.CardNotFound.With($"No card {card.Value}");
         }
 
         var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
@@ -76,14 +97,9 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return SindriErrors.InvalidInput.With("stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)");
         }
 
-        if (target.Value.Terminal is not null && request.Text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029'))
-        {
-            return SindriErrors.InvalidInput.With("a terminal takes one line without control characters; nothing was sent");
-        }
-
-        var intent = new BoardCardReplyRequested(card.Value, reply, caller.Actor, target.Value.Launch, target.Value.Route, target.Value.Canonical,
-            fingerprint, request.ExpectedVersion, request.ExpectedTarget);
-        return await Deliver(intent, target.Value, request.Text, head.Value, cancellationToken).ConfigureAwait(false);
+        return target.Value.Terminal is not null && request.Text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029')
+            ? SindriErrors.InvalidInput.With("a terminal takes one line without control characters; nothing was sent")
+            : target.Value;
     }
 
     private static Result<ReplyToCardResponse> Replay(SavedCardReply saved, string fingerprint, string actor)
@@ -95,10 +111,10 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
 
         return saved.Outcome switch
         {
-            EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId.Value, "delivered"),
+            EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId, "delivered"),
             EventTypes.BoardCardReplyRejected => SindriErrors.InvalidInput.With($"{saved.Code}: this reply was refused; send it again with a new id"),
             EventTypes.BoardCardReplyReconciled => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
-            _ => new ReplyToCardResponse(saved.Request.ReplyId.Value, "uncertain"),
+            _ => new ReplyToCardResponse(saved.Request.ReplyId, "uncertain"),
         };
     }
 
@@ -122,21 +138,28 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return claimed.Error;
         }
 
-        var uncertain = new ReplyToCardResponse(intent.ReplyId.Value, "uncertain");
         if (claimed.Value.AlreadyRecorded)
         {
-            return uncertain;
+            return new ReplyToCardResponse(intent.ReplyId, "uncertain");
         }
 
-        var (sent, why) = await sender.Send(target, text, intent.Caller).ConfigureAwait(false);
-        switch (sent)
+        var send = await sender.Send(target, text, intent.Caller).ConfigureAwait(false);
+        return await Record(attempt, intent.ReplyId, text, send, grant).ConfigureAwait(false);
+    }
+
+    // only a proven send or a proven refusal ends the reservation
+    private static async ValueTask<Result<ReplyToCardResponse>> Record(ICardReplyAttempt attempt, BoardReplyId reply, string text, (CardReplySend Sent, Error? Why) send, LeaseGrant grant)
+    {
+        var uncertain = new ReplyToCardResponse(reply, "uncertain");
+        switch (send.Sent)
         {
             case CardReplySend.Sent:
                 var confirmed = await attempt.Confirm(text, grant, CancellationToken.None).ConfigureAwait(false);
-                return confirmed.IsError ? uncertain : new ReplyToCardResponse(intent.ReplyId.Value, "delivered");
+                return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, "delivered");
             case CardReplySend.Refused:
-                var rejected = await attempt.Reject(why?.Code ?? SindriErrors.InvalidInput.Code, grant, CancellationToken.None).ConfigureAwait(false);
-                return rejected.IsError ? uncertain : why ?? SindriErrors.InvalidInput.With("nothing was sent");
+                var rejected = await attempt.Reject(send.Why?.Code ?? SindriErrors.InvalidInput.Code, grant, CancellationToken.None).ConfigureAwait(false);
+                return rejected.IsError ? uncertain : send.Why ?? SindriErrors.InvalidInput.With("nothing was sent");
+            case CardReplySend.Unknown:
             default:
                 return uncertain;
         }

@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -24,7 +25,7 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
             return card.Error;
         }
 
-        if (!BoardReplyId.TryFrom(request.ReplyId, out var reply))
+        if (request.ReplyId is not { } reply)
         {
             return SindriErrors.InvalidInput.With("name the outstanding reply id");
         }
@@ -35,12 +36,14 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
             return saved.Error;
         }
 
-        if (saved.Value is not { } found)
-        {
-            return SindriErrors.InvalidInput.With("reply_not_active: no send with that id");
-        }
+        return saved.Value is { } found
+            ? await Release(found, reply, cancellationToken).ConfigureAwait(false)
+            : SindriErrors.InvalidInput.With("reply_not_active: no send with that id");
+    }
 
-        var released = new ReplyToCardResponse(reply.Value, "released");
+    private async ValueTask<Result<ReplyToCardResponse>> Release(SavedCardReply found, BoardReplyId reply, CancellationToken cancellationToken)
+    {
+        var released = new ReplyToCardResponse(reply, "released");
         if (string.Equals(found.Outcome, EventTypes.BoardCardReplyReconciled, StringComparison.Ordinal))
         {
             return released;

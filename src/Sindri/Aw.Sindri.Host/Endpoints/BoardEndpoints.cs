@@ -1,6 +1,7 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -81,9 +82,9 @@ internal static class BoardEndpoints
     private static RouteGroupBuilder MapCardReplies(RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards/cards/{card}/reply", static async (string card, ReplyToCardBody body, IService<ReplyToCardRequest, ReplyToCardResponse> service, CancellationToken ct)
-            => (await service.Handle(new ReplyToCardRequest(card, body.ReplyId, body.Text, body.ExpectedVersion, body.ExpectedTarget), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ReplyToCardRequest(card, Reply(body.ReplyId), body.Text, body.ExpectedVersion, body.ExpectedTarget), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/boards/cards/{card}/reply/release", static async (string card, ReleaseCardReplyBody body, IService<ReleaseCardReplyRequest, ReplyToCardResponse> service, CancellationToken ct)
-            => (await service.Handle(new ReleaseCardReplyRequest(card, body.ReplyId), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ReleaseCardReplyRequest(card, Reply(body.ReplyId)), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 
@@ -146,6 +147,9 @@ internal static class BoardEndpoints
         });
         return group;
     }
+
+    // null keeps the service's own refusal for a text that is no reply id
+    private static BoardReplyId? Reply(string text) => BoardReplyId.TryFrom(text, out var reply) ? reply : null;
 
     internal sealed record ReplyToCardBody(string ReplyId, string Text, long ExpectedVersion, string ExpectedTarget);
 

@@ -36,32 +36,36 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        var run = listed.Value
-            .Where(r => !string.Equals(r.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) && CardBoundRun.CardOf(r.Trigger) == detail.Card.Id
-                && (string.Equals(r.Status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal)
-                    || string.Equals(r.Status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal)))
+        var run = OpenRun(listed.Value, detail);
+        var asked = run is null ? null : await Asked(run, cancellationToken).ConfigureAwait(false);
+        return asked ?? await Terminal(detail, run, cancellationToken).ConfigureAwait(false);
+    }
+
+    // the card's newest run that still runs or waits; a test run never takes a reply
+    private static WorkflowRunRow? OpenRun(IEnumerable<WorkflowRunRow> runs, BoardCardDetail detail) =>
+        runs.Where(r => !string.Equals(r.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) && CardBoundRun.CardOf(r.Trigger) == detail.Card.Id && Open(r.Status))
             .OrderByDescending(static r => r.StartedAt).ThenByDescending(static r => r.Sequence)
             .FirstOrDefault();
-        if (run is not null)
+
+    private static bool Open(string status) =>
+        string.Equals(status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal)
+            || string.Equals(status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal);
+
+    // the run's one open question, or why it can't be read or picked; null when it asks nothing
+    private async ValueTask<Result<CardReplyTarget>?> Asked(WorkflowRunRow run, CancellationToken cancellationToken)
+    {
+        var asked = await Questions(run, cancellationToken).ConfigureAwait(false);
+        if (asked.IsError)
         {
-            var asked = await Questions(run, cancellationToken).ConfigureAwait(false);
-            if (asked.IsError)
-            {
-                return asked.Error;
-            }
-
-            if (asked.Value.Count > 1)
-            {
-                return Unavailable("The run asks more than one question; answer each from the run.");
-            }
-
-            if (asked.Value.Count == 1)
-            {
-                return asked.Value[0];
-            }
+            return asked.Error;
         }
 
-        return await Terminal(detail, run, cancellationToken).ConfigureAwait(false);
+        if (asked.Value.Count > 1)
+        {
+            return Unavailable("The run asks more than one question; answer each from the run.");
+        }
+
+        return asked.Value.Count == 1 ? (Result<CardReplyTarget>)asked.Value[0] : null;
     }
 
     private async ValueTask<Result<IReadOnlyList<CardReplyTarget>>> Questions(WorkflowRunRow run, CancellationToken cancellationToken)

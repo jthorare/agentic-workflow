@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -32,11 +31,11 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
             var free = store.Open(outstanding);
             if (free.IsError)
             {
-                return new CardReplyState("busy", PendingReplyId: outstanding.ReplyId.Value);
+                return new CardReplyState("busy", PendingReplyId: outstanding.ReplyId);
             }
 
             free.Value.Dispose();
-            return new CardReplyState("uncertain", PendingReplyId: outstanding.ReplyId.Value,
+            return new CardReplyState("uncertain", PendingReplyId: outstanding.ReplyId,
                 Reason: "Delivery unknown. Check the agent's conversation, then release before sending again.");
         }
 
