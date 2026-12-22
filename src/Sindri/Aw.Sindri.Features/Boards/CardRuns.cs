@@ -10,13 +10,19 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Puts on each card of a board its latest live workflow run from the workflow-runs view, plus its live launch tmux session and owner-waiting prompt when a skill session sits waiting for an answer.</summary>
 internal static class CardRuns
 {
-    /// <summary>Joins the latest live workflow run (and any live launch session / owner-waiting question) onto each card whose id appears in a run's trigger payload.</summary>
+    /// <summary>Joins the latest live workflow run (and any live launch session / owner-waiting question / step progress / heartbeat) onto each card whose id appears in a run's trigger payload.</summary>
     /// <param name="board">The composed board.</param>
     /// <param name="views">The views reader.</param>
     /// <param name="launchFiles">The launch marker files used to tell whether a live skill session is currently sitting at its prompt waiting on the owner.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
+    /// <param name="progress">Optional reader for node runs, workflow specs, and live launch heartbeats.</param>
     /// <returns>The board with <see cref="BoardCardView.LatestRun"/> populated where a live run exists.</returns>
-    internal static async ValueTask<Result<ComposedBoard>> Join(ComposedBoard board, IViewReader views, ILaunchFiles? launchFiles, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<ComposedBoard>> Join(
+        ComposedBoard board,
+        IViewReader views,
+        ILaunchFiles? launchFiles,
+        CancellationToken cancellationToken,
+        CardRunProgressReader? progress = null)
     {
         if (board.Cards.Count == 0)
         {
@@ -36,7 +42,9 @@ internal static class CardRuns
         }
 
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
-        var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, launchesByRun, launchFiles) : c).ToList();
+        var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
+        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness);
+        var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
         var sessionOnly = FilterWorkflowGhosts(board.SessionOnly, latestByCard.Values, launchesByRun);
         return board with
         {
@@ -44,6 +52,12 @@ internal static class CardRuns
             SessionOnly = sessionOnly,
         };
     }
+
+    private sealed record AttachContext(
+        Dictionary<string, LaunchRow> LaunchesByRun,
+        CardRunStepLookup Lookup,
+        ILaunchFiles? LaunchFiles,
+        LaunchLiveness? Liveness);
 
     // Drop synthesized sessionOnly cards that belong to an active card-bound workflow run (e.g. a discovered agy process inside .claude/worktrees/wf-<slug>-<rev>-<occ>-*)
     // so the workflow's agent lives only on its real board card instead of showing a duplicate worktree-named ghost card.
@@ -115,27 +129,27 @@ internal static class CardRuns
         return byRun;
     }
 
-    private static BoardCardView AttachRun(BoardCardView card, WorkflowRunRow run, Dictionary<string, LaunchRow> launchesByRun, ILaunchFiles? launchFiles)
+    private static BoardCardView AttachRun(BoardCardView card, WorkflowRunRow run, AttachContext env)
     {
-        if (!IsActive(run.Status) || !launchesByRun.TryGetValue(run.Id.Value, out var launch))
-        {
-            return card with { LatestRun = Summarize(run) };
-        }
-
-        var launchSession = $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
-        var waiting = launchFiles is not null && launchFiles.OwnerWaiting(launch.Id) && launchFiles.TurnEndedAt(launch.Id) is not null;
-        var summary = Summarize(run) with
+        var active = IsActive(run.Status);
+        var launch = active && env.LaunchesByRun.TryGetValue(run.Id.Value, out var live) ? live : null;
+        var waiting = IsOwnerWaiting(launch, env.LaunchFiles);
+        var launchSession = launch is null ? null : $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
+        var baseSummary = Summarize(run) with
         {
             Status = waiting ? RunWords.Of(WorkflowRunStatus.Waiting) : run.Status,
-            WaitingQuestion = waiting ? launch.OwnerWait?.Text : null,
+            WaitingQuestion = waiting ? launch?.OwnerWait?.Text : null,
             LaunchSession = launchSession,
         };
-        return card with
-        {
-            LatestRun = summary,
-            Sessions = PrependSession(card.Sessions, launchSession),
-        };
+        var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, waiting);
+        var summary = CardRunProgress.Enrich(baseSummary, input);
+        return launchSession is null
+            ? card with { LatestRun = summary }
+            : card with { LatestRun = summary, Sessions = PrependSession(card.Sessions, launchSession) };
     }
+
+    private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchFiles? files) =>
+        launch is not null && files is not null && files.OwnerWaiting(launch.Id) && files.TurnEndedAt(launch.Id) is not null;
 
     private static IReadOnlyList<string> PrependSession(IReadOnlyList<string> existing, string session)
     {

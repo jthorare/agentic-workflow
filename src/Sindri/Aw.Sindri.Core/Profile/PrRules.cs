@@ -26,7 +26,7 @@ internal static class PrRules
     }
 
     private static Error? Docs(DocsSettings? docs) =>
-        docs is null ? null : OneOf("workflow.docs.sync", docs.Sync, "on", "off") ?? Entries("workflow.docs.globs", docs.Globs);
+        docs is null ? null : OneOf("workflow.docs.sync", docs.Sync, "on", "off") ?? Entries("workflow.docs.globs", docs.Globs) ?? Entries("workflow.docs.livingDocs", docs.LivingDocs) ?? ProfileGlobRules.Globs("workflow.docs.livingDocs", docs.LivingDocs);
 
     private static Error? Entries(string key, IReadOnlyList<string>? values)
     {

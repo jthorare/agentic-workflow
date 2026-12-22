@@ -48,5 +48,12 @@ public sealed class WorkflowBoardWriterContractTests : BoardWritePortContract
             await harness.Boards.CatchUp();
             return result;
         }
+
+        public async ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken)
+        {
+            var result = await inner.LinkCard(link, cancellationToken);
+            await harness.Boards.CatchUp();
+            return result;
+        }
     }
 }

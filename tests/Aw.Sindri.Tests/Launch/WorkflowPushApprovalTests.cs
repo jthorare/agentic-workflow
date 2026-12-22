@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -71,6 +72,47 @@ public sealed class WorkflowPushApprovalTests
         Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(git push:*)", StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData("wf/build/2-1/work", "main", "acme/web", "wf/build/2-1/work")]
+    [InlineData("main", "main", "acme/web", null)]
+    [InlineData("wf/build/2-1/work", "main", "forker/web", null)]
+    public async Task SkillNodeLaunching_resolves_PR_head_branch_for_same_repo_non_protected_PRs_only(
+        string headRef,
+        string baseRef,
+        string headRepo,
+        string? expectedBranch)
+    {
+        var config = new JsonObject
+        {
+            ["skill"] = "pr-champion",
+            ["repo"] = "web",
+            ["timeout"] = "1h",
+            ["inputs"] = new JsonObject { ["pr"] = "5714" },
+        };
+        var pulls = new StubPullRequests(new PullView(
+            "https://github.com/acme/web/pull/5714",
+            PullState.Open,
+            "abc123",
+            Mergeable: true,
+            ReviewDecision: null,
+            new PullChecks(PullChecksState.Failing, "abc123", ["ci"], Passed: 0, Pending: 0),
+            [],
+            baseRef,
+            HeadRef: headRef,
+            HeadRepo: headRepo));
+        var repos = new StubForgeRepos(new PullRepo("github.com", "acme", "web"));
+        var (_, skillLaunching, launcher, runId, nodeId) = await Setup(
+            new GraphNode(NodeId.From("skill"), "run_skill", Title: null, config, OnFailure: null),
+            repoAllowPush: true,
+            WorkflowRunMode.Live,
+            new SkillPrResolver(pulls, repos));
+
+        _ = await skillLaunching.Launch(new AgentNodeRef(runId, nodeId, ItemIndex: 0), Token);
+
+        var request = Assert.Single(launcher.Requests);
+        Assert.Equal(expectedBranch, request.PrHeadBranch);
+    }
+
     private static async Task<FakeLauncher> LaunchAgent(JsonObject nodeConfig, bool? repoAllowPush, string mode)
     {
         var (launching, _, launcher, runId, nodeId) = await Setup(new GraphNode(NodeId.From("agent"), "run_agent", Title: null, nodeConfig, OnFailure: null), repoAllowPush, mode);
@@ -88,7 +130,8 @@ public sealed class WorkflowPushApprovalTests
     private static async Task<(AgentNodeLaunching Agent, SkillNodeLaunching Skill, FakeLauncher Launcher, WorkflowRunId RunId, NodeId NodeId)> Setup(
         GraphNode node,
         bool? repoAllowPush,
-        string mode)
+        string mode,
+        SkillPrResolver? prResolver = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -114,7 +157,8 @@ public sealed class WorkflowPushApprovalTests
             new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
             recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store));
         var agentLaunching = new AgentNodeLaunching(reading, workflows, new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")), starting);
-        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review), new GraphModelPortAdapter(new FakeModelPort()), starting);
+        var prChampion = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
+        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver };
         return (agentLaunching, skillLaunching, launcher, runId, node.Id);
     }
 
@@ -132,5 +176,53 @@ public sealed class WorkflowPushApprovalTests
         public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForRepo(RepoName repo, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<IReadOnlyList<LaunchRow>>> Since(DateTimeOffset since, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class StubForgeRepos(PullRepo repo) : IForgeRepos
+    {
+        public ValueTask<Result<PullRepo>> OfWorkspace(string workspace, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(repo));
+    }
+
+    private sealed class StubPullRequests(PullView view) : IPullRequests
+    {
+        public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view));
+
+        public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<PullThread>>> Threads(string link, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<PullMergeOutcome>> Merge(PullMerge request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<PullDelivery>> Reply(PullReply request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<PullDelivery>> React(PullReaction request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<PullPushOutcome>> PushBranch(PullBranchPush push, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<OpenedPull>> Open(OpenPull request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<Unit>> Update(string link, string? title, string? body, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<Unit>> Retarget(string link, string newBase, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<string>> DefaultBranch(PullRepo repo, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<PullFiles>> Files(string link, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<string>> FileText(string link, string path, string sha, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

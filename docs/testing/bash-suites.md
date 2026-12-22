@@ -100,6 +100,7 @@ bash scripts/tests/skill-lock-portable.test.sh   # skills/_shared/skill-lock.sh 
 bash scripts/tests/skill-lock-reclaim-race.test.sh   # two waiters reclaiming one dead holder of a skill-lock.sh lock never both hold it (#2569): a PATH rm stub holds one waiter at its remove until the other has taken the lock
 bash scripts/tests/skill-lock-release-guard.test.sh   # a non-owner release_lock and a dead-guard cleanup never destroy another waiter's lock or guard (#2581): a PATH mv stub plays a waiter that takes the lock in a release gap, a PATH rm stub plays one that makes a fresh guard during a dead-guard cleanup
 bash scripts/tests/ui-before-after-stack-parallel.test.sh   # #2596: two copies of skills/ui-before-after/scripts/stack.test.sh at once must both exit 0 (each copy claims its own free 7-port block below 32768)
+bash skills/ui-before-after/scripts/paths.test.sh   # lib/paths.sh defaults (web-app root, out root, state dir) follow the checkout and its repo slug in bash and zsh, env overrides win, and no ui-before-after script names a fixed repo or checkout path
 bash skills/autoplan/scripts/rounds.test.sh   # /autoplan's rounds.sh (#4929) on temp plan folders and packets: round folders and paths, the snapshot and plan.diff, touched surfaces, which lenses run or carry their pass, the prior-findings files, the lens header and trailing verdict check, finish (ledger ids and statuses, the verdict rule, MISSING and INVALID lenses, the latest copy), mark, the 3-round converge cap, usage exit 2
 bash scripts/tests/find-duplicate-skills.test.sh
 bash scripts/tests/weeklyretro-shortlog.test.sh   # #1898: /weeklyRetro's `git shortlog` names a revision, so it lists authors with no terminal on stdin
@@ -161,6 +162,7 @@ bash scripts/tests/ci-lane-budgets.test.sh
 bash scripts/tests/tmux-isolation.test.sh   # scripts/ci/tmux-isolation.sh: no test runs a tmux outside scripts/test-tmux.sh, -L, -S or AW_TMUX
 bash scripts/tests/test-ports.test.sh   # scripts/ci/test-ports.sh: no *.test.sh binds a literal listener port or assigns digits to a *PORT variable without a "test-ports: ok <reason>" waiver (#2597)
 bash scripts/tests/ui-checks-xvfb-lib.test.sh   # tests/ui-checks/xvfb-lib.sh with a fake Xvfb: the display is stopped by pid on exit and an existing EXIT trap still runs
+bash scripts/tests/ui-checks-e2e-lib.test.sh   # Linux only, by hand: it skips on CI's macOS bash job. tests/ui-checks/e2e-lib.sh and run-e2e.sh with no Sindri binary: the pid ledger (live, gone, reused pid), wait_until's deadline, a failed check counted without stopping the next, BOARD_E2E_FAIL_AT, and run-e2e.sh listing every process a command started as gone after a pass, a failure, a timeout and a kill, ALIVE and exit 3 for one that outlived its run, and the stub CLIs
 bash scripts/tests/test-tmux.test.sh
 bash scripts/tests/sindri-smoke-normalize.test.sh
 bash scripts/tests/aot-smoke-helpers.test.sh   # src/Sindri/aot-smoke/helpers.sh with a fake sindri: a session's manual service run gets past a scheduled run's SND-JOB-409 (#1949)

@@ -60,6 +60,15 @@ internal sealed class FileCodeIndexPins(Func<string, string?> environment) : ICo
             return File.Exists(given) ? given : null;
         }
 
+        // why: installed C# binaries live under $AW_STATE_DIR/bin/cs/<stamp>/ where walking up BaseDirectory never reaches the toolkit checkout
+        foreach (var candidate in ToolkitCandidates())
+        {
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             var candidate = Path.Combine(dir.FullName, "context", "code-index.lock");
@@ -70,5 +79,23 @@ internal sealed class FileCodeIndexPins(Func<string, string?> environment) : ICo
         }
 
         return null;
+    }
+
+    private IEnumerable<string> ToolkitCandidates()
+    {
+        if (environment("AW_TOOLKIT") is { Length: > 0 } toolkit)
+        {
+            yield return Path.Combine(toolkit, "context", "code-index.lock");
+        }
+
+        if (environment("AW_STATE_DIR") is { Length: > 0 } state)
+        {
+            yield return Path.Combine(state, "toolkit", "context", "code-index.lock");
+        }
+
+        if (environment("HOME") is { Length: > 0 } home)
+        {
+            yield return Path.Combine(home, ".agentic-workflow", "toolkit", "context", "code-index.lock");
+        }
     }
 }
