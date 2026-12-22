@@ -13,12 +13,13 @@ internal static class PlanEnvironment
         var r = c.Request;
         var host = r.Host.Environment;
         string FromHost(string name, string fallback) => host.TryGetValue(name, out var v) && v.Length > 0 ? v : fallback;
+        string Term() => host.TryGetValue("TERM", out var v) && v.Length > 0 && !string.Equals(v, "dumb", StringComparison.OrdinalIgnoreCase) ? v : "xterm-256color";
         List<PlanEnvVar> env =
         [
             Var("PATH", $"{c.RunArea}/shims:{c.StateDir}/bin-r1b:{ToolPath(r.Host, FromHost("PATH", FallbackPath))}"),
             Var("HOME", c.Home),
             Var("LANG", FromHost("LANG", "C.UTF-8")),
-            Var("TERM", FromHost("TERM", "xterm-256color")),
+            Var("TERM", Term()),
             Var("TMPDIR", "/tmp"),
             Var("TMPPREFIX", "/tmp/zsh"),
             Var("USER", FromHost("USER", "owner")),
