@@ -133,6 +133,7 @@ case "$1" in
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
     mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
+    [ ! -f "$F/app-link" ] || ln -s /etc/hostname "$app/leak"
     # the project's own export compliance answer, when a test gives it one
     [ ! -f "$F/app-plist" ] || python3 -I -c 'import plistlib,sys; p=sys.argv[1]; d=plistlib.load(open(p,"rb")); d["ITSAppUsesNonExemptEncryption"]=True; plistlib.dump(d, open(p,"wb"))' "$app/Info.plist" ;;
   run) # aw-ui-driver: what it was asked, one line a call; a text in driver-miss is not on the screen

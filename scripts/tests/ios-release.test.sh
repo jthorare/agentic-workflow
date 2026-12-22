@@ -20,7 +20,7 @@ cp -R "$ROOT/scripts/mac" "$W/scripts/"; cp "$ROOT"/scripts/ios-* "$W/scripts/" 
 echo '{"sdk":{"version":"10.0.403"}}' >"$W/global.json"; echo '<Project><ItemGroup><ProjectReference Include="..\Aw.Sindri.Ui\Aw.Sindri.Ui.csproj" /></ItemGroup></Project>' >"$W/$P"
 echo '<Project><ItemGroup><ProjectReference Include="..\..\Kernel\Kernel.csproj" /><AvaloniaResource Include="..\..\..\assets\**" /></ItemGroup></Project>' >"$W/$U/Aw.Sindri.Ui.csproj"
 echo '<Project/>' >"$W/src/Kernel/Kernel.csproj"
-printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$G" >"$H/.gitconfig"; unset GIT_CONFIG_GLOBAL
+echo "url.$G.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"; unset GIT_CONFIG_GLOBAL
 commit() { mkdir -p "$W/$(dirname "$1")"; echo "$RANDOM$RANDOM" >>"$W/$1"; git -C "$W" add -A; git -C "$W" commit -qm "$1"; git -C "$W" push -q "$G" main; git -C "$W" rev-parse HEAD; }
 ci() { # ci SHA STATUS CONCLUSION [NAME] [APP]
   jq -n --arg s "$2" --arg c "$3" --arg n "${4:-CI result}" --arg a "${5:-github-actions}" '{check_runs:[{name:"Other job",app:{slug:"github-actions"},status:"completed",conclusion:"failure"},{name:$n,app:{slug:$a},status:$s,conclusion:(if $c == "" then null else $c end)}]}' >"$F/gh/repos_acme_app_commits_$1_check_runs.json"
@@ -69,7 +69,7 @@ for x in Aw.UiDriver.Avalonia.dll Aw.UiDriver.Core.aotdata.arm64; do
   rel --dry-run; expect "and a dry run says it too ($x)" 1 "UI driver"; rm "$F/app-extra"
 done
 fresh; ci "$A" completed failure
-mv "$R" "$T/R"; green "$A"; printf '[url "%s"]\n\tinsteadOf = https://github.com/jthorare/agentic-workflow.git\n' "$G" >>"$H/.gitconfig"; cp "$F/gh/repos_acme_app_commits_${A}_check_runs.json" "$F/gh/repos_jthorare_agentic_workflow_commits_${A}_check_runs.json"
+mv "$R" "$T/R"; green "$A"; echo "url.$G.insteadOf=https://github.com/jthorare/agentic-workflow.git" >>"$F/insteadof"; cp "$F/gh/repos_acme_app_commits_${A}_check_runs.json" "$F/gh/repos_jthorare_agentic_workflow_commits_${A}_check_runs.json"
 rel --dry-run; expect "works before any setup, and names what is missing" 0 "release.conf" "AuthKey.p8" "would upload"; rm -rf "$R"; mv "$T/R" "$R"
 
 echo "== Apple's encryption question is the owner's to answer"
@@ -79,6 +79,18 @@ check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; check_not "no App St
 rel --dry-run; expect "a dry run goes on and names it" 0 "would upload" "ITSAppUsesNonExemptEncryption is not set"
 fresh; green "$A"; conf ITSAppUsesNonExemptEncryption maybe; rel; expect "only true or false" 1 "must be true or false"; none "bad answer"
 fresh; green "$A"; echo '<key>ITSAppUsesNonExemptEncryption</key><true/>' >"$F/app-plist"; rel; expect "the project says otherwise: stops" 1 "say different things"; none "two answers"; rm "$F/app-plist"
+
+echo "== the build gets no key"
+fresh; green "$A"; rel; expect "published" 0 "uploaded $A"
+check "no git call reads the user's git config" test -z "$(grep -v '^/dev/null$' "$MAC/calls/git.config")"
+check "the build runs under Seatbelt" called sandbox-exec "dotnet build"
+check_not "the signing step does not" grep -q -- "-exportArchive" "$MAC/calls/sandbox-exec"
+check "the profile denies the signing folder" grep -qF "(deny file-read* file-write* (subpath \"$R\"))" "$F/last-profile"
+check "and opens only the copy of the code and the build's package cache" test "$(sed -n 's/^(allow file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$F/last-profile" | tr '\n' ' ')" = "$R/src $R/nuget "
+check "and denies the keychain" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer")' "$F/last-profile"
+check "a package cache of its own" grep -qx "NUGET_PACKAGES=$R/nuget" "$MAC/env/dotnet"
+fresh; green "$A"; touch "$F/sandbox-open"; rel; expect "Seatbelt that stops nothing: nothing is built" 1 "Seatbelt"; none "open sandbox"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/sandbox-open"
+fresh; green "$A"; touch "$F/app-link"; rel; expect "a link in the built app is not uploaded" 1 "link"; none "a link"; rm "$F/app-link"
 
 echo "== only a green commit of main"
 fresh; ci "$A" completed failure; rel; expect "red" 0 "not published: CI is red at $A"; none red
