@@ -113,6 +113,43 @@ public sealed class WorkflowPushApprovalTests
         Assert.Equal(expectedBranch, request.PrHeadBranch);
     }
 
+    private const string Reviewed = "2baeb6001a000000000000000000000000000000";
+    private const string Fixed = "66c6e3a495000000000000000000000000000000";
+
+    [Theory]
+    [InlineData(Reviewed, true)]
+    [InlineData("7777777777777777777777777777777777777777", true)]
+    [InlineData(Fixed, false)]
+    public async Task A_second_review_waits_until_the_PR_head_matches_the_local_fix(string head, bool waiting)
+    {
+        var config = new JsonObject
+        {
+            ["skill"] = "review",
+            ["repo"] = "web",
+            ["timeout"] = "1h",
+            ["inputs"] = new JsonObject { ["pr"] = "5750" },
+        };
+        var pulls = new StubPullRequests(new PullView(
+            "https://github.com/acme/web/pull/5750", PullState.Open, head, Mergeable: true, ReviewDecision: null, UnresolvedThreads: 0,
+            new PullChecks(PullChecksState.Passing, head, [], Passed: 1, Pending: 0), [], "main", HeadRef: "feature", HeadRepo: "acme/web"));
+        var repos = new StubForgeRepos(new PullRepo("github.com", "acme", "web"));
+        var (_, launching, launcher, runId, nodeId) = await Setup(
+            new GraphNode(NodeId.From("review_2"), "run_skill", Title: null, config),
+            repoAllowPush: false, WorkflowRunMode.Live, new SkillPrResolver(pulls, repos), afterFix: true);
+
+        var result = await launching.Launch(new AgentNodeRef(runId, nodeId, ItemIndex: 0), Token);
+
+        Assert.Equal(waiting, result.Started.Launched.Waiting);
+        if (waiting)
+        {
+            Assert.Empty(launcher.Requests);
+        }
+        else
+        {
+            Assert.Single(launcher.Requests);
+        }
+    }
+
     private static async Task<FakeLauncher> LaunchAgent(JsonObject nodeConfig, bool? repoAllowPush, string mode)
     {
         var (launching, _, launcher, runId, nodeId) = await Setup(new GraphNode(NodeId.From("agent"), "run_agent", Title: null, nodeConfig, OnFailure: null), repoAllowPush, mode);
@@ -131,7 +168,8 @@ public sealed class WorkflowPushApprovalTests
         GraphNode node,
         bool? repoAllowPush,
         string mode,
-        SkillPrResolver? prResolver = null)
+        SkillPrResolver? prResolver = null,
+        bool afterFix = false)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -142,10 +180,30 @@ public sealed class WorkflowPushApprovalTests
         var spec = new GraphSpec(Version: 1, "Push test", Description: null, "unlimited", Resources: null,
             [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), node],
             [new GraphEdge(NodeId.From("start"), Output: null, node.Id)]);
-        _ = (await workflows.Create(id, slug, spec, "owner", Token)).Value;
         var runId = WorkflowRunId.Of(slug, revision: 1, occurrence: 1);
         var options = string.Equals(mode, WorkflowRunMode.Test, StringComparison.Ordinal) ? """{"withAgents":true}""" : null;
         _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, """{"kind":"manual"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null, Mode: mode, TestOptions: options), Token)).Value;
+        if (afterFix)
+        {
+            var first = node with { Id = NodeId.From("review_1") };
+            var fix = node with { Id = NodeId.From("fix_1"), Config = node.Config.DeepClone().AsObject() };
+            fix.Config["skill"] = "address-review";
+            spec = spec with
+            {
+                Nodes = [spec.Nodes[0], first, fix, node],
+                Edges = [new GraphEdge(spec.Nodes[0].Id, null, first.Id), new GraphEdge(first.Id, "needsChanges", fix.Id), new GraphEdge(fix.Id, "done", node.Id)],
+            };
+            var reviewOutput = new JsonObject { ["status"] = "succeeded", ["outcome"] = "needsChanges", ["commit"] = Reviewed };
+            var fixOutput = new JsonObject
+            {
+                ["status"] = "succeeded", ["outcome"] = "done", ["commit"] = Fixed, ["branch"] = "wf/drafts/1-1/work",
+                ["usage"] = new JsonObject { ["emptyDiff"] = false },
+            };
+            _ = (await runs.RecordNodeRun(new NodeRun(runId, first.Id, 0, NodeRunStatus.Succeeded, first.Config.ToJsonString(), reviewOutput.ToJsonString(), false, null, null), Token)).Value;
+            _ = (await runs.RecordNodeRun(new NodeRun(runId, fix.Id, 0, NodeRunStatus.Succeeded, fix.Config.ToJsonString(), fixOutput.ToJsonString(), false, null, null), Token)).Value;
+        }
+
+        _ = (await workflows.Create(id, slug, spec, "owner", Token)).Value;
         var sandbox = repoAllowPush is { } allow
             ? new SandboxSettings(Repos: new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal) { ["web"] = new(AllowPush: allow) })
             : null;
