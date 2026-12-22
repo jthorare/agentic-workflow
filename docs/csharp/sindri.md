@@ -1374,3 +1374,13 @@ The scheduler leaves the first two minutes free of scheduled index builds and ma
 ## MCP stdio gateway
 
 `sindri gateway stdio [--repo NAME]` is a stdio MCP server a provider can register in place of the HTTP endpoint (Executor MCP layer, PR 3). It forwards each JSON-RPC line to the stateless `/sindri/mcp`, finds the control plane's port again on every try, and survives a Sindri restart: a call waits with bounded backoff (100 ms doubling to 5 s) and answers `SND-GW-002` (-32001) after 30 s. It advertises `tools.listChanged` and writes `notifications/tools/list_changed` when Sindri comes back or when the polled `tools/list` (every 2 s once the client initialized) changes, such as when a toolkit starts or `mcp.surface` is edited. Without `--repo` it takes the repo of the working directory from the profile. It never starts Sindri. At most 32 requests are in flight; further input lines wait. stdout holds frames only; diagnostics go to stderr.
+
+## Replying from a board card
+
+The box under a stored card's detail panel, `sindri board card reply <card> (--text <text> | --stdin) [--reply-id <uuid>]`, the MCP tool `board_card_reply` and
+`POST /sindri/boards/cards/{card}/reply` send one reply. It goes to the question the card's run is asking, else to the terminal of the run's live launch or of a
+launch linked to the card (tmux only, one line). Nothing is started or resumed. Exit 0 delivered, 3 delivery unknown, 2 refused and nothing sent.
+
+A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
+destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
+`sindri board card show <card>` lists the delivered replies and where the next one would go.

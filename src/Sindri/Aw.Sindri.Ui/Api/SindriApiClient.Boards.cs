@@ -66,6 +66,18 @@ internal sealed partial class SindriApiClient
         Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardMove, cancellationToken, new CallOptions(Content: AwJson.Serialize(new MoveBoardCardBody(card, column, version), Json)));
 
     /// <inheritdoc />
+    public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
+        Get<CardReplyDetailView>(api, BoardRoutes.CardDetail(card), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken) =>
+        Call<CardReplyResult>(api, HttpMethod.Post, BoardRoutes.CardReply(card), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
+    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
+        Call<CardReplyResult>(api, HttpMethod.Post, BoardRoutes.CardReply(card) + "/release", cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken) =>
         Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardHandsOff, cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardCardHandsOffBody(card, on, version), Json)));
 

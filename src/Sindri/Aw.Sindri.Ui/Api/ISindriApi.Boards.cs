@@ -99,6 +99,29 @@ internal partial interface ISindriApi
     /// <returns>The updated card or an error.</returns>
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/board-cards/{card}: the card's replies and where the next one goes.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The replies or an error.</returns>
+    public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/cards/{card}/reply: sends one reply.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="body">The reply.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The outcome or an error.</returns>
+    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/cards/{card}/reply/release: frees an uncertain send.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="body">The outstanding reply.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The outcome or an error.</returns>
+    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/board-cards/hands-off: sets a card's hands-off flag.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="card">The card's id.</param>

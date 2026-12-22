@@ -9,7 +9,7 @@
        while keeping card actions in the header and full metadata/notes one click away via the Chat | Details toggle. -->
   <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasDetailChat}" IsVisible="{Binding HasSelectedCard}"
           AutomationProperties.Name="{Binding SelectedCard.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
-    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
       <!-- Fixed Header: IssueKey + Title + Close + Workflow Run Chip + Action Bar + Chat | Details Toggle -->
       <StackPanel Grid.Row="0" Spacing="8">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
@@ -144,7 +144,7 @@
           </StackPanel>
         </Border>
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
-        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" MinHeight="320" />
+        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" MinHeight="200" />
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->
@@ -250,6 +250,20 @@
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
+
+      <!-- Reply box, on both tabs: history, where the reply goes, and Send -->
+      <StackPanel x:Name="DetailReplySection" Grid.Row="2" Spacing="6" IsVisible="{Binding ShowReply}">
+        <ScrollViewer MaxHeight="140" IsVisible="{Binding HasReplyHistory}" HorizontalScrollBarVisibility="Disabled">
+          <SelectableTextBlock x:Name="DetailReplyHistory" Classes="caption" Text="{Binding ReplyHistoryText}" TextWrapping="Wrap" AutomationProperties.Name="Replies" />
+        </ScrollViewer>
+        <TextBlock x:Name="DetailReplyStatus" Classes="caption subtle" Text="{Binding ReplyStatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+          <TextBox x:Name="DetailReplyBox" Text="{Binding ReplyDraft, Mode=TwoWay}" PlaceholderText="Reply to the agent…" MaxLength="4000" KeyDown="OnReplyKeyDown" AutomationProperties.Name="Reply" />
+          <Button x:Name="DetailReplySend" Grid.Column="1" Classes="board-btn-primary" Content="Send" Click="OnSendReply" IsEnabled="{Binding CanSendReply}" AutomationProperties.Name="Send reply" />
+          <Button x:Name="DetailReplyRelease" Grid.Column="2" Content="Release after checking" Click="OnReleaseReply" IsVisible="{Binding CanReleaseReply}"
+                  ToolTip.Tip="Only after you checked the agent's conversation: sending again can repeat the command." />
+        </Grid>
+      </StackPanel>
     </Grid>
   </Border>
 </UserControl>
