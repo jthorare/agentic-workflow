@@ -33,7 +33,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         {
             if (!_viewed.TryGetValue(lease.Key, out var viewed))
             {
-                _viewed[lease.Key] = viewed = new Viewed(target.Foreign ? _foreignLinger : _linger);
+                _viewed[lease.Key] = viewed = new Viewed { Linger = target.Foreign ? _foreignLinger : _linger };
             }
 
             viewed.Leases.Add(lease);
@@ -238,9 +238,9 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         process.Dispose();
     }
 
-    private sealed class Viewed(TimeSpan linger)
+    private sealed class Viewed
     {
-        public TimeSpan Linger => linger;
+        public required TimeSpan Linger { get; init; }
 
         public List<TmuxControlLease> Leases { get; } = [];
 
