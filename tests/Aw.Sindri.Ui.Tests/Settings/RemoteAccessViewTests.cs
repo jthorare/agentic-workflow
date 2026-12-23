@@ -1,0 +1,72 @@
+using System.Net;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Settings;
+using Aw.Sindri.Ui.Views;
+
+namespace Aw.Sindri.Ui.Tests.Settings;
+
+/// <summary>Settings' Remote access card under the headless platform: read on opening Settings, drawn only when Sindri serves it, and a removal asks on the page.</summary>
+[Lane(TestLane.Integration)]
+public sealed class RemoteAccessViewTests : FrameHost
+{
+    private const string Served =
+        """{"enabled":true,"running":true,"listening":true,"closedReason":null,"remotePort":7411,"tunnel":"ssh -N -L 7411:127.0.0.1:7411 USER@HOST","sleep":"kept-awake","devices":[{"id":"dev_1","name":"Example phone","pairedAt":"2026-01-01T09:00:00Z","lastSeenAt":"2026-01-01T11:00:00Z","expiresAt":"2026-02-01T11:00:00Z","revokedAt":null}]}""";
+
+    [Fact]
+    public async Task Opening_Settings_shows_the_card_and_Remove_asks_before_it_revokes() => await OnUi(async () =>
+    {
+        Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served);
+        var (_, shell) = await Connected();
+        shell.GoTo(PageId.Settings);
+        using var settings = Page(shell.RemoteAccess);
+        var window = Show(settings);
+        await Until(window, () => shell.RemoteAccess.IsAvailable, "the card was never read");
+
+        Assert.True(Visible(window, "RemoteAccessSettingsSlot"));
+        var remove = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Remove Example phone");
+        remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.True(Visible(window, "RemoteRemoveAsk"));
+        Assert.Empty(Server.RemoteWrites);
+        Named<SelectableTextBlock>(window, "RemoteTunnelText").BringIntoView();
+        Frame(window, "remote-access-ask", "remote-");
+
+        Named<Button>(window, "RemoteRemoveKeep").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Frame(window, "remote-access", "remote-");
+        Assert.False(Visible(window, "RemoteRemoveAsk"));
+    });
+
+    [Fact]
+    public async Task A_Sindri_without_the_routes_draws_no_card() => await OnUi(async () =>
+    {
+        var (_, shell) = await Connected();
+        shell.GoTo(PageId.Settings);
+        using var settings = Page(shell.RemoteAccess);
+        var window = Show(settings);
+        Settle(window);
+
+        Assert.False(Visible(window, "RemoteAccessSettingsSlot"));
+        Frame(window, "remote-access-none", "remote-");
+    });
+
+    private static SettingsViewModel Page(ViewModels.Remote.RemoteAccessViewModel card) =>
+        new(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { RemoteAccess = card };
+
+    private static Window Show(SettingsViewModel settings)
+    {
+        var window = new Window { Width = 900, Height = 760, Content = new ScrollViewer { Content = new SettingsView { DataContext = settings }, Margin = new Avalonia.Thickness(24) } };
+        window.Show();
+        Settle(window);
+        return window;
+    }
+}
