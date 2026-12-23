@@ -336,6 +336,14 @@ internal sealed partial class FakeSindriApi
         return (list, removed);
     }
 
+    internal List<LinkBoardCardBody> LinkedCards { get; } = [];
+
+    public Task<Result<BoardCardChangedResult>> LinkBoardCard(Uri api, LinkBoardCardBody body, CancellationToken cancellationToken)
+    {
+        LinkedCards.Add(body);
+        return Task.FromResult<Result<BoardCardChangedResult>>(BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
+    }
+
     internal CardReplyDetailView CardReplies { get; set; } = new();
 
     public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>

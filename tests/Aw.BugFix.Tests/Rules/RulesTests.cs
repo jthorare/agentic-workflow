@@ -19,11 +19,25 @@ public sealed class RulesTests
         Assert.Equal("Line one.\nLine two.", handoff.RootCause);
     }
 
+    // a result cell may explain itself after the word (issue 5815)
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("confirmed, four mismatches, zero with -z", nameof(HypothesisResult.Confirmed))]
+    [InlineData("ruled out, separate inputs", nameof(HypothesisResult.RuledOut))]
+    [InlineData("ruled-out (no call reaches it)", nameof(HypothesisResult.RuledOut))]
+    [InlineData("untested: no fixture", nameof(HypothesisResult.Untested))]
+    public void The_handoff_parser_reads_the_leading_word_of_a_result(string cell, string result)
+    {
+        var handoff = World.Ok(HandoffParser.Parse($"status: diagnosed\n## Hypotheses\n| # | h | f | l | r |\n|-|-|-|-|-|\n| 1 | h | f | l | {cell} |\n"));
+
+        Assert.Equal(result, Assert.Single(handoff.Hypotheses).Result.ToString());
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("## Hypotheses\n", "no status: line")]
     [InlineData("status: diagnosed\n", "no ## Hypotheses section")]
     [InlineData("status: diagnosed\n## Hypotheses\n| # | h | f | l | r |\n|-|-|-|-|-|\n| x | h | f | l | confirmed |\n", "malformed hypotheses row")]
     [InlineData("status: diagnosed\n## Hypotheses\n| # | h | f | l | r |\n|-|-|-|-|-|\n| 1 | h | f | l | maybe |\n", "malformed hypotheses row")]
+    [InlineData("status: diagnosed\n## Hypotheses\n| # | h | f | l | r |\n|-|-|-|-|-|\n| 1 | h | f | l | confirmed-ish |\n", "malformed hypotheses row")]
     public void The_handoff_parser_names_what_is_missing(string markdown, string reason)
     {
         var error = World.Refused(HandoffParser.Parse(markdown), BugFixErrors.HandoffRefused);
