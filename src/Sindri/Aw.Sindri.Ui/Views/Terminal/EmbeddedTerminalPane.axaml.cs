@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Terminal;
 
