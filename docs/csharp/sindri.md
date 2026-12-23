@@ -884,16 +884,26 @@ MCP exposes full human/agent parity through these `board_*` tools: `board_list`,
 
 | Verb | Route | What it does |
 |---|---|---|
-| `sindri board card add <board> --title <text>` | `POST /sindri/board-cards` | Adds a card, or updates the title and key of the card that work already has. It never moves the column. |
+| `sindri board card add <board> --title <text>` | `POST /sindri/board-cards` | Adds a card, or updates the title and key of the card that work already has. It never moves the column. The board's add box also sends `titleMayNameIssue` (see "Adding an issue from the add box"). |
 | `sindri board card link <card> --pr\|--run\|--session\|--branch\|--evidence <ref>` | `POST /sindri/board-cards/link` | Links a card. `--primary` makes the PR the primary one. What another card holds is `SND-CARD-001`. |
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
 | `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
-| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a removed card back in its column. |
+| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a card that was removed, or that cleanup archived, back in its column. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
 `--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+
+### Adding an issue from the add box
+
+A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
+
+1. The board has a card of that issue: that card stays as it is.
+2. The card was removed, or cleanup archived it: it comes back in the column you typed in.
+3. The board has no card: Sindri adds one. When no tracker gives a title within 3 seconds, the card keeps the text you pasted.
+
+A new or returning card of a closed issue goes hands-off, as after a restore, so cleanup leaves it on the board.
 
 ### Remove from board and restore
 
@@ -902,7 +912,7 @@ The card menu's **Remove from board** (with **Undo**), MCP `board_card_remove` a
 While a card is removed:
 
 - A move or a reopen is refused (`SND-CARD-409`), and automation treats it like a hands-off card (`SND-BOARD-003`), so no run starts on it.
-- Linear sync, an upsert and `sindri session bind` don't bring it back. Its open PR doesn't come back as a PR-only card.
+- Linear sync, an upsert and `sindri session bind` don't bring it back; pasting its issue into the board's add box does. Its open PR doesn't come back as a PR-only card.
 - The board lists it: **Removed (N)** on the page, the `Removed` block of `sindri board show`, and `board.removed` in the API.
 
 A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
@@ -1047,7 +1057,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 
 | Code | When |
 |---|---|
-| `SND-TRIAGE-001` | A session or service answered a high-risk question (push, merge, deploy, delete, extra usage, or an `action` the triage doesn't know as harmless), or one whose risk the views can't confirm yet: it stays for the owner. Any caller may answer a low-risk question. The owner's reopen of a high-risk row gets the same code: only the owner answers it |
+| `SND-TRIAGE-001` | A session or service answered a high-risk question (push, merge, deploy, delete, extra usage, or an `action` the triage doesn't know as harmless), or one whose risk the views can't confirm yet: it stays for the owner. A paired device counts as the owner. Any caller may answer a low-risk question. The owner's reopen of a high-risk row gets the same code: only the owner answers it |
 | `SND-TRIAGE-002` | Reopen of an inbox-triage row that is already settled |
 | `SND-TRIAGE-003` | Reopen of an inbox-triage row that is not held |
 | `SND-TRIAGE-004` | No inbox-triage row for that question key, or the views haven't folded it yet (the dispatcher waits and tries again) |
@@ -1064,6 +1074,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-001` | The Centralized Mate is not running, so there is no session to attach to (404; fix: `sindri mate restart`) |
 | `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
 | `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
+| `SND-MATE-008` | A start with `onlyIfStopped`: Rex or tmux did not say in time whether the Mate runs, so nothing was started or stopped (503; try again) |
 | `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
 | `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
 | `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
@@ -1328,6 +1339,33 @@ A failure that names an expected policy refusal gets no draft: the list is `Self
 - `unreadable` is true when the folder is there and Sindri can't list it. `count` is then 0 and means "not known".
 
 The status leaves `selfHeal` out while there is no draft and the folder can be read, or is not there yet. A draft is not a health problem: `health.word` does not change. The System page shows the field as one line and a toast (`docs/csharp/sindri-ui.md`, "What the Health page shows").
+
+## Remote access (issue 5561)
+
+Whenever Sindri runs, it opens a second port on `127.0.0.1` (default 7411, `AW_SINDRI_REMOTE_PORT`), unless someone ran `sindri remote off`. Another machine reaches it through `ssh -N -L 7411:127.0.0.1:7411 <user>@<host>`. The full rules are in `docs/sindri/remote.md`.
+
+| Command | What it does | Exit |
+|---|---|---|
+| `sindri remote status [--json]` | Prints on or off, why a port is closed, the ssh tunnel command, the address and each paired device. `GET /sindri/remote`. Never starts serve. Works over `ssh <host> sindri remote status --json`. | 0 on and listening, 1 off or not running, 2 refused |
+| `sindri remote on [--json]` | Opens the port again after an `off` and records it. `POST /sindri/remote/on`. | 0 ok, 1 not running, 2 refused |
+| `sindri remote off [--json]` | Ends every open remote connection and closes the port. The pairings stay. The choice holds over restarts and upgrades. `POST /sindri/remote/off`. | 0 ok, 1 not running, 2 refused |
+| `sindri remote pair [--json]` | Prints a pair code that lives 5 minutes. `POST /sindri/remote/pair-codes`. | 0 ok, 1 not running, 2 refused (`SND-REMOTE-004` when off) |
+| `sindri remote revoke <device> [--json]` | Revokes the device and ends its open connections. `POST /sindri/remote/devices/{id}/revoke`. | 0 ok, 1 not running, 2 refused or `SND-REMOTE-007` |
+| `sindri serve install-daemon [--remove] [--dry-run]` | macOS: installs or removes the launchd job that runs `sindri serve` at login. In process. | 0 ok, 1 `launchctl` failed, 2 usage or not macOS (`SND-REMOTE-006`) |
+
+`off` and `revoke` are open to a person and to every agent session. `status`, `on` and `pair` are open to a person and to a session that sends this start's token, so not to a sandboxed one (`SND-AUTH-002`). A paired device gets `SND-AUTH-002` for all five.
+
+The remote port serves these routes of its own. A paired device also reaches the API routes on the allow list in `RemoteScope`.
+
+| Route | Credential | What it answers |
+|---|---|---|
+| `GET /app`, `GET /app/{path}` | none | The page files. They hold no data. |
+| `GET /app/ready` | none | `{"service":"sindri-remote","installId":"..."}` |
+| `POST /app/pair` | the pair code | `{deviceId, name, token}`. The client keeps the token and sends it in a header. |
+| `POST /app/ticket` | the device | `{ticket, expiresAt}`: one WebSocket on the named path within 30 seconds. |
+| `GET /app/session` | the device | `{deviceId, name}` of the calling device. |
+
+Ledger table `paired_devices` (migration 0033) holds each device's id, name, credential hash and times. A device unused for 30 days has to pair again. `pair_codes` holds each code's hash, its expiry and whether it was used or burned. `remote_state` holds on or off. `remote_install` holds the install id.
 
 ## Outcome cohort contract (issue 5262, PR 1)
 

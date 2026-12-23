@@ -69,6 +69,10 @@ internal sealed partial class SindriApiClient
         Call<WorkflowRunSeen>(api, HttpMethod.Post, WorkflowRoutes.Seen(runId), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Notices.ShownNotice> notices, CancellationToken cancellationToken) =>
+        Call<Notices.NoticesCleared>(api, HttpMethod.Post, "/sindri/needs-you/notices/clear", cancellationToken, new CallOptions(Content: AwJson.Serialize(new Notices.ClearNoticesBody(notices), Json)));
+
+    /// <inheritdoc />
     public Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>
         Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.TakeOver(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(new AgentNodeBody(itemIndex), Json)));
 

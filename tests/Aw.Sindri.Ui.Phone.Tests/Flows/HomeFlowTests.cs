@@ -67,7 +67,7 @@ public sealed class HomeFlowTests
         Flow(async home =>
         {
             await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
-            _rig.Machine.SindriRunning = false;
+            (_rig.Machine.SindriRunning, _rig.Http.Up) = (false, false);
             stream.SetResult();
             await _rig.Until(() => _rig.Sindri.Calls.Where(static call => call == "GET /sindri/events").Take(3).Count() == 2, clock: true);
             await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);

@@ -124,7 +124,7 @@ internal sealed class ContextScopes(IApprovedProfile approvals, ICallerContextAc
     /// <returns>The engine's caller.</returns>
     internal static ContextCaller Caller(CallerContext? caller) => caller switch
     {
-        { Class: CallerClass.Human } => new ContextCaller(ContextCallerKind.Human, Repo: null, Client(caller.Actor)),
+        { Class: CallerClass.Human or CallerClass.RemoteHuman } => new ContextCaller(ContextCallerKind.Human, Repo: null, Client(caller.Actor)),
         { Class: CallerClass.Session } => new ContextCaller(ContextCallerKind.Session, caller.Repo is { } repo && ContextRepoName.TryFrom(repo.Value, out var name) ? name : null, Client(caller.Actor)),
         _ => new ContextCaller(ContextCallerKind.Service, Repo: null, ContextClient.Service),
     };

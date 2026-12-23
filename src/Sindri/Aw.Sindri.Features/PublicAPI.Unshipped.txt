@@ -7103,3 +7103,5 @@ override Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.GetHashCode() -> 
 override Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.ToString() -> string!
 static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator !=(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? left, Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? right) -> bool
 static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator ==(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? left, Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? right) -> bool
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
