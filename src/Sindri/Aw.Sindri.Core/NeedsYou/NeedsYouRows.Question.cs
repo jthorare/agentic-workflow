@@ -26,23 +26,6 @@ public static partial class NeedsYouRows
             return cli.Error;
         }
 
-        var workflow = question.Run.Value[..question.Run.Value.IndexOf('@', StringComparison.Ordinal)];
-        var reason = new List<string> { $"The workflow {workflow} asks" + (question.Item is { } item ? $" about item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}." : ".") };
-        if (question.Choices.Count > 0)
-        {
-            reason.Add("Choices: " + string.Join(", ", question.Choices) + ".");
-        }
-
-        if (question.TimeoutAt is { } deadline)
-        {
-            reason.Add($"If nobody answers by {deadline.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC it " + (question.Default is { } fallback ? $"answers '{fallback}'." : "answers with nothing."));
-        }
-
-        if (cli.Value.Text.Contains("<run>", StringComparison.Ordinal))
-        {
-            reason.Add($"In the command, use {question.Run.Value}/{question.Node.Value}.");
-        }
-
         return new NeedsYouRow(
             NeedsYouRowIds.WorkflowQuestion(question.Run, question.Node, question.Item),
             NeedsYouKind.Question,
@@ -50,7 +33,7 @@ public static partial class NeedsYouRows
             new NeedsYouSubject(SubjectKind.WorkflowRun, RunSubject(question.Run)),
             Item: null,
             SafeText.Clean(scrubber, question.Question, TitleMax),
-            SafeText.Clean(scrubber, string.Join(' ', reason), ReasonMax),
+            SafeText.Clean(scrubber, QuestionReason(question), ReasonMax),
             Repo: null,
             Urgency.Colour,
             since,
@@ -62,21 +45,30 @@ public static partial class NeedsYouRows
             cli.Value.Text,
             new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(question.Run), "Answer the question"))
         {
-            Choices = question.Choices.Count == 0 ? null : [.. question.Choices.Select(choice => SafeText.Clean(scrubber, choice, TitleMax))],
+            Choices = question.Choices.Count == 0 ? null : [.. question.Choices.Select(choice => SafeText.Escape(scrubber.Scrub(choice)))],
         };
     }
 
-    // why: the run and node are typed in when both are safe on a command line; a node id with '_' is not, and then the form stays a template
+    private static string QuestionReason(WorkflowQuestionPayload question)
+    {
+        var workflow = RunSlug(question.Run);
+        var reason = new List<string> { $"The workflow {workflow} asks" + (question.Item is { } item ? $" about item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}." : ".") };
+        if (question.Choices.Count > 0)
+        {
+            reason.Add("Choices: " + string.Join(", ", question.Choices) + ".");
+        }
+
+        if (question.TimeoutAt is { } deadline)
+        {
+            reason.Add($"If nobody answers by {deadline.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC it " + (question.Default is { } fallback ? $"answers '{fallback}'." : "answers with nothing."));
+        }
+
+        return string.Join(' ', reason);
+    }
+
     private static Result<CliForm> AnswerForm(WorkflowQuestionPayload question)
     {
         var form = CliForm.Parse(question.Item is null ? "sindri answer <run>/<node> [--text <text>] [--choice <choice>]" : "sindri answer <run>/<node> --item <item> [--text <text>] [--choice <choice>]");
-        if (form.IsError)
-        {
-            return form;
-        }
-
-        var filled = form.Value.Fill("run", question.Run);
-        filled = filled.IsError ? filled : filled.Value.Fill("node", question.Node);
-        return filled.IsError ? form : filled;
+        return form.Bind(command => command.Fill("run", question.Run)).Bind(command => command.Fill("node", question.Node));
     }
 }
