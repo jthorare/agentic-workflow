@@ -10,6 +10,8 @@
     <TargetFramework>net10.0-ios</TargetFramework>
     <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
+    <!-- The icon set in Assets.xcassets. -->
+    <AppIcon>AppIcon</AppIcon>
     <RootNamespace>Aw.Sindri.Ui.iOS.Host</RootNamespace>
     <ApplicationId Condition="'$(ApplicationId)' == ''">com.example.sindri</ApplicationId>
     <ApplicationTitle>Sindri</ApplicationTitle>
@@ -36,6 +38,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ImageAsset Include="Assets.xcassets/**/*.*" />
     <BundleResource Include="PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
   </ItemGroup>
 

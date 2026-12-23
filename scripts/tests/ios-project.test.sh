@@ -38,6 +38,23 @@ ok "the version and the bundle id are not in Info.plist" "" "$(grep -oE 'CFBundl
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
 ok "no file that every build would sign with" "" "$(find "$DIR" -name Entitlements.plist)"
 ok "the privacy file is in the app and reads as a plist" 3 "$(grep -c 'BundleResource Include="PrivacyInfo.xcprivacy"' "$PROJ" | grep -qx 1 && python3 -c 'import plistlib,sys; print(len(plistlib.load(open(sys.argv[1],"rb"))["NSPrivacyAccessedAPITypes"]))' "$DIR/PrivacyInfo.xcprivacy")"
+# The icon: the project names the set, takes the catalog, and the one image is 1024x1024 with no transparency (the App Store refuses anything else).
+icon() { python3 - "$1" <<'PY'
+import json, os, struct, sys
+s = sys.argv[1]
+try:
+    name = [i["filename"] for i in json.load(open(os.path.join(s, "Contents.json")))["images"] if i.get("size") == "1024x1024"][0]
+    b = open(os.path.join(s, name), "rb").read()
+    w, h, _, colour = struct.unpack(">IIBB", b[16:26])
+    alpha = colour in (4, 6) or b"tRNS" in b
+    print("ok" if b[:8] == b"\x89PNG\r\n\x1a\n" and (w, h) == (1024, 1024) and not alpha else f"{w}x{h} colour {colour}")
+except (OSError, KeyError, IndexError, ValueError, struct.error) as e:
+    print("missing", type(e).__name__)
+PY
+}
+ok "the app has its icon, 1024x1024 without transparency" ok "$(icon "$DIR/Assets.xcassets/AppIcon.appiconset")"
+ok "the project names the icon set" 1 "$(grep -c '<AppIcon>AppIcon</AppIcon>' "$PROJ")"
+ok "the icon is in the app" 1 "$(grep -c 'ImageAsset Include="Assets.xcassets/' "$PROJ")"
 ok "the solution doesn't hold it" 0 "$(grep -c 'Ui.iOS' AgenticWorkflow.slnx)"
 ok "no workflow builds an iPhone app" "" "$(grep -rnE 'Ui\.iOS|workload (install|restore)|xcodebuild|net[0-9.]+-ios|iossimulator' .github/workflows)"
 echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]
