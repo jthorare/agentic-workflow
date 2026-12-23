@@ -20,9 +20,9 @@ internal sealed class PhoneTerminal : IWallTerminal
 {
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
-    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), IsVisible = false };
-    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
-    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
+    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), IsVisible = false, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
+    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
     private (int Cols, int Rows) _fitted;
@@ -44,7 +44,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         AutomationProperties.SetName(_type, "Type");
         _type.Click += (_, _) => _typing.Input.Box.Focus();
         _fit.Click += (_, _) => FitTapped();
-        var bar = new DockPanel();
+        var bar = new DockPanel { Margin = new(0, 8, 0, 0) };   // as far from the top as a pane's session name
         foreach (var button in new Control[] { _fit, _type, _retry })
         {
             DockPanel.SetDock(button, Dock.Right);
@@ -92,7 +92,7 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     private async Task Stream()
     {
-        (_retry.IsVisible, _pane.Dimmed) = (false, true);
+        (_retry.IsVisible, _type.IsVisible, _fit.IsVisible, _pane.Dimmed) = (false, true, true, true);
         Off();
         Say("Connecting…");
         using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
@@ -120,6 +120,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         Off();
         Say(words);
         _retry.IsVisible = retry;
+        _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now, and the message needs the width
     }
 
     private void Draw(TerminalGrid grid)
