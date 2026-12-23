@@ -89,6 +89,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/board-cards"] = "a launched session's card upsert is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.added actor is session:launch:<id>)",
         ["POST /sindri/board-cards/link"] = "a launched session's card link is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.linked actor is session:launch:<id>)",
         ["POST /sindri/board-cards/reopen"] = "a launched session's card reopen is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.reopened actor is session:launch:<id>)",
+        ["POST /sindri/board-cards/archive"] = "the removal's actor is the caller: board.card.archive.set carries it in its envelope, shown in the card's history (ArchiveBoardCardTests)",
         ["POST /sindri/board-cards/hands-off"] = "a launched session's card hands-off is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.flags.set actor is session:launch:<id>)",
         ["POST /sindri/board-cards/move"] = "a launched session's card move is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.moved actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/sync-linear"] = "a launched session's Linear project sync is proven by BoardLinearProjectSyncTests.A_launched_session_syncs_a_linear_project_board_and_keeps_its_actor (board.card.added actor is session:launch:<id>)",
@@ -105,6 +106,7 @@ public sealed class WriteAttributionTests
     private static readonly Dictionary<string, string> _noGolden = new(StringComparer.Ordinal)
     {
         ["POST /sindri/context/map/checks"] = NoGoldenReason,
+        ["POST /sindri/workflow-runs/{run}/timers"] = NoGoldenReason,
         ["POST /sindri/reviews/receipts"] = NoGoldenReason,   // a launched reviewer's receipt (#5222) is a file under $AW_SINDRI_HOME/reviews/receipts, not a ledger event; CliReviewReceiptVerbsTests covers the verb
         ["POST /sindri/context/map/import"] = NoGoldenReason,
         ["POST /sindri/index/purge"] = NoGoldenReason,

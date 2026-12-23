@@ -11,7 +11,7 @@ internal sealed class LinearQueries(LinearStore store)
     public (JsonNode? Value, string? Error) Resolve(GraphQlField field) => field.Name switch
     {
         "__type" or "__schema" => (Introspect(field), null),
-        "viewer" => (LinearShape.Select(LinearRender.Member(store.Viewer), field, field.Name), null),
+        "viewer" => (Viewer(field), null),
         "organization" => (LinearShape.Select(LinearRender.Organization(store), field, field.Name), null),
         "issue" => Issue(field),
         "comment" => Comment(field),
@@ -21,6 +21,19 @@ internal sealed class LinearQueries(LinearStore store)
         "comments" => (Select(field, store.Comments.Select(c => (JsonNode)LinearRender.Comment(store, c)), newestFirst: true), null),
         _ => (Select(field, Rows(field.Name), newestFirst: false), null),
     };
+
+    // the viewer's own connection: the issues whose assignee is the viewer, paged and filtered like 'issues'
+    private JsonNode? Viewer(GraphQlField field)
+    {
+        var node = LinearRender.Member(store.Viewer);
+        if (field.Selections?.FirstOrDefault(static f => f.Name == "assignedIssues") is { } assigned)
+        {
+            var mine = Issues(assigned).Where(n => (string?)n["assignee"]?["id"] == store.Viewer.Id).ToList();
+            node["assignedIssues"] = Select(assigned, mine, newestFirst: true);
+        }
+
+        return LinearShape.Select(node, field, field.Name);
+    }
 
     private static JsonNode? Introspect(GraphQlField field)
     {

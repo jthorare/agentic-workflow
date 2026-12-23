@@ -32,7 +32,7 @@ internal sealed partial class SweepWorktreesService(
             return caller.Error;
         }
 
-        if (caller.Value.Class != CallerClass.Human)
+        if (caller.Value.Class is not (CallerClass.Human or CallerClass.Session))
         {
             return SindriErrors.AuthRefused.With("sweeping worktrees is for the person: run 'sindri worktree sweep' in a terminal");
         }

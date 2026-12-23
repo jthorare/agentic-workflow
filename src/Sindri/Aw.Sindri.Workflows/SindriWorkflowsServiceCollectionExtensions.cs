@@ -68,6 +68,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton<IGraphBlockCatalog>(static provider => provider.GetRequiredService<GraphBlockRegistry>())   // the validator reads what the engine runs, replacing the empty catalog
             .AddSingleton<IGraphRunLauncher>(static provider => provider.GetRequiredService<TemporalGraphRunLauncher>())
             .AddSingleton<IAgentNodeControl>(static provider => new TemporalAgentNodeControl(provider.GetRequiredService<TemporalFrontend>()))
+            .AddSingleton<Core.Graph.Timers.IAgentTimerControl>(static provider => new TemporalAgentTimers(ct => provider.GetRequiredService<TemporalFrontend>().Connect(flag: null, ct), provider.GetRequiredService<TemporalSettings>()))
             .AddSingleton<IGraphRunCanceller>(static provider => new TemporalGraphRunCanceller(provider.GetRequiredService<TemporalFrontend>(), provider.GetRequiredService<IWorkflowRunStore>()))
             .AddSingleton<IGraphRunAnswerer>(static provider => new TemporalGraphRunAnswerer(provider.GetRequiredService<TemporalFrontend>()))   // the 'Answer' update of an ask_owner node (PR 9)
             .AddSingleton<GraphRunStarter>()
@@ -79,6 +80,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton(static provider => new GraphRunItemRepair(provider.GetService<IRunItemRepair>(), provider.GetRequiredService<ILogger<GraphRunItemRepair>>()))
             .AddSingleton(static provider => new GraphRunBoardOutcome(provider.GetService<IBoardRunOutcomes>(), provider.GetRequiredService<ILogger<GraphRunBoardOutcome>>()))
             .AddSingleton<GraphRunAftermath>()
+            .AddSingleton(static provider => new GraphRunBudget(provider.GetService<IRunBudgetSource>(), provider.GetService<IFrozenRunBudgets>()))
             .AddSingleton<GraphRunActivities>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
     }
 
@@ -101,7 +103,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
              .. GraphBlockRegistry.LinearStateBlocks(GraphFence.LinearState(provider.GetRequiredService<ILinearStatePort>())),   // 'linear_move_state' (boards REQ-9, REQ-10): behind the card's gate
              .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance),   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop
              .. GraphBlockRegistry.MetaGateBlocks(GraphFence.MetaGate(provider.GetRequiredService<IMetaGatePort>())),
-             .. GraphBlockRegistry.GateBlocks(GraphFence.CommandGate(provider.GetRequiredService<ICommandGatePort>()), provider.GetRequiredService<TimeProvider>())]);   // 'invariant_gate', 'command_gate' (a test run starts no process) and 'schedule_once' (issue 5514)   // 'meta_gate_run' (D12): a test run records gate-run and merge-run
+             .. GraphBlockRegistry.GateBlocks(GraphFence.CommandGate(new ReceiptedCommandGate(provider.GetRequiredService<ICommandGatePort>(), provider.GetService<Core.Graph.Timers.ICommandReceipts>())), provider.GetRequiredService<TimeProvider>())]);   // 'invariant_gate', 'command_gate' (a test run starts no process) and 'schedule_once' (issue 5514)   // 'meta_gate_run' (D12): a test run records gate-run and merge-run
 
     // Engine P8 U3: LaunchAgentStep, WatchAgentStep, CloseAgentStep and what they use, and the worker's set of activity classes.
     private static IServiceCollection AddAgentRuntime(this IServiceCollection services)
@@ -117,16 +119,18 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<AgentTargetResolver>().AddSingleton<AgentLaunchRecorder>().AddSingleton(AgentRuntimeOptions.Default)
         .AddSingleton<AgentLaunchEnded>()
         .AddSingleton(static p => new AgentLaunchStart(p.GetRequiredService<AgentLaunchWaiting>(), p.GetRequiredService<AgentLaunchRecorder>(), p.GetRequiredService<IRunDiff>(), p.GetRequiredService<AgentLaunchEnded>(), p.GetRequiredService<ModelPicker>()))
-        .AddSingleton<AgentNodeReading>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
+        .AddSingleton<AgentNodeReading>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSwitchSignals>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
         .AddSingleton(static p => new SkillNodeRuntime(
             new SkillNodeLaunching(p.GetRequiredService<AgentNodeReading>(), p.GetRequiredService<AgentNodeLaunching>(), p.GetRequiredService<Core.Graph.IWorkflowStore>(), p.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance,
                 p.GetRequiredService<IGraphModelPort>(), p.GetRequiredService<AgentLaunchStart>(), p.GetService<IResourceProvisioner>())
             {
                 PrResolver = new SkillPrResolver(p.GetService<IPullRequests>(), p.GetService<IForgeRepos>()),
             },
-            ActivatorUtilities.CreateInstance<SkillNodeWatching>(p)))   // #4915: a 'run_skill' node's launch and result watch
+            ActivatorUtilities.CreateInstance<SkillNodeWatching>(p),
+            new SkillPublicationWatching(p.GetRequiredService<Core.Launch.IPrHead>(), p.GetRequiredService<AgentRuntimeOptions>(), p.GetRequiredService<TimeProvider>(), p.GetService<IForgeRepos>(), p.GetService<IPullRequests>())))   // #4915: a 'run_skill' node's launch and result watch
         .AddSingleton(static p => new AgentNodeFiles(p.GetRequiredService<ILaunchFiles>(), p.GetRequiredService<Core.Sandbox.Denials.IDenialFiles>()))
         .AddSingleton<IAgentNodeRuntime, AgentNodeRuntime>().AddSingleton<AgentNodeActivities>()
+        .AddSingleton<AgentTimerActivities>()
         .AddSingleton<WorkerActivities>();
     }
 

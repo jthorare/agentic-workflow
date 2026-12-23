@@ -52,13 +52,17 @@ when it is there goes in a comment of that file, not in the list.
 removed). It comes back only as the `aw-headroom claude|codex` launcher (`scripts/install-headroom.sh`), a loopback proxy chained in
 front of the tool's own upstream.
 
+### executor (opt-in)
+
+`./setup.sh --with-executor` registers a stdio server `executor` with all four providers: `search`, `describe` and `call` over Sindri's tools, scoped to the repo of the directory the agent session runs in. `--no-executor` removes it. A plain setup run leaves it alone. See `docs/csharp/executor.md`.
+
 ### Per-repo servers
 
 Not registered by `setup.sh`, and absent from most sessions.
 
 | Server | Purpose | Registration |
 |--------|---------|--------------|
-| `sindri` | Sindri's `sindri_*` tools (status, queue, item, timeline, pending decisions, job, `sindri_request`) and the `context_*` tools, served by the local Sindri process at `/sindri/mcp`; text in results is fenced as untrusted | Registered by the owner running `sindri mcp register --apply --providers all` (a bare `sindri` prints that command once the control plane's port is known) in a work repo, per repo where the provider allows: Claude Code `claude mcp add --scope local`, Cursor the checkout's `.cursor/mcp.json`, Codex the checkout's `.codex/config.toml` (plus a `projects."<checkout>".trust_level = "trusted"` row in the user's Codex config, never overwriting another level); each with an `X-Sindri-Repo` header. Idempotent, re-registered when the port changes. **(SO-22)** Sindri also registers itself, as `service:setup`, in each repo of the live profile once the profile names the repo; on a box whose profile pre-dates that feature, only after the owner presses "Turn on for your repos" (`setup.consent.given`); that run skips the Codex trust row and is turned off by the profile key `setup.mcp: off` or `AW_SINDRI_APP_NO_MCP=1` (setup-once spec §5.4). Never by `setup.sh` or a provider installer; an agent session is refused (`SND-AUTH-002`). `sindri doctor` warns on a user-wide entry |
+| `sindri` | Sindri's `sindri_*` tools (status, queue, item, timeline, pending decisions, job, `sindri_request`) and the `context_*` tools, served by the local Sindri process at `/sindri/mcp`; text in results is fenced as untrusted | Registered by the owner running `sindri mcp register --apply --providers all` (a bare `sindri` prints that command once the control plane's port is known) in a work repo, per repo where the provider allows: Claude Code `claude mcp add --scope local`, Cursor the checkout's `.cursor/mcp.json`, Codex the checkout's `.codex/config.toml` (plus a `projects."<checkout>".trust_level = "trusted"` row in the user's Codex config, never overwriting another level); each with an `X-Sindri-Repo` header. Idempotent, re-registered when the port changes. **(SO-22)** Sindri also registers itself, as `service:setup`, in each repo of the live profile once the profile names the repo; on a box whose profile pre-dates that feature, only after the owner presses "Turn on for your repos" (`setup.consent.given`); that run skips the Codex trust row and is turned off by the profile key `setup.mcp: off` or `AW_SINDRI_APP_NO_MCP=1` (setup-once spec §5.4). Never by `setup.sh` or a provider installer. `sindri doctor` warns on a user-wide entry |
 
 ## When to use Serena vs search/read
 
@@ -86,7 +90,3 @@ Use `snapshot_ui` by default — it returns a structured view hierarchy that's f
 
 Serena requires `.serena/project.yml` in the repo root. Run `/bootstrap` on any repo that
 lacks it — the skill detects languages and writes the config automatically.
-
-## Claude Code Settings
-
-`disableBypassPermissionsMode: "disable"` in `.claude/settings.json` prevents `--dangerously-skip-permissions` mode. This value is a string `"disable"` (not a boolean) per Claude Code 1.x settings schema.
