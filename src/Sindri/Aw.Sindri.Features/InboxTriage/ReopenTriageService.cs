@@ -12,7 +12,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.InboxTriage;
 
 /// <summary>
-/// The owner puts a held question back for triage (Boards PR 7), clearing triage to answer it although its risk is high, and queues a new triage attempt for it: SND-AUTH-002 for a caller that isn't the owner, SND-TRIAGE-004 for an unknown key, SND-TRIAGE-002 for a question answered already and
+/// The owner puts a held question back for triage (Boards PR 7), clearing triage to answer it although its risk is high, and queues a new triage attempt for it: SND-AUTH-002 for a caller that is neither a person nor an agent session, SND-TRIAGE-004 for an unknown key, SND-TRIAGE-002 for a question answered already and
 /// SND-TRIAGE-003 for one that is open for triage. Only a held row reopens. The reopen is 'triage.reopened' in the ledger; the view folds it, and the next attempt's dispatch waits for that fold.
 /// </summary>
 /// <param name="callers">The caller.</param>
