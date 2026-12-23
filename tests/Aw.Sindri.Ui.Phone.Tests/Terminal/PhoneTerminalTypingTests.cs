@@ -72,14 +72,13 @@ public sealed class PhoneTerminalTypingTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private async Task<(FakeTerminals.FakeLink Link, Window Window)> Live(PhoneTerminal terminal, double width = 381, double height = 678)
+    private static async Task<Window> Live(PhoneTerminal terminal, FakeTerminals.FakeLink link)
     {
-        var link = (FakeTerminals.FakeLink)_terminals.Next;
-        var window = Show(terminal, width, height);
+        var window = Show(terminal);
         link.Say(Screen(40));
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
         Tap(terminal, "Type");
-        return (link, window);
+        return window;
     }
 
     private static void Press(Window window, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None) => window.KeyPress(key, modifiers, physical, keySymbol: null);
@@ -100,9 +99,9 @@ public sealed class PhoneTerminalTypingTests
     [Fact]
     public Task Each_key_goes_out_as_it_is_pressed() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
 
         window.KeyTextInput("l");
         Assert.Equal(["""{"t":"key","text":"l"}"""], _terminals.Sent, StringComparer.Ordinal);   // nothing waited for a timer or a second key
@@ -128,9 +127,9 @@ public sealed class PhoneTerminalTypingTests
     [Fact]
     public Task Ctrl_applies_to_the_next_letter_only() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
 
         Tap(terminal, "Ctrl");
         window.KeyTextInput("c");
@@ -143,9 +142,9 @@ public sealed class PhoneTerminalTypingTests
     [Fact]
     public Task Paste_sends_the_clipboard_as_one_paste() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         await window.Clipboard!.SetTextAsync("git status");
 
         Tap(terminal, "Paste");
@@ -161,7 +160,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
 
         link.Break();
         await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
@@ -195,7 +194,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         Assert.DoesNotContain(_terminals.Sent, static m => m.Contains("size", StringComparison.Ordinal));
 
         Tap(terminal, "Fit to phone");
@@ -221,7 +220,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         Tap(terminal, "Fit to phone");
 
         link.Break();
@@ -237,9 +236,9 @@ public sealed class PhoneTerminalTypingTests
     [Fact]
     public Task With_the_keyboard_up_the_key_bar_and_the_cursor_line_stay_on_screen() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
 
         window.Height = 678 * 0.6;   // the keyboard takes about 40% and PhoneView lifts the page by it
@@ -265,7 +264,7 @@ public sealed class PhoneTerminalTypingTests
     {
         var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
         var times = new List<double>();
         for (var i = 0; i < 100; i++)

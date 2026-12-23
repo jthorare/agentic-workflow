@@ -14,9 +14,6 @@ internal sealed class FakeTerminals : ITerminalConnector
 
     internal List<string> Sent { get; } = [];
 
-    /// <summary>Gets the link the next connect takes.</summary>
-    internal ITerminalLink Next => _next.Peek();
-
     internal FakeLink Add(int? closeCode = null)
     {
         var link = new FakeLink(this, closeCode);
