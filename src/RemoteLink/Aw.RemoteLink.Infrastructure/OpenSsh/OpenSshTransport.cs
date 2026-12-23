@@ -98,7 +98,7 @@ internal sealed class OpenSshTransport(string? configFile, TimeProvider clock, s
     private async Task<string> Outdated(CancellationToken cancellationToken)
     {
         var (_, _, said) = await SshChild.Run(["-V"], cancellationToken, program).ConfigureAwait(false);
-        return $"this computer's ssh is too old: it needs OpenSSH 8.5 or later to hand over the host key, and this one is {LinkRules.Clean(said)}";
+        return $"this computer's ssh is too old: it needs OpenSSH 8.7 or later, which hands over the host key, and this one is {LinkRules.Clean(said)}";
     }
 
     private static SshOpenResult Failed(string? why) => SshOpenResult.Refused(new SshOpenFailure(SshOpenFailureKind.Other, why));

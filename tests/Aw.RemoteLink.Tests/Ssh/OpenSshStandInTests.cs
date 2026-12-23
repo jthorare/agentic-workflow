@@ -12,17 +12,19 @@ public sealed class OpenSshStandInTests : IDisposable
 
     public void Dispose() => _root.Delete(recursive: true);
 
-    [Fact]
-    public async Task An_ssh_that_is_too_old_is_refused_with_the_version_it_needs_and_the_one_there_is()
+    [Theory]
+    [InlineData("knownhostscommand")]
+    [InlineData("forkafterauthentication")]
+    public async Task An_ssh_that_is_too_old_is_refused_with_the_version_it_needs_and_the_one_there_is(string option)
     {
-        var opened = await Open("""
+        var opened = await Open($$"""
             if [ "$1" = -V ]; then echo 'OpenSSH_8.4p1, OpenSSL 1.1.1' >&2; exit 0; fi
-            echo 'command-line: line 0: Bad configuration option: knownhostscommand' >&2
+            echo 'command-line: line 0: Bad configuration option: {{option}}' >&2
             exit 255
             """);
 
         Assert.Null(opened.Session);
-        Assert.Contains("needs OpenSSH 8.5 or later", opened.Failure?.Text, StringComparison.Ordinal);
+        Assert.Contains("needs OpenSSH 8.7 or later", opened.Failure?.Text, StringComparison.Ordinal);
         Assert.Contains("OpenSSH_8.4p1", opened.Failure?.Text, StringComparison.Ordinal);
     }
 

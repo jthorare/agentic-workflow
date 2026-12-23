@@ -34,8 +34,11 @@ internal static class SshTalk
             : null;
     }
 
-    /// <summary>Whether ssh turned down the option that hands over the host key, which came with OpenSSH 8.5.</summary>
-    internal static bool TooOld(string said) => said.Contains("Bad configuration option: knownhostscommand", StringComparison.OrdinalIgnoreCase);
+    // KnownHostsCommand came with OpenSSH 8.5, the other three with 8.7. ssh stops at the first one it doesn't know.
+    private static readonly string[] _newer = ["knownhostscommand", "forkafterauthentication", "stdinnull", "sessiontype"];
+
+    /// <summary>Whether ssh turned down one of the options the connection needs.</summary>
+    internal static bool TooOld(string said) => _newer.Any(o => said.Contains("Bad configuration option: " + o, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Whether the line says nothing about why a connection ended: a debug line, or the traffic count that ssh prints last at this log level.</summary>
     internal static bool IsNoise(string line) => _noise.Any(n => line.StartsWith(n, StringComparison.Ordinal));
