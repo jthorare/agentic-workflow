@@ -31,10 +31,7 @@ public sealed class PhoneTerminalBarTests
             Assert.Equal(2, buttons.Count);
             foreach (var button in buttons)
             {
-                var words = button.GetVisualDescendants().OfType<TextBlock>().Single();
-                var middle = words.TranslatePoint(new Point(words.Bounds.Width / 2, words.Bounds.Height / 2), button)!.Value;
-                Assert.Equal(button.Bounds.Width / 2, middle.X, 1.0);
-                Assert.Equal(button.Bounds.Height / 2, middle.Y, 1.0);
+                InTheMiddle(button, most: 1);
             }
 
             window.Close();
@@ -56,7 +53,7 @@ public sealed class PhoneTerminalBarTests
                 using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
                 var window = Show(terminal);
                 link.Say("""{"t":"frame","seq":1,"rows":["older"],"cursor":{"x":0,"y":0},"w":40,"h":1,"back":3,"hist":3,"inMode":0,"alt":0,"dead":0}""");
-                await Until(() => Words(window).Any(static b => string.Equals((string)b.Content!, "Latest", StringComparison.Ordinal)));
+                await Until(() => Words(window).Exists(static b => string.Equals((string)b.Content!, "Latest", StringComparison.Ordinal)));
                 _ = window.GetVisualDescendants().OfType<TextBox>().Single().Focus();
                 window.KeyTextInput("one\ntwo\n");   // two lines: the question's buttons show too
                 Dispatcher.UIThread.RunJobs();
@@ -64,7 +61,7 @@ public sealed class PhoneTerminalBarTests
                 var buttons = Words(window);
                 string[] all = ["Cancel", "Ctrl", "Esc", "Fit to phone", "Latest", "Paste", "Paste", "Tab", "Type", "\u2190", "\u2191", "\u2192", "\u2193"];
                 Assert.Equal(all, buttons.Select(static b => (string)b.Content!).Order(StringComparer.Ordinal), StringComparer.Ordinal);
-                Assert.All(buttons, static b => InTheMiddle(b));
+                Assert.All(buttons, static b => InTheMiddle(b, most: 2));
                 window.Close();
             }
             finally
@@ -96,12 +93,15 @@ public sealed class PhoneTerminalBarTests
     private static List<Button> Words(Window window) =>
         [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string && b.IsEffectivelyVisible)];
 
-    private static void InTheMiddle(Button button)
+    // Measures the text as it is drawn. The TextBlock's own box can fill the button, with the text at its top.
+    private static void InTheMiddle(Button button, double most)
     {
         var words = button.GetVisualDescendants().OfType<TextBlock>().Single();
-        var middle = words.TranslatePoint(new Point(words.Bounds.Width / 2, words.Bounds.Height / 2), button)!.Value;
+        var text = words.TextLayout.HitTestTextRange(0, ((string)button.Content!).Length).Aggregate(static (all, part) => all.Union(part));
+        var middle = words.TranslatePoint(text.Center + new Point(words.Padding.Left, words.Padding.Top), button)!.Value;
         var (x, y) = (middle.X - (button.Bounds.Width / 2), middle.Y - (button.Bounds.Height / 2));
-        Assert.True(Math.Abs(x) <= 2 && Math.Abs(y) <= 2, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is {x:0.0} right of and {y:0.0} below the middle"));
+        Assert.True(Math.Abs(x) <= most && Math.Abs(y) <= most, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is {x:0.0} right of and {y:0.0} below the middle"));
+        Assert.True(text.Width <= words.Bounds.Width + 0.5 && text.Height <= words.Bounds.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is cut off"));
     }
 
     private static async Task Until(Func<bool> seen)
