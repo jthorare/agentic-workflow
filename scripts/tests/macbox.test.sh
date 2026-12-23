@@ -120,8 +120,9 @@ check_not "no git call of the box reads the user's git config, which a job could
 check "hooks and programs named by git config are off" test -z "$(grep -v 'core.hooksPath=/dev/null -c core.fsmonitor=false' "$MAC/calls/git")"
 for d in .gitconfig .config/git; do check "a job can't write ~/$d" grep -qF "(deny file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
 check "the keychain's files are denied" grep -qF "(deny file-read* file-write* (subpath \"$H/Library/Keychains\"))" "$F/last-profile"
-check "and the services that hand out its items" grep -qF '(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))' "$F/last-profile"
-check_not "but leaves the one .NET needs for TLS" grep -qF 'com.apple.SecurityServer' "$F/last-profile"
+check "and the services that hand out its items" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))' "$F/last-profile"
+check "the System keychain's folder too" grep -qF '(deny file-read* file-write* (subpath "/Library/Keychains"))' "$F/last-profile"
+check "it tried to list both before the job" test "$(grep -oE '/bin/ls .*/?Library/Keychains' "$MAC/calls/sandbox-exec" | sort -u | wc -l)" -eq 2
 mkdir -p "$T/real-ssh" "$T/keys"; ln -s "$T/real-ssh" "$H/.ssh"; ln -s "$T/keys" "$T/keys-link"
 fresh; issue 1 "[validate] #7 $SHA" owner; AW_IOS_RELEASE_HOME=$T/keys-link box once
 for d in "$H/.ssh" "$T/real-ssh" "$T/keys"; do check "denied by the path and by where it leads: $(basename "$d")" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/last-profile"; done
@@ -142,6 +143,7 @@ fresh; issue 1 "[validate] #7 $SHA" owner; OLD=${GH_TOKEN:-}; export GH_TOKEN=fi
 check_not "a token of the daemon's shell is not passed on" grep -qE "fixture-value|SSH_AUTH" "$MAC/env/dotnet"
 fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/sandbox-open"; box once; check_not "Seatbelt that stops nothing: no build" built
 check "pauses the box, labels nothing" test "$(labels 1)" = "OPEN for:mac"; check "and says so" ev_has "Seatbelt"; rm "$F/sandbox-open"
+fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/keychains-open"; box once; check_not "a keychain folder a job could list: no build" built; check "and says so" ev_has "Seatbelt"; rm "$F/keychains-open"
 fresh; issue 1 "[validate] #7 $SHA" owner; conf SANDBOX 0; box once; check "SANDBOX=0 runs without it" test "$(labels 1)" = "CLOSED for:mac mac:pass"; box status; expect "and status says it loudly" 0 "WARNING: SANDBOX=0"; box selftest; expect "so does selftest" 0 "WARNING: SANDBOX=0"; conf SANDBOX 1
 box status; lacks "no warning with the sandbox on" "SANDBOX=0"
 for t in xcodebuild xcrun dotnet; do
