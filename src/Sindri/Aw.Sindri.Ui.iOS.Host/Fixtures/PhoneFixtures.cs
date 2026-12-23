@@ -40,9 +40,9 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
-        ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", offers: true),
-        ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", offers: true), "That question has changed. Read it again, then answer."),
-        ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", offers: true)),
+        ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)),
+        ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)), "That question has changed. Read it again, then answer."),
+        ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["6c-card"] = () => Opened(PhoneCardFixtures.Terminal),
@@ -57,13 +57,13 @@ internal static class PhoneFixtures
         }),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
-        ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", older: true),
+        ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["9-mate"] = () => Home(LinkState.Connected(7415), "Mate"),
         ["9b-mate-restart"] = MateAsking,
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
-        ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", empty: true),
-        ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
-        ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", empty: true),
+        ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
+        ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), sample: new Sample(Empty: true)),
+        ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Empty: true)),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
         ["5.2-refused"] = () => Failure(LinkFailure.ConnectionRefused),
         ["5.3-unreachable"] = () => Failure(LinkFailure.Unreachable),
@@ -88,6 +88,7 @@ internal static class PhoneFixtures
         ["11d-other-install-key-off"] = () => Told(KeyRemovalText.OffOther(_studio)),
         ["11e-other-install-key-maybe"] = () => Told(KeyRemovalText.MaybeOnOther(_studio, KeyRemovalText.Stopped)),
         ["L1-locked"] = () => new LockViewModel("Touch ID", asks: true, static _ => Task.CompletedTask),
+        ["L1b-locked-passcode-only"] = () => new LockViewModel(IAppLock.Passcode, asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Touch ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
     };
@@ -133,7 +134,7 @@ internal static class PhoneFixtures
     // The page of one card, with what its agent said and did.
     private static HomeViewModel Opened(string replies, string card = "card_1", Action<CardTalk>? then = null)
     {
-        var home = Home(LinkState.Connected(7415), replies: replies);
+        var home = Home(LinkState.Connected(7415), sample: new Sample(Replies: replies));
         var boards = (BoardsViewModel)home.Pages[0].Model;
         boards.Panes.Pick(card);
         if (boards.Panes.Beside is [PhoneBoardCard { Talk: { } talk }])
@@ -144,13 +145,17 @@ internal static class PhoneFixtures
         return home;
     }
 
-    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false, bool offers = false, string replies = "{}", bool older = false)
+    // What the made-up computer answers.
+    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false);
+
+    private static HomeViewModel Home(LinkState state, string tab = "Boards", Sample? sample = null)
     {
+        sample ??= new Sample();
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned(empty, offers, replies)), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, older) ?? k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample.Older) ?? k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
