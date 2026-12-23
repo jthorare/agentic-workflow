@@ -133,7 +133,7 @@ public sealed class SshStartTests : IDisposable
             }
         }
 
-        SshStart One() => new(Launchd, isMacOs: true, "/opt/sindri", _home.Path, static _ => null);
+        SshStart One() => new(Launchd, isMacOs: true, "/opt/sindri", _home.Path, static _ => null, Composition.OwnerFolder);
 
         _ = await Task.WhenAll(One().InLoginSession(Ct), One().InLoginSession(Ct));
 
@@ -211,7 +211,7 @@ public sealed class SshStartTests : IDisposable
     private static DaemonToolResult Printed(string facts) => new(0, "gui/501/job = {\n\t" + facts + "\n}", string.Empty);
 
     private SshStart Start(bool isMacOs) =>
-        new(Tool, isMacOs, "/opt/sindri", _home.Path, static name => name switch { "PATH" => "/usr/bin:/bin", "SSH_CONNECTION" => "1 2 3 4", _ => null });
+        new(Tool, isMacOs, "/opt/sindri", _home.Path, static name => name switch { "PATH" => "/usr/bin:/bin", "SSH_CONNECTION" => "1 2 3 4", _ => null }, Composition.OwnerFolder);
 
     private Task<DaemonToolResult> Tool(string file, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
