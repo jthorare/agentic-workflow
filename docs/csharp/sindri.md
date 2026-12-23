@@ -1073,7 +1073,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-010` | The message was written for the Mate's conversation before a restart or a cleared session; nothing was typed (409) |
 | `SND-MATE-011` | The Mate shows a list to pick from, so Enter would pick an option; nothing was typed (409; answer in its terminal) |
 | `SND-MATE-012` | The message id was used for another text, or it is older than every receipt Sindri keeps; nothing was typed (409; send with a new id) |
-| `SND-MATE-013` | The message receipts can't be read or saved; nothing was typed, and the file is never reset (503; on the computer, move `mate/messages.json` away, then `sindri mate restart`) |
+| `SND-MATE-013` | The message receipts can't be read or saved; nothing was typed, and the file is never reset (503; on the computer, run `sindri mate restart`, then move `mate/messages.json` away) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
 | `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
@@ -1292,13 +1292,14 @@ The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR
 `GET /sindri/mate/messages?after=&conversation=` reads what you and the Mate said, and `POST /sindri/mate/messages` with `{id, text, conversation}` types one line into its terminal. `sindri mate say <text>` does both from the command line.
 
 - **Who:** only the owner, at the computer or on a paired device. Both services refuse every agent session, the Mate too (`SND-AUTH-002`). An agent outside a sandbox can still read the same words in the transcript file.
-- **Which session:** the Claude Code or Codex process that runs in the Mate's terminal right now. Sindri asks its own tmux server for the process in `snd-mate`, for each read and again right before the text and before Enter. In Rex, the process must run and carry the Mate's block (`REX_BLOCK`). Another Sindri's Mate or a replaced one never gets the text.
+- **Which session:** the Claude Code or Codex process that runs in the Mate's terminal right now. Sindri asks its own tmux server for the process in `snd-mate`, for each read and again right before the text and before Enter. In Rex, the process must run and carry the Mate's block (`REX_BLOCK`). A replaced Mate never gets the text. The oldest agent in the terminal is the Mate; an agent it started never is.
+- **Two Sindris on one computer:** in tmux, another Sindri's Mate never gets the text. In Rex, all of them use the label `sindri-mate`, and Sindri takes the first one (issue 5954).
 - **No chat:** Antigravity, and a Codex process that writes to another transcript than its session id says.
-- **Known gap:** `/clear` keeps the process. Until Sindri's next look at the sessions (2 to 30 seconds), a text for the cleared conversation can land in the new one.
+- **Known gap:** `/clear` keeps the process. Until Sindri's next look at the sessions (2 to 30 seconds), a text for the cleared conversation can land in the new one. In the same seconds after a start, a process that sets the Mate's `REX_BLOCK` by hand can show its own conversation as the Mate's; the text still goes to the Mate's block.
 - **Reading:** the newest 50 messages, or up to 50 after the place `after`. `conversation` names the agent session and its process, without their ids. When it changes, the Mate has a new conversation and `after` no longer counts.
 - **The text:** from the agent's transcript, as plain text. Control characters go first, then secrets, then the start of a text over 20,000 characters (`cut`).
 - **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome while its receipt is kept, and it never types.
-- **Outcomes:** `delivered` (the message left the input box), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived).
+- **Outcomes:** `delivered` (the message left the input box), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
 - **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal.
 
 ### Watching for events (issue 5730)

@@ -16,8 +16,8 @@ internal sealed class FileMateReceiptStore(string path) : IMateReceiptStore
     private const string Fingerprint = "fingerprint";
     private const string Outcome = "outcome";
 
-    // No path and no system text: a phone shows this. The restart starts a new conversation, so no message of the old one can be typed again.
-    private const string Damaged = "mate/messages.json in Sindri's home is damaged, so Sindri can't tell what it typed before; nothing was typed (fix, on the computer: move that file away, then run 'sindri mate restart')";
+    // No path and no system text: a phone shows this. The restart comes first: it ends the old conversation, so none of its messages can be typed again without a receipt.
+    private const string Damaged = "mate/messages.json in Sindri's home is damaged, so Sindri can't tell what it typed before; nothing was typed (fix, on the computer: run 'sindri mate restart', then move that file away)";
     private const string Closed = "mate/messages.json in Sindri's home can't be read or written; nothing was typed (fix, on the computer: check the file's rights and the free disk space)";
 
     private static readonly Dictionary<string, MateSend> _outcomes = Enum.GetValues<MateSend>().ToDictionary(static s => s.ToString(), StringComparer.Ordinal);

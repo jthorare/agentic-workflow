@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -45,10 +46,10 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         }
     }
 
-    // why: "/clear" would end the conversation, and "!" runs a shell command. U+FEFF: JavaScript, so Claude Code, trims it as a space
+    // why: "/clear" would end the conversation, and "!" runs a shell command. An invisible character before it may get lost on the way
     private static bool IsCommand(string? text)
     {
-        var first = (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && c != '\uFEFF');
+        var first = (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format);
         return first is '/' or '!';
     }
 

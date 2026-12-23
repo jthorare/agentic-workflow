@@ -26,7 +26,7 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
     /// <returns>The Mate, or null when no observed session is it for sure.</returns>
     internal async ValueTask<MateSeat?> Now(CancellationToken cancellationToken)
     {
-        if (!Chats().Any(static s => s.Host.RexBlock is not null))
+        if (!Observed(static s => s.Host.RexBlock is not null).Any())
         {
             return await InTmux(cancellationToken).ConfigureAwait(false);
         }
@@ -54,30 +54,37 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
         return block is null ? await InTmux(cancellationToken).ConfigureAwait(false) : await InRex(block, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<MateSeat?> InTmux(CancellationToken cancellationToken) =>
-        await There(Chats().Where(static s => s.Host.Tmux is { Session: MateSession.Name }), rexBlock: null, cancellationToken).ConfigureAwait(false) is [var first, ..] ? Seat(first, rexBlock: null) : null;
-
-    private async ValueTask<MateSeat?> InRex(MateRexBlock block, CancellationToken cancellationToken) =>
-        await There(Chats().Where(s => string.Equals(s.Host.RexBlock, block.Block, StringComparison.Ordinal)), block, cancellationToken).ConfigureAwait(false) switch
+    // The oldest agent in the pane is the Mate: an agent that the Mate starts runs in the same terminal, and it started later.
+    private async ValueTask<MateSeat?> InTmux(CancellationToken cancellationToken)
+    {
+        foreach (var session in Observed(static s => s.Host.Tmux is { SocketKind: "sindri", Session: MateSession.Name }))
         {
-            [] => null,
-            [var only] => Seat(only, block),
-            [var first, .. var rest] => StartedAll(first, rest, cancellationToken) ? Seat(first, block) : null,
-        };
+            if (await terminal.IsThere(new MateTarget(Rex: null, session.Pid, session.StartTicks), cancellationToken).ConfigureAwait(false))
+            {
+                return Seat(session, rexBlock: null);
+            }
+        }
 
-    // The candidates whose process is in the terminal now, oldest first: an agent that the Mate starts runs in the same terminal, and it started later.
-    private async ValueTask<List<ObservedSession>> There(IEnumerable<ObservedSession> candidates, MateRexBlock? rexBlock, CancellationToken cancellationToken)
+        return null;
+    }
+
+    private async ValueTask<MateSeat?> InRex(MateRexBlock block, CancellationToken cancellationToken)
     {
         List<ObservedSession> there = [];
-        foreach (var session in candidates.OrderBy(static s => s.StartTicks))
+        foreach (var session in Observed(s => string.Equals(s.Host.RexBlock, block.Block, StringComparison.Ordinal)))
         {
-            if (await terminal.IsThere(new MateTarget(rexBlock, session.Pid, session.StartTicks), cancellationToken).ConfigureAwait(false))
+            if (await terminal.IsThere(new MateTarget(block, session.Pid, session.StartTicks), cancellationToken).ConfigureAwait(false))
             {
                 there.Add(session);
             }
         }
 
-        return there;
+        return there switch
+        {
+            [] => null,
+            [var only] => Seat(only, block),
+            [var first, .. var rest] => StartedAll(first, rest, cancellationToken) ? Seat(first, block) : null,
+        };
     }
 
     // why: Rex doesn't say which process its block holds, so of several agents in it only the one that started the others is the Mate
@@ -87,7 +94,9 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
         return table.IsSuccess && rest.All(s => PreviewRules.InPane(s.Pid, s.StartTicks, first.Pid, table.Value));
     }
 
-    private MateSeat? Seat(ObservedSession session, MateRexBlock? rexBlock) => WritesAnother(session) ? null : new MateSeat(session, rexBlock);
+    // only these agents have a transcript that can be followed, once their session id is known
+    private MateSeat? Seat(ObservedSession session, MateRexBlock? rexBlock) =>
+        session is { IdKnown: true, Ref.Provider.Value: "claude-code" or Codex } && !WritesAnother(session) ? new MateSeat(session, rexBlock) : null;
 
     // why: Codex's session id can come from a state file that any agent may write, and that must not open another session's transcript
     private bool WritesAnother(ObservedSession session)
@@ -101,8 +110,8 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
         return written.Count > 0 && !written.Exists(f => f.Contains(session.Ref.Id.Value, StringComparison.OrdinalIgnoreCase));
     }
 
-    // the agents whose transcript can be followed, once their session id is known
-    private IEnumerable<ObservedSession> Chats() => (snapshot.Current?.Sessions ?? []).Where(static s => s is { IdKnown: true, Ref.Provider.Value: "claude-code" or Codex });
+    // Every agent in the terminal, oldest first, also one without a chat: without the Mate in the list, a helper it started would be taken for it.
+    private IEnumerable<ObservedSession> Observed(Func<ObservedSession, bool> inTerminal) => (snapshot.Current?.Sessions ?? []).Where(inTerminal).OrderBy(static s => s.StartTicks);
 
     private sealed record RexAnswer(MateRexBlock? Block, DateTimeOffset At);
 }
