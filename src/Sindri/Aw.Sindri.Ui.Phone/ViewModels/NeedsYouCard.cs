@@ -22,6 +22,9 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets a value indicating whether an answer can be typed.</summary>
     public bool TakesReply => SendReply is not null;
 
+    /// <summary>Gets why the last answer to this row didn't count, said on its own card. The cards of one row share it.</summary>
+    public TapNote Why { get; init; } = new();
+
     /// <summary>Gets or sets the typed answer.</summary>
     public string Reply { get; set; } = string.Empty;
 }
