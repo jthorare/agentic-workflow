@@ -53,6 +53,9 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         return first is '/' or '!';
     }
 
+    // why: only as the first key in an empty box, so a space before it makes it text
+    private static bool OpensHelp(MateSeat seat, string text) => text.StartsWith('?') && string.Equals(seat.Session.Ref.Provider.Value, "claude-code", StringComparison.Ordinal);
+
     private static bool IsOneLine(string? text) =>
         !string.IsNullOrWhiteSpace(text) && text.Length <= TextMax && !text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029');
 
@@ -82,9 +85,14 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return SindriErrors.MateChatUnavailable.With("nothing was typed (fix: sindri mate status)");
         }
 
-        return string.Equals(seat.Conversation, request.Conversation, StringComparison.Ordinal)
-            ? await Type(seat, request.Text, loaded.Value, fresh).ConfigureAwait(false)
-            : SindriErrors.MateConversationChanged.With("this message was written for the conversation before; nothing was typed");
+        if (!string.Equals(seat.Conversation, request.Conversation, StringComparison.Ordinal))
+        {
+            return SindriErrors.MateConversationChanged.With("this message was written for the conversation before; nothing was typed");
+        }
+
+        return OpensHelp(seat, request.Text)
+            ? SindriErrors.InvalidInput.With("a ? at the start opens Claude Code's help; nothing was typed (fix: start with a word)")
+            : await Type(seat, request.Text, loaded.Value, fresh).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<MessageMateResponse>> Type(MateSeat seat, string text, MateReceipts before, MateReceipt fresh)

@@ -186,6 +186,26 @@ public sealed class MessageMateTests
     [InlineData("what does /clear do?")]
     public async Task A_slash_further_on_is_only_text(string text) => Assert.True((await Send(1, text)).IsSuccess);
 
+    // why: in an empty box of Claude Code "?" opens its help; no agent's documentation gives "#" or "&" a meaning
+    [Theory]
+    [InlineData("claude-code", "?", false)]
+    [InlineData("claude-code", "? what is blocked", false)]
+    [InlineData("claude-code", "what is blocked?", true)]
+    [InlineData("claude-code", "#5937 is that in?", true)]
+    [InlineData("claude-code", "& the other one", true)]
+    [InlineData("codex", "? what is blocked", true)]
+    [InlineData("codex", "#5937 is that in?", true)]
+    public async Task Only_a_character_that_the_agent_acts_on_is_refused(string provider, string text, bool typed)
+    {
+        _world.Observe(MateChatWorld.InTmux(provider: provider));
+
+        var sent = await _world.Send().Handle(new MessageMateRequest("0193f000-0000-7000-8000-000000000001", text, MateConversation.Of(provider, MateChatWorld.Session, 1, 10)), TestContext.Current.CancellationToken);
+
+        Assert.Equal(typed, sent.IsSuccess);
+        Assert.Equal(typed ? 1 : 0, _world.Terminal.Typed.Count);
+        Assert.Equal(typed ? 1 : 0, _world.Receipts.Saved.Kept.Count);
+    }
+
     [Fact]
     public async Task Without_a_mate_nothing_is_typed()
     {
