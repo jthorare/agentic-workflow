@@ -14,8 +14,11 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     private readonly ISindriApi _api;
     private readonly TimeProvider _clock;
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
+    private static readonly TimeSpan _rereadEvery = TimeSpan.FromSeconds(2);
+
     private Uri? _url;
     private bool _retrying;
+    private bool _rereading;
 
     /// <summary>The page over its port.</summary>
     /// <param name="api">The API.</param>
@@ -143,6 +146,8 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>The reads made while a shown row is being removed.</summary>
     internal Task Reread { get; private set; } = Task.CompletedTask;
 
+    private bool HasRemoving => Rows.Any(static r => r.IsRemoving);
+
     /// <summary>What the polite live region says: the result of the last sweep or remove. Never empty.</summary>
     public string Announcement { get; private set => Set(ref field, value); } = Labels.WorktreesPage;
 
@@ -223,10 +228,25 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
 
         (IsFailed, FailedText, ShowRetry) = (false, string.Empty, false);
+        // the reads made during a remove leave unchanged rows alone, so keyboard focus is not lost every two seconds
+        if (!_rereading || !read.Value.Worktrees.SequenceEqual(Rows.Select(static r => r.View)))
+        {
+            ShowRows(read.Value.Worktrees);
+        }
+
+        ShowSummary(read.Value);
+        if (!_rereading && IsActive && HasRemoving)
+        {
+            Reread = RereadWhileRemoving();
+        }
+    }
+
+    private void ShowRows(IReadOnlyList<WorktreeView> worktrees)
+    {
         // a row whose remove is on its way is not asked again: its answer clears the question on the row it was sent from (#5199)
         var asking = Rows.Where(r => r.IsConfirming && !(r.View.WorktreeId is { } id && _removing.Contains(id))).Select(static r => r.View.Path).ToHashSet(StringComparer.Ordinal);
         Rows.Clear();
-        foreach (var worktree in read.Value.Worktrees)
+        foreach (var worktree in worktrees)
         {
             var row = new WorktreeRowViewModel(worktree, Remove, session => OpenSession?.Invoke(session));
             Rows.Add(row);
@@ -235,8 +255,27 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
                 row.AskRemove();
             }
         }
+    }
 
-        ShowSummary(read.Value);
+    // why: a repo without a usable origin records no event when a remove ends, so nothing else would make the page read again
+    private async Task RereadWhileRemoving()
+    {
+        _rereading = true;
+        try
+        {
+            while (IsActive && _url is { } url && HasRemoving)
+            {
+                await Task.Delay(_rereadEvery, _clock, CancellationToken.None).ConfigureAwait(true);
+                if (IsActive)
+                {
+                    await Refresh(url, CancellationToken.None).ConfigureAwait(true);
+                }
+            }
+        }
+        finally
+        {
+            _rereading = false;
+        }
     }
 
     private void ShowSummary(WorktreeList list)
@@ -244,7 +283,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         IsEmpty = Rows.Count == 0 && list.UnreadRepos is not { Count: > 0 };
         var untracked = Rows.Count(static r => !r.View.Tracked);
         Head = Labels.WorktreesHead(Rows.Count - untracked, untracked);
-        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead), list.UnreadRepos);
+        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead && !r.IsRemoving), list.UnreadRepos);
         EmptyText = IsEmpty ? Labels.WorktreesEmpty : string.Empty;
         DiskText = Rows.Any(static r => r.View.DiskBytes is not null) ? Labels.WorktreesDisk(ByteSize.Format(Rows.Sum(static r => r.View.DiskBytes ?? 0))) : string.Empty;
         ShowCap(list.Cap);
