@@ -79,10 +79,8 @@ public sealed class WorkflowQuestionRowsTests
     }
 
     [Fact]
-    public async Task A_question_with_choices_takes_no_text_unless_it_says_so()
-    {
+    public async Task A_question_with_choices_takes_no_text_unless_it_says_so() =>
         Assert.False((await Asked(["yes", "no"])).TakesText);
-    }
 
     [Fact]
     public async Task A_question_that_also_takes_your_own_words_says_so()
