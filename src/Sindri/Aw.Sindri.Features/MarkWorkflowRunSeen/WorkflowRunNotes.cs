@@ -45,14 +45,66 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
             return false;
         }
 
+        var recorded = await Record(run, newest, by, cancellationToken).ConfigureAwait(false);
+        return recorded.IsError ? recorded.Error : true;
+    }
+
+    /// <summary>Records that the owner cleared the notes they were shown, one event for each run. A note posted after the list was read stays.</summary>
+    /// <param name="shown">The notes as they were shown.</param>
+    /// <param name="by">Who cleared them.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>How many notes are cleared.</returns>
+    public async ValueTask<Result<int>> ClearShown(IReadOnlyList<ShownNotice> shown, string by, CancellationToken cancellationToken)
+    {
+        var ready = await ViewsReady.Wait(progress, ledger, "the notes weren't cleared", cancellationToken).ConfigureAwait(false);
+        if (ready.IsError)
+        {
+            return ready.Error;
+        }
+
+        var notes = await views.Where<NeedsYouRowRecord>(ViewNames.NeedsYou, ViewColumn.Kind, "workflow-notify", cancellationToken).ConfigureAwait(false);
+        if (notes.IsError)
+        {
+            return notes.Error;
+        }
+
+        var seen = shown.DistinctBy(static n => n.Id, StringComparer.Ordinal).ToDictionary(static n => n.Id, static n => n.Since, StringComparer.Ordinal);
+        var cleared = 0;
+        foreach (var run in notes.Value.GroupBy(static r => r.Row.Subject.Id))
+        {
+            bool WasShown(NeedsYouRowRecord r) => seen.TryGetValue(r.Row.Id.Value, out var since) && r.Row.Since <= since;
+
+            // why: the event clears a run's notes up to a sequence, so it stops short of the oldest one the person did not see
+            var unseen = run.Where(r => !WasShown(r)).Select(static r => r.Sequence).DefaultIfEmpty(long.MaxValue).Min();
+            var within = run.Where(r => WasShown(r) && r.Sequence < unseen).ToList();
+            if (within.Count == 0)
+            {
+                continue;
+            }
+
+            var id = WorkflowRunId.From(run.Key.Value.Replace('.', '@'));   // NeedsYouRows.RunSubject, reversed
+            var recorded = await Record(id, within.Max(static r => r.Sequence), by, cancellationToken).ConfigureAwait(false);
+            if (recorded.IsError)
+            {
+                return recorded.Error;
+            }
+
+            cleared += within.Count;
+        }
+
+        return cleared;
+    }
+
+    private async ValueTask<Result<Unit>> Record(WorkflowRunId run, long through, string by, CancellationToken cancellationToken)
+    {
         if (held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
         // why: the key names the newest note, so a second press before the view catches up records nothing, and a note posted later can still be cleared
-        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotesCleared}:{run.Value}:{newest}");
-        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotesCleared, new WorkflowNotesClearedPayload(run, newest, by), key), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : true;
+        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotesCleared}:{run.Value}:{through}");
+        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotesCleared, new WorkflowNotesClearedPayload(run, through, by), key), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : Unit.Value;
     }
 }
