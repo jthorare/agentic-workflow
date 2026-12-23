@@ -52,7 +52,7 @@ public sealed class KeyReadFailureTests
             await terminal.Streaming;
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Single(drawn.Opened);
+            _ = Assert.Single(drawn.Opened);
             var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text ?? string.Empty);
             Assert.Contains(words, static w => w.Contains("keychain is locked", StringComparison.Ordinal));
             Assert.Contains(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Retry", StringComparison.Ordinal));
