@@ -24,6 +24,8 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/board-cards/link"] = """{"card":"x","kind":"pr","reference":"o/r#1"}""",
         ["/sindri/board-cards/move"] = """{"card":"x","column":"Planned"}""",
         ["/sindri/board-cards/reopen"] = """{"card":"x","reason":"r"}""",
+        ["/sindri/boards/cards/{}/reply"] = """{"replyId":"00000000-0000-4000-8000-000000000001","text":"t","expectedVersion":1,"expectedTarget":"t"}""",
+        ["/sindri/boards/cards/{}/reply/release"] = """{"replyId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/decisions/{}"] = """{"choice":"approve"}""",
         ["/sindri/home/rows/{}/act"] = """{"action":"answer","text":"t"}""",
         ["/sindri/linear/issues"] = """{"clientId":"00000000-0000-4000-8000-000000000001","team":"ENG","title":"t"}""",
