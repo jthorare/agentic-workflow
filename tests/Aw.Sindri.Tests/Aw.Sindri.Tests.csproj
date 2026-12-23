@@ -54,6 +54,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Aw.Sindri.Host.Wire" />
   </ItemGroup>
 
   <ItemGroup>
