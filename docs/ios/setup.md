@@ -13,6 +13,8 @@ Use this page once the Mac work is in main. Nothing here runs until you run it, 
 
 The box reads requests from GitHub and keeps its reports on the Mac. The Claude session and the reports on GitHub stay off.
 
+**With one macOS user instead**, a pull request's app can read that user's files and keys, the signing key too. The box and the hourly install refuse until you set `LET_PR_APPS_READ_MY_RELEASE_KEY=1`. Set it in `~/.aw-macbox/config` for the box and in `~/.aw-ios-release/release.conf` for the hourly install ([What stays off](#what-stays-off-until-you-turn-it-on)). The steps below assume two users.
+
 ## Have ready
 
 - Xcode from the App Store, and admin rights on the Mac.
@@ -191,6 +193,7 @@ The box's sandbox. `selftest` writes the profile. Run each line in `aw-macbox` a
 | Done | Command | Expected |
 |---|---|---|
 | [ ] | `mkdir -p ~/.ssh; sandbox-exec -f $P /bin/ls ~/.ssh` | `Operation not permitted` |
+| [ ] | `sandbox-exec -f $P /bin/ls /Library/Keychains ~/Library/Keychains` | `Operation not permitted` for both |
 | [ ] | `sandbox-exec -f $P /bin/ls ~/.claude ~/.codex ~/.aws ~/.gnupg` | `Operation not permitted` for each folder that exists |
 | [ ] | `sandbox-exec -f $P /bin/sh -c ': >> ~/.gitconfig'` | `Operation not permitted`, also when the file is a link |
 | [ ] | `sandbox-exec -f $P /usr/bin/touch ~/Library/LaunchAgents/aw-check` | `Operation not permitted` |
@@ -198,12 +201,13 @@ The box's sandbox. `selftest` writes the profile. Run each line in `aw-macbox` a
 | [ ] | `tmux new -d -s aw-check; sandbox-exec -f $P "$(command -v tmux)" ls` (needs `tmux`) | An error, not the session list. Then `tmux kill-session -t aw-check` |
 | [ ] | `sandbox-exec -f $P /usr/bin/ssh-add -l` | It can't connect to the agent |
 
-The release, in your user. The dry run writes its profile. Then `P=~/.aw-ios-release/build.sb`:
+The release, in your user. The dry run writes two profiles. Run the lines with `P=~/.aw-ios-release/build.sb`, then with `P=~/.aw-ios-release/restore.sb`:
 
 | Done | Command | Expected |
 |---|---|---|
 | [ ] | `bash scripts/ios-release.sh --dry-run` | It builds under the profile and says what it would upload |
 | [ ] | `sandbox-exec -f $P /usr/bin/head -c 1 ~/.aw-ios-release/release.conf` | `Operation not permitted` |
+| [ ] | `sandbox-exec -f $P /bin/ls /Library/Keychains ~/Library/Keychains` | `Operation not permitted` for both |
 | [ ] | `sandbox-exec -f $P /bin/ls ~/.ssh ~/.claude ~/.codex ~/.aws` | `Operation not permitted` for each folder that exists |
 | [ ] | `sandbox-exec -f $P /bin/sh -c ': >> ~/.gitconfig'` | `Operation not permitted` |
 | [ ] | `bash scripts/ios-release.sh` with `ITSAppUsesNonExemptEncryption=` empty | It refuses and builds nothing |
