@@ -258,6 +258,23 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<WorkflowRunSeen>(api, WorkflowRoutes.Seen(runId), MarkWorkflowRunSeenAnswer));
     }
 
+    internal List<IReadOnlyList<Api.Notices.ShownNotice>> ClearedNotices { get; } = [];
+
+    /// <summary>When set, POST /sindri/needs-you/notices/clear answers this refusal.</summary>
+    internal RouteAnswer? ClearNoticesRefusal { get; set; }
+
+    public Task<Result<Api.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Api.Notices.ShownNotice> notices, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            ClearedNotices.Add(notices);
+        }
+
+        return Task.FromResult(ClearNoticesRefusal is { } refusal
+            ? Answer<Api.Notices.NoticesCleared>(api, "/sindri/needs-you/notices/clear", refusal)
+            : new Api.Notices.NoticesCleared(notices.Count));
+    }
+
     internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
 
     public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)

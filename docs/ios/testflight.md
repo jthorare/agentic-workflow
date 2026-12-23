@@ -37,7 +37,7 @@ chmod 600 ~/.aw-ios-release/*
 | `ASC_ISSUER_ID` | The id of your account for keys | Above the Team Keys table |
 | `BUNDLE_ID` | The app's bundle id from step 2 | Identifiers |
 
-8. Answer Apple's export compliance question yourself. Set `ITSAppUsesNonExemptEncryption` in `release.conf` to `true` or `false`.
+8. Answer Apple's export compliance question yourself. Set `ITSAppUsesNonExemptEncryption` in `release.conf` to `true`, `false` or `ask`.
 9. Publish once by hand: `bash scripts/ios-release.sh`.
 10. Install the hourly run: `bash scripts/ios-release-agent.sh install`.
 
@@ -82,7 +82,8 @@ The build runs the code of main and the packages it uses. These things hold it b
 
 - The build's environment has no key and no id.
 - A Seatbelt profile denies it the signing folder, but for the copy of the code and a package cache of its own. It also denies your keychain and the other logins of your account, the same list the Mac box denies its jobs.
-- The release tries the profile first. It builds nothing when the build could still read the signing folder.
+- The packages download first, under a second profile. It opens one macOS service more, `com.apple.SecurityServer`: .NET opens no TLS connection without it. The files of your keychain and of the System keychain stay denied. The build itself runs with that service closed.
+- The release tries the profile first. It builds nothing when the build could still read the signing folder or list a keychain folder.
 - Signing and uploading run outside the profile. Only they get the key.
 
 **What this does not stop.** The profile limits accidents and is no barrier against hostile code: it allows what it does not name. The release script itself comes from main, so whoever can merge to main can use your key. The build also shares `~/.dotnet`, the folders on your `PATH` and your shell's files with everything else in your account. With one macOS account for the Mac box and the release, the key is only as safe as every pull request the box has run. Use a separate account for the box ([first-run.md](first-run.md)). `ios-release-agent.sh install` refuses in an account that runs the box, unless `release.conf` has `LET_PR_APPS_READ_MY_RELEASE_KEY=1`.
@@ -93,7 +94,7 @@ Only a Mac can show that the build works under this profile, and that Seatbelt k
 
 Apple asks whether the app uses encryption that is not exempt from US export rules. The app uses ssh, and the answer is a legal statement about your app, so only you give it. Apple's page "Complying with Encryption Export Regulations" says what counts as exempt.
 
-Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only exempt encryption, `true` otherwise. While it is empty, nothing is built or uploaded, and no flag skips this. The release writes your answer into the app's `Info.plist`. If the project's own `Info.plist` gives a different answer, the release stops.
+Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only exempt encryption, `true` otherwise. Apple refuses an upload with `true` when it holds no encryption documents for the app. With `ask` the app gives no answer: App Store Connect asks you its questions about each build, and testers get the build after you answer. While it is empty, nothing is built or uploaded, and no flag skips this. The release writes your answer into the app's `Info.plist`. If the project's own `Info.plist` gives a different answer, the release stops.
 
 ## Not proven yet
 

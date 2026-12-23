@@ -92,7 +92,7 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
             return edges.Error;
         }
 
-        var graphLayer = await layers.Graph.Run(build, request, code, cancellationToken).ConfigureAwait(false);
+        var graphLayer = await layers.Graph.Run(build, request, code, plan.ToParse.Count == 0 && plan.ToDrop.Count == 0, cancellationToken).ConfigureAwait(false);
         if (graphLayer.IsError)
         {
             return graphLayer.Error;

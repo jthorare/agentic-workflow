@@ -322,6 +322,15 @@ public sealed class SeatbeltProfileTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_sandbox_with_all_of_loopback_still_cannot_reach_the_remote_port()
+    {
+        var lines = Lines(Render(Plan(Req.WriteScope with { Target = AgentId.From("antigravity"), Net = Req.WriteScope.Net with { RemotePort = 7411 } }))).ToList();
+
+        var deny = lines.IndexOf("(deny network-outbound (remote ip \"localhost:7411\"))");
+        Assert.True(deny > lines.IndexOf("(allow network-outbound (remote ip \"localhost:*\"))"), "SBPL is last-match-wins: the deny follows the allow");
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Keychain_daemons_security_cli_and_ui_agents_stay_denied_while_security_server_is_left_open_for_dotnet_tls()
     {
         var lines = Lines(Render(Plan(MacShaped()), runArea: "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1"));

@@ -60,7 +60,7 @@ public sealed class TmuxTerminalPaneSourceContractTests : TerminalPaneSourceCont
             Size = new HostSize(120, 36),
         };
         Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
-        return new TmuxTerminalPaneSource(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, Foreign: false)), tick);
+        return new TmuxTerminalPaneSource(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, Foreign: false)), clients: tick is null ? 32 : 0, tick: tick);   // a long tick waits for the key's own wake: a control client's output wake would hide its loss
     }
 
     protected override ValueTask<ITerminalPaneSource> CreateRefusing(string code) =>
