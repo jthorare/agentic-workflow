@@ -85,6 +85,49 @@ public sealed class MateChatViewTests
         window.Close();
     });
 
+    // why: open, the whole chat fits, and being at the end there is not the person's doing
+    [Fact]
+    public Task Opening_and_closing_again_comes_back_to_the_message() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 6).SelectMany(Long)]);
+        window.Height = 480;
+        Dispatcher.UIThread.RunJobs();
+        var scroll = Scroll(window);
+        scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height - 60);
+        Dispatcher.UIThread.RunJobs();
+        var (top, place) = (AtTop(window), scroll.Offset.Y);
+
+        (window.Width, window.Height) = (Open, 1200);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(scroll.Extent.Height <= scroll.Viewport.Height);
+        (window.Width, window.Height) = (Closed, 480);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(top, AtTop(window));
+        Assert.InRange(scroll.Offset.Y, place - 1, place + 1);
+        Assert.False(chat.HasNew);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_new_line_is_followed_when_folding_left_the_reader_at_the_end() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 6).SelectMany(Long)]);
+        window.Height = 480;
+        Dispatcher.UIThread.RunJobs();
+        var scroll = Scroll(window);
+        scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height - 60);
+        Dispatcher.UIThread.RunJobs();
+        window.Height = 600;
+        Dispatcher.UIThread.RunJobs();
+
+        Add(chat, 21);
+
+        Assert.True(AtEnd(scroll));
+        Assert.False(chat.HasNew);
+        window.Close();
+    });
+
     // why: each restart of the Mate writes the same words
     [Fact]
     public Task Two_dividers_with_the_same_words_are_two_places() => OnUi(() =>
