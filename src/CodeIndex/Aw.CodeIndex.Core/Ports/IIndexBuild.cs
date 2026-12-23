@@ -60,6 +60,16 @@ public interface IIndexBuild : IAsyncDisposable
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> AddEdges(IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Makes the stored edges of a basis exactly the given ones, as clearing that basis and adding them would, but writes only the sites (source, line, target name
+    /// and kind) whose rows differ. A site's rows keep the order they were given in.
+    /// </summary>
+    /// <param name="basis">Syntax or graphify.</param>
+    /// <param name="edges">Every edge of that basis.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How many rows were removed and added.</returns>
+    public ValueTask<Result<EdgeSync>> SyncEdges(EdgeBasis basis, IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken);
+
     /// <summary>Empties the graph tables and fills them from a run.</summary>
     /// <param name="graph">The checked graph; an empty one when the layer is not ok.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
