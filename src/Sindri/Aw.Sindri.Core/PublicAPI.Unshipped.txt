@@ -32145,3 +32145,4 @@ Aw.Sindri.Core.Events.BoardCardReplied.Unconfirmed.get -> bool
 Aw.Sindri.Core.Events.BoardCardReplied.Unconfirmed.init -> void
 Aw.Sindri.Core.Boards.SavedCardReply.Unconfirmed.get -> bool
 Aw.Sindri.Core.Boards.SavedCardReply.Unconfirmed.init -> void
+Aw.Sindri.Core.Boards.CardReplySend.Asking = 5 -> Aw.Sindri.Core.Boards.CardReplySend

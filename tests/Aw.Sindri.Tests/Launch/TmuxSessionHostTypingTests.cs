@@ -56,7 +56,8 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     [InlineData("───\n› hello there\n\n───\n  model · dir\n", CardReplySend.Unknown)]
     [InlineData("───\n❯ hello\n  there\n───\n", CardReplySend.Unknown)]
     [InlineData("───\n› [Pasted Content 1500 chars]\n───\n", CardReplySend.Unknown)]
-    [InlineData("Allow this command?\n❯ 1. Yes\n  2. No\n", CardReplySend.Unchecked)]
+    [InlineData("› 1. fix it\n  2. test it\n\n───\n› \n───\n", CardReplySend.Sent)]
+    [InlineData("❯ 1. fix it\n\n───\n❯ \n───\n", CardReplySend.Sent)]
     [InlineData("│ > hello there │\n", CardReplySend.Unchecked)]
     public async Task A_reply_is_sent_only_when_the_input_box_let_go_of_it(string screen, CardReplySend expected)
     {
@@ -70,6 +71,20 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         }
 
         Assert.Equal(expected, await send);
+    }
+
+    // Claude Code's permission prompt and Codex's approval prompt
+    [Theory]
+    [InlineData("───\n Bash command\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n")]
+    [InlineData("│ Do you want to proceed?  │\n│ ❯ 1. Yes               │\n")]
+    [InlineData("  Would you like to run the following command?\n\n› 1. Yes, proceed (y)\n  2. No\n")]
+    public async Task Nothing_is_typed_while_the_agent_asks_to_pick_an_option(string screen)
+    {
+        var (host, log) = Recording(screen);
+
+        Expect.Equal(CardReplySend.Asking, await host.SendReply(_session, "hello there", CancellationToken.None));
+        Expect.True(!await host.SendLine(_session, "carry on", CancellationToken.None));
+        Assert.Empty(Keys(log));
     }
 
     [Fact]

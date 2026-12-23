@@ -62,7 +62,10 @@ internal sealed class ReplyReservations(SqliteLedger ledger, EventFactory events
 
         internal ValueTask<Result<LedgerAppend>> Confirm(string text, bool unconfirmed, LeaseGrant grant, CancellationToken cancellationToken) =>
             Finish(EventTypes.BoardCardReplied, new BoardCardReplied(request.Card, request.ReplyId, request.Caller, request.Launch, request.Route,
-                request.Target, _sequence, owner._scrubber.Scrub(text)) { Unconfirmed = unconfirmed }, grant, cancellationToken);
+                request.Target, _sequence, owner._scrubber.Scrub(text))
+            {
+                Unconfirmed = unconfirmed,
+            }, grant, cancellationToken);
 
         internal ValueTask<Result<LedgerAppend>> Reject(string code, LeaseGrant grant, CancellationToken cancellationToken) =>
             Finish(EventTypes.BoardCardReplyRejected, new BoardCardReplyRejected(request.Card, request.ReplyId, request.Caller, request.Launch,

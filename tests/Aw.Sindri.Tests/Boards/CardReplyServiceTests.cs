@@ -94,6 +94,21 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reply_to_an_agent_that_asks_to_pick_is_refused_and_says_so()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Asking;
+
+        var refused = await w.Reply(First);
+        w.Terminal.Next = CardReplySend.Sent;
+        var next = await w.Reply(Second);
+
+        Assert.Contains("pick an option", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("delivered", next.Value.Outcome);
+    }
+
+    [Fact]
     public async Task A_refusal_from_the_sender_is_recorded_and_frees_the_destination()
     {
         var w = await World.Start(_home.Path);

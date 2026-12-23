@@ -39,14 +39,20 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
 
             if (ended.Value is { } terminal)
             {
-                var code = string.Equals(type, EventTypes.BoardCardReplyRejected, StringComparison.Ordinal) && events.Payload<BoardCardReplyRejected>(terminal) is { IsSuccess: true } rejected
-                    ? rejected.Value.Code : null;
-                var unconfirmed = string.Equals(type, EventTypes.BoardCardReplied, StringComparison.Ordinal) && events.Payload<BoardCardReplied>(terminal) is { IsSuccess: true, Value.Unconfirmed: true };
-                return Results.Success<SavedCardReply?>(new SavedCardReply(request.Value, type, code) { Unconfirmed = unconfirmed });
+                return Results.Success<SavedCardReply?>(Ended(request.Value, type, terminal));
             }
         }
 
         return Results.Success<SavedCardReply?>(new SavedCardReply(request.Value, Outcome: null, Code: null));
+    }
+
+    // the refusal's reason, or whether the reply was proven
+    private SavedCardReply Ended(BoardCardReplyRequested request, string type, LedgerEvent terminal)
+    {
+        var code = string.Equals(type, EventTypes.BoardCardReplyRejected, StringComparison.Ordinal) && events.Payload<BoardCardReplyRejected>(terminal) is { IsSuccess: true } rejected
+            ? rejected.Value.Code : null;
+        var unconfirmed = string.Equals(type, EventTypes.BoardCardReplied, StringComparison.Ordinal) && events.Payload<BoardCardReplied>(terminal) is { IsSuccess: true, Value.Unconfirmed: true };
+        return new SavedCardReply(request, type, code) { Unconfirmed = unconfirmed };
     }
 
     public async ValueTask<Result<BoardCardReplyRequested?>> Pending(BoardCardId card, CancellationToken cancellationToken)

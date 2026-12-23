@@ -62,7 +62,25 @@ internal sealed partial class TmuxSessionHost
         }
     }
 
-    // Refused: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.
+    // a screen that can't be read doesn't stop the typing
+    private async ValueTask<bool> AsksToPick(HostRef host, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var shown = await Run(["capture-pane", "-p", "-t", OptionTarget(host)], cancellationToken, _callBudget).ConfigureAwait(false);
+            return shown.ExitCode == 0 && AgentInputBox.AsksToPick(shown.Output);
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    // Refused and Asking: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.
     private async ValueTask<CardReplySend> TypeThenEnter(HostRef host, string line, CancellationToken cancellationToken)
     {
         // why: tmux reads a trailing ';' as its own command separator
@@ -70,6 +88,11 @@ internal sealed partial class TmuxSessionHost
         var textTyped = false;
         try
         {
+            if (await AsksToPick(host, cancellationToken).ConfigureAwait(false))
+            {
+                return CardReplySend.Asking;
+            }
+
             var typed = await Run(["send-keys", "-t", OptionTarget(host), "-l", "--", literal], cancellationToken, _callBudget).ConfigureAwait(false);
             if (typed.ExitCode != 0)
             {
