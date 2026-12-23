@@ -36,6 +36,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
     public BlockSchema Config { get; } = new([
         new("question", BlockFieldType.Text, Caption: "Question"),
         new("choices", BlockFieldType.TextList, Required: false, Caption: "Answers to offer"),
+        new("freeText", BlockFieldType.Boolean, Required: false, Caption: "Also take a typed answer"),
         new("timeout", BlockFieldType.Text, Required: false, Caption: "Stop waiting after"),
         new("default", BlockFieldType.Text, Required: false, Caption: "Answer if nobody replies"),
         new("observed", BlockFieldType.Text, Required: false, Caption: "What was seen"),
@@ -91,12 +92,22 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         return config["choices"] is JsonArray list ? [.. list.Select(Text).OfType<string>()] : [];
     }
 
+    /// <summary>Whether a question with choices also takes a typed answer.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <returns>True when the node's 'freeText' is true.</returns>
+    public static bool FreeTextOf(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return config["freeText"] is JsonValue v && v.GetValueKind() == JsonValueKind.True;
+    }
+
     /// <summary>Checks an answer against the choices.</summary>
     /// <param name="choices">The choices the node offers.</param>
     /// <param name="text">A free-text answer, or null.</param>
     /// <param name="choice">A picked choice, or null.</param>
+    /// <param name="freeText">True when the question takes a text that is none of its choices.</param>
     /// <returns>What is wrong with the answer, or null when it is acceptable.</returns>
-    public static string? CheckAnswer(IReadOnlyList<string> choices, string? text, string? choice)
+    public static string? CheckAnswer(IReadOnlyList<string> choices, string? text, string? choice, bool freeText)
     {
         ArgumentNullException.ThrowIfNull(choices);
         var hasText = !string.IsNullOrWhiteSpace(text);
@@ -109,6 +120,11 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         if (hasChoice && choices.Count == 0)
         {
             return "this question has no choices; answer with a text";
+        }
+
+        if (hasText && freeText)
+        {
+            return null;
         }
 
         var given = (hasChoice ? choice : text) ?? string.Empty;
@@ -155,6 +171,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         var timeoutAt = TimeoutOf(context.Config) is { } wait ? clock.GetUtcNow() + wait : (DateTimeOffset?)null;
         var ask = new QuestionAsk(context.RunId, context.Node, question, choices, Text(context.Config["default"]), timeoutAt)
         {
+            FreeText = FreeTextOf(context.Config),
             Item = context.Item,
             BatchWorkflow = context.BatchWorkflow,
             Observed = Filled(context.Config["observed"]),

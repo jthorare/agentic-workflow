@@ -20891,7 +20891,7 @@ static Aw.Sindri.Core.Events.WorkflowAnsweredPayload.operator !=(Aw.Sindri.Core.
 static Aw.Sindri.Core.Events.WorkflowAnsweredPayload.operator ==(Aw.Sindri.Core.Events.WorkflowAnsweredPayload? left, Aw.Sindri.Core.Events.WorkflowAnsweredPayload? right) -> bool
 static Aw.Sindri.Core.Events.WorkflowQuestionPayload.operator !=(Aw.Sindri.Core.Events.WorkflowQuestionPayload? left, Aw.Sindri.Core.Events.WorkflowQuestionPayload? right) -> bool
 static Aw.Sindri.Core.Events.WorkflowQuestionPayload.operator ==(Aw.Sindri.Core.Events.WorkflowQuestionPayload? left, Aw.Sindri.Core.Events.WorkflowQuestionPayload? right) -> bool
-static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.CheckAnswer(System.Collections.Generic.IReadOnlyList<string!>! choices, string? text, string? choice) -> string?
+static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.CheckAnswer(System.Collections.Generic.IReadOnlyList<string!>! choices, string? text, string? choice, bool freeText) -> string?
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.ChoicesOf(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.Resolve(System.Text.Json.Nodes.JsonObject! config, string? answer, string! answeredBy) -> Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome!
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.TimeoutOf(System.Text.Json.Nodes.JsonObject! config) -> System.TimeSpan?
@@ -32168,3 +32168,8 @@ override Aw.Sindri.Core.Answers.AskedQuestion.ToString() -> string!
 static Aw.Sindri.Core.Answers.AskedQuestion.operator !=(Aw.Sindri.Core.Answers.AskedQuestion? left, Aw.Sindri.Core.Answers.AskedQuestion? right) -> bool
 static Aw.Sindri.Core.Answers.AskedQuestion.operator ==(Aw.Sindri.Core.Answers.AskedQuestion? left, Aw.Sindri.Core.Answers.AskedQuestion? right) -> bool
 Aw.Sindri.Core.Answers.QuestionAsks.Open(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Answers.AskedQuestion?>!>
+static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.FreeTextOf(System.Text.Json.Nodes.JsonObject! config) -> bool
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.get -> bool
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.init -> void
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.get -> bool
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.init -> void

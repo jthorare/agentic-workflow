@@ -6936,3 +6936,5 @@ Aw.Sindri.Features.Boards.CardReplyState.Observed.get -> string?
 Aw.Sindri.Features.Boards.CardReplyState.Observed.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.Recommended.get -> string?
 Aw.Sindri.Features.Boards.CardReplyState.Recommended.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.FreeText.get -> bool
+Aw.Sindri.Features.Boards.CardReplyState.FreeText.init -> void
