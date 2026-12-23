@@ -43,7 +43,7 @@ public sealed class WorkflowQuestionRowsTests
         Assert.Equal(new NeedsYouSubject(SubjectKind.WorkflowRun, SubjectId.From("nightly.3:12")), row.Row.Subject);
         Assert.Equal("Ship the release?", row.Row.Title);
         Assert.Contains("yes", row.Row.Reason, StringComparison.Ordinal);
-        Assert.Equal(["yes", "no"], row.Row.Choices!, StringComparer.Ordinal);
+        Assert.Equal(["yes", "no"], row.Row.Choices, StringComparer.Ordinal);
         Assert.Equal("sindri answer nightly@3:12/ask [--text <text>] [--choice <choice>]", row.Row.Cli);
         Assert.StartsWith("The workflow nightly asks. Choices: yes, no.", row.Row.Reason, StringComparison.Ordinal);
         Assert.Equal("Answer the question", row.Row.Open.Label);
