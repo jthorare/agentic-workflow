@@ -12,18 +12,21 @@ internal sealed class MateBubble : ObservableObject
     private const string Hidden = "[REDACTED";
 
     private DateTimeOffset _at;
-    private string? _mark;
 
     /// <summary>A message of the transcript.</summary>
     /// <param name="message">The message.</param>
     /// <param name="clock">Knows the phone's time zone.</param>
     internal MateBubble(MateMessageView message, TimeProvider clock)
-        : this(string.Equals(message.From, "you", StringComparison.Ordinal), UntrustedText.Block(message.Text), message.At, clock) => IsCut = message.Cut;
+        : this(string.Equals(message.From, "you", StringComparison.Ordinal), UntrustedText.Block(message.Text), message.At, clock)
+    {
+        IsCut = message.Cut;
+    }
 
     private MateBubble(bool yours, string text, DateTimeOffset at, TimeProvider clock)
     {
         (IsYours, Text, _at, _clock) = (yours, text, at, clock);
         Links = MateChatWords.LinksIn(text);
+        Caption = Told(mark: null);
         Retry = new PhoneCommand(static () => { });
     }
 
@@ -39,14 +42,7 @@ internal sealed class MateBubble : ObservableObject
     public bool HasLinks => Links.Count > 0;
 
     /// <summary>Gets when it was said, and what became of it.</summary>
-    public string Caption
-    {
-        get
-        {
-            var time = TimeZoneInfo.ConvertTime(_at, _clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
-            return _mark is null ? time : $"{time} · {_mark}";
-        }
-    }
+    public string Caption { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether a tap sends it again.</summary>
     public bool CanRetry { get; private set => Set(ref field, value); }
@@ -59,6 +55,11 @@ internal sealed class MateBubble : ObservableObject
 
     /// <summary>Gets the id it is sent under; null for a message of the transcript, and for one that Sindri refused.</summary>
     internal string? Id { get; set; }
+
+    /// <summary>An id to send under. It starts with its time, and Sindri refuses one that is older than all it remembers.</summary>
+    /// <param name="clock">Tells the time.</param>
+    /// <returns>The id.</returns>
+    internal static string NewId(TimeProvider clock) => Guid.CreateVersion7(clock.GetUtcNow()).ToString("D");
 
     /// <summary>A message of yours that is on its way.</summary>
     /// <param name="id">Its id.</param>
@@ -105,9 +106,8 @@ internal sealed class MateBubble : ObservableObject
     /// <param name="canRetry">Whether it may be sent again.</param>
     internal void Say(string? mark, bool canRetry = false)
     {
-        (_mark, CanRetry) = (mark, canRetry);
+        (Caption, CanRetry) = (Told(mark), canRetry);
         Tried = string.Equals(mark, MateChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
-        OnChanged(nameof(Caption));
     }
 
     /// <summary>The transcript holds it.</summary>
@@ -116,5 +116,11 @@ internal sealed class MateBubble : ObservableObject
     {
         _at = at;
         Say(mark: null);
+    }
+
+    private string Told(string? mark)
+    {
+        var time = TimeZoneInfo.ConvertTime(_at, _clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
+        return mark is null ? time : $"{time} · {mark}";
     }
 }

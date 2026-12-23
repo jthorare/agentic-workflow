@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
@@ -70,6 +72,23 @@ public sealed class MateTabTests
         await tab.Reload.Run();
 
         Assert.Equal((true, false, true, 0), (tab.ShowsChat, tab.ShowsTerminal, tab.Chat.IsOff, _streams));
+    });
+
+    [Fact]
+    public void An_open_terminal_closes_when_the_computers_frame_goes() => UiPump.Run(async () =>
+    {
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        var home = new HomeViewModel(
+            new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev"),
+            static () => Task.CompletedTask,
+            static () => { },
+            _ => [new PhonePage("Mate", tab, static () => new object())]);
+        home.Follow(LinkState.Connected(7415));
+        Assert.Equal(1, _streams);
+
+        home.Drop();
+        Assert.Equal(0, _streams);
     });
 
     private async Task<MateTab> Open()

@@ -74,12 +74,23 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>The tab of one computer.</summary>
     /// <param name="context">What it is made from.</param>
     /// <returns>The view model.</returns>
-    internal static MateTab For(PhoneTabContext context) => new(
-        PhoneMateViewModel.For(context),
-        new MateChat(
-            (after, conversation, cancellationToken) => context.Api.GetMateMessages(context.Address(), after, conversation, cancellationToken),
-            (body, cancellationToken) => context.Api.MessageMate(context.Address(), body, cancellationToken),
-            context.Clock));
+    internal static MateTab For(PhoneTabContext context)
+    {
+        var mate = PhoneMateViewModel.For(context);
+        try
+        {
+            var tab = new MateTab(mate, new MateChat(
+                (after, conversation, cancellationToken) => context.Api.GetMateMessages(context.Address(), after, conversation, cancellationToken),
+                (body, cancellationToken) => context.Api.MessageMate(context.Address(), body, cancellationToken),
+                context.Clock));
+            mate = null; // why: the tab disposes it from here on
+            return tab;
+        }
+        finally
+        {
+            mate?.Dispose();
+        }
+    }
 
     /// <inheritdoc />
     public void Shown(bool on)

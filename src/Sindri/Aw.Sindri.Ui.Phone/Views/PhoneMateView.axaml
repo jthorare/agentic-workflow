@@ -26,7 +26,8 @@
       </Border>
     </StackPanel>
     <Grid ColumnDefinitions="*,*">
-      <v:MateChatView DataContext="{Binding Chat}" Grid.ColumnSpan="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ChatSpan, FallbackValue=2}"
+      <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                      Grid.ColumnSpan="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ChatSpan, FallbackValue=2}"
                       IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsChat, FallbackValue=True}" />
       <ContentControl Content="{Binding Mate.Pane}" Grid.Column="{Binding TerminalColumn}" Grid.ColumnSpan="{Binding TerminalSpan}" IsVisible="{Binding ShowsTerminal}" />
     </Grid>

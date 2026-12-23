@@ -14,6 +14,7 @@ internal sealed partial class PhoneMateView : UserControl
     public PhoneMateView()
     {
         InitializeComponent();
+        Chat.Content = new MateChatView();
         SizeChanged += (_, _) => Measured();
         DataContextChanged += (_, _) => Measured();
     }

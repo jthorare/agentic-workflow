@@ -35,6 +35,12 @@ internal static partial class MateChatWords
     internal static bool IsCommand(string? text) =>
         (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format) is '/' or '!';
 
+    /// <summary>What a bubble says once Sindri answered.</summary>
+    /// <param name="outcome">Sindri's word for what became of the text.</param>
+    /// <returns>The words; an outcome this app doesn't know sends the person to the terminal.</returns>
+    internal static string After(string outcome) =>
+        string.Equals(outcome, "delivered", StringComparison.Ordinal) || string.Equals(outcome, "sent", StringComparison.Ordinal) ? Sent : LookThere;
+
     /// <summary>The web pages a message names, https only. Each shows its whole address, so nothing hides behind a word.</summary>
     /// <param name="text">The message.</param>
     /// <returns>At most three links.</returns>

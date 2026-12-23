@@ -173,14 +173,19 @@ internal sealed class MateChat : ObservableObject
         HasChat = view.Conversation is not null;
         IsWorking = Is(view.State, "working");
         IsAsking = Is(view.State, "asking");
-        if (view.Conversation is not { } conversation)
+        if (view.Conversation is { } conversation)
         {
-            _missingSince ??= _clock.GetUtcNow();
-            Status = _clock.GetUtcNow() - _missingSince < _patience ? MateChatWords.Waiting : MateChatWords.NoChat;
+            _missingSince = null;
+            Take(view, conversation);
             return;
         }
 
-        _missingSince = null;
+        _missingSince ??= _clock.GetUtcNow();
+        Status = _clock.GetUtcNow() - _missingSince < _patience ? MateChatWords.Waiting : MateChatWords.NoChat;
+    }
+
+    private void Take(MateMessagesView view, string conversation)
+    {
         if (_conversation is not null && !Is(_conversation, conversation))
         {
             _lines.Leave();
@@ -218,7 +223,7 @@ internal sealed class MateChat : ObservableObject
             return;
         }
 
-        var bubble = MateBubble.Mine(NewId(), MateChatWords.OneLine(Draft).Trim(), _clock, Again);
+        var bubble = MateBubble.Mine(MateBubble.NewId(_clock), MateChatWords.OneLine(Draft).Trim(), _clock, Again);
         _lines.Hold(bubble);
         Draft = string.Empty;
         await Post(bubble, conversation).ConfigureAwait(true);
@@ -227,12 +232,9 @@ internal sealed class MateChat : ObservableObject
     private Task Again(MateBubble bubble) =>
         bubble.CanRetry && CanRetry && _conversation is { } conversation && _lines.IsOpen(bubble) ? Post(bubble, conversation) : Task.CompletedTask;
 
-    // why: the id starts with its time, and Sindri refuses one that is older than all it remembers
-    private string NewId() => Guid.CreateVersion7(_clock.GetUtcNow()).ToString("D");
-
     private async Task Post(MateBubble bubble, string conversation)
     {
-        bubble.Id ??= NewId();
+        bubble.Id ??= MateBubble.NewId(_clock);
         bubble.Say(MateChatWords.Sending);
         Note = null;
         Tell(ref _sending, value: true, nameof(CanSend));
@@ -261,7 +263,7 @@ internal sealed class MateChat : ObservableObject
     {
         if (!sent.IsError)
         {
-            bubble.Say(sent.Value.Outcome is "delivered" or "sent" ? MateChatWords.Sent : MateChatWords.LookThere);
+            bubble.Say(MateChatWords.After(sent.Value.Outcome));
         }
         else if (CardTalk.IsLost(sent.Error))
         {
