@@ -348,7 +348,7 @@ The left board list gets a Missions group. A mission board has the usual six col
 
 ### PR 9: Stage runs record their authors for review receipts
 
-Receipts and authorship belong to issue 5222 (spec `2026-12-16-pr-readiness-design.md` §3.3). Missions builds neither. This PR only records the sessions a stage launched as `author` or `fixer`, in 5222's format. Size S. Needs: 5222 Ph3 (`session-id.sh` and the author record), not on main. It also stores the review result for the review launch: PR, head, diff digest, verdict, open CRITICAL and HIGH counts, and the review file hash. Missions owns this record; receipts stay 5222's. A head with a commit no recorded session made is held. Suggested merge when this plan runs as a mission: needs me (agent default). Rollback: stop writing the lines.
+Receipts and authorship belong to issue 5222 (spec `2026-12-16-pr-readiness-design.md` §3.3). Missions builds neither. This PR only records the sessions a stage launched as `author` or `fixer`, in 5222's format. Size S. Needs: 5222 Ph3 (`session-id.sh` and the author record), not on main. It also stores the review result for the review launch: PR, head, diff digest, verdict, open CRITICAL and HIGH counts, and the review file hash. Missions owns this record; receipts stay 5222's. A head with a commit no recorded session made is held. A stage run is reviewed twice, and only the template's review counts: it runs in its own session, not as the author. The review inside `specToProvenPR` is the builder checking its own work. Do not drop the template's review to save time. Suggested merge when this plan runs as a mission: needs me (agent default). Rollback: stop writing the lines.
 
 | path:line | change |
 |---|---|
