@@ -28,7 +28,8 @@ internal sealed partial class NeedsYouView : UserControl
         AddHandler(PointerReleasedEvent, (_, _) => Touch(on: false), RoutingStrategies.Tunnel, handledEventsToo: true);
         // why: once a touch scrolls, its end comes as this event and not as a release
         AddHandler(ScrollGestureEndedEvent, (_, _) => Touch(on: false), RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(GotFocusEvent, (_, _) => Tell(), RoutingStrategies.Bubble, handledEventsToo: true);
+        // why: a finger gives the focus as it lifts, before the tap: letting go right then would move the list and refuse the tap
+        AddHandler(GotFocusEvent, (_, _) => Focused(), RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(LostFocusEvent, (_, _) => Later(), RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -56,5 +57,19 @@ internal sealed partial class NeedsYouView : UserControl
     // why: the tap itself comes after the release, and must still find its card where it was
     private void Later() => Dispatcher.UIThread.Post(Tell);
 
-    private void Tell() => (DataContext as NeedsYouViewModel)?.Hold(_touching || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox { IsKeyboardFocusWithin: true } box && this.IsVisualAncestorOf(box));
+    private void Focused()
+    {
+        if (IsInUse)
+        {
+            Tell();
+        }
+        else
+        {
+            Later();
+        }
+    }
+
+    private bool IsInUse => _touching || (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox { IsKeyboardFocusWithin: true } box && this.IsVisualAncestorOf(box));
+
+    private void Tell() => (DataContext as NeedsYouViewModel)?.Hold(IsInUse);
 }
