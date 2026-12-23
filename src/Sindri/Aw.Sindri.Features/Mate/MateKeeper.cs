@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Mate;
 /// comes back on its last conversation with a new forwarder and secret, and one the owner ended, or whose agent ended, stays as it is.
 /// <see cref="Observe"/> runs on a slow tick: it records the agent's own conversation id as the session collector sees it, and that the Mate ended.
 /// </summary>
-internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, ISessionSnapshot snapshot, ISindriHome home)
+internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, ISessionSnapshot snapshot, ISindriHome home, MateStarts starts)
 {
     private readonly string _folder = home.Path.TrimEnd('/') + "/" + MateSession.FolderName;
 
@@ -85,7 +85,8 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
     private static bool Returns(MateRecord record, MateSeatState at) => at.Exists ? at.Alive : record.Agent is not null;
 
     // The Mate's agent as the session collector sees it: the newest session whose working directory is the Mate's folder and whose id is the agent's own.
-    private SessionRef? Seen() => snapshot.Current?.Sessions
+    // A pass from before the last start may still list the session that start replaced: its conversation must not be saved again.
+    private SessionRef? Seen() => snapshot.Current is not { } pass || pass.ObservedAt < starts.Last ? null : pass.Sessions
         .Where(s => s.IdKnown && string.Equals(s.Cwd?.TrimEnd('/'), _folder, StringComparison.Ordinal))
         .OrderByDescending(static s => s.StartedAt ?? s.Since)
         .FirstOrDefault()?.Ref;

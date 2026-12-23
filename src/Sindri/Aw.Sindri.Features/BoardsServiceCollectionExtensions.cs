@@ -71,7 +71,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<Mate.GetMateRequest>, AcceptAllValidator<Mate.GetMateRequest>>().AddQuery<Mate.GetMateRequest, Mate.MateStatus, Mate.GetMateService>()
             .AddScoped<Mate.MateEventClassifier>()   // issue 5730: what the Mate watch wakes on
             .AddSingleton<Mate.MateWatchGate>().AddScoped<Mate.MateLiveWait>().AddScoped<IValidator<Mate.WatchMateRequest>, Mate.WatchMateValidator>().AddQuery<Mate.WatchMateRequest, Mate.MateBatch, Mate.WatchMateService>()
-            .AddScoped<Mate.MateSeat>().AddScoped<Mate.MateRunner>().AddScoped<Mate.MateKeeper>()   // issue 5966: one reading of the session, its start, its recovery
+            .AddScoped<Mate.MateSeat>().AddScoped<Mate.MateRunner>().AddScoped<Mate.MateKeeper>().AddSingleton<Mate.MateStarts>()   // issue 5966: one reading of the session, its start, its recovery
             .AddScoped<Mate.RestartMateRun>()
             .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddUngatedCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>();   // a restart takes seconds and a paired phone can ask for one; the service runs them one at a time itself
 

@@ -74,8 +74,7 @@ internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease he
                         return;
                     }
 
-                    var later = recovered.Error.Code == SindriErrors.MateForwarderDown.Code || recovered.Error.Code == SindriErrors.MateStandingUnknown.Code;
-                    if (!later || attempt == RecoverTries)
+                    if (!TriesAgain(recovered.Error.Code) || attempt == RecoverTries)
                     {
                         LogFailed(log, recovered.Error.Code, recovered.Error.Message);
                         return;
@@ -91,6 +90,12 @@ internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease he
             await Task.Delay(_retry, clock, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Whether a recovery that ended with <paramref name="code"/> is tried again: the forwarder can't listen yet, or Rex or tmux did not answer.</summary>
+    /// <param name="code">The error code.</param>
+    /// <returns>True for those two.</returns>
+    internal static bool TriesAgain(string code) =>
+        string.Equals(code, SindriErrors.MateForwarderDown.Code, StringComparison.Ordinal) || string.Equals(code, SindriErrors.MateStandingUnknown.Code, StringComparison.Ordinal);
 
     private async Task Look(CancellationToken ct)
     {

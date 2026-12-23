@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.Mate;
 /// A resume whose agent exits at once is followed by one start on a new conversation, never by a second resume. The record of what now runs is saved.
 /// The caller holds <see cref="MateStartGate"/>.
 /// </summary>
-internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, TimeProvider clock)
+internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, TimeProvider clock, MateStarts starts)
 {
     private const string ResumeEnded = "This is a new conversation: the last one could not be resumed, its agent ended at once.";
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(500);
@@ -39,6 +39,7 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
             return started.Error;
         }
 
+        starts.Last = clock.GetUtcNow();
         var record = started.Value;
         var resumed = resume is not null && record.Note is null;
         var at = resumed ? await Settled(cancellationToken).ConfigureAwait(false) : await Started(cancellationToken).ConfigureAwait(false);
@@ -51,6 +52,7 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
                 return started.Error;
             }
 
+            starts.Last = clock.GetUtcNow();
             record = started.Value with { Note = ResumeEnded };
             at = await Started(cancellationToken).ConfigureAwait(false);
         }

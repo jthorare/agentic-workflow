@@ -21,13 +21,14 @@ public sealed class RemoteMateTests : IAsyncLifetime
     private const string State = "/sindri/mate";
     private const string Restart = "/sindri/mate/restart";
 
-    private readonly GatedStarter _starter = new();
+    private readonly GatedStarter _starter;
     private readonly FakeSessionHost _sessions = new() { AnswersPresence = true };
     private readonly InMemoryMateRecordStore _records = new();
     private readonly RemoteHost _host;
 
     public RemoteMateTests()
     {
+        _starter = new GatedStarter(_sessions);
         _host = new RemoteHost
         {
             More = services => _ = services.AddSingleton<IMateStarter>(_starter)
@@ -226,7 +227,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (answer.Status, answer.Code));
     }
 
-    private sealed class GatedStarter : IMateStarter
+    private sealed class GatedStarter(FakeSessionHost sessions) : IMateStarter
     {
         private int _starts;
 
@@ -267,7 +268,9 @@ public sealed class RemoteMateTests : IAsyncLifetime
                 return SindriErrors.MateStartFailed.With(reason);
             }
 
-            return new MateRecord(Wanted: true);
+            var session = new HostSession(MateSession.Name, "/tmp", ["agent"], new Dictionary<string, string>(StringComparer.Ordinal));
+            var started = await sessions.Start(session, TimeSpan.FromSeconds(1), cancellationToken);
+            return started.IsError ? started.Error : new MateRecord(Wanted: true);
         }
     }
 

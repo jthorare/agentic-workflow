@@ -1,9 +1,10 @@
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Mate;
+using Aw.Sindri.Host.Server;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
@@ -28,6 +29,7 @@ public sealed class MateKeeperTests : IDisposable
     private readonly FakeSessionHost _host = new() { AnswersPresence = true };
     private readonly InMemoryMateRecordStore _records = new();
     private readonly InMemorySessionSnapshot _snapshot = new();
+    private readonly MateStarts _starts = new();
     private readonly MateLaunchRegistry _launch;
 
     public MateKeeperTests()
@@ -46,8 +48,8 @@ public sealed class MateKeeperTests : IDisposable
         var home = new FakeSindriHome(_home);
         var seat = new MateSeat(_host, _host, rex);
         var starter = new MateStarter(new MateFolder(home), _launch, new FixedAgentCatalog(_claude), new FakeEnvironment(), _host);
-        var runner = new MateRunner(seat, new FakeMateForwarder(port), starter, _records, TimeProvider.System) { Settle = TimeSpan.Zero };
-        return new MateKeeper(runner, seat, _records, _launch, _snapshot, home);
+        var runner = new MateRunner(seat, new FakeMateForwarder(port), starter, _records, TimeProvider.System, _starts) { Settle = TimeSpan.Zero };
+        return new MateKeeper(runner, seat, _records, _launch, _snapshot, home, _starts);
     }
 
     // The session a control plane that is gone left behind: it runs, and nothing in this process knows its secret.
@@ -215,6 +217,25 @@ public sealed class MateKeeperTests : IDisposable
 
         Assert.Equal(Ran(Seen), _records.Record);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_look_does_not_save_a_conversation_from_a_pass_before_the_last_start()
+    {
+        await LeftRunning();
+        _records.Record = Ran();
+        CollectorSees(Seen, Path.Combine(_home, "mate"));   // the pass ran at the epoch
+        _starts.Last = DateTimeOffset.UnixEpoch.AddSeconds(1);
+
+        await Keeper().Observe(Token);
+
+        Assert.Equal(Ran(), _records.Record);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("SND-MATE-003", true)]
+    [InlineData("SND-MATE-008", true)]
+    [InlineData("SND-MATE-002", false)]
+    public void Only_a_forwarder_or_a_host_that_does_not_answer_yet_is_tried_again(string code, bool again) => Assert.Equal(again, MateHost.TriesAgain(code));
 
     [Fact, Trait("Lane", "unit")]
     public async Task A_look_at_a_mate_whose_agent_ended_records_that_it_is_not_wanted()

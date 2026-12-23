@@ -11,7 +11,7 @@ internal static class MateServices
 {
     internal static RestartMateService Restart(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records) =>
         new(
-            new MateRunner(seat, forwarder, starter, records, TimeProvider.System) { Settle = TimeSpan.Zero },
+            new MateRunner(seat, forwarder, starter, records, TimeProvider.System, new MateStarts()) { Settle = TimeSpan.Zero },
             seat,
             forwarder,
             new FixedCallerContextAccessor(A.Caller().Human().Build()),
