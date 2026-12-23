@@ -146,6 +146,19 @@ public sealed class SkillSessionSourceTests
     }
 
     [Fact]
+    public async Task A_background_tasks_notice_does_not_take_the_question_away()   // issue 5956
+    {
+        _files.Prompt(A.FirstLaunchId, Now);
+        await Asked();
+        _v.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        _files.Prompt(A.FirstLaunchId, Now, owner: false);
+        _files.EndTurn(A.FirstLaunchId, Now.AddSeconds(5));
+        _v.Slice.Clock.Advance(SkillSessionSource.Settle + TimeSpan.FromSeconds(5));
+
+        Assert.Equal("Which branch?", Assert.Single(await Read()).Row.Title);
+    }
+
+    [Fact]
     public async Task An_ended_session_is_reported_as_answered()
     {
         await Asked();

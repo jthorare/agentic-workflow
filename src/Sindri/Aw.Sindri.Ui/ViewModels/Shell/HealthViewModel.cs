@@ -171,6 +171,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
 
         _url = url;
         (_health, _projectedAt) = (status.Health, status.Views?.ProjectedAt);
+        AreViewsBehind = status.Views is { } views && (views.Stalled || views.Rebuilding || views.Cursor < views.LedgerHead);
         IsProfileMissing = StatusText.IsMissing(status.Profile);
         Sessions = status.Sessions;
         ShowSelfHeal(status.SelfHeal);

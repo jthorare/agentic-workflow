@@ -181,6 +181,11 @@ public sealed class CardRunProgressTests
         await Asks("Pick option A or B?");
         Assert.Equal(("waiting", "Pick option A or B?"), ((await Card()).Status, (await Card()).WaitingQuestion));
 
+        // a background task's notice runs a turn: it answers nothing (issue 5956)
+        _launchFiles.Prompt(A.FirstLaunchId, t0.AddMinutes(-1));
+        _launchFiles.Prompt(A.FirstLaunchId, t0.AddSeconds(30), owner: false);
+        Assert.Equal("waiting", (await Card()).Status);
+
         // the answer reaches the agent (the prompt hook), and the agent ends its turn before the engine reads its result
         _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
         _launchFiles.Prompt(A.FirstLaunchId, _h.Slice.Clock.GetUtcNow());
@@ -271,6 +276,32 @@ public sealed class CardRunProgressTests
 
         Assert.Equal(("waiting", "Which branch?", asking, "Review PR"), (card.Status, card.WaitingQuestion, card.CurrentStepId, card.CurrentStepTitle));
         Assert.Equal("running", card.Steps!.Single(s => s.Id == NodeId.From("bugfix")).Status);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]    // Done itself started it
+    public async Task A_failed_run_of_a_done_card_says_whether_it_started_before_the_card_was_done(bool before)
+    {
+        await SeedBoardAndWorkflow(BoardCardId.From("crd-gate-1"));
+        var moved = new BoardCardMoved(BoardCardId.From("crd-gate-1"), "Done", Version: 2);
+        if (!before)
+        {
+            await _h.Fold(EventTypes.BoardCardMoved, moved);
+            _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var runId = WorkflowRunId.From("stage-build@1:8");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, """{"kind":"board_binding","payload":{"cardId":"crd-gate-1"}}""", "owner", WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(runId, "failed", "boom", "owner", WorkflowRunMode.Live));
+        if (before)
+        {
+            Assert.False((await OnlyCardRun()).BeforeDone);
+            _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+            await _h.Fold(EventTypes.BoardCardMoved, moved);
+        }
+
+        Assert.Equal(before, (await OnlyCardRun()).BeforeDone);
     }
 
     [Fact, Trait("Lane", "unit")]

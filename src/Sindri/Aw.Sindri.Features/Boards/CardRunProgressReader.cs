@@ -13,18 +13,22 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="workflows">Workflow revision store for step titles and pending steps, when wired.</param>
 /// <param name="clock">The time elapsed steps are measured against.</param>
 /// <param name="asks">Which steps wait on an answer; null reads none as waiting.</param>
+/// <param name="runs">The kept runs of each card; null lists the workflow-runs view on every read.</param>
 internal sealed class CardRunProgressReader(
     LaunchLiveness? liveness = null,
     IWorkflowRunStore? workflowRuns = null,
     IWorkflowStore? workflows = null,
     TimeProvider? clock = null,
-    QuestionAsks? asks = null)
+    QuestionAsks? asks = null,
+    CardRunIndex? runs = null)
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     internal DateTimeOffset Now => _clock.GetUtcNow();
 
     internal LaunchLiveness? Liveness { get; } = liveness;
+
+    internal CardRunIndex? Runs { get; } = runs;
 
     internal async ValueTask<CardRunStepLookup> Load(IEnumerable<WorkflowRunRow> runs, CancellationToken cancellationToken)
     {

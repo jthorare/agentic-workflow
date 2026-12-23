@@ -26,6 +26,19 @@ public sealed class LockFlowTests
     });
 
     [Fact]
+    public void The_passcode_is_offered_once_when_the_phone_has_no_other_check_and_beside_it_when_it_has() => _rig.Run(async () =>
+    {
+        _rig.Lock.Name = IAppLock.Passcode;
+        var locked = await LockAgain();
+        Assert.Equal(("Unlock with passcode", false), (locked.Label, locked.OffersPasscode));
+
+        await locked.Unlock.Run();
+        _rig.Lock.Name = "Touch ID";
+        locked = await LockAgain();
+        Assert.Equal(("Unlock with Touch ID", true), (locked.Label, locked.OffersPasscode));
+    });
+
+    [Fact]
     public void A_phone_without_a_passcode_is_not_locked_out() => UiPump.Run(() =>
     {
         _rig.Lock.IsAvailable = false;
@@ -109,5 +122,13 @@ public sealed class LockFlowTests
         await _rig.Known(PhoneRig.Studio);
         await _rig.Tap();
         return await _rig.Until<HomeViewModel>();
+    }
+
+    private async Task<LockViewModel> LockAgain()
+    {
+        await _rig.App.Leave();
+        _rig.Clock.Advance(TimeSpan.FromMinutes(5));
+        await _rig.App.Return();
+        return _rig.On<LockViewModel>();
     }
 }
