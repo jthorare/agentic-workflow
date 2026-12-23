@@ -58,6 +58,44 @@ public sealed class WorktreeManagerFlowTests
         _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
     }
 
+    // issue 5488: 'feat/x' and 'feat-x' share the folder 'feat-x' and so the id
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_for_the_branch_a_person_switched_the_tree_to_moves_the_record_to_that_branch(bool committed)
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Create(WorktreeRig.Human(), "feat/x");
+        await TempGitRepo.GitIn(first.Value.Path, "switch", "-q", "-c", "feat-x");
+        if (committed)
+        {
+            await WorktreeRig.Commit(first.Value.Path);
+        }
+
+        var again = await rig.Create(WorktreeRig.Human(), "feat-x");
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal((first.Value.WorktreeId, first.Value.Path, "feat-x"), (again.Value.WorktreeId, again.Value.Path, again.Value.Branch));
+        Assert.Equal("feat-x", Assert.Single(await rig.Tracked()).Branch);
+        Assert.Equal("feat-x", Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees).Branch);
+    }
+
+    [Fact]
+    public async Task Create_for_another_branch_in_the_emptied_folder_of_a_tracked_tree_gives_the_record_that_branch()
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Create(WorktreeRig.Human(), "feat/x");
+        Directory.Delete(first.Value.Path, recursive: true);
+        _ = await rig.Repo.Git("worktree", "prune");
+        _ = Directory.CreateDirectory(first.Value.Path);   // the folder is still there, with nothing in it: no head to read, so the tree is made again
+
+        var again = await rig.Create(WorktreeRig.Human(), "feat-x");
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal("feat-x", await TempGitRepo.GitOut(first.Value.Path, "symbolic-ref", "--short", "HEAD"));
+        Assert.Equal("feat-x", Assert.Single(await rig.Tracked()).Branch);
+    }
+
     [Fact]
     public async Task Create_with_a_base_commit_starts_the_new_branch_at_that_commit_and_not_at_main()
     {
