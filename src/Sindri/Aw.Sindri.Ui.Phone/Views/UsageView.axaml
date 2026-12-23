@@ -17,7 +17,7 @@
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
-      <ItemsControl ItemsSource="{Binding Providers}">
+      <ItemsControl ItemsSource="{Binding Providers}" IsVisible="{Binding ShowsProviders}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:UsageCard">
             <Border Classes="phone-card" Classes.old="{Binding IsOld}" Padding="12" Margin="0,0,0,12">

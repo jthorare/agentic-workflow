@@ -32,6 +32,9 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets how much of each provider is left.</summary>
     public IReadOnlyList<UsageCard> Providers { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>Gets a value indicating whether the cards say anything the line about an unseen computer doesn't.</summary>
+    public bool ShowsProviders { get; private set => Set(ref field, value); }
+
     /// <summary>Gets who is out of usage.</summary>
     public IReadOnlyList<UsageStop> Stops { get; private set => Set(ref field, value); } = [];
 
@@ -71,6 +74,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             if (home.IsError)
             {
                 (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
+                ShowsProviders = true;
                 return;
             }
 
@@ -84,6 +88,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         _read = true;
         Show(stops, lanes, partial: after is not null);
         Problem = limitsProblem;
+        ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
     }
 
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error

@@ -196,6 +196,27 @@ public sealed class UsageLimitFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_computer_Sindri_cannot_see_says_so_once()
+    {
+        _sindri.On(Route, """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""");
+
+        await _tab.Load();
+
+        Assert.NotNull(_tab.Unseen);
+        Assert.False(_tab.ShowsProviders);
+    }
+
+    [Fact]
+    public async Task A_figure_still_shows_on_a_computer_whose_lanes_cant_be_seen()
+    {
+        Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));
+
+        await _tab.Load();
+
+        Assert.True(_tab.ShowsProviders);
+    }
+
+    [Fact]
     public async Task The_bars_still_come_when_Home_cant_be_read()
     {
         _sindri.Drop("GET /sindri/home");
