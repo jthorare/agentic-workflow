@@ -61,8 +61,7 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
         return seat.Status(at, port.Value) with { Note = at.Alive ? record.Note : null };
     }
 
-    // An agent that refuses the conversation it was told to resume ends within a second or two of its start. The watch is timed by the clock: a Rex
-    // that hangs makes one question take seconds, and the start must stay within RestartMateRun.Limit. No answer ends the watch and counts as up.
+    // An agent that refuses the conversation it was told to resume ends within a second or two of its start.
     private async ValueTask<MateSeatState> Settled(CancellationToken cancellationToken)
     {
         var until = clock.GetUtcNow() + Settle;   // by the clock: a slow host read must not stretch the wait
@@ -71,12 +70,7 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
             await Task.Delay(_step, clock, cancellationToken).ConfigureAwait(false);
             if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: false } ended)
             {
-                return Up;
-            }
-
-            if (!at.Alive)
-            {
-                return at;
+                return ended;
             }
         }
 
