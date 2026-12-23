@@ -27,14 +27,15 @@ internal sealed class LinearProjectFencing(JsonSerializerOptions json) : ILinear
 
     public CreateLinearProjectRequest? Unfenced(CreateLinearProjectRequest request)
     {
-        var plain = request with { Name = request.Name is { } name ? Inside(name) : request.Name!, Description = request.Description is { } text ? Inside(text) : null };
+        var plain = request with { Name = Inside(request.Name), Description = request.Description is { } text ? Inside(text) : null };
         return Marked(plain.Name) || Marked(plain.Description) ? null : plain;
     }
 
     public LinearFieldConflict[] Fields(IReadOnlyList<LinearFieldConflict> fields) =>
         [.. fields.Select(static f => _typed.Contains(f.Field, StringComparer.Ordinal) ? f with { Opened = FencedText(f.Opened), Linear = FencedText(f.Linear) } : f)];
 
-    private static string Inside(string text) => UntrustedFence.Unwrap(FencePlan.LinearProjectLive.Source, text) ?? text;
+    // why: a body with no name reaches the service's own refusal, not an exception here
+    private static string Inside(string text) => string.IsNullOrEmpty(text) ? text : UntrustedFence.Unwrap(FencePlan.LinearProjectLive.Source, text) ?? text;
 
     // why: what is left after unfencing: a fence with words around it, or another source's
     private static bool Marked(string? text) => text?.Contains("<untrusted source=", StringComparison.Ordinal) == true;

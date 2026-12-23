@@ -61,8 +61,12 @@ internal static class LinearProjectWriteEndpoints
             return result.IsError ? result.ToHttpResult()
                 : result.Value.Conflict is { } conflict ? Conflict(conflict, fencing, http.RequestServices.GetRequiredService<JsonSerializerOptions>())
                 : fencing is null ? TypedResults.Ok(result.Value.Applied)
-                : TypedResults.Ok(WithFenced(result.Value.Applied!, fencing.Project(result.Value.Applied!.Project), http));
+                : TypedResults.Ok(Fenced(result.Value, fencing, http));
         });
+
+    // why: only reached with no error and no conflict, and then the change was applied
+    private static JsonElement Fenced(LinearProjectChangeResult result, ILinearProjectFencing fencing, HttpContext http) =>
+        WithFenced(result.Applied!, fencing.Project(result.Applied!.Project), http);
 
     // The fence, or null for a person who didn't ask for it and reads Linear's text plain.
     private static ILinearProjectFencing? Fence(HttpContext http, string? fence) =>
@@ -76,6 +80,7 @@ internal static class LinearProjectWriteEndpoints
     {
         var json = http.RequestServices.GetRequiredService<JsonSerializerOptions>();
         using var document = JsonDocument.Parse(AwJson.Serialize(answer, json));
+        // why: an answer record always serializes to an object
         var node = JsonObject.Create(document.RootElement)!;
         node["project"] = JsonObject.Create(project);
         return JsonSerializer.SerializeToElement(node, json.GetTypeInfo(typeof(JsonObject)));
