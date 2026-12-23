@@ -22,7 +22,7 @@ internal sealed class ContextReads(
     IService<RelinkPinAliasesRequest, RelinkPinAliasesResult> relink,
     IContextLibrary library,
     IssueReads issues,
-    PullRecords pulls,
+    IRecordStore records,
     LibraryHost? libraryHost = null)
 {
     /// <summary>The design-doc library's reads.</summary>
@@ -30,16 +30,33 @@ internal sealed class ContextReads(
 
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> OpenPulls(AudienceScope audience, CancellationToken cancellationToken)
     {
-        var open = await pulls.Open(cancellationToken).ConfigureAwait(false);
-        return open.IsError ? open.Error : Results.Success<IReadOnlyList<StoredRecord>>([.. open.Value.Where(r => audience.Allows(r.Audience, r.Key))]);
+        const int pageSize = 500;
+        var pulls = new List<StoredRecord>();
+        RecordKey? after = null;
+        while (true)
+        {
+            var page = await records.List(new RecordFilter(SourceId.From("github"), Repo: null, RecordKind.Pr, States: [RecordState.Open, RecordState.Draft]), after, pageSize, cancellationToken).ConfigureAwait(false);
+            if (page.IsError)
+            {
+                return page.Error;
+            }
+
+            pulls.AddRange(page.Value.Where(r => audience.Allows(r.Audience, r.Key)));
+            if (page.Value.Count < pageSize)
+            {
+                return pulls;
+            }
+
+            after = page.Value[^1].Key;
+        }
     }
 
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken)
     {
-        var stored = new List<StoredRecord>();
+        var pulls = new List<StoredRecord>();
         foreach (var key in keys.Distinct())
         {
-            var record = await pulls.Get(key, cancellationToken).ConfigureAwait(false);
+            var record = await records.Get(key, cancellationToken).ConfigureAwait(false);
             if (record.IsError)
             {
                 return record.Error;
@@ -47,11 +64,11 @@ internal sealed class ContextReads(
 
             if (record.Value is { Kind: RecordKind.Pr, RemovedAt: null } pull && pull.Source.Value == "github" && audience.Allows(pull.Audience, pull.Key))
             {
-                stored.Add(pull);
+                pulls.Add(pull);
             }
         }
 
-        return stored;
+        return pulls;
     }
 
     public ValueTask<Result<IReadOnlyList<RepoHead>>> Heads(ContextScope scope, CancellationToken cancellationToken) => heads.Handle(new MapHeadsRequest(scope), cancellationToken);

@@ -13,8 +13,8 @@ internal sealed partial class BoardHubViewModel
     private CancellationTokenSource? _peekSessionEnds;
     private TerminalSession? _peekSession;
 
-    /// <summary>Draws a terminal picture into the inline Peek pane, or clears it with null, when wired by the view.</summary>
-    internal Action<TerminalGrid?>? DrawPeekFrame { get; set; }
+    /// <summary>Draws a live terminal frame into the inline Peek pane when wired by the view.</summary>
+    internal Action<TerminalGrid>? DrawPeekFrame { get; set; }
 
     /// <summary>Columns available on the current board (for the Detail Panel Status picker and Move menu).</summary>
     public ObservableCollection<string> AvailableColumns { get; } = [];
@@ -185,7 +185,6 @@ internal sealed partial class BoardHubViewModel
         PeekCard = card;
         var canStream = CanStreamPeek(card);
         PeekTerminal.Open(BuildPeekTarget(card, canStream), TerminalOpenIntent.Look);
-        DrawLastPicture(PeekTerminal, canStream ? card.PrimarySessionId : null, DrawPeekFrame);
         if (canStream)
         {
             StartPeekSession(card);
@@ -263,8 +262,7 @@ internal sealed partial class BoardHubViewModel
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000
         _peekSessionEnds = ends;
-        var key = card.PrimarySessionId;
-        var session = new TerminalSession(_connector, PeekTerminal, grid => DrawLive(key, grid, DrawPeekFrame));
+        var session = new TerminalSession(_connector, PeekTerminal, grid => DrawPeekFrame?.Invoke(grid));
         _peekSession = session;
         _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token, () => ClearPeekSession(session));
     }

@@ -464,13 +464,6 @@ Tests key off the code and the golden's `detail`, never a copy of the sentence.
   and **Keep** (focused; Esc keeps). Controls on a subject are named with it ("Close item ITM-…", §11.2).
 - **Refresh:** `HealthViewModel.Follow` registers the queue and the open item; the follower re-reads them after the
   status and services on connect and on every event (U1's 250 ms debounce). No payload is folded.
-- **Rounds (#2775):** the status is read first, alone: it carries the event's sequence, so the views have reached the
-  event before any view is read. Then every followed view starts at once (`HealthViewModel.RefreshViews`). The round
-  ends when its reads have ended, or after 1 s (`RoundWait`). A view still reading is not started a second time: it
-  reads once more when its answer is in. The map card, the reviews list, the sandbox check, the setup list and the
-  Linear changes read two at a time (`InTurn`) unless their page is the one shown. `SlowFollow` reads the setup list
-  after a setup, repo, profile, MCP or recipe-registration event or a job that waits or resumes, while Settings is
-  shown, or every 5 minutes; it reads the Linear changes once a minute, and with every event while Work shows the list.
 - **Keys** (`ShellViewModel.Keys`): the `G` chord is rev 8's (`ShellViewModel.Chords`: 1 s on the injected clock, "G …" while it waits; its keys are listed under "Rev 8 contract"), `J`/`K` rows, `Enter` opens the selected row, `C` create; never while typing
   in a field or over a layer. Esc closes the create form, then a confirm, then the sheet.
 
@@ -932,8 +925,6 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 **The strip** is a compact metrics bar: `Running N` (blue dot), clickable `Needs you: N` (amber), `N open`, `N PRs open · N failing`, the pill "PRs left behind (N)", repo and `auto-move` pills, the radar buckets with their counts, and a live `Filter` search box that filters every column as you type. Without a GitHub source Sindri can use, "Connect GitHub for PR Radar" takes the pill's place, opens Connections and turns the filter off.
 
 **Columns and cards.** The five Clawban columns carry colored top accents and header dots (Backlog grey, To Do blue, In Progress amber, In Review violet, Done green), a per-column collapse toggle (`→|←`), and an inline `+ Add card` input at the bottom (`POST /sindri/board-cards`). Every card takes focus, draws inline `KEY Title`, priority/label/due/PR chips, a 4-stage lifecycle rail (`Todo · Agent · PR · Merged`), a live status line, and blue/amber/red state borders. Titles, names and authors lose escape sequences, control characters and hidden characters (`BoardText.Clean`). Stored cards move between columns by drag/drop or the `Move` menu (`POST /sindri/board-cards/move`); PR-only cards stay pinned.
-
-**Done cards.** A card in Done draws nothing in red. A failed run that started before the card entered Done reads `○ Stopped <step>`. A failed run that Done itself started, such as a merge gate, reads `✕ Failed <step>`. The CI word stays, without the red. An open pull request still counts in **PRs left behind**. The [cleanup](sindri.md#cleanup-of-finished-cards) archives the card after a day without activity.
 
 **Why Auto-move left a card.** When Auto-move could not move a card or stopped a chain, the card and its detail panel show the reason in amber (`AutoMoveNote`). The [reasons](sindri.md#auto-move) come from the server as one sentence. The note goes with the card's next move.
 

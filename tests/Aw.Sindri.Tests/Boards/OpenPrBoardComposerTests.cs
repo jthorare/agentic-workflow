@@ -139,19 +139,6 @@ public sealed class OpenPrBoardComposerTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_done_card_whose_pr_is_still_open_counts_as_left_behind()
-    {
-        await Board();
-        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Done", "Radar", "ENG-1", Pr(7)));
-        Open(BoardPulls.Open(7).Approved());
-        _summaries.Put(7, ReviewCi.Pass);
-
-        var composed = await Compose();
-
-        Assert.Equal((BoardRadar.ReadyMerge, 1), (composed.Cards.Single().Pr!.Radar, composed.LeftBehind));
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task A_failed_facts_read_is_the_boards_error()
     {
         await Board();

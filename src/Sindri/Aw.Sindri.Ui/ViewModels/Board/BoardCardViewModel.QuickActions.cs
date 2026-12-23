@@ -21,6 +21,7 @@ internal sealed partial class BoardCardViewModel
         nameof(QuickActionMenuItems),
     ];
 
+    private BoardCardQuickActionContext _quickActionContext = BoardCardQuickActionContext.Empty;
     private bool _runningQuickAction;
 
     /// <summary>The card's primary PR identifier ('owner/name#42'), or empty when none is bound.</summary>
@@ -110,6 +111,14 @@ internal sealed partial class BoardCardViewModel
     /// <summary>Tooltip of the Quick Action chevron menu button.</summary>
     public string QuickActionMenuTip => Labels.BoardQuickActionMenuTip;
 #pragma warning restore CA1822, MA0041
+
+    /// <summary>Updates the board context (columns, bindings, active workflows) and refreshes resolved quick actions.</summary>
+    /// <param name="context">The board's latest quick-action context.</param>
+    internal void SetQuickActionContext(BoardCardQuickActionContext context)
+    {
+        _quickActionContext = context;
+        RefreshQuickAction();
+    }
 
     /// <summary>Re-resolves primary and menu quick actions from the card's current state and board context.</summary>
     internal void RefreshQuickAction()

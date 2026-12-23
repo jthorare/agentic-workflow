@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
@@ -20,8 +19,7 @@ public sealed class BoardSettleBlock(IBoardSettlePort boards) : IGraphBlock
     {
         ["cardId"] = "string",
         ["column"] = "string",
-        [BoardSettled.RemovedField] = "array",
-        ["keptWorktrees"] = "array",
+        ["removedWorktrees"] = "array",
         ["changed"] = "boolean",
     });
 
@@ -69,56 +67,31 @@ public sealed class BoardSettleBlock(IBoardSettlePort boards) : IGraphBlock
         if (BoardCardId.TryFrom(text, out var card))
         {
             var settled = await boards.Settle(context.RunId, card, cancellationToken).ConfigureAwait(false);
-            return Answer(context, settled.IsError ? settled.Error : Results.Success<BoardSettled?>(settled.Value));
+            return settled.IsError ? settled.Error : ToResult(settled.Value);
         }
 
         if (BoardPr.TryParse(text, out var repo, out var number))
         {
-            return Answer(context, await boards.SettleByPr(context.RunId, BoardPr.Format(repo, number), cancellationToken).ConfigureAwait(false));
+            var settled = await boards.SettleByPr(context.RunId, BoardPr.Format(repo, number), cancellationToken).ConfigureAwait(false);
+            return settled.IsError ? settled.Error : ToResult(settled.Value);
         }
 
         return SindriErrors.GraphBlockFailed.With("board_settle needs a valid cardId or PR (owner/repo#N)");
     }
 
-    // why: a settle that stops after the removal is tried again with the same context, and the second try finds the trees gone; the first one's names are kept in what the failed try left
-    private static Result<BlockResult> Answer(BlockContext context, Result<BoardSettled?> settled)
-    {
-        var earlier = Names(context.FailureOutput?[BoardSettled.RemovedField]?.ToJsonString());
-        if (!settled.IsError)
-        {
-            return ToResult(settled.Value, earlier);
-        }
-
-        var late = settled.Error.Extensions?.FirstOrDefault(static m => string.Equals(m.Key, BoardSettled.RemovedField, StringComparison.Ordinal)).Value;
-        string[] removed = [.. earlier, .. Names(late is { ValueKind: JsonValueKind.Array } names ? names.GetRawText() : null)];
-        if (removed.Length > 0)
-        {
-            context.LeaveFailureOutput(new JsonObject { [BoardSettled.RemovedField] = Texts(removed) });
-        }
-
-        return settled.Error;
-    }
-
-    private static string[] Names(string? array) =>
-        array is not null && JsonNode.Parse(array) is JsonArray names ? [.. names.Select(static name => name?.GetValue<string>()).OfType<string>()] : [];
-
-    private static BlockResult ToResult(BoardSettled? settled, string[] earlier) => settled is null
+    private static BlockResult ToResult(BoardSettled? settled) => settled is null
         ? new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
         {
             ["cardId"] = string.Empty,
             ["column"] = string.Empty,
-            [BoardSettled.RemovedField] = Texts(earlier),
-            ["keptWorktrees"] = new JsonArray(),
+            ["removedWorktrees"] = new JsonArray(),
             ["changed"] = false,
         })
         : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
         {
             ["cardId"] = settled.Card.Value,
             ["column"] = settled.Column,
-            [BoardSettled.RemovedField] = Texts([.. earlier, .. settled.Removed]),
-            ["keptWorktrees"] = Texts(settled.Kept),
+            ["removedWorktrees"] = new JsonArray([.. settled.Removed.Select(static id => (JsonNode?)JsonValue.Create(id))]),
             ["changed"] = settled.Changed,
         });
-
-    private static JsonArray Texts(IReadOnlyList<string> texts) => new([.. texts.Select(static text => (JsonNode?)JsonValue.Create(text))]);
 }

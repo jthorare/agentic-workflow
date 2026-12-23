@@ -10,6 +10,9 @@ namespace Aw.CodeIndex.Core.Ports;
 /// </summary>
 public interface IGraphRunner
 {
+    /// <summary>What names the tool: its pinned version and requirements. The same files under the same pin give the same graph, so a build that changed no code file keeps the graph stored under this pin.</summary>
+    public string Pin { get; }
+
     /// <summary>The lock and tool check a build does, with no work.</summary>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>Success, or the layer code: SND-CODEIDX-007 (no sandbox), 008 (tool missing or failed), 009 (does not match the pins).</returns>

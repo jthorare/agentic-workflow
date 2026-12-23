@@ -217,7 +217,7 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>Re-reads the strip's count whichever page is shown (Home and the tray carry it), the list only while Work is. The shell calls it on connect, once a minute, and with every event while Work shows the list (#2775).</summary>
+    /// <summary>Re-reads on connect and on every event: the strip's count whichever page is shown (Home and the tray carry it), the list only while Work is.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the reads are done.</returns>
@@ -225,16 +225,6 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     {
         _url = url;
         return IsActive ? Reading = ReadAll(url, cancellationToken) : ReadSince(url, cancellationToken);   // the count feeds Home and the tray, so it is read whichever page is shown
-    }
-
-    /// <summary>Re-reads like <see cref="Refresh"/> and says whether the changes were read (the shell's slow follow reads again soon after a read that failed; #2775).</summary>
-    /// <param name="url">The API's base URL.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>True when the strip's read did not fail.</returns>
-    internal async Task<bool> TryRefresh(Uri url, CancellationToken cancellationToken)
-    {
-        await Refresh(url, cancellationToken).ConfigureAwait(true);
-        return !StripFailed;
     }
 
     private async Task CatchUpRead(Uri url, CancellationToken cancellationToken)

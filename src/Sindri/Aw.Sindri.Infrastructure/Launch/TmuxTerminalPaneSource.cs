@@ -20,7 +20,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
-    private readonly TmuxWindowSizes _sizes = new();
     private readonly TmuxControlHub _hub = new(options, time ?? TimeProvider.System, warn, clients);
 
     /// <inheritdoc/>
@@ -33,7 +32,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
 
 #pragma warning disable CA2000 // disposed in the finally below on every failure path; on success it is handed to the caller
-        PaneStream? stream = new(options, found.Value, tick, _sizes);
+        PaneStream? stream = new(options, found.Value, tick);
 #pragma warning restore CA2000
         try
         {
@@ -57,7 +56,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
     }
 
-    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target, TimeSpan? tick, TmuxWindowSizes sizes) : IOpenTerminalPane
+    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target, TimeSpan? tick) : IOpenTerminalPane
     {
         private readonly SemaphoreSlim _kick = new(0, 1);
         private readonly Lock _view = new();   // guards _back, _hist, _alt and _seenBack: the pump reads them, the receive loop sets them
@@ -75,6 +74,9 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
         private int _server;   // the pid of the tmux server that answered first; 0 until then
         private bool _gone;   // set when a later answer came from another server
+        private bool _resized;
+        private HostSize? _before;   // the window's size before this stream first resized it
+        private HostSize? _given;   // the size this stream gave it last
 
         public bool ReadOnly => false;
 
@@ -213,6 +215,30 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             }
         }
 
+        public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)
+        {
+            if (newSize.Cols is < 20 or > 400 || newSize.Rows is < 5 or > 200)
+            {
+                return SindriErrors.InvalidInput.With("A size is 20 to 400 columns and 5 to 200 rows");
+            }
+
+            if (target.Foreign)   // only how Sindri draws changes; a foreign window is never resized
+            {
+                return Unit.Value;
+            }
+
+            var before = Volatile.Read(ref _resized) ? _before : await WindowSize(cancellationToken).ConfigureAwait(false);   // never this stream's own size
+            var resized = await Typed(ResizeArgs(newSize), stdin: null, cancellationToken).ConfigureAwait(false);
+            if (resized.IsSuccess)
+            {
+                (_before, _given) = (before, newSize);
+                Volatile.Write(ref _resized, true);
+                WakeCapture();
+            }
+
+            return resized;
+        }
+
         /// <summary>
         /// The offset and history size this capture shows. The alternate screen has no scrollback, so entering it drops the offset (leaving it lands live). While
         /// scrolled, rows that arrived since the last capture move the offset with them, so the view stays on the same lines; then it is clamped to the history.
@@ -258,19 +284,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 _seenBack = back + shift;
                 return back + shift;
             }
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await LetGoOfSize().ConfigureAwait(false);
-            Control?.Dispose();
-
-            lock (_view)
-            {
-                _closed = true;   // a late wake from the client must not touch the disposed kick
-            }
-
-            _kick.Dispose();
         }
     }
 }

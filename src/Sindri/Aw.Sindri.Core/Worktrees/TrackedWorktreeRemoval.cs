@@ -57,32 +57,6 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         }
     }
 
-    /// <summary>
-    /// Removes a tree no registry holds, one a workflow run's launch made (issue 5849), after the same checks as a tracked one. It has no record to compare or drop, so it never takes the command gate.
-    /// </summary>
-    /// <param name="worktree">The tree, described as a record; its id comes from its path.</param>
-    /// <param name="mergedHead">The merged PR's head commit sha, or null.</param>
-    /// <param name="cancellationToken">Cancels the checks. Once git deletes, the remove goes on to its end without it.</param>
-    /// <returns>Nothing, or the refusal of <see cref="Remove(ManagedWorktree, string, CancellationToken)"/>.</returns>
-    public async ValueTask<Result<Unit>> RemoveUntracked(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(worktree);
-        var id = WorktreeId.From(worktree.Ref);
-        if (!removals.TryBegin(id))
-        {
-            return WorktreeRemovals.Busy(id, removals.Since(id) ?? default);
-        }
-
-        try
-        {
-            return await Delete(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            removals.End(id);
-        }
-    }
-
     // step 1, under the gate: a record another remove dropped meanwhile is SND-WT-006, a tree another remove works on SND-WT-007
     private async ValueTask<Error?> Mark(ManagedWorktree worktree, WorktreeId id, CancellationToken cancellationToken)
     {

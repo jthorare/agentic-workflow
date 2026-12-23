@@ -8,8 +8,6 @@
   var patience = 8000;
   var oldAfter = 15000;
   var key = null;
-  var tab = 'boards';
-  var terminal = null;
   var boards = [];
   var shown = null;
   var boardId = null;
@@ -17,11 +15,10 @@
   var radar = false;
   var turn = 0;
   var busy = 0;
-  var readAt = {};
+  var readAt = null;
   var cut = false;
   var moved = false;
   var drawn = null;
-  var listed = null;
 
   function byId(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -35,16 +32,13 @@
     if (byId('banner').textContent !== text) { byId('banner').textContent = text; }
   }
   function live(isLive) {
-    [byId('board'), byId('sessions')].forEach(function (part) {
-      part.classList.toggle('stale', !isLive);
-      if (isLive) { part.removeAttribute('inert'); } else { part.setAttribute('inert', ''); }
-    });
+    var board = byId('board');
+    board.classList.toggle('stale', !isLive);
+    if (isLive) { board.removeAttribute('inert'); } else { board.setAttribute('inert', ''); }
   }
   function lost(text) { live(false); banner(text); cut = true; }
-  // why: an open terminal has its own connection and says itself when that is cut. A read that fails behind it dims the list only
   function old(text) {
-    if (terminal.isLive()) { lost(''); return; }
-    lost(!readAt[tab] ? text : text + ' What you see is from ' + new Date(readAt[tab]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.');
+    lost(readAt === null ? text : text + ' What you see is from ' + new Date(readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.');
   }
 
   function clear() {
@@ -54,12 +48,10 @@
     column = null;
     radar = false;
     drawn = null;
-    listed = null;
-    readAt = {};
-    terminal.close();
-    ['board', 'sessions', 'tabs'].forEach(function (id) { byId(id).hidden = true; });
+    readAt = null;
+    byId('board').hidden = true;
     byId('device').textContent = '';
-    ['boards', 'columns', 'empty', 'source', 'cards', 'none', 'rows'].forEach(function (id) { byId(id).replaceChildren(); });
+    ['boards', 'columns', 'empty', 'source', 'cards'].forEach(function (id) { byId(id).replaceChildren(); });
   }
 
   function unpaired(why) {
@@ -70,11 +62,8 @@
     banner('');
   }
 
-  // A body makes it a POST.
-  async function ask(path, credential, body) {
-    var headers = credential ? { 'Authorization': 'Bearer ' + credential } : {};
-    if (body) { headers['Content-Type'] = 'application/json'; }
-    var answer = await fetch(path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(patience), headers: headers });
+  async function ask(path, credential) {
+    var answer = await fetch(path, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(patience), headers: credential ? { 'Authorization': 'Bearer ' + credential } : {} });
     if (answer.ok) { return answer.json(); }
     var problem = await answer.json().catch(function () { return null; });
     throw { status: answer.status, code: problem && problem.title };
@@ -107,7 +96,6 @@
     if (error && error.foreign) {
       old('Something other than Sindri answers at this address.');
     } else if (error && error.code === 'SND-REMOTE-004') {
-      terminal.cut();   // this answer is about every connection of this device, not only the list's
       old('Remote access is off on the computer.');
     } else if (error && error.status) {
       old('The computer answered with an error. Trying again.');
@@ -142,16 +130,10 @@
       }
 
       var device = await ask('/app/session', credential);
-      if (tab === 'sessions') {
-        var sessions = (await ask('/sindri/sessions', credential)).sessions || [];
-        if (mine === turn) { showSessions(sessions); settled(device); }
-        return;
-      }
-
       var all = (await ask('/sindri/boards', credential)).boards || [];
       var id = all.some(function (b) { return b.id === boardId; }) ? boardId : all.length ? all[0].id : null;
       var one = id ? await ask('/sindri/boards/' + encodeURIComponent(id), credential) : null;
-      if (mine === turn) { showBoard(all, id, one && one.board); settled(device); }
+      if (mine === turn) { show(device, all, id, one && one.board); }
     } catch (error) {
       if (mine !== turn) { return; }
       if (error && error.status === 401 && credential) {
@@ -164,71 +146,20 @@
     }
   }
 
-  // The credential for the computer that answers now, or a refusal: another computer never gets it.
-  async function credentialNow() {
-    if (await whoAnswers() !== key) { throw { moved: true }; }
-    var credential = localStorage.getItem(key);
-    if (!credential) { throw { status: 401 }; }
-    return credential;
-  }
-
-  // Which parts of the page show, for a paired device.
-  function place() {
-    byId('pair').hidden = true;
-    byId('tabs').hidden = false;
-    byId('board').hidden = tab !== 'boards';
-    byId('sessions').hidden = tab !== 'sessions' || terminal.isOpen();
-    byId('title').textContent = tab === 'boards' ? 'Boards' : 'Sessions';
-    byId('tabBoards').setAttribute('aria-pressed', tab === 'boards' ? 'true' : 'false');
-    byId('tabSessions').setAttribute('aria-pressed', tab === 'sessions' ? 'true' : 'false');
-  }
-
-  function settled(device) {
-    place();
-    byId('device').textContent = 'Paired as ' + device.name;
-    readAt[tab] = Date.now();
-    live(true);
-    banner('');
-  }
-
-  var states = { running: ['running', 'ok'], asking: ['needs you', 'warn'], idle: ['idle', ''] };
-
-  function showSessions(sessions) {
-    var rows = sessions.map(function (s) {
-      return { provider: s.provider, id: s.id, name: s.title || (s.lane && s.lane.lane) || s.providerLabel, tags: [states[s.state] || ['state unknown', ''], [s.providerLabel, '']].concat(s.repo ? [[s.repo, '']] : []) };
-    });
-    var says = JSON.stringify(rows);
-    if (says === listed) { return; }
-    listed = says;
-    byId('none').textContent = rows.length ? '' : 'No agent session is running on the computer.';
-    byId('rows').replaceChildren.apply(byId('rows'), rows.map(function (row) {
-      var item = el('li');
-      var open = el('button');
-      open.type = 'button';
-      open.append.apply(open, [el('b', '', row.name)].concat(row.tags.map(tag)));
-      open.addEventListener('click', function () { terminal.open(row, row.name); place(); });
-      item.append(open);
-      return item;
-    }));
-  }
-
-  function turnTo(next) {
-    if (tab === next && !terminal.isOpen()) { return; }
-    terminal.close();
-    tab = next;
-    place();
-    lost('Loading…');
-    read();
-  }
-
-  function showBoard(all, id, board) {
+  function show(device, all, id, board) {
     boards = all;
     boardId = id;
     shown = board;
+    byId('pair').hidden = true;
+    byId('board').hidden = false;
+    byId('device').textContent = 'Paired as ' + device.name;
     byId('source').textContent = board ? sourceText(board.github) : '';
     // why: a redraw takes the focus away, so an answer that says the same leaves the screen alone; the sync time changes without anything to redraw
     var says = JSON.stringify([boards, boardId, shown], function (name, value) { return name === 'github' ? undefined : value; });
     if (says !== drawn) { drawn = says; draw(); }
+    readAt = Date.now();
+    live(true);
+    banner('');
   }
 
   // why: "usable" stays true when a sync fails after a good one; only the code says that the data is old
@@ -292,6 +223,7 @@
     });
     byId('boards').replaceChildren.apply(byId('boards'), picks);
     if (!shown) {
+      byId('title').textContent = 'Boards';
       byId('columns').replaceChildren();
       byId('cards').replaceChildren();
       byId('empty').textContent = 'No board yet. Make one in Sindri on the computer.';
@@ -309,6 +241,7 @@
     });
     if (count > 0) { pills.push(pill('PRs left behind (' + count + ')', radar, function () { radar = !radar; draw(); })); }
     var list = all.filter(function (c) { return radar ? c.left : c.column === column; });
+    byId('title').textContent = 'Boards';
     byId('columns').replaceChildren.apply(byId('columns'), pills);
     byId('empty').textContent = !radar && !list.length ? column + ' is empty' : '';
     byId('cards').replaceChildren.apply(byId('cards'), list.map(function (c) {
@@ -322,7 +255,7 @@
   // why: a tick never replaces a read that still runs, or on a tunnel that hangs no read would live long enough to fail
   function tick() {
     if (document.visibilityState !== 'visible') { return; }
-    if (!busy) { read(); } else if (!cut && readAt[tab] && Date.now() - readAt[tab] > oldAfter) { old('The computer is slow to answer.'); }
+    if (!busy) { read(); } else if (!cut && readAt !== null && Date.now() - readAt > oldAfter) { old('The computer is slow to answer.'); }
   }
 
   async function pair(code, name) {
@@ -367,15 +300,6 @@
     if (document.visibilityState !== 'visible') { return; }
     if (byId('pair').hidden) { lost('Connecting…'); }
     read();
-  });
-
-  terminal = window.sindriTerminal({ ask: ask, credential: credentialNow, read: read });
-  byId('tabBoards').addEventListener('click', function () { turnTo('boards'); });
-  byId('tabSessions').addEventListener('click', function () { turnTo('sessions'); });
-  byId('back').addEventListener('click', function () {
-    terminal.close();
-    place();
-    if (cut) { lost('Connecting…'); tick(); }
   });
 
   setInterval(tick, every);

@@ -49,10 +49,6 @@ internal static partial class Composition
     /// <returns>The directory's path.</returns>
     internal static string StateHome(Func<string, string?> environment) => SettingsFromEnvironment.Read(environment).Home;
 
-    /// <summary>Creates a folder only the owner can open (Infrastructure's), for the Host code that runs before or beside the container.</summary>
-    /// <param name="path">The folder.</param>
-    internal static void OwnerFolder(string path) => OwnerOnly.EnsureDirectory(path);
-
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
             .AddSingleton(clock)
@@ -91,7 +87,7 @@ internal static partial class Composition
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'skills:' rows (skill flows spec §3.2)
-            .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
+            .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment)).AddMateForwarder()
             .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
             .AddHostedService<ExecutorService>()
             .AddScoped<IDoctorChecks, ExecutorDoctorChecks>();

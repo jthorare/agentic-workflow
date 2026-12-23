@@ -55,22 +55,4 @@ public sealed class TerminalSocketTimeoutTests
 
         Assert.Equal(4016, channel.Closed?.Code);
     }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_close_that_a_vanished_peer_never_takes_still_lets_the_pane_go(bool capture)
-    {
-        var source = FakeTerminalPaneSource.FromFixture();
-        (source.CaptureTimesOut, source.SendTimesOut) = (capture, !capture);
-        var time = new FakeTime();
-        var channel = new FakeTerminalChannel(Hello(), """{"t":"key","key":"Enter"}""") { CloseHangs = true };
-
-        var run = new TerminalSocketSession(source, t => t == "good-token", time.Provider).Run(Live(), channel, Cancel).AsTask();
-        await time.WaitForTimers(3, Cancel);   // hello, the next ping, and the close's own limit
-        time.Advance(TimeSpan.FromSeconds(1.1));
-        await run.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Cancel);
-
-        Assert.Equal(1, source.Detached);
-    }
 }

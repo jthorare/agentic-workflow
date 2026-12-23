@@ -22,10 +22,6 @@ public sealed record BoardCardRunSummary(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? WaitingQuestion { get; init; }
 
-    /// <summary>True for a failed run of a card in a finished column that started before the card got there; a failure Done itself started stays false.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool BeforeDone { get; init; }
-
     /// <summary>The lock the live session's test run is queued for, or null when nothing is queued.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardCardLockWait? LockWait { get; init; }

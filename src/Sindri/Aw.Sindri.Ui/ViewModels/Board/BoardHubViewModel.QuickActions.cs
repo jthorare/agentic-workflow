@@ -13,22 +13,12 @@ internal sealed partial class BoardHubViewModel
     private readonly HashSet<string> _activeWorkflowSlugs = new(StringComparer.OrdinalIgnoreCase);
     private bool _workflowsLoaded;
 
-    private BoardCardQuickActionContext? _quickActionContext;
-
-    // The same context until the columns, the bindings or the workflows change, so a card that has it works out nothing again.
-    private BoardCardQuickActionContext QuickActionContext()
-    {
-        if (_quickActionContext is not { } context || !ReferenceEquals(context.Bindings, _rawBindings) || !context.Columns.SequenceEqual(AvailableColumns, StringComparer.Ordinal))
-        {
-            _quickActionContext = context = new BoardCardQuickActionContext([.. AvailableColumns], _rawBindings, _activeWorkflowSlugs);
-        }
-
-        return context;
-    }
+    private BoardCardQuickActionContext BuildQuickActionContext() =>
+        new([.. AvailableColumns], _rawBindings, _activeWorkflowSlugs);
 
     private void RefreshCardQuickActions()
     {
-        var context = QuickActionContext();
+        var context = BuildQuickActionContext();
         foreach (var card in _cards.Values)
         {
             card.SetQuickActionContext(context);
@@ -46,10 +36,10 @@ internal sealed partial class BoardHubViewModel
             }
         }
 
-        (_workflowsLoaded, _quickActionContext) = (true, null);
+        _workflowsLoaded = true;
     }
 
-    private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, CancellationToken cancellationToken)
+    private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
     {
         if (_workflowsLoaded)
         {
@@ -57,7 +47,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         var listed = await _api.Workflows(url, cancellationToken).ConfigureAwait(true);
-        if (_workflowsLoaded || listed.IsError)
+        if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal) || listed.IsError)
         {
             return;
         }

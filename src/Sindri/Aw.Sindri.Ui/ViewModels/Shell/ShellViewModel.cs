@@ -243,8 +243,6 @@ internal sealed partial class ShellViewModel : ObservableObject
             Setup.RevealChecklist();   // every way into Settings (the rail, ⌘,, G U, the setup link, Home's line) shows the checklist, its first section
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
-            _ = RemoteAccess.Refresh(CancellationToken.None);
-            _ = RemoteAccess.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
         }
 
         if (page == PageId.Context)
@@ -269,7 +267,6 @@ internal sealed partial class ShellViewModel : ObservableObject
         else if (CurrentPage == PageId.Settings)
         {
             LinearConnection.Leave();   // the click's own "Saved." goes with the page, so the next open shows what is true then
-            RemoteAccess.Leave();
         }
         else if (CurrentPage == PageId.Reviews)
         {

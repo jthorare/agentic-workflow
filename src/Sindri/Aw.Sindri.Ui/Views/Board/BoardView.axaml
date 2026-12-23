@@ -308,12 +308,7 @@
                   <ScrollViewer Grid.Row="1" IsVisible="{Binding IsExpanded}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,0,10">
                       <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Left" Margin="12,12,12,4" />
-                      <!-- Only the cards near the viewport are built, half a viewport each way so Tab finds the next one (#2776). BoardView.Cards.cs keeps the Tab order and the focused card. -->
-                      <ItemsControl ItemsSource="{Binding Cards}" KeyboardNavigation.TabNavigation="Local"
-                                    ContainerPrepared="OnCardPrepared" ContainerIndexChanged="OnCardIndexChanged" GotFocus="OnCardFocused">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5" /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                      <ItemsControl ItemsSource="{Binding Cards}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="board:BoardCardViewModel">
                             <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
@@ -439,7 +434,7 @@
                                             <Border Classes="status-chip" Classes.waiting="{Binding IsWaiting}" Classes.ok="{Binding IsStatusOk}" IsVisible="{Binding HasPrReview}">
                                               <TextBlock Text="{Binding PrReviewLabel}" />
                                             </Border>
-                                            <Border Classes="status-chip" Classes.error="{Binding IsFailed}" Classes.ok="{Binding IsPrCiOk}">
+                                            <Border Classes="status-chip" Classes.error="{Binding IsFailed}" Classes.ok="{Binding !IsFailed}">
                                               <TextBlock Text="{Binding PrCiLabel}" />
                                             </Border>
                                           </StackPanel>
