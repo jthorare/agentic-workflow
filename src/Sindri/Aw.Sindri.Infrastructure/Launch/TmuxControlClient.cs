@@ -19,7 +19,6 @@ internal sealed class TmuxControlClient : IAsyncDisposable
     private readonly ConcurrentQueue<TaskCompletionSource<TmuxControlEvent.Reply?>> _waiting = new();
     private readonly SemaphoreSlim _write = new(1, 1);
     private readonly CancellationTokenSource _closed = new();
-    private readonly Task _reading;
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private string? _session;
     private int _ended;
@@ -32,7 +31,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
     public TmuxControlClient(Stream fromTmux, Stream toTmux, Action end, Action<string> output, TimeProvider time)
     {
         (_from, _to, _end, _output, _time) = (fromTmux, toTmux, end, output, time);
-        _reading = Read();
+        Ended = Read();
     }
 
     /// <summary>Gets a value indicating whether the client is gone; a gone client sends nothing.</summary>
@@ -42,7 +41,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
     public Task<bool> Ready => _ready.Task;
 
     /// <summary>Gets the end of the reading: it completes once the client is gone.</summary>
-    public Task Ended => _reading;
+    public Task Ended { get; }
 
     /// <summary>Sends the lines of one call with nothing between them, and waits for their answers.</summary>
     /// <param name="lines">At least one line.</param>
@@ -87,7 +86,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Close().ConfigureAwait(false);
-        await _reading.ConfigureAwait(false);
+        await Ended.ConfigureAwait(false);
         _write.Dispose();
         _closed.Dispose();
     }

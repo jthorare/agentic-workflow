@@ -35,11 +35,11 @@ public sealed class TmuxControlTests
     }
 
     [Fact]
-    public void Output_pause_and_exit_name_their_pane_and_keep_no_bytes()
+    public void Attach_output_pause_and_exit_name_what_they_are_about_and_keep_no_bytes()
     {
         var events = Read("%session-changed $0 s", "%output %3 abc", "%extended-output %4 0 : abc", "%pause %4", "%exit");
 
-        Assert.Equal<TmuxControlEvent>([new TmuxControlEvent.Output("%3"), new TmuxControlEvent.Output("%4"), new TmuxControlEvent.Paused("%4"), new TmuxControlEvent.Exited()], events);
+        Assert.Equal<TmuxControlEvent>([new TmuxControlEvent.Attached("$0"), new TmuxControlEvent.Output("%3"), new TmuxControlEvent.Output("%4"), new TmuxControlEvent.Paused("%4"), new TmuxControlEvent.Exited()], events);
     }
 
     private static string Line(IReadOnlyList<string> args) => TmuxControlLine.From(TmuxList.Foreign, args)!.Text;

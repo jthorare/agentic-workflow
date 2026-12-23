@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 

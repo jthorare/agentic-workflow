@@ -158,8 +158,10 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
 
     private Attachment Watch(Process process, (string Socket, bool IsPath, string Session) key)
     {
+#pragma warning disable CA2000 // the client ends with its process (Kill, then its read loop closes it); nothing else in it needs a dispose
         var client = new TmuxControlClient(process.StandardOutput.BaseStream, process.StandardInput.BaseStream, () => Kill(process), pane => Tell(key, pane), time);
         var attachment = new Attachment(process, client);
+#pragma warning restore CA2000
         attachment.Attached = Report(attachment, process);
         _ = Finish(attachment, process, key);
         return attachment;
@@ -237,7 +239,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     {
         private volatile bool _up;
 
-        public TmuxControlClient Client => client;
+        public TmuxControlClient Client { get; } = client;
 
         public Task<bool> Attached { get; set; } = Task.FromResult(false);
 

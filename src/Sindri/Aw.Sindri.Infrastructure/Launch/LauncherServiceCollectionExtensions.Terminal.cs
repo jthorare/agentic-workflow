@@ -1,4 +1,3 @@
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 using Microsoft.Extensions.DependencyInjection;
