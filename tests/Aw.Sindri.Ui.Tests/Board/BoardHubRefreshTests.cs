@@ -96,7 +96,7 @@ public sealed class BoardHubRefreshTests
         _server.SeedBoards(WithFirstCard(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1, working: 0)));
         clock.Advance(BoardHubViewModel.SessionReadEvery);
 
-        await idle.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        await idle.Task.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);   // real time: the fake clock never runs out on its own
         Assert.False(card.IsActive);
     }
 

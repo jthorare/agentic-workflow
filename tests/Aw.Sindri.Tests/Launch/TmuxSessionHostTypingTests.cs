@@ -16,7 +16,11 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     private readonly PrivateTmux _tmux = new();
     private readonly PauseClock _clock = new();
 
-    public void Dispose() => _tmux.Dispose();
+    public void Dispose()
+    {
+        _tmux.Dispose();
+        _clock.Dispose();
+    }
 
     [Fact]
     public async Task Enter_is_sent_only_after_the_pause()
@@ -120,9 +124,11 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         return (new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch"), _clock), log);
     }
 
-    private sealed class PauseClock : FakeTimeProvider
+    private sealed class PauseClock : FakeTimeProvider, IDisposable
     {
         private readonly SemaphoreSlim _pauses = new(0);
+
+        public void Dispose() => _pauses.Dispose();
 
         public Task Paused() => _pauses.WaitAsync(TestContext.Current.CancellationToken);
 
