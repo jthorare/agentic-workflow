@@ -51,7 +51,7 @@ public sealed class MateTerminalRexTests : IDisposable
     {
         Assert.Equal(MateSend.Delivered, await Send(Empty, Empty));
 
-        Assert.Equal(["capture", "send", "send-key", "capture"], Verbs);
+        Assert.Equal(["capture", "send", "send-key", "capture"], Verbs, StringComparer.Ordinal);
         Assert.Equal("hello Mate", _rex.Inputs[1]);
         Assert.All(_rex.Calls, static c => Assert.DoesNotContain(c.Arguments, static a => a.Contains("hello", StringComparison.Ordinal)));   // why: other users can read a process's arguments
         Assert.All(_rex.Calls, static c => Assert.True(c.Arguments.Contains("sess-1", StringComparer.Ordinal) && c.Arguments.Contains("blk_1", StringComparer.Ordinal)));
@@ -67,14 +67,14 @@ public sealed class MateTerminalRexTests : IDisposable
     public async Task A_question_with_numbered_answers_gets_nothing_typed()
     {
         Assert.Equal(MateSend.Asking, await Send(Question));
-        Assert.Equal(["capture"], Verbs);
+        Assert.Equal(["capture"], Verbs, StringComparer.Ordinal);
     }
 
     [Fact]
     public async Task A_rex_that_does_not_answer_gets_nothing_typed()
     {
         Assert.Equal(MateSend.Refused, await Send([null]));
-        Assert.Equal(["capture"], Verbs);
+        Assert.Equal(["capture"], Verbs, StringComparer.Ordinal);
     }
 
     [Theory]

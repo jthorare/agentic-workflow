@@ -5,6 +5,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Launch;
 
 namespace Aw.Sindri.Tests.Mate;
 

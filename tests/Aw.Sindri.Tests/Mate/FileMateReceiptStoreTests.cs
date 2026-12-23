@@ -26,7 +26,7 @@ public sealed class FileMateReceiptStoreTests : MateReceiptStoreContract, IDispo
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, Mode(File));
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, Mode(Path.Combine(_home, "mate")));
-        Assert.Equal([File], Directory.GetFiles(Path.Combine(_home, "mate")));
+        Assert.Equal([File], Directory.GetFiles(Path.Combine(_home, "mate")), StringComparer.Ordinal);
     }
 
     [Theory]
