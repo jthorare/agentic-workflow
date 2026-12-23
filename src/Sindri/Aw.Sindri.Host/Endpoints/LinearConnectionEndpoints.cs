@@ -1,31 +1,32 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.LinearConnection;
 
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// Settings, Connections, Linear (Linear hub spec 2026-11-04 §3): the connection read, the team list for a pasted key, the key save and the write key's removal. Every route is the owner's: a session is SND-AUTH-002 (403).
+/// Settings, Connections, Linear (Linear hub spec 2026-11-04 §3): the connection read, the team list for a pasted key, the key save and the write key's removal. A session may call them (#5765); on the read and the team list, a session or fence=1 gets the Linear team names inside the untrusted fence.
 /// A key refused by Linear answers 502 (Linear's answer, not ours), a keychain that took nothing 422.
 /// </summary>
 internal static class LinearConnectionEndpoints
 {
     internal static RouteGroupBuilder MapGetLinearConnection(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/linear/connection", static async (IService<GetLinearConnectionRequest, LinearConnectionView> service, CancellationToken ct) =>
+        _ = group.MapGet("/linear/connection", static async Task<IResult> (string? fence, IService<GetLinearConnectionRequest, LinearConnectionView> service, ICallerContextAccessor callers, IProjectFencing fencing, CancellationToken ct) =>
         {
             var result = await service.Handle(new GetLinearConnectionRequest(), ct).ConfigureAwait(false);
-            return Refusal(result) ?? result.ToHttpResult();
+            return !result.IsError && TodoEndpoints.Fenced(callers, fence) ? fencing.Connection(result.Value) : Refusal(result) ?? result.ToHttpResult();
         });
         return group;
     }
 
     internal static RouteGroupBuilder MapLinearConnectionWrites(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/linear/connection/teams", static async (ListLinearTeamsRequest request, IService<ListLinearTeamsRequest, ListLinearTeamsResponse> service, CancellationToken ct) =>
+        _ = group.MapPost("/linear/connection/teams", static async Task<IResult> (ListLinearTeamsRequest request, string? fence, IService<ListLinearTeamsRequest, ListLinearTeamsResponse> service, ICallerContextAccessor callers, IProjectFencing fencing, CancellationToken ct) =>
         {
             var result = await service.Handle(request, ct).ConfigureAwait(false);
-            return Refusal(result) ?? result.ToHttpResult();
+            return !result.IsError && TodoEndpoints.Fenced(callers, fence) ? fencing.Teams(result.Value) : Refusal(result) ?? result.ToHttpResult();
         });
         _ = group.MapPost("/linear/connection", static async (SaveLinearConnectionRequest request, IService<SaveLinearConnectionRequest, SaveLinearConnectionResponse> service, CancellationToken ct) =>
         {
