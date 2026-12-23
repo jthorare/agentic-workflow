@@ -1,4 +1,3 @@
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing.Boards;

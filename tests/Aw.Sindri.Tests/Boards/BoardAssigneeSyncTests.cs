@@ -49,7 +49,7 @@ public sealed class BoardAssigneeSyncTests
         var board = (await w.Create.Handle(new CreateBoardRequest("Mine", AssignedToMe: true), Token)).Value.Board;
 
         Assert.Empty(await w.Shown(board.Id));
-        Assert.NotNull((await w.Row(board.Id)).SyncedAt);
+        _ = Assert.NotNull((await w.Row(board.Id)).SyncedAt);
     }
 
     [Fact]
@@ -141,6 +141,23 @@ public sealed class BoardAssigneeSyncTests
 
         Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : "");
         Assert.True((await new SyncBoardLinearService(w.H.Boards.Views.Views, w.Source, w.H.Boards.Slice.Callers).Handle(new SyncBoardLinearRequest(made.Value.Board.Id.Value), Token)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_launched_sessions_opt_in_is_recorded_under_that_session()
+    {
+        var w = await World.Start(Issue(A, "ENG-1", "Mine", "Todo", "unstarted"));
+        var session = Testing.A.Caller().Launched().Build();
+        var before = (await w.H.Boards.Slice.Store.ReadAfter(0, 1000, Token)).Value.Count;
+        using var caller = w.H.Boards.Slice.Callers.Enter(session);
+
+        var opted = await w.OptIn.Handle(new SetBoardAssigneeRequest(BoardCardsHarness.Work.Value), Token);
+
+        Assert.True(opted.IsSuccess, opted.IsError ? opted.Error.Message : "");
+        var events = (await w.H.Boards.Slice.Store.ReadAfter(0, 1000, Token)).Value.Skip(before).ToList();
+        Assert.Contains(events, static e => e.Envelope.Type == EventTypes.BoardAssigneeSet);
+        Assert.All(events, e => Assert.Equal(session.Actor, e.Envelope.Actor));
+        Assert.StartsWith("session:launch:", session.Actor, StringComparison.Ordinal);
     }
 
     [Fact]

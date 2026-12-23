@@ -1,11 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using Aw.Context.Core;
-using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.ActivateWorkflow;
@@ -231,6 +228,19 @@ internal static partial class WorkflowTools
 
     private static async ValueTask<CallToolResult> CallScheduleOnce(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
+        var request = BindScheduleOnce(services, arguments);
+        if (request.IsError)
+        {
+            return McpResults.Failure(services, request.Error);
+        }
+
+        var answer = await services.GetRequiredService<IService<ArmWorkflowTimerRequest, ArmWorkflowTimerResponse>>().Handle(request.Value, ct).ConfigureAwait(false);
+        return McpResults.From(services, answer, static armed => $"{armed.TimerId} {armed.State} {armed.FireAt:O}");
+    }
+
+    // The first refusal wins, in this order: run, note, key, delay, at, node.
+    private static Result<ArmWorkflowTimerRequest> BindScheduleOnce(IServiceProvider services, IDictionary<string, JsonElement>? arguments)
+    {
         var run = McpArguments.Only(ScheduleOnce, arguments, ["run", "note", "key", "delay", "at", "node", "item"]) is { } refused
             ? refused
             : McpArguments.RequiredString(ScheduleOnce, arguments, "run", "morning-check@3:12").Bind(WorkflowReadEndpoints.Run);
@@ -239,17 +249,12 @@ internal static partial class WorkflowTools
         var delay = McpArguments.OptionalString(ScheduleOnce, arguments, "delay");
         var at = McpArguments.OptionalString(ScheduleOnce, arguments, "at");
         var node = McpArguments.OptionalString(ScheduleOnce, arguments, "node");
-        if (run.IsError || note.IsError || key.IsError || delay.IsError || at.IsError || node.IsError)
-        {
-            return McpResults.Failure(services, run.IsError ? run.Error : note.IsError ? note.Error : key.IsError ? key.Error : delay.IsError ? delay.Error : at.IsError ? at.Error : node.Error);
-        }
-
-        int? item = arguments is not null && arguments.TryGetValue("item", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
-        var caller = services.GetRequiredService<ICallerContextAccessor>().Current?.Launch;
-        var request = new ArmWorkflowTimerRequest(run.Value, node.Value, item, delay.Value, at.Value, note.Value, key.Value, By(services), caller);
-        var answer = await services.GetRequiredService<IService<ArmWorkflowTimerRequest, ArmWorkflowTimerResponse>>().Handle(request, ct).ConfigureAwait(false);
-        return McpResults.From(services, answer, static armed => string.Create(CultureInfo.InvariantCulture, $"{armed.TimerId} {armed.State} {armed.FireAt:O}"));
+        return run.Bind(r => note.Bind(n => key.Bind(k => delay.Bind(d => at.Bind(a => node.Bind<ArmWorkflowTimerRequest>(s =>
+            new ArmWorkflowTimerRequest(r, s, ItemArgument(arguments), d, a, n, k, By(services), services.GetRequiredService<ICallerContextAccessor>().Current?.Launch)))))));
     }
+
+    private static int? ItemArgument(IDictionary<string, JsonElement>? arguments) =>
+        arguments is not null && arguments.TryGetValue("item", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
 
     private static async ValueTask<CallToolResult> CallDocs(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
@@ -274,40 +279,4 @@ internal static partial class WorkflowTools
         var answer = await services.GetRequiredService<IService<ListWorkflowBlocksRequest, ListWorkflowBlocksResponse>>().Handle(new ListWorkflowBlocksRequest(), ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static listed => string.Create(CultureInfo.InvariantCulture, $"{listed.Groups.Sum(static g => g.Blocks.Count)} block types in {listed.Groups.Count} groups"));
     }
-
-    /// <summary>A findings refusal carries text from the stored spec, which another agent may have written: fence it like workflow_validate's findings.</summary>
-    private static Result<T> FenceFindings<T>(Result<T> answer) =>
-        answer.IsError && string.Equals(answer.Error.Code, SindriErrors.GraphFindings.Code, StringComparison.Ordinal)
-            ? SindriErrors.GraphFindings.With(UntrustedFence.Wrap("sindri:workflow", author: null, answer.Error.Message))
-            : answer;
-
-    private static Result<WorkflowSlug> Slug(string tool, IDictionary<string, JsonElement>? arguments) =>
-        McpArguments.RequiredString(tool, arguments, "slug", "morning-check").Bind(WorkflowReadEndpoints.Slug);
-
-    private static Result<int> Base(string tool, IDictionary<string, JsonElement>? arguments)
-    {
-        if (arguments is null || !arguments.ContainsKey("baseRevision"))
-        {
-            return Missing(tool, "baseRevision", "3");
-        }
-
-        var value = McpArguments.OptionalLong(tool, arguments, "baseRevision", min: 1, max: int.MaxValue);
-        return value.IsError ? value.Error : value.Value is { } n ? (int)n : Missing(tool, "baseRevision", "3");
-    }
-
-    /// <summary>An optional JSON object or array argument as JSON text.</summary>
-    private static Result<string?> Json(string tool, IDictionary<string, JsonElement>? arguments, string name, JsonValueKind kind)
-    {
-        if (arguments is null || !arguments.TryGetValue(name, out var raw) || raw.ValueKind == JsonValueKind.Null)
-        {
-            return (string?)null;
-        }
-
-        return raw.ValueKind == kind
-            ? raw.GetRawText()
-            : ContextErrors.McpArgumentsInvalid.With($"'{name}' must be {(kind == JsonValueKind.Array ? "an array" : "an object")} (fix: see {tool}'s input schema)");
-    }
-
-    private static Error Missing(string tool, string name, string example) =>
-        ContextErrors.McpArgumentsInvalid.With($"{tool} needs '{name}' (fix: call it with {{\"{name}\": {example}}})");
 }

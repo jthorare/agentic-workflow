@@ -24,11 +24,6 @@ internal sealed class WatchMateService(ILedgerReader ledger, MateEventClassifier
     public async ValueTask<Result<MateBatch>> Handle(WatchMateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.After < 0 || request.For <= TimeSpan.Zero)
-        {
-            return SindriErrors.InvalidInput.With("'after' is a ledger sequence, 0 or more, and 'for' is a positive duration");
-        }
-
         using var held = gate.TryEnter();
         if (held is null)
         {

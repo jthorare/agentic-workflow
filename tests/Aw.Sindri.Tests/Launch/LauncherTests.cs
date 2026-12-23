@@ -100,7 +100,7 @@ public sealed class LauncherTests : IDisposable
     [Fact]
     public async Task A_continue_is_refused_when_the_host_cant_say_whether_the_session_is_gone()
     {
-        var origin = Aw.Sindri.Core.Launch.NodeRunAddress.Of(Aw.Sindri.Core.Graph.Ids.WorkflowRunId.From("triage@1:1"), NodeId.From("bugfix"));
+        var origin = NodeRunAddress.Of(WorkflowRunId.From("triage@1:1"), NodeId.From("bugfix"));
 
         var refusal = await Make().Refusal(origin.Launch(), origin, CancellationToken.None);
 

@@ -110,7 +110,7 @@ public sealed class LaneAnchorTests
         Assert.True(u11a.IsAfter(u9), "the U11a marker follows U9's content");
     }
 
-    private static XDocument Window() => XDocument.Load(Path.Combine(UiSource.Library, "Views", "Shell", "ShellWindow.axaml"));
+    private static XDocument Window() => XDocument.Load(Path.Combine(UiSource.Library, "Views", "Shell", "ShellView.axaml"));
 
     [Fact]
     public void The_window_has_one_sheet_layer_and_the_lane_anchors_sit_inside_its_content() => AssertWindow(Window());
@@ -135,7 +135,7 @@ public sealed class LaneAnchorTests
             "tests/Aw.Sindri.Ui.Testing/FakeSindriHandler.cs", "tests/Aw.Sindri.Ui.Testing/SindriApiContract.cs",
             "docs/csharp/sindri-ui.md",
         };
-        string[] sheetFiles = ["src/Sindri/Aw.Sindri.Ui/ViewModels/Shell/ShellViewModel.Sheet.cs", "src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellWindow.axaml"];   // the sheet's switch and content carry U3' only: the workflow and recipe kinds went with their pages
+        string[] sheetFiles = ["src/Sindri/Aw.Sindri.Ui/ViewModels/Shell/ShellViewModel.Sheet.cs", "src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellView.axaml"];   // the sheet's switch and content carry U3' only: the workflow and recipe kinds went with their pages
         var markers = files.SelectMany(f => File.ReadAllLines(Path.Combine(UiSource.Root, f)).Where(l => l.Contains("LANE ANCHOR U3':", StringComparison.Ordinal) || l.Contains("LANE ANCHOR U8:", StringComparison.Ordinal)).Select(l => (File: f, Line: l))).ToList();
 
         Assert.True(markers.Count >= 2 * files.Length);
@@ -162,13 +162,13 @@ public sealed class LaneAnchorTests
 
         Assert.NotEmpty(u3);
         Assert.Subset(real, u3);
-        Assert.Equal(u3.Order(StringComparer.Ordinal), Kinds("src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellWindow.axaml", "LANE ANCHOR U3'").Order(StringComparer.Ordinal));
+        Assert.Equal(u3.Order(StringComparer.Ordinal), Kinds("src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellView.axaml", "LANE ANCHOR U3'").Order(StringComparer.Ordinal));
     }
 
     [Fact]
     public void The_U11a_marker_follows_and_claims_Session()
     {
-        const string Window = "src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellWindow.axaml";
+        const string Window = "src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellView.axaml";
         var u11a = Kinds(SheetPath, "LANE ANCHOR U11a");
 
         Assert.Equal(["Session"], u11a);
@@ -203,9 +203,9 @@ public sealed class LaneAnchorTests
         var u9 = Kinds(SheetPath, "LANE ANCHOR U9");
 
         Assert.Equal(["Node"], u9);
-        Assert.Equal(u9, Kinds("src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellWindow.axaml", "LANE ANCHOR U9"));
+        Assert.Equal(u9, Kinds("src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellView.axaml", "LANE ANCHOR U9"));
         Assert.Empty(u9.Intersect(Kinds(SheetPath, "LANE ANCHOR U3'"), StringComparer.Ordinal));
-        string[] files = [SheetPath, "src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellWindow.axaml", "docs/csharp/sindri-ui.md"];
+        string[] files = [SheetPath, "src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellView.axaml", "docs/csharp/sindri-ui.md"];
         Assert.All(files, f =>
         {
             var line = Lines(f).Single(l => l.Contains("LANE ANCHOR U9", StringComparison.Ordinal));
@@ -220,7 +220,7 @@ public sealed class LaneAnchorTests
         var all = markers.SelectMany(m => Kinds(SheetPath, m)).ToList();
 
         Assert.Equal(all.Count, all.Distinct(StringComparer.Ordinal).Count());
-        Assert.All(markers, m => Assert.Equal(Kinds(SheetPath, m).Order(StringComparer.Ordinal), Kinds("src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellWindow.axaml", m).Order(StringComparer.Ordinal)));
+        Assert.All(markers, m => Assert.Equal(Kinds(SheetPath, m).Order(StringComparer.Ordinal), Kinds("src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellView.axaml", m).Order(StringComparer.Ordinal)));
     }
 
     // The API interface and the JSON context carry a U9 marker below U8's; the context calls and records are inserted at it.

@@ -15,6 +15,7 @@ namespace Aw.Sindri.Ui.Api.Worktrees;
 /// <param name="DiskBytes">Its size on disk in bytes; null when not served.</param>
 /// <param name="PrState">The state of its branch's pull request in words ('open', 'merged'); null when not served or it has none.</param>
 /// <param name="Session">The ref of the agent session bound to it; null when none is.</param>
+/// <param name="RemovingSince">When a remove of it began that still runs; null when none runs or not served. The page does not show it yet.</param>
 /// <param name="NotRead">The server could not read it within its time limit, so Dirty is true without anybody having seen a change; false when not served.</param>
 internal sealed record WorktreeView(
     string? WorktreeId,
@@ -31,4 +32,5 @@ internal sealed record WorktreeView(
     long? DiskBytes = null,
     string? PrState = null,
     string? Session = null,
-    bool NotRead = false);
+    bool NotRead = false,
+    DateTimeOffset? RemovingSince = null);

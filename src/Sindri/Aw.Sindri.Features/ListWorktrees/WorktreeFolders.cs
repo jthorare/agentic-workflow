@@ -10,7 +10,8 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// </summary>
 /// <param name="sessions">The collector's snapshot of the live sessions.</param>
 /// <param name="tree">Resolves a folder's real path.</param>
-internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree)
+/// <param name="removals">The trees a remove is deleting right now.</param>
+internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree, WorktreeRemovals removals)
 {
     private readonly Dictionary<string, string> _real = new(StringComparer.Ordinal);
 
@@ -31,6 +32,11 @@ internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree t
         return paths.Where(p => found.ContainsKey(Real(p))).ToDictionary(static p => p, p => found[Real(p)], StringComparer.Ordinal);
     }
 
+    /// <summary>Since when a remove of the tree runs (git is deleting it, issue 5497).</summary>
+    /// <param name="view">The row.</param>
+    /// <returns>The time, or null when no remove of it runs or nobody tracks it.</returns>
+    internal DateTimeOffset? RemovingSince(WorktreeView view) => view.WorktreeId is { } id ? removals.Since(id) : null;
+
     private string Real(string path)
     {
         if (!_real.TryGetValue(path, out var real))
@@ -42,7 +48,8 @@ internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree t
         return real;
     }
 
-    // a folder that is gone still has a real parent (git goes on listing it there); a path that can't be resolved keeps its own text
+    // a folder that is gone still has a real folder above it (git goes on listing it there): the nearest one that exists, which is the worktree root's own parent when the repo's whole
+    // folder under the root is gone (issue 5446); a path that can't be resolved keeps its own text
     private string Resolved(string path)
     {
         var folder = path.TrimEnd('/');
@@ -56,7 +63,14 @@ internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree t
             return real;
         }
 
-        var cut = folder.LastIndexOf('/');
-        return cut > 0 && tree.Real(folder[..cut]) is { } parent ? parent.TrimEnd('/') + folder[cut..] : folder;
+        for (var cut = folder.LastIndexOf('/'); cut > 0; cut = folder.LastIndexOf('/', cut - 1))
+        {
+            if (tree.Real(folder[..cut]) is { } above)
+            {
+                return above.TrimEnd('/') + folder[cut..];
+            }
+        }
+
+        return folder;
     }
 }

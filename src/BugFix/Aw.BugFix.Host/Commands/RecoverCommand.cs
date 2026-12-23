@@ -13,7 +13,7 @@ internal static class RecoverCommand
         "recover --state <new-dir> --from <old-dir> --candidate <id> --baseline-cwd <checkout> [--cwd <checkout>]", ["state", "from", "candidate", "baseline-cwd"], ["cwd"], []);
 
     internal static async Task<int> Run(CommandLine line, IServiceProvider services, JsonSerializerOptions json) =>
-        CandidateId.TryFrom(line["candidate"]!, out var id) // why: a required option.
+        CandidateId.TryFrom(line["candidate"], out var id) // why: a required option.
             ? await CommandOutput.Call<RecoverRequest, RecoverResponse>(services, json, new RecoverRequest(line.StateDirectory, line.FullPath("from"), id, line.FullPath("baseline-cwd"), line.WorkingDirectory)).ConfigureAwait(false)
             : CommandOutput.Usage($"--candidate must be a candidate id like c1 (got \"{line["candidate"]}\")", Spec.Usage);
 }
