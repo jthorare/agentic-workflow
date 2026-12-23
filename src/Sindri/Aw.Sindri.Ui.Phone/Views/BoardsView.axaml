@@ -33,7 +33,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <ItemsControl ItemsSource="{Binding Columns}">
+      <ItemsControl ItemsSource="{Binding Pills}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PhoneChoice">
@@ -41,8 +41,6 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Button Classes="phone pill choice" Classes.on="{Binding LeftBehind.IsOn}" HorizontalAlignment="Left" Content="{Binding LeftBehind.Label}"
-              Command="{Binding LeftBehind.Open}" IsVisible="{Binding LeftBehind, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />

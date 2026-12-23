@@ -37,6 +37,9 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the columns of the board.</summary>
     public IReadOnlyList<PhoneChoice> Columns { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>Gets the row of pills: the columns, then the left-behind pill when there is one.</summary>
+    public IReadOnlyList<PhoneChoice> Pills { get; private set => Set(ref field, value); } = [];
+
     /// <summary>Gets the cards of the shown column.</summary>
     public IReadOnlyList<PhoneBoardCard> Cards { get; private set => Set(ref field, value); } = [];
 
@@ -105,7 +108,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
         if (_board is null)
         {
-            (Columns, Cards, LeftBehind, Empty, EmptyHint) = ([], [], null, "No board yet. Make one in Sindri on the computer.", null);
+            (Columns, Pills, Cards, LeftBehind, Empty, EmptyHint) = ([], [], [], null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
 
@@ -114,6 +117,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         ShowPill(_board.LeftBehind);
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+        Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
         ShowCards();
     }
 

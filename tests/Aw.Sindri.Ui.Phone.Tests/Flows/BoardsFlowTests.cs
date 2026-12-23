@@ -106,6 +106,7 @@ public sealed class BoardsFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Null(_tab.LeftBehind);
+        Assert.Equal(_tab.Columns, _tab.Pills);
     }
 
     [Fact]
@@ -114,6 +115,7 @@ public sealed class BoardsFlowTests : IDisposable
         _sindri.On("GET /sindri/boards/brd_1", Radar);
         await _tab.Load();
         Assert.Equal("PRs left behind (2)", _tab.LeftBehind!.Label);
+        Assert.Equal(["To Do 0", "In Progress 3", "PRs left behind (2)"], _tab.Pills.Select(static c => c.Label), StringComparer.Ordinal);
 
         await _tab.LeftBehind.Open.Run();
 
