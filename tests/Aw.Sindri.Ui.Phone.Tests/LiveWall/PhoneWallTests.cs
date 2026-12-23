@@ -73,7 +73,7 @@ public sealed class PhoneWallTests
     }
 
     [Fact]
-    public async Task A_refresh_keeps_the_open_terminal_and_moves_on_when_its_session_ended()
+    public async Task A_refresh_keeps_the_open_terminal_and_an_ended_session_stays_until_another_is_picked()
     {
         _sessions.AddRange([Session("a"), Session("b")]);
         using var wall = Wall();
@@ -85,13 +85,30 @@ public sealed class PhoneWallTests
 
         _sessions.RemoveAt(0);
         await wall.Refresh(Cancel);
-        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal("Ended", wall.Panes[0].State);
 
-        _sessions.Clear();
+        wall.Select("claude-code/b");
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["t-b"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_two_panes_one_swipe_turns_the_page()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c"), Session("d")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
         await wall.Refresh(Cancel);
-        Assert.Empty(Streaming);
-        Assert.Empty(wall.Panes);
-        Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
+
+        wall.Step(1);
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        wall.Step(1);
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        wall.Step(-1);
+
+        Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
     }
 
     [Fact]

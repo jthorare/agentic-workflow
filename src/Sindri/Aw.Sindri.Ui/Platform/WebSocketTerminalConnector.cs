@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// A refusal before the upgrade is read as its close code: 409 SND-AGENT-015 as 4015, 404 SND-AGENT-016 as 4016; any other failure is null (a drop).
 /// A paired phone instead sends its credential as a header on the upgrade, where the remote port reads it; then 401 is 4401 and 503 is 4503.
 /// </summary>
-internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false) : ITerminalConnector
+internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false, TimeSpan? limit = null) : ITerminalConnector
 {
     /// <inheritdoc />
     public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
