@@ -81,9 +81,9 @@ internal sealed class SteadyCards(TimeProvider clock)
         foreach (var card in _read.Where(c => !_shown.Contains(c, ReferenceEqualityComparer.Instance)))
         {
             // What was typed stays with the row. The card knows whether it still asks what it was typed for.
-            if (Shows(card.Id) is { } before)
+            if (Shows(card.Id) is { } was)
             {
-                card.TakeDraft(before);
+                card.TakeDraft(was);
             }
         }
 
