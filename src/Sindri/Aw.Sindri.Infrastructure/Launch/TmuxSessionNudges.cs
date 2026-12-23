@@ -8,5 +8,10 @@ internal sealed class TmuxSessionNudges(TmuxSessionHost tmux) : ISessionNudges
 {
     /// <inheritdoc/>
     public ValueTask<bool> Send(LaunchId launch, string text, CancellationToken cancellationToken) =>
-        tmux.SendLine(new HostRef(HostKind.Tmux, LaunchSessionName.For(launch)), text, cancellationToken);
+        tmux.SendLine(Host(launch), text, cancellationToken);
+
+    /// <inheritdoc/>
+    public bool Busy(LaunchId launch) => false;
+
+    private static HostRef Host(LaunchId launch) => new(HostKind.Tmux, LaunchSessionName.For(launch));
 }

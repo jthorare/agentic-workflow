@@ -27,6 +27,8 @@ internal sealed partial class TmuxSessionHost
         }
     }
 
+    internal bool Typing(HostRef host) => false;
+
     internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken)
     {
         if (!await AcceptsInput(host, cancellationToken).ConfigureAwait(false))
