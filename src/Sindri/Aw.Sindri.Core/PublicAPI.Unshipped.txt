@@ -32866,3 +32866,59 @@ Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.get -> string?
 Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.init -> void
 Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.get -> string?
 Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BoardWakeAsk(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, string! Pr, string! HeadSha) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string! Pr, out string! HeadSha) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Equals(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? other) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? left, Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? left, Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Run.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Node.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Pr.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Pr.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSha.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSha.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardWoken!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.BoardWoken(Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch Branch, Aw.Sindri.Core.Ids.BoardCardId? Card, string! Reason) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Deconstruct(out Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch Branch, out Aw.Sindri.Core.Ids.BoardCardId? Card, out string! Reason) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Equals(Aw.Sindri.Core.Graph.Blocks.BoardWoken? other) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWoken.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWoken.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardWoken.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardWoken.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardWoken? left, Aw.Sindri.Core.Graph.Blocks.BoardWoken? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardWoken.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardWoken? left, Aw.Sindri.Core.Graph.Blocks.BoardWoken? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Branch.get -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Branch.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Card.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Reason.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Reason.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch.Skip = 0 -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch.Start = 1 -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch.Told = 2 -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.IBoardWakePort
+Aw.Sindri.Core.Graph.Blocks.IBoardWakePort.Wake(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk! ask, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardWoken!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.BoardCardWakeBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! boards) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Type.get -> string!
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.TypeName = "board_card_wake" -> string!
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.OutcomeField = "outcome" -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Name(Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch branch) -> string!
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.BoardWakeBlocks(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! boards) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+static Aw.Sindri.Core.Graph.Blocks.GraphFence.BoardWake(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! live) -> Aw.Sindri.Core.Graph.Blocks.IBoardWakePort!

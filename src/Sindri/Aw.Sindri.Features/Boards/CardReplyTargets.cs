@@ -55,6 +55,19 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return await Terminal(detail, run, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
+    internal async ValueTask<Result<bool>> HasAgent(BoardCardDetail detail, CancellationToken cancellationToken)
+    {
+        var listed = cardRuns is null ? await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false) : await cardRuns.Read(views, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var launch = await Launch(detail, LiveRun(listed.Value, detail.Card.Id), cancellationToken).ConfigureAwait(false);
+        return launch.IsError ? launch.Error : launch.Value is not null;
+    }
+
     // the card's runs come from the index, which holds no test run
     private static WorkflowRunRow? LiveRun(CardRunLookup runs, BoardCardId card) =>
         runs.Of(card.Value).Where(static r => IsOpen(r.Status))
@@ -110,7 +123,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         };
     }
 
-    private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
+    private async ValueTask<Result<LaunchRow?>> Launch(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -121,11 +134,21 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         var sessions = detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
             .Select(static l => l.Reference[(l.Reference.LastIndexOf('/') + 1)..]).ToHashSet(StringComparer.Ordinal);
         var live = listed.Value.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
-        var launch = (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run.Id.Value, StringComparison.Ordinal)))
+        return (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run.Id.Value, StringComparison.Ordinal)))
             ?? live.Find(l => sessions.Contains(LaunchSessionName.For(l.Id))
                 || (l.SessionId is { } known && sessions.Contains(known.Value))
                 || (l.ReportedSessionId is { } reported && sessions.Contains(reported.Value)));
-        if (launch is null)
+    }
+
+    private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
+    {
+        var found = await Launch(detail, run, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        if (found.Value is not { } launch)
         {
             return Unavailable("No agent of this card is running.");
         }
