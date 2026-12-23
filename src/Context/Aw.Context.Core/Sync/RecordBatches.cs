@@ -74,22 +74,6 @@ public static class RecordBatches
         return new RecordWrite(record, chunks, Side(source, item, clean.Text, clean.Blocked || title.Blocked, scrubbers));
     }
 
-    /// <summary>A title and a description as <see cref="From(SourceId, RecordPage, Scrubbers, DateTimeOffset)"/> stores them, for a caller that compares a stored copy with the source's live one.</summary>
-    /// <param name="title">The title as the source has it.</param>
-    /// <param name="description">The description as the source has it, or null.</param>
-    /// <param name="withheld">The title a withheld record keeps: its key.</param>
-    /// <param name="scrubbers">The call's scrubbers.</param>
-    /// <returns>The stored title and description. When the clean blocks either one, the title is <paramref name="withheld"/> and the description null.
-    /// Not covered: a record whose other text (a status line, a target) alone is blocked.</returns>
-    public static (string Title, string? Description) Stored(string title, string? description, string withheld, Scrubbers scrubbers)
-    {
-        ArgumentNullException.ThrowIfNull(title);
-        ArgumentNullException.ThrowIfNull(scrubbers);
-        var cleaned = scrubbers.Ingest.Clean(title, singleLine: true);
-        var blocked = cleaned.Blocked || (!string.IsNullOrWhiteSpace(description) && scrubbers.Ingest.Clean(description, singleLine: false).Blocked);
-        return (Title(cleaned, blocked, withheld), Description(description, blocked, scrubbers));
-    }
-
     private static string Title(ScrubbedField title, bool blocked, string withheld) => blocked ? withheld : UntrustedFence.Cap(title.Text);
 
     // why: only doc records of the two doc feeds are itemized (spec 2026-11-04 §5.3); the library feed does not exist yet, its id is matched here so it works the day it lands

@@ -14,9 +14,6 @@ internal sealed class UnconfiguredContextLinearProjectWrites : IContextLinearPro
     public ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearProjectView>(scope));
 
     /// <inheritdoc />
-    public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope) => Unwired<LinearProjectView>(scope);
-
-    /// <inheritdoc />
     public ValueTask<Result<LinearProjectWriteOutcome>> CreateProject(LinearProjectDraft draft, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearProjectWriteOutcome>(scope));
 
     /// <inheritdoc />

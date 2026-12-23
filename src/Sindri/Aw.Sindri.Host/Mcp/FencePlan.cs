@@ -82,14 +82,11 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     internal static FencePlan LinearLookups { get; } = new("sindri:linear",
         [new("team.name"), new("states[].name"), new("members[].name"), new("labels[].name"), new("cycles[].name")]);
 
-    /// <summary>A written project as Linear holds it (POST /sindri/linear/projects, and the project of the change route's 409).</summary>
-    internal static FencePlan LinearProjectHeld { get; } = new("sindri:linear", [new("name"), new("description")]);
-
-    /// <summary>POST /sindri/linear/projects and .../{project}/change for a session: the project Linear now holds.</summary>
-    internal static FencePlan LinearProjectWritten { get; } = new("sindri:linear", [new("project.name"), new("project.description")]);
-
     /// <summary>POST /sindri/linear/triage/on-call for a session: the on-call person's Linear name.</summary>
     internal static FencePlan LinearOnCall { get; } = new("sindri:linear", [new("onCall.assigneeName", Mark: false)]);
+
+    /// <summary>GET /sindri/linear/projects/{project} and the project writes' answers for a session: Linear's own name and description.</summary>
+    internal static FencePlan LinearProjectLive { get; } = new("sindri:project", [new("name"), new("description")]);
 
     /// <summary>GET /sindri/reviews for a session: each PR's forge-sourced title and author, and each unreadable library folder with its reason.</summary>
     internal static FencePlan Reviews { get; } = new("sindri:review",

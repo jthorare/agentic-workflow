@@ -42,13 +42,16 @@ public sealed class LinearTextCoverageTests
         ("GET /sindri/linear/since", typeof(LinearSinceResponse), FencePlan.LinearSince),
         ("GET /sindri/linear/lookups/{team}", typeof(LinearLookupsResponse), FencePlan.LinearLookups),
         ("GET /sindri/projects/linear", typeof(ListLinearProjectsResponse), FencePlan.LinearProjects),
-        ("POST /sindri/linear/projects", typeof(CreateLinearProjectResponse), FencePlan.LinearProjectWritten),
-        ("POST /sindri/linear/projects/{project}/change", typeof(LinearProjectChangeApplied), FencePlan.LinearProjectWritten),
-        ("POST /sindri/linear/projects/{project}/change", typeof(LinearProjectWriteView), FencePlan.LinearProjectHeld),
+        ("GET /sindri/linear/projects/{project}", typeof(LinearProjectWriteView), FencePlan.LinearProjectLive),
+        ("POST /sindri/linear/projects", typeof(CreateLinearProjectResponse), Under("project", FencePlan.LinearProjectLive)),
+        ("POST /sindri/linear/projects/{project}/change", typeof(LinearProjectChangeApplied), Under("project", FencePlan.LinearProjectLive)),
+        ("POST /sindri/linear/projects/{project}/change", typeof(LinearProjectWriteView), FencePlan.LinearProjectLive),
         ("POST /sindri/linear/projects/{project}/change", typeof(LinearFieldConflict), FencePlan.LinearConflictField),
         ("POST /sindri/linear/issues/{key}/change", typeof(LinearFieldConflict), FencePlan.LinearConflictField),
         ("POST /sindri/linear/projects/{project}/updates", typeof(PostLinearProjectUpdateResponse), null),
     ];
+
+    private static FencePlan Under(string member, FencePlan plan) => new(plan.Source, [.. plan.Fields.Select(f => f with { Path = $"{member}.{f.Path}" })]);
 
     // why: by the declaring record and property, so one reason covers a shared row type wherever it is nested
     private static readonly Dictionary<string, string> _plain = new(StringComparer.Ordinal)

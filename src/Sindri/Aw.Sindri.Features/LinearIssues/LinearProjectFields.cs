@@ -56,11 +56,21 @@ internal static class LinearProjectFields
     internal static string? Live(LinearProjectView live, string name)
     {
         ArgumentNullException.ThrowIfNull(live);
+        return Live(LinearProjectWriteView.Of(live), name);
+    }
+
+    /// <summary>The value of <paramref name="name"/> on the live read's answer. The CLI's opened values and the route's compare both come from here, so the two can't differ in form.</summary>
+    /// <param name="live">The project as the live read answered it.</param>
+    /// <param name="name">A field name.</param>
+    /// <returns>The value, in the form <see cref="Read"/> gives.</returns>
+    internal static string? Live(LinearProjectWriteView live, string name)
+    {
+        ArgumentNullException.ThrowIfNull(live);
         return name switch
         {
             Name => live.Name,
-            Description => live.Description ?? string.Empty,
-            Lead => live.LeadId?.Value,
+            Description => live.Description,
+            Lead => live.LeadId,
             StartDate => Day(live.StartDate),
             TargetDate => Day(live.TargetDate),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such project field"),

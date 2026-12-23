@@ -51,10 +51,4 @@ internal interface ILinearIssueFencing
     public IResult Lookups(LinearLookupsResponse lookups);
 
     public IResult OnCall(SetLinearTriageOnCallResponse onCall);
-
-    public IResult ProjectCreated(CreateLinearProjectResponse created, string location);
-
-    public IResult ProjectChanged(LinearProjectChangeApplied change);
-
-    public (JsonElement Fields, JsonElement Project) ProjectConflict(LinearProjectChangeConflict conflict);
 }

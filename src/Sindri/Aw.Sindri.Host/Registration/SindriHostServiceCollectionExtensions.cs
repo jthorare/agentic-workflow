@@ -26,7 +26,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<Endpoints.ITodoFencing, Mcp.TodoFencing>()   // a session's todo text, a piped CLI's and the ledger's todo events are fenced (todo spec §4.4)
         .AddSingleton<Endpoints.IReviewFencing, Mcp.ReviewFencing>()   // a session's Reviews list is fenced the same way
         .AddSingleton<Endpoints.ILibraryDocFencing, Mcp.LibraryDocFencing>()   // and a design doc's title, path and error text
-        .AddSingleton<Endpoints.IBoardFencing, Mcp.BoardFencing>().AddSingleton<Endpoints.IHomeFencing, Mcp.HomeFencing>().AddSingleton<Endpoints.ILinearIssueFencing, Mcp.LinearIssueFencing>()   // and the Linear issue list's titles and names
+        .AddSingleton<Endpoints.IBoardFencing, Mcp.BoardFencing>().AddSingleton<Endpoints.IHomeFencing, Mcp.HomeFencing>().AddSingleton<Endpoints.ILinearIssueFencing, Mcp.LinearIssueFencing>().AddSingleton<Endpoints.ILinearProjectFencing, Mcp.LinearProjectFencing>()   // and the Linear issue list's titles and names
         .AddSingleton<ScheduleInputs>()
         .AddScoped<Features.LinearConnection.ILinearKeyChecks>(static sp => new IndexSources.LinearKeyChecks(sp.GetRequiredService<Core.Profile.IProfileSource>(), sp.GetRequiredService<Context.Core.Facade.IContextEngine>(), IndexSources.LinearTeamReader.Create))   // Settings, Connections, Linear asks Linear about a pasted key
         .AddSingleton<Context.Core.Linear.ILinearReadCredential>(static sp => new IndexSources.LinearReadCredential(sp.GetRequiredService<Core.Connections.IConnectionCredentials>()))   // the Linear feed, viewer and lookups read with the connected Linear connection first (#2508)
