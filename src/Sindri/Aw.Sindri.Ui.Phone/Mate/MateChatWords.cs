@@ -1,0 +1,47 @@
+using System.Text.RegularExpressions;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Mate;
+
+/// <summary>The words of the chat with the Mate, and its rules for text.</summary>
+internal static partial class MateChatWords
+{
+    internal const string Sending = "Sending…";
+    internal const string Sent = "Sent";
+    internal const string Lost = "May not have arrived";
+    internal const string LookThere = "May not have arrived. Look in the terminal.";
+    internal const string NewConversation = "New conversation";
+    internal const string Older = "Older messages are in the terminal";
+    internal const string LeftOut = "Some messages are left out";
+    internal const string TapAgain = "The Mate has a new conversation. Tap Send again to send this to it.";
+    internal const string Waiting = "Waiting for the Mate's chat…";
+    internal const string NoChat = "Chat isn't available for this Mate. Use its terminal.";
+    internal const string Nothing = "Nothing said yet.";
+
+    // more buttons than this would bury the message
+    private const int MostLinks = 3;
+
+    /// <summary>A typed or pasted text as one line: each break becomes a space that a person sees before sending.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>One line without control characters.</returns>
+    internal static string OneLine(string? text) => Breaks.Replace(text ?? string.Empty, " ");
+
+    /// <summary>The web pages a message names, https only. Each shows its whole address, so nothing hides behind a word.</summary>
+    /// <param name="text">The message.</param>
+    /// <returns>At most three links.</returns>
+    internal static IReadOnlyList<CardLink> LinksIn(string text) =>
+    [
+        .. Links.Matches(text).Select(static m => m.Value.TrimEnd('.', ',', ';', ':', '!', '?'))
+            .Distinct(StringComparer.Ordinal)
+            .Select(static found => Uri.TryCreate(found, UriKind.Absolute, out var page) && string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && page.UserInfo.Length == 0 ? page : null)
+            .OfType<Uri>()
+            .Take(MostLinks)
+            .Select(static page => new CardLink(page.AbsoluteUri, page)),
+    ];
+
+    [GeneratedRegex(@"[\p{Cc}\u2028\u2029]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Breaks { get; }
+
+    [GeneratedRegex("""https://[^\s<>"'`()\[\]{}|\\]+""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Links { get; }
+}

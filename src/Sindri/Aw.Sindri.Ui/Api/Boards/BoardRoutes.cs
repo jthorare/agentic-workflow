@@ -32,6 +32,9 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
     internal const string MateRestart = "/sindri/mate/restart";
 
+    /// <summary>GET and POST /sindri/mate/messages: the owner's chat with the Mate.</summary>
+    internal const string MateMessages = "/sindri/mate/messages";
+
     internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
 
     internal static string CardReply(string card) => $"{Root}/cards/{Uri.EscapeDataString(card)}/reply";

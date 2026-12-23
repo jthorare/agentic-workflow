@@ -1,0 +1,113 @@
+using Avalonia.Controls;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Mate;
+
+/// <summary>The Mate tab shows the chat, and the terminal over it on the closed phone or beside it on the open one (issue 5668).</summary>
+[Lane(TestLane.Unit)]
+public sealed class MateTabTests
+{
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+    private int _streams;
+    private int _reads;
+    private string _state = "running";
+
+    [Fact]
+    public void The_chat_comes_first_and_no_terminal_streams_until_a_tap() => UiPump.Run(async () =>
+    {
+        using var tab = await Open();
+
+        Assert.Equal((true, false, 0), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+        await tab.OpenTerminal.Run();
+        Assert.Equal((false, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+        await tab.Back.Run();
+        Assert.Equal((true, false, 0), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+    });
+
+    [Fact]
+    public void Unfolding_shows_both_and_folding_keeps_which_is_open() => UiPump.Run(async () =>
+    {
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+
+        tab.IsWide = true;
+        Assert.Equal((true, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+        tab.IsWide = false;
+        Assert.Equal((false, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+    });
+
+    [Fact]
+    public void The_chat_isnt_read_under_the_terminal_or_off_the_screen() => UiPump.Run(async () =>
+    {
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        var reads = _reads;
+        await Pass(30);
+        Assert.Equal(reads, _reads);
+
+        await tab.Back.Run();
+        Assert.True(_reads > reads);
+        tab.Shown(on: false);
+        reads = _reads;
+        await Pass(30);
+        Assert.Equal((reads, 0), (_reads, _streams));
+    });
+
+    [Theory]
+    [InlineData("stopped")]
+    [InlineData("stale")]
+    public void A_mate_that_stops_takes_no_text_and_its_terminal_goes(string state) => UiPump.Run(async () =>
+    {
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        _state = state;
+        await tab.Reload.Run();
+
+        Assert.Equal((true, false, true, 0), (tab.ShowsChat, tab.ShowsTerminal, tab.Chat.IsOff, _streams));
+    });
+
+    private async Task<MateTab> Open()
+    {
+        Func<CancellationToken, Task<Result<MateStatusView>>> status = _ => Task.FromResult<Result<MateStatusView>>(new MateStatusView(_state, "snd-mate"));
+        var tab = new MateTab(
+            new PhoneMateViewModel(status, status, status, _ => new Stream(this)),
+            new MateChat(
+                (_, _, _) =>
+                {
+                    _reads++;
+                    return Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", []));
+                },
+                static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
+                _clock));
+        tab.Shown(on: true);
+        await tab.Reload.Run();
+        return tab;
+    }
+
+    private async Task Pass(int seconds)
+    {
+        _clock.Advance(TimeSpan.FromSeconds(seconds));
+        await Task.Yield();
+    }
+
+    private sealed class Stream : IWallTerminal
+    {
+        private readonly MateTabTests _owner;
+
+        internal Stream(MateTabTests owner)
+        {
+            _owner = owner;
+            _owner._streams++;
+        }
+
+        public Control View => null!;   // why: nothing is drawn here
+
+        public void Dispose() => _owner._streams--;
+    }
+}
