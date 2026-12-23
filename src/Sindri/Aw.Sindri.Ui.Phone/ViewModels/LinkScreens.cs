@@ -27,6 +27,10 @@ internal sealed class LinkScreens
     /// <summary>A call starts: what an earlier one showed is over.</summary>
     internal void Restart() => (_drawn, Screen, _comparing) = (null, null, false);
 
+    /// <summary>Stops or restarts the reads behind the tabs.</summary>
+    /// <param name="away">True while the app is not on the screen.</param>
+    internal void Away(bool away) => _home?.Away(away);
+
     /// <summary>The person asked to see the old and the new fingerprint.</summary>
     internal void Compare() => (_drawn, _comparing) = (null, true);
 
@@ -60,9 +64,10 @@ internal sealed class LinkScreens
     {
         if (_home?.Computer != computer)
         {
+            _home?.Away(away: true);
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.State.LocalPort ?? 0);
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, _taps.NeedsYou(computer, Forward), _taps.Boards(computer, Forward));
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, _taps.NeedsYou(computer, Forward), _taps.Boards(computer, Forward), readAll => _taps.Live(computer, Forward, readAll));
         }
 
         _home.Follow(state);

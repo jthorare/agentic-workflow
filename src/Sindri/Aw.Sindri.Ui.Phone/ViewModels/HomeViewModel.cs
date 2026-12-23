@@ -9,7 +9,9 @@ internal sealed class HomeViewModel : ObservableObject
     private static readonly (PhoneTab Tab, string Label)[] _labels =
         [(PhoneTab.Boards, "Boards"), (PhoneTab.NeedsYou, "Needs You")];
 
+    private readonly LiveReads? _live;
     private LinkState _state = LinkState.Idle;
+    private bool _away;
 
     /// <summary>The frame.</summary>
     /// <param name="computer">Which computer.</param>
@@ -17,9 +19,11 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="computers">Goes to the computers.</param>
     /// <param name="needsYou">The Needs You tab, or null in a screen with no link.</param>
     /// <param name="boards">The Boards tab, or null in a screen with no link.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null, BoardsViewModel? boards = null)
+    /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null, BoardsViewModel? boards = null, Func<Func<Task<long>>, LiveReads>? live = null)
     {
         (NeedsYou, Boards) = (needsYou, boards);
+        _live = live?.Invoke(ReadAll);
         (Computer, Retry, OpenComputers) = (computer, new PhoneCommand(retry), new PhoneCommand(computers));
     }
 
@@ -98,13 +102,50 @@ internal sealed class HomeViewModel : ObservableObject
             OnChanged(name);
         }
 
-        if (IsLive && !was)
+        if (IsLive != was)
         {
-            Refresh();
+            Listen();
         }
     }
 
-    // The tab reads when it comes up and when the link is back.
+    /// <summary>The app left the screen, or came back.</summary>
+    /// <param name="away">True while it is not on the screen.</param>
+    internal void Away(bool away)
+    {
+        _away = away;
+        Listen();
+    }
+
+    private void Listen()
+    {
+        if (IsLive && !_away)
+        {
+            _live?.Start();
+        }
+        else
+        {
+            _live?.Stop();
+        }
+    }
+
+    // Needs You is read whichever tab shows: the badge counts it.
+    private async Task<long> ReadAll()
+    {
+        if (NeedsYou is null)
+        {
+            return 0;
+        }
+
+        await NeedsYou.Reload.Run().ConfigureAwait(true);
+        if (ShowsBoards && Boards is not null)
+        {
+            await Boards.Reload.Run().ConfigureAwait(true);
+        }
+
+        return NeedsYou.Head;
+    }
+
+    // A tab also reads when it comes up.
     private void Refresh()
     {
         if (IsLive)

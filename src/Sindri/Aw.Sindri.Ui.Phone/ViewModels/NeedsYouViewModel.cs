@@ -58,6 +58,9 @@ internal sealed class NeedsYouViewModel : ObservableObject
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
+    /// <summary>Gets how far into Sindri's history the last read reaches.</summary>
+    internal long Head { get; private set; }
+
     private bool WasRead { get; set; }
 
     /// <summary>Reads what waits.</summary>
@@ -76,6 +79,7 @@ internal sealed class NeedsYouViewModel : ObservableObject
 
         var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
         WasRead = true;
+        Head = rows.Value.AsOf.Cursor;
         Problem = null;
         Cards = [.. rows.Value.Rows.Select(row => Question(row) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))];
         OnChanged(nameof(IsEmpty));

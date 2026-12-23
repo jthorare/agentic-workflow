@@ -54,6 +54,10 @@ internal sealed class PhoneViewModel : ObservableObject
     {
         var locked = _gate.Return(_ports.Clock.GetUtcNow(), LockOn, _book.Data.LockAfter);
         Changed();
+        if (!locked)
+        {
+            _screens.Returned();
+        }
         await _left.ConfigureAwait(true);
         if (locked)
         {
@@ -81,6 +85,7 @@ internal sealed class PhoneViewModel : ObservableObject
             // The links close while the question is up; they come back only after that ended.
             await _left.ConfigureAwait(true);
             Changed();
+            _screens.Returned();
             Session.Resume();
         }
     }
