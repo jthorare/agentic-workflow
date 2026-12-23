@@ -151,6 +151,59 @@ public sealed class CardReplyFateTests : IDisposable
     }
 
     [Fact]
+    public async Task A_read_during_the_next_send_of_a_refused_reply_does_not_let_go_of_its_id()
+    {
+        const string Detail = "GET /sindri/board-cards/card_1";
+        await Type("Ship it");
+        await _talk.Send.Run();
+        _sindri.On(Reply, Unread, HttpStatusCode.Forbidden);
+        _sindri.Drop(Detail);
+        await _talk.Send.Run();
+        Answers("delivered");
+        var held = _sindri.Hold(Reply);
+        var sending = _talk.Send.Run();
+        Works("t1");
+        await _talk.Read();
+
+        held.SetResult();
+        await sending;
+
+        Assert.Equal((string.Empty, CardLabels.Delivered), (_talk.Draft, _talk.Note));
+        await _talk.Send.Run();
+        Assert.Equal(3, _sindri.Sent.Count);
+        Assert.Equal(Sent(0, "replyId"), Sent(2, "replyId"));
+    }
+
+    [Fact]
+    public async Task A_text_begun_while_no_reply_can_go_out_is_meant_for_the_agent_seen_last()
+    {
+        await _talk.Read();
+        Says("""{"availability":"busy"}""");
+        await Type("Yes, delete it");
+        Works("t2");
+        await _talk.Read();
+        Answers("delivered");
+
+        await _talk.Send.Run();
+
+        Assert.Empty(_sindri.Sent);
+        Assert.Equal("Yes, delete it", _talk.Draft);
+    }
+
+    [Theory]
+    [InlineData("SND-X-001: this reply was refused; send it again with a new id")]
+    [InlineData("This reply was released without proof of delivery; send it again with a new id.")]
+    public async Task Nobody_is_asked_for_an_id(string detail)
+    {
+        await Type("Ship it");
+        _sindri.On(Reply, $$"""{"title":"SND-INPUT-001","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
+
+        await _talk.Send.Run();
+
+        Assert.DoesNotContain("new id", _talk.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_reply_found_while_its_answer_is_awaited_stays_arrived_when_the_answer_gets_lost()
     {
         await Type("Ship it");

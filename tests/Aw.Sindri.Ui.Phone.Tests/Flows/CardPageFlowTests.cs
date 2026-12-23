@@ -67,6 +67,18 @@ public sealed class CardPageFlowTests : IDisposable
         Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, Issue, StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public async Task An_issue_page_whose_answer_got_lost_is_asked_for_again_by_the_next_read()
+    {
+        const string Issue = "GET /sindri/linear/issues/AW-1";
+        _ = await Open(card: "\"issueKey\":\"AW-1\"");
+
+        await _tab.Load();
+        await _tab.Reading;
+
+        Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, Issue, StringComparison.Ordinal)));
+    }
+
     [Theory]
     [InlineData("\"primaryPr\":\"o/r#2\"", "https://github.com/o/r/pull/2")]
     [InlineData("\"issueKey\":\"o/r#7\"", "https://github.com/o/r/issues/7")]
