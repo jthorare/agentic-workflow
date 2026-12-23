@@ -49,7 +49,7 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
     /// <summary>On, off, or why the port isn't open.</summary>
     public string StatusLine => _status switch
     {
-        null => string.Empty,
+        null => HasError ? "Remote access can't be shown." : string.Empty,
         { Enabled: false } => "Remote access is off.",
         { Listening: true } => "Remote access is on.",
         { ClosedReason: { } why } => "Remote access is on, but the port is closed: " + OneLine(why),
