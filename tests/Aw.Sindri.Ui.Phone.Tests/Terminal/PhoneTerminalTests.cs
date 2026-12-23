@@ -9,6 +9,7 @@ using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Tests.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -51,7 +52,7 @@ public sealed class PhoneTerminalTests
         return window;
     }
 
-    private static string Screen(int rows, string last) => """{"t":"frame","seq":2,"rows":[""" + string.Concat(Enumerable.Range(1, rows - 1).Select(static i => $"\"line {i}\",")) + '"' + last + '"'
+    private static string Screen(int rows, string last) => """{"t":"frame","seq":2,"rows":[""" + string.Concat(Enumerable.Range(1, rows - 1).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"line {i}\","))) + '"' + last + '"'
         + """],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":40,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
 
     [Fact]
