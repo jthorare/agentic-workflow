@@ -239,7 +239,9 @@ internal sealed partial class BoardCardViewModel
         if (IsDoneColumn)
         {
             // why: merged work has nothing left to fix or review, so no red or amber chip says otherwise
-            _ = chips.RemoveAll(c => c.Tone is BoardTone.Error or BoardTone.Waiting && chips.IndexOf(c) >= beforePr);
+            var kept = chips[beforePr..].Where(static c => c.Tone is not (BoardTone.Error or BoardTone.Waiting)).ToList();
+            chips.RemoveRange(beforePr, chips.Count - beforePr);
+            chips.AddRange(kept);
         }
 
         return [.. chips.DistinctBy(static c => c.Text, StringComparer.Ordinal)];
