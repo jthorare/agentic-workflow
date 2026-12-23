@@ -3,6 +3,13 @@
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
+  <UserControl.Resources>
+    <!-- "Move to" stays quiet: the card's title is what matters. -->
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
+    <Thickness x:Key="ExpanderHeaderPadding">0</Thickness>
+    <x:Double x:Key="ExpanderMinHeight">44</x:Double>
+  </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Button.phone.choice">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
@@ -40,7 +47,10 @@
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
-      <TextBlock Classes="phone-heading" Text="{Binding Empty}" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <StackPanel Margin="8,96,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
+        <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
       <ItemsControl ItemsSource="{Binding Cards}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PhoneBoardCard">
@@ -50,10 +60,14 @@
                 <ItemsControl ItemsSource="{Binding Chips}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PhoneChip"><TextBlock Classes="phone-caption" Margin="0,0,10,0" Text="{Binding Text}" /></DataTemplate>
+                    <DataTemplate x:DataType="vm:PhoneChip">
+                      <Border Classes="chip" Margin="0,0,6,4" Classes.ok="{Binding IsOk}" Classes.primary="{Binding IsPrimary}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}">
+                        <TextBlock Text="{Binding Text}" />
+                      </Border>
+                    </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Expander Header="Move to" IsVisible="{Binding CanMove}">
+                <Expander Header="Move to" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
                   <ItemsControl ItemsSource="{Binding Moves}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:PhoneChoice">

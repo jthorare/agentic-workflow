@@ -100,7 +100,7 @@ internal static class PhoneFixtures
         var api = new SindriApiClient(new HttpClient(new Canned()), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Make(context), k.View))]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);

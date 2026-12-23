@@ -40,6 +40,9 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the line for a screen with no card, or null.</summary>
     public string? Empty { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets what an empty column says under its line, or null.</summary>
+    public string? EmptyHint { get; private set => Set(ref field, value); }
+
     /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
 
@@ -86,7 +89,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _boardId, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
         if (_board is null)
         {
-            (Columns, Cards, Empty) = ([], [], "No board yet. Make one in Sindri on the computer.");
+            (Columns, Cards, Empty, EmptyHint) = ([], [], "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
 
@@ -95,24 +98,60 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         Cards = _column is null ? [] : In(_column);
-        Empty = Cards.Count == 0 ? $"Nothing in {_column}" : null;
+        (Empty, EmptyHint) = Cards.Count == 0 ? ($"Nothing in {_column}", "Cards show here when they move to this column.") : (null, null);
     }
 
     private List<PhoneBoardCard> In(string column) =>
     [
         .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Card),
-        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, Plain(PrChips(c.Pr)), [])),
+        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new PhoneBoardCard(c.Title, Plain(Some(c.IssueKey, c.State)), [])),
+            .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], [])),
     ];
 
     private PhoneBoardCard Card(BoardCardView card) => new(
         card.Card.Title,
-        Plain([.. Some(card.Card.IssueKey, card.LatestRun?.Status, card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? null : "needs you"), .. card.Pr is { } pr ? PrChips(pr) : Some(card.Card.PrimaryPr)]),
+        [
+            .. Plain(Some(card.Card.IssueKey)),
+            .. Agent(card.LatestRun?.Status),
+            .. card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
+            .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
+        ],
         [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
             .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))]);
 
-    private static List<string> PrChips(BoardPrStatusView pr) => Some(pr.Pr, pr.Draft ? "draft" : null, pr.Ci is null ? null : "checks " + pr.Ci, pr.Review, pr.Conflict is true ? "conflict" : null);
+    private static List<PhoneChip> PrChips(BoardPrStatusView pr) =>
+    [
+        .. Plain(Some(pr.Pr, pr.Draft ? "draft" : null)),
+        .. string.IsNullOrEmpty(pr.Ci) || string.Equals(pr.Ci, "none", StringComparison.Ordinal) ? [] : (PhoneChip[])[new("checks " + pr.Ci, CiTone(pr.Ci))],
+        .. Labels.BoardReview(pr.Review) is { Length: > 0 } review ? (PhoneChip[])[new(review, ReviewTone(pr.Review))] : [],
+        .. pr.Conflict is true ? (PhoneChip[])[new("conflict", PhoneTone.Error)] : [],
+    ];
+
+    private static PhoneTone CiTone(string ci) => ci switch
+    {
+        "pass" => PhoneTone.Ok,
+        "fail" => PhoneTone.Error,
+        "running" => PhoneTone.Primary,
+        _ => PhoneTone.Neutral,
+    };
+
+    private static PhoneTone ReviewTone(string? review) => review switch
+    {
+        "approved" => PhoneTone.Ok,
+        "waiting" or "changes_requested" => PhoneTone.Warning,
+        _ => PhoneTone.Neutral,
+    };
+
+    // A run's or a session's state. A waiting one says "needs you" by itself.
+    private static IEnumerable<PhoneChip> Agent(string? status) => status switch
+    {
+        null or "" or "waiting" => [],
+        "running" => [new("agent running", PhoneTone.Ok)],
+        "queued" => [new("agent queued", PhoneTone.Primary)],
+        "failed" => [new("run failed", PhoneTone.Error)],
+        _ => [new(status, PhoneTone.Neutral)],
+    };
 
     private static List<PhoneChip> Plain(List<string> texts) => [.. texts.Select(static t => new PhoneChip(t, PhoneTone.Neutral))];
 
