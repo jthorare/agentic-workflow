@@ -19,7 +19,7 @@ internal sealed class PairedNotice(IPairedDeviceStore store, IDeskNotices notice
         var again = devices.IsSuccess && devices.Value.Any(d => d.Id != device.Id && d.RevokedAt is not null && string.Equals(d.Name, device.Name, StringComparison.Ordinal));
         var text = string.Create(CultureInfo.InvariantCulture,
             $"A device was paired with Sindri: '{device.Name}', {device.PairedAt.UtcDateTime:yyyy-MM-dd HH:mm} UTC, let in by {device.PairedBy}.{(again ? " A device with this name was removed before." : string.Empty)} Remove it: sindri remote revoke {device.Id.Value}");
-        var item = ItemKey.From("PAIR-" + device.Id.Value[DeviceId.Prefix.Length..]);
+        var item = ItemKey.From("PAIR-" + device.Id.Value[(device.Id.Value.IndexOf('_', StringComparison.Ordinal) + 1)..]);
         var notice = new DeskNotice("remote-paired:" + device.Id.Value, InstanceAddress.From(item.Value + "/pairing/1"), item, NoticeClass.Interrupt, text, device.PairedAt,
             DeepLink: "needs-you", ItemTitle: "A device was paired");
         try
