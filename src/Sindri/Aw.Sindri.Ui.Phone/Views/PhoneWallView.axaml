@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:w="using:Aw.Sindri.Ui.Phone.LiveWall"
-             x:Class="Aw.Sindri.Ui.Phone.LiveWall.PhoneWallView"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.PhoneWallView"
              x:DataType="w:PhoneWallViewModel">
   <!-- The Live Wall tab (mobile mockup 8): pills to switch, one terminal closed and two from 700 points on, swipe between panes. -->
   <DockPanel>
@@ -15,7 +16,7 @@
             <Button Classes="phone pill" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Name}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                         Classes.ok="{Binding Tone, Converter={x:Static w:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static w:PhoneWallView.IsWarning}}" />
+                         Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
                 <TextBlock Text="{Binding Name}" MaxWidth="160" TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </Button>
@@ -36,7 +37,7 @@
               <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="12,8,12,4">
                   <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                           Classes.ok="{Binding Tone, Converter={x:Static w:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static w:PhoneWallView.IsWarning}}" />
+                           Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" MaxWidth="240" TextTrimming="CharacterEllipsis" />
                   <TextBlock Classes="state" Text="{Binding State}" />
                 </StackPanel>

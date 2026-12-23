@@ -14,7 +14,8 @@ public sealed class ReconnectTests
 
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting);
-        Assert.False(string.IsNullOrEmpty(f.Link.State.Detail));
+        // why: the step that shows the drop can also reconnect, so the live state may already say Connected
+        Assert.False(string.IsNullOrEmpty(f.Rig.Observer.States.First(static s => s.Phase == LinkPhase.Reconnecting).Detail));
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.NotEqual(first.LocalPort, f.Link.State.LocalPort);

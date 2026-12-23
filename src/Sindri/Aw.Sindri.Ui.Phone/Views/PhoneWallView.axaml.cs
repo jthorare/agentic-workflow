@@ -4,9 +4,10 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
-namespace Aw.Sindri.Ui.Phone.LiveWall;
+namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>The Live Wall tab. A sideways drag across the pane steps to the next or the previous session.</summary>
 internal sealed partial class PhoneWallView : UserControl
