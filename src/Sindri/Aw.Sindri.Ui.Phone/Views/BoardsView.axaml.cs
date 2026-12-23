@@ -9,6 +9,6 @@ internal sealed partial class BoardsView : UserControl
     public BoardsView()
     {
         InitializeComponent();
-        PickList.Follow(this, Side, Beside, () => (DataContext as BoardsViewModel)?.Panes);
+        PickList.Follow(this, Stacked, Side, Beside, () => (DataContext as BoardsViewModel)?.Panes);
     }
 }

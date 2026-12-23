@@ -95,7 +95,7 @@
         <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
       <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" IsVisible="{Binding IsSplit}" />
-      <ItemsControl ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
+      <ItemsControl x:Name="Stacked" ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
   <ScrollViewer x:Name="Side" Grid.Row="1" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
