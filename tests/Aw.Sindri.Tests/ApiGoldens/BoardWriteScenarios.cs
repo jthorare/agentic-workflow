@@ -50,7 +50,15 @@ internal static class BoardWriteScenarios
         if (slug == Assignee)
         {
             await ViewScenarios.CatchUp(host, ct);
-            return (await host.Http.Ask(Post($"/sindri/boards/{_board.Value}/assignee", "{}", human))).Body;
+            // why: the sync waits until the views fold its own events, and this host runs no projector
+            var asked = host.Http.Ask(Post($"/sindri/boards/{_board.Value}/assignee", "{}", human));
+            while (!asked.IsCompleted)
+            {
+                await ViewScenarios.CatchUp(host, ct);
+                _ = await Task.WhenAny(asked, Task.Delay(TimeSpan.FromMilliseconds(20), ct));
+            }
+
+            return (await asked).Body;
         }
 
         var body = await Replying(host, human, ct);
