@@ -31,6 +31,7 @@ internal sealed partial class SqliteIndexBuild
         await target.Files.SwapPointer(target.Repo, target.Ulid, cancellationToken).ConfigureAwait(false);
         _published = true;
         target.Files.ClearBuild(target.Repo, target.Ulid);
+        target.Files.ClearInterruptible(target.Repo, target.Ulid);
         return header;
     }
 
@@ -48,6 +49,8 @@ internal sealed partial class SqliteIndexBuild
             return CodeIndexErrors.IndexDamaged.With("The build file failed its integrity check; nothing was published.");
         }
 
+        // the check of a large file takes a while: a stop during it still leaves a build to go on with
+        _ = await Sql.Run(connection, DeleteMarks, cancellationToken).ConfigureAwait(false);
         _ = await Sql.Scalar(connection, "PRAGMA wal_checkpoint(TRUNCATE)", cancellationToken).ConfigureAwait(false);
         if (!string.Equals(await Sql.Scalar(connection, "PRAGMA journal_mode = DELETE", cancellationToken).ConfigureAwait(false) as string, "delete", StringComparison.OrdinalIgnoreCase))
         {
@@ -78,7 +81,7 @@ internal sealed partial class SqliteIndexBuild
             rows.Add(("lock_sha", lockSha));
         }
 
-        _ = await Sql.Run(connection, "DELETE FROM meta", cancellationToken).ConfigureAwait(false);
+        _ = await Sql.Run(connection, DeleteMeta, cancellationToken).ConfigureAwait(false);
         foreach (var (key, value) in rows)
         {
             var command = Sql.Command(connection, WriteMeta).With("$key", key).With("$value", value);

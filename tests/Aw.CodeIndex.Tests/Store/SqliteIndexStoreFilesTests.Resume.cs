@@ -1,3 +1,7 @@
+using Aw.CodeIndex.Core;
+using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Values;
+
 namespace Aw.CodeIndex.Tests.Store;
 
 public sealed partial class SqliteIndexStoreFilesTests
@@ -60,6 +64,20 @@ public sealed partial class SqliteIndexStoreFilesTests
 
         Assert.True(File.Exists(LiveFile));
         Assert.NotNull((await store.ReadHeader(_repo, _none)).Value);
+    }
+
+    [Fact]
+    public async Task A_published_index_holds_no_mark_of_the_build_and_no_record_is_left_gh5680()
+    {
+        var build = (await Store().ResumeOrBegin(_repo, Stamp, _none)).Value;
+        await using (build)
+        {
+            Assert.True(File.Exists(InterruptedRecord));
+            Assert.True((await build.Publish(new IndexMeta(CommitSha.From(new string('a', 40)), "main", _now, CodeIndexRules.SchemaVersion, "parser-1", LockSha: null, new IndexCounts(0, 0, 0)), _none)).IsSuccess);
+        }
+
+        Assert.Equal(0L, await Scalar(LiveFile, "SELECT COUNT(*) FROM meta WHERE key LIKE 'resume%'"));
+        Assert.False(File.Exists(InterruptedRecord));
     }
 
     [Fact]

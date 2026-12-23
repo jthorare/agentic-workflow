@@ -7,7 +7,8 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 
 /// <summary>
 /// The files of the per-repo indexes in one directory (spec §4.1): <c lang="text">&lt;repo&gt;.&lt;ulid&gt;.db</c> index files, the one-line
-/// pointer <c lang="text">&lt;repo&gt;.current</c> that names the live ULID, and <c lang="text">&lt;repo&gt;.building</c>, which names the running build's file.
+/// pointer <c lang="text">&lt;repo&gt;.current</c> that names the live ULID, <c lang="text">&lt;repo&gt;.building</c>, which names the running build's file,
+/// and <c lang="text">&lt;repo&gt;.interrupted</c>, which names the build file the next build goes on with when its own build never ends.
 /// </summary>
 internal sealed class IndexFiles(string directory)
 {
@@ -22,6 +23,8 @@ internal sealed class IndexFiles(string directory)
     internal string PointerPath(RepoName repo) => Path.Combine(Root, $"{repo.Value}.current");
 
     internal string BuildingPath(RepoName repo) => Path.Combine(Root, $"{repo.Value}.building");
+
+    internal string InterruptedPath(RepoName repo) => Path.Combine(Root, $"{repo.Value}.interrupted");
 
     /// <summary>Reads the pointer without following a symlink and without creating anything.</summary>
     /// <returns>The live ULID, null when there is no pointer, or SND-CODEIDX-010 when the pointer is a link or not a ULID.</returns>
@@ -97,7 +100,7 @@ internal sealed class IndexFiles(string directory)
         File.Delete(path + "-shm");
     }
 
-    /// <summary>Deletes index files of the repo (exactly the index file pattern) that no pointer names, that are not the running build's file and that are older than 10 minutes.</summary>
+    /// <summary>Deletes index files of the repo (exactly the index file pattern) that no pointer names, that are not the running or the interrupted build's file and that are older than 10 minutes.</summary>
     internal void Sweep(RepoName repo, DateTimeOffset now)
     {
         if (!Directory.Exists(Root))
@@ -107,7 +110,7 @@ internal sealed class IndexFiles(string directory)
 
         var pattern = IndexFilePattern(repo);
         var keep = new HashSet<string>(StringComparer.Ordinal);
-        if (ReadPointer(repo) is { IsSuccess: true } pointer && pointer.Value is { } live)
+        if (LiveUlid(repo) is { } live)
         {
             _ = keep.Add(live);
         }
@@ -115,6 +118,11 @@ internal sealed class IndexFiles(string directory)
         if (RecordedBuild(repo) is { } building)
         {
             _ = keep.Add(building);
+        }
+
+        if (InterruptedBuild(repo) is { } interrupted)
+        {
+            _ = keep.Add(interrupted);
         }
 
         foreach (var file in new DirectoryInfo(Root).EnumerateFiles($"{repo.Value}.*"))
@@ -129,19 +137,31 @@ internal sealed class IndexFiles(string directory)
 
     internal void RecordBuild(RepoName repo, string ulid) => File.WriteAllText(BuildingPath(repo), ulid + "\n");
 
-    internal void ClearBuild(RepoName repo, string ulid)
+    internal void ClearBuild(RepoName repo, string ulid) => Clear(BuildingPath(repo), ulid);
+
+    internal void RecordInterruptible(RepoName repo, string ulid) => File.WriteAllText(InterruptedPath(repo), ulid + "\n");
+
+    internal void ClearInterruptible(RepoName repo, string ulid) => Clear(InterruptedPath(repo), ulid);
+
+    /// <summary>The ULID of the build file to go on with, or null. A record that names the live index is one left by a death between the publish and its removal.</summary>
+    internal string? InterruptedBuild(RepoName repo)
+        => Recorded(InterruptedPath(repo)) is { } ulid && !string.Equals(ulid, LiveUlid(repo), StringComparison.Ordinal) ? ulid : null;
+
+    /// <summary>The live ULID, or null when there is none or the pointer is unusable.</summary>
+    internal string? LiveUlid(RepoName repo) => ReadPointer(repo) is { IsSuccess: true } pointer ? pointer.Value : null;
+
+    private string? RecordedBuild(RepoName repo) => Recorded(BuildingPath(repo));
+
+    private static void Clear(string record, string ulid)
     {
-        if (string.Equals(RecordedBuild(repo), ulid, StringComparison.Ordinal))
+        if (string.Equals(Recorded(record), ulid, StringComparison.Ordinal))
         {
-            File.Delete(BuildingPath(repo));
+            File.Delete(record);
         }
     }
 
-    private string? RecordedBuild(RepoName repo)
-    {
-        var path = BuildingPath(repo);
-        return File.Exists(path) && File.ReadAllText(path).Trim() is { } text && Ulid.IsValid(text) ? text : null;
-    }
+    private static string? Recorded(string record)
+        => File.Exists(record) && File.ReadAllText(record).Trim() is { } text && Ulid.IsValid(text) ? text : null;
 
     private static Regex IndexFilePattern(RepoName repo)
         => new($"^{Regex.Escape(repo.Value)}\\.(?<ulid>[0-9A-HJKMNP-TV-Z]{{26}})\\.db(-wal|-shm)?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));

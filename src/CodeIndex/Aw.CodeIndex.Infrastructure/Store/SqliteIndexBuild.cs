@@ -7,9 +7,9 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 
 /// <summary>
 /// One build file in progress (spec §4.1, §5.7): the only way to write an index. The file is private to the owner and
-/// invisible to readers until <see cref="Publish"/> swaps the pointer; disposing without publishing deletes it.
+/// invisible to readers until <see cref="Publish"/> swaps the pointer; disposing without publishing deletes it, unless <see cref="Keep"/> was called.
 /// </summary>
-internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnection connection, IndexHeader? previous) : IIndexBuild
+internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnection connection, IndexHeader? previous, bool resumed = false) : IIndexBuild
 {
     private bool _published;
     private bool _closed;
@@ -17,12 +17,6 @@ internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnect
     public bool Incremental { get; } = previous is not null;
 
     public IndexHeader? Previous { get; } = previous;
-
-    public bool Resumed => false;
-
-    public void Keep()
-    {
-    }
 
     public ValueTask<Result<IReadOnlyList<StoredFile>>> StoredFiles(CancellationToken cancellationToken)
         => SqliteFailure.Guard("Reading the stored files", async () => await ReadStoredFiles(cancellationToken).ConfigureAwait(false));
@@ -49,7 +43,12 @@ internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnect
 
         if (!_published)
         {
-            IndexFiles.DeleteWithSidecars(target.Files.DbPath(target.Repo, target.Ulid));
+            if (!_kept)
+            {
+                IndexFiles.DeleteWithSidecars(target.Files.DbPath(target.Repo, target.Ulid));
+                target.Files.ClearInterruptible(target.Repo, target.Ulid);
+            }
+
             target.Files.ClearBuild(target.Repo, target.Ulid);
         }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
@@ -11,7 +12,7 @@ namespace Aw.CodeIndex.Features.BuildCodeIndex;
 /// <summary>
 /// The build slice (spec §5.7): the snapshot, the incremental plan, the structure write in batches, the syntax
 /// edges and the publish. The graph layer (graphify) runs after the syntax edges and never fails the build; the clones rows are written with the structure; the embeddings layer is only recorded here (bodies stay stored and vectors of unchanged files are carried, graph files included: the graph layer writes only the graph files whose blob or planned symbols changed; the embed slice embeds the rest outside the heavy slot); the deps layer plugs in later; until then it is recorded as unavailable
-/// with its reason, so a reader never mistakes a layer that was not built for one that is empty.
+/// with its reason, so a reader never mistakes a layer that was not built for one that is empty. A build that is stopped keeps its file, and the next one reads only the files it had not read (issue 5680); one that fails does not.
 /// </summary>
 /// <param name="heads">Whether a commit is still on the default branch.</param>
 /// <param name="snapshot">The repo's tree at a commit.</param>
@@ -24,7 +25,7 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
     private static readonly LayerName[] _laterLayers = [LayerName.Deps];
 
     /// <summary>A build in progress: its file, its request and what the snapshot found.</summary>
-    private sealed record BuildContext(IIndexBuild Build, BuildCodeIndexRequest Request, SnapshotInventory Inventory, string DefaultBranch, long Started);
+    private sealed record BuildContext(IIndexBuild Build, BuildCodeIndexRequest Request, SnapshotInventory Inventory, string DefaultBranch, string Stamp, long Started);
 
     /// <inheritdoc />
     public async ValueTask<Result<BuildReport>> Handle(BuildCodeIndexRequest request, CancellationToken cancellationToken)
@@ -54,7 +55,8 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
             return inventory.Error;
         }
 
-        var begun = await store.BeginBuild(repo.Name, incremental: true, cancellationToken).ConfigureAwait(false);
+        var stamp = StructureStamp.Compute(structure.ParserVersion, repo.Settings.UtilityGlobs, []);
+        var begun = await store.ResumeOrBegin(repo.Name, stamp, cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
             return begun.Error;
@@ -62,15 +64,21 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
 
         await using (begun.Value.ConfigureAwait(false))
         {
-            return await Build(new BuildContext(begun.Value, request, inventory.Value, onMain.Value.DefaultBranch, started), cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await Build(new BuildContext(begun.Value, request, inventory.Value, onMain.Value.DefaultBranch, stamp, started), cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                begun.Value.Keep();
+                throw;
+            }
         }
     }
 
     private async Task<Result<BuildReport>> Build(BuildContext context, CancellationToken cancellationToken)
     {
         var (build, request) = (context.Build, context.Request);
-        var settings = request.Repo.Settings;
-        var stamp = StructureStamp.Compute(structure.ParserVersion, settings.UtilityGlobs, []);
         var code = context.Inventory.Files.Where(f => LanguageTable.Of(f.Path) is not null).ToList();
         var stored = await build.StoredFiles(cancellationToken).ConfigureAwait(false);
         if (stored.IsError)
@@ -78,7 +86,7 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
             return stored.Error;
         }
 
-        var plan = BuildPlanner.Plan(new BuildPlanInput(code, stored.Value, build.Previous?.Layers ?? [], new Dictionary<LayerName, string> { [LayerName.Structure] = stamp }));
+        var plan = Plan(context, code, stored.Value);
         structure.Prepare(request.Repo.Name, code.Select(f => f.Blob).ToHashSet(StringComparer.Ordinal));
         var wrote = await structure.Write(build, request, plan, cancellationToken).ConfigureAwait(false);
         if (wrote.IsError)
@@ -98,14 +106,30 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
             return graphLayer.Error;
         }
 
-        var embedded = await layers.Embeddings.Record(build, settings.Embeddings, cancellationToken).ConfigureAwait(false);
+        var embedded = await layers.Embeddings.Record(build, request.Repo.Settings.Embeddings, cancellationToken).ConfigureAwait(false);
         if (embedded.IsError)
         {
             return embedded.Error;
         }
 
-        var recorded = await RecordLayers(build, stamp, graphLayer.Value, cancellationToken).ConfigureAwait(false);
+        var recorded = await RecordLayers(build, context.Stamp, graphLayer.Value, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : await Publish(context, edges.Value, embedded.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    // A resumed build's files are all read under this stamp or have no blob, so its structure layer holds although no row says so yet.
+    private BuildPlan Plan(BuildContext context, List<SnapshotFile> code, IReadOnlyList<StoredFile> stored)
+    {
+        var build = context.Build;
+        IReadOnlyList<LayerRecord> layers = build.Resumed
+            ? [new LayerRecord(LayerName.Structure, context.Stamp, LayerState.Ok, Code: null, "resumed", clock.GetUtcNow())]
+            : build.Previous?.Layers ?? [];
+        var plan = BuildPlanner.Plan(new BuildPlanInput(code, stored, layers, new Dictionary<LayerName, string> { [LayerName.Structure] = context.Stamp }));
+        if (build.Resumed)
+        {
+            context.Request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"resuming the interrupted build: {code.Count - plan.ToParse.Count:N0} of {code.Count:N0} files are already read"));
+        }
+
+        return plan;
     }
 
     private async Task<Result<BuildReport>> Publish(BuildContext context, EdgeShares shares, EmbeddingProgress embedded, CancellationToken cancellationToken)
