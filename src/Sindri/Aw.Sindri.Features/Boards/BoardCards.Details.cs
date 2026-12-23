@@ -24,7 +24,7 @@ internal sealed partial class BoardCards : IBoardCardDetails
             return SindriErrors.InvalidInput.With($"notes are at most {MaxNotes} characters; priority, due and labels at most {MaxField}");
         }
 
-        var read = await Current(details.Card, version: null, cancellationToken).ConfigureAwait(false);
+        var read = await Current(details.Card, seen: null, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
