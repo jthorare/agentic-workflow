@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Aw.Context.Infrastructure.Intent;
 using Aw.Context.Infrastructure.Store;
 using Aw.Context.Tests.Map;
+using Aw.Kernel;
 using Aw.Kernel.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
@@ -32,7 +33,7 @@ public sealed partial class IntentStampTriggerTests : IDisposable
     public void Dispose() => _home.Dispose();
 
     [GeneratedRegex("UPDATE OF (?<columns>[a-z_, ]+) ON intent_record", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex UpdateOf();
+    private static partial Regex UpdateOf { get; }
 
     [Theory, Trait("Lane", "integration")]
     [InlineData("key", "'linear:issue/other'", true)]
@@ -62,12 +63,12 @@ public sealed partial class IntentStampTriggerTests : IDisposable
     {
         await Migrated(ContextDatabase.Migrations.Count);
 
-        var listed = UpdateOf().Match(await Scalar("SELECT sql FROM sqlite_master WHERE name = 'intent_record_stamp_au'")).Groups["columns"].Value.Split(", ").Order(StringComparer.Ordinal).ToArray();
+        var listed = UpdateOf.Match(await Scalar("SELECT sql FROM sqlite_master WHERE name = 'intent_record_stamp_au'")).Groups["columns"].Value.Split(", ").Order(StringComparer.Ordinal).ToArray();
         var read = IntentSql.Records["SELECT ".Length..IntentSql.Records.IndexOf(" FROM", StringComparison.Ordinal)].Split(", ").Order(StringComparer.Ordinal).ToArray();
         var table = (await Scalar("SELECT group_concat(name, ',') FROM pragma_table_info('intent_record')")).Split(',');
 
-        Assert.Equal(read, listed);
-        Assert.Equal(["extracted_version", "extraction_state", "linked_map"], table.Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Assert.Equal(read, listed, StringComparer.Ordinal);
+        Assert.Equal(["extracted_version", "extraction_state", "linked_map"], table.Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -85,12 +86,12 @@ public sealed partial class IntentStampTriggerTests : IDisposable
 
         Assert.Equal("0039", script.Version.ToString("D4", CultureInfo.InvariantCulture));
         Assert.Equal((rows, stamp), (await Scalar(Rows), await Scalar(Stamp)));
-        var previous = () => new MigrationRunner(Connections(), new FakeTimeProvider(), backupBeforeUpgrade: false).Migrate([.. ContextDatabase.Migrations.Take(38)], Ct).AsTask();
-        Assert.Equal(DataErrors.MigrationUnknown.Code, (await previous()).Error.Code);
+        Task<Result<MigrationReport>> Previous() => new MigrationRunner(Connections(), new FakeTimeProvider(), backupBeforeUpgrade: false).Migrate([.. ContextDatabase.Migrations.Take(38)], Ct).AsTask();
+        Assert.Equal(DataErrors.MigrationUnknown.Code, (await Previous()).Error.Code);
 
         await Execute("DROP TRIGGER intent_record_stamp_au; CREATE TRIGGER intent_record_stamp_au AFTER UPDATE ON intent_record BEGIN UPDATE stamp_intent SET seq = seq + 1 WHERE id = 1; END; " +
             "DELETE FROM schema_version WHERE version = 39");
-        Assert.True((await previous()).IsSuccess);
+        Assert.True((await Previous()).IsSuccess);
     }
 
     private const string Insert = "INSERT INTO intent_record (key, source, version, title, aliases, fetched_at, extraction_state) VALUES ('" + Record + "', 'linear', 'v1', 'Title', '', '2026-12-23T09:00:00Z', 'queued')";
