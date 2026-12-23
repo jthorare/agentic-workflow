@@ -16,7 +16,7 @@ public static class NextStep
         }
 
         // A resolving candidate wins over an escalation of another one in the same attempt.
-        if (state.Phase == Phase.Evaluate && Final(state.CurrentCandidates) is { } final)
+        if (state.Phase == Phase.Evaluate && Final([.. state.CurrentCandidates]) is { } final)
         {
             return ReportOf(final);
         }
@@ -33,8 +33,8 @@ public static class NextStep
     }
 
     // the candidate that ends the fix: one that resolves the ticket, else one whose unproven part no attempt can prove
-    private static Candidate? Final(IEnumerable<Candidate> current) =>
-        current.FirstOrDefault(static c => c.Resolves) ?? current.FirstOrDefault(static c => c.EndsAttempts);
+    private static Candidate? Final(List<Candidate> current) =>
+        current.Find(static c => c.Resolves) ?? current.Find(static c => c.EndsAttempts);
 
     private static string ReportOf(Candidate candidate) => $"advance report --candidate {candidate.Id.Value} --sweep <sweep.md>";
 

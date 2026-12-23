@@ -100,7 +100,7 @@ Aw.BugFix.Core.Model.Candidate.Mode.get -> Aw.BugFix.Core.Model.FixMode
 Aw.BugFix.Core.Model.Candidate.Mode.init -> void
 Aw.BugFix.Core.Model.Candidate.Resolves.get -> bool
 Aw.BugFix.Core.Model.Candidate.IsPartialFix.get -> bool
-Aw.BugFix.Core.Model.Candidate.Reports() -> Aw.Kernel.Result<Aw.BugFix.Core.Model.BugFixStatus>
+Aw.BugFix.Core.Model.Candidate.Reports() -> Aw.Kernel.Result<Aw.BugFix.Core.Model.BugFixStatus>!
 Aw.BugFix.Core.Model.Candidate.Run.get -> Aw.BugFix.Core.Model.CandidateRun?
 Aw.BugFix.Core.Model.Candidate.Run.init -> void
 Aw.BugFix.Core.Model.Candidate.Verdict.get -> Aw.BugFix.Core.Model.JudgeVerdict?
