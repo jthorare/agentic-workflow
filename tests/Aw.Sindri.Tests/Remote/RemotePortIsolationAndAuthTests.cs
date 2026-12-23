@@ -275,6 +275,7 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         Assert.Contains(id.Value, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(credential, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(RemoteSecrets.Hash(credential), status.Body, StringComparison.Ordinal);
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (session.Status, session.Code));   // who may connect is the owner's to read
+        Assert.Equal(HttpStatusCode.OK, session.Status);   // a session may read it too (owner decision), and still sees no credential
+        Assert.DoesNotContain(credential, session.Body, StringComparison.Ordinal);
     }
 }
