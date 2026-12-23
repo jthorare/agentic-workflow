@@ -34,7 +34,7 @@ mv "$R/$P" "$T/p"; sim --check; expect "a checkout without the phone app" 1 "has
 sim --nope; expect "an unknown flag is usage" 2 "usage"
 
 echo "== build and launch"
-calls_reset; sim; expect "builds, installs, opens, prints the checklist" 0 "Try this" "Face ID"
+calls_reset; sim; expect "builds, installs, opens, prints the checklist" 0 "Try this" "Touch ID" "Open and close the phone"
 check "unsigned Debug build for the simulator" called dotnet "-c Debug -p:RuntimeIdentifier=iossimulator-arm64"
 check "boots the newest plain Pro, not the iPad, the Max or the older one" called xcrun "simctl bootstatus NEW-PRO -b"
 check "installs the app that was built" called xcrun "simctl install NEW-PRO $R/artifacts/bin/$(basename "$P" .csproj)/debug_iossimulator-arm64/Phone.app"
