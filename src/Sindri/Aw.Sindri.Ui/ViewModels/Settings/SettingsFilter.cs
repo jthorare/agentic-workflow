@@ -11,6 +11,7 @@ internal static class SettingsFilter
         ["sandbox", "network", "isolation", "files", "egress", "access"],
         ["library", "vault", "docs", "reading", "roots", "folder"],
         ["connections", "linear", "obsidian", "todo", "note", "token", "api key"],
+        ["remote access", "phone", "iphone", "device", "pair", "ssh", "sleep", "awake"],
         ["this app", "appearance", "text size", "text", "size", "font", "scale", "zoom", "reduce motion", "motion", "animation"],
     ];
 

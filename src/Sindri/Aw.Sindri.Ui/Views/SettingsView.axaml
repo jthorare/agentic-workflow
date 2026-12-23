@@ -6,6 +6,7 @@
              xmlns:reviews="using:Aw.Sindri.Ui.Views.Reviews"
              xmlns:linear="using:Aw.Sindri.Ui.Views.Linear"
              xmlns:todo="using:Aw.Sindri.Ui.Views.Todo"
+             xmlns:remote="using:Aw.Sindri.Ui.Views.Remote"
              x:Class="Aw.Sindri.Ui.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <!-- Settings (UI spec §3.3 ⌘,, §11.4, §14.2; setup spec §2.4): the setup checklist first, then this app's own preferences. The shell hosts it as its Settings page, inside
@@ -118,6 +119,14 @@
       <StackPanel x:Name="TodoNoteSettingsSlot" IsVisible="{Binding HasTodoNoteCard}">
         <todo:TodoNoteCardSection x:Name="TodoNoteSettings" DataContext="{Binding TodoNoteCard}" />
       </StackPanel>
+    </StackPanel>
+
+    <!-- Remote access: not drawn until Sindri answers with it (an agent session and an older Sindri see none). -->
+    <StackPanel x:Name="RemoteAccessSettingsSlot" IsVisible="{Binding ShowsRemoteAccess}" Spacing="{StaticResource Space.XS}">
+      <Border AutomationProperties.Name="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+        <TextBlock Classes="detail-title" Text="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
+      <remote:RemoteAccessSection x:Name="RemoteAccessSettings" DataContext="{Binding RemoteAccess}" />
     </StackPanel>
 
     <Border x:Name="ThisAppName" IsVisible="{Binding ShowsThisApp}" AutomationProperties.Name="{Binding ThisAppLabel}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">

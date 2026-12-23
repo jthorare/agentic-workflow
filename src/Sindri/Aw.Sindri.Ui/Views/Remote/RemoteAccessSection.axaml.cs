@@ -1,0 +1,52 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Aw.Sindri.Ui.ViewModels.Remote;
+
+namespace Aw.Sindri.Ui.Views.Remote;
+
+/// <summary>Settings' Remote access card: a click only calls the view model.</summary>
+internal sealed partial class RemoteAccessSection : UserControl
+{
+    public RemoteAccessSection()
+    {
+        InitializeComponent();
+    }
+
+    private RemoteAccessViewModel? Card => DataContext as RemoteAccessViewModel;
+
+    private void OnRemove(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: RemoteDeviceItem device })
+        {
+            Card?.AskRemove(device.Id);
+        }
+    }
+
+    private void OnKeep(object? sender, RoutedEventArgs e) => Card?.KeepDevice();
+
+    private void OnToggle(object? sender, RoutedEventArgs e) => Run(c => c.Toggle(CancellationToken.None));
+
+    private void OnConfirmRemove(object? sender, RoutedEventArgs e) => Run(c => c.Remove(CancellationToken.None));
+
+    // A call that throws would end the process from an async void handler; the card shows an error instead.
+#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+#pragma warning disable CA1031 // why: any failure of a click must land on the card, never on the dispatcher
+    private async void Run(Func<RemoteAccessViewModel, Task> call)
+    {
+        if (Card is not { } card)
+        {
+            return;
+        }
+
+        try
+        {
+            await call(card).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            card.Crashed();
+        }
+    }
+#pragma warning restore CA1031
+#pragma warning restore MA0155
+}

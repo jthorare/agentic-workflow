@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:remote="using:Aw.Sindri.Ui.ViewModels.Remote"
+             x:Class="Aw.Sindri.Ui.Views.Remote.RemoteAccessSection"
+             x:DataType="remote:RemoteAccessViewModel">
+  <!-- Settings → Remote access: what listens and the switch, then the paired devices, each removable after a question. -->
+  <Border x:Name="RemoteAccessFrame" AutomationProperties.Name="{Binding Title}" Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
+          BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
+    <StackPanel Spacing="{StaticResource Space.MD}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+        <StackPanel Spacing="{StaticResource Space.XXS}">
+          <TextBlock x:Name="RemoteStatusText" Classes="body-strong" Text="{Binding StatusLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StatusLine}" />
+          <TextBlock Classes="caption subtle" Text="{Binding Intro}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Intro}" />
+        </StackPanel>
+        <Button x:Name="RemoteToggle" Grid.Column="1" Classes="command-control" VerticalAlignment="Top" Content="{Binding ToggleText}" IsEnabled="{Binding !IsBusy}" Click="OnToggle"
+                AutomationProperties.Name="{Binding ToggleText}" />
+      </Grid>
+      <SelectableTextBlock x:Name="RemoteTunnelText" Classes="caption" Text="{Binding TunnelText}" IsVisible="{Binding HasTunnel}" TextWrapping="Wrap" AutomationProperties.Name="{Binding TunnelText}" />
+      <TextBlock x:Name="RemoteSleepText" Classes="caption subtle" Text="{Binding SleepText}" IsVisible="{Binding HasSleep}" TextWrapping="Wrap" AutomationProperties.Name="{Binding SleepText}" />
+      <TextBlock x:Name="RemoteErrorText" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
+                 AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding ErrorText}" />
+
+      <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+
+      <StackPanel Spacing="{StaticResource Space.XS}">
+        <TextBlock Classes="body-strong" Text="{Binding DevicesTitle}" AutomationProperties.Name="{Binding DevicesTitle}" />
+        <TextBlock x:Name="RemoteNoDevices" Classes="caption subtle" Text="{Binding NoDevicesText}" IsVisible="{Binding HasNoDevices}" TextWrapping="Wrap" AutomationProperties.Name="{Binding NoDevicesText}" />
+        <ItemsControl x:Name="RemoteDevices" ItemsSource="{Binding Devices}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="remote:RemoteDeviceItem">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}" Margin="0,4">
+                <StackPanel>
+                  <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Name}" />
+                  <TextBlock Classes="caption subtle" Text="{Binding Detail}" AutomationProperties.Name="{Binding Detail}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="command-control" Content="Remove" VerticalAlignment="Center" Click="OnRemove" AutomationProperties.Name="{Binding RemoveName}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel x:Name="RemoteRemoveAsk" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsAskingRemove}">
+          <TextBlock x:Name="RemoteRemoveQuestion" Classes="body" Text="{Binding RemoveQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding RemoveQuestion}" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
+            <Button x:Name="RemoteRemoveConfirm" Classes="command-control" Content="Remove device" IsEnabled="{Binding !IsBusy}" Click="OnConfirmRemove" />
+            <Button x:Name="RemoteRemoveKeep" Classes="command-control" Content="Keep it" Click="OnKeep" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

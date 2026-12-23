@@ -242,6 +242,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             Setup.RevealChecklist();   // every way into Settings (the rail, ⌘,, G U, the setup link, Home's line) shows the checklist, its first section
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
+            _ = RemoteAccess.Refresh(CancellationToken.None);
         }
 
         if (page == PageId.Context)
