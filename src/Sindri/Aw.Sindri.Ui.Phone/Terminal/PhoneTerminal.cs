@@ -1,5 +1,8 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Aw.Sindri.Ui.Phone.LiveWall;
@@ -11,8 +14,8 @@ using Aw.Sindri.Ui.Views.Controls;
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
 /// <summary>
-/// The read-only live terminal of one session. It is drawn at the computer's own width and panned, never refitted, so the phone opening, closing or turning
-/// keeps the place and changes nothing on the computer.
+/// The live terminal of one session. It is drawn at the computer's own width and panned, so the phone opening, closing or turning keeps the place and
+/// changes nothing on the computer, until a person taps "Fit to phone". Keys go out as they are pressed, only while the picture is live; none is kept for later.
 /// </summary>
 #pragma warning disable MA0182 // why: its one user is the Live Wall tab on team5/phone-wall, which isn't merged here yet
 internal sealed class PhoneTerminal : IWallTerminal
@@ -21,7 +24,14 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), IsVisible = false };
+    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
+    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
     private readonly CancellationTokenSource _closed = new();
+    private readonly TerminalInput _input;
+    private CancellationTokenSource? _stream;
+    private ITerminalLink? _link;
+    private Task _sending = Task.CompletedTask;
+    private (int Cols, int Rows) _fitted;
     private readonly ITerminalConnector _connector;
     private readonly Func<Uri> _address;
     private readonly WallTarget _target;
@@ -32,16 +42,30 @@ internal sealed class PhoneTerminal : IWallTerminal
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target)
     {
         (_connector, _address, _target) = (connector, address, target);
+        _input = new TerminalInput(Send, () => _ = Paste()) { Enabled = false };
+        AutomationProperties.SetName(_fit, "Fit to phone");
+        AutomationProperties.SetName(_type, "Type");
+        _type.Click += (_, _) => _input.Box.Focus();
+        _fit.Click += (_, _) => FitTapped();
         var bar = new DockPanel();
-        DockPanel.SetDock(_retry, Dock.Right);
-        bar.Children.Add(_retry);
+        foreach (var button in new Control[] { _fit, _type, _retry })
+        {
+            DockPanel.SetDock(button, Dock.Right);
+            bar.Children.Add(button);
+        }
+
         bar.Children.Add(_status);
         DockPanel.SetDock(bar, Dock.Top);
         var layout = new DockPanel();
         layout.Children.Add(bar);
-        _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        DockPanel.SetDock(_input.Bar, Dock.Bottom);
+        layout.Children.Add(_input.Bar);
+        DockPanel.SetDock(_input.Box, Dock.Bottom);
+        layout.Children.Add(_input.Box);
+        _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         layout.Children.Add(_scroll);
+        _scroll.Tapped += (_, _) => _input.Box.Focus();
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
         _retry.Click += (_, _) => Streaming = Stream();
@@ -70,12 +94,16 @@ internal sealed class PhoneTerminal : IWallTerminal
     private async Task Stream()
     {
         (_retry.IsVisible, _pane.Dimmed) = (false, true);
+        Off();
         Say("Connecting…");
+        using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        _stream = stream;
         try
         {
             // why: the size of a hello resizes nothing; no `size` message is ever sent
             var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 80, Rows: 24);
-            var end = await LiveStream.Run(_connector, open, Draw, Stale, _closed.Token).ConfigureAwait(true);
+            var end = await LiveStream.Run(_connector, open, Draw, Live, Stale, stream.Token).ConfigureAwait(true);
+            Off();
             Say(Words(end));
             _retry.IsVisible = end != LiveEnd.AccessEnded;
         }
@@ -92,8 +120,107 @@ internal sealed class PhoneTerminal : IWallTerminal
         Fit();
     }
 
+    private void Live(ITerminalLink? link)
+    {
+        if (link is not null && ReferenceEquals(link, _link))
+        {
+            return;   // another picture of the same link: what is said stays
+        }
+
+        _link = link;
+        _input.Enabled = _type.IsEnabled = _fit.IsEnabled = link is not null;
+        Say(link is null ? "View only. Type into this one on the computer." : null);
+    }
+
+    private void Off()
+    {
+        (_link, _fitted) = (null, default);
+        _input.Enabled = _type.IsEnabled = _fit.IsEnabled = false;
+        _fit.IsChecked = false;
+    }
+
+    // why: a link that drops takes its keys with it, so what is typed here can't reach the next one
+    private void Send(string message)
+    {
+        if (_link is { } link)
+        {
+            _sending = After(_sending, link, message);
+        }
+    }
+
+    private async Task After(Task before, ITerminalLink link, string message)
+    {
+        await before.ConfigureAwait(true);
+        try
+        {
+            _ = await link.Send(message, _closed.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // the view was closed
+        }
+    }
+
+    private async Task Paste()
+    {
+        var link = _link;
+        if (link is null || TopLevel.GetTopLevel(View)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        var text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
+
+        // why: iOS may ask first, and the link can drop meanwhile
+        if (text is not { Length: > 0 } || !ReferenceEquals(link, _link))
+        {
+            return;
+        }
+
+        if (System.Text.Encoding.UTF8.GetByteCount(text) > TerminalSocketMessages.MaxPasteBytes)
+        {
+            Say("That is too long to paste.");
+            return;
+        }
+
+        Send(TerminalSocketMessages.Paste(text));
+    }
+
+    private void FitTapped()
+    {
+        if (_fit.IsChecked == true)
+        {
+            Resize();
+            return;
+        }
+
+        // why: closing the socket is what gives the computer its old size back
+        _stream?.Cancel();
+        Streaming = Stream();
+    }
+
+    // Asks the computer for as many columns and rows as the view shows. Only a tap, and the phone folding after one, come here.
+    private void Resize()
+    {
+        var cell = _pane.CellSize;
+        if (_fit.IsChecked != true || cell.Width <= 0)
+        {
+            return;
+        }
+
+        var size = (Cols: Math.Clamp((int)(_scroll.Viewport.Width / cell.Width), 20, 400), Rows: Math.Clamp((int)(_scroll.Viewport.Height / cell.Height), 5, 200));
+
+        // why: the keyboard coming up changes only the rows, and a program on the computer redraws on every size
+        if (size.Cols != _fitted.Cols)
+        {
+            _fitted = size;
+            Send(TerminalSocketMessages.Size(size.Cols, size.Rows));
+        }
+    }
+
     private void Stale()
     {
+        Off();
         _pane.Dimmed = true;
         Say("Connecting…");
     }
@@ -113,6 +240,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     {
         if (e.ViewportDelta != default)
         {
+            Resize();
             Follow();
         }
         else if (e.OffsetDelta.Y != 0 && e.ExtentDelta == default)

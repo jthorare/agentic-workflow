@@ -3,8 +3,8 @@ using Aw.Sindri.Ui.Terminal;
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
 /// <summary>
-/// One read-only live view of a session's terminal. It never sends a size, a key or a paste: the computer's terminal stays as it is. What the terminal
-/// says is only drawn.
+/// One live view of a session's terminal. By itself it sends only the answer to a ping; a size, a key or a paste go out when a person asks, over the link
+/// that drew the picture they are looking at. What the terminal says is only drawn.
 /// </summary>
 internal static class LiveStream
 {
@@ -12,14 +12,15 @@ internal static class LiveStream
     /// <param name="connector">Opens the socket.</param>
     /// <param name="open">Which session.</param>
     /// <param name="frame">Told each picture.</param>
+    /// <param name="live">Told the link that drew the picture, or null when the computer takes no typing.</param>
     /// <param name="stale">Told that the picture on screen is no longer live.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, Action<TerminalGrid> frame, Action stale, CancellationToken cancellationToken)
+    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, Action<TerminalGrid> frame, Action<ITerminalLink?> live, Action stale, CancellationToken cancellationToken)
     {
         while (true)
         {
-            var (end, drawn) = await Once(connector, open, frame, cancellationToken).ConfigureAwait(true);
+            var (end, drawn) = await Once(connector, open, frame, live, cancellationToken).ConfigureAwait(true);
             stale();
             if (end != LiveEnd.Dropped || !drawn)
             {
@@ -28,9 +29,9 @@ internal static class LiveStream
         }
     }
 
-    private static async Task<(LiveEnd End, bool Drawn)> Once(ITerminalConnector connector, TerminalOpen open, Action<TerminalGrid> frame, CancellationToken cancellationToken)
+    private static async Task<(LiveEnd End, bool Drawn)> Once(ITerminalConnector connector, TerminalOpen open, Action<TerminalGrid> frame, Action<ITerminalLink?> live, CancellationToken cancellationToken)
     {
-        var drawn = false;
+        var (drawn, readOnly) = (false, false);
         var link = await connector.Connect(open, cancellationToken).ConfigureAwait(true);
         if (link is null)
         {
@@ -44,10 +45,15 @@ internal static class LiveStream
                 await foreach (var message in link.Read(cancellationToken).ConfigureAwait(true))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (message.Kind == TerminalServerKind.Frame)
+                    if (message.Kind == TerminalServerKind.Ready)
+                    {
+                        readOnly = message.ReadOnly;
+                    }
+                    else if (message.Kind == TerminalServerKind.Frame)
                     {
                         drawn = true;
                         frame(TerminalFrameParser.Parse(message.Rows, message.Status));
+                        live(readOnly ? null : link);
                     }
                     else if (message.Kind == TerminalServerKind.Ping)
                     {

@@ -16,6 +16,7 @@ using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Tests.Views;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -240,7 +241,7 @@ public sealed class PhoneTerminalTypingTests
         _ = _terminals.Add();
         using var terminal = Open();
         var (_, window) = await Live(terminal);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.Content is Control);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
 
         window.Height = 678 * 0.6;   // the keyboard takes about 40% and PhoneView lifts the page by it
         await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
@@ -266,7 +267,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         using var terminal = Open();
         var (_, window) = await Live(terminal);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.Content is Control);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
         var times = new List<double>();
         for (var i = 0; i < 100; i++)
         {
