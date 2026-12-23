@@ -59,6 +59,39 @@ public sealed class DesignFindingsTests
         window.Close();
     });
 
+    [Fact]
+    public Task The_wall_pills_start_where_the_computer_pill_does() => OnUi(() =>
+    {
+        var (window, _) = Open("8-live-wall", 381, 678);
+
+        var pills = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("pill"))
+            .Select(b => (b.Classes.Contains("choice"), At: b.TranslatePoint(default, window)!.Value)).OrderBy(static p => p.At.Y).ToList();
+
+        Assert.True(pills.Count >= 2, "the computer's pill and the sessions'");
+        Assert.Equal(pills[0].At.X, pills[1].At.X, 1.0);
+        window.Close();
+    });
+
+    // without the keyboard opening by itself, a tap on a field still brings it up over the form
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(866, 669)]
+    public Task The_add_button_can_be_scrolled_to_above_the_keyboard(int width, int height) => OnUi(() =>
+    {
+        var (window, view) = Open("2-add-computer", width, height);
+        var keyboard = height * 0.4;
+        view.Fit(default, keyboard);
+        Dispatcher.UIThread.RunJobs();
+        var add = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.Classes.Contains("primary"));
+
+        add.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+
+        var bottom = add.TranslatePoint(new Point(0, add.Bounds.Height), window)!.Value.Y;
+        Assert.True(bottom <= height - keyboard + 1, $"the button ends at {bottom}, the keyboard starts at {height - keyboard}");
+        window.Close();
+    });
+
     private static (Window Window, PhoneView View) Open(string name, int width, int height)
     {
         var view = new PhoneView();
