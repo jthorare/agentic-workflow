@@ -120,7 +120,7 @@ internal partial interface ISindriApi
     /// <param name="notices">The notices as shown.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>How many went.</returns>
-    public Task<Result<Aw.Sindri.Ui.Api.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Aw.Sindri.Ui.Api.Notices.ShownNotice> notices, CancellationToken cancellationToken);
+    public Task<Result<Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Notices.ShownNotice> notices, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/takeover: the human takes a waiting agent node's agent over. Sent once, never retried.</summary>
     /// <param name="api">The base URL.</param>
