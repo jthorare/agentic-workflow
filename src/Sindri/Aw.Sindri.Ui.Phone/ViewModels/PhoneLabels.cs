@@ -97,4 +97,7 @@ internal static class PhoneLabels
         (true, 1) => "After 1 minute",
         (true, var minutes) => string.Create(CultureInfo.InvariantCulture, $"After {minutes:0} minutes"),
     };
+
+    internal static string SetAside(string file) =>
+        $"Saved computers couldn't be read. The file is kept on this phone as {file}. This phone's key may still be on those computers.";
 }
