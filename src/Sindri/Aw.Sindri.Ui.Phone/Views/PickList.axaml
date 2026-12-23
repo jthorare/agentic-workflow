@@ -25,7 +25,7 @@
           <StackPanel Spacing="2">
             <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
             <TextBlock Classes="phone-caption" Text="{Binding Summary}" TextWrapping="Wrap" />
-            <TextBlock Classes="phone-problem" Margin="0" Text="{x:Static vm:PhoneLabels.NotSent}" TextWrapping="Wrap" IsVisible="{Binding IsNotSent}" />
+            <TextBlock Classes="phone-problem" Margin="0" Text="{x:Static vm:ListRow.NotSentText}" TextWrapping="Wrap" IsVisible="{Binding IsNotSent}" />
           </StackPanel>
         </Button>
       </DataTemplate>

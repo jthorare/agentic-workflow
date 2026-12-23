@@ -4,9 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
-using Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 

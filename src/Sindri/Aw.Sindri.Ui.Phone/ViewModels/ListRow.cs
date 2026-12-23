@@ -15,6 +15,9 @@ internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject
     /// <summary>Gets a value indicating whether the last answer to it didn't count.</summary>
     public bool IsNotSent { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the line of a row whose answer didn't count.</summary>
+    public static string NotSentText => PhoneLabels.NotSent;
+
     /// <summary>Gets what VoiceOver reads.</summary>
     public string Spoken { get; private set => Set(ref field, value); } = string.Empty;
 
