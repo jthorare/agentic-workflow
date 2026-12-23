@@ -18,12 +18,12 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// </summary>
 /// <param name="view">The Home rows.</param>
 /// <param name="asks">Reads the decision as it is now.</param>
-/// <param name="delivery">Delivers an answer.</param>
+/// <param name="answers">Checks the caller, then delivers an answer.</param>
 /// <param name="marks">Records the act on the row.</param>
 /// <param name="metaAnswers">Writes the answer to a lane's question back to aw-meta.</param>
 /// <param name="callers">Who acts.</param>
 /// <param name="clock">Bounds a snooze time.</param>
-internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, QuestionDelivery delivery, DecisionMarks marks, MetaQuestionWriteBack metaAnswers, ICallerContextAccessor callers, TimeProvider clock)
+internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, CallerAnswers answers, DecisionMarks marks, MetaQuestionWriteBack metaAnswers, ICallerContextAccessor callers, TimeProvider clock)
     : IService<ActOnDecisionRequest, ActOnDecisionResponse>
 {
     private const int SnoozeDays = 365;
@@ -34,7 +34,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
     public async ValueTask<Result<ActOnDecisionResponse>> Handle(ActOnDecisionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "settling a decision") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "settling a decision") is { } refused)
         {
             return refused;
         }
@@ -150,7 +150,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return picked.Error;
         }
 
-        var delivered = await delivery.Deliver(BuildAnswer(payload, picked.Value), question.Sequence, cancellationToken).ConfigureAwait(false);
+        var delivered = await answers.Deliver(BuildAnswer(payload, picked.Value), question.Sequence, cancellationToken).ConfigureAwait(false);
         if (delivered.IsError)
         {
             return delivered.Error;

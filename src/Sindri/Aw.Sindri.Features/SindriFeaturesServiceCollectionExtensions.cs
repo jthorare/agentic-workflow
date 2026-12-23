@@ -150,7 +150,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddSessionSlices().AddTerminalSocket()
             .AddLaunchSlices()
             .AddLaunchTargetJob()
-            .AddAddRepo().AddToolkits().AddProposals().AddAttachArtifact().AddPinConcepts().AddSetPages().AddRegisterMcpJob().AddOnboardRepo();
+            .AddAddRepo().AddToolkits().AddProposals().AddRemoteAccess().AddAttachArtifact().AddPinConcepts().AddSetPages().AddRegisterMcpJob().AddOnboardRepo();
         return services;
     }
 

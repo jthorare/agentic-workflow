@@ -41,6 +41,10 @@ internal interface ISandboxLaunchInputs
     /// <returns>The port.</returns>
     public int SindriPort();
 
+    /// <summary>The remote access port a sandbox must not reach.</summary>
+    /// <returns>The listener's port, or the one it would take; null when this process has none.</returns>
+    public int? RemotePort();
+
     /// <summary>The port the plan tells the agent's proxy variables to use inside the sandbox.</summary>
     /// <returns>The port.</returns>
     public int ProxyPort();

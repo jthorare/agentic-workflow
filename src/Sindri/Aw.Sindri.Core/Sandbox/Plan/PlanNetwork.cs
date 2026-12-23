@@ -28,4 +28,8 @@ public sealed record PlanNetwork(
     /// <summary>True when macOS Seatbelt opens localhost TCP bind/inbound/outbound for an agent's embedded loopback server (Antigravity binds 127.0.0.1:0); external egress stays locked to the proxy.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AllowLoopback { get; init; }
+
+    /// <summary>The remote access port, denied again where <see cref="AllowLoopback"/> opens all of localhost, so a sandbox can't use a pair code there; otherwise null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RemotePort { get; init; }
 }

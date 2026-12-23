@@ -129,6 +129,8 @@ public sealed class ApiGoldenTests
     {
         "workflows-slug-pause",   // a session is refused (#3199)
         "setup-accounts",   // why: connecting and disconnecting an account are the owner's (first-run spec decisions 13 and 14): a session gets SND-AUTH-002
+        "remote-pair-codes",   // why: minting a pair code is the owner's (issue 5561): a session gets SND-AUTH-002
+        "remote",   // why: who may connect is the owner's to read (issue 5561): a session gets SND-AUTH-002
     };
 
     private static bool IsStillOwnerOnly(string slug) =>

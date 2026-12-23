@@ -1,0 +1,48 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Remote;
+
+namespace Aw.Sindri.Features.RemoteAccess;
+
+/// <summary>Mints a 128-bit pair code and stores its hash. A person may, and an agent session that holds this start's token, so not a sandboxed one (owner, 2026-12-22); a paired device can't pair another one.</summary>
+/// <param name="store">Where the code's hash goes.</param>
+/// <param name="entropy">The randomness port.</param>
+/// <param name="listener">The remote port, for the tunnel lines.</param>
+/// <param name="callers">The current caller.</param>
+internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntropy entropy, IRemoteListener listener, ICallerContextAccessor callers) : IService<MintPairCodeRequest, MintPairCodeResponse>
+{
+    public async ValueTask<Result<MintPairCodeResponse>> Handle(MintPairCodeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (OwnerCaller.Refusal(callers, "Minting a pair code") is { } refused)
+        {
+            return refused;
+        }
+
+        // why: a sandboxed session can leave every launch header off, so headers can't decide; only a caller proven to read Sindri's home gets a code, and a sandbox can't
+        if (callers.Current is not { Class: CallerClass.Human } and not { HoldsHomeToken: true })
+        {
+            return SindriErrors.AuthRefused.With(
+                "Sindri can't tell that this caller runs outside a sandbox, so it makes no pair code: a sandboxed session could pair itself and get out (fix: run 'sindri remote pair' in your own terminal, or in an agent session that isn't sandboxed)");
+        }
+
+        var state = await store.State(cancellationToken).ConfigureAwait(false);
+        if (state.IsError)
+        {
+            return state.Error;
+        }
+
+        if (!state.Value.Enabled)
+        {
+            return SindriErrors.RemoteOff.With("Remote access is off, so a code couldn't be used (fix: sindri remote on)");
+        }
+
+        var code = RemoteSecrets.NewCode(entropy);
+        var minted = await store.Mint(RemoteSecrets.Hash(RemoteSecrets.NormalizeCode(code) ?? code), RemoteSecrets.CodeLife, callers.Current.Actor, cancellationToken).ConfigureAwait(false);
+        return minted.IsError
+            ? minted.Error
+            : new MintPairCodeResponse(code, minted.Value.ExpiresAt, RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port));
+    }
+}

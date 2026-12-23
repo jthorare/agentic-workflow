@@ -54,6 +54,7 @@ internal static class ApiScenarios
         ["Toolkits"] = ToolkitScenarios.All,
         ["Proposals"] = ProposalScenarios.All,
         ["Digest"] = DigestScenarios.All,
+        ["Remote"] = RemoteScenarios.All,
         ["Home"] = HomeScenarios.All,
         ["WorkflowWrites"] = WorkflowWriteScenarios.All,
         ["Messages"] = MessageScenarios.Built,
@@ -220,6 +221,7 @@ internal static class ApiScenarios
     private static Func<Task<string>>? DelegatedHomeOrOther(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         MessageScenarios.Handles(slug, scenario) ? () => MessageScenarios.Body(host, slug, scenario, ct)
         : DigestScenarios.Handles(slug, scenario) ? () => DigestScenarios.Body(host, scenario, ct)
+        : RemoteScenarios.Handles(slug, scenario) ? () => RemoteScenarios.Body(host, slug, scenario)
         : HomeScenarios.Handles(slug, scenario) ? () => HomeScenarios.Body(host, slug, scenario, ct)
         : WorkflowWriteScenarios.Handles(slug, scenario) ? () => WorkflowWriteScenarios.Body(host, slug, scenario, ct)
         : Delegated(host, slug, scenario, ct);

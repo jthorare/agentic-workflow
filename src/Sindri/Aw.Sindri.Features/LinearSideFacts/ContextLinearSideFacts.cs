@@ -208,7 +208,7 @@ internal sealed class ContextLinearSideFacts(IApprovedProfile approvals, ICaller
 
     private static ContextCaller Caller(CallerContext? caller) => caller switch
     {
-        { Class: CallerClass.Human } => new ContextCaller(ContextCallerKind.Human, Repo: null, ContextClient.Http),
+        { Class: CallerClass.Human or CallerClass.RemoteHuman } => new ContextCaller(ContextCallerKind.Human, Repo: null, ContextClient.Http),
         { Class: CallerClass.Session } => new ContextCaller(ContextCallerKind.Session, caller.Repo is { } repo && ContextRepoName.TryFrom(repo.Value, out var name) ? name : null, ContextClient.Http),
         _ => new ContextCaller(ContextCallerKind.Service, Repo: null, ContextClient.Service),
     };

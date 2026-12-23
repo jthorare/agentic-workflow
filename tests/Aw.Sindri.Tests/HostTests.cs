@@ -8,6 +8,7 @@ using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
+using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,7 +57,7 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(25, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th
+        Assert.Equal(26, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th, RemoteStart (issue 5561) the 26th
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
         _ = Assert.Single(hosted.OfType<QueuedClockStart>());
         _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());
@@ -79,6 +80,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<ContextWarmHost>());
         _ = Assert.Single(hosted.OfType<SpendWarmHost>());
         _ = Assert.Single(hosted.OfType<RunItemRepairHost>());
+        _ = Assert.Single(hosted.OfType<RemoteStart>());
         _ = Assert.Single(hosted.OfType<BoardRunOutcomesHost>());
     }
 

@@ -50,7 +50,7 @@ internal sealed class DecisionHarness
     internal DecisionAsks Asks() => new(Views.Views, Slice.Store, Runs, Slice.Events, new PassThroughScrubber(), Slice.Clock);
 
     internal ActOnDecisionService Acts() => new(
-        new SqliteHomeView(Views.Views), Asks(), Delivery(), new DecisionMarks(Slice.Store, Slice.Held, Slice.Events, new HomeRowWriter(Slice.Store, Slice.Events), new PassThroughScrubber(), Slice.Clock),
+        new SqliteHomeView(Views.Views), Asks(), new CallerAnswers(Delivery(), Slice.Callers, Views.Views), new DecisionMarks(Slice.Store, Slice.Held, Slice.Events, new HomeRowWriter(Slice.Store, Slice.Events), new PassThroughScrubber(), Slice.Clock),
         new MetaQuestionWriteBack(MetaAnswers, Slice.Callers), Slice.Callers, Slice.Clock);
 
     internal QuestionDelivery Delivery() => new(Runs, new QuestionAsks(Views.Views, Slice.Store, Slice.Events), Answerer, Slice.Store, Slice.Held, Slice.Events, new PassThroughScrubber());

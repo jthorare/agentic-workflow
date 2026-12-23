@@ -61,6 +61,7 @@ internal static partial class CommandTable
         ["toolkit" or "toolkits", ..] => new ToolkitVerbs(host.Client, host.Output, new JobFollower(host.Client, host.Output, host.Services.GetRequiredService<TimeProvider>()), (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct, again),
         ["mate", .. var mate] => new MateVerbs(host.Client, host.Output, start.EnsureRunning).Run(mate, ct),
         ["digest", ..] => new DigestVerb(host.Client, host.Output, c => start.EnsureRunning(launch: false, c)).Run(args, ct),
+        ["remote", ..] => new RemoteVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["proposal" or "proposals", ..] => new ProposalVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["memory" or "memories", ..] => new MemoryVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         _ => new ItemVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),

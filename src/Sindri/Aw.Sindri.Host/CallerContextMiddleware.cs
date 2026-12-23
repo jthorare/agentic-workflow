@@ -27,6 +27,13 @@ internal static partial class CallerContextMiddleware
 
     private static async Task Invoke(HttpContext context, RequestDelegate next)
     {
+        // A request on the remote port got its caller from the remote gate (a paired device, or none yet while it pairs): no header names its class (boards PR 13).
+        if (Remote.RemoteGate.Caller(context) is { } remote)
+        {
+            await As(context, next, remote).ConfigureAwait(false);
+            return;
+        }
+
         var headers = context.Request.Headers;
         var parsed = CallerHeaderParsing.Parse(Header(headers, SindriHeaders.Caller), Header(headers, SindriHeaders.Terminal),
             Header(headers, SindriHeaders.Client), Header(headers, SindriHeaders.Repo), Header(headers, SindriHeaders.Launch));
@@ -39,12 +46,7 @@ internal static partial class CallerContextMiddleware
             return;
         }
 
-        var caller = AsLaunched(parsed.Value, headers.ContainsKey(SindriHeaders.LaunchSecret));
-        if (caller.UnknownClient is { } label)
-        {
-            LogUnknownClient(log, method, path, label);
-        }
-
+        var caller = Known(AsLaunched(parsed.Value, headers.ContainsKey(SindriHeaders.LaunchSecret)), log, method, path);
         if (Refusal(context.RequestServices, caller, Header(headers, SindriHeaders.Token)) is { } refusal)
         {
             LogRefusedHuman(log, method, path, refusal);
@@ -60,9 +62,27 @@ internal static partial class CallerContextMiddleware
             return;
         }
 
-        var accessor = context.RequestServices.GetRequiredService<ICallerContextAccessor>();
         var ids = context.RequestServices.GetRequiredService<IIdGenerator>();
-        using (accessor.Enter(ResolveCaller(context, caller, ids)))
+        await As(context, next, Proven(context, ResolveCaller(context, caller, ids))).ConfigureAwait(false);
+    }
+
+    // why: a token beside any caller, a session's too, shows the sender can read Sindri's home (the pair-code mint asks for that)
+    private static CallerContext Proven(HttpContext context, CallerContext caller) =>
+        caller with { HoldsHomeToken = context.RequestServices.GetRequiredService<HeldHumanToken>().Current?.Matches(Header(context.Request.Headers, SindriHeaders.Token)) == true };
+
+    private static ParsedCaller Known(ParsedCaller caller, ILogger log, string method, string path)
+    {
+        if (caller.UnknownClient is { } label)
+        {
+            LogUnknownClient(log, method, path, label);
+        }
+
+        return caller;
+    }
+
+    private static async Task As(HttpContext context, RequestDelegate next, CallerContext caller)
+    {
+        using (context.RequestServices.GetRequiredService<ICallerContextAccessor>().Enter(caller))
         {
             await next(context).ConfigureAwait(false);
         }

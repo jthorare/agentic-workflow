@@ -16,4 +16,16 @@ public static class OwnerCaller
         callers.Current is { Class: CallerClass.Human or CallerClass.Session } or { IsMate: true }
             ? null
             : SindriErrors.AuthRefused.With($"{what} is for a person or an agent session");
+
+    /// <summary>
+    /// The same as <see cref="Refusal"/>, plus the owner on a paired device (boards PR 13, D10). Only for a command that <see cref="Remote.RemoteScope"/> lists:
+    /// the authorization table has already refused a paired device every other command.
+    /// </summary>
+    /// <param name="callers">The caller of the code running now.</param>
+    /// <param name="what">The command, in words ("moving a card").</param>
+    /// <returns>The refusal, or null for a person, at the keyboard or on a paired device, and for a session.</returns>
+    public static Error? RefusalUnlessPaired(ICallerContextAccessor callers, string what) =>
+        callers.Current is { Class: CallerClass.RemoteHuman }
+            ? null
+            : Refusal(callers, what);   // the same words: a caller reads one refusal whichever check it met
 }

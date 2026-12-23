@@ -180,6 +180,9 @@ internal sealed class LedgerDatabase : IDisposable
     /// <summary>The first migration with 'command_gate_receipts' and 'scheduled_timers' (issue 5555); reads of an older file find none. 29 and 30 are the reply and card stage tables.</summary>
     internal const int ReceiptsAndTimersVersion = 31;
 
+    /// <summary>The first migration with 'pair_codes', 'paired_devices' and 'remote_state' (boards PR 13); reads of an older file find remote access off and no device. The number is rechecked at the final main merge.</summary>
+    internal const int PairedDevicesVersion = 32;
+
     private static IReadOnlyList<Migration> LoadMigrations()
     {
         var own = EmbeddedMigrations.Load(typeof(LedgerDatabase).Assembly, "Aw.Sindri.Infrastructure.Ledger.Migrations.").Value;

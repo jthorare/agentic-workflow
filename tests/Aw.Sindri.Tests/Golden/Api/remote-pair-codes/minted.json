@@ -1,0 +1,6 @@
+{
+  "code": "CODE",
+  "expiresAt": "2026-01-01T00:05:00.0000000Z",
+  "tunnel": "ssh -N -L 7411:127.0.0.1:7411 USER@HOST",
+  "url": "http://127.0.0.1:7411/app"
+}

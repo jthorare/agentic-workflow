@@ -3,9 +3,11 @@ using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.AnswerQuestion;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
@@ -33,7 +35,7 @@ public sealed class AnswerQuestionServiceTests
     public AnswerQuestionServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
-        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)), _h.Callers, _v.Views);
+        _service = new AnswerQuestionService(new CallerAnswers(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)), _h.Callers, _v.Views));
     }
 
     private async ValueTask<Kernel.Result<AnswerQuestionResponse>> AsHuman(AnswerQuestionRequest request)
@@ -149,6 +151,30 @@ public sealed class AnswerQuestionServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("session:abc123", Assert.Single(_answerer.Answers).By);
+    }
+
+    [Fact]
+    public async Task A_paired_device_answers_a_high_risk_question_and_a_caller_with_no_device_is_refused_before_anything_is_stored()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(2, WorkflowRunStatus.Running);
+        await _v.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Deploy to prod?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow"));
+        var ids = new SequentialIdGenerator();
+        var phone = CallerContext.Remote(DeviceId.New(ids), ids);
+
+        using (_h.Callers.Enter(CallerContext.Remote(device: null, ids)))
+        {
+            var refused = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "remote:pairing"), Token);
+            Assert.Equal(SindriErrors.TriageHighRisk.Code, refused.Error.Code);
+            Assert.Empty(_answerer.Answers);
+            Assert.Empty(_h.Store.Events);
+        }
+
+        using var scope = _h.Callers.Enter(phone);
+        var answered = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", phone.Actor), Token);
+
+        Assert.True(answered.IsSuccess);
+        Assert.Equal(phone.Actor, Assert.Single(_answerer.Answers).By);
     }
 
     [Fact]

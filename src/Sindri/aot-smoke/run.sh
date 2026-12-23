@@ -164,6 +164,9 @@ if [ -z "${DOTNET_ROOT:-}" ]; then
   export DOTNET_ROOT
 fi
 
+# The remote port opens whenever serve runs (issue 5561). A free port of this run's own, never the default 7411: that one is the real Sindri's on this box.
+AW_SINDRI_REMOTE_PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+export AW_SINDRI_REMOTE_PORT
 export AW_SINDRI_HOME="$work/home" AW_SINDRI_PORT=0 AW_SINDRI_APP_NO_MCP=1   # no automatic MCP registration: it would write a local-scope entry for the temp repo into the real ~/.claude.json
 # A claude that does nothing: setup's "Connect your agents" step counts Claude Code installed on every box, not only on one with claude on
 # PATH (a CI runner has none, and the step said "Install Claude Code, Codex or Cursor." there). Nothing registers, so it never runs.

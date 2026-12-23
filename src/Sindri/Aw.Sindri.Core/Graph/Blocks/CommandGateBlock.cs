@@ -1,16 +1,20 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
 /// The 'command_gate' block: runs one command, with no shell, at most once. The workflow runs the block with a single activity attempt, so a worker crash never repeats a mutating command.
 /// 'risk' is a literal word: 'low' runs straight away, anything else is 'high' and needs a person's yes first. A high-risk command runs only when 'approvalNode' names an upstream 'ask_owner' node
-/// whose 'answeredBy' starts with 'human:' and whose 'answer' is 'approveChoice' (default 'approve'); an agent session's answer never counts. Without that the node leaves by 'refused' and runs nothing.
+/// whose 'answeredBy' is the owner (<see cref="OwnerApproval"/>: at the keyboard, or on a paired device) and whose 'answer' is 'approveChoice' (default 'approve'); an agent session's answer never counts.
+/// A device is looked up again right before the command, so the yes of a device revoked since then doesn't count. Without a yes the node leaves by 'refused' and runs nothing.
 /// It leaves by 'succeeded' on exit code 0 and 'failed' on any other end, a timeout included. A test run records "would have run" and starts no process (<see cref="GraphFence.CommandGate"/>).
 /// </summary>
 /// <param name="commands">Where the command runs.</param>
-public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
+/// <param name="devices">Looks up the paired device that said yes.</param>
+public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices devices) : IGraphBlock
 {
     /// <summary>The block's type name.</summary>
     public const string TypeName = "command_gate";
@@ -116,20 +120,22 @@ public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
         }
 
         // why: the written config decides the risk, so a reference can't turn a high-risk command low; 'high' is every word but a literal 'low'
-        if (!IsLowRisk(context.RawConfig) && Refusal(context) is { } reason)
+        var (refused, device) = IsLowRisk(context.RawConfig) ? default : await Approve(context, cancellationToken).ConfigureAwait(false);
+        if (refused is { } reason)
         {
             return Leave("refused", Outputs(executed: false, -1, string.Empty, string.Empty, reason));
         }
 
         var run = await commands.Run(ask.Value, cancellationToken).ConfigureAwait(false);
-        if (run.IsError)
-        {
-            return run.Error;
-        }
+        return run.IsError ? run.Error : Ended(run.Value, ask.Value.Timeout, device);
+    }
 
-        var ended = run.Value;
-        var why = ended.TimedOut ? $"the command ran longer than {ask.Value.Timeout} and was stopped" : ended.ExitCode == 0 ? string.Empty : $"the command exited with code {ended.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-        return Leave(ended.ExitCode == 0 && !ended.TimedOut ? "succeeded" : "failed", Outputs(executed: true, ended.ExitCode, ended.Stdout, ended.Stderr, why));
+    // How the command ended, with the name of the paired device whose yes let it run.
+    private static BlockResult Ended(CommandGateRun ended, TimeSpan timeout, string? device)
+    {
+        var why = ended.TimedOut ? $"the command ran longer than {timeout} and was stopped" : ended.ExitCode == 0 ? string.Empty : $"the command exited with code {ended.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        var reason = device is null ? why : why.Length == 0 ? "approved from " + device : $"{why} (approved from {device})";
+        return Leave(ended.ExitCode == 0 && !ended.TimedOut ? "succeeded" : "failed", Outputs(executed: true, ended.ExitCode, ended.Stdout, ended.Stderr, reason));
     }
 
     private static Result<CommandGateAsk> Read(BlockContext context)
@@ -160,37 +166,45 @@ public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
         return parsed.IsError ? parsed.Error : parsed.Value > _longest ? _longest : parsed.Value;
     }
 
-    // The reason a high-risk command may not run, or null when a person approved it. A test run's ask_owner answers as 'test' (GraphTestWalk), which counts only there.
-    private static string? Refusal(BlockContext context)
+    // Why a high-risk command may not run, or no reason when the owner approved it, with the device's name when the yes came from one. A test run's ask_owner answers as 'test' (GraphTestWalk), which counts only there.
+    private async ValueTask<(string? Refused, string? Device)> Approve(BlockContext context, CancellationToken cancellationToken)
     {
         var node = Node(context.RawConfig);
         if (context.Item is not null)
         {
-            return "a high-risk command inside a for_each can't be approved by one answer; run it outside the loop";
+            return ("a high-risk command inside a for_each can't be approved by one answer; run it outside the loop", null);
         }
 
         if (node is null || _notAnswers.Contains(node))
         {
-            return "a high-risk command needs 'approvalNode', the ask_owner step that asks for your yes";
+            return ("a high-risk command needs 'approvalNode', the ask_owner step that asks for your yes", null);
         }
 
         var by = ConfigValues.Text(context.Resolve($"{node}.answeredBy"));
         var answer = ConfigValues.Text(context.Resolve($"{node}.answer"));
         var approve = ConfigValues.Text(context.Config["approveChoice"]) is { Length: > 0 } chosen ? chosen : DefaultApproval;
         return by is null || answer is null
-            ? $"'{node}' has not answered; the command needs your yes from an ask_owner step that ran before it"
-            : AnswerRefusal(node, by, answer, approve);
+            ? ($"'{node}' has not answered; the command needs your yes from an ask_owner step that ran before it", null)
+            : !string.Equals(answer, approve, StringComparison.Ordinal) ? ($"'{node}' answered '{answer}', not '{approve}', so the command did not run", null)
+            : await ApproveBy(node, by, cancellationToken).ConfigureAwait(false);
     }
 
-    private static string? AnswerRefusal(string node, string by, string answer, string approve)
+    private async ValueTask<(string? Refused, string? Device)> ApproveBy(string node, string by, CancellationToken cancellationToken)
     {
-        var human = by.StartsWith("human:", StringComparison.Ordinal) || by.StartsWith("session:", StringComparison.Ordinal) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal));
-        if (!human)
+        if (OwnerApproval.AtKeyboard(by) || by.StartsWith("session:", StringComparison.Ordinal) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal)))
         {
-            return $"'{node}' was answered by '{by}'; only a person ('human:...') or an agent session ('session:...') can approve a high-risk command";
+            return default;
         }
 
-        return string.Equals(answer, approve, StringComparison.Ordinal) ? null : $"'{node}' answered '{answer}', not '{approve}', so the command did not run";
+        if (OwnerApproval.DeviceOf(by) is not { } device)
+        {
+            return ($"'{node}' was answered by '{by}'; only you, at the keyboard or on a paired device, or an agent session ('session:...') can approve a high-risk command", null);
+        }
+
+        var name = await devices.LiveName(device, cancellationToken).ConfigureAwait(false);
+        return name.IsError ? ($"'{node}' was answered on a paired device, and Sindri could not check that it is still paired: {name.Error.Message}", null)
+            : name.Value is null ? ($"'{node}' was answered on the device '{device.Value}', which is no longer paired, so the command did not run", null)
+            : (null, name.Value);
     }
 
     private static string? Node(JsonObject config) => ConfigValues.Text(config["approvalNode"])?.Trim() is { Length: > 0 } text ? text : null;

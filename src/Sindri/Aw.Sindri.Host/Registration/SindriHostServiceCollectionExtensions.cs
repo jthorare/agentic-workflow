@@ -41,6 +41,30 @@ internal static class SindriHostServiceCollectionExtensions
         .AddCommand<Sandbox.SandboxGhReadRequest, Sandbox.SandboxGhReadResponse, Sandbox.SandboxGhReadRunner>();
 
     /// <summary>
+    /// Adds the remote port (boards PR 13): the endpoint Kestrel watches, the listener over it, the pairing cap, the last-seen throttle and the page's files.
+    /// The port is AW_SINDRI_REMOTE_PORT; with none named it is 7411, or a free port when that one is taken. Serve opens it (RemoteStart).
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT and AW_SINDRI_REMOTE_HOST.</param>
+    /// <param name="home">The state directory, where the port it opened is recorded.</param>
+    /// <returns>The same collection.</returns>
+    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment, string home)
+    {
+        var port = Core.Remote.RemotePorts.From(environment);
+        var portFile = Path.Combine(home, Remote.RemoteListenerOptions.PortFileName);
+        var options = new Remote.RemoteListenerOptions(port, Core.Remote.RemotePorts.Named(environment), environment(Remote.RemoteListener.TargetVariable), portFile);
+        return services
+            .AddSingleton<Remote.RemoteEndpointSource>()
+            .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), options))
+            .AddSingleton<Remote.RemotePairLimiter>().AddSingleton<Remote.RemotePairAttempts>()
+            .AddSingleton<Remote.RemoteRoutes>()
+            .AddSingleton<Remote.RemoteLastSeen>()
+            .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
+            .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
+                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null));   // the 'remote' rows
+    }
+
+    /// <summary>
     /// Adds what only 'sindri serve' runs: the port it chooses before it binds (and the check that refuses to start without
     /// it), the scheduler, the projector loop, the profile watch and the lease renewer.
     /// </summary>
@@ -49,6 +73,7 @@ internal static class SindriHostServiceCollectionExtensions
     internal static IServiceCollection AddSindriServe(this IServiceCollection services) => services
         .AddSingleton<ServePort>()
         .AddHostedService<ServeListenerCheck>()
+        .AddHostedService<Remote.RemoteStart>()   // the remote port opens whenever serve runs, unless a person turned it off (issue 5561)
         .AddHostedService<QueuedClockStart>()   // the queued count starts at serve start (#3480)
         .AddHostedService<SourceSyncClockStart>()   // the source look's first-pass limit counts from serve start (#3832)
         .AddHostedService<SchedulerHost>()
