@@ -100,6 +100,7 @@ internal sealed partial class GraphWorkflow
             "schedule_once" when Workflow.Patched("graph-schedule-once-1") => await Sleep(outcome).ConfigureAwait(true),   // why: a run that started before this block existed replays without the timer
             "ask_owner" => await Ask(node, outcome).ConfigureAwait(true),
             PrWaitBlock.TypeName when Workflow.Patched("graph-pr-wait-1") => await PrWait(outcome, () => RunBlock(spec, node)).ConfigureAwait(true),
+            BoardCardWakeBlock.TypeName => await CardWake(outcome, () => RunBlock(spec, node)).ConfigureAwait(true),
             _ => outcome,
         };
     }
@@ -161,14 +162,31 @@ internal sealed partial class GraphWorkflow
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(reread);
         var config = JsonNode.Parse(first.Input ?? "{}") as JsonObject ?? [];
-        var (interval, deadline) = (PrWaitBlock.IntervalOf(config), Workflow.UtcNow + PrWaitBlock.TimeoutOf(config));
+        var last = await Reread(first, reread, PrWaitBlock.IntervalOf(config), PrWaitBlock.TimeoutOf(config), Met).ConfigureAwait(true);
+        return last.Status != NodeRunStatus.Succeeded || Met(last) ? last : last with { Output = Mark(last.Output, "timedOut") };
+    }
+
+    /// <summary>
+    /// Parks a 'board_card_wake' node (issue 5979) while its answer says to ask again: the card's agent only reads now, or its run is busy, and no second event comes for the commit.
+    /// After <see cref="BoardCardWakeBlock.AskForSeconds"/> the last answer stands, so the node leaves by 'skip'.
+    /// </summary>
+    /// <param name="first">What the block answered the first time.</param>
+    /// <param name="reread">Runs the block again.</param>
+    /// <returns>The last answer.</returns>
+    internal static Task<GraphBlockOutcome> CardWake(GraphBlockOutcome first, Func<Task<GraphBlockOutcome>> reread) =>
+        Reread(first, reread, TimeSpan.FromSeconds(BoardCardWakeBlock.AskEverySeconds), TimeSpan.FromSeconds(BoardCardWakeBlock.AskForSeconds), static o => !Says(o, BoardCardWakeBlock.AskAgainField));
+
+    // Runs the block again on a timer until its answer is done or the limit passes; five failed runs in a row are the answer too.
+    private static async Task<GraphBlockOutcome> Reread(GraphBlockOutcome first, Func<Task<GraphBlockOutcome>> reread, TimeSpan interval, TimeSpan limit, Func<GraphBlockOutcome, bool> done)
+    {
+        var deadline = Workflow.UtcNow + limit;
         var (outcome, failures) = (first, 0);
-        while (!Met(outcome))
+        while (!done(outcome))
         {
             var left = deadline - Workflow.UtcNow;
             if (left <= TimeSpan.Zero)
             {
-                return outcome with { Output = Mark(outcome.Output, "timedOut") };
+                return outcome;
             }
 
             await Workflow.DelayAsync(left < interval ? left : interval).ConfigureAwait(true);
@@ -192,7 +210,9 @@ internal sealed partial class GraphWorkflow
 
     private const int MaxReadFailures = 5;
 
-    private static bool Met(GraphBlockOutcome outcome) => JsonNode.Parse(outcome.Output ?? "{}")?["met"] is JsonValue v && v.TryGetValue<bool>(out var met) && met;
+    private static bool Met(GraphBlockOutcome outcome) => Says(outcome, "met");
+
+    private static bool Says(GraphBlockOutcome outcome, string flag) => JsonNode.Parse(outcome.Output ?? "{}")?[flag] is JsonValue v && v.TryGetValue<bool>(out var on) && on;
 
     private static string? Mark(string? output, string flag)
     {

@@ -57,7 +57,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<ReleaseCardReplyRequest>, AcceptAllValidator<ReleaseCardReplyRequest>>().AddUngatedCommand<ReleaseCardReplyRequest, ReplyToCardResponse, ReleaseCardReplyService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
-            .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => CreateBoardScoped(sp, b, ct), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
+            .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
             .AddTrackerPorts()
             .AddMateSlices()
             .AddCollisionRadarAndSweep();
@@ -81,7 +81,7 @@ internal static class BoardsServiceCollectionExtensions
         services
             .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<WorktreeAgents>().AddScoped<CardRunWorktrees>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))   // 'board_settle' (REQ-10)
-            .AddScoped<BoardWakeRuns>().AddScoped<BoardWakeMessenger>().AddScoped<BoardCardWaker>().AddSingleton<IBoardWakePort>(static sp => new ScopedBoardWakePort((ask, ct) => WakeScoped(sp, ask, ct)))   // 'board_card_wake' (issue 5979)
+            .AddScoped<BoardWakeRuns>().AddScoped<BoardWakeMessenger>().AddScoped<BoardCardWaker>().AddSingleton<IBoardWakePort>(static sp => new ScopedBoardWakePort((ask, ct) => InBoardScope(sp, (BoardCardWaker waker) => waker.Wake(ask, ct))))   // 'board_card_wake' (issue 5979)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
             .AddScoped<AssignedSources>().AddScoped<BoardLinearProjectSync>()
             .AddScoped<ITriageBoardIntake, TriageBoardIntake>()
@@ -97,12 +97,13 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IScheduledService, WorktreeCollisionRadarService>().AddSingleton(WorktreeCollisionRadarService.BuiltIn)   // 'worktree-collision-radar': collision.detected every 30s
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
 
-    private static async ValueTask<Result<BoardMade>> CreateBoardScoped(IServiceProvider provider, BoardToCreate board, CancellationToken cancellationToken)
+    private static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
+        where TService : notnull
     {
         var scope = provider.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().CreateBoard(board, cancellationToken).ConfigureAwait(false);
+            return await action(scope.ServiceProvider.GetRequiredService<TService>()).ConfigureAwait(false);
         }
     }
 
@@ -139,15 +140,6 @@ internal static class BoardsServiceCollectionExtensions
         await using (scope.ConfigureAwait(false))
         {
             return await scope.ServiceProvider.GetRequiredService<BoardSettler>().SettleByPr(run, pr, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static async ValueTask<Result<BoardWoken>> WakeScoped(IServiceProvider provider, BoardWakeAsk ask, CancellationToken cancellationToken)
-    {
-        var scope = provider.CreateAsyncScope();
-        await using (scope.ConfigureAwait(false))
-        {
-            return await scope.ServiceProvider.GetRequiredService<BoardCardWaker>().Wake(ask, cancellationToken).ConfigureAwait(false);
         }
     }
 
