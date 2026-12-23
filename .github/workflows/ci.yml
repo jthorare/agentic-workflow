@@ -147,8 +147,8 @@ jobs:
     needs: changes
     runs-on: ubuntu-24.04
     # Format and the lane budgets are jobs of their own (below). In one job they passed the 70 min limit (#5561).
-    # Run 51161261906: this job's steps took about 40 min.
-    timeout-minutes: 60
+    # Run 51189034313 took 49 min on a slow runner.
+    timeout-minutes: 75
     env:
       CHANGED: ${{ needs.changes.outputs.dotnet }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -359,8 +359,8 @@ jobs:
     needs: changes
     runs-on: ubuntu-24.04
     # A job of its own, so the lanes are timed on a runner that does nothing else. Run 50571446809 with temp files
-    # in memory: build 6 min, budgets 14 min.
-    timeout-minutes: 40
+    # in memory: build 6 min, budgets 14 min. Run 51189034313, on a slow runner: 38 min.
+    timeout-minutes: 60
     env:
       CHANGED: ${{ needs.changes.outputs.dotnet }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -402,6 +402,10 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           node-version-file: .nvmrc
+      - name: The runner's CPU
+        if: env.CHANGED == 'true'
+        # Runners differ a lot in speed under one label, so a red lane budget can be read against the CPU that ran it.
+        run: lscpu | grep -E '^(Model name|CPU\(s\)|Thread)'
       - name: Lane budgets per package
         if: env.CHANGED == 'true'
         # Times each test project's unit and integration lanes against the Release build
