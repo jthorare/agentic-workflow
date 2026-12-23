@@ -25,8 +25,8 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-007: the watch's saved progress can't be read, saved or matched to the ledger; it is never reset (issue 5730).</summary>
     public static readonly ErrorDefinition MateProgressInvalid = new("SND-MATE-007", ErrorKind.Unavailable, "The Mate watch progress can't be used");
 
-    private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid];
-
     /// <summary>SND-MATE-008: Rex or tmux did not say in time whether the Mate runs, so a start that may not replace one does nothing.</summary>
     public static readonly ErrorDefinition MateStandingUnknown = new("SND-MATE-008", ErrorKind.Unavailable, "Sindri can't tell whether the Mate is running");
+
+    private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid, MateStandingUnknown];
 }
