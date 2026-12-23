@@ -1,0 +1,100 @@
+using System.Globalization;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>
+/// The Usage tab: the agents out of usage and when each resets, read from Home. It only reads. Sindri holds no figure for how much is left, so the tab shows none.
+/// What was read stays on the screen while the link is gone. Nothing is kept on disk.
+/// </summary>
+internal sealed class UsageViewModel : ObservableObject, IPhoneTab
+{
+    private const string Kind = "agent-limited";
+    private const string Source = "home-lanes";
+    private const int MaxPages = 5;
+
+    private readonly ISindriApi _api;
+    private readonly Func<Uri> _address;
+    private bool _read;
+
+    internal UsageViewModel(ISindriApi api, Func<Uri> address)
+    {
+        (_api, _address) = (api, address);
+        Reload = new PhoneCommand(Load);
+    }
+
+    /// <summary>Gets who is out of usage.</summary>
+    public IReadOnlyList<UsageStop> Stops { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
+    public bool IsLoading { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets a value indicating whether Sindri was read and nobody is out.</summary>
+    public bool IsEmpty { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets the line for a computer whose agent usage Sindri can't see, or null.</summary>
+    public string? Unseen { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets the line that says from when the rows are, or null when they are current.</summary>
+    public string? Old { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets the line for a read that stopped before the last page of Home, or null.</summary>
+    public string? Partial { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    public string? Problem { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets what reads again.</summary>
+    public PhoneCommand Reload { get; }
+
+    /// <summary>Reads who is out.</summary>
+    /// <returns>The task.</returns>
+    internal async Task Load()
+    {
+        IsLoading = !_read;
+        var stops = new List<UsageStop>();
+        HomeSourceHealthView? lanes = null;
+        string? after = null;
+        for (var page = 0; page < MaxPages && (page == 0 || after is not null); page++)
+        {
+            var home = await _api.Home(_address(), after, CancellationToken.None).ConfigureAwait(true);
+            if (home.IsError)
+            {
+                (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
+                return;
+            }
+
+            stops.AddRange(home.Value.NeedsYou.Concat(home.Value.Moving)
+                .Where(static r => string.Equals(r.Kind, Kind, StringComparison.Ordinal))
+                .Select(static r => new UsageStop(r.Title)));
+            lanes = home.Value.Sources?.FirstOrDefault(static s => string.Equals(s.Name, Source, StringComparison.Ordinal));
+            after = home.Value.Cursor;
+        }
+
+        _read = true;
+        Show(stops, lanes, partial: after is not null);
+    }
+
+    // why: the rows come from one source; only a current read of it can say that nobody is out
+    private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
+    {
+        Stops = stops;
+        Old = Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
+        Unseen = Unseeable(lanes);
+        Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
+        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
+    }
+
+    private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
+
+    private static string? Unseeable(HomeSourceHealthView? lanes) => Is(lanes, "ok") || Is(lanes, "stale") ? null : CantSee(lanes?.Reason);
+
+    private static string CantSee(string? reason) =>
+        reason is null ? "Sindri can't see agent usage on this computer" : "Sindri can't see agent usage on this computer: " + reason;
+
+    private static string Since(DateTimeOffset? read) => read is { } at
+        ? "Not read lately. This is from " + at.UtcDateTime.ToString("MMM d HH:mm 'UTC'", CultureInfo.InvariantCulture) + "."
+        : "Not read lately.";
+}

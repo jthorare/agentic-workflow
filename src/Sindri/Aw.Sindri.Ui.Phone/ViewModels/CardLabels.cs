@@ -1,0 +1,83 @@
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>The words of a card's page.</summary>
+internal static class CardLabels
+{
+    internal const string Checking = "Checking where a reply goes…";
+
+    internal const string ToTerminal = "Goes to the agent's terminal, as one line.";
+
+    internal const string Busy = "Another reply is on its way to the agent.";
+
+    internal const string AsksNow = "The agent asks a question now. Answer it in Needs You.";
+
+    internal const string Uncertain = "Sindri can't tell whether the last reply reached the agent. Look at the agent's terminal before you send another one.";
+
+    internal const string NoAnswer = "The computer didn't answer, so your reply may have arrived. Your text is still here. Sending the same text again never delivers it twice.";
+
+    internal const string Delivered = "Your reply arrived.";
+
+    internal const string Sent = "Your reply was sent. Look at the agent's terminal to see that it arrived.";
+
+    internal const string Released = "Released. Nothing was sent. If the agent didn't get your last reply, send it again.";
+
+    internal const string ReleaseNoAnswer = "The computer didn't answer, so this phone can't tell whether the reply was released.";
+
+    internal const string LinkFailed = "This phone couldn't open the page.";
+
+    internal const string Gone = "This card left the column. Pick another from the list.";
+
+    internal const string AnotherAgent = "Another agent works on this card now. Check your text before you send it.";
+
+    internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";
+
+    /// <summary>Where a reply goes, or why none can be sent.</summary>
+    /// <param name="state">What Sindri says, or null before the first read.</param>
+    /// <param name="typed">Whether the box shows.</param>
+    /// <param name="another">Whether the text was typed for the agent before this one.</param>
+    /// <returns>A sentence.</returns>
+    internal static string Status(CardReplyStateView? state, bool typed, bool another) => state switch
+    {
+        null => Checking,
+        { Availability: "ready", Route: "question" } => typed ? AsksNow : string.Empty,
+        { Availability: "ready" } => another ? AnotherAgent : ToTerminal,
+        { Availability: "busy" } => Busy,
+        { Availability: "uncertain" } => Uncertain,
+        _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
+    };
+
+    /// <summary>Whether a refusal says that Sindri never takes this reply id again. Only its words tell (ReplyToCardService.Replay).</summary>
+    /// <param name="why">Sindri's words.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool IsRuled(string why) => why.Contains("with a new id", StringComparison.Ordinal);
+
+    /// <summary>Why a reply wasn't released.</summary>
+    /// <param name="why">Sindri's words.</param>
+    /// <returns>A sentence.</returns>
+    internal static string NotReleased(string why) => why.Split(':')[0] switch
+    {
+        "drain_unverified" => "Not released, because Sindri can't tell yet whether the agent's terminal is done with your reply. Try again in a moment.",
+        "reply_not_active" => "Nothing to release: Sindri already knows what became of this reply.",
+        _ => why,
+    };
+
+    /// <summary>Why a reply wasn't sent. Sindri says some reasons only as a code.</summary>
+    /// <param name="why">Sindri's words.</param>
+    /// <returns>A sentence.</returns>
+    internal static string NotSent(string why) => why.Split(':')[0] switch
+    {
+        "stale_target" => "Nothing was sent, because another agent or question took over on this card. Check your text and send it again.",
+        "stale_card" => "Nothing was sent, because the card changed in the meantime. Send it again.",
+        "target_busy" => "Nothing was sent, because another reply is on its way to the agent. Send yours after it.",
+        "reply_conflict" => "Nothing was sent, because Sindri knows this reply with another text. Look at the agent's terminal before you send it again.",
+        _ when IsRuled(why) => "Sindri refused or released this reply before. Send it again.",
+        _ => why,
+    };
+
+    internal static string Moved(string column) => $"Moved to {column}. Pick another from the list.";
+
+    internal static string NotRead(string why) => $"The replies couldn't be read: {why}";
+}

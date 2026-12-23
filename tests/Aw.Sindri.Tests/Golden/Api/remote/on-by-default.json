@@ -1,7 +1,7 @@
 {
   "enabled": true,
   "running": true,
-  "listening": false,
+  "listening": true,
   "closedReason": null,
   "remotePort": 7411,
   "installId": "INSTALL",

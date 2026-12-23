@@ -40,7 +40,8 @@ createServer((q, r) => {
   if (!s || !verify("sha256", Buffer.from(`${h}.${p}`), { key: pub, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url")) || c.iss !== "fixture-issuer" || c.exp - c.iat > 1200) return send(401, { errors: [{ detail: "bad token" }] });
   if (existsSync(`${dir}/asc.500`)) return send(500, { errors: [{ detail: "try later" }] });
   const u = new URL(q.url, "http://x");
-  if (u.pathname === "/v1/apps") return send(200, { data: u.searchParams.get("filter[bundleId]") === "com.example.fixture" ? [{ id: "9" }] : [] });
+  if (u.pathname === "/v1/apps") return send(200, { data: [["8", "short.other"], ["9", "com.example.fixture"], ["9", "short"]]
+    .filter(([, b]) => b.startsWith(u.searchParams.get("filter[bundleId]"))).slice(0, Number(u.searchParams.get("limit"))).map(([id, bundleId]) => ({ id, attributes: { bundleId } })) });
   const v = readFileSync(`${dir}/asc.builds`, "utf8").split(/\s+/).filter(Boolean).map((x) => ({ attributes: { version: x } }));
   if (existsSync(`${dir}/asc.elsewhere`)) return send(200, { data: v, links: { next: "http://example.com/v1/builds" } });
   if (u.searchParams.get("cursor")) return send(200, { data: v.slice(1) });
@@ -151,6 +152,8 @@ fresh; green "$D2"; echo Entitlements.plist >"$F/prop-CodesignEntitlements"; rel
 fresh; green "$D2"; echo 27.1 >"$F/xcode"; rel; expect "another Xcode" 1 "needs Xcode 27.0"; none Xcode; echo 27.0 >"$F/xcode"
 fresh; green "$D2"; chmod 644 "$R/AuthKey.p8"; rel; expect "a key others can read" 1 "chmod 600"; none "open key"; chmod 600 "$R/AuthKey.p8"
 fresh; green "$D2"; chmod 755 "$R"; rel; expect "a folder others can read" 1 "chmod 700"; chmod 700 "$R"
+fresh; green "$D2"; conf BUNDLE_ID short; rel; expect "a bundle id with no dot, next to an app whose id starts with it" 0 "uploaded $D2 as build 42"
+fresh; green "$D2"; conf BUNDLE_ID short.oth; rel; expect "the start of another app's id is not that app" 1 "no app with"; none "another app"
 fresh; green "$D2"; conf BUNDLE_ID 'x;touch '"$T"'/ran'; rel; expect "a value that is no bundle id" 1 "BUNDLE_ID"; check_not "never runs" test -e "$T/ran"
 fresh; green "$D2"; mkdir -p "$R/state"; echo 41 >"$R/state/last-build-number"; rel --build 41; expect "--build below the last is refused" 2 "not above"; rel --build 50; expect "--build above" 0 "as build 50"
 fresh; green "$D2"; mkdir -p "$R/state"; echo broken >"$R/state/last-build-number"; rel; expect "a broken last number stops it" 1 "last-build-number"; none "broken number"

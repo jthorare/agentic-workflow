@@ -10,10 +10,16 @@ namespace Aw.Meta.Core.Coordination;
 public sealed partial class MergeReadiness
 {
     // gate.mode ci: the newest record is the read of the required checks; the merge state and review decision are read live. The scopes, main, merged-tree and test-log facts are not gathered.
-    private async ValueTask<MergeAssessment> CiGated(TeamConfig team, int pr, GateRecord gate, ReviewFacts? review, (PrDetails View, string Main) current)
+    private async ValueTask<MergeAssessment> CiGated(TeamConfig team, int pr, IReadOnlyList<GateRecord> history, ReviewFacts? review, (PrDetails View, string Main) current)
     {
+        var gate = history.FirstOrDefault(CiGate.IsCiRecord) ?? history[0];
         var (view, main) = current;
         var live = await repo.CiView(team.Repo, pr, reviews: !team.Gate.RequireApproval).ConfigureAwait(false);   // the gate-time record is not trusted for the merge state or the review
+        if (team.Gate.LocalFallback && await NoVerdict(team, pr, view.Head).ConfigureAwait(false) is { } reason)
+        {
+            return await LocalStandIn(team, pr, review, current, (live, reason)).ConfigureAwait(false);
+        }
+
         var facts = new MergeFacts
         {
             Pr = pr,
