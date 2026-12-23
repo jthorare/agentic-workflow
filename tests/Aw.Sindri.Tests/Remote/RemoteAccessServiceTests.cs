@@ -149,9 +149,24 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
-    public async Task The_minted_code_lives_five_minutes_and_pairs_a_named_device()
+    public async Task No_code_is_handed_out_while_the_port_is_opening_and_one_is_right_after()
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        var service = new MintPairCodeService(_store, _entropy, _listener, Owner);
+
+        var early = await service.Handle(new MintPairCodeRequest(), Cancel);
+        _ = await _listener.Open(Cancel);
+        var later = await service.Handle(new MintPairCodeRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.RemoteOff.Code, early.Error.Code);
+        Assert.Contains("still opening", early.Error.Message, StringComparison.Ordinal);
+        Assert.True(later.IsSuccess);
+    }
+
+    [Fact]
+    public async Task The_minted_code_lives_five_minutes_and_pairs_a_named_device()
+    {
+        await Serving();
 
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
         var paired = (await new PairDeviceService(_store, _entropy).Handle(new PairDeviceRequest(minted.Code.ToLowerInvariant(), "  my\u0007 phone  "), Cancel)).Value;
@@ -179,7 +194,7 @@ public sealed class RemoteAccessServiceTests
     [InlineData("not a code at all, not a code!")]
     public async Task A_text_that_cannot_be_a_code_is_refused_and_changes_nothing(string? typed)
     {
-        _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        await Serving();
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
         var service = new PairDeviceService(_store, _entropy);
 
@@ -194,7 +209,7 @@ public sealed class RemoteAccessServiceTests
     [Fact]
     public async Task Wrong_codes_are_refused_and_the_right_code_still_pairs()
     {
-        _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        await Serving();
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
         var service = new PairDeviceService(_store, _entropy);
         var wrong = RemoteSecrets.NewCode(_entropy);
@@ -383,9 +398,15 @@ public sealed class RemoteAccessServiceTests
         Assert.Equal(SindriErrors.RemoteUnauthorized.Code, owner.Error.Code);
     }
 
-    private async Task<PairDeviceResponse> Pair(string? name)
+    private async Task Serving()
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        _ = await _listener.Open(Cancel);
+    }
+
+    private async Task<PairDeviceResponse> Pair(string? name)
+    {
+        await Serving();
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
         return (await new PairDeviceService(_store, _entropy).Handle(new PairDeviceRequest(minted.Code, name), Cancel)).Value;
     }
