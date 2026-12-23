@@ -75,6 +75,37 @@ public sealed class ClearNoticesServiceTests
     }
 
     [Fact]
+    public async Task Dismissing_the_newer_note_leaves_the_older_note_of_the_same_run()
+    {
+        _ = await _h.HoldLease();
+        await Note(Run(1));
+        await Note(Run(1), "tell", minutes: 1);
+        var newer = Assert.Single(await Rows(), static row => row.Id.Value.EndsWith(":tell", StringComparison.Ordinal));
+
+        var result = await Service.Handle(new ClearNoticesRequest(Shown([newer])), Token);
+        await Project();
+
+        Assert.Equal(1, result.Value.Cleared);
+        Assert.Equal("workflow-notify:watch@1:1:notify", Assert.Single(await Rows()).Id.Value);
+    }
+
+    [Fact]
+    public async Task Clear_all_after_dismiss_still_clears_the_older_note_before_the_view_catches_up()
+    {
+        _ = await _h.HoldLease();
+        await Note(Run(1));
+        await Note(Run(1), "tell", minutes: 1);
+        var rows = await Rows();
+        var newer = Assert.Single(rows, static row => row.Id.Value.EndsWith(":tell", StringComparison.Ordinal));
+
+        _ = await Service.Handle(new ClearNoticesRequest(Shown([newer])), Token);
+        _ = await Service.Handle(new ClearNoticesRequest(Shown(rows)), Token);
+        await Project();
+
+        Assert.Empty(await Rows());
+    }
+
+    [Fact]
     public async Task A_failed_append_is_reported_and_leaves_that_runs_notes()
     {
         _ = await _h.HoldLease();

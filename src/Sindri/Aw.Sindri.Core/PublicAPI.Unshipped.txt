@@ -28669,6 +28669,8 @@ Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.get -> long
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.init -> void
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.get -> string!
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Sequences.get -> System.Collections.Generic.IReadOnlyList<long>?
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Sequences.init -> void
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.WorkflowNotesClearedPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, long Through, string! By) -> void
 override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.GetHashCode() -> int

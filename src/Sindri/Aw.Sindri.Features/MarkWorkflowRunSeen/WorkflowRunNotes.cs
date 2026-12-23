@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
@@ -45,7 +47,7 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
             return false;
         }
 
-        var recorded = await Record(run, newest, by, cancellationToken).ConfigureAwait(false);
+        var recorded = await Record(new WorkflowNotesClearedPayload(run, newest, by), cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : true;
     }
 
@@ -74,37 +76,42 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
         {
             bool WasShown(NeedsYouRowRecord r) => seen.TryGetValue(r.Row.Id.Value, out var since) && r.Row.Since <= since;
 
-            // why: the event clears a run's notes up to a sequence, so it stops short of the oldest one the person did not see
-            var unseen = run.Where(r => !WasShown(r)).Select(static r => r.Sequence).DefaultIfEmpty(long.MaxValue).Min();
-            var within = run.Where(r => WasShown(r) && r.Sequence < unseen).ToList();
-            if (within.Count == 0)
+            var selected = run.Where(WasShown).Select(static r => r.Sequence).Order().ToArray();
+            if (selected.Length == 0)
             {
                 continue;
             }
 
             var id = WorkflowRunId.From(run.Key.Value.Replace('.', '@'));   // NeedsYouRows.RunSubject, reversed
-            var recorded = await Record(id, within.Max(static r => r.Sequence), by, cancellationToken).ConfigureAwait(false);
+            var payload = new WorkflowNotesClearedPayload(id, selected[^1], by) { Sequences = selected };
+            var recorded = await Record(payload, cancellationToken).ConfigureAwait(false);
             if (recorded.IsError)
             {
                 return recorded.Error;
             }
 
-            cleared += within.Count;
+            cleared += selected.Length;
         }
 
         return cleared;
     }
 
-    private async ValueTask<Result<Unit>> Record(WorkflowRunId run, long through, string by, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Record(WorkflowNotesClearedPayload payload, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        // why: the key names the newest note, so a second press before the view catches up records nothing, and a note posted later can still be cleared
-        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotesCleared}:{run.Value}:{through}");
-        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotesCleared, new WorkflowNotesClearedPayload(run, through, by), key), grant, cancellationToken).ConfigureAwait(false);
+        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotesCleared}:{payload.Run.Value}:{payload.Through}");
+        if (payload.Sequences is { } selected)
+        {
+            // why: two selections and a run-wide clear can all have the same newest note before the view catches up
+            var list = string.Join(",", selected.Select(static s => s.ToString(CultureInfo.InvariantCulture)));
+            key += ":" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(list)));
+        }
+
+        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotesCleared, payload, key), grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
 }
