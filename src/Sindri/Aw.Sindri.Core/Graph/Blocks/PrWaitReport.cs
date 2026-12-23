@@ -6,7 +6,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>One read of a pull request for 'pr_wait' (#5511 PR 1): the decision and the facts a caller branches on. Check names are forge text: untrusted.</summary>
 /// <param name="Met">True when the wait is over.</param>
-/// <param name="Reason">Why it is over (checks_passed, checks_failed, merged, closed, changes_requested, conflict, open_threads); empty while it is not.</param>
+/// <param name="Reason">Why it is over (checks_passed, checks_failed, checks_cancelled, merged, closed, changes_requested, conflict, open_threads); empty while it is not.</param>
 /// <param name="State">open, closed or merged.</param>
 /// <param name="Checks">none, pending, passing or failing, for the head commit.</param>
 /// <param name="Failing">The names of the failing checks.</param>

@@ -6,6 +6,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal static class FailureText
 {
     private const string Stop = "!";
+    private const string LocalNetwork = "If it is awake, iPhone may be keeping Sindri off your network. Turn on Sindri in Settings › Privacy & Security › Local Network.";
 
     private static readonly FailureButton _again = new("Try again", FailureAction.TryAgain);
 
@@ -25,6 +26,7 @@ internal static class FailureText
         [LinkFailure.AccessEnded] = "access ended",
         [LinkFailure.ConnectionLost] = "connection lost",
         [LinkFailure.ForwardingRefused] = "ssh allows no tunnels",
+        [LinkFailure.KnownHostsRefused] = "ssh doesn't trust its key",
         [LinkFailure.SavedIdentityUnreadable] = "saved identity can't be read",
         [LinkFailure.SindriDataUnreadable] = "can't reach its data",
         [LinkFailure.Cancelled] = "stopped",
@@ -70,6 +72,13 @@ internal static class FailureText
             [new("Don't connect", FailureAction.DontConnect), new("It's a new install: use it", FailureAction.UseNewInstall, ButtonLook.Quiet)]),
         [LinkFailure.AccessEnded] = static c => Card(
             PhoneTone.Warning, "This phone's access ended", $"{c.Name} no longer accepts this phone. Pair it again to keep going. Your ssh sign-in still works.", new("Pair again", FailureAction.PairAgain)),
+        // Only the computer's ssh program says this, never a phone; the screen exists so that every failure has one.
+        [LinkFailure.KnownHostsRefused] = static c => new FailureCard(
+            PhoneTone.Warning,
+            Stop,
+            $"ssh doesn't trust {c.Name}'s key",
+            ["Connect to it once in a terminal, check the fingerprint there, then try again."],
+            [_again]),
         [LinkFailure.SavedIdentityUnreadable] = static c => Card(
             PhoneTone.Error, $"Can't read the saved identity of {c.Name}", "This phone can't compare fingerprints, so it didn't connect. Check the fingerprint on the computer, then pair again.", new("Check the fingerprint and pair again", FailureAction.CheckAgain)),
         [LinkFailure.SindriDataUnreadable] = static c => Card(
@@ -87,17 +96,11 @@ internal static class FailureText
     /// <param name="failure">Why the link failed.</param>
     /// <param name="computer">Which computer.</param>
     /// <param name="detail">The link's own line, or null. Shown only where the failure has no words of its own.</param>
-    /// <param name="localNetworkDenied">True when the phone keeps the app off the local network.</param>
+    /// <param name="asksForLocalNetwork">True when the phone lets an app on the local network only after the person said yes.</param>
     /// <param name="sent">What is known about a password that went to the computer that answers.</param>
     /// <returns>The screen.</returns>
-    internal static FailureCard For(LinkFailure failure, Computer computer, string? detail, bool localNetworkDenied, PasswordTrace sent = PasswordTrace.None)
+    internal static FailureCard For(LinkFailure failure, Computer computer, string? detail, bool asksForLocalNetwork, PasswordTrace sent = PasswordTrace.None)
     {
-        if (failure == LinkFailure.Unreachable && localNetworkDenied)
-        {
-            return Card(
-                PhoneTone.Warning, "Sindri can't use the local network", "iPhone is blocking this app from devices on your network. Turn on Local Network for Sindri.", new("Open Settings", FailureAction.OpenSettings));
-        }
-
         if (!_cards.TryGetValue(failure, out var make))
         {
             return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again." : detail, _again);
@@ -109,9 +112,15 @@ internal static class FailureText
             return WithTrace(card, sent);
         }
 
-        return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host)
-            ? card with { Lines = [.. card.Lines, $"Away from home? {computer.Host} only answers on your home network. Connect your VPN first."] }
-            : card;
+        return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host) ? AtHome(card, computer.Host, asksForLocalNetwork) : card;
+    }
+
+    private static FailureCard AtHome(FailureCard card, string host, bool asksForLocalNetwork)
+    {
+        var away = $"Away from home? {host} only answers on your home network. Connect your VPN first.";
+        return asksForLocalNetwork
+            ? card with { Lines = [.. card.Lines, away, LocalNetwork], Buttons = [.. card.Buttons, new("Open Settings", FailureAction.OpenSettings, ButtonLook.Plain)] }
+            : card with { Lines = [.. card.Lines, away] };
     }
 
     private static FailureCard WithTrace(FailureCard card, PasswordTrace sent)
