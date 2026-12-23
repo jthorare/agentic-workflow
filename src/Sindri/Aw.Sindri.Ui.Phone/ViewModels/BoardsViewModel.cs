@@ -39,6 +39,9 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the columns of the board.</summary>
     public IReadOnlyList<PhoneChoice> Columns { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>Gets what says the left-behind reasons can't be trusted now, or null.</summary>
+    public string? SourceText { get; private set => Set(ref field, value); }
+
     /// <summary>Gets the row of pills: the columns, then the left-behind pill when there is one.</summary>
     public IReadOnlyList<PhoneChoice> Pills { get; private set => Set(ref field, value); } = [];
 

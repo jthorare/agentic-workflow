@@ -136,6 +136,43 @@ public sealed class BoardsFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task While_GitHub_does_not_sync_there_is_no_pill_and_the_list_closes()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":false,\"lastCode\":\"SND-X-001\"}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Null(_tab.LeftBehind);
+        Assert.Equal(_tab.Columns, _tab.Pills);
+        Assert.Equal(Labels.BoardGithubStale("SND-X-001"), _tab.SourceText);
+        Assert.Contains(_tab.Columns, static c => c.IsOn);
+    }
+
+    [Fact]
+    public async Task When_the_last_PR_is_dealt_with_the_list_stays_and_says_so()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _sindri.On("GET /sindri/boards/brd_1", Board);
+
+        await _tab.Load();
+
+        Assert.Empty(_tab.Cards);
+        Assert.Equal(Labels.BoardRadarEmpty, _tab.Empty);
+        Assert.True(_tab.LeftBehind!.IsOn);
+        Assert.DoesNotContain(_tab.Columns, static c => c.IsOn);
+
+        await _tab.LeftBehind.Open.Run();
+
+        Assert.Null(_tab.LeftBehind);
+        Assert.Single(_tab.Cards);
+    }
+
+    [Fact]
     public async Task A_move_whose_connection_drops_is_sent_once()
     {
         await _tab.Load();
