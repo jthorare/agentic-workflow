@@ -105,6 +105,8 @@ internal static class ApiScenarios
             ? await SandboxScenarios.Start(slug, scenario, ct)
             : LaunchScenarios.Handles(slug, scenario)
             ? await LaunchScenarios.Start(scenario, ct)
+            : BoardScenarios.Handles(slug, scenario)
+            ? await BoardScenarios.Start(slug, ct)
             : AppChallengeScenarios.Handles(slug, scenario)
             ? await GoldenHost.Start(temporary: true, ct)
             : await StartSessionOrPlain(slug, scenario, ct);
@@ -235,7 +237,7 @@ internal static class ApiScenarios
         : JobScenarios.Handles(slug, scenario) ? () => JobScenarios.Body(host, slug, scenario, ct)
         : JobScopeScenarios.Handles(slug, scenario) ? () => JobScopeScenarios.Body(host, slug, scenario, ct)
         : LaunchScenarios.Handles(slug, scenario) ? () => LaunchScenarios.Body(host, slug, scenario, ct)
-        : BoardScenarios.Handles(slug, scenario) ? () => BoardScenarios.Answer(host, scenario, ct)
+        : BoardScenarios.Handles(slug, scenario) ? () => BoardScenarios.Answer(host, slug, scenario, ct)
         : SessionBody(host, slug, scenario, ct);
 
     /// <summary>The body of an app-challenge (recipes group), collector (sessions), wrap (launch) or bind (agents) session scenario, else of a projects, to-do or skills one.</summary>
