@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -15,14 +16,27 @@ internal sealed partial class TmuxTerminalPaneSource
     /// <summary>Ends at the next output tmux reports for the stream's pane.</summary>
     internal static Task NextOutput(IOpenTerminalPane pane) => ((PaneStream)pane).Control?.NextOutput() ?? Task.CompletedTask;
 
+    /// <summary>
+    /// The least time between two captures that output asked for: the poll's own rate (<see cref="TerminalPoll"/>), so a pane that never stops
+    /// writing costs no more bytes than before, and much less in the moment after a key so its echo is not held back.
+    /// </summary>
+    internal static TimeSpan Floor(PaneAttention attention, TimeSpan sinceKey)
+    {
+        if (attention != PaneAttention.Focused)
+        {
+            return TimeSpan.FromMilliseconds(200);
+        }
+
+        return TimeSpan.FromMilliseconds(sinceKey < TimeSpan.FromMilliseconds(200) ? 16 : 66);
+    }
+
     private sealed partial class PaneStream
     {
-        // The least time between two captures that output asked for, so a pane that never stops writing does not spin the pump.
-        private static readonly TimeSpan _focusedFloor = TimeSpan.FromMilliseconds(16);
-        private static readonly TimeSpan _visibleFloor = TimeSpan.FromMilliseconds(100);
         private long _captured;
         private int _wrote;
         private bool _closed;
+        private long _pressed = long.MinValue;
+        private TaskCompletionSource _key = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private string? _paneId;
         private bool _mayAttach;
 
@@ -48,16 +62,26 @@ internal sealed partial class TmuxTerminalPaneSource
             }
         }
 
+        // A key ends a wait that flooding output started: what it typed must not sit out the floor.
+        private void Pressed()
+        {
+            Volatile.Write(ref _pressed, TimeProvider.System.GetTimestamp());
+            _ = Interlocked.Exchange(ref _key, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+        }
+
         // The first output after a quiet spell is captured at once; the next one waits out the floor.
         private async ValueTask Pace(CancellationToken cancellationToken)
         {
             if (Interlocked.Exchange(ref _wrote, 0) == 1)
             {
-                var floor = (PaneAttention)Volatile.Read(ref _attention) == PaneAttention.Focused ? _focusedFloor : _visibleFloor;
-                var wait = floor - TimeProvider.System.GetElapsedTime(_captured);
+                var key = Volatile.Read(ref _key).Task;
+                var pressed = Volatile.Read(ref _pressed);
+                var sinceKey = pressed == long.MinValue ? TimeSpan.MaxValue : TimeProvider.System.GetElapsedTime(pressed);
+                var wait = Floor((PaneAttention)Volatile.Read(ref _attention), sinceKey) - TimeProvider.System.GetElapsedTime(_captured);
                 if (wait > TimeSpan.Zero)
                 {
-                    await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+                    _ = await Task.WhenAny(Task.Delay(wait, TimeProvider.System, cancellationToken), key).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
                 }
             }
 

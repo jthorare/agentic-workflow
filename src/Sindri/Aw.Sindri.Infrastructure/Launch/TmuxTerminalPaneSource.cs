@@ -11,7 +11,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
 /// The tmux <see cref="ITerminalPaneSource"/> (agents spec §15.7, way C): polls 'capture-pane -e -p' on one pane id only while the stream is open, at the rate
-/// <see cref="TerminalPoll"/> gives for the pane's attention (15 a second with focus, 5 on screen, none off screen), and types with 'send-keys' and 'paste-buffer -p' through the
+/// <see cref="TerminalPoll"/> gives for the pane's attention, and on a control client's word that the pane wrote (no faster, but for a moment after a key), and types with 'send-keys' and 'paste-buffer -p' through the
 /// a buffer of each paste's own (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
 /// its environment. While a session is viewed a control client is attached to it (<see cref="TmuxControlHub"/>); it never enters copy-mode or resizes a foreign window. It logs no frame or key.
 /// </summary>

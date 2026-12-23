@@ -104,6 +104,7 @@ internal sealed partial class TmuxTerminalPaneSource
             if (sent.IsSuccess)
             {
                 lock (_view) { _back = 0; }
+                Pressed();
                 WakeCapture();
             }
 

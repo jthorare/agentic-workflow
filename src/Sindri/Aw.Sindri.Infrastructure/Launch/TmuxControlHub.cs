@@ -6,13 +6,15 @@ using Aw.Sindri.Infrastructure.Processes;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// One control client for each session somebody views. It attaches at the first view, is shared by every viewer and stays ten minutes after the
-/// last, so the user's attach hooks run once per viewed session and not per view. A client that is lost or can't attach (tmux older than 3.2) is
+/// One control client for each session somebody views. It attaches at the first view, is shared by every viewer and stays after the last one
+/// (ten minutes; one for a session Sindri did not start), so the user's attach hooks run once per viewed session and not per view. A client that is lost or can't attach (tmux older than 3.2) is
 /// tried again after a pause that grows to a minute; its viewers, and sessions over the cap, spawn tmux for each call.
 /// </summary>
 internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time, Action<string>? warn, int cap) : IDisposable
 {
     private static readonly TimeSpan _linger = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _foreignLinger = TimeSpan.FromMinutes(1);   // tmux attach prefers a session nobody is on, so the user's own are let go soon
+    private static readonly TimeSpan _attachBudget = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _firstPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _longestPause = TimeSpan.FromMinutes(1);
     private readonly Lock _gate = new();
@@ -31,7 +33,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         {
             if (!_viewed.TryGetValue(lease.Key, out var viewed))
             {
-                _viewed[lease.Key] = viewed = new Viewed();
+                _viewed[lease.Key] = viewed = new Viewed(target.Foreign ? _foreignLinger : _linger);
             }
 
             viewed.Leases.Add(lease);
@@ -49,7 +51,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         {
             if (_viewed.TryGetValue(lease.Key, out var viewed) && viewed.Leases.Remove(lease) && viewed.Leases.Count == 0)
             {
-                viewed.Unwatched = time.CreateTimer(_ => Drop(lease.Key, viewed), state: null, _linger, Timeout.InfiniteTimeSpan);
+                viewed.Unwatched = time.CreateTimer(_ => Drop(lease.Key, viewed), state: null, viewed.Linger, Timeout.InfiniteTimeSpan);
             }
         }
     }
@@ -202,7 +204,16 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     private async Task<bool> Report(Attachment attachment, Process process)
     {
         var errors = process.StandardError.ReadToEndAsync();
-        var attached = await attachment.Client.Ready.ConfigureAwait(false);
+        bool attached;
+        try
+        {
+            attached = await attachment.Client.Ready.WaitAsync(_attachBudget, time).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            attachment.End();   // it would hold one of the places without ever being used
+            attached = await attachment.Client.Ready.ConfigureAwait(false);
+        }
         attachment.UpAt = attached ? time.GetTimestamp() : null;
         if (!attached)
         {
@@ -227,8 +238,10 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         process.Dispose();
     }
 
-    private sealed class Viewed
+    private sealed class Viewed(TimeSpan linger)
     {
+        public TimeSpan Linger => linger;
+
         public List<TmuxControlLease> Leases { get; } = [];
 
         public Attachment? Attachment { get; set; }
