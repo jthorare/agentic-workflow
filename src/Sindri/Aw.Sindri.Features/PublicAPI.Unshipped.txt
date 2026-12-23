@@ -6928,3 +6928,5 @@ Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.CarriesProtectedFields.get -> bool
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Variant.get -> string!

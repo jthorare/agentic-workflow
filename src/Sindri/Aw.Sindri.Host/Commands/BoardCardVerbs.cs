@@ -19,6 +19,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
+/// <param name="stdin">Where 'card reply --stdin' reads the reply from; the default is the console.</param>
 internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
