@@ -159,4 +159,22 @@ internal sealed class SetupFixture
         await setup.Refresh(Url, token);
         return setup;
     }
+
+    // What the served page says when the profile file is there and unreadable.
+    internal const string UnreadableFix = "The profile file is there but can't be read; check its permissions.";
+
+    internal static System.Text.Json.Nodes.JsonNode UnreadableProfile()
+    {
+        var list = Golden("first-run");
+        foreach (var (step, why) in (ReadOnlySpan<(string, string)>)[
+            ("repo", "Sindri couldn't read your profile, so it can't tell which repositories are added."),
+            ("profile", "Sindri couldn't read your profile."),
+            ("agent", "Sindri couldn't read your profile, so it can't tell which agent runs workflows."),
+            ("first-workflow", "Sindri couldn't read your profile, so it can't run a workflow.")])
+        {
+            list = WithFailure(list, step, why, why, UnreadableFix);
+        }
+
+        return list;
+    }
 }

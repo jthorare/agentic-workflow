@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Tests.Setup;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -14,7 +15,7 @@ using Aw.Sindri.Ui.Views;
 using Aw.Sindri.Ui.Views.Setup;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.Setup;
+namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
 /// <summary>
 /// Key frames of the setup checklist (setup spec §7), in Settings at 1440 and 900: a first run, a failed map, a setup that finished; and Home's one line. Rows are named for assistive tech,

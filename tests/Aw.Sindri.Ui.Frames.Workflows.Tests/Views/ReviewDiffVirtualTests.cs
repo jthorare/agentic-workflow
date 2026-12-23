@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Tests.ReviewPage;
 using System.Globalization;
 using System.Net;
 using Avalonia;
@@ -13,7 +14,7 @@ using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.ReviewPage;
+namespace Aw.Sindri.Ui.Frames.Workflows.Tests.Views;
 
 /// <summary>The review diff in the window builds only the rows in view, however many lines the PR changes, and the diff keys still reach a row that was never built (#2776).</summary>
 [Lane(TestLane.Integration)]
@@ -25,7 +26,7 @@ public sealed class ReviewDiffVirtualTests : FrameHost
     private const int LinesPerFile = 100;
 
     // The full golden with one open group of 50 added files, 100 lines each: 5,000 diff lines.
-    private static string BigDiff() => ReviewDiffFixture.BigDiff(FileTotal, LinesPerFile);
+    private static string BigDiff() => ReviewPageFixture.BigDiff(FileTotal, LinesPerFile);
 
     private async Task<(ShellWindow Window, ShellViewModel Shell)> OnBigPage()
     {
@@ -60,7 +61,7 @@ public sealed class ReviewDiffVirtualTests : FrameHost
     public Task J_to_the_last_file_focuses_its_first_line_though_that_row_was_never_built() => OnUi(async () =>
     {
         var (window, shell) = await OnBigPage();
-        var target = ReviewDiffFixture.FilePath(FileTotal - 1) + ":+1";
+        var target = ReviewPageFixture.FilePath(FileTotal - 1) + ":+1";
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Control>(), c => c.Name == "ReviewDiffLine" && string.Equals(c.Tag as string, target, StringComparison.Ordinal));
 
         for (var i = 0; i < FileTotal; i++)
