@@ -56,6 +56,10 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         return (string.Equals(verb, "restart", StringComparison.Ordinal), rest.Contains("--json"), rest.Contains("--no-start"));
     }
 
-    private static string Line(MateStatus status) =>
-        status.Attach is { } attach ? $"mate {status.State} (session {status.Session}; attach: {attach})" : $"mate {status.State} (start it with: sindri mate restart)";
+    private static string Line(MateStatus status) => (status.Attach, string.Equals(status.State, "stopped", StringComparison.Ordinal)) switch
+    {
+        ({ } attach, false) => $"mate {status.State} (session {status.Session}; attach: {attach})",
+        ({ } attach, true) => $"mate stopped (its agent ended; last output: {attach}; start it with: sindri mate restart)",
+        _ => $"mate {status.State} (start it with: sindri mate restart)",
+    };
 }
