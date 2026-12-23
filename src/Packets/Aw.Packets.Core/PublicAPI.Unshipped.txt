@@ -1364,3 +1364,5 @@ const Aw.Packets.Core.Kinds.Scoping.ScopingRules.ScopeLineage = "PKT-SCP-008" ->
 const Aw.Packets.Core.Kinds.Scoping.ScopingRules.ScopeSchema = "PKT-SCP-007" -> string!
 Aw.Packets.Core.Model.CanonicalJson
 static Aw.Packets.Core.Model.CanonicalJson.Bytes(System.Text.Json.Nodes.JsonNode! node) -> byte[]!
+Aw.Packets.Core.Checks.TaskPlanChecks
+static Aw.Packets.Core.Checks.TaskPlanChecks.Run(Aw.Packets.Core.Model.TaskPlan! plan, System.Collections.Generic.IReadOnlySet<string!>! files, System.Collections.Generic.IReadOnlyList<string!>! sharedFiles) -> System.Collections.Generic.IReadOnlyList<Aw.Packets.Core.Checks.CheckResult!>!
