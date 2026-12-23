@@ -112,6 +112,32 @@ public sealed class ReadOnEventTests : IDisposable
     });
 
     [Fact]
+    public void A_board_whose_read_fails_once_after_an_event_is_read_again() => UiPump.Run(async () =>
+    {
+        var (home, _, boards) = Home();
+        var stream = Stream(8);
+        home.Tab = "Boards";
+        await Start(home);
+        var before = Count(Board);
+        _sindri.Drop(Board);
+        _sindri.On(Rows, Waiting(8, question: false));
+        stream.SetResult();
+        await Until(() => Count(Board) > before);
+        await Settle();
+        _sindri.On(Board, Cards("New card"));
+
+        // why: less than the wait before the stream is listened to again, which would read everything anyway
+        for (var i = 0; i < 4 && boards.Cards is not [{ Title: "New card" }]; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Settle();
+        }
+
+        Assert.Equal("New card", Assert.Single(boards.Cards).Title);
+        Assert.Null(boards.Problem);
+    });
+
+    [Fact]
     public void A_tap_while_a_call_runs_still_does_nothing() => UiPump.Run(async () =>
     {
         var runs = 0;
