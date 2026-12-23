@@ -48,8 +48,8 @@
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Button x:Name="DetailContinueStep" Classes="board-btn-primary" Content="Continue" Click="OnContinueStep" IsVisible="{Binding CanContinue}" IsEnabled="{Binding CanPressRerun}"
                       ToolTip.Tip="Finishes the step on its saved branch" AutomationProperties.Name="{Binding ContinueName}" />
-              <Button x:Name="DetailRunAgain" Classes.board-btn-primary="{Binding !CanContinue}" Content="Run again" Click="OnRunAgain" IsEnabled="{Binding CanPressRerun}"
-                      ToolTip.Tip="Starts the failed step over; the steps before it keep their results" AutomationProperties.Name="{Binding RerunName}" />
+              <Button x:Name="DetailRunAgain" Classes.board-btn-primary="{Binding !CanContinue}" Content="{Binding RerunText}" Click="OnRunAgain" IsEnabled="{Binding CanPressRerun}"
+                      ToolTip.Tip="{Binding RerunTip}" AutomationProperties.Name="{Binding RerunName}" />
             </StackPanel>
             <TextBlock x:Name="DetailRerunStatus" Classes="caption subtle" Text="{Binding RerunStatusText}" IsVisible="{Binding IsRerunning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>

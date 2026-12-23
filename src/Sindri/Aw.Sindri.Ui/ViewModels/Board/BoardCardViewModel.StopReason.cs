@@ -46,7 +46,7 @@ internal sealed partial class BoardCardViewModel
         List<string> lines = [.. StopLines];
         if (BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step)
         {
-            lines.Add($"{(IsRunFailed ? "Failed step" : "Step")}: {step}");
+            lines.Add($"{(IsRunFailed && !IsDoneColumn ? "Failed step" : "Step")}: {step}");
         }
 
         lines.Add($"Run: {LatestRunId}");
