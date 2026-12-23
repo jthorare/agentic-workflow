@@ -10,6 +10,9 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     private readonly Dictionary<string, TaskCompletionSource> _holds = new(StringComparer.Ordinal);
 
+    /// <summary>Every route answers that the caller is not known, as it does for a removed phone.</summary>
+    internal bool Refuses { get; set; }
+
     internal List<string> Calls { get; } = [];
 
     internal List<string> Tokens { get; } = [];
@@ -31,6 +34,11 @@ internal sealed class CannedSindri : HttpMessageHandler
         if (_holds.Remove(route, out var hold))
         {
             await hold.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (Refuses)
+        {
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
         return there
