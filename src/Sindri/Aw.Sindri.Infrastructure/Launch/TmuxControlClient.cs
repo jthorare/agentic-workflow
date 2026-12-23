@@ -4,20 +4,6 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary>What became of a call: <see cref="NotSent"/> may be made again another way, <see cref="Unknown"/> never, because tmux may have run it.</summary>
-internal enum TmuxControlState
-{
-    Answered,
-    NotSent,
-    Unknown,
-}
-
-/// <summary>The answers to the lines of one call, in order, when <paramref name="State"/> is answered.</summary>
-internal sealed record TmuxControlAnswer(TmuxControlState State, IReadOnlyList<TmuxControlEvent.Reply> Replies)
-{
-    public bool Ok => State == TmuxControlState.Answered && Replies.All(static r => r.Ok);
-}
-
 /// <summary>
 /// One control client over the pipes of 'tmux -C attach-session'. Commands go out in order and tmux answers in the same order. A call that is not
 /// written and answered in time closes the client, which ends the process: nothing is sent a second time.
@@ -68,7 +54,8 @@ internal sealed class TmuxControlClient : IAsyncDisposable
             }
 
             var replies = await Task.WhenAll(answers).WaitAsync(either.Token).ConfigureAwait(false);
-            return replies.Any(static r => r is null) ? new(TmuxControlState.Unknown, []) : new(TmuxControlState.Answered, replies!);
+            IReadOnlyList<TmuxControlEvent.Reply> answered = [.. replies.OfType<TmuxControlEvent.Reply>()];
+            return answered.Count == replies.Length ? new(TmuxControlState.Answered, answered) : new(TmuxControlState.Unknown, []);
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
         {
@@ -195,6 +182,8 @@ internal sealed class TmuxControlClient : IAsyncDisposable
                 break;
             case TmuxControlEvent.Exited:
                 await Close().ConfigureAwait(false);
+                break;
+            default:   // a line that completes nothing, or tmux's own reply to the attach
                 break;
         }
     }
