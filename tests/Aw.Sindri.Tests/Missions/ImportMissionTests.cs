@@ -43,6 +43,16 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task Two_tasks_with_one_id_are_refused_and_named()
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S1", "", "\"src/b.cs\"")));
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-MISSION-015", result.Error.Code);
+        Assert.Contains("two tasks share the id S1", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async System.Threading.Tasks.Task Import_allows_a_listed_shared_file()
     {
         var both = "\"src/Usage.cs\"";
