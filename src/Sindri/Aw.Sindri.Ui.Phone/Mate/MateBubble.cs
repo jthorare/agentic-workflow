@@ -9,6 +9,8 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 internal sealed class MateBubble : ObservableObject
 {
     private readonly TimeProvider _clock;
+    private const string Hidden = "[REDACTED";
+
     private DateTimeOffset _at;
     private string? _mark;
 
@@ -52,6 +54,9 @@ internal sealed class MateBubble : ObservableObject
     /// <summary>Gets what sends it again.</summary>
     public PhoneCommand Retry { get; private init; }
 
+    /// <summary>Gets when it was sent last.</summary>
+    internal DateTimeOffset Tried { get; private set; }
+
     /// <summary>Gets the id it is sent under; null for a message of the transcript, and for one that Sindri refused.</summary>
     internal string? Id { get; set; }
 
@@ -72,7 +77,28 @@ internal sealed class MateBubble : ObservableObject
     /// <param name="message">The message.</param>
     /// <returns>True when it is.</returns>
     internal bool Is(MateMessageView message) =>
-        string.Equals(message.Text.Trim(), Text, StringComparison.Ordinal) || message.Text.Contains("[REDACTED", StringComparison.Ordinal);
+        message.Text.Trim() is var said && (string.Equals(said, Text, StringComparison.Ordinal) || (said.Contains(Hidden, StringComparison.Ordinal) && IsWithout(said)));
+
+    // Whether a scrubbed text is this one: what stands around the places that were taken out is in this text, in the same order.
+    private bool IsWithout(string scrubbed)
+    {
+        var at = 0;
+        var pieces = scrubbed.Split(Hidden);
+        for (var i = 0; i < pieces.Length; i++)
+        {
+            // each piece after the first begins with the rest of the mark, such as ":token]"
+            var piece = i == 0 ? pieces[i] : pieces[i][(pieces[i].IndexOf(']', StringComparison.Ordinal) + 1)..];
+            var found = i == pieces.Length - 1 ? Text.Length - piece.Length : Text.IndexOf(piece, at, StringComparison.Ordinal);
+            if (found < at || (i == 0 && found > 0) || !Text.AsSpan(found).StartsWith(piece, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            at = found + piece.Length;
+        }
+
+        return true;
+    }
 
     /// <summary>Says what became of it.</summary>
     /// <param name="mark">The words, or null for nothing.</param>
@@ -80,6 +106,7 @@ internal sealed class MateBubble : ObservableObject
     internal void Say(string? mark, bool canRetry = false)
     {
         (_mark, CanRetry) = (mark, canRetry);
+        Tried = string.Equals(mark, MateChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
         OnChanged(nameof(Caption));
     }
 

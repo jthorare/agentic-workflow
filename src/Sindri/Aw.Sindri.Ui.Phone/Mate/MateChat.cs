@@ -50,6 +50,8 @@ internal sealed class MateChat : ObservableObject
         get;
         set
         {
+            // why: the reason was about the text before; the box also writes back what it was given
+            Note = Is(value, field) ? Note : null;
             Set(ref field, value ?? string.Empty);
             _typedFor = Draft.Length == 0 ? null : _typedFor ?? _conversation;
             OnChanged(nameof(CanSend));
@@ -57,10 +59,10 @@ internal sealed class MateChat : ObservableObject
     } = string.Empty;
 
     /// <summary>Gets a value indicating whether Send does something.</summary>
-    public bool CanSend => HasChat && !IsOff && !IsAsking && !_sending && !string.IsNullOrWhiteSpace(Draft);
+    public bool CanSend => CanRetry && !string.IsNullOrWhiteSpace(Draft);
 
     /// <summary>Gets a value indicating whether a message can be sent now.</summary>
-    public bool CanRetry => !_sending;
+    public bool CanRetry => HasChat && !IsOff && !IsAsking && !_sending;
 
     /// <summary>Gets why the last text wasn't sent, or null.</summary>
     public string? Note
@@ -141,7 +143,7 @@ internal sealed class MateChat : ObservableObject
                     // more messages wait
                 }
 
-                await Task.Delay(IsWorking || _lines.HasOpen ? _soon : _calm, _clock, stop).ConfigureAwait(true);
+                await Task.Delay(IsWorking || _lines.Expects ? _soon : _calm, _clock, stop).ConfigureAwait(true);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -192,12 +194,7 @@ internal sealed class MateChat : ObservableObject
             _lines.Divide(_after is null ? MateChatWords.Older : MateChatWords.LeftOut);
         }
 
-        foreach (var message in (view.Messages ?? []).Where(m => _after is not { } last || m.Seq > last))
-        {
-            _lines.Add(message);
-            _after = message.Seq;
-        }
-
+        _after = _lines.Take(view.Messages ?? [], _after);
         Status = Lines.Count == 0 ? MateChatWords.Nothing : null;
     }
 
@@ -228,7 +225,7 @@ internal sealed class MateChat : ObservableObject
     }
 
     private Task Again(MateBubble bubble) =>
-        bubble.CanRetry && !_sending && HasChat && !IsOff && !IsAsking && _conversation is { } conversation && _lines.IsOpen(bubble) ? Post(bubble, conversation) : Task.CompletedTask;
+        bubble.CanRetry && CanRetry && _conversation is { } conversation && _lines.IsOpen(bubble) ? Post(bubble, conversation) : Task.CompletedTask;
 
     // why: the id starts with its time, and Sindri refuses one that is older than all it remembers
     private string NewId() => Guid.CreateVersion7(_clock.GetUtcNow()).ToString("D");
@@ -264,7 +261,7 @@ internal sealed class MateChat : ObservableObject
     {
         if (!sent.IsError)
         {
-            bubble.Say(Is(sent.Value.Outcome, "uncertain") ? MateChatWords.LookThere : MateChatWords.Sent);
+            bubble.Say(sent.Value.Outcome is "delivered" or "sent" ? MateChatWords.Sent : MateChatWords.LookThere);
         }
         else if (CardTalk.IsLost(sent.Error))
         {
@@ -296,5 +293,6 @@ internal sealed class MateChat : ObservableObject
     {
         Set(ref field, value, name);
         OnChanged(nameof(CanSend));
+        OnChanged(nameof(CanRetry));
     }
 }
