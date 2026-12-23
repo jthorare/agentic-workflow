@@ -144,7 +144,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return SindriErrors.HomeActionRefused.With(now.Ask.CannotAnswer ?? "Sindri can't answer this decision yet (fix: answer it where it was asked).");
         }
 
-        var picked = string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal) ? Recommended(payload.Recommended) : Chosen(request, now.Ask.Options, payload.Choices);
+        var picked = string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal) ? Recommended(payload.Recommended) : Chosen(request, now.Ask.Options, payload);
         if (picked.IsError)
         {
             return picked.Error;
@@ -180,7 +180,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
 
     private GraphAnswer BuildAnswer(WorkflowQuestionPayload payload, string picked)
     {
-        var choices = payload.Choices.Count > 0;
+        var choices = payload.Choices.Contains(picked, StringComparer.Ordinal);
         return new GraphAnswer(payload.Run, payload.Node, choices ? null : picked, choices ? picked : null, By()) { Item = payload.Item };
     }
 
@@ -204,29 +204,37 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
         : recommended;
 
     // The answer the person chose, as the question itself words it: the options they read are cleaned, the run wants its own.
-    private static Result<string> Chosen(ActOnDecisionRequest request, IReadOnlyList<string> shown, IReadOnlyList<string> choices)
+    private static Result<string> Chosen(ActOnDecisionRequest request, IReadOnlyList<string> shown, WorkflowQuestionPayload payload)
     {
+        var choices = payload.Choices;
         if (choices.Count == 0)
         {
-            if (request.Choice is not null)
-            {
-                return SindriErrors.HomeActionRefused.With("this question has no options (fix: send the answer as 'text')");
-            }
+            return request.Choice is null
+                ? Typed(request.Text)
+                : SindriErrors.HomeActionRefused.With("this question has no options (fix: send the answer as 'text')");
+        }
 
-            if (string.IsNullOrWhiteSpace(request.Text))
-            {
-                return SindriErrors.HomeTextLength.With("the answer is empty (fix: write it in 'text')");
-            }
-
-            return request.Text.Length > QuestionDelivery.AnswerMax
-                ? SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"an answer is at most {QuestionDelivery.AnswerMax} characters, not {request.Text.Length} (fix: shorten 'text')"))
-                : request.Text;
+        if (payload.FreeText && request.Choice is null && !string.IsNullOrWhiteSpace(request.Text))
+        {
+            return Typed(request.Text);
         }
 
         var matches = request.Choice is { } choice ? choices.Where((_, at) => string.Equals(shown[at], choice, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Take(2).ToList() : [];
         return matches.Count == 1
             ? matches[0]
             : SindriErrors.HomeActionRefused.With($"the answer must be exactly one of the options (fix: send 'choice' as one of: {string.Join(", ", shown)})");
+    }
+
+    private static Result<string> Typed(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return SindriErrors.HomeTextLength.With("the answer is empty (fix: write it in 'text')");
+        }
+
+        return text.Length > QuestionDelivery.AnswerMax
+            ? SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"an answer is at most {QuestionDelivery.AnswerMax} characters, not {text.Length} (fix: shorten 'text')"))
+            : text;
     }
 
     private async ValueTask<Result<ActOnDecisionResponse>> Clarify(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, CancellationToken cancellationToken)

@@ -2749,6 +2749,24 @@
       "confirm": null
     },
     {
+      "action": "SetBoardCardDetails",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/details",
+      "cli": "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetBoardCardHandsOff",
       "class": "desk",
       "allowedCallers": [

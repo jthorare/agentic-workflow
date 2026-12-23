@@ -9,7 +9,8 @@ namespace Aw.Sindri.Host.Remote;
 /// </summary>
 /// <param name="access">Opens the port, in turn with a person's on and off.</param>
 /// <param name="log">Says why the port stayed closed.</param>
-internal sealed partial class RemoteStart(RemoteSwitch access, ILogger<RemoteStart> log) : IHostedLifecycleService, IDisposable
+/// <param name="services">Provides the web host's application lifetime.</param>
+internal sealed partial class RemoteStart(RemoteSwitch access, ILogger<RemoteStart> log, IServiceProvider services) : IHostedLifecycleService, IDisposable
 {
     private readonly CancellationTokenSource _stopping = new();
 
@@ -22,7 +23,9 @@ internal sealed partial class RemoteStart(RemoteSwitch access, ILogger<RemoteSta
 
     public Task StartedAsync(CancellationToken cancellationToken)
     {
-        Opened = Task.Run(Open, CancellationToken.None);   // every hosted service has started here, the web server too
+        // RemoteListener checks for a busy port and waits for the bind only after ApplicationStarted.
+        var lifetime = services.GetRequiredService<IHostApplicationLifetime>();
+        _ = lifetime.ApplicationStarted.Register(() => Opened = Task.Run(Open, CancellationToken.None));
         return Task.CompletedTask;
     }
 

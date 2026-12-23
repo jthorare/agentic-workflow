@@ -62,7 +62,7 @@ public sealed class RemoteScopeTests
     [Fact]
     public void Remote_off_and_revoke_never_read_the_views()
     {
-        var rows = _catalog.Rows.Where(static r => r.Action.Value is "TurnRemoteOff" or "RevokeDevice").ToList();
+        var rows = _catalog.Rows.Where(static r => string.Equals(r.Action.Value, "TurnRemoteOff", StringComparison.Ordinal) || string.Equals(r.Action.Value, "RevokeDevice", StringComparison.Ordinal)).ToList();
 
         Assert.Equal(2, rows.Count);
         Assert.All(rows, static r => Assert.False(r.ReadsViews));
