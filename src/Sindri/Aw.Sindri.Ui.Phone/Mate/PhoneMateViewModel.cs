@@ -94,7 +94,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         }
     }
 
-    /// <summary>Gets a value indicating whether the button shows: the Mate's state is known and no start runs.</summary>
+    /// <summary>Gets a value indicating whether the button shows: the Mate's state was read or failed to read, and no start or question is up.</summary>
     public bool ShowsAction => (_status is not null || _unread) && !IsStarting && !IsAsking;
 
     /// <summary>Gets a value indicating whether "are you sure" shows.</summary>
@@ -148,7 +148,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         Detach();
     }
 
-    /// <summary>Reads where the Mate stands. A failed read keeps what shows.</summary>
+    /// <summary>Reads where the Mate stands. A failed read keeps the terminal and offers only "Try again".</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the answer is in.</returns>
     internal async Task Refresh(CancellationToken cancellationToken)
@@ -256,9 +256,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         var replaced = _status is null || !Is(_status, status.State);
         (_status, _unread) = (status, false);
         // why: the computer stops the old Mate before it starts the new one, so "stopped" after a failed try must not hide why it failed
-        if (replaced && Is(status, "running"))
+        if ((replaced && Is(status, "running")) || (_cantTell && !Is(status, "stopped")))
         {
-            (_failed, _cantTell) = (null, false); // said until the Mate comes to run or the next try
+            (_failed, _cantTell) = (null, false); // said until the Mate comes to run, "cannot tell" until it can, or the next try
         }
 
         Message = _failed ?? status.State switch
