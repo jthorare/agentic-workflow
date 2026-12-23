@@ -358,7 +358,7 @@ public sealed class RemoteAccessServiceTests
     {
         var phone = await Pair("phone");
         using var open = _connections.Register(phone.DeviceId);
-        using var registration = open.Token.Register(static () => throw new InvalidOperationException("a callback"));
+        await using var registration = open.Token.Register(static () => throw new InvalidOperationException("a callback"));
 
         Assert.True((await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
 
@@ -382,7 +382,7 @@ public sealed class RemoteAccessServiceTests
     [Fact]
     public async Task A_pairing_leaves_a_line_and_a_banner_for_the_owner_without_the_code_or_the_credential()
     {
-        using var home = new TempDirectory();
+        using var home = new TempHome();
         var os = new FakeOsNotifier();
         using var file = new FileDeskNotices(new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml")), os, SliceHarness.Json);
         _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
