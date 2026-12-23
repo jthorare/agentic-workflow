@@ -3564,7 +3564,7 @@ static Aw.Meta.Core.Watch.PrComments.operator !=(Aw.Meta.Core.Watch.PrComments? 
 static Aw.Meta.Core.Watch.PrComments.operator ==(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
 Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
 Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, string! typed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
-Aw.Meta.Core.Coordination.RepoCommands.AllChecks(string! repo, int pr, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>>
+Aw.Meta.Core.Coordination.RepoCommands.AllChecks(string! repo, int pr, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>!>
 const Aw.Meta.Core.Gate.CiGate.ChecksStep = "checks" -> string!
 static Aw.Meta.Core.Gate.CiGate.CheckSteps(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, bool all) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
 static Aw.Meta.Core.Gate.CiGate.Review(string! decision, System.Collections.Generic.IReadOnlyList<string!>? changesRequestedBy, bool requireApproval) -> (bool Ok, string! Detail)
@@ -3577,3 +3577,7 @@ Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.get -> System.Collections.Gen
 Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.init -> void
 Aw.Meta.Core.Merge.MergeFacts.LiveChecks.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>?
 Aw.Meta.Core.Merge.MergeFacts.LiveChecks.init -> void
+Aw.Meta.Core.Coordination.CiGateReader
+Aw.Meta.Core.Coordination.CiGateReader.CiGateReader(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IGateStore! gates, System.TimeProvider! clock) -> void
+Aw.Meta.Core.Coordination.CiGateReader.Read(Aw.Meta.Core.Config.TeamConfig! team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Gate.GateRecord!>!>
+Aw.Meta.Core.Coordination.CiGateReader.ReadIfStale(int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>

@@ -20,12 +20,18 @@ namespace Aw.Meta.Features.MergeRun;
 /// <param name="gates">Finds the merge of a pull request that was merged already.</param>
 /// <param name="recorder">Records the merge, or the hand-over to GitHub's merge queue.</param>
 /// <param name="events">Writes merge.recorded once a merge is recorded; null writes none.</param>
-internal sealed class MergeRunService(MergeReadiness readiness, RepoCommands repo, IGateStore gates, MergeRecorder recorder, MergeEventWriter? events = null)
+internal sealed class MergeRunService(MergeReadiness readiness, RepoCommands repo, IGateStore gates, MergeRecorder recorder, CiGateReader ci, MergeEventWriter? events = null)
     : IService<MergeRunRequest, MergeRunResponse>
 {
     public async ValueTask<Result<MergeRunResponse>> Handle(MergeRunRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var refreshed = await ci.ReadIfStale(request.Pr, cancellationToken).ConfigureAwait(false);
+        if (refreshed.IsError)
+        {
+            return refreshed.Error;
+        }
+
         var assessed = await readiness.Assess(request.Pr, cancellationToken).ConfigureAwait(false);
         if (assessed.IsError)
         {

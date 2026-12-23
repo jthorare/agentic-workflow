@@ -25,11 +25,11 @@ public static class CiGate
         ArgumentNullException.ThrowIfNull(pull);
         ArgumentNullException.ThrowIfNull(checks);
         rules ??= GateConfig.Empty;
-        var review = Review(pull.ReviewDecision, pull.ChangesRequestedBy, rules.RequireApproval);
+        var (allowed, detail) = Review(pull.ReviewDecision, pull.ChangesRequestedBy, rules.RequireApproval);
         return
         [
             .. CheckSteps(checks, rules.UsesAllChecks),
-            new GateStep(ReviewStep, Verdict(review.Ok), review.Detail),
+            new GateStep(ReviewStep, Verdict(allowed), detail),
             new GateStep(MergeStateStep, Verdict(pull.MergeState == "CLEAN"), pull.MergeState.Length == 0 ? "unknown" : pull.MergeState),
         ];
     }
