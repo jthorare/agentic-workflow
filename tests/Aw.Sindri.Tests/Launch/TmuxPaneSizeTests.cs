@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
@@ -16,10 +17,15 @@ public sealed class TmuxPaneSizeTests : IDisposable
 {
     private const string Session = "sindri-abcd1234";
     private readonly PrivateTmux _tmux = new();
+    private TmuxTerminalPaneSource? _source;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => _tmux.Dispose();
+    public void Dispose()
+    {
+        _source?.Dispose();
+        _tmux.Dispose();
+    }
 
     [Fact]
     public async Task Closing_gives_a_detached_window_the_size_it_had()
@@ -46,6 +52,72 @@ public sealed class TmuxPaneSizeTests : IDisposable
         Assert.Equal("90 25", Size());
     }
 
+    [Theory]
+    [InlineData(45, 30)]
+    [InlineData(70, 28)]
+    public async Task A_view_that_died_silently_does_not_make_its_size_the_original_one(int cols, int rows)
+    {
+        var dead = await Open();
+        Assert.True((await dead.Resize(new HostSize(45, 30), Token)).IsSuccess);
+        var back = await View();   // the phone is back before the dead view is noticed
+        Assert.True((await back.Resize(new HostSize(cols, rows), Token)).IsSuccess);
+
+        await dead.DisposeAsync();
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"{cols} {rows}"), Size());   // the view on screen keeps its size
+        Assert.True((await back.Resize(new HostSize(60, 20), Token)).IsSuccess);
+        await back.DisposeAsync();
+
+        Assert.Equal("120 36", Size());
+    }
+
+    [Fact]
+    public async Task A_view_that_leaves_gives_the_window_back_to_the_view_that_is_still_open()
+    {
+        var computer = await Open();
+        Assert.True((await computer.Resize(new HostSize(100, 40), Token)).IsSuccess);
+        var phone = await View();
+        Assert.True((await phone.Resize(new HostSize(45, 30), Token)).IsSuccess);
+
+        await phone.DisposeAsync();
+        Assert.Equal("100 40", Size());
+        await computer.DisposeAsync();
+
+        Assert.Equal("120 36", Size());
+    }
+
+    [Fact]
+    public async Task A_size_someone_else_gave_between_two_views_is_the_one_that_comes_back()
+    {
+        var first = await Open();
+        Assert.True((await first.Resize(new HostSize(45, 30), Token)).IsSuccess);
+        Assert.NotNull(_tmux.Run("resize-window", "-t", Session, "-x", "90", "-y", "25"));
+        var second = await View();
+        Assert.True((await second.Resize(new HostSize(50, 20), Token)).IsSuccess);
+
+        await first.DisposeAsync();
+        Assert.Equal("50 20", Size());
+        await second.DisposeAsync();
+
+        Assert.Equal("90 25", Size());
+    }
+
+    [Fact]
+    public async Task A_foreign_window_is_never_resized()
+    {
+        await (await Open()).DisposeAsync();
+        using var source = Source(foreign: true);
+        var one = await View(source);
+        var two = await View(source);
+
+        Assert.True((await one.Resize(new HostSize(45, 30), Token)).IsSuccess);
+        Assert.True((await two.Resize(new HostSize(60, 20), Token)).IsSuccess);
+        await one.DisposeAsync();
+        await two.DisposeAsync();
+
+        Assert.Equal("120 36", Size());
+        Assert.Equal(string.Empty, _tmux.Run("show-options", "-w", "-v", "-t", Session, "window-size")?.Trim());
+    }
+
     private string? Size() => _tmux.Run("display-message", "-p", "-t", Session, "#{window_width} #{window_height}")?.Trim();
 
     private async Task<IOpenTerminalPane> Open()
@@ -56,9 +128,17 @@ public sealed class TmuxPaneSizeTests : IDisposable
             Size = new HostSize(120, 36),
         };
         Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
-        var source = new TmuxTerminalPaneSource(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, Foreign: false)));
-        return (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token)).Value;
+        return await View();
     }
+
+    // One source serves every view of a session, as in Sindri.
+    private Task<IOpenTerminalPane> View() => View(_source ??= Source(foreign: false));
+
+    private static async Task<IOpenTerminalPane> View(TmuxTerminalPaneSource source) =>
+        (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token)).Value;
+
+    private TmuxTerminalPaneSource Source(bool foreign) =>
+        new(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, foreign)));
 
     private sealed class OneTarget(Result<TerminalTarget> answer) : ITerminalPaneLocator
     {
