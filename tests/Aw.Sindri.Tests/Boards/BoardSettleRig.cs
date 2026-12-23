@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing.Boards;
@@ -76,6 +77,25 @@ internal sealed class BoardSettleRig : IDisposable
         var id = made.WorktreeId!.Value;
         await Cards.H.Record(EventTypes.WorktreeTracked, new WorktreeTracked(id, "acme/api", made.Path, branch, Session: null, card, pr), "test.tracked:" + id.Value);
         return made;
+    }
+
+    /// <summary>
+    /// The worktree a workflow run made for one node, as a launch leaves it (issue 5849): under the checkout's '.claude/worktrees', on the node's branch at main, and in no registry. The run is recorded and folded into the views.
+    /// </summary>
+    internal async Task<(string Path, string Branch)> RunTree(string trigger, string node = "build", bool ended = true)
+    {
+        var run = CardGateRig.Run(++_runs);
+        await Cards.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "human:cli", WorkflowRunMode.Live), "test.run-started:" + run.Value);
+        if (ended)
+        {
+            await Cards.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "succeeded", Error: null, "human:cli", WorkflowRunMode.Live), "test.run-finished:" + run.Value);
+        }
+
+        await Cards.H.Boards.CatchUp();
+        var address = NodeRunAddress.Of(run, NodeId.From(node));
+        var path = RunAgentLaunches.WorktreeFor(address, Trees.Repo.Path);
+        _ = await Trees.Repo.Git("worktree", "add", "-q", "-b", address.WorkBranch, path, "main");
+        return (path, address.WorkBranch);
     }
 
     /// <summary>Turns a revision of the workflow on, as the activate slice does: the store first, then the event with who asked.</summary>
