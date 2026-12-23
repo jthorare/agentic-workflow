@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
@@ -36,12 +37,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        var run = listed.Value
-            .Where(r => !string.Equals(r.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) && CardBoundRun.CardOf(r.Trigger) == detail.Card.Id
-                && (string.Equals(r.Status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal)
-                    || string.Equals(r.Status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal)))
-            .OrderByDescending(static r => r.StartedAt).ThenByDescending(static r => r.Sequence)
-            .FirstOrDefault();
+        var run = LiveRun(listed.Value, detail.Card.Id);
         if (run is not null)
         {
             var asked = await Questions(run, cancellationToken).ConfigureAwait(false);
@@ -50,19 +46,22 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
                 return asked.Error;
             }
 
-            if (asked.Value.Count > 1)
+            if (asked.Value.Count > 0)
             {
-                return Unavailable("The run asks more than one question; answer each from the run.");
-            }
-
-            if (asked.Value.Count == 1)
-            {
-                return asked.Value[0];
+                return asked.Value.Count == 1 ? asked.Value[0] : Unavailable("The run asks more than one question; answer each from the run.");
             }
         }
 
         return await Terminal(detail, run, cancellationToken).ConfigureAwait(false);
     }
+
+    private static WorkflowRunRow? LiveRun(IReadOnlyList<WorkflowRunRow> runs, BoardCardId card) =>
+        runs.Where(r => !string.Equals(r.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) && CardBoundRun.CardOf(r.Trigger) == card && IsOpen(r.Status))
+            .OrderByDescending(static r => r.StartedAt).ThenByDescending(static r => r.Sequence)
+            .FirstOrDefault();
+
+    private static bool IsOpen(string status) =>
+        string.Equals(status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal) || string.Equals(status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal);
 
     private async ValueTask<Result<IReadOnlyList<CardReplyTarget>>> Questions(WorkflowRunRow run, CancellationToken cancellationToken)
     {

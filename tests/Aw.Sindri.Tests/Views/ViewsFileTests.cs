@@ -206,7 +206,7 @@ public sealed class ViewsFileTests : IDisposable
         Assert.Equal(50, opened.SchemaVersion);
         Assert.Contains("view_board_card_replies", Tables(path), StringComparer.Ordinal);
         var reset = (await views.Store.Reset(ViewNames.All, ViewSchema.Version, new FakeTimeProvider().GetUtcNow(), 0, Token)).Value;
-        Assert.True(reset is { Cursor: 0, Rebuilding: true, SchemaVersion: 51 });
+        Assert.True(reset is { Cursor: 0, Rebuilding: true, SchemaVersion: ViewSchema.Version });
     }
 
     private static long Count(string path, string table)

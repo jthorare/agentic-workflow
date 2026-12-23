@@ -6,6 +6,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects;
@@ -19,13 +20,14 @@ namespace Aw.Sindri.Features.Boards;
 /// Preserves immutable Linear UUID card identity, maps Linear state types to columns, never touches hands-off cards, never drops existing PR links or history, and attributes
 /// every write to the active <see cref="CallerContext"/>.
 /// </summary>
-internal sealed class BoardLinearProjectSync(
+internal sealed partial class BoardLinearProjectSync(
     IViewReader views,
     IApprovedProfile approvals,
     IContextEngine engine,
     IBoardCards cards,
     ICardAutomationGate gate,
-    ICallerContextAccessor callers)
+    ICallerContextAccessor callers,
+    AssignedSources? assigned = null)
 {
     private const int MaxPages = 20;
 
@@ -63,17 +65,23 @@ internal sealed class BoardLinearProjectSync(
     internal async ValueTask<Result<SyncBoardLinearResponse>> SyncBoard(BoardRow board, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(board);
+        if (board.Assignee is not null)
+        {
+            return await SyncAssigned(board.Id, cancellationToken).ConfigureAwait(false);
+        }
+
         if (string.IsNullOrWhiteSpace(board.ProjectKey))
         {
             return SindriErrors.InvalidInput.With($"Board {board.Id.Value} is not linked to a Linear project");
         }
 
-        var resolved = await ResolveProjectKey(views, board.ProjectKey, cancellationToken).ConfigureAwait(false);
-        if (resolved.IsError || resolved.Value is not { } canonical || !DefaultBoard.TryLinearProjectKey(canonical, out var projectSuffix) || !ExternalId.TryFrom(projectSuffix, out var externalId))
+        var linked = await LinkedProject(board.ProjectKey, cancellationToken).ConfigureAwait(false);
+        if (linked.IsError)
         {
-            return resolved.IsError ? resolved.Error : SindriErrors.InvalidInput.With($"'{board.ProjectKey}' is not a valid Linear project key");
+            return linked.Error;
         }
 
+        var (canonical, externalId) = linked.Value;
         var scopes = await Scopes(cancellationToken).ConfigureAwait(false);
         if (scopes.IsError)
         {
@@ -91,6 +99,19 @@ internal sealed class BoardLinearProjectSync(
         return existing.IsError
             ? existing.Error
             : await ApplyAll(new SyncTarget(board, canonical, existing.Value, workspace), issues.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<(string Canonical, ExternalId Project)>> LinkedProject(string typed, CancellationToken cancellationToken)
+    {
+        var resolved = await ResolveProjectKey(views, typed, cancellationToken).ConfigureAwait(false);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        return resolved.Value is { } canonical && DefaultBoard.TryLinearProjectKey(canonical, out var suffix) && ExternalId.TryFrom(suffix, out var project)
+            ? (canonical, project)
+            : SindriErrors.InvalidInput.With($"'{typed}' is not a valid Linear project key");
     }
 
     private async ValueTask<Result<SyncBoardLinearResponse>> ApplyAll(SyncTarget target, List<LinearIssueRow> issues, CancellationToken cancellationToken)
@@ -117,25 +138,32 @@ internal sealed class BoardLinearProjectSync(
         var cardId = BoardCardIds.For(target.Board.Id, source);
         var hasCard = target.Existing.TryGetValue(cardId, out var current);
         var column = BoardLinearColumnMap.Map(issue.Fields.StateType, target.Board.Columns, hasCard);
-        // why: a removed card for the same issue under another source (added by hand) must not come back as a Linear card
-        var removed = !hasCard && target.Existing.Values.Any(c => c.Removed && string.Equals(c.IssueKey?.Trim(), issue.Fields.Identifier?.Trim(), StringComparison.OrdinalIgnoreCase) && c.IssueKey is not null);
-        if (column is null || removed || current is { HandsOff: true } or { Archived: true })
+        if (column is null || (!hasCard && WasRemoved(target, issue.Fields.Identifier)) || current is { HandsOff: true } or { Archived: true })
         {
             return IssueOutcome.Skip();
         }
 
-        var rawTitle = string.IsNullOrWhiteSpace(issue.Title) ? issue.Fields.Identifier : issue.Title;
-        var title = SafeText.Line(SafeText.Escape(rawTitle), BoardCardRules.MaxTitle);
-        if (title.Length == 0)
-        {
-            title = SafeText.Line(SafeText.Escape(issue.Key.Value), BoardCardRules.MaxTitle);
-        }
-
-        var issueKey = string.IsNullOrWhiteSpace(issue.Fields.Identifier) ? null : SafeText.Line(SafeText.Escape(issue.Fields.Identifier), 40);
-        var upsert = new BoardCardUpsert(target.Board.Id, source, title, issueKey, column);
+        var upsert = Wanted(target.Board.Id, source, new IssueText(issue.Title, issue.Fields.Identifier, issue.Key.Value), column);
         return hasCard
             ? await UpdateExisting(cardId, upsert, column, cancellationToken).ConfigureAwait(false)
             : await AddNew(upsert, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a removed card for the same issue under another source (added by hand) must not come back as a Linear card
+    private static bool WasRemoved(SyncTarget target, string? identifier) =>
+        target.Existing.Values.Any(c => c.Removed && c.IssueKey is not null && string.Equals(c.IssueKey.Trim(), identifier?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private static BoardCardUpsert Wanted(BoardId board, BoardCardSource source, IssueText issue, string column)
+    {
+        var (rawTitle, identifier, fallback) = issue;
+        var title = SafeText.Line(SafeText.Escape(string.IsNullOrWhiteSpace(rawTitle) ? identifier ?? string.Empty : rawTitle), BoardCardRules.MaxTitle);
+        if (title.Length == 0)
+        {
+            title = SafeText.Line(SafeText.Escape(fallback), BoardCardRules.MaxTitle);
+        }
+
+        var issueKey = string.IsNullOrWhiteSpace(identifier) ? null : SafeText.Line(SafeText.Escape(identifier), 40);
+        return new BoardCardUpsert(board, source, title, issueKey, column);
     }
 
     private async ValueTask<Result<IssueOutcome>> AddNew(BoardCardUpsert upsert, CancellationToken cancellationToken)
@@ -252,44 +280,5 @@ internal sealed class BoardLinearProjectSync(
 
         var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         return parts.Length >= 2 ? parts[0] : null;
-    }
-
-    private static long? Max(long? a, long? b) => a is null ? b : b is null ? a : Math.Max(a.Value, b.Value);
-
-    private sealed record SyncTarget(BoardRow Board, string CanonicalProjectKey, Dictionary<BoardCardId, BoardCardRow> Existing, string? Workspace);
-
-    private sealed record IssueOutcome(OutcomeKind Kind, long? Sequence)
-    {
-        internal static IssueOutcome Add(long? seq) => new(OutcomeKind.Added, seq);
-
-        internal static IssueOutcome Update(long? seq) => new(OutcomeKind.Updated, seq);
-
-        internal static IssueOutcome Skip() => new(OutcomeKind.Skipped, Sequence: null);
-    }
-
-    private enum OutcomeKind { Added, Updated, Skipped }
-
-    private sealed class Counts
-    {
-        internal int Added { get; private set; }
-
-        internal int Updated { get; private set; }
-
-        internal int Skipped { get; private set; }
-
-        internal long? MaxSequence { get; private set; }
-
-        internal void Record(IssueOutcome outcome)
-        {
-            switch (outcome.Kind)
-            {
-                case OutcomeKind.Added: Added++; break;
-                case OutcomeKind.Updated: Updated++; break;
-                case OutcomeKind.Skipped:
-                default: Skipped++; break;
-            }
-
-            MaxSequence = Max(MaxSequence, outcome.Sequence);
-        }
     }
 }

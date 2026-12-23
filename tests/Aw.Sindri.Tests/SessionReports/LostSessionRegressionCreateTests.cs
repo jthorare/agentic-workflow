@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
@@ -27,7 +28,7 @@ public sealed class LostSessionRegressionCreateTests
         var liveness = host.App.Services.GetRequiredService<LaunchLiveness>();
         liveness.Beat(launch, host.Now());
         var creates = Enumerable.Range(0, 4)
-            .Select(i => host.Http.Ask(Post("/sindri/worktrees", $$"""{"branch":"fix/{{i}}","repo":"demo"}""", Human(host.Token.Value))))
+            .Select(i => host.Http.Ask(Post("/sindri/worktrees", $$"""{"branch":"fix/{{i.ToString(CultureInfo.InvariantCulture)}}","repo":"demo"}""", Human(host.Token.Value))))
             .ToArray();
         try
         {
@@ -62,7 +63,7 @@ public sealed class LostSessionRegressionCreateTests
 
     private static async Task QueuedCreatesRefused(FakeTimeProvider clock, Task<Answer>[] creates, CancellationToken cancellationToken)
     {
-        while (creates.Count(static c => c.IsCompleted) < 3)
+        while (!creates.Where(static c => c.IsCompleted).Skip(2).Any())
         {
             clock.Advance(TimeSpan.FromSeconds(6));
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, cancellationToken);

@@ -80,6 +80,16 @@ public sealed class PrePushGuardTests : IDisposable
         Assert.Equal(0, (await RunHook(HookPath(repo), worktree: null, pushed: "refs/heads/main", scanExit: 1)).Exit);
     }
 
+    // why: the hook exits without reading where no worktree variable is set; far more refs than a pipe holds make that write fail every time, not once in many runs
+    [Fact]
+    public async Task The_hook_that_reads_nothing_still_passes_a_push_of_very_many_refs()
+    {
+        var repo = await Repo();
+        _ = await PrePushGuard.Install(repo.Path, Token);
+
+        Assert.Equal(0, (await RunHook(HookPath(repo), worktree: null, pushed: "refs/heads/main", scanExit: 1, refs: 5000)).Exit);
+    }
+
     [Fact]
     public async Task Our_own_hook_is_installed_again_without_error()
     {
@@ -226,7 +236,7 @@ public sealed class PrePushGuardTests : IDisposable
     private static string HookPath(TempGitRepo repo) => Path.Combine(repo.Path, ".git", "hooks", "pre-push");
 
     // Runs the hook as git does, with a stub 'sindri' on PATH that answers the scan with scanExit.
-    private static async Task<(int Exit, string Error)> RunHook(string hook, string? worktree, string pushed, int scanExit)
+    private static async Task<(int Exit, string Error)> RunHook(string hook, string? worktree, string pushed, int scanExit, int refs = 1)
     {
         using var bin = new TempHome();
         var stub = Path.Combine(bin.Path, "sindri");
@@ -246,8 +256,15 @@ public sealed class PrePushGuardTests : IDisposable
 
         using var process = Process.Start(start)!;   // why: Start returns a process for a command it found
         var error = process.StandardError.ReadToEndAsync(Token);
-        await process.StandardInput.WriteAsync($"refs/heads/work {new string('1', 40)} {pushed} {new string('0', 40)}\n");
-        process.StandardInput.Close();
+        try
+        {
+            await process.StandardInput.WriteAsync(string.Concat(Enumerable.Repeat($"refs/heads/work {new string('1', 40)} {pushed} {new string('0', 40)}\n", refs)));
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // why: a hook may exit before it reads every ref, and git ignores that broken pipe too; the exit code and the error text still judge the hook
+        }
         await process.WaitForExitAsync(Token);
         return (process.ExitCode, await error);
     }

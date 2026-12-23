@@ -95,7 +95,7 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
 
         File.WriteAllText(path, "100 heavy-job\n");
         File.SetLastWriteTimeUtc(path, KnownInstants.Epoch.UtcDateTime);
-        Expect.Equal(new LaunchLockWait("heavy-job", DateTimeOffset.FromUnixTimeSeconds(100), KnownInstants.Epoch), files.LockWait(A.FirstLaunchId)!);
+        Expect.Equal(new LaunchLockWait("heavy-job", DateTimeOffset.FromUnixTimeSeconds(100), KnownInstants.Epoch), files.LockWait(A.FirstLaunchId));
 
         files.Forget(A.FirstLaunchId);
         Expect.True(!File.Exists(path));

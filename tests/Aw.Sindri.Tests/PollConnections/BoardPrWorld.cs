@@ -22,7 +22,6 @@ internal sealed class BoardPrWorld
 {
     private readonly bool _observe;
     private readonly EventFactory _factory;
-    private FlakyViewStore? _cards;
 
     private BoardPrWorld(bool observe)
     {
@@ -35,13 +34,13 @@ internal sealed class BoardPrWorld
     public InMemoryViewStore Views { get; } = new(SliceHarness.Json);
 
     /// <summary>What the observation step reads the cards through; its reads can be made to fail.</summary>
-    public FlakyViewStore Cards => _cards ??= new FlakyViewStore(Views);
+    public FlakyViewStore Cards => field ??= new FlakyViewStore(Views);
 
     public BoardPrPoller Poller { get; } = new();
 
     public InMemorySindriStore Ledger => Poll.Connections.Ledger;
 
-    private static ConnectionName Name { get; } = ConnectionName.From("github:work");
+    private static ConnectionName Name { get; } = ConnectionName.Parse("github:work").Value;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 

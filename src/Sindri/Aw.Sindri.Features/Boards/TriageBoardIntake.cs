@@ -21,7 +21,7 @@ internal sealed class TriageBoardIntake(
     IBoardBindingDispatcher dispatcher,
     IProjectorStatus progress) : ITriageBoardIntake
 {
-    private const string BoardName = "Triage";
+    internal const string BoardName = "Triage";
     private const string PreferredColumn = "To Do";
     private const string FallbackColumn = "Backlog";
     private const string LinkSource = "linear:triage";
@@ -90,10 +90,15 @@ internal sealed class TriageBoardIntake(
             return existing.Error;
         }
 
-        var removed = existing.Value is null ? await RemovedFor(board.Id, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false) : Results.Success<BoardCardRow?>(value: null);
-        if (removed.IsError || removed.Value is not null)
+        var removed = await RemovedFor(board.Id, existing.Value, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false);
+        if (removed.IsError)
         {
-            return removed.IsError ? removed.Error : new TriageBoardCardAdded(board.Id, board.Name, removed.Value!.Id, removed.Value.Column);
+            return removed.Error;
+        }
+
+        if (removed.Value is { } gone)
+        {
+            return new TriageBoardCardAdded(board.Id, board.Name, gone.Id, gone.Column);
         }
 
         var upserted = await cards.Upsert(new BoardCardUpsert(board.Id, source, CleanTitle(issue), CleanKey(issue.Key), column), cancellationToken).ConfigureAwait(false);
@@ -117,9 +122,9 @@ internal sealed class TriageBoardIntake(
     }
 
     // why: a removed card for the same issue under another source (added by hand) must not come back as a new card
-    private async ValueTask<Result<BoardCardRow?>> RemovedFor(BoardId board, string? issueKey, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardCardRow?>> RemovedFor(BoardId board, BoardCardRow? existing, string? issueKey, CancellationToken cancellationToken)
     {
-        if (issueKey is null)
+        if (existing is not null || issueKey is null)
         {
             return Results.Success<BoardCardRow?>(value: null);
         }

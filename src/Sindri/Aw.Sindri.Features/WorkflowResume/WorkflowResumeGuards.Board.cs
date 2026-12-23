@@ -90,9 +90,39 @@ internal sealed partial class WorkflowResumeGuards
         }
 
         var cards = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.IssueKey, alias.Value, cancellationToken).ConfigureAwait(false);
-        return cards.IsError
-            ? cards.Error
-            : cards.Value.OrderBy(static c => c.Removed).FirstOrDefault();
+        if (cards.IsError)
+        {
+            return cards.Error;
+        }
+
+        return await Preferred(cards.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<BoardCardRow?>> Preferred(IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
+    {
+        // why: main prefers a live card over a removed one; a hands-off live card stops the resume whichever board it is on
+        var ordered = cards.OrderBy(static c => c.Removed).ToList();
+        if (ordered.FirstOrDefault(static c => c.HandsOff && !c.Removed) is { } paused)
+        {
+            return paused;
+        }
+
+        foreach (var card in ordered.Where(static c => !c.Removed))
+        {
+            var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
+            if (board.IsError)
+            {
+                return board.Error;
+            }
+
+            // why: an assigned-to-me card mirrors Linear; its copy on another board is the one a run is about
+            if (board.Value?.Assignee is null)
+            {
+                return card;
+            }
+        }
+
+        return ordered.FirstOrDefault();
     }
 
     private static Result<BoardCardRow?> ValidateCard(BoardCardRow? card, long? expectedCardVersion)

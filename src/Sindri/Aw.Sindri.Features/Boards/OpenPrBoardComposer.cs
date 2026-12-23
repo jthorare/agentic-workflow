@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Composes a board at read time (D14 open-PR radar): the stored cards (views.db 0018) with the live state of the open PR each is bound to, and the open PRs no card on any board
-/// is bound to as PR-only cards. The PRs are Context's stored open PR records (<see cref="IReviewFacts"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
+/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="IReviewFacts"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
 /// removed_at IS NULL AND blocked = 0, under the caller's audience); a PR's CI is the cached per-head review summary, and a head with none reads as "CI unknown". Nothing here
 /// calls GitHub or writes a row, so a 'views rebuild' loses nothing: the radar is never stored.
 /// </summary>
@@ -80,38 +80,55 @@ internal sealed class OpenPrBoardComposer(
         BoardRow board, LocalWork local, (ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine, IReadOnlyList<RepoEntry> Repos) inputs, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var open = inputs.Snapshot.Pulls
-            .Where(p => board.Repo is null || string.Equals(p.Repo, board.Repo, StringComparison.OrdinalIgnoreCase))
-            .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
-            .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
-        var boardCards = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
-        var unbound = open.Where(o => !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
+        var open = OpenPulls(board, inputs.Snapshot);
+        var stored = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
+        var boardCards = stored.Where(c => board.Shows(c.Id)).ToList();
+        var unbound = open.Where(o => board.Assignee is null && !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
         var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
 
-        var cards = new List<BoardCardView>(boardCards.Count);
-        var handsOff = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var card in boardCards)
+        var bound = boardCards.Select(c => (c, c.PrimaryPr is { } pr && open.TryGetValue(Key(pr), out var pull) ? pull : null)).ToList();
+        var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live), statuses, cancellationToken).ConfigureAwait(false);
+        var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live), statuses, cancellationToken).ConfigureAwait(false);
+        var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
+        var removed = Removed(local, board.Id);
+        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
-            var pr = card.PrimaryPr is { } bound && open.TryGetValue(Key(bound), out var pull) ? await Status(pull, inputs.Sync, now, cancellationToken).ConfigureAwait(false) : null;
+            Removed = removed.Count > 0 ? removed : null,
+            SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
+            Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
+        };
+    }
+
+    private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>
+        snapshot.Pulls
+            .Where(p => board.Repo is null || string.Equals(p.Repo, board.Repo, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
+            .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
+
+    private static List<BoardCardRow> Removed(LocalWork local, BoardId board) =>
+        [.. local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
+
+    // the board's own cards, each with its open PR's state; also the PRs a hands-off card holds, which don't count as left behind
+    private async ValueTask<(List<BoardCardView> Cards, HashSet<string> HandsOff)> Cards(
+        List<(BoardCardRow Card, ReviewPull? Pull)> bound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
+    {
+        var cards = new List<BoardCardView>(bound.Count);
+        var handsOff = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (card, pull) in bound)
+        {
+            var pr = pull is null ? null : await Status(pull, at.Sync, at.Now, cancellationToken).ConfigureAwait(false);
             if (pr is not null)
             {
                 statuses[pr.Pr] = pr;
                 _ = card.HandsOff && handsOff.Add(pr.Pr);
             }
 
-            var sessions = live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
-            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = live.BlocksOf(sessions) });
+            var sessions = at.Live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
+            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions) });
         }
 
-        var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live), statuses, cancellationToken).ConfigureAwait(false);
-        var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
-        var removed = local.Cards.Where(c => c.Board == board.Id && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).ToList();
-        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
-        {
-            Removed = removed.Count > 0 ? removed : null,
-            SessionOnly = live.SessionOnly.Count > 0 ? live.SessionOnly : null,
-        };
+        return (cards, handsOff);
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review

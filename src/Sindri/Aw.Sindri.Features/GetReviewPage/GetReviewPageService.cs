@@ -85,8 +85,7 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
         var made = await facts.Read(ask, read.Value, cancellationToken).ConfigureAwait(false);
         var page = ReviewPageBuilder.Build(made);
         page = await WithGuide(ask.Pull, page, made, cancellationToken).ConfigureAwait(false);
-        await cache.Save(ask.Pull, page, made, cancellationToken).ConfigureAwait(false);
-        return page;
+        return await cache.Save(ask.Pull, page, made, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<ReviewPageModel> WithGuide(ReviewPullRef pull, ReviewPageModel page, ReviewPageFacts made, CancellationToken cancellationToken)

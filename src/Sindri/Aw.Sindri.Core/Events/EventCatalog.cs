@@ -184,6 +184,8 @@ public static class EventCatalog
         new(EventTypes.CollisionDetected, Public: true, typeof(BoardEventPublic), "collision.detected:<firstWorktree>:<secondWorktree>:<fileSetHash>:<severity>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.RexFocusAttempted, Public: false, PublicPayload: null, "rex.focus.attempted:<commandId>"),
         new(EventTypes.RexWallSynced, Public: false, PublicPayload: null, "rex.wall.synced:<commandId>"),
+        new(EventTypes.BoardAssigneeSet, Public: true, typeof(BoardEventPublic), "board.assignee.set:<board>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardAssigneeSynced, Public: true, typeof(BoardEventPublic), "board.assignee.synced:<board>:<snapshot>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardSettingsUpdated, Public: true, typeof(BoardEventPublic), "board.settings.updated:<board>:<autoMove>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardArchived, Public: true, typeof(BoardEventPublic), "board.archived:<board>:<archived>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardBindingSaved, Public: true, typeof(BoardEventPublic), "board.binding.saved:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },

@@ -29,16 +29,10 @@ internal sealed class MateLiveWait(ILedgerReader ledger, ILedgerSignal signal, T
 
             if (scanned.Value.Found)
             {
-                await Task.Delay(_window, clock, cancellationToken).ConfigureAwait(false);
-                if (clock.GetUtcNow() > deadline)
+                var (ended, batch) = await Group(scan, deadline, cancellationToken).ConfigureAwait(false);
+                if (ended)
                 {
-                    return Results.Success<long?>(value: null);
-                }
-
-                var grouped = await Scan(scan, cancellationToken).ConfigureAwait(false);
-                if (grouped.IsError || grouped.Value.Found)
-                {
-                    return grouped.IsError ? grouped.Error : Results.Success<long?>(grouped.Value.Head);
+                    return batch;
                 }
 
                 continue;   // everything found was taken back within the window
@@ -52,6 +46,24 @@ internal sealed class MateLiveWait(ILedgerReader ledger, ILedgerSignal signal, T
 
             _ = await signal.WaitAfter(scanned.Value.Head, left ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // waits the window out and scans again; not ended when nothing is left to hand over
+    private async ValueTask<(bool Ended, Result<long?> Batch)> Group(MateScan scan, DateTimeOffset? deadline, CancellationToken cancellationToken)
+    {
+        await Task.Delay(_window, clock, cancellationToken).ConfigureAwait(false);
+        if (clock.GetUtcNow() > deadline)
+        {
+            return (true, Results.Success<long?>(value: null));
+        }
+
+        var grouped = await Scan(scan, cancellationToken).ConfigureAwait(false);
+        if (grouped.IsError)
+        {
+            return (true, grouped.Error);
+        }
+
+        return grouped.Value.Found ? (true, Results.Success<long?>(grouped.Value.Head)) : (false, Results.Success<long?>(value: null));
     }
 
     private async ValueTask<Result<(long Head, bool Found)>> Scan(MateScan scan, CancellationToken cancellationToken)

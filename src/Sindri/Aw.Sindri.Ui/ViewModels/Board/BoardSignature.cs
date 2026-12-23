@@ -16,15 +16,26 @@ internal static class BoardSignature
     internal static string Of(ComposedBoardView board)
     {
         var text = new StringBuilder();
-        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{board.Board.ProjectKey}\n{board.Board.AutoMove}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{board.Board.ProjectKey}\n{board.Board.AutoMove}\n{board.Board.Assignee?.WorkspaceKey}\n{board.Board.SyncedAt:O}\n{board.Saved?.Count ?? 0}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
         Source(text, board.Github);
+        Cards(text, board);
+        Others(text, board);
+        return text.ToString();
+    }
+
+    private static void Cards(StringBuilder text, ComposedBoardView board)
+    {
         foreach (var card in board.Cards ?? [])
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{card.Card.AutoMove?.Text}\t{Joined(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
             Run(text, card.LatestRun);
             Pr(text, card.Pr);
         }
+    }
 
+    // the cards no stored card stands for: PR-only, session-only and removed ones
+    private static void Others(StringBuilder text, ComposedBoardView board)
+    {
         foreach (var card in board.PrOnly ?? [])
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
@@ -40,8 +51,6 @@ internal static class BoardSignature
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"r\t{card.Id}\t{card.Title}\t{card.Version}\n");
         }
-
-        return text.ToString();
     }
 
     private static void Source(StringBuilder text, BoardSourceView? source) =>
