@@ -218,7 +218,7 @@ dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
 <h2>Code changes</h2>
 <table><thead><tr><th>PR</th><th>closes</th><th>what to look at first</th></tr></thead><tbody><tr><td>#5319</td><td>#5259</td><td>the Linear page says why it is empty</td></tr><tr><td>#5323</td><td>#5257</td><td>filter choices from the workspace</td></tr><tr><td>#5469</td><td>#5317</td><td>Linear names drawn plain; not run yet</td></tr><tr><td>#5470</td><td>#5340</td><td>an agent's Linear edit compares the plain text; not run yet</td></tr><tr><td>#5596</td><td>#5489</td><td>a project edit compares with Linear's live value</td></tr></tbody></table>
 <h2>Graph context</h2>
-<p>The drafts meet in the Linear page (<code>Ui/ViewModels/Linear</code>, <code>Ui/Views/Linear</code>) and in the Linear commands. Merge them one after the other, with a build between.</p>
+<p>The drafts meet in the Linear page (<code>Ui/ViewModels/Linear</code>, <code>Ui/Views/Linear</code>) and in the Linear commands. Merge them one after the other, with a build between. With them goes the branch <code>team5/linear-session-texts</code> (49 files, 66 lines of wording, for #5765): it corrects texts that still say "owner only". It is behind main, so compare it with main first.</p>
 <h2>Tests</h2>
 <ul><li>Every PR's own tests pass on the PR combined with the newest main</li><li><code>tests/ui-checks/run-e2e.sh</code> passes once after the last of them</li></ul>
 <h2>Shown to work</h2>

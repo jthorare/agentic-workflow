@@ -233,9 +233,9 @@ The typing lag has a likely cause. Keys already go to the terminal program over 
 
 The index is a special case. The owner decided that graphify, the tool that draws the code graph, keeps reading every file. **Do not merge the last two commits of `perf/5981-graph-scope`** (8092baa4be, d8134ed452): they do the opposite. The build must get faster in another way: a build that changes no code file skips it, and copying files out of git gets cheaper.
 
-## Issues we own: 398
+## Issues we own: 399
 
-From the shared list, where each open issue has one team. Wave 1 is what annoys every day (32), wave 2 is updates and their base (22), wave 3 the roadmap (10), wave 4 later (334).
+From the shared list, where each open issue has one team. Wave 1 is what annoys every day (32), wave 2 is updates and their base (22), wave 3 the roadmap (10), wave 4 later (335).
 
 11 of them stop or badly slow daily use, by the list's judgment. Those come first.
 
@@ -318,7 +318,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5222](https://github.com/jthorare/agentic-workflow/issues/5222) | PR readiness and self-evolution; owner questions open |
 | [#4920](https://github.com/jthorare/agentic-workflow/issues/4920) | usage limits, proxy, shared memory; live wall |
 
-Wave 4: 334 issues with the label `team:linux` and no wave label. We take one only when it is hit in daily use, or when a PR touches its file anyway.
+Wave 4: 335 issues with the label `team:linux` and no wave label. We take one only when it is hit in daily use, or when a PR touches its file anyway.
 
 ## What is left of the open work, then 17 new PRs
 
@@ -329,7 +329,7 @@ Read at main `fef41f835f`, 23 December. Every other open PR of the first list is
 | Open PRs, so that main can be green | #5569 (format and 33 tests), then the drafts #5888, #5655, #5806 | [#5576](https://github.com/jthorare/agentic-workflow/issues/5576), [#5615](https://github.com/jthorare/agentic-workflow/issues/5615), [#5650](https://github.com/jthorare/agentic-workflow/issues/5650) | Compare #5569 with main first: much of it is probably fixed. Take only what the full run still shows. No version can be tagged before all tests pass |
 | On main, not proved yet | #5988, #5992, #6019 | [#5896](https://github.com/jthorare/agentic-workflow/issues/5896), [#5960](https://github.com/jthorare/agentic-workflow/issues/5960), [#6000](https://github.com/jthorare/agentic-workflow/issues/6000) | Measure or try each once in the app. Then close the issue, or write on it what is left. For [#5981](https://github.com/jthorare/agentic-workflow/issues/5981) see the warning under Speed |
 | Small fixes without a card | [#5770](https://github.com/jthorare/agentic-workflow/issues/5770) (cleanup deletes untracked files), [#6047](https://github.com/jthorare/agentic-workflow/issues/6047) (a merged card's clean-up deletes ignored files), [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) (a skill step is refused its own commands) | themselves | #5770 and #6047 lose data, so they go first. The check for ignored files that #6047 needs is on main (`IgnoredFiles.Worth`) |
-| Leftovers of the merges, wave 4 | [#6057](https://github.com/jthorare/agentic-workflow/issues/6057) (a PR can stay red after a green rerun; three old texts), [#6058](https://github.com/jthorare/agentic-workflow/issues/6058) (three Mate texts), [#6062](https://github.com/jthorare/agentic-workflow/issues/6062) (no test calls the usage route), [#6056](https://github.com/jthorare/agentic-workflow/issues/6056) (how much Claude usage is left) | themselves | Take one when you touch its file. #6058 fits L5 |
+| Leftovers of the merges, wave 4 | [#6057](https://github.com/jthorare/agentic-workflow/issues/6057) (a PR can stay red after a green rerun; three old texts), [#6058](https://github.com/jthorare/agentic-workflow/issues/6058) (three Mate texts), [#6062](https://github.com/jthorare/agentic-workflow/issues/6062) (no test calls the usage route), [#6056](https://github.com/jthorare/agentic-workflow/issues/6056) (how much Claude usage is left), [#6066](https://github.com/jthorare/agentic-workflow/issues/6066) (a folder stays after a squash merge) | themselves | Take one when you touch its file. #6058 fits L5 |
 | Fixed, only to close | [#5387](https://github.com/jthorare/agentic-workflow/issues/5387) | itself | fixed on main; merge no branch |
 
 ### Order of the new ones

@@ -100,7 +100,7 @@ Two pieces of work exist and are not merged. They are the first jobs of this tea
 | PR | What | Finished by | Order |
 |---|---|---|---|
 | #6053 (draft) | The server's part: read the Mate's chat and send it a message | mac; linux reads it before the merge | First. Compare it with main, which now has #6001. |
-| branch `team5/phone-mate-chat-next` | The phone's part: the chat itself. A second agent read it and found nothing that blocks | mac | After #6053. Merge main into it: `MateFixtures.cs`, `PhoneFixtures.cs` and `PhoneTabs.cs` meet. Then #6039 can start. |
+| branch `team5/phone-mate-chat-next` | The phone's part: the chat itself. A second agent read it at 86a00969ff and found nothing that blocks; its last fix is not tested yet | mac | After #6053. Merge main into it: `MateFixtures.cs`, `PhoneFixtures.cs` and `PhoneTabs.cs` meet. Then #6039 can start. |
 
 ### When the phone code changes hands
 

@@ -124,6 +124,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 5253	work	3	M	-	group cards under their Linear project	-
 4912	work	3	L	-	boards epic; M6 is #4920, M7 is #4921	-
 4984	close	4	S	-	that outside pull request merged 2026-12-16	-
+6066	linux	4	S	-	squash-merged card keeps its worktree when the record lacks the head	-
 6062	linux	4	S	-	no test calls the usage limits route on the real host	-
 6058	linux	4	S	-	three leftovers of #6001; part of #5966, after it merges	-
 6057	linux	4	S	-	leftovers of #6037 and #5788, after both merge	-

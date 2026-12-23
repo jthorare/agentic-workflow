@@ -1,12 +1,12 @@
 # Who owns which issue
 
-Every open issue has one row in `ownership.tsv`: 658 issues, read on 2026-12-23 at main `fef41f835f`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
+Every open issue has one row in `ownership.tsv`: 659 issues, read on 2026-12-23 at main `fef41f835f`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
 
 ## Counts
 
 | Team | Wave 1, daily annoyances | Wave 2, updates and their base | Wave 3, roadmap | Wave 4, later | All |
 |---|---|---|---|---|---|
-| linux | 32 | 22 | 10 | 334 | 398 |
+| linux | 32 | 22 | 10 | 335 | 399 |
 | mac | 11 | 2 | 0 | 5 | 18 |
 | work | 29 | 6 | 7 | 163 | 205 |
 | parked (Messages) | | | | 31 | 31 |
@@ -61,7 +61,7 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 | #5593 | It says an agent step in a loop always fails. `docs/csharp/sindri-graph.md:32` calls that error retired, only for old runs. | Not clear. Run its example first. Its comment names two more gaps. |
 | #3052 | It asks for a restart route that keeps runs. Its own comment says the first-run spec replaced that. | The spec, plus the new rule that agents outlive a restart. |
 | #5046 | It says Hands-off has no route. Main has one (`BoardRows.cs:41`). | Only Start babysitter is left. |
-| #4964 | It says no skill step can ever push. Main has an approval per repo (`SkillNodeLaunching.cs:154`). | Compare with main before anyone merges draft PR #5260. |
+| #4964 | It says no skill step can ever push. Main has an approval per repo (`SkillNodeLaunching.cs:154`). | #5765 replaced draft PR #5260 on main. Check that, then close both. |
 | #5974 | The real board filters on `failure`. The event says `red`, and the file in the repo asks for that since #6037. | `red`. |
 
 ## Close: checked on main
