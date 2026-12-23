@@ -20,7 +20,7 @@ internal sealed class PhoneTerminal : IWallTerminal
 {
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
-    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), IsVisible = false, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
     private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
     private readonly CancellationTokenSource _closed = new();

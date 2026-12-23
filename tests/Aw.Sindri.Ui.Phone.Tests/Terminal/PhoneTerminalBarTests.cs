@@ -22,7 +22,9 @@ public sealed class PhoneTerminalBarTests
     public Task Type_and_Fit_have_their_words_in_the_middle() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
         () =>
         {
-            using var terminal = new PhoneTerminal(new FakeTerminals(), static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+            var terminals = new FakeTerminals();
+            _ = terminals.Add();   // a link that stays open: the buttons show only while the stream runs
+            using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
             var window = Show(terminal);
             var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string face && (string.Equals(face, "Type", StringComparison.Ordinal) || string.Equals(face, "Fit to phone", StringComparison.Ordinal))).ToList();
             Assert.Equal(2, buttons.Count);
