@@ -10,8 +10,8 @@ internal sealed partial class TmuxTerminalPaneSource
 {
     private sealed partial class PaneStream
     {
-        private TmuxWindowSize? _window;   // set at the first resize; a stream that never resizes changes nothing
-        private int _windowServer;
+        // The registry owns the window. This stream gives back one share when it closes.
+        private (TmuxWindowSize Window, int Server)? _share;
 
         public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)
         {
@@ -25,13 +25,14 @@ internal sealed partial class TmuxTerminalPaneSource
                 return Unit.Value;
             }
 
-            if (_window is null)
+            if (_share is null)
             {
-                _windowServer = Volatile.Read(ref _server);
-                _window = sizes.Enter(target, _windowServer);
+                var server = Volatile.Read(ref _server);
+                _share = (sizes.Enter(target, server), server);
             }
 
-            await _window.Turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var window = _share.Value.Window;
+            await window.Turn.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 var found = await WindowSize(cancellationToken).ConfigureAwait(false);
@@ -40,7 +41,7 @@ internal sealed partial class TmuxTerminalPaneSource
                 var resized = await Typed(ResizeArgs(newSize), stdin: null, CancellationToken.None).ConfigureAwait(false);
                 if (resized.IsSuccess)
                 {
-                    _window.Gave(this, found, newSize);
+                    window.Gave(this, found, newSize);
                     WakeCapture();
                 }
 
@@ -48,17 +49,18 @@ internal sealed partial class TmuxTerminalPaneSource
             }
             finally
             {
-                _ = _window.Turn.Release();
+                _ = window.Turn.Release();
             }
         }
 
         private async ValueTask LetGoOfSize()
         {
-            if (_window is not { } window)
+            if (_share is not { } share)
             {
                 return;
             }
 
+            var window = share.Window;
             await window.Turn.WaitAsync(CancellationToken.None).ConfigureAwait(false);
             try
             {
@@ -78,10 +80,9 @@ internal sealed partial class TmuxTerminalPaneSource
             finally
             {
                 _ = window.Turn.Release();
+                _share = null;
+                sizes.Leave(target, share.Server);
             }
-
-            _window = null;
-            sizes.Leave(target, _windowServer);
         }
 
         private string[] ResizeArgs(HostSize size) =>

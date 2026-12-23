@@ -17,8 +17,14 @@ internal sealed class TmuxWindowSizes
         lock (_gate)
         {
             var key = (target.Socket, target.SocketIsPath, target.Session, server);
-            var (window, views) = _windows.TryGetValue(key, out var held) ? held : (new TmuxWindowSize(), 0);
-            _windows[key] = (window, views + 1);
+            if (_windows.TryGetValue(key, out var held))
+            {
+                _windows[key] = (held.Window, held.Views + 1);
+                return held.Window;
+            }
+
+            var window = new TmuxWindowSize();
+            _windows.Add(key, (window, 1));
             return window;
         }
     }
