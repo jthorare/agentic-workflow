@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 using Xunit;
@@ -28,7 +29,7 @@ public abstract class MateReceiptStoreContract
     [Fact]
     public void What_is_saved_is_there_after_a_restart()
     {
-        MateReceipt[] kept = [new(_two, "aa", Outcome: null), .. Enum.GetValues<MateSend>().Select((outcome, i) => new MateReceipt(MateMessageId.From($"0193f000-0000-7000-8000-00000000010{i}"), "bb", outcome))];
+        MateReceipt[] kept = [new(_two, "aa", Outcome: null), .. Enum.GetValues<MateSend>().Select((outcome, i) => new MateReceipt(MateMessageId.From("0193f000-0000-7000-8000-00000000010" + i.ToString(CultureInfo.InvariantCulture)), "bb", outcome))];
 
         Expect.True(Open().Save(new MateReceipts(kept, _one)).IsSuccess);
         var loaded = Open().Load();
