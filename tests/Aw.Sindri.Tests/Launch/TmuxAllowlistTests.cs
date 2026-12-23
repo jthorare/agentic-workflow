@@ -80,6 +80,41 @@ public sealed class TmuxAllowlistTests
         Args(),
     ];
 
+    public static TheoryData<string[]> LiveScreenAccepts =>
+    [
+        Args("copy-mode", "-q", "-t", "%3"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 Up"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 -H 1b 5b 41"),
+    ];
+
+    public static TheoryData<string[]> LiveScreenRefuses =>
+    [
+        Args("copy-mode", "-u", "-t", "%3"),
+        Args("if-shell", "-t", "%3", "true", "kill-server"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "kill-server"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "kill-server", "send-keys -t %3 Up"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %4 Up"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 -l -- x"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 Up ; kill-server"),
+        Args("if-shell", "-F", "-t", "%3", "#(id)", "", "send-keys -t %3 Up"),
+    ];
+
+    [Theory]
+    [MemberData(nameof(LiveScreenAccepts))]
+    public void Both_lists_take_the_calls_about_a_scrolled_up_pane(string[] args)
+    {
+        Assert.True(TmuxAllowlist.Check(TmuxList.Foreign, args).IsSuccess);
+        Assert.True(TmuxAllowlist.Check(TmuxList.Launch, args).IsSuccess);
+    }
+
+    [Theory]
+    [MemberData(nameof(LiveScreenRefuses))]
+    public void Neither_list_takes_any_other_form_of_them(string[] args)
+    {
+        Assert.True(TmuxAllowlist.Check(TmuxList.Foreign, args).IsError);
+        Assert.True(TmuxAllowlist.Check(TmuxList.Launch, args).IsError);
+    }
+
     public static TheoryData<string[]> LaunchAccepts =>
     [
         Args("capture-pane", "-e", "-p", "-t", "%3"),

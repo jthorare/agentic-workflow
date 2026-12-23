@@ -90,7 +90,7 @@ internal sealed partial class TmuxTerminalPaneSource
         // Typed text is hex on the pipe, so none of it can be read as a command; spawned it is one literal argument.
         private async ValueTask<Result<Unit>> Literal(string text, CancellationToken cancellationToken)
         {
-            if (!Volatile.Read(ref _gone) && await Piped(TmuxControlCommand.Type(target.Pane, text), cancellationToken).ConfigureAwait(false) is { } piped)
+            if (!Volatile.Read(ref _gone) && await Piped([TmuxControlCommand.LeaveMode(target.Pane), .. TmuxControlCommand.Type(target.Pane, text)], cancellationToken).ConfigureAwait(false) is { } piped)
             {
                 return Sent(piped);
             }
@@ -127,7 +127,7 @@ internal sealed partial class TmuxTerminalPaneSource
                 return new TmuxOutput(0, string.Join('\n', answer.Replies.SelectMany(static r => r.Lines)).TrimEnd('\n'));
             }
 
-            var keys = string.Equals(calls[0][0], "send-keys", StringComparison.Ordinal);
+            var keys = calls.Any(static c => string.Equals(c[0], "send-keys", StringComparison.Ordinal));
             return !keys || answer.State == TmuxControlState.NotSent ? null : new TmuxOutput(answer.State == TmuxControlState.Unknown ? TimedOut : 1, string.Empty);
         }
     }

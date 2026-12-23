@@ -173,19 +173,22 @@ internal sealed partial class TmuxTerminalPaneSource
 
         private async Task<TmuxOutput> Call(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
-            var allowed = TmuxAllowlist.Check(target.Foreign ? TmuxList.Foreign : TmuxList.Launch, args);
-            if (allowed.IsError)
+            var list = target.Foreign ? TmuxList.Foreign : TmuxList.Launch;
+            // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
+            IReadOnlyList<IReadOnlyList<string>> calls = string.Equals(args[0], "send-keys", StringComparison.Ordinal) || string.Equals(args[0], "paste-buffer", StringComparison.Ordinal) ? [TmuxControlCommand.LeaveMode(target.Pane), args] : [args];
+            if (calls.Any(call => TmuxAllowlist.Check(list, call).IsError))
             {
                 return new TmuxOutput(2, string.Empty);
             }
 
             if (stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
-                && await Piped([args], cancellationToken).ConfigureAwait(false) is { } piped)
+                && await Piped(calls, cancellationToken).ConfigureAwait(false) is { } piped)
             {
                 return piped;
             }
 
-            return await Spawned(args, stdin, cancellationToken).ConfigureAwait(false);
+            // one tmux command: ';' as its own argument joins the two, so nothing comes between them
+            return await Spawned([.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])], stdin, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<TmuxOutput> Spawned(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)

@@ -185,8 +185,8 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         Assert.True((await pane.Wheel(-6, col: 12, row: 8, Token)).IsSuccess);
 
         var lines = await File.ReadAllLinesAsync(logPath, Token);
-        Assert.Contains(lines, static line => line.Contains("send-keys -t %1 -l -- \u001b[<64;12;8M", StringComparison.Ordinal));
-        Assert.Contains(lines, static line => line.Contains("send-keys -t %1 -l -- \u001b[<65;12;8M\u001b[<65;12;8M", StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.Contains("#{pane_in_mode}  send-keys -t %1 -H 1b 5b 3c 36 34 3b 31 32 3b 38 4d", StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.Contains("#{pane_in_mode}  send-keys -t %1 -H 1b 5b 3c 36 35 3b 31 32 3b 38 4d 1b 5b 3c 36 35 3b 31 32 3b 38 4d", StringComparison.Ordinal));
     }
 
     [Fact]

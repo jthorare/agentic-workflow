@@ -33,6 +33,7 @@ public static partial class TmuxAllowlist
         {
             "capture-pane" => CapturePane(rest),
             "send-keys" => SendKeys(rest),
+            "copy-mode" or "if-shell" => LiveScreen(args[0], rest),
             "-u" => ControlAttach(rest),
             "refresh-client" => rest is ["-A", { } resume] && Resume.IsMatch(resume) ? null : "refresh-client takes only '-A %N:continue'",
             "display-message" => DisplayMessage(rest),
@@ -107,6 +108,19 @@ public static partial class TmuxAllowlist
             _ => "send-keys takes '-l -- <text>' or one key name",
         };
     }
+
+    // The two calls about a pane somebody scrolled up: leaving copy mode, and sending a key only when it is not in it.
+    private static string? LiveScreen(string verb, string[] args) =>
+        string.Equals(verb, "if-shell", StringComparison.Ordinal) ? WhileLive(args)
+        : args is ["-q", "-t", { } target] ? Target(target)
+        : "copy-mode takes only '-q -t <target>', which leaves it";
+
+    // Never a shell: '-F' only reads a format, and the one command it may run sends a key or hex bytes to the pane it asked about.
+    private static string? WhileLive(string[] args) =>
+        args is ["-F", "-t", { } target, "#{pane_in_mode}", "", { } send] && send.Split(' ') is ["send-keys", "-t", { } to, .. var tail]
+        && string.Equals(to, target, StringComparison.Ordinal) && tail is not ["-l", ..] && SendKeys(["-t", to, .. tail]) is null
+            ? null
+            : "if-shell takes only the send that leaves copy mode alone";
 
     // A control client that leaves the window's size and the session's environment (-E) alone, on one session named exactly.
     private static string? ControlAttach(string[] args) =>
