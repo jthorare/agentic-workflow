@@ -28,7 +28,15 @@ internal sealed partial class RemoteAccessSection : UserControl
         }
     }
 
-    private void OnRetry(object? sender, RoutedEventArgs e) => Run(c => c.Refresh(CancellationToken.None));
+    // A retry that works hides its own button, so the focus goes to the switch.
+    private void OnRetry(object? sender, RoutedEventArgs e) => Run(async c =>
+    {
+        await c.Refresh(CancellationToken.None).ConfigureAwait(true);
+        if (c.HasStatus)
+        {
+            Dispatcher.UIThread.Post(() => RemoteToggle.Focus(), DispatcherPriority.Loaded);
+        }
+    });
 
     private void OnCopy(object? sender, RoutedEventArgs e) => Run(c => c.CopyTunnel(CancellationToken.None));
 

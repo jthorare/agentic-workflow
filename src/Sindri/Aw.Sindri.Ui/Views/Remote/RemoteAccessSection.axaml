@@ -13,7 +13,7 @@
           <TextBlock x:Name="RemotePortText" Classes="caption subtle" Text="{Binding PortText}" IsVisible="{Binding HasHowTo}" TextWrapping="Wrap" AutomationProperties.Name="{Binding PortText}" />
           <TextBlock Classes="caption subtle" Text="{Binding Intro}" IsVisible="{Binding !HasHowTo}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Intro}" />
         </StackPanel>
-        <Button x:Name="RemoteToggle" Grid.Column="1" Classes="command-control" VerticalAlignment="Top" IsVisible="{Binding HasStatus}" Content="{Binding ToggleText}" IsEnabled="{Binding !IsBusy}" Click="OnToggle"
+        <Button x:Name="RemoteToggle" Grid.Column="1" Classes="command-control" VerticalAlignment="Top" IsVisible="{Binding HasStatus}" Content="{Binding ToggleText}" Click="OnToggle"
                 AutomationProperties.Name="{Binding ToggleText}" />
       </Grid>
       <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasHelp}">

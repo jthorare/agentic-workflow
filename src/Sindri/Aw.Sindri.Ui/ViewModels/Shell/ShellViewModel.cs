@@ -268,6 +268,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         else if (CurrentPage == PageId.Settings)
         {
             LinearConnection.Leave();   // the click's own "Saved." goes with the page, so the next open shows what is true then
+            RemoteAccess.Leave();
         }
         else if (CurrentPage == PageId.Reviews)
         {

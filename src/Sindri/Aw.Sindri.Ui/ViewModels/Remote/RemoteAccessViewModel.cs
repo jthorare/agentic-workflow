@@ -135,8 +135,12 @@ internal sealed partial class RemoteAccessViewModel(Func<Uri?> url, ISindriApi a
 
     internal Task CopyTunnel(CancellationToken cancellationToken) => Copy.Run(TunnelText, cancellationToken);
 
+    // The page is left: the next visit shows what is true then, not the last click's question or answer.
     internal void Leave()
     {
+        (_asked, _removed, ChangeError) = (null, null, string.Empty);
+        MarkAsked();
+        Notify();
     }
 
     internal void AskRemove(string device)
