@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Connections.GitHub;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -60,7 +61,7 @@ public sealed class BoardClosedIssueSweepTests
             _ => JsonResponse(HttpStatusCode.InternalServerError, "{}"),
         });
         using var http = new HttpClient(handler);
-        var reader = new GitHubClosedIssueReader(store, http, creds);
+        var reader = new GitHubClosedIssueReader(store, http, creds, TimeProvider.System);
 
         var result = await reader.Closed(
             [
@@ -84,13 +85,30 @@ public sealed class BoardClosedIssueSweepTests
             _ => JsonResponse(HttpStatusCode.NotFound, "{}"),
         });
         using var http = new HttpClient(handler);
-        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"));
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), TimeProvider.System);
 
         var found = await reader.Title(new BoardIssueRef("GH-34", "acme/app"), Token);
         var missing = await reader.Title(new BoardIssueRef("GH-35", "acme/app"), Token);
         var noRepo = await reader.Title(new BoardIssueRef("GH-34", Repo: null), Token);
 
         Assert.Equal(("Crash on start", null, null), (found, missing, noRepo));
+    }
+
+    [Fact]
+    public async Task GitHubClosedIssueReader_gives_up_on_a_github_that_does_not_answer_within_a_few_seconds()   // GH-5952
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        using var handler = new SilentHttpHandler();
+        using var http = new HttpClient(handler);
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), clock);
+
+        var title = reader.Title(new BoardIssueRef("GH-34", "acme/app"), Token).AsTask();
+        await handler.Asked.Task.WaitAsync(Token);
+        Assert.False(title.IsCompleted);
+        clock.Advance(GitHubClosedIssueReader.AnswerLimit);
+
+        Assert.Null(await title.WaitAsync(Token));
+        Assert.InRange(GitHubClosedIssueReader.AnswerLimit, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
     }
 
     private static BoardCardRow Card(BoardId board, string id, string column, string issueKey, bool handsOff) =>
@@ -212,5 +230,18 @@ public sealed class BoardClosedIssueSweepTests
     private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(respond(request));
+    }
+
+    // a server that takes the request and never answers it
+    private sealed class SilentHttpHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var silence = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = Asked.TrySetResult();
+            return await silence.Task.WaitAsync(cancellationToken);
+        }
     }
 }
