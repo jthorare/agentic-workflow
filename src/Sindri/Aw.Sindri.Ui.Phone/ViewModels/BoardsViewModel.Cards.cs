@@ -14,12 +14,8 @@ internal sealed partial class BoardsViewModel
         .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
             .Select(static c => new CardFacts("pr:" + c.Pr.Pr, BoardText.Clean(c.Pr.Title), PrChips(c.Pr)) { PullRequest = CardRefs.PullRequest(c.Pr.Url, c.Pr.Pr), Sessions = c.Sessions ?? [] }),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new CardFacts("session:" + c.IssueKey + "\n" + c.Title, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] }),
+            .Select(static c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] }),
     ];
-
-    // why: two sessions with the same words are still two cards
-    private static List<CardFacts> Named(List<CardFacts> cards) =>
-        [.. cards.GroupBy(static c => c.Id, StringComparer.Ordinal).SelectMany(static same => same.Select(static (c, at) => at == 0 ? c : c with { Id = string.Create(CultureInfo.InvariantCulture, $"{c.Id}\n{at}") }))];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
         new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), StoredChips(card))

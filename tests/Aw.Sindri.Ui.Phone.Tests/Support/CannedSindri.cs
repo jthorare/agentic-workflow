@@ -35,7 +35,7 @@ internal sealed class CannedSindri : HttpMessageHandler
         var route = request.Method.Method + " " + request.RequestUri!.AbsolutePath;
         Calls.Add(route);
         Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
-        if (request is { Method.Method: "POST", Content: { } content })
+        if (request.Method == HttpMethod.Post && request.Content is { } content)
         {
             Sent.Add(await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
         }

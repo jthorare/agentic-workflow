@@ -236,7 +236,6 @@ internal sealed class CardTalk : ObservableObject
     {
         if (sent.IsError && IsLost(sent.Error))
         {
-            _try.Lost();
             Note = CardLabels.NoAnswer;
         }
         else if (sent.IsError)
@@ -249,10 +248,6 @@ internal sealed class CardTalk : ObservableObject
         {
             _try.Settle(id);
             Arrived(text, Is(sent.Value.Outcome, "sent") ? CardLabels.Sent : CardLabels.Delivered);
-        }
-        else
-        {
-            _try.Lost();
         }
     }
 

@@ -152,7 +152,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
-        ShowCards(_column is null ? [] : Named(In(_column)));
+        ShowCards(_column is null ? [] : In(_column));
         BackLabel = $"Back to {_column}";
         Panes.Update();
         (Empty, EmptyHint) = Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
