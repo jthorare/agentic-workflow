@@ -125,7 +125,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     public async Task<PrPublicationState> AwaitPublication(PrPublication publication, Action heartbeat, CancellationToken cancellationToken)
     {
-        while (!GivesUp && !publication.SettledBy(_head))
+        while (!GivesUp && !_head.Settled())
         {
             cancellationToken.ThrowIfCancellationRequested();
             heartbeat();
