@@ -40,7 +40,8 @@ createServer((q, r) => {
   if (!s || !verify("sha256", Buffer.from(`${h}.${p}`), { key: pub, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url")) || c.iss !== "fixture-issuer" || c.exp - c.iat > 1200) return send(401, { errors: [{ detail: "bad token" }] });
   if (existsSync(`${dir}/asc.500`)) return send(500, { errors: [{ detail: "try later" }] });
   const u = new URL(q.url, "http://x");
-  if (u.pathname === "/v1/apps") return send(200, { data: u.searchParams.get("filter[bundleId]") === "com.example.fixture" ? [{ id: "9" }] : [] });
+  if (u.pathname === "/v1/apps") return send(200, { data: [["8", "short.other"], ["9", "com.example.fixture"], ["9", "short"]]
+    .filter(([, b]) => b.startsWith(u.searchParams.get("filter[bundleId]"))).slice(0, Number(u.searchParams.get("limit"))).map(([id, bundleId]) => ({ id, attributes: { bundleId } })) });
   const v = readFileSync(`${dir}/asc.builds`, "utf8").split(/\s+/).filter(Boolean).map((x) => ({ attributes: { version: x } }));
   if (existsSync(`${dir}/asc.elsewhere`)) return send(200, { data: v, links: { next: "http://example.com/v1/builds" } });
   if (u.searchParams.get("cursor")) return send(200, { data: v.slice(1) });
@@ -77,7 +78,10 @@ unset_answer() { sed -i.bak '/^ITSApp/d' "$R/release.conf"; rm -f "$R/release.co
 fresh; green "$A"; unset_answer; rel; expect "not answered: nothing is published" 1 "ITSAppUsesNonExemptEncryption is not set"; none "no answer"
 check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; check_not "no App Store Connect" test -e "$F/asc.calls"; rel --force --build 50; expect "no flag skips it" 1 "is not set"; none "with flags"
 rel --dry-run; expect "a dry run goes on and names it" 0 "would upload" "ITSAppUsesNonExemptEncryption is not set"
-fresh; green "$A"; conf ITSAppUsesNonExemptEncryption maybe; rel; expect "only true or false" 1 "must be true or false"; none "bad answer"
+fresh; green "$A"; conf ITSAppUsesNonExemptEncryption ask; rel; expect "ask: published, and it says where to answer" 0 "uploaded $A" "App Store Connect"
+check "the app then holds no answer of its own" test -z "$(grep -a ITSAppUsesNonExemptEncryption "$F/last-app.plist" 2>/dev/null)"; check "it looked at the uploaded app" test -s "$F/last-app.plist"
+fresh; green "$A"; echo '<key>ITSAppUsesNonExemptEncryption</key><true/>' >"$F/app-plist"; conf ITSAppUsesNonExemptEncryption ask; rel; expect "ask, but the project answers: stops" 1 "say different things"; none "ask and an answer"; rm "$F/app-plist"
+fresh; green "$A"; conf ITSAppUsesNonExemptEncryption maybe; rel; expect "only true, false or ask" 1 "must be true, false or ask"; none "bad answer"
 fresh; green "$A"; echo '<key>ITSAppUsesNonExemptEncryption</key><true/>' >"$F/app-plist"; rel; expect "the project says otherwise: stops" 1 "say different things"; none "two answers"; rm "$F/app-plist"
 
 echo "== the build gets no key"
@@ -89,9 +93,19 @@ check "the profile denies the signing folder" grep -qF "(deny file-read* file-wr
 check "and opens only the copy of the code and the build's package cache" test "$(sed -n 's/^(allow file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$F/last-profile" | tr '\n' ' ')" = "$R/src $R/nuget "
 for d in .ssh .claude .claude.json .codex .aws .gnupg .config/gh .netrc .git-credentials; do check "the build can't read ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
 check "the copy of the code opens after every deny of the signing folder" test "$(grep -nF "(subpath \"$R/src\")" "$F/last-profile" | cut -d: -f1)" -gt "$(grep -nF "(deny file-read* file-write* (subpath \"$R\"))" "$F/last-profile" | tail -n 1 | cut -d: -f1)"
-check "and denies the keychain" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer")' "$F/last-profile"
+check "and denies the keychain" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))' "$F/last-profile"
+check "the packages restore on their own, under Seatbelt" called sandbox-exec "dotnet restore"
+check "and the build restores nothing" called dotnet "--no-restore -c Release"
+check "the restore may ask the one service .NET needs for TLS, and no other" grep -qxF '(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))' "$F/restore-profile"
+check "that is all the restore has more than the build" test "$(diff "$F/last-profile" "$F/restore-profile" | grep -c '^[<>]')" -eq 2
+for p in last-profile restore-profile; do for d in "$H/Library/Keychains" /Library/Keychains; do check "$p denies the files of ${d#"$H"}" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/$p"; done; done
 check "a package cache of its own" grep -qx "NUGET_PACKAGES=$R/nuget" "$MAC/env/dotnet"
 fresh; green "$A"; touch "$F/sandbox-open"; rel; expect "Seatbelt that stops nothing: nothing is built" 1 "Seatbelt"; none "open sandbox"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/sandbox-open"
+for p in build.sb restore.sb; do
+  fresh; green "$A"; echo $p >"$F/profile-breaks"; rel; expect "$p does not run: nothing is built" 1 "does not run here"; none "$p"; check_not "no restore either ($p)" grep -q "^restore " "$MAC/calls/dotnet"
+done; rm "$F/profile-breaks"
+fresh; green "$A"; touch "$F/keychains-open"; rel; expect "a keychain folder the build could list: nothing is built" 1 "from the keychains"; none "open keychains"; check_not "no restore either" grep -q "^restore " "$MAC/calls/dotnet"; rm "$F/keychains-open"
+fresh; green "$A"; echo "x.csproj : error NU1301: no answer" >"$F/restore.out"; rel; expect "packages that don't restore" 1 "did not restore" "NU1301"; none "no packages"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/restore.out"
 fresh; green "$A"; touch "$F/app-link"; rel; expect "a link in the built app is not uploaded" 1 "link"; none "a link"; rm "$F/app-link"
 
 echo "== only a green commit of main"
@@ -151,6 +165,8 @@ fresh; green "$D2"; echo Entitlements.plist >"$F/prop-CodesignEntitlements"; rel
 fresh; green "$D2"; echo 27.1 >"$F/xcode"; rel; expect "another Xcode" 1 "needs Xcode 27.0"; none Xcode; echo 27.0 >"$F/xcode"
 fresh; green "$D2"; chmod 644 "$R/AuthKey.p8"; rel; expect "a key others can read" 1 "chmod 600"; none "open key"; chmod 600 "$R/AuthKey.p8"
 fresh; green "$D2"; chmod 755 "$R"; rel; expect "a folder others can read" 1 "chmod 700"; chmod 700 "$R"
+fresh; green "$D2"; conf BUNDLE_ID short; rel; expect "a bundle id with no dot, next to an app whose id starts with it" 0 "uploaded $D2 as build 42"
+fresh; green "$D2"; conf BUNDLE_ID short.oth; rel; expect "the start of another app's id is not that app" 1 "no app with"; none "another app"
 fresh; green "$D2"; conf BUNDLE_ID 'x;touch '"$T"'/ran'; rel; expect "a value that is no bundle id" 1 "BUNDLE_ID"; check_not "never runs" test -e "$T/ran"
 fresh; green "$D2"; mkdir -p "$R/state"; echo 41 >"$R/state/last-build-number"; rel --build 41; expect "--build below the last is refused" 2 "not above"; rel --build 50; expect "--build above" 0 "as build 50"
 fresh; green "$D2"; mkdir -p "$R/state"; echo broken >"$R/state/last-build-number"; rel; expect "a broken last number stops it" 1 "last-build-number"; none "broken number"

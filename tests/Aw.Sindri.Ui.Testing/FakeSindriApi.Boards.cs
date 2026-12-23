@@ -145,6 +145,9 @@ internal sealed partial class FakeSindriApi
         return Held<MateStatusView>("mate", MateStatus);
     }
 
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) => RestartMate(api, cancellationToken);
+
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -259,9 +262,13 @@ internal sealed partial class FakeSindriApi
             : Held<SyncBoardLinearResult>(call, SyncLinearResult ?? new SyncBoardLinearResult(board, ProjectKey: null, Added: 1, Updated: 0, Skipped: 0, Total: 1));
     }
 
+    /// <summary>The bodies <see cref="AddBoardCard"/> was sent, in order.</summary>
+    internal List<AddBoardCardBody> AddedCards { get; } = [];
+
     public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, AddBoardCardBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
+        AddedCards.Add(body);
         var call = string.IsNullOrWhiteSpace(body.PrimaryPr)
             ? $"add-card {body.Board}|{body.Column ?? string.Empty}|{body.Title}"
             : $"add-card {body.Board}|{body.Column ?? string.Empty}|{body.Title}|{body.PrimaryPr}";

@@ -76,7 +76,7 @@ internal static class CardRuns
 
         var worktreeTokens = cardRuns
             .Where(static r => IsActive(r.Status))
-            .Select(static r => "wf-" + r.Id.Value.Replace('@', '-').Replace(':', '-'))
+            .Select(static r => CardRunWorktrees.FolderOf(r.Id))
             .ToList();
         var claimedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var launch in launchesByRun.Values)
@@ -163,7 +163,7 @@ internal static class CardRuns
 
     private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchFiles? files) =>
         launch is not null && files is not null && files.OwnerWaiting(launch.Id) && files.TurnEndedAt(launch.Id) is not null
-        && launch.OwnerWait?.PromptedPast(files.PromptedAt(launch.Id)) != true;
+        && launch.OwnerWait?.PromptedPast(files.OwnerPromptedAt(launch.Id)) != true;
 
     // why: the waiter rewrites its file every 5 s, so an old one is a waiter that was killed
     private static BoardCardLockWait? LockWaitOf(LaunchRow? launch, AttachContext env) =>

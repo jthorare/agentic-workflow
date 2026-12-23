@@ -7,7 +7,7 @@ with the TypeScript packages at the switch, and no TS state is migrated.
 
 | Store | Path | Owner | Schema and contract |
 |-------|------|-------|---------------------|
-| Sindri ledger | `$AW_SINDRI_HOME/ledger.db` | `Aw.Sindri.Infrastructure` | `events`, `lease`, `outbox_commands`; Sindri is the only writer, hooks append to spool files instead (`docs/csharp/sindri.md` "State") |
+| Sindri ledger | `$AW_SINDRI_HOME/ledger.db` | `Aw.Sindri.Infrastructure` | `events`, `lease`, `outbox_commands`; `pair_codes`, `paired_devices`, `remote_state` and `remote_install` for remote access (migration 0032, `docs/sindri/remote.md`); Sindri is the only writer, hooks append to spool files instead (`docs/csharp/sindri.md` "State") |
 | Sindri views | `$AW_SINDRI_HOME/views.db` | the projector | `projector_state` and one `view_<name>(key, row_json, seq)` table per view; derived, rebuilt from the ledger by `sindri views rebuild` (`docs/csharp/sindri.md`) |
 | Sindri Messages | `$AW_SINDRI_HOME/messages.db` | `Aw.Sindri.Infrastructure` (`Messages/`) | Slack text: a cache plus owner state, never a view of the ledger, so `sindri views rebuild` does not touch it; its own migrations `Messages/Migrations/NNNN_*.sql` from 0001 (messages spec `docs/superpowers/specs/2026-11-12-sindri-messages-page-design.md` §8.1) |
 | Temporal dev server | `$AW_SINDRI_HOME/temporal.db` | the pinned `temporal` binary | Not ours; the workflow engine's history (`docs/csharp/sindri-graph.md`) |

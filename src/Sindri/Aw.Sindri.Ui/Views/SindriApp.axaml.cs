@@ -8,6 +8,7 @@ using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Settings;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Layout;
 using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Views;
@@ -184,7 +185,21 @@ public sealed partial class SindriApp : Application, IDisposable
         view.SettingsSlot.Content = new SettingsView { DataContext = settings };
         SettingsTheme.Follow(view, settings);
         single.MainView = view;
+        if (this.TryGetFeature<IActivatableLifetime>() is { } lifetime)
+        {
+            lifetime.Deactivated += (_, e) => Activation(view, e.Kind, away: true);
+            lifetime.Activated += (_, e) => Activation(view, e.Kind, away: false);
+        }
         await shell.Run(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    // Only the background: a link or a file that opens the app says nothing about whether it was away.
+    private static void Activation(Control view, ActivationKind kind, bool away)
+    {
+        if (kind == ActivationKind.Background)
+        {
+            AppFront.SetAway(view, away);
+        }
     }
 
     private static void Fail(ISingleViewApplicationLifetime single, SindriPlatform platform, AggregateException? failure)
@@ -216,6 +231,7 @@ public sealed partial class SindriApp : Application, IDisposable
             Library = shell.LibraryRoots,
             LinearConnection = shell.LinearConnection,
             TodoNoteCard = shell.TodoNoteCard,
+            RemoteAccess = shell.RemoteAccess,
         };
         shell.SettingFilterRequested += (_, e) => settings.Filter = e.Value;   // a palette Settings entry (#3362)
         settings.PropertyChanged += (_, e) =>

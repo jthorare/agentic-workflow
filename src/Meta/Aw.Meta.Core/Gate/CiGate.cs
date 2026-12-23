@@ -41,6 +41,7 @@ public static class CiGate
     public static IReadOnlyList<GateStep> CheckSteps(IReadOnlyList<RequiredCheck> checks, bool all)
     {
         ArgumentNullException.ThrowIfNull(checks);
+        checks = CiStanding.Current(checks);
         var steps = checks.Select(check => new GateStep(check.Name, Verdict(Passes(check)), Reason(check))).ToList();
         if (all && !checks.Any(check => string.Equals(check.Bucket, "pass", StringComparison.OrdinalIgnoreCase)))
         {
@@ -92,7 +93,7 @@ public static class CiGate
     }
 
     private static bool Passes(RequiredCheck check) =>
-        string.Equals(check.Bucket, "pass", StringComparison.OrdinalIgnoreCase) || string.Equals(check.Bucket, "skipping", StringComparison.OrdinalIgnoreCase);
+        !CiStanding.SkippedForDraft(check) && (string.Equals(check.Bucket, "pass", StringComparison.OrdinalIgnoreCase) || string.Equals(check.Bucket, "skipping", StringComparison.OrdinalIgnoreCase));
 
     private static GateVerdict Verdict(bool ok) => ok ? GateVerdict.Pass : GateVerdict.Fail;
 

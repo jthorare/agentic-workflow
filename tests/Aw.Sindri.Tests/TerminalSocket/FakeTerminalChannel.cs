@@ -8,6 +8,7 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
 {
     private readonly Channel<string?> _incoming = Channel.CreateUnbounded<string?>();
     private readonly List<string> _sent = [];
+    private readonly Channel<bool> _sending = Channel.CreateBounded<bool>(1);   // one writer at a time
 
     public FakeTerminalChannel(params string[] messages)
     {
@@ -30,6 +31,12 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
 
     public (int Code, string Reason)? Closed { get; private set; }
 
+    /// <summary>A peer that vanished: no send finishes until it is cancelled, and it holds the channel meanwhile, as the WebSocket channel does.</summary>
+    public bool Stuck { get; set; }
+
+    /// <summary>A peer that vanished just before the close: the close does not finish until it is cancelled.</summary>
+    public bool CloseHangs { get; set; }
+
     /// <summary>The client sends one more message.</summary>
     /// <param name="message">The message.</param>
     /// <returns>A completed task.</returns>
@@ -51,19 +58,42 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
     public async ValueTask<string?> Receive(CancellationToken cancellationToken) =>
         await _incoming.Reader.WaitToReadAsync(cancellationToken) && _incoming.Reader.TryRead(out var message) ? message : null;
 
-    public ValueTask Send(string json, CancellationToken cancellationToken)
+    public async ValueTask Send(string json, CancellationToken cancellationToken)
     {
-        lock (_sent)
+        await _sending.Writer.WriteAsync(item: true, cancellationToken);
+        try
         {
-            _sent.Add(json);
-        }
+            lock (_sent)
+            {
+                _sent.Add(json);
+            }
 
-        return ValueTask.CompletedTask;
+            if (Stuck)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+        }
+        finally
+        {
+            _ = _sending.Reader.TryRead(out _);
+        }
     }
 
-    public ValueTask Close(int code, string reason, CancellationToken cancellationToken)
+    public async ValueTask Close(int code, string reason, CancellationToken cancellationToken)
     {
-        Closed = (code, reason);
-        return ValueTask.CompletedTask;
+        await _sending.Writer.WriteAsync(item: true, cancellationToken);
+        try
+        {
+            if (CloseHangs)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+
+            Closed = (code, reason);
+        }
+        finally
+        {
+            _ = _sending.Reader.TryRead(out _);
+        }
     }
 }

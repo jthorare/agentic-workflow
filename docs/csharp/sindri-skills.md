@@ -59,7 +59,10 @@ a `block.yaml`. Exit 0 ok, 1 findings (one `file: reason` each), 2 when Ajv or `
 
 1. Edit `skills/<name>/block.yaml` (and the Result block).
 2. `node scripts/check-skill-blocks.mjs`.
-3. Restart serve and run `sindri skills` to see the block loaded (or the reason it did not).
+3. Run `sindri skills` to see the block loaded (or the reason it did not). Serve reads a changed `block.yaml` or `SKILL.md` at
+   its next use, with no restart. A manifest that stops loading, or is missing while its skill's folder stays,
+   keeps the last block it made, and `sindri skills` and `sindri doctor` give the reason. Removing the skill's folder drops
+   the block. A run in flight keeps the manifest it started with.
 4. Repeat 1-3 until it's right.
 
 `sindri skills [--json]` lists the loaded blocks, the path each came from and the reason for any that didn't load. The
@@ -131,7 +134,7 @@ launches, and repos that forbid pushes, are not checked.
 - **Turn hooks.** The "turn ended" marker comes from the Stop, UserPromptSubmit and PreToolUse hooks. Claude Code gets them
   from the Step's policy file. For a Codex Step the launcher writes them (plus PostToolUse) to the worktree's
   `.codex/hooks.json`, git-excluded, and starts Codex with `--dangerously-bypass-hook-trust`; a repo that has its own
-  `.codex/hooks.json` refuses the launch.
+  `.codex/hooks.json` refuses the launch. The next Codex Step rewrites a file that Sindri wrote, also one from an older version.
 
 ## A session's question
 
@@ -141,7 +144,8 @@ is typed into the session, not sent to the workflow. A session may ask again aft
 answers these.
 
 Every line Sindri types into such a session, the answer or a card reply, ends by naming the session's result file and telling the agent to overwrite it with the final result, without a `waiting` key. Sindri reads that file at the next turn end.
-The same result file never asks twice. A turn that runs after you typed in the terminal and leaves the file alone closes the question. A send Sindri cannot confirm counts as sent, so it is never typed again.
+You can also type the answer into the terminal. The session's prompt hook then tells the agent the same thing, and the question closes about 15 seconds after your prompt. Only your own prompt closes it: a background task's notice, or a message from another session, starts a turn and leaves the question open. The hook marks your prompts in `<id>.owner-prompted` and every prompt in `<id>.prompted`.
+The same result file never asks twice. A send Sindri cannot confirm counts as sent, so it is never typed again.
 
 ## Known gaps
 
