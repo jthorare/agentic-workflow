@@ -14,8 +14,9 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <see cref="TerminalPoll"/> gives for the pane's attention (15 a second with focus, 5 on screen, none off screen), and types with 'send-keys' and 'paste-buffer -p' through the
 /// a buffer of each paste's own (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
 /// its environment. It never attaches, never enters copy-mode and never resizes a foreign window. It logs no frame or key.
+/// A test gives a long <c>tick</c> in place of the poll rate's wait, so only a wake can make the next capture (issue 5921).
 /// </summary>
-internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator) : ITerminalPaneSource
+internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator, TimeSpan? tick = null) : ITerminalPaneSource
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
@@ -30,7 +31,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
 
 #pragma warning disable CA2000 // disposed in the finally below on every failure path; on success it is handed to the caller
-        PaneStream? stream = new(options, found.Value);
+        PaneStream? stream = new(options, found.Value, tick);
 #pragma warning restore CA2000
         try
         {
@@ -53,7 +54,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
     }
 
-    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target) : IOpenTerminalPane
+    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target, TimeSpan? tick) : IOpenTerminalPane
     {
         private readonly SemaphoreSlim _kick = new(0, 1);
         private readonly Lock _view = new();   // guards _back, _hist, _alt and _seenBack: the pump reads them, the receive loop sets them
@@ -117,7 +118,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
                 // A visible program may not have drawn the echo yet. Retry once if the wake saw no change.
                 var retry = kicked && !step.Emit && step.Wait is not null;
-                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : step.Wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                var wait = step.Wait is { } rate ? tick ?? rate : Timeout.InfiniteTimeSpan;   // why: a paused pane stays paused, whatever the tick
+                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : wait, cancellationToken).ConfigureAwait(false);
             }
         }
 
