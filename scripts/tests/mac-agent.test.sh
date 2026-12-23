@@ -69,6 +69,12 @@ box start; expect "so does the box's start while the agent is on" 0 "give the ag
 conf POST_REPORTS 1; box agent start; expect "no agent next to a token that writes issues" 1 "POST_REPORTS=1" "$L=1"; box start; expect "nor does the box start" 1 "POST_REPORTS=1"
 box agent stop; : >"$C/args"; box agent start; expect "nor a fresh agent" 1 "POST_REPORTS=1"; check_not "no Claude" test -s "$C/args"; box start; expect "with the agent off the box starts and posts" 0 "started"
 conf "$L" 1; box agent start; expect "the owner may allow it" 0 "give the agent orders"; box agent stop; conf "$L" 0; conf POST_REPORTS 0; box uninstall; fresh
+P=LET_THE_AGENT_HOLD_A_TOKEN_THAT_PUSHES
+box agent stop; printf 'HTTP/2.0 200 OK\nX-Oauth-Scopes: repo\n\n{}\n' >"$F/gh/headers"
+: >"$C/args"; box agent start; expect "no agent with a gh token that says it can push" 1 "can push" "$P=1"; check_not "no Claude" test -s "$C/args"
+conf "$P" 1; box agent start; expect "the owner may allow that too" 0 "give the agent orders"; box agent stop; conf "$P" 0; rm "$F/gh/headers"; box uninstall; fresh
+conf POST_REPORTS 1; : >"$C/args"; tick; check "reports turned on later: the running session is ended" test ! -f "$A/on"; check_not "and not restarted" test -s "$C/args"
+box agent status; expect "it is off" 0 "agent: off"; check "the owner is told" grep -q "agent: stopped" "$B/events.log"; conf POST_REPORTS 0; box uninstall; fresh
 
 echo "== what is next"
 box next; expect "nothing, no watcher" 0 "Start the watcher"; watcher; box next; expect "nothing, a watcher" 0 "wait"; lacks "and only that" "macbox.sh"

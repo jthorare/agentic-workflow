@@ -186,7 +186,7 @@ start() {
   need_authors
   may_run_prs || die "$(shared_text)"
   shared_warnings
-  if [ -f "$A/on" ]; then agent_allowed || exit 1; echo "$AGENT_RISK"; fi
+  if [ -f "$A/on" ]; then agent_allowed && agent_token_ok || exit 1; echo "$AGENT_RISK"; fi
   # launchd starts an agent with a bare PATH: give it the folders the tools are in now
   for t in git gh dotnet python3 xcodebuild claude tmux; do
     d=$(command -v "$t") || { case $t in claude | tmux) continue ;; esac; die "$t is not on PATH"; }
@@ -234,9 +234,8 @@ selftest() {
   no_() { echo "$1"; bad=1; }
   if [ -n "$(echo "$authors" | tr -d ' ')" ]; then echo "allowed to start a job: $authors"; else no_ "ALLOWED_AUTHORS is empty in $CONF: put your GitHub login there"; fi
   if gh auth status >/dev/null 2>&1; then echo "gh: signed in"; else no_ "gh: not signed in: gh auth login"; fi
-  # only classic and sign-in tokens list their scopes. A fine-grained one says nothing about itself, so nothing is guessed.
-  u=$(gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Oo][Aa]uth-[Ss]copes: *//p')
-  case ", $u," in *", repo,"* | *", public_repo,"*) echo "WARNING: gh's token can push code (scopes: $u), and a pull request's app in the simulator can read it. The box needs one that can only read: docs/ios/mac-box.md" ;; esac
+  u=$(gh_push_scopes)
+  [ -z "$u" ] || echo "WARNING: gh's token can push code (scopes: $u), and a pull request's app in the simulator can read it. The box needs one that can only read: docs/ios/mac-box.md"
   may_run_prs || no_ "$(shared_text)"
   shared_warnings
   if fetch_main; then echo "repo: $repo at $(main_sha | cut -c1-7)"; else no_ "repo: could not fetch https://github.com/$repo.git"; fi

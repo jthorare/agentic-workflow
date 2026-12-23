@@ -236,9 +236,17 @@ agent_show() { # the item in hand, as data. A request: its text and what allowed
 # POST_REPORTS=1 takes a token that can write issues. A PR's app can steal it and open an issue in the owner's name, which the
 # agent takes as a request. So the two do not go together unless the owner says so.
 AGENT_RISK="with the agent on, a pull request's app in the simulator can read this user's Claude login, and whoever steals a token that can write issues can give the agent orders"
-agent_allowed() {
-  [ "$post_reports" != 1 ] || [ "$let_token_order_agent" = 1 ] && return 0
+agent_allowed() { # read from the file each time: the owner can change it while the session runs
+  [ "$(aw_conf "$CONF" POST_REPORTS 0)" != 1 ] || [ "$(aw_conf "$CONF" LET_A_STOLEN_TOKEN_ORDER_THE_AGENT 0)" = 1 ] && return 0
   echo "no agent with POST_REPORTS=1: a stolen token can then give the agent orders. Set POST_REPORTS=0 in $CONF and use a token that can only read, or set LET_A_STOLEN_TOKEN_ORDER_THE_AGENT=1 there"
+  return 1
+}
+# nothing in the harness stops a push, so the session is not started next to a gh token that says it can
+agent_token_ok() {
+  local s
+  [ "$(aw_conf "$CONF" LET_THE_AGENT_HOLD_A_TOKEN_THAT_PUSHES 0)" != 1 ] || return 0
+  s=$(gh_push_scopes); [ -n "$s" ] || return 0
+  echo "no agent: gh's token can push code (scopes: $s). Sign gh in with a token that can only read, or set LET_THE_AGENT_HOLD_A_TOKEN_THAT_PUSHES=1 in $CONF"
   return 1
 }
 session_up() { local p s; read -r p s <<<"$(aget pid)"; [ -n "${p:-}" ] && kill -0 "$p" 2>/dev/null && [ "$(aw_started "$p")" = "$s" ]; }
@@ -282,7 +290,7 @@ owner_only() { [ "${AW_MACBOX_AGENT:-}" != 1 ] || { echo "only the owner starts 
 agent_start() {
   local t k
   owner_only || return 1
-  agent_allowed || return 1
+  agent_allowed && agent_token_ok || return 1
   echo "$AGENT_RISK"
   for t in claude tmux; do command -v $t >/dev/null 2>&1 || { echo "$t is not on PATH"; return 1; }; done
   [ -f "$BOX" ] || { echo "not installed: bash scripts/mac/macbox.sh install"; return 1; }
@@ -337,6 +345,10 @@ type_line() {
 # agent_tick: once per POLL from the loop, also during a job and while the box is paused. Never ends the daemon.
 agent_tick() {
   [ -f "$A/on" ] || return 0
+  if ! agent_allowed >/dev/null; then
+    rm -f "$A/on"; end_watch; tmux_ kill-server; aput state "off $(now_)"
+    told policy "$(now_)" "stopped: POST_REPORTS=1 was set while it ran"; return 0
+  fi
   local now last; now=$(now_); last=$(anum tick)
   [ $((now - last)) -ge "$poll" ] || [ "$last" -gt "$now" ] || return 0
   aput tick "$now"; agent_lock || return 0

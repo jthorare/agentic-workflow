@@ -110,6 +110,8 @@ bash scripts/mac/macbox.sh status
 gh label create for:mac
 ```
 
+The box takes its own scripts from `main` before each pass, so whoever can merge to `main` can change what runs in `aw-macbox`.
+
 To ask for a check, open a `[validate]` issue from your user ([mac-box.md](mac-box.md)).
 
 **Where the results are.** They stay on the Mac, and the box's notifications show only in `aw-macbox`. Switch to it and run `bash ~/.aw-macbox/bin/macbox.sh status`. The report and the pictures are in `~/.aw-macbox/runs/<commit>`. Then close the issue.
@@ -160,7 +162,7 @@ The release runs main's code with your key. Whoever can merge to main can use it
 | Box and release in one user | `LET_PR_APPS_READ_MY_RELEASE_KEY=1` | Off. Without it the box and the hourly install refuse |
 | Hourly TestFlight | `ios-release-agent.sh install` | Only after one upload by hand |
 
-**If you turn the Claude session on:** it runs in the box's user. A pull request's app can read that user's Claude login and use your Claude plan. The session can't push to GitHub, so don't give that user a login that can. It refuses to start with `POST_REPORTS=1`.
+**If you turn the Claude session on:** it runs in the box's user. A pull request's app can read that user's Claude login and use your Claude plan. Nothing stops the session from pushing with a login its user has, so give that user no login that can push. It refuses to start with `POST_REPORTS=1`, or with a `gh` token that says it can push. A fine-grained token says nothing about itself, and `git` can hold a login of its own.
 
 ## The limits
 
