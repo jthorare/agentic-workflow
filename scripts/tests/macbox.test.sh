@@ -120,7 +120,8 @@ check_not "no git call of the box reads the user's git config, which a job could
 check "hooks and programs named by git config are off" test -z "$(grep -v 'core.hooksPath=/dev/null -c core.fsmonitor=false' "$MAC/calls/git")"
 for d in .gitconfig .config/git; do check "a job can't write ~/$d" grep -qF "(deny file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
 check "the keychain's files are denied" grep -qF "(deny file-read* file-write* (subpath \"$H/Library/Keychains\"))" "$F/last-profile"
-check "and the services that hand out its items" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer")' "$F/last-profile"
+check "and the services that hand out its items" grep -qF '(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))' "$F/last-profile"
+check_not "but leaves the one .NET needs for TLS" grep -qF 'com.apple.SecurityServer' "$F/last-profile"
 mkdir -p "$T/real-ssh" "$T/keys"; ln -s "$T/real-ssh" "$H/.ssh"; ln -s "$T/keys" "$T/keys-link"
 fresh; issue 1 "[validate] #7 $SHA" owner; AW_IOS_RELEASE_HOME=$T/keys-link box once
 for d in "$H/.ssh" "$T/real-ssh" "$T/keys"; do check "denied by the path and by where it leads: $(basename "$d")" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/last-profile"; done

@@ -37,9 +37,11 @@ aw_key_folder() {
   printf '%s\n' "$r"
 }
 
-# aw_sb_no_keychain: the profile lines that keep a sandboxed command away from the services that hand out keychain items
+# aw_sb_no_keychain: the profile lines that keep a sandboxed command away from the services that hand out keychain items.
+# com.apple.SecurityServer stays open: without it .NET opens no TLS connection ("bad certificate format"), so no package restores.
+# It hands out nothing from a keychain file the command can't read, and aw_sb_common denies those files.
 aw_sb_no_keychain() {
-  echo '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))'
+  echo '(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))'
 }
 
 # aw_sb_deny OPERATIONS: a profile line for each path on stdin, by the path as named and by where its links lead

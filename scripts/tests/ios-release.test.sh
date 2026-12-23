@@ -90,7 +90,8 @@ check "the profile denies the signing folder" grep -qF "(deny file-read* file-wr
 check "and opens only the copy of the code and the build's package cache" test "$(sed -n 's/^(allow file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$F/last-profile" | tr '\n' ' ')" = "$R/src $R/nuget "
 for d in .ssh .claude .claude.json .codex .aws .gnupg .config/gh .netrc .git-credentials; do check "the build can't read ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
 check "the copy of the code opens after every deny of the signing folder" test "$(grep -nF "(subpath \"$R/src\")" "$F/last-profile" | cut -d: -f1)" -gt "$(grep -nF "(deny file-read* file-write* (subpath \"$R\"))" "$F/last-profile" | tail -n 1 | cut -d: -f1)"
-check "and denies the keychain" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer")' "$F/last-profile"
+check "and denies the keychain" grep -qF '(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))' "$F/last-profile"
+check_not "but leaves the one .NET needs for TLS" grep -qF 'com.apple.SecurityServer' "$F/last-profile"
 check "a package cache of its own" grep -qx "NUGET_PACKAGES=$R/nuget" "$MAC/env/dotnet"
 fresh; green "$A"; touch "$F/sandbox-open"; rel; expect "Seatbelt that stops nothing: nothing is built" 1 "Seatbelt"; none "open sandbox"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/sandbox-open"
 fresh; green "$A"; touch "$F/app-link"; rel; expect "a link in the built app is not uploaded" 1 "link"; none "a link"; rm "$F/app-link"
