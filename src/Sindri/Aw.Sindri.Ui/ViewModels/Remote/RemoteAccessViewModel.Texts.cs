@@ -44,7 +44,7 @@ internal sealed partial class RemoteAccessViewModel
 
     /// <summary>What a person does with the command.</summary>
     public string OtherText => _status is { } s
-        ? string.Create(CultureInfo.InvariantCulture, $"Run this there, open http://127.0.0.1:{s.RemotePort}/app in its browser, and enter a code from 'sindri remote pair' run on this computer. That page pairs the browser and shows your boards and sessions.")
+        ? string.Create(CultureInfo.InvariantCulture, $"Run this there, open http://127.0.0.1:{s.RemotePort}/app in its browser, and enter a code from 'sindri remote pair' run on this computer. That page pairs the browser and shows your boards.")
         : string.Empty;
 
     /// <summary>The ssh command that reaches the port; empty while it is closed.</summary>

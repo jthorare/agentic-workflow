@@ -167,7 +167,7 @@ public sealed class RemoteAccessCardTests
         Assert.True(card.HasHowTo);
         Assert.Equal("In the iPhone app, add this computer: a name, its address, your user name and your password. The phone makes the ssh tunnel itself.", card.PhoneText);
         Assert.Equal("From another computer", card.OtherTitle);
-        Assert.Equal("Run this there, open http://127.0.0.1:7411/app in its browser, and enter a code from 'sindri remote pair' run on this computer. That page pairs the browser and shows your boards and sessions.", card.OtherText);
+        Assert.Equal("Run this there, open http://127.0.0.1:7411/app in its browser, and enter a code from 'sindri remote pair' run on this computer. That page pairs the browser and shows your boards.", card.OtherText);
         Assert.Equal("Change USER@HOST if the other computer reaches this one by another name.", card.TargetText);
         Assert.Empty(card.MacText);
     }
