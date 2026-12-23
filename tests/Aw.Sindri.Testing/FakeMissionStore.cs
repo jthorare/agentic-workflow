@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Missions;
 
 namespace Aw.Sindri.Testing;
 
-internal sealed class FakeMissionStore : IMissionStore
+public sealed class FakeMissionStore : IMissionStore
 {
     private readonly SequentialIdGenerator _ids = new();
 

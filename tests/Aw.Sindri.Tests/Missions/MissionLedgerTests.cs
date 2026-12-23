@@ -67,7 +67,7 @@ public sealed class MissionLedgerTests
         Assert.Equal("S4", ledger.Scalar("SELECT fix_stage FROM mission_revisions WHERE revision=2"));
     }
 
-    private static async Task<Ledger> Open(long? from = null)
+    private static async Task<Ledger> Open(int? from = null)
     {
         var home = new TempHome();
         var path = Path.Combine(home.Path, "ledger.db");
@@ -82,7 +82,11 @@ public sealed class MissionLedgerTests
         var connection = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=True");
         connection.Open();
         var ledger = new Ledger(home, connection);
-        ledger.Run(Mission);
+        if (from is null)
+        {
+            ledger.Run(Mission);
+        }
+
         return ledger;
     }
 

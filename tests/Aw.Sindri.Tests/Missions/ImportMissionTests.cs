@@ -21,7 +21,7 @@ public sealed class ImportMissionTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(2, result.Value.Waves[StageId.From("S2")]);
-        Assert.Equal(["S1", "S2"], result.Value.Cards.Select(static c => c.Stage.Value));
+        Assert.Equal(["S1", "S2"], result.Value.Cards.Select(static c => c.Stage.Value), StringComparer.Ordinal);
     }
 
     [Fact]

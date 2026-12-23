@@ -59,10 +59,7 @@ public sealed class SqliteMissionStoreContractTests : MissionStoreContract, IDis
         Assert.True((await _database.Writable(cancellation)).IsSuccess);
         _connection.Open();
         using var command = _connection.CreateCommand();
-        command.CommandText = """
-            CREATE TRIGGER refuse_second BEFORE INSERT ON mission_cards WHEN NEW.stage_id='S2'
-            BEGIN SELECT RAISE(ABORT, 'refused second card'); END;
-            """;
+        command.CommandText = """CREATE TRIGGER refuse_second BEFORE INSERT ON mission_cards WHEN NEW.stage_id='S2' BEGIN SELECT RAISE(ABORT, 'refused second card'); END;""";
         _ = command.ExecuteNonQuery();
         var service = new ImportMissionService(new MissionPlanReader(), Create());
 

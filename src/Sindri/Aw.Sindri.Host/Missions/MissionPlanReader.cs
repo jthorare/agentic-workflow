@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -16,7 +17,7 @@ internal sealed class MissionPlanReader : IMissionPlanReader
     private const string MissionPath = "plan/mission.json";
     private const string DecisionsFile = "plan/decisions.json";
 
-    private static readonly JsonSerializerOptions Json = AwJson.CreateOptions(MissionPacketJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(MissionPacketJsonContext.Default);
 
     public Result<ReadPacket> Read(IReadOnlyDictionary<string, string> planFiles, IReadOnlyList<string> repoFiles, IReadOnlyList<string> sharedFiles)
     {
@@ -50,7 +51,7 @@ internal sealed class MissionPlanReader : IMissionPlanReader
             var decision = decisions.Value.Decisions[index];
             if (decision is null || string.IsNullOrWhiteSpace(decision.Id) || string.IsNullOrWhiteSpace(decision.Text))
             {
-                return MissionRules.Refused($"{DecisionsFile} is wrong at decisions[{index}]: id and text must be nonblank (schemas/packets/mission-decisions.schema.json).");
+                return MissionRules.Refused($"{DecisionsFile} is wrong at decisions[{index.ToString(CultureInfo.InvariantCulture)}]: id and text must be nonblank (schemas/packets/mission-decisions.schema.json).");
             }
         }
 
@@ -64,9 +65,7 @@ internal sealed class MissionPlanReader : IMissionPlanReader
         IReadOnlyList<string> repoFiles,
         IReadOnlyList<string> sharedFiles)
     {
-        if (tasks.Workstreams.Any(static w => w is null) || tasks.Tasks.Any(static t => t is null
-            || t.WriteScope.Any(static path => path is null) || t.ReadSeeds.Any(static seed => seed is null)
-            || t.Rules.Any(static rule => rule is null) || t.Acceptance.Any(static a => a is null || a.Evidence.Any(static e => e is null))))
+        if (tasks.Workstreams.Any(static w => w is null) || tasks.Tasks.Any(HasNullEntry))
         {
             return MissionRules.Refused($"{TasksFile} is wrong: list entries cannot be null (schemas/packets/tasks.schema.json).");
         }
@@ -78,16 +77,20 @@ internal sealed class MissionPlanReader : IMissionPlanReader
             mission.Goal,
             [.. tasks.Tasks.Select(static t => new ReadStage(t.Id.Value, [.. t.Deps.Select(static d => d.Value)]))],
             mission.Cards,
-            mission.MergeSuggest,
+            mission.MergeSuggest ?? new Dictionary<string, string>(StringComparer.Ordinal),
             tasksJson,
             Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(tasksJson))),
             planFiles[DecisionsFile],
             failed is null ? null : new RuleFailure(failed.Rule, failed.Message, failed.Fix));
     }
 
+    private static bool HasNullEntry(PacketTask t) => t is null
+        || t.WriteScope.Any(static path => path is null) || t.ReadSeeds.Any(static seed => seed is null)
+        || t.Rules?.Any(static rule => rule is null) == true || t.Acceptance.Any(static a => a is null || a.Evidence.Any(static e => e is null));
+
     private static Result<T> Parse<T>(IReadOnlyDictionary<string, string> files, string file, string schema, Func<T, int> version)
     {
-        var parsed = AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(files[file]), Json);
+        var parsed = AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(files[file]), _json);
         if (parsed.IsError)
         {
             return MissionRules.Refused($"{file} is wrong: {parsed.Error.Message} (schemas/packets/{schema})");

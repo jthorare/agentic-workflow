@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Missions;
@@ -17,7 +18,7 @@ public sealed class WaveRulesTests
             Need("S6", "S2"), Need("S7", "S3", "S1"), Need("S8", "S4", "S5"),
         ]);
 
-        Assert.Equal([1, 2, 2, 2, 2, 3, 3, 3], Enumerable.Range(1, 8).Select(i => waves[StageId.From($"S{i}")]));
+        Assert.Equal([1, 2, 2, 2, 2, 3, 3, 3], Enumerable.Range(1, 8).Select(i => waves[StageId.From("S" + i.ToString(CultureInfo.InvariantCulture))]));
     }
 
     [Fact]
