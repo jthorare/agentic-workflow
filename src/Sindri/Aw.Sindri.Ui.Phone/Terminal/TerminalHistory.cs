@@ -44,7 +44,6 @@ internal sealed class TerminalHistory
         content.GestureRecognizers.Add(new ScrollGestureRecognizer { CanHorizontallyScroll = true, CanVerticallyScroll = true, IsScrollInertiaEnabled = true });
         content.AddHandler(InputElement.ScrollGestureEvent, (_, e) => Swiped(e));
         AutomationProperties.SetName(Latest, "Latest lines");
-        Latest.Classes.Add("primary");
         Latest.Click += (_, _) =>
         {
             GoLive();
@@ -61,6 +60,7 @@ internal sealed class TerminalHistory
         MinHeight = 44,
         MinWidth = 44,
         Margin = new Thickness(16),
+        VerticalContentAlignment = VerticalAlignment.Center,
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Bottom,
     };
