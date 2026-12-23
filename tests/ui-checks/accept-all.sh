@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/ui-checks/accept-all.sh — proof check for Accept all suggested (#1724, P2b-2b) in the real app: inside a concept's Why drill the
+# tests/ui-checks/accept-all.sh — proof check for Accept all suggested (#1724, P2b-2b) in the real app: on a concept's Pages tab the
 # Pages and actions section's "Accept all suggested (2)" opens a sheet with one ticked row per suggested page; a row opens into its name and
 # concept ticks (mockup B); "Save all and approve" writes both pages and approves them, so the section lists them as the owner's pages
 # ("Edit page: ...") with nothing waiting and no suggested page left. Two clicks from the drill (Accept all suggested, Save all and approve).

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# tests/ui-checks/page-sheet-name.sh — proof check for the page sheet (#1724, P2b-2a) in the real app: inside a concept's Why drill
+# tests/ui-checks/page-sheet-name.sh — proof check for the page sheet (#1724, P2b-2a) in the real app: on a concept's Pages tab
 # the Pages and actions section's New page opens the page sheet on the shell's sheet with the concept ticked on its first action
 # (#1851); a name, that action's name and Save write the page, so the section lists it as the owner's
 # page ("Edit page"). Two clicks from the drill (New page, Save) and the typed names.
-# Expected: step 1 the Why drill shows "New page"; step 2 the sheet opens with a Name field and "Save"; step 3 Save
+# Expected: step 1 the Pages tab shows "New page"; step 2 the sheet opens with a Name field and "Save"; step 3 Save
 # closes the sheet and a row reads "Edit page: Week schedule". On main it FAILs at step 1
 # (no page sheet, no New page).
 # It drives the REAL sindri-ui (UI driver, docs/csharp/ui-driver.md) against a guarded fixture home (context-lib.sh: sindri-ui-fixture.sh
