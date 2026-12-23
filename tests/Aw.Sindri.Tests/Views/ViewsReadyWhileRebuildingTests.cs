@@ -1,8 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Testing;
-using Aw.Sindri.Tests.Server;
 
 namespace Aw.Sindri.Tests.Views;
 

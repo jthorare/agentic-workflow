@@ -125,7 +125,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     public async Task The_mate_card_move_records_human_mate_actor_and_any_launched_session_may_start_an_agent()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await JobHost.Start(ct);
+        await using var host = await JobHost.Start(ct, more: SlowRebuildViewStore.Register);
         await ViewsAreBuilt(host, ct);
 
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Owner Board"}""", JobHost.Human(host)));
@@ -163,7 +163,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     public async Task The_mate_can_read_boards_and_pr_radar_without_a_repo_header_while_standard_mcp_still_requires_one()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await JobHost.Start(ct);
+        await using var host = await JobHost.Start(ct, more: SlowRebuildViewStore.Register);
         await ViewsAreBuilt(host, ct);
 
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Board"}""", JobHost.Human(host)));
