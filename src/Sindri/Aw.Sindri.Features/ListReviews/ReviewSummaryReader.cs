@@ -103,13 +103,17 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
 
         // why: a running head is decided again; when the list can't decide, the count the page stored for this head stays only while CI still runs (#5067)
         var summary = Decide(pull, view.Value, files.Value, pass.Review, stored?.RequiredOpen);
+        await Save(reference, summary, stored, pass, cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
+    private async ValueTask Save(ReviewPullRef reference, ReviewSummary summary, ReviewSummary? stored, Pass pass, CancellationToken cancellationToken)
+    {
         var written = await cache.Write(reference, summary, cancellationToken).ConfigureAwait(false);
         if (written.IsSuccess && stored != summary with { At = stored?.At ?? summary.At })   // the time alone changes at each read of running CI
         {
             pass.Changed();
         }
-
-        return summary;
     }
 
     // why: until the list can show a refused repo (#3100), the log is the only place a token without pull request access is visible

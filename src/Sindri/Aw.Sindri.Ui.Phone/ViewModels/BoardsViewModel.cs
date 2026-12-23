@@ -44,7 +44,10 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the columns of the board.</summary>
     public IReadOnlyList<PhoneChoice> Columns { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>Gets the cards of the shown column.</summary>
+    /// <summary>Gets the row of pills: the columns, then the left-behind pill when there is one.</summary>
+    public IReadOnlyList<PhoneChoice> Pills { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets the cards of the shown column, or of the PRs left behind.</summary>
     public IReadOnlyList<PhoneBoardCard> Cards => _cards;
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
@@ -132,19 +135,30 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         {
             _cards.Clear();
             Panes.Update();
-            (Columns, Empty, EmptyHint) = ([], "No board yet. Make one in Sindri on the computer.", null);
+            (Columns, Pills, LeftBehind, SourceText, Empty, EmptyHint) = ([], [], null, null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
 
         var columns = _board.Board.Columns ?? [];
+        ShowPill(_board);
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
-        ShowCards(_column is null ? [] : In(_column));
-        BackLabel = $"Back to {_column}";
+            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+        Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
+        ShowCards(Listed());
         Panes.Update();
-        (Empty, EmptyHint) = Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
+        ShowWords();
     }
+
+    // What the page and an empty list say. They follow the list that shows now.
+    private void ShowWords()
+    {
+        BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
+        Gone = Panes.IsGone ? Gone : GoneNow;
+        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
+    }
+
+    private List<CardFacts> Listed() => _radar ? Left() : _column is null ? [] : In(_column);
 
     // The column a board opens at.
     private static string? FirstOf(IReadOnlyList<string> columns) =>
@@ -162,14 +176,14 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     private Task Pick(string board)
     {
-        (_boardId, Gone) = (board, CardLabels.Gone);
+        (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
         Panes.Forget();
         return Load();
     }
 
     private void Turn(string column)
     {
-        (_column, Gone) = (column, CardLabels.Gone);
+        (_column, _radar, Gone) = (column, false, CardLabels.Gone);
         Panes.Forget();
         Show();
     }
@@ -187,7 +201,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         {
             var moved = await _api.MoveBoardCard(_address(), card.Id, column, card.Version, CancellationToken.None).ConfigureAwait(true);
             Refused.Text = moved.IsError ? moved.Error.Message : null;
-            Gone = moved.IsError ? CardLabels.Gone : CardLabels.Moved(column);
+            Gone = moved.IsError ? GoneNow : CardLabels.Moved(column);
             await Load().ConfigureAwait(true);
         }
         finally

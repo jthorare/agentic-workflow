@@ -27201,7 +27201,7 @@ Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveUntracked(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
-Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.IWorktreeTracking! tracking, Aw.Sindri.Core.Commands.ICommandGate! gate, Aw.Sindri.Core.Worktrees.WorktreeRemovals! removals) -> void
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.IWorktreeTracking! tracking, Aw.Sindri.Core.Commands.ICommandGate! gate, Aw.Sindri.Core.Worktrees.WorktreeRemovals! removals, Aw.Sindri.Core.Worktrees.WorktreeCreations! creations) -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.TypeName = "board_settle" -> string!
 const Aw.Sindri.Core.Graph.Blocks.BoardSettled.RemovedField = "removedWorktrees" -> string!
 override Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(object? obj) -> bool
@@ -32890,6 +32890,15 @@ static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeCreations
+Aw.Sindri.Core.Worktrees.WorktreeCreations.WorktreeCreations(System.TimeProvider! clock) -> void
+Aw.Sindri.Core.Worktrees.WorktreeCreations.TryBegin(Aw.Sindri.Core.Ids.WorktreeId worktreeId, string! repo, string! owner, string! path) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeCreations.End(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> void
+Aw.Sindri.Core.Worktrees.WorktreeCreations.Since(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> System.DateTimeOffset?
+Aw.Sindri.Core.Worktrees.WorktreeCreations.Ended(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> System.Threading.Tasks.Task!
+Aw.Sindri.Core.Worktrees.WorktreeCreations.PathsIn(string! repo) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Worktrees.WorktreeCreations.PathsOf(string! owner) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Worktrees.WorktreeCreations.Busy(Aw.Sindri.Core.Ids.WorktreeId worktreeId, System.DateTimeOffset since) -> Aw.Kernel.Error!
 Aw.Sindri.Core.Reviews.ReviewCi.NotRead = 4 -> Aw.Sindri.Core.Reviews.ReviewCi
 const Aw.Sindri.Core.Events.EventTypes.ReviewCiChanged = "review.ci.changed" -> string!
 Aw.Sindri.Core.Events.ReviewCiChanged
@@ -32968,3 +32977,8 @@ const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.OutcomeField = "outcome" ->
 static Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Name(Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch branch) -> string!
 static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.BoardWakeBlocks(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! boards) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
 static Aw.Sindri.Core.Graph.Blocks.GraphFence.BoardWake(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! live) -> Aw.Sindri.Core.Graph.Blocks.IBoardWakePort!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.init -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskAgainField = "askAgain" -> string!
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskEverySeconds = 300 -> int
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> int

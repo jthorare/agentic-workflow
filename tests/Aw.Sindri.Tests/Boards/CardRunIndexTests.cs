@@ -90,7 +90,7 @@ public sealed class CardRunIndexTests
 
     private static WorkflowRunRow Run(int n, string? card)
     {
-        var trigger = card is null ? """{"kind":"manual","payload":{}}""" : $$"""{"kind":"manual","payload":{"cardId":"{{card}}"}}""";
+        var trigger = card is null ? """{"kind":"manual","payload":{}}""" : $$$"""{"kind":"manual","payload":{"cardId":"{{{card}}}"}}""";
         return new WorkflowRunRow(WorkflowRunId.From("nightly@3:" + n.ToString(CultureInfo.InvariantCulture)), WorkflowId.From("WF-00000000000000000000000000000001"), 3, trigger, "running",
             Error: null, KnownInstants.Epoch, EndedAt: null, LastNodeId: null, ItemId: null, Sequence: n);
     }

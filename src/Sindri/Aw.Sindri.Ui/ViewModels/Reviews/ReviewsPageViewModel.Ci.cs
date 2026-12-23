@@ -17,14 +17,15 @@ internal sealed partial class ReviewsPageViewModel
     // Each shown list replaces the wait before it: that one sees a newer read and ends.
     private void WaitForCi(ReviewList list)
     {
-        var moves = list.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows).Any(static r =>
-            string.Equals(r.Ci, "running", StringComparison.Ordinal) || string.Equals(r.Ci, "notRead", StringComparison.Ordinal));
+        var moves = list.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows).Any(static r => IsMoving(r.Ci));
         if (IsActive && moves && _url is { } url)
         {
             _shown ??= new CancellationTokenSource();
             ReadAgain = ReadLater(url, _reads, _shown.Token);
         }
     }
+
+    private static bool IsMoving(string? ci) => string.Equals(ci, "running", StringComparison.Ordinal) || string.Equals(ci, "notRead", StringComparison.Ordinal);
 
     private async Task ReadLater(Uri url, int read, CancellationToken cancellationToken)
     {

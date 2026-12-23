@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -69,7 +70,7 @@ public sealed class MateDrawerTests : IDisposable
     [Fact]
     public async Task A_refused_start_shows_the_refusal_and_the_mate_stays_stopped()
     {
-        _server.RestartMateError = new Kernel.Error("SND-MATE-002", Kernel.ErrorKind.Unavailable, "The Centralized Mate could not be started");
+        _server.RestartMateError = new Error("SND-MATE-002", ErrorKind.Unavailable, "The Centralized Mate could not be started");
         var drawer = Drawer();
         drawer.Open();
         await Eventually(() => !drawer.IsBusy && drawer.StatusText.Length > 0);
@@ -194,5 +195,39 @@ public sealed class MateDrawerTests : IDisposable
         Assert.True(drawer.CanOpenInRex);
         await drawer.OpenInRex();
         Assert.Contains("focus block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", _server.BoardCallLog, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refused_open_in_rex_says_why_on_the_mate_drawer()
+    {
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "rex", "rex focus", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+        _server.FocusRexError = new Error("SND-BOARD-005", ErrorKind.Unavailable, "turn on Remote Control");
+        var drawer = Drawer();
+
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        await drawer.OpenInRex();
+
+        Assert.Contains("Remote Control", drawer.RexNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_second_press_while_rex_opens_asks_once_and_the_first_says_it_is_opening()
+    {
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "rex", "rex focus", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+        var drawer = Drawer();
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall("focus block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", answer.Task);
+
+        var first = drawer.OpenInRex();
+        Assert.Equal("Opening Rex...", drawer.RexNote);
+        var second = drawer.OpenInRex();
+        answer.SetResult();
+        await Task.WhenAll(first, second);
+
+        _ = Assert.Single(_server.BoardCallLog, static call => call.StartsWith("focus ", StringComparison.Ordinal));
+        Assert.Empty(drawer.RexNote);
     }
 }

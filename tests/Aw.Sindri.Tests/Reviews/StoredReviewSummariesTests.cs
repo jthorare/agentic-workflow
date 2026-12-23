@@ -115,6 +115,6 @@ public sealed class StoredReviewSummariesTests : IDisposable
         Assert.False(next.IsCompleted);
         _clock.Advance(ReviewHeadReads.Every);
 
-        Assert.Equal(2, Assert.Single((await next.WaitAsync(TimeSpan.FromSeconds(10), Token)).Pulls).Number);
+        Assert.Equal(2, Assert.Single((await next.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token)).Pulls).Number);
     }
 }

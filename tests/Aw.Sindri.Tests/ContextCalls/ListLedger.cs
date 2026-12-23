@@ -7,6 +7,8 @@ namespace Aw.Sindri.Tests.ContextCalls;
 /// <summary>A read-only ledger over a fixed list of events that counts its reads and the events it handed out.</summary>
 internal sealed class ListLedger(LedgerEvent[] events) : ILedgerStore, ILedgerReader
 {
+    private readonly long _headSequence = events.Length == 0 ? 0 : events.Max(static e => e.Sequence);
+
     /// <summary>How many ReadAfter and Scan calls it answered.</summary>
     public int Reads { get; private set; }
 
@@ -24,7 +26,7 @@ internal sealed class ListLedger(LedgerEvent[] events) : ILedgerStore, ILedgerRe
 
     public ValueTask<Result<LedgerEvent?>> LatestByKeyPrefix(string keyPrefix, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-    public ValueTask<Result<long>> Head(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(HeadSequence));
+    public ValueTask<Result<long>> Head(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(_headSequence));
 
     public ValueTask<Result<SchemaStatus>> Schema(CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -32,10 +34,8 @@ internal sealed class ListLedger(LedgerEvent[] events) : ILedgerStore, ILedgerRe
     {
         var upper = filter.UpperFrom(sequence);
         var kept = Count([.. events.Where(e => e.Sequence > sequence && e.Sequence <= upper && filter.Keeps(e)).Take(max)]);
-        return ValueTask.FromResult(Results.Success(filter.Scanned(sequence, HeadSequence, max, kept)));
+        return ValueTask.FromResult(Results.Success(filter.Scanned(sequence, _headSequence, max, kept)));
     }
-
-    private long HeadSequence => events.Length == 0 ? 0 : events.Max(static e => e.Sequence);
 
     private IReadOnlyList<LedgerEvent> Count(IReadOnlyList<LedgerEvent> page)
     {

@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Features;
 
 /// <summary>
 /// <see cref="IOpenRuns"/> over the live stores (first-run spec decision 11): the launched agent sessions (what scripts/lib/sindri-open-runs.sh counts:
-/// a session with a launch), the workflow runs that are running or waiting, and the running jobs, in that order. A superset of the bash guard: a workflow run
+/// a session with a launch), the workflow runs that are running or waiting, and the running jobs, in that order. A code index build or embed is left out: the next process goes on with it, so a restart costs it little (issue 5680). A superset of the bash guard: a workflow run
 /// in a code node or an approval wait has no agent session, and a job has none either. It sits beside the slices because the restart and the
 /// GET /sindri/runs/open read both use it.
 /// </summary>
@@ -21,6 +22,8 @@ namespace Aw.Sindri.Features;
 /// <param name="jobs">The 'jobs' view.</param>
 internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore workflows, IWorkflowRunStore runs, IJobViews jobs) : IOpenRuns
 {
+    private static readonly JobKind[] _resumed = [JobKind.From("BuildCodeIndex"), JobKind.From("EmbedCodeIndex")];
+
     public async ValueTask<Result<IReadOnlyList<OpenRun>>> Read(CancellationToken cancellationToken)
     {
         var open = new List<OpenRun>();
@@ -38,7 +41,7 @@ internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore wor
             return running.Error;
         }
 
-        open.AddRange(running.Value.OrderBy(static j => j.StartedAt).Select(Job));
+        open.AddRange(running.Value.Where(static j => !_resumed.Contains(j.Kind)).OrderBy(static j => j.StartedAt).Select(Job));
         return open;
     }
 

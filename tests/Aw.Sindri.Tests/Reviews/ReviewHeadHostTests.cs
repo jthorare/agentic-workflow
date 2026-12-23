@@ -62,7 +62,7 @@ public sealed class ReviewHeadHostTests
         await host.StartAsync(Token);
 
         Assert.Empty(await List());
-        await LauncherRig.Until(() => Signals.Count() == 1);
+        await LauncherRig.Until(() => Signals.Take(2).Count() == 1);
         Assert.Equal(ReviewCi.Running, (await List()).Values.Single().Ci);
 
         await Pass();
@@ -70,7 +70,7 @@ public sealed class ReviewHeadHostTests
 
         pull.Checks = Checks(PullChecksState.Passing, "success");
         await Pass();
-        await LauncherRig.Until(() => Signals.Count() == 2);
+        await LauncherRig.Until(() => Signals.Take(3).Count() == 2);
         Assert.Equal(ReviewCi.Pass, (await List()).Values.Single().Ci);
         await host.StopAsync(Token);
         Assert.Equal(2, Signals.Count());

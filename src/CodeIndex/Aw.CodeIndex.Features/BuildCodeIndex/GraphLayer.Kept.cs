@@ -44,10 +44,11 @@ public sealed partial class GraphLayer
     // The stored graph's row when a run would store the same rows again, else null. The tool's input is the code files alone, so the same files under the same pin give the same graph, and
     // the same stored symbols give the same merge. The row must be ok and stamped with this tool's pin and this merge version: a layer that was unavailable, disabled or empty, or built by another
     // version of either, runs. With embeddings on, a graph file whose symbol has neither text nor vector runs too: only a run gives it its text (ChangedFiles).
+    // A resumed build runs too: "no file to parse" then says only that the stopped build had read them, and its graph is still the one of the index it was copied from (#5680).
     private async ValueTask<Result<LayerRecord?>> Kept(IIndexBuild build, BuildCodeIndexRequest request, bool unchanged, CancellationToken cancellationToken)
     {
         var settings = request.Repo.Settings;
-        if (!unchanged || graph is null || !settings.Graph.Enabled
+        if (!unchanged || build.Resumed || graph is null || !settings.Graph.Enabled
             || build.Previous?.Layers.FirstOrDefault(l => l.Layer == LayerName.Graph) is not { State: LayerState.Ok } row
             || !string.Equals(row.Stamp, Stamp(graph), StringComparison.Ordinal))
         {

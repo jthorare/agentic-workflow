@@ -100,7 +100,7 @@ public sealed class RefreshRoundTests
         await Until(() => started == 3);   // the third read took the turn the first one gave up
         gates[1].SetResult();
         gates[2].SetResult();
-        var results = await Task.WhenAll(reads);
-        Assert.Equal([true, true, true], results);
+        var answers = await Task.WhenAll(reads);
+        Assert.Equal([true, true, true], answers);
     }, Token);
 }
