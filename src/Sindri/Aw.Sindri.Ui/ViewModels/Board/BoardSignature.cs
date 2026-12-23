@@ -47,7 +47,7 @@ internal static class BoardSignature
     /// <param name="card">The card as served.</param>
     /// <returns>The signature.</returns>
     internal static string Of(BoardSessionOnlyCardView card) =>
-        string.Create(CultureInfo.InvariantCulture, $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n");
+        $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n";
 
     private static void Cards(StringBuilder text, ComposedBoardView board)
     {
