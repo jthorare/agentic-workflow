@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
@@ -52,7 +54,7 @@ public sealed class CardRunProgressTests
         _h.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()),
         _launchFiles,
-        new CardRunProgressReader(_liveness, _runStore, _workflowStore, _h.Slice.Clock));
+        new CardRunProgressReader(_liveness, _runStore, _workflowStore, _h.Slice.Clock, new QuestionAsks(_h.Views, _h.Slice.Store, _h.Slice.Events)));
 
     private async Task SeedBoardAndWorkflow(BoardCardId cardId)
     {
@@ -179,6 +181,63 @@ public sealed class CardRunProgressTests
 
         _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));   // nobody rewrote the file: the waiter is gone
         Assert.Null((await Card()).LockWait);
+    }
+
+    private async Task Append<TPayload>(string type, TPayload payload, string key)
+    {
+        if (_h.Slice.Held.Current is null)
+        {
+            _ = await _h.Slice.HoldLease();
+        }
+
+        _ = (await _h.Slice.Store.Append(_h.Slice.Events.Entry(type, payload, key), _h.Slice.Held.Current!, Token)).Value;
+    }
+
+    private async Task<WorkflowRunId> SeedRunningRun(string cardId, int occurrence)
+    {
+        await SeedBoardAndWorkflow(BoardCardId.From(cardId));
+        var runId = WorkflowRunId.From(string.Create(CultureInfo.InvariantCulture, $"stage-build@1:{occurrence}"));
+        var trigger = $$$"""{"kind":"board_binding","payload":{"cardId":"{{{cardId}}}"}}""";
+        _ = await _runStore.Insert(new WorkflowRun(runId, _wfId, Revision: 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, _h.Slice.Clock.GetUtcNow(), EndedAt: null), Token);
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, trigger, "owner", WorkflowRunMode.Live));
+        return runId;
+    }
+
+    private async Task<BoardCardRunSummary> OnlyCardRun() =>
+        Assert.Single((await Service().Handle(new GetBoardsRequest(_board.Value), Token)).Value.Board!.Cards).LatestRun!;
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_whose_ask_owner_step_has_an_open_question_reads_as_waiting_until_it_is_answered()
+    {
+        var runId = await SeedRunningRun("crd-ask-1", 6);
+        var ask = NodeId.From("wait_ci_1");
+        _ = await RecordStep(runId, "wait_ci_1", NodeRunStatus.Running, _h.Slice.Clock.GetUtcNow());
+        var key = QuestionAsks.Key(EventTypes.WorkflowQuestion, runId, ask);
+        await Append(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(runId, ask, "Ship it?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow"), key);
+
+        var waiting = await OnlyCardRun();
+        Assert.Equal(("waiting", "Ship it?", ask, "waiting"), (waiting.Status, waiting.WaitingQuestion, waiting.CurrentStepId, waiting.Steps!.Single(s => s.Id == ask).Status));
+
+        await Append(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(runId, ask, "yes", "human"), QuestionAsks.Key(EventTypes.WorkflowAnswered, runId, ask));
+        var answered = await OnlyCardRun();
+        Assert.Equal(("running", null, "running"), (answered.Status, answered.WaitingQuestion, answered.Steps!.Single(s => s.Id == ask).Status));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_whose_agent_asked_reads_as_waiting_on_that_step_even_while_another_session_runs()
+    {
+        var runId = await SeedRunningRun("crd-agent-1", 7);
+        var asking = NodeId.From("review_2");
+        var t0 = _h.Slice.Clock.GetUtcNow();
+        _ = await RecordStep(runId, "bugfix", NodeRunStatus.Running, t0);
+        _ = await RecordStep(runId, "review_2", NodeRunStatus.Running, t0);
+        await FoldLaunch(A.FirstLaunchId, runId, "bugfix");
+        await Append(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(runId, asking, "Which branch?", [], Default: null, TimeoutAt: null, "service:workflow"), QuestionAsks.Key(EventTypes.WorkflowQuestion, runId, asking));
+
+        var card = await OnlyCardRun();
+
+        Assert.Equal(("waiting", "Which branch?", asking, "Review PR"), (card.Status, card.WaitingQuestion, card.CurrentStepId, card.CurrentStepTitle));
+        Assert.Equal("running", card.Steps!.Single(s => s.Id == NodeId.From("bugfix")).Status);
     }
 
     [Fact, Trait("Lane", "unit")]
