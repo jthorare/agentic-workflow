@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// <see cref="IRexSessions"/> over the `rex` CLI (boards spec D6, review R3-07). The block id is checked with <see cref="RexBlockId"/> again here, so it can't start with '-' and is never a flag. `rex` is found and run by
-/// <see cref="RexCli"/> (a safe PATH, the full path). Three calls (<see cref="RexArgv"/>), each with --autostart=false (Sindri never starts a Rex server) and --timeout 3s:
+/// <see cref="RexCli"/> (a safe PATH, the full path). The calls (<see cref="RexArgv"/>), each with --autostart=false (Sindri never starts a Rex server) and --timeout 3s:
 /// `rex version` (the probe: 1.0.2 has no --version), `rex block inspect &lt;block&gt; --json` (its top-level 'session_id'), then `rex focus -s &lt;session&gt; -b &lt;block&gt;`. Any other ending is SND-BOARD-005.
 /// </summary>
 /// <param name="runner">Runs `rex`.</param>
@@ -17,9 +17,6 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="activateApp">Optional hook to bring the Rex desktop app to the foreground (defaults to `open -a Rex` on macOS).</param>
 internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, Action? activateApp = null) : IRexSessions
 {
-    private const int AppStartAttempts = 20;
-    private static readonly TimeSpan _appStartPoll = TimeSpan.FromMilliseconds(250);
-
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 
     public ValueTask<Result<string>> Focus(string block, CancellationToken cancellationToken)
@@ -30,7 +27,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         }
 
         var rex = _cli.Locate();
-        return ValueTask.FromResult(rex is null ? Unavailable("rex is not installed (fix: install the Rex app and its CLI)") : Run(rex, block, cancellationToken));
+        return ValueTask.FromResult(rex is null ? Unavailable("rex is not installed", "install the Rex app and its CLI") : Run(rex, block, cancellationToken));
     }
 
     public ValueTask<Result<RexOpenedBlock>> OpenTmux(string label, string socket, bool socketIsPath, string tmuxSession, CancellationToken cancellationToken)
@@ -42,7 +39,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
 
         var rex = _cli.Locate();
         return ValueTask.FromResult(rex is null
-            ? Unavailable("rex is not installed (fix: install the Rex app and its CLI)")
+            ? Unavailable("rex is not installed", "install the Rex app and its CLI")
             : RunOpenTmux(rex, new TmuxOpenTarget(label, socket, socketIsPath, tmuxSession), cancellationToken));
     }
 
@@ -52,11 +49,14 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
     /// <returns>The folders, in order.</returns>
     internal static IReadOnlyList<string> SafePath(string? inherited, IReadOnlyList<string>? system = null) => RexCli.SafePath(inherited, system);
 
-    private static Error Unavailable(string why) => SindriErrors.RexUnavailable.With($"{why} (fix: open the Rex app, or use the card's >_ Peek terminal)");
+    private const string OpenTheApp = "open the Rex app, or use the card's >_ Peek terminal";
+
+    // One fix per message: the caller names its own when opening the app would not help.
+    private static Error Unavailable(string why, string fix = OpenTheApp) => SindriErrors.RexUnavailable.With($"{why} (fix: {fix})");
 
     private Result<string> Run(RexBinary rex, string block, CancellationToken cancellationToken)
     {
-        if (!_cli.Answers(rex, cancellationToken))
+        if (!ServerAnswers(rex, cancellationToken))
         {
             return Unavailable("the Rex server did not answer `rex version`");
         }
@@ -72,7 +72,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         }
 
         // why: `rex focus` only moves the server's focus; the person sees nothing until an app window is told to show the session (issue 5769).
-        var shown = Show(rex, new ShowTarget(facts.Owner, facts.Session, facts.Window, NewWindow: false), cancellationToken);
+        var shown = Show(rex, facts.Session, facts.Window, cancellationToken);
         return shown.IsError ? shown.Error : facts.Session;
     }
 
@@ -80,7 +80,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
 
     private Result<RexOpenedBlock> RunOpenTmux(RexBinary rex, TmuxOpenTarget target, CancellationToken cancellationToken)
     {
-        if (!_cli.Answers(rex, cancellationToken))
+        if (!ServerAnswers(rex, cancellationToken))
         {
             return Unavailable("the Rex server did not answer `rex version`");
         }
@@ -92,7 +92,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
                 return Unavailable("Rex could not focus that session");
             }
 
-            var reshown = Show(rex, new ShowTarget(Owner: null, existing.Session, existing.Window, NewWindow: true), cancellationToken);
+            var reshown = Show(rex, existing.Session, existing.Window, cancellationToken);
             return reshown.IsError ? reshown.Error : new RexOpenedBlock(existing.Block, existing.Session);
         }
 
@@ -104,7 +104,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         }
 
         _ = _cli.Call(rex, RexArgv.Focus(opened.Session, opened.Block), standardInput: null, cancellationToken);
-        var shown = Show(rex, new ShowTarget(Owner: null, opened.Session, opened.Window, NewWindow: true), cancellationToken);
+        var shown = Show(rex, opened.Session, opened.Window, cancellationToken);
         return shown.IsError ? shown.Error : new RexOpenedBlock(opened.Block, opened.Session);
     }
 
@@ -151,108 +151,6 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         catch (JsonException)
         {
             // ignore malformed rex ls output
-        }
-
-        return null;
-    }
-
-    private sealed record ShowTarget(string? Owner, string Session, string? Window, bool NewWindow);
-
-    // Shows the session in the Rex app and brings the app to the front. Rex runs an app action from the CLI only with Remote Control on, so a refusal is said, not swallowed.
-    private Result<Unit> Show(RexBinary rex, ShowTarget target, CancellationToken cancellationToken)
-    {
-        if ((target.Owner ?? AwaitAppClient(rex, cancellationToken)) is not { } client)
-        {
-            return Unavailable("the session is in Rex, but no Rex window is connected to show it (fix: open Rex and press Open in Rex again)");
-        }
-
-        if (target.NewWindow)
-        {
-            _ = _cli.Call(rex, RexArgv.NewWindow(client), standardInput: null, cancellationToken);
-        }
-
-        var selected = _cli.Call(rex, RexArgv.SelectSession(client, target.Session, target.Window), standardInput: null, cancellationToken);
-        _ = RaiseApp(cancellationToken);
-        return selected is null
-            ? Unavailable("the session is in Rex, but Rex refused to show it (fix: turn on Remote Control in Rex Settings > General)")
-            : Unit.Value;
-    }
-
-    // A closed Rex.app is opened and given a few seconds to connect.
-    private string? AwaitAppClient(RexBinary rex, CancellationToken cancellationToken)
-    {
-        if (FindAppClient(rex, cancellationToken) is { } client)
-        {
-            return client;
-        }
-
-        if (!RaiseApp(cancellationToken))
-        {
-            return null;
-        }
-
-        for (var attempt = 0; attempt < AppStartAttempts && !cancellationToken.WaitHandle.WaitOne(_appStartPoll); attempt++)
-        {
-            if (FindAppClient(rex, cancellationToken) is { } started)
-            {
-                return started;
-            }
-        }
-
-        return null;
-    }
-
-    // False when this box has no way to open the app.
-    private bool RaiseApp(CancellationToken cancellationToken)
-    {
-        if (activateApp is not null)
-        {
-            activateApp();
-            return true;
-        }
-
-        if (systemFolders is null && OperatingSystem.IsMacOS() && File.Exists("/usr/bin/open"))
-        {
-            _ = runner.Run("/usr/bin/open", ["-a", "Rex"], TimeSpan.FromSeconds(3), options: null, cancellationToken);
-            return true;
-        }
-
-        return false;
-    }
-
-    private string? FindAppClient(RexBinary rex, CancellationToken cancellationToken)
-    {
-        if (_cli.Call(rex, RexArgv.ListClients(), standardInput: null, cancellationToken) is not { } json)
-        {
-            return null;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!TryArray(doc.RootElement, "clients", out var clients))
-            {
-                return null;
-            }
-
-            foreach (var item in clients.EnumerateArray())
-            {
-                if (!string.Equals(Str(item, "connection_state"), "connected", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (item.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object
-                    && string.Equals(Str(info, "kind"), "app", StringComparison.Ordinal)
-                    && ValidId(Str(item, "client_id")) is { } cid)
-                {
-                    return cid;
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // ignore malformed rex client ls output
         }
 
         return null;

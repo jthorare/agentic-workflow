@@ -37,7 +37,7 @@ public sealed class RexCliSessionsTests : IDisposable
                 "--autostart=false --timeout 3s version",
                 "--autostart=false --timeout 3s block inspect blk_1 --json",
                 "--autostart=false --timeout 3s focus -s sess-9 blk_1",
-                "--autostart=false --timeout 3s client ls --json",
+                "--autostart=false --timeout 3s client ls -s sess-9 --json",
                 "--autostart=false --timeout 3s -C client:01app do session.select session_id=sess-9",
             ],
             _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
@@ -46,14 +46,14 @@ public sealed class RexCliSessionsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task Headless_focus_resolves_session_via_block_ls_all_and_selects_session_on_owner_client()
+    public async Task Headless_focus_resolves_session_via_block_ls_all_and_selects_it_on_the_app_client_that_has_it_attached()
     {
         var listing = string.Join('\n', [
             "SESSION                     WINDOW  ID                                          FLAVOR                           LABEL  PLACEMENT  OWNER",
             "frn-8938-dup-nights         1       block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5  com.superlogical.terminal.shell  shell  placed     client:01a285c5-6fe2-70a7-afa5-5bdacce4a9c2",
         ]);
         var inspectJson = """{"session_id":"session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c","block":{"block_id":"block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5","flavor":"com.superlogical.terminal.shell","placement":"placed","window_id":"window:01a28a5d-7172-7586-b06e-c297a1d576d3","owner":"client:01a285c5-6fe2-70a7-afa5-5bdacce4a9c2"}}""";
-        _runner.Answers = ["rex 1.0.1", null, listing, inspectJson, string.Empty, string.Empty];
+        _runner.Answers = ["rex 1.0.1", null, listing, inspectJson, string.Empty, AppClient, string.Empty];
 
         var result = await Rex().Focus("block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5", Token);
 
@@ -66,7 +66,8 @@ public sealed class RexCliSessionsTests : IDisposable
                 "--autostart=false --timeout 3s block ls -A --short=false",
                 "--autostart=false --timeout 3s block inspect -s frn-8938-dup-nights block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5 --json",
                 "--autostart=false --timeout 3s focus -s session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5",
-                "--autostart=false --timeout 3s -C client:01a285c5-6fe2-70a7-afa5-5bdacce4a9c2 do session.select session_id=session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c window_id=window:01a28a5d-7172-7586-b06e-c297a1d576d3",
+                "--autostart=false --timeout 3s client ls -s session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c --json",
+                "--autostart=false --timeout 3s -C client:01app do session.select session_id=session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c window_id=window:01a28a5d-7172-7586-b06e-c297a1d576d3",
             ],
             _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
             StringComparer.Ordinal);
@@ -140,7 +141,7 @@ public sealed class RexCliSessionsTests : IDisposable
     {
         var created = """{"session_id":"session:01new","initial_windows":[{"window_id":"window:01w","block_ids":["block:01b"]}]}""";
         var clients = """{"clients":[{"client_id":"client:01cli","info":{"kind":"cli"},"connection_state":"connected"},{"client_id":"client:01app","info":{"kind":"app"},"connection_state":"connected"}]}""";
-        _runner.Answers = ["rex 1.0.1", """{"sessions":[]}""", created, string.Empty, clients, string.Empty, string.Empty];
+        _runner.Answers = ["rex 1.0.1", """{"sessions":[]}""", created, string.Empty, NoClients, clients, string.Empty, string.Empty];
         var raised = 0;
 
         var result = await Rex(activateApp: () => raised++).OpenTmux("snd-LCH-1", "sindri-launch", socketIsPath: false, "snd-LCH-1", Token);
@@ -154,6 +155,7 @@ public sealed class RexCliSessionsTests : IDisposable
                 "--autostart=false --timeout 3s ls --json",
                 "--autostart=false --timeout 3s new snd-LCH-1 --json -- tmux -L sindri-launch attach -t =snd-LCH-1",
                 "--autostart=false --timeout 3s focus -s session:01new block:01b",
+                "--autostart=false --timeout 3s client ls -s session:01new --json",
                 "--autostart=false --timeout 3s client ls --json",
                 "--autostart=false --timeout 3s -C client:01app do client.window.new",
                 "--autostart=false --timeout 3s -C client:01app do session.select session_id=session:01new window_id=window:01w",
@@ -168,7 +170,7 @@ public sealed class RexCliSessionsTests : IDisposable
         var sessions = """{"sessions":[{"session_id":"session:01old","label":"snd-LCH-1"}]}""";
         var blocks = """{"blocks":[{"block_id":"block:01old","placement":"placed","window_id":"window:01old"}]}""";
         var clients = """{"clients":[{"client_id":"client:01app","info":{"kind":"app"},"connection_state":"connected"}]}""";
-        _runner.Answers = ["rex 1.0.1", sessions, blocks, string.Empty, clients, string.Empty, string.Empty];
+        _runner.Answers = ["rex 1.0.1", sessions, blocks, string.Empty, NoClients, clients, string.Empty, string.Empty];
 
         var result = await Rex().OpenTmux("snd-LCH-1", "/tmp/tmux-501/default", socketIsPath: true, "snd-LCH-1", Token);
 
@@ -191,32 +193,44 @@ public sealed class RexCliSessionsTests : IDisposable
         Assert.Empty(_runner.Calls);
     }
 
-    [Fact, Trait("Lane", "integration")]
-    public async Task A_refused_app_action_is_an_error_that_names_remote_control_and_still_raises_rex()
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("!Error: the person said no (status=403 code=refused)", "Rex answered: Error: the person said no", "Settings > General > Client Info")]
+    [InlineData("!Error: no such action (code=not_supported)", "does not offer that action", "update Rex")]
+    [InlineData("!Error: reconnecting (code=client_unavailable)", "busy or had just disconnected", "press Open in Rex again")]
+    [InlineData("!timeout", "did not answer in time", "look at Rex before you press again")]
+    public async Task A_failed_app_action_says_what_rex_answered_with_one_fix(string answer, string why, string fix)
     {
-        var sessions = """{"sessions":[{"session_id":"session:01old","label":"snd-LCH-1"}]}""";
-        var blocks = """{"blocks":[{"block_id":"block:01old","placement":"placed","window_id":"window:01old"}]}""";
-        _runner.Answers = ["rex 1.0.1", sessions, blocks, string.Empty, AppClient, null, null];
-        var raised = 0;
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, AppClient, answer];
 
-        var result = await Rex(activateApp: () => raised++).OpenTmux("snd-LCH-1", "sindri-launch", socketIsPath: false, "snd-LCH-1", Token);
+        var result = await Rex().Focus("blk_1", Token);
 
         Assert.Equal("SND-BOARD-005", result.Error.Code);
-        Assert.Contains("Remote Control", result.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(1, raised);
+        Assert.Contains(why, result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(fix, result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(2, result.Error.Message.Split("(fix:", StringSplitOptions.None).Length);
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task A_closed_rex_app_is_opened_first_and_then_shows_the_session()
+    public async Task A_session_no_window_shows_gets_a_new_window_once_and_a_failed_one_is_not_retried()
     {
-        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, NoClients, NoClients, AppClient, string.Empty];
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, NoClients, AppClient, "!timeout"];
+
+        var result = await Rex().Focus("blk_1", Token);
+
+        Assert.Contains("did not answer in time", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("--autostart=false --timeout 3s -C client:01app do client.window.new", string.Join(' ', _runner.Calls[^1].Arguments));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_quit_rex_is_opened_before_it_is_asked_anything()
+    {
+        _runner.Answers = [null, "rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, AppClient, string.Empty];
         var raised = 0;
 
         var result = await Rex(activateApp: () => raised++).Focus("blk_1", Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
-        Assert.Contains(_runner.Calls, c => string.Join(' ', c.Arguments) == "--autostart=false --timeout 3s -C client:01app do session.select session_id=sess-9");
-        Assert.True(raised >= 1);
+        Assert.Equal(2, raised);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -249,6 +263,11 @@ public sealed class RexCliSessionsTests : IDisposable
             }
 
             var next = Answers[_next++];
+            if (next is ['!', .. var said])
+            {
+                return said == "timeout" ? ToolRun.TimedOut : new ToolRun(ToolOutcome.Exited, ExitCode: 1, Output: string.Empty, Error: said);
+            }
+
             return next is null
                 ? new ToolRun(ToolOutcome.Exited, ExitCode: 3, Output: string.Empty)
                 : new ToolRun(ToolOutcome.Exited, ExitCode: 0, Output: next);

@@ -49,9 +49,20 @@ internal sealed class RexCli(IToolRunner runner, Func<string, string?> environme
     /// <returns>What it printed, or null when it failed, timed out or was cancelled.</returns>
     internal string? Call(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken)
     {
-        var options = standardInput is null ? rex.Options : rex.Options with { StandardInput = standardInput };
-        var run = runner.Run(rex.File, arguments, _callTimeout, options, cancellationToken);
+        var run = Run(rex, arguments, standardInput, cancellationToken);
         return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 } ? run.Output : null;
+    }
+
+    /// <summary>Runs `rex` and gives the whole ending, for a caller that says why it failed.</summary>
+    /// <param name="rex">The binary from <see cref="Locate"/>.</param>
+    /// <param name="arguments">An argument list from <see cref="RexArgv"/>.</param>
+    /// <param name="standardInput">Text for the tool's standard input, or null for none.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>The run.</returns>
+    internal ToolRun Run(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken)
+    {
+        var options = standardInput is null ? rex.Options : rex.Options with { StandardInput = standardInput };
+        return runner.Run(rex.File, arguments, _callTimeout, options, cancellationToken);
     }
 
     /// <summary>True when a Rex server answered `rex version` with some text.</summary>

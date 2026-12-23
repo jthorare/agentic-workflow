@@ -17,6 +17,9 @@ internal static class RexArgv
     /// <summary>`rex client ls --json`: lists connected Rex clients so a new session can be selected in the desktop app.</summary>
     internal static string[] ListClients() => [.. _common, "client", "ls", "--json"];
 
+    /// <summary>`rex client ls -s &lt;session&gt; --json`: the clients that have that session attached.</summary>
+    internal static string[] ListSessionClients(string session) => [.. _common, "client", "ls", "-s", session, "--json"];
+
     /// <summary>`rex block ls -s &lt;session&gt; --json`: lists the blocks of one Rex session.</summary>
     internal static string[] ListSessionBlocks(string session) => [.. _common, "block", "ls", "-s", session, "--json"];
 
