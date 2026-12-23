@@ -28620,7 +28620,7 @@ static Aw.Sindri.Core.Answers.QuestionAsks.Key(string! type, Aw.Sindri.Core.Grap
 static Aw.Sindri.Core.Answers.QuestionAsks.Key(string! type, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item = null) -> string!
 Aw.Sindri.Core.Answers.QuestionDelivery
 const Aw.Sindri.Core.Answers.QuestionDelivery.AnswerMax = 4000 -> int
-Aw.Sindri.Core.Answers.QuestionDelivery.QuestionDelivery(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Answers.QuestionAsks! asks, Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer! answerer, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> void
+Aw.Sindri.Core.Answers.QuestionDelivery.QuestionDelivery(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Answers.QuestionAsks! asks, Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer! answerer, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Text.ITextScrubber! scrubber, Aw.Sindri.Core.Boards.ICardReplyTerminal! terminal) -> void
 Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long? expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 const Aw.Sindri.Core.Events.EventTypes.HomeDecisionClarified = "home.decision.clarified" -> string!
 Aw.Sindri.Core.Home.HomePlan.Woke.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSettle!>!
@@ -32399,3 +32399,33 @@ Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.get -> bool
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.init -> void
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.get -> bool
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.init -> void
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.Launch.get -> Aw.Sindri.Core.Ids.LaunchId?
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.Launch.init -> void
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.TurnEnded.get -> long?
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.TurnEnded.init -> void
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Launch.get -> Aw.Sindri.Core.Ids.LaunchId?
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Launch.init -> void
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.TurnEnded.get -> long?
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.TurnEnded.init -> void
+Aw.Sindri.Core.Answers.AskedQuestion.Round.get -> int
+Aw.Sindri.Core.Answers.AskedQuestion.Round.init -> void
+static Aw.Sindri.Core.Answers.QuestionAsks.RoundKey(string! type, Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, int round) -> string!
+static Aw.Sindri.Core.Answers.QuestionAsks.Latest(Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<(Aw.Sindri.Core.Ledger.LedgerEvent? Asked, int Round)>>
+Aw.Sindri.Core.Skills.SkillWatch.Asks.get -> Aw.Sindri.Core.Skills.SkillQuestionTarget?
+Aw.Sindri.Core.Skills.SkillWatch.Asks.init -> void
+Aw.Sindri.Core.Skills.SkillQuestionTarget
+Aw.Sindri.Core.Skills.SkillQuestionTarget.<Clone>$() -> Aw.Sindri.Core.Skills.SkillQuestionTarget!
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? Item) -> void
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Equals(Aw.Sindri.Core.Skills.SkillQuestionTarget? other) -> bool
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Item.get -> int?
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Item.init -> void
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Node.init -> void
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Skills.SkillQuestionTarget.Run.init -> void
+Aw.Sindri.Core.Skills.SkillQuestionTarget.SkillQuestionTarget(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? Item) -> void
+override Aw.Sindri.Core.Skills.SkillQuestionTarget.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Skills.SkillQuestionTarget.GetHashCode() -> int
+override Aw.Sindri.Core.Skills.SkillQuestionTarget.ToString() -> string!
+static Aw.Sindri.Core.Skills.SkillQuestionTarget.operator !=(Aw.Sindri.Core.Skills.SkillQuestionTarget? left, Aw.Sindri.Core.Skills.SkillQuestionTarget? right) -> bool
+static Aw.Sindri.Core.Skills.SkillQuestionTarget.operator ==(Aw.Sindri.Core.Skills.SkillQuestionTarget? left, Aw.Sindri.Core.Skills.SkillQuestionTarget? right) -> bool

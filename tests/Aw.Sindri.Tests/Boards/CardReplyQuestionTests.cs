@@ -91,7 +91,7 @@ public sealed class CardReplyQuestionTests : IDisposable
             var views = new LiveRun(new WorkflowRunRow(_run, run.WorkflowId, 3, trigger, "running", Error: null, KnownInstants.Epoch, EndedAt: null, LastNodeId: _ask, ItemId: null, Sequence: 1));
             var terminal = new NoCardReplies();
             var answerer = new FakeGraphRunAnswerer();
-            var delivery = new QuestionDelivery(runs, new QuestionAsks(views, reader, slice.Events), answerer, ledger, slice.Held, slice.Events, new PassThroughScrubber());
+            var delivery = new QuestionDelivery(runs, new QuestionAsks(views, reader, slice.Events), answerer, ledger, slice.Held, slice.Events, new PassThroughScrubber(), new NoCardReplies());
             var targets = new CardReplyTargets(views, runs, reader, slice.Events, terminal);
             var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(delivery, terminal), new CardReplyRecords(store, reader, slice.Held), slice.Callers);
             var detail = (await new OneCard().Get(_card, Token)).Value!;   // why: the stub always has the card

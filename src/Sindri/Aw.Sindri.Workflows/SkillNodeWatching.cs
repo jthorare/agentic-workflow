@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Redaction;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Skills;
@@ -17,8 +18,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="recorder">Records 'launch.owner-waiting'.</param>
 /// <param name="options">The poll interval.</param>
 /// <param name="clock">The time now.</param>
+/// <param name="questions">Where a session's question is asked of the owner; null asks nothing.</param>
 /// <param name="signals">Says when to close the session and continue on another agent. Null never does.</param>
-internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock, AgentSwitchSignals? signals = null)
+internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock, AgentSwitchSignals? signals = null, IQuestionPort? questions = null)
 {
     /// <summary>Waits for a finished result, a block-author bug or the session's end.</summary>
     /// <param name="watch">The skill launch.</param>
@@ -130,9 +132,29 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             var text = decision.Text is { } question ? Redactor.Default.Scrub(question).Text : null;
             var detail = decision.Detail is { } d ? Redactor.Default.Scrub(d).Text : null;
             await recorder.OwnerWaiting(watch, new OwnerWaitingRow(reason, text, resultFile, detail, turn), cancellationToken).ConfigureAwait(false);
+            if (reason == SkillWaitReason.Question && text is not null)
+            {
+                await Ask(watch, id, text, turn, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         return null;
+    }
+
+    // why: the question shows where an ask_owner one does (run page, Needs you, Home, 'sindri answer'); a failed write is retried with the activity
+    private async Task Ask(SkillWatch watch, LaunchId launch, string question, DateTimeOffset turn, CancellationToken cancellationToken)
+    {
+        if (questions is null || watch.Asks is not { } at)
+        {
+            return;
+        }
+
+        var ask = new QuestionAsk(at.Run, at.Node, question, [], Default: null, TimeoutAt: null) { Item = at.Item, Launch = launch, TurnEnded = turn.ToUnixTimeMilliseconds() };
+        var posted = await questions.Post(ask, cancellationToken).ConfigureAwait(false);
+        if (posted.IsError)
+        {
+            throw new InvalidOperationException($"{posted.Error.Code}: {posted.Error.Message}");
+        }
     }
 
     /// <summary>The watch's answer: a finished result's outcome and outputs by key, a block-author bug's failure, or the session's end alone.</summary>

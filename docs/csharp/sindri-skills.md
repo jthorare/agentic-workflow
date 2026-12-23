@@ -133,10 +133,16 @@ launches, and repos that forbid pushes, are not checked.
   `.codex/hooks.json`, git-excluded, and starts Codex with `--dangerously-bypass-hook-trust`; a repo that has its own
   `.codex/hooks.json` refuses the launch.
 
+## A session's question
+
+A `run_skill` node's session that ends a turn with `"waiting": "<question>"` asks the owner the way an `ask_owner` node
+does: a `workflow.question` event, so the run page, Needs you, Home and `sindri answer <run>/<node>` show it. The answer
+is typed into the session, not sent to the workflow. A session may ask again after an answer. The inbox triage never
+answers these.
+
 ## Known gaps
 
 - A recipe skill Step that is `waiting` on you is still ended by the 120 s idle sweep like any idle Step; a `run_skill` node's session is not (it marks its launch `<id>.owner-waiting`, #4915).
-- A skill's `waiting` question is recorded as `launch.owner-waiting` but makes no Needs you row yet.
 - The PR fetch's local branch `sindri/<instance>/<run>/pr` is never deleted.
 - `providers/install-skills.sh` links only the toolkit's own skills into a separate login's home, not the external packs
   (impeccable, emil-design-eng, taste-skill, tdd-artifact), so a skill whose `requires.yaml` names one fails SND-SKILL-005 there.
