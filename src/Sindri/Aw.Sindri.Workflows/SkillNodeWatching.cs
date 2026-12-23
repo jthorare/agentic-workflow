@@ -47,6 +47,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             }
 
             first = false;
+            await Answered(seen, cancellationToken).ConfigureAwait(false);
             if ((await Switched(seen, state, cancellationToken).ConfigureAwait(false) ?? await Settled(seen, state, cancellationToken).ConfigureAwait(false)) is { } over)
             {
                 return over;
@@ -54,6 +55,18 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // why: the owner's prompt is the answer, so the card and the run stop waiting when the turn starts, not when it ends (issue 5956)
+    private async Task Answered(Seen seen, CancellationToken cancellationToken)
+    {
+        if (seen.Asked is not { } asked || !(seen.Prompted > asked))
+        {
+            return;
+        }
+
+        await Close(seen.Watch, seen.Launch, cancellationToken).ConfigureAwait(false);
+        seen.Asked = null;
     }
 
     private async Task<AgentSessionState> Read(LaunchId launch, CancellationToken cancellationToken)
@@ -86,7 +99,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             return null;
         }
 
-        if (await TurnEnded(seen.Watch, seen.ResultFile, turn, seen.Handled, cancellationToken).ConfigureAwait(false) is { } decision)
+        if (await TurnEnded(seen, turn, cancellationToken).ConfigureAwait(false) is { } decision)
         {
             return Ended(state, decision, seen.Watch.Block, seen.Watch.Launch);
         }
@@ -107,9 +120,10 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
-    private async Task<SkillResultDecision?> TurnEnded(SkillWatch watch, string resultFile, DateTimeOffset turn, DateTimeOffset? handled, CancellationToken cancellationToken)
+    private async Task<SkillResultDecision?> TurnEnded(Seen seen, DateTimeOffset turn, CancellationToken cancellationToken)
     {
-        var id = LaunchId.From(watch.Launch);
+        var (watch, resultFile, handled) = (seen.Watch, seen.ResultFile, seen.Handled);
+        var id = seen.Launch;
         // why: with no turn end handled yet, the seed's own prompt is no news; only a prompt after a handled turn end says the file may be stale
         var prompt = handled is null ? null : files.PromptedAt(id);
         var file = SkillResultFiles.Read(resultFile);
@@ -142,6 +156,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             {
                 // why: a 'question' decision is read out of the file, so there is one
                 await Ask(watch, id, text, file!.Modified, cancellationToken).ConfigureAwait(false);
+                seen.Asked = file.Modified;
             }
         }
 
@@ -245,6 +260,9 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         public DateTimeOffset? Handled { get; set; }
 
         public DateTimeOffset? Prompted { get; set; }
+
+        // when the result file behind the open question was written; null when this watch has none open
+        public DateTimeOffset? Asked { get; set; }
     }
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>

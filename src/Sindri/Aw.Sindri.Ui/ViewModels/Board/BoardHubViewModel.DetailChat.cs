@@ -39,7 +39,7 @@ internal sealed partial class BoardHubViewModel
         : DetailTerminal.State switch
         {
             TerminalState.Attached => SelectedCard?.IsRunChipWaiting == true
-                ? "Connected — type your answer below and press Enter"
+                ? "Connected — type your answer in the terminal"
                 : "Connected — live interactive session",
             TerminalState.Connecting => "Connecting to live agent session…",
             TerminalState.Reconnecting => "Reconnecting agent session…",
@@ -81,6 +81,7 @@ internal sealed partial class BoardHubViewModel
 
     private void SyncDetailChat(BoardCardViewModel? card)
     {
+        Changed(nameof(ShowReply), nameof(HasReplyHistory));
         if (card is null || !card.HasLiveChatSession || card.PrimarySessionId is not { Length: > 0 } sessionKey)
         {
             if (_detailChatKey is not null || DetailTerminal.Target is not null)

@@ -5,7 +5,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>
 /// The shell commands a Step session's hooks run to tell Sindri when its turn ends (the Stop hook touches launches/&lt;launch&gt;.turn-ended; StopFailure touches .turn-failed) and starts (a prompt or a tool call deletes those
 /// files), so a session that ends its turn with no report can be ended as idle and one an API error stopped can be nudged first. A tool call in flight is marked (.tool-running, from PreToolUse until PostToolUse, PostToolUseFailure
-/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted). The commands never print, never fail the hook, and do nothing outside a launch (no
+/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted). The commands never fail the hook, print nothing but the prompt hook's reminder of a standing question, and do nothing outside a launch (no
 /// AW_SINDRI_LAUNCH or AW_SINDRI_HOME). Claude Code reads them from its settings file; Codex from the worktree's '.codex/hooks.json' (<see cref="CodexTurnHooks"/>).
 /// </summary>
 internal static class TurnHookCommands
@@ -48,10 +48,15 @@ internal static class TurnHookCommands
             + "*) : > " + Failed + "; touch " + Failed + " ;; "
             + "esac; rm -f " + Tool);
 
-    /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt.</summary>
+    // why: an owner who types the answer into the terminal sends no other words, so the prompt hook says where the result goes (issue 5956). Claude Code and Codex
+    // add a prompt hook's plain output to the agent's context. A result that asks nothing, or no result, says nothing.
+    private const string Remind = "if grep -qE '\"(waiting|report)\"' \"$AW_RESULT_FILE\" 2>/dev/null; then case \"$(cat 2>/dev/null)\" in *\"$AW_RESULT_FILE\"*) ;; *) echo \"Your result file still asks the owner. If this message answers it, "
+        + "overwrite $AW_RESULT_FILE with your final result JSON, without a waiting key, before you end the turn.\" ;; esac; fi";
+
+    /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt and is reminded of a question its result file still asks.</summary>
     /// <param name="markers">True for a skill block's session.</param>
     /// <returns>The command.</returns>
-    internal static string Prompt(bool markers) => Run(markers ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted : "rm -f " + Ended + "; rm -f " + Failed);
+    internal static string Prompt(bool markers) => Run(markers ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; " + Remind : "rm -f " + Ended + "; rm -f " + Failed);
 
     /// <summary>
     /// Antigravity's PreInvocation fires before every model call in a turn, not only on user prompt submission.
