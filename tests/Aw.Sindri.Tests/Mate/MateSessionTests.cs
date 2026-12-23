@@ -190,6 +190,33 @@ public sealed class MateSessionTests : IDisposable
         Assert.NotNull(status.Value.Attach);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_mate_whose_agent_ended_reads_stopped_and_its_last_output_stays_reachable()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var forwarder = new FakeMateForwarder(port: 4242);
+        _ = await Restart(forwarder).Handle(new RestartMateRequest(), ct);
+        _host.End("snd-mate");   // the agent exited; remain-on-exit keeps the tmux session and its dead pane
+
+        var status = await new GetMateService(_host, _host, forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build())).Handle(new GetMateRequest(), ct);
+
+        Assert.Equal("stopped", status.Value.State);
+        Assert.NotNull(status.Value.Attach);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_mate_whose_pane_cannot_be_asked_keeps_reading_running()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var forwarder = new FakeMateForwarder(port: 4242);
+        _ = await Restart(forwarder).Handle(new RestartMateRequest(), ct);
+        _host.PaneLookupFails = true;   // tmux did not answer: nothing says the agent ended
+
+        var status = await new GetMateService(_host, _host, forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build())).Handle(new GetMateRequest(), ct);
+
+        Assert.Equal("running", status.Value.State);
+    }
+
     private sealed class GatedForwarder(int port) : IMateForwarder
     {
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
