@@ -44,7 +44,7 @@ internal static partial class Composition
     /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
     /// <param name="environment">Reads an environment variable.</param>
     /// <returns>The directory's path.</returns>
-    internal static string StateHome(Func<string, string?> environment) => Infrastructure.SettingsFromEnvironment.Read(environment).Home;
+    internal static string StateHome(Func<string, string?> environment) => SettingsFromEnvironment.Read(environment).Home;
 
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
