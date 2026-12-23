@@ -77,7 +77,7 @@ public sealed class CodexUsageLeftTests : IDisposable
     {
         _files.Write(Older, Limits("2026-10-19T08:00:00.000Z", 97, _now.AddHours(-1)));
 
-        Assert.Equal([new UsageWindow("5h", null, _now.AddHours(-1))], Read().Windows);
+        Assert.Equal([new UsageWindow("5h", UsedPct: null, _now.AddHours(-1))], Read().Windows);
     }
 
     [Fact]

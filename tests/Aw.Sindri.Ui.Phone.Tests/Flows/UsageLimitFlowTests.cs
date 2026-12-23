@@ -87,7 +87,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(2, _tab.Providers.Count);
-        Assert.Equal([new UsageBar("5h", null, "Reset at 9:00 AM. Not read since.")], _tab.Providers[0].Bars);
+        Assert.Equal([new UsageBar("5h", Used: null, "Reset at 9:00 AM. Not read since.")], _tab.Providers[0].Bars);
     }
 
     [Fact]
