@@ -41,7 +41,11 @@ public sealed class FileMateReceiptStoreTests : MateReceiptStoreContract, IDispo
         _ = Directory.CreateDirectory(Path.Combine(_home, "mate"));
         System.IO.File.WriteAllText(File, content);
 
-        Assert.Equal(SindriErrors.MateReceiptsInvalid.Code, Open().Load().Error.Code);
+        var error = Open().Load().Error;
+
+        Assert.Equal(SindriErrors.MateReceiptsInvalid.Code, error.Code);
+        Assert.Contains("mate/messages.json", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_home, error.Message, StringComparison.Ordinal);   // a phone reads this too
         Assert.Equal(content, System.IO.File.ReadAllText(File));
     }
 

@@ -20,6 +20,8 @@ internal sealed class MateChatWorld
 
     public InMemorySessionSnapshot Snapshot { get; } = new();
 
+    public FakeProcessTable Processes { get; } = new();
+
     public CountingRex Rex { get; } = new();
 
     public FakeMateTranscript Transcript { get; } = new();
@@ -30,9 +32,9 @@ internal sealed class MateChatWorld
 
     public MateChatWorld() => Observe(InTmux());
 
-    public static string Conversation(string session = Session, string provider = "claude-code") => MateConversation.Of(provider, session);
+    public static string Conversation(string session = Session, int pid = 1, long startTicks = 10) => MateConversation.Of("claude-code", session, pid, startTicks);
 
-    public MateSeats Seats() => new(Snapshot, Clock, Rex);
+    public MateSeats Seats() => new(Snapshot, Terminal, Processes, Clock, Rex);
 
     public GetMateMessagesService Read(CallerContext? caller = null) => new(Seats(), Transcript, new FixedCallerContextAccessor(caller ?? A.Caller().Human().Build()));
 
@@ -40,14 +42,14 @@ internal sealed class MateChatWorld
 
     public void Observe(params ObservedSession[] sessions) => Snapshot.Publish(new SessionSnapshot(sessions, [], [], KnownInstants.Epoch));
 
-    public static ObservedSession InTmux(string session = Session, string provider = "claude-code", SessionState state = SessionState.Idle, long startTicks = 10) =>
-        Observed(session, provider, state, startTicks) with { Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/s", "sindri", MateSession.Name, "%1") } };
+    public static ObservedSession InTmux(string session = Session, string provider = "claude-code", SessionState state = SessionState.Idle, long startTicks = 10, int pid = 1) =>
+        Observed(session, provider, state, startTicks, pid) with { Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/s", "sindri", MateSession.Name, "%1") } };
 
-    public static ObservedSession InRex(string block, string session = Session) =>
-        Observed(session, "claude-code", SessionState.Idle, 10) with { Host = new HostInfo("terminal", "Rex") { RexBlock = block } };
+    public static ObservedSession InRex(string block, string session = Session, int pid = 1) =>
+        Observed(session, "claude-code", SessionState.Idle, 10, pid) with { Host = new HostInfo("terminal", "Rex") { RexBlock = block } };
 
-    private static ObservedSession Observed(string session, string provider, SessionState state, long startTicks) =>
-        new(new SessionRef(AgentId.From(provider), SessionId.From(session)), 1, startTicks, state, StateSource.Record, KnownInstants.Epoch) { IdKnown = true };
+    private static ObservedSession Observed(string session, string provider, SessionState state, long startTicks, int pid) =>
+        new(new SessionRef(AgentId.From(provider), SessionId.From(session)), pid, startTicks, state, StateSource.Record, KnownInstants.Epoch) { IdKnown = true };
 
     /// <summary>A Rex that knows one Mate block, or none, and counts how often it is asked.</summary>
     internal sealed class CountingRex : IMateRexHost

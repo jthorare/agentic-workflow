@@ -8,6 +8,9 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="Rex">Its Rex block, or null in tmux.</param>
 internal sealed record MateSeat(ObservedSession Session, MateRexBlock? Rex)
 {
-    /// <summary>The conversation's name for a client.</summary>
-    internal string Conversation => MateConversation.Of(Session.Ref.Provider.Value, Session.Ref.Id.Value);
+    /// <summary>The process and its terminal.</summary>
+    internal MateTarget Target => new(Rex, Session.Pid, Session.StartTicks);
+
+    /// <summary>The conversation's name for a client: this session in this very process.</summary>
+    internal string Conversation => MateConversation.Of(Session.Ref.Provider.Value, Session.Ref.Id.Value, Session.Pid, Session.StartTicks);
 }

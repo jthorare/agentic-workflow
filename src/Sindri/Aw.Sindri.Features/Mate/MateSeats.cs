@@ -5,14 +5,16 @@ namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Tells which observed agent session is the Mate, by where it runs: the Mate's Rex block, or its tmux session on Sindri's own server.</summary>
 /// <param name="snapshot">The observed sessions.</param>
+/// <param name="terminal">Tells whether a process runs in the Mate's terminal right now.</param>
+/// <param name="processes">Tells which files a process has open.</param>
 /// <param name="clock">Spaces out the questions to Rex.</param>
 /// <param name="rex">Knows the Mate's Rex block.</param>
-internal sealed class MateSeats(ISessionSnapshot snapshot, TimeProvider clock, IMateRexHost? rex = null)
+internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal terminal, IProcessTable processes, TimeProvider clock, IMateRexHost? rex = null)
 {
     // why: a question to Rex starts three processes, and an open chat asks every second
     private static readonly TimeSpan _askRexEvery = TimeSpan.FromSeconds(5);
 
-    private RexAnswer? _rexSaid;
+    private RexAnswer? _rexSaid = terminal is null || processes is null ? throw new ArgumentNullException(nameof(terminal)) : null;
 
     /// <summary>The Mate for a read: Rex is asked again only when the block it named has no session any more.</summary>
     /// <param name="cancellationToken">Cancels the question to Rex.</param>

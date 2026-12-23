@@ -130,6 +130,60 @@ public sealed class MessageMateTests
         _ = Assert.Single(_world.Terminal.Typed);
     }
 
+    // why: the list of sessions is seconds old, and the same session id can live on in another process
+    [Fact]
+    public async Task A_text_for_the_process_before_is_not_typed_into_the_next_one()
+    {
+        _world.Observe(MateChatWorld.InTmux(startTicks: 20, pid: 2));
+
+        Assert.Equal(SindriErrors.MateConversationChanged.Code, (await Send(1, "hello")).Error.Code);
+        Assert.Empty(_world.Terminal.Typed);
+    }
+
+    [Fact]
+    public async Task A_mate_replaced_since_the_last_look_gets_nothing()
+    {
+        _world.Terminal.Holds = static _ => false;
+
+        Assert.Equal(SindriErrors.MateChatUnavailable.Code, (await Send(1, "hello")).Error.Code);
+        Assert.Empty(_world.Terminal.Typed);
+    }
+
+    [Fact]
+    public async Task A_mate_replaced_while_the_receipt_is_saved_gets_nothing()
+    {
+        _world.Terminal.Before = () => _world.Terminal.Holds = static _ => false;
+
+        Assert.Equal(SindriErrors.MateChatUnavailable.Code, (await Send(1, "hello")).Error.Code);
+        Assert.Empty(_world.Terminal.Typed);
+        Assert.Empty(_world.Receipts.Saved.Kept);
+    }
+
+    // why: "/clear" ends the conversation, and "!rm" runs in a shell
+    [Theory]
+    [InlineData("/clear")]
+    [InlineData("  /clear")]
+    [InlineData("\n/clear")]
+    [InlineData("\r\n \t!ls")]
+    [InlineData("!ls")]
+    [InlineData("\u00a0/clear")]
+    [InlineData("\ufeff/clear")]
+    public async Task A_command_of_the_agent_is_refused_before_anything_is_typed(string text)
+    {
+        var sent = await Send(1, text);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, sent.Error.Code);
+        Assert.Contains("only work in the terminal", sent.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_world.Terminal.Typed);
+        Assert.Empty(_world.Receipts.Saved.Kept);
+    }
+
+    [Theory]
+    [InlineData("look at src/Sindri and/or docs")]
+    [InlineData("stop!")]
+    [InlineData("what does /clear do?")]
+    public async Task A_slash_further_on_is_only_text(string text) => Assert.True((await Send(1, text)).IsSuccess);
+
     [Fact]
     public async Task Without_a_mate_nothing_is_typed()
     {

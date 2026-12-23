@@ -84,7 +84,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         }
 
         // why: a caller that goes away must not stop the typing between the text and Enter
-        var send = await terminal.Send(seat.Rex, text, CancellationToken.None).ConfigureAwait(false);
+        var send = await terminal.Send(seat.Target, text, CancellationToken.None).ConfigureAwait(false);
         if (send is MateSend.Refused or MateSend.Asking)
         {
             _ = receipts.Save(before);   // nothing was typed, so the id stays free; when this fails, a repeat is "uncertain", never a second time typed

@@ -41,7 +41,7 @@ public sealed class MateSeatsTests
     }
 
     [Fact]
-    public async Task Before_the_first_look_there_is_no_mate() => Assert.Null(await new Features.Mate.MateSeats(new Testing.InMemorySessionSnapshot(), _world.Clock).Now(Token));
+    public async Task Before_the_first_look_there_is_no_mate() => Assert.Null(await new Features.Mate.MateSeats(new Testing.InMemorySessionSnapshot(), _world.Terminal, _world.Processes, _world.Clock).Now(Token));
 
     [Fact]
     public async Task The_mate_in_rex_is_the_session_in_its_block_and_rex_is_asked_once()
@@ -74,6 +74,52 @@ public sealed class MateSeatsTests
         _world.Clock.Advance(TimeSpan.FromSeconds(6));
 
         Assert.Equal("next", (await seats.Now(Token))?.Session.Ref.Id.Value);
+    }
+
+    // why: a second Sindri with its own tmux folder has the same socket name and the same session name
+    [Fact]
+    public async Task An_older_mate_of_another_sindri_is_not_the_mate()
+    {
+        _world.Observe(MateChatWorld.InTmux("foreign", startTicks: 5, pid: 50), MateChatWorld.InTmux(startTicks: 10, pid: 60));
+        _world.Terminal.Holds = static t => t.Pid == 60;
+
+        Assert.Equal(MateChatWorld.Session, (await _world.Seats().Now(Token))?.Session.Ref.Id.Value);
+        Assert.Equal(MateChatWorld.Session, (await _world.Seats().Fresh(Token))?.Session.Ref.Id.Value);
+    }
+
+    [Fact]
+    public async Task A_mate_that_left_its_terminal_is_no_mate()
+    {
+        _world.Terminal.Holds = static _ => false;
+
+        Assert.Null(await _world.Seats().Now(Token));
+        Assert.Null(await _world.Seats().Fresh(Token));
+    }
+
+    // why: a session's state file can name any session id, and the file a Codex process writes to can't be claimed that way
+    [Theory]
+    [InlineData("/h/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-" + MateChatWorld.Session + ".jsonl", true)]
+    [InlineData("/h/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-00000000-0000-4000-8000-000000000009.jsonl", false)]
+    [InlineData("/h/other.jsonl", true)]
+    public async Task A_codex_mate_whose_open_transcript_is_another_one_has_no_chat(string open, bool expected)
+    {
+        _world.Observe(MateChatWorld.InTmux(provider: "codex"));
+        _ = _world.Processes.With(new ProcessEntry(1, 0, "codex", 0, 10), files: [open]);
+
+        Assert.Equal(expected, await _world.Seats().Now(Token) is not null);
+    }
+
+    // why: which of two unrelated agents in one block is the Mate would be a guess
+    [Fact]
+    public async Task Two_unrelated_agents_in_the_block_are_no_mate()
+    {
+        _world.Rex.Block = _block;
+        _world.Observe(MateChatWorld.InRex("blk_1", pid: 1), MateChatWorld.InRex("blk_1", "other", pid: 2));
+        _ = _world.Processes.With(new ProcessEntry(1, 0, "claude", 0, 10)).With(new ProcessEntry(2, 0, "claude", 0, 10));
+        Assert.Null(await _world.Seats().Fresh(Token));
+
+        _ = _world.Processes.With(new ProcessEntry(2, 1, "claude", 0, 10));
+        Assert.Equal(MateChatWorld.Session, (await _world.Seats().Fresh(Token))?.Session.Ref.Id.Value);
     }
 
     [Fact]

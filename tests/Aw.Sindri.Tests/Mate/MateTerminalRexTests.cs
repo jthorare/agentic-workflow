@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
@@ -20,13 +21,16 @@ public sealed class MateTerminalRexTests : IDisposable
     private readonly string _bin = Directory.CreateTempSubdirectory("aw-mate-rex-").FullName;
     private readonly Queue<string?> _screens = new();
     private readonly FakeToolRunner _rex;
+    private readonly FakeProcessTable _processes = new FakeProcessTable().With(new ProcessEntry(7, 1, "claude", 0, 100), InBlock("blk_1"));
     private string? _fails;
+    private Action<string>? _on;
 
     public MateTerminalRexTests()
     {
         File.WriteAllText(Path.Combine(_bin, "rex"), string.Empty);
         _rex = new FakeToolRunner((_, arguments) =>
         {
+            _on?.Invoke(arguments[3]);
             if (string.Equals(arguments[3], _fails, StringComparison.Ordinal))
             {
                 return ToolRun.TimedOut;
@@ -92,6 +96,42 @@ public sealed class MateTerminalRexTests : IDisposable
         Assert.Empty(_rex.Calls);
     }
 
+    [Fact]
+    public async Task Another_process_in_the_block_gets_nothing()
+    {
+        _processes.Exit(7);
+        _ = _processes.With(new ProcessEntry(7, 1, "claude", 0, 999), InBlock("blk_1"));   // the pid was used again
+
+        Assert.Equal(MateSend.Refused, await Send(Empty));
+        Assert.DoesNotContain("send", Verbs, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_process_of_another_block_gets_nothing()
+    {
+        _ = _processes.With(new ProcessEntry(7, 1, "claude", 0, 100), InBlock("blk_2"));
+
+        Assert.Equal(MateSend.Refused, await Send(Empty));
+        Assert.DoesNotContain("send", Verbs, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_mate_that_ends_after_the_text_gets_no_enter()
+    {
+        _on = verb =>
+        {
+            if (string.Equals(verb, "send", StringComparison.Ordinal))
+            {
+                _processes.Exit(7);
+            }
+        };
+
+        Assert.Equal(MateSend.Uncertain, await Send(Empty));
+        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
+    }
+
+    private static Dictionary<string, string> InBlock(string block) => new(StringComparer.Ordinal) { ["REX_BLOCK"] = block };
+
     private async Task<MateSend> Send(params string?[] screens)
     {
         foreach (var screen in screens)
@@ -99,7 +139,7 @@ public sealed class MateTerminalRexTests : IDisposable
             _screens.Enqueue(screen);
         }
 
-        var terminal = new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_bin, "no-tmux"))), _rex, name => string.Equals(name, "PATH", StringComparison.Ordinal) ? _bin : null, TimeProvider.System, systemFolders: []);
-        return await terminal.Send(new MateRexBlock("sess-1", "blk_1"), "hello Mate", TestContext.Current.CancellationToken);
+        var terminal = new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_bin, "no-tmux"))), new RexCli(_rex, name => string.Equals(name, "PATH", StringComparison.Ordinal) ? _bin : null, []), _processes, TimeProvider.System);
+        return await terminal.Send(new MateTarget(new MateRexBlock("sess-1", "blk_1"), 7, 100), "hello Mate", TestContext.Current.CancellationToken);
     }
 }

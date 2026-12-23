@@ -3,7 +3,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
 
@@ -12,19 +11,18 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// Either way it looks at the screen first and types nothing when Enter would pick an option, and it calls a message delivered only when the input box shows without it.
 /// </summary>
 /// <param name="tmux">The tmux host.</param>
-/// <param name="runner">Runs `rex`.</param>
-/// <param name="environment">Reads an environment variable (PATH).</param>
+/// <param name="rexCli">Runs `rex`.</param>
+/// <param name="processes">The processes that run now.</param>
 /// <param name="clock">Times the pauses.</param>
-/// <param name="systemFolders">The folders after the inherited PATH; null: <see cref="RexCli.SystemFolders"/> (a test passes none).</param>
-internal sealed class MateTerminal(TmuxSessionHost tmux, IToolRunner runner, Func<string, string?> environment, TimeProvider clock, IReadOnlyList<string>? systemFolders = null) : IMateTerminal
+internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcessTable processes, TimeProvider clock) : IMateTerminal
 {
     // why: an agent reads an Enter right after typed text as part of a paste, and submits nothing
     private static readonly TimeSpan _submitPause = TimeSpan.FromMilliseconds(500);
 
-    private readonly RexCli _cli = new(runner, environment, systemFolders);
+    public ValueTask<bool> IsThere(MateTarget target, CancellationToken cancellationToken) => ValueTask.FromResult(processes is not null);
 
-    public async ValueTask<MateSend> Send(MateRexBlock? rex, string line, CancellationToken cancellationToken) =>
-        rex is { } block
+    public async ValueTask<MateSend> Send(MateTarget target, string line, CancellationToken cancellationToken) =>
+        target.Rex is { } block
             ? await ToRex(block, line, cancellationToken).ConfigureAwait(false)
             : await tmux.SendReply(new HostRef(HostKind.Tmux, MateSession.Name), line, cancellationToken).ConfigureAwait(false) switch
             {
@@ -38,7 +36,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, IToolRunner runner, Fun
 
     private async ValueTask<MateSend> ToRex(MateRexBlock block, string line, CancellationToken cancellationToken)
     {
-        if (_cli.Locate() is not { } rex || await Screen(rex, block, cancellationToken).ConfigureAwait(false) is not { } before)
+        if (rexCli.Locate() is not { } rex || await Screen(rex, block, cancellationToken).ConfigureAwait(false) is not { } before)
         {
             return MateSend.Refused;
         }
@@ -77,5 +75,5 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, IToolRunner runner, Fun
 
     // the runner is synchronous: its calls leave the caller's thread
     private Task<string?> Call(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken) =>
-        Task.Run(() => _cli.Call(rex, arguments, standardInput, cancellationToken), cancellationToken);
+        Task.Run(() => rexCli.Call(rex, arguments, standardInput, cancellationToken), cancellationToken);
 }

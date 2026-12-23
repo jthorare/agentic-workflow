@@ -32771,12 +32771,10 @@ static Aw.Sindri.Core.Mate.MateTranscript.operator ==(Aw.Sindri.Core.Mate.MateTr
 Aw.Sindri.Core.Mate.IMateTranscript
 Aw.Sindri.Core.Mate.IMateTranscript.Read(string! agentSession, long? after, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateTranscript?>
 Aw.Sindri.Core.Mate.IMateTerminal
-Aw.Sindri.Core.Mate.IMateTerminal.Send(Aw.Sindri.Core.Mate.MateRexBlock? rex, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
 Aw.Sindri.Core.Mate.IMateReceiptStore
 Aw.Sindri.Core.Mate.IMateReceiptStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateReceipts!>!
 Aw.Sindri.Core.Mate.IMateReceiptStore.Save(Aw.Sindri.Core.Mate.MateReceipts! receipts) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
 Aw.Sindri.Core.Mate.MateConversation
-static Aw.Sindri.Core.Mate.MateConversation.Of(string! provider, string! agentSession) -> string!
 const Aw.Sindri.Core.Mate.MateSession.WatchTask = "Start the Sindri event watch now, as your instructions describe." -> string!
 static Aw.Sindri.Core.Sessions.PreviewRules.Plain(string! text) -> string!
 static readonly Aw.Sindri.Core.SindriErrors.MateChatUnavailable -> Aw.Kernel.ErrorDefinition!
@@ -32784,3 +32782,22 @@ static readonly Aw.Sindri.Core.SindriErrors.MateConversationChanged -> Aw.Kernel
 static readonly Aw.Sindri.Core.SindriErrors.MateAsking -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateMessageRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateReceiptsInvalid -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Mate.MateTarget
+Aw.Sindri.Core.Mate.MateTarget.<Clone>$() -> Aw.Sindri.Core.Mate.MateTarget!
+Aw.Sindri.Core.Mate.MateTarget.MateTarget(Aw.Sindri.Core.Mate.MateRexBlock? Rex, int Pid, long StartTicks) -> void
+Aw.Sindri.Core.Mate.MateTarget.Rex.get -> Aw.Sindri.Core.Mate.MateRexBlock?
+Aw.Sindri.Core.Mate.MateTarget.Rex.init -> void
+Aw.Sindri.Core.Mate.MateTarget.Pid.get -> int
+Aw.Sindri.Core.Mate.MateTarget.Pid.init -> void
+Aw.Sindri.Core.Mate.MateTarget.StartTicks.get -> long
+Aw.Sindri.Core.Mate.MateTarget.StartTicks.init -> void
+Aw.Sindri.Core.Mate.MateTarget.Deconstruct(out Aw.Sindri.Core.Mate.MateRexBlock? Rex, out int Pid, out long StartTicks) -> void
+Aw.Sindri.Core.Mate.MateTarget.Equals(Aw.Sindri.Core.Mate.MateTarget? other) -> bool
+override Aw.Sindri.Core.Mate.MateTarget.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateTarget.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateTarget.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateTarget.operator !=(Aw.Sindri.Core.Mate.MateTarget? left, Aw.Sindri.Core.Mate.MateTarget? right) -> bool
+static Aw.Sindri.Core.Mate.MateTarget.operator ==(Aw.Sindri.Core.Mate.MateTarget? left, Aw.Sindri.Core.Mate.MateTarget? right) -> bool
+Aw.Sindri.Core.Mate.IMateTerminal.IsThere(Aw.Sindri.Core.Mate.MateTarget! target, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Mate.IMateTerminal.Send(Aw.Sindri.Core.Mate.MateTarget! target, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
+static Aw.Sindri.Core.Mate.MateConversation.Of(string! provider, string! agentSession, int pid, long startTicks) -> string!
