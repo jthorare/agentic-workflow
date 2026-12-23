@@ -157,12 +157,12 @@ public sealed class RemoteOnByDefaultTests
     private sealed class BeforeApplicationStarted(IServiceProvider services) : IHostedLifecycleService
     {
         private Task? _before;
-
-        private RemoteStart StartService => services.GetServices<IHostedService>().OfType<RemoteStart>().Single();
+        private RemoteStart? _startService;
 
         public Task StartingAsync(CancellationToken cancellationToken)
         {
-            _before = StartService.Opened;
+            _startService = services.GetServices<IHostedService>().OfType<RemoteStart>().Single();
+            _before = _startService.Opened;
             return Task.CompletedTask;
         }
 
@@ -170,7 +170,7 @@ public sealed class RemoteOnByDefaultTests
 
         public Task StartedAsync(CancellationToken cancellationToken)
         {
-            Assert.Same(_before, StartService.Opened);
+            Assert.Same(_before, _startService!.Opened);
             return Task.CompletedTask;
         }
 
