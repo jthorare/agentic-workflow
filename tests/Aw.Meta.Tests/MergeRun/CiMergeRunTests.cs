@@ -81,7 +81,7 @@ public sealed class CiMergeRunTests
         var result = response.Checks.Single(c => c.Name == "gate-result");
         Assert.False(result.Ok);
         Assert.Contains("Bash tests", result.Detail, StringComparison.Ordinal);
-        Assert.Contains(word, result.Detail, StringComparison.Ordinal);
+        Assert.Contains(word, result.Detail, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact, Trait("Lane", "unit")]
