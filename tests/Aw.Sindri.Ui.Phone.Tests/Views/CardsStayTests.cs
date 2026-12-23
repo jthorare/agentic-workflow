@@ -75,7 +75,7 @@ public sealed class CardsStayTests : IDisposable
         var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch));
         await tab.Load();
         var window = Open(new NeedsYouView { DataContext = tab });
-        var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b is { IsEffectivelyVisible: true, Content: "Send answer" });
+        var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Send answer", StringComparison.Ordinal));
         var box = Assert.Single(window.GetVisualDescendants().OfType<TextBox>());
 
         Assert.False(send.IsEffectivelyEnabled);

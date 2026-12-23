@@ -136,7 +136,7 @@ public sealed class RowsStayPutTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.NotNull(_tab.Problem);
-        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t is { IsEffectivelyVisible: true, Text: "It was answered already." });
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, "It was answered already.", StringComparison.Ordinal));
         Assert.Equal(at, Middle(Approve(window, 0), window));
         window.Close();
     });
@@ -154,7 +154,7 @@ public sealed class RowsStayPutTests : IDisposable
     }
 
     private static Button Approve(Window window, int card) =>
-        window.GetVisualDescendants().OfType<Button>().Where(static b => b is { IsEffectivelyVisible: true, Content: "Approve" }).ElementAt(card);
+        window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Approve", StringComparison.Ordinal)).ElementAt(card);
 
     private static Point Middle(Button button, Window window) => button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
 
