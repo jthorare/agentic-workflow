@@ -266,7 +266,7 @@ public sealed class WorktreeReuseCleanTests
         var same = await rig.Create(human, "feat/new", from: await rig.Repo.Git("rev-parse", "HEAD"), reuseClean: true);
 
         Assert.True(again.IsError);
-        Assert.Equal(Core.SindriErrors.WorktreeConflict.Code, again.Error.Code);
+        Assert.Equal(SindriErrors.WorktreeConflict.Code, again.Error.Code);
         Assert.True(same.IsSuccess, same.IsError ? same.Error.Message : null);
     }
 
@@ -352,7 +352,7 @@ public sealed class WorktreeReuseCleanTests
                     throw new OperationCanceledException();
                 }
 
-                return owner.ReuseVia is { } via ? via.Reuse(path, branch, baseCommit, cancellationToken) : owner.FailReuse ? ValueTask.FromResult<Result<Unit>>(Core.SindriErrors.WorktreeGitFailed.With("forced")) : inner.Reuse(path, branch, baseCommit, cancellationToken);
+                return owner.ReuseVia is { } via ? via.Reuse(path, branch, baseCommit, cancellationToken) : owner.FailReuse ? ValueTask.FromResult<Result<Unit>>(SindriErrors.WorktreeGitFailed.With("forced")) : inner.Reuse(path, branch, baseCommit, cancellationToken);
             }
 
             public ValueTask<Result<string>> BaseOf(string repoRoot, string reference, CancellationToken cancellationToken) => inner.BaseOf(repoRoot, reference, cancellationToken);
