@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Host.Server;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Mate;
 using Aw.Sindri.Tests.Callers;
@@ -31,12 +32,16 @@ public sealed class RemoteMateTests : IAsyncLifetime
         _starter = new GatedStarter(_sessions);
         _host = new RemoteHost
         {
-            More = services => _ = services.AddSingleton<IMateStarter>(_starter)
-                .AddSingleton<ISessionHost>(_sessions)
-                .AddSingleton<ISessionPanes>(_sessions)
-                .AddSingleton<IMateForwarder>(new FakeMateForwarder(45_001))
-                .AddSingleton<IMateRexHost>(new NoRex())
-                .AddSingleton<IMateRecordStore>(_records),
+            More = services =>
+            {
+                _ = services.Remove(services.Single(static d => d.ImplementationType == typeof(MateHost)));   // its recovery would replace a test's Mate
+                _ = services.AddSingleton<IMateStarter>(_starter)
+                    .AddSingleton<ISessionHost>(_sessions)
+                    .AddSingleton<ISessionPanes>(_sessions)
+                    .AddSingleton<IMateForwarder>(new FakeMateForwarder(45_001))
+                    .AddSingleton<IMateRexHost>(new NoRex())
+                    .AddSingleton<IMateRecordStore>(_records);
+            },
         };
     }
 

@@ -11,18 +11,18 @@ public sealed class HomeScopeTests
     [Fact, Trait("Lane", "unit")]
     public void The_default_home_follows_the_state_directory_so_a_box_with_AW_STATE_DIR_keeps_its_names()
     {
-        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app", "/data/aw").Socket);
-        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app/", "/data/aw/").Socket);
-        Assert.NotEqual("sindri-launch", TmuxHostOptions.ForHome("/data/aw/scratch", "/data/aw").Socket);
-        Assert.Equal(string.Empty, HomeScope.Suffix("/data/aw/sindri-app", HomeScope.DefaultIn("/data/aw")));
+        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app", "/data/aw").Socket, StringComparer.Ordinal);
+        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app/", "/data/aw/").Socket, StringComparer.Ordinal);
+        Assert.NotEqual("sindri-launch", TmuxHostOptions.ForHome("/data/aw/scratch", "/data/aw").Socket, StringComparer.Ordinal);
+        Assert.Equal(string.Empty, HomeScope.Suffix("/data/aw/sindri-app", HomeScope.DefaultIn("/data/aw")), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
     public void The_default_home_keeps_the_names_that_ran_before()
     {
-        Assert.Equal(string.Empty, HomeScope.Suffix(Default, Default));
-        Assert.Equal(string.Empty, HomeScope.Suffix(Default + "/", Default));
-        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome(HomeScope.DefaultHome).Socket);
+        Assert.Equal(string.Empty, HomeScope.Suffix(Default, Default), StringComparer.Ordinal);
+        Assert.Equal(string.Empty, HomeScope.Suffix(Default + "/", Default), StringComparer.Ordinal);
+        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome(HomeScope.DefaultHome).Socket, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -33,8 +33,8 @@ public sealed class HomeScopeTests
         var other = HomeScope.Suffix("/tmp/sindri-proof/home2", Default);
 
         Assert.Matches("^-[0-9a-f]{8}$", first);
-        Assert.Equal(first, again);
-        Assert.NotEqual(first, other);
+        Assert.Equal(first, again, StringComparer.Ordinal);
+        Assert.NotEqual(first, other, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
