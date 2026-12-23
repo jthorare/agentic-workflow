@@ -761,6 +761,7 @@ both. `merge-check` reads them all again. Each of these refuses:
   workflow and event counts). This covers a run where only the quick jobs have passed so far: a job that waits for
   another job has no check yet, but its run is still open;
 - a head that moved since the record, or during the read;
+- a check named `... (skipped: draft)`: a draft run that skipped the long jobs, ignored once the full run's check of the plain name is there;
 - a draft, or a merge state that is not CLEAN;
 - a failed read, or more than 100 runs on one head.
 

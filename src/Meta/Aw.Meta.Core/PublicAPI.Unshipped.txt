@@ -3591,3 +3591,4 @@ static Aw.Meta.Core.Github.GhJson.FailedCheckRuns(string! json) -> System.Collec
 static Aw.Meta.Core.Github.GhJson.SaysNotStarted(string! json) -> bool
 Aw.Meta.Core.Merge.MergeFacts.LocalReason.get -> string?
 Aw.Meta.Core.Merge.MergeFacts.LocalReason.init -> void
+static Aw.Meta.Core.Gate.CiStanding.SkippedForDraft(Aw.Meta.Core.Github.RequiredCheck! check) -> bool

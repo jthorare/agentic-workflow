@@ -16,9 +16,8 @@ public static class CiStanding
     {
         ArgumentNullException.ThrowIfNull(checks);
         ArgumentNullException.ThrowIfNull(notStarted);
-        var red = checks.Where(check => (Bucket(check, "fail") || Bucket(check, "cancel"))
-            && !notStarted.Contains(check.Name) && (notStarted.Count == 0 || !check.Name.StartsWith("workflow ", StringComparison.Ordinal)));   // a refused run ends "failure" too
-        if (red.Any())
+        checks = Current(checks);
+        if (Red(checks, notStarted))
         {
             return null;
         }
@@ -34,13 +33,32 @@ public static class CiStanding
             return "pending: " + string.Join(", ", pending);
         }
 
-        if (checks.Any(check => check.Name.Contains(DraftMarker, StringComparison.Ordinal)))
+        if (checks.Any(SkippedForDraft))
         {
             return "the only run skipped the long jobs for a draft";
         }
 
         return checks.Any(check => Bucket(check, "pass")) ? null : "no check has passed or failed on this head";
     }
+
+    // Whether something that ran is red or cancelled.
+    private static bool Red(IReadOnlyList<RequiredCheck> checks, IReadOnlySet<string> notStarted) =>
+        checks.Any(check => (Bucket(check, "fail") || Bucket(check, "cancel"))
+            && !SkippedForDraft(check) && !notStarted.Contains(check.Name) && (notStarted.Count == 0 || !check.Name.StartsWith("workflow ", StringComparison.Ordinal)));   // a refused run ends "failure" too
+
+    /// <summary>Whether a check is the result of a run that skipped the long jobs for a draft.</summary>
+    /// <param name="check">The check.</param>
+    /// <returns>Whether its name carries <see cref="DraftMarker"/>.</returns>
+    public static bool SkippedForDraft(RequiredCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return check.Name.EndsWith(DraftMarker, StringComparison.Ordinal);
+    }
+
+    // A draft run's result stays listed on the head after ready_for_review, under its own name. Once the full run's check of
+    // the plain name is there, the draft one says nothing.
+    internal static IReadOnlyList<RequiredCheck> Current(IReadOnlyList<RequiredCheck> checks) =>
+        [.. checks.Where(check => !SkippedForDraft(check) || !checks.Any(other => string.Equals(other.Name + " " + DraftMarker, check.Name, StringComparison.Ordinal)))];
 
     private static bool Bucket(RequiredCheck check, string bucket) => string.Equals(check.Bucket, bucket, StringComparison.OrdinalIgnoreCase);
 }
