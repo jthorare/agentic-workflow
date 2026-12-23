@@ -72,4 +72,9 @@
     <InternalsVisibleTo Include="Aw.Sindri.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
   </ItemGroup>
+  <!-- The HTTP calls of the ssh link to another computer's Sindri: one source, compiled by the phone app and by this program. A shared
+       package would point the link library and Sindri at each other (deps.yaml). -->
+  <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
+  </ItemGroup>
 </Project>

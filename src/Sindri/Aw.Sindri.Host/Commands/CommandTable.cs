@@ -78,14 +78,6 @@ internal static partial class CommandTable
         }
     }
 
-    // The verbs that run in this process and neither ask nor start the control plane.
-    private static Task<int> Alone(string[] args, IServiceProvider services, Output output, AgentSession session, CancellationToken ct) => args switch
-    {
-        ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
-        ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),   // Tier 2 of scripts/sindri-self-heal.sh: in process, never starts serve
-        _ => new RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),
-    };
-
     private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)
     {
         var options = services.GetRequiredService<JsonSerializerOptions>();
@@ -103,14 +95,14 @@ internal static partial class CommandTable
             ["--headless"] => await start.Run(ct).ConfigureAwait(false),
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
-            ["scrub" or "self-heal", ..] or ["remote", "connect" or "list" or "disconnect", ..] => await Alone(args, services, output, session, ct).ConfigureAwait(false),
+            ["scrub" or "self-heal" or "gateway", ..] or ["remote", "connect" or "list" or "disconnect", ..] => await InProcess(args, services, output, session, ct).ConfigureAwait(false),
             ["stop"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),
             ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart => await new Verbs(client, probe, output, services, c => start.EnsureRunning(!noStart, c)).RebuildViews(ct).ConfigureAwait(false),
             ["handoff", .. var rest] => await new HandoffVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
             ["open", .. var rest] => await new OpenCommand(client, output, start.EnsureRunning, services.GetRequiredService<TimeProvider>()).Run(rest, ct).ConfigureAwait(false),
-            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "proposal" or "proposals" or "digest", ..] => await ItemOrProject(args, (client, output, services), start, ct, interrupt.Again).ConfigureAwait(false),
-            ["linear" or "board", ..] or ["session", "links" or "focus-rex" or "bind", ..] => await LinearOrBoard(args, client, output, start, ct).ConfigureAwait(false),
+            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "proposal" or "proposals" or "digest" or "mate", ..] => await ItemOrProject(args, (client, output, services), start, ct, interrupt.Again).ConfigureAwait(false),
+            ["linear" or "board" or "gateway", ..] or ["session", "links" or "focus-rex" or "bind", ..] => await LinearOrBoard(args, client, output, start, ct).ConfigureAwait(false),
             ["request" or "requests" or "decisions" or "decide" or "needs-you", ..] => await new RequestVerbs(client, output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct).ConfigureAwait(false),
             ["index", "connect", .. var rest] => await new IndexConnectVerbs(services, output, environment).Run(["connect", .. rest], ct).ConfigureAwait(false),
             ["services" or "jobs", ..] or ["index", "embed", ..] => await JobCommands.Run(args, (client, output), start.EnsureRunning, services.GetRequiredService<TimeProvider>(), (ct, interrupt.Again)).ConfigureAwait(false),
@@ -127,6 +119,16 @@ internal static partial class CommandTable
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
     }
+
+    /// <summary>'sindri scrub', 'sindri self-heal draft' (Tier 2 of scripts/sindri-self-heal.sh) and 'sindri gateway stdio': in process, never starting serve.</summary>
+    private static Task<int> InProcess(string[] args, IServiceProvider services, Output output, AgentSession session, CancellationToken ct) => args switch
+    {
+        ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
+        ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),
+        ["gateway", "stdio", .. var rest] => new GatewayVerbs(services, Console.Error).Run(rest, ct),
+        ["remote", "connect" or "list" or "disconnect", ..] => new RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),   // never starts serve
+        _ => UnknownVerb(args, output),
+    };
 
     /// <summary>'sindri stop' and 'sindri restart [--wait] [--timeout D]'.</summary>
     private static Task<int> StopOrRestart(string[] args, Verbs verbs, (ControlPlaneClient Client, IControlPlaneProbe Probe, Output Output) cli, (IServiceProvider Services, StartCommand Start) host, CancellationToken ct) => args is ["stop"]
@@ -158,6 +160,7 @@ internal static partial class CommandTable
         ["wf", "runs", .. var rest] => await new WfReadVerbs(desk.Client, output).Runs(rest, ct).ConfigureAwait(false),
         ["wf", "run-show", .. var rest] => await new WfReadVerbs(desk.Client, output).RunShow(rest, ct).ConfigureAwait(false),
         ["takeover" or "handback", ..] => await WorkflowCommandTable.RunShort(args, services, output, desk, ct).ConfigureAwait(false),
+        ["triage", "reopen", .. var rest] => await TriageReopenCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["answer", .. var rest] => await WfAnswerCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };

@@ -105,7 +105,7 @@ with its path and the exception's type), and Sindri's 403 says why. The token go
 error, the log or the window. The status
 carries `apiVersion` from API P1 (`SindriApiClient.AppApiVersion` is 1; absent means no mismatch).
 
-**The shell** (UI spec §3.2, §4.1; `Views/Shell/ShellWindow` over `ViewModels/Shell/ShellViewModel`) replaces S1b's
+**The shell** (UI spec §3.2, §4.1; `Views/Shell/ShellView`, a user control, over `ViewModels/Shell/ShellViewModel`; the desktop shows it in `Views/Shell/ShellWindow`, which keeps only the title, the size and the bounds, and a head with one view gets it from `SindriApp` under a single-view lifetime) replaces S1b's
 window. `SindriApp.Create(SindriPlatform, TimeProvider)` builds the view model over the head's endpoint record and
 preferences store, restores the preferences (window bounds, sheet width, last page), then shows the window and follows
 the control plane; the platform wiring (tray, single instance, close-to-tray) receives the window through the partial
@@ -120,7 +120,8 @@ desktop lifetime).
 **Start-up never fails silently.** The start-up and the following run as one task on the UI thread; when it throws,
 the app logs `SND-UI-004` through `SindriPlatform.Log` (an `ILogger`; the desktop head's is `Aw.Kernel.Telemetry`'s,
 JSON lines on standard error, `AW_LOG_LEVEL`) with the exception's type only (no message, no stack: they can carry paths
-and payloads), then ends with exit code 2 (`SindriApp.FailedExitCode`) instead of staying up without a window or tray.
+and payloads). The desktop app then ends with exit code 2 (`SindriApp.FailedExitCode`) instead of staying up without a window or tray.
+An app with one view (a phone) can't end itself: it stays open and `StartFailedView` shows the code and the exception's type, with the focus on its title.
 `SingleLaunch` then writes `sindri-ui: failed (SND-UI-004); the log names the cause unless AW_LOG_LEVEL is none`
 on standard error. `SingleLaunch` is also the head's boundary: anything that throws before or around the app (composing the
 platform, claiming the instance when `ui/` can't be made, a hand-over socket it can't use, ending the instance and the
@@ -160,17 +161,17 @@ health pill gets it. Reopening the sheet from its edge tab moves focus to the sh
 the page the tab hides as the sheet opens), as opening a covering sheet does. Closing the sheet returns focus to the edge
 tab when the tab reopened it, otherwise (a deep link) to the page region. Narrowing the window below 1100 px with the
 sheet open moves focus on the page (now disabled under the sheet) to the sheet's heading. A state change that hides the focused control moves focus to its region's neighbour: the pill in
-the top bar, the page region in the page (`ShellWindow.KeepFocus`, `TopBar.KeepRefreshFocus`).
+the top bar, the page region in the page (`ShellView.KeepFocus`, `TopBar.KeepRefreshFocus`).
 The mechanics: the three regions (Page, Sheet, the top bar) are Borders with `AccessibilityView=Control` and
 `ControlTypeOverride=Group` (the `focus-region` style) so they have a named peer; the modal cards (shortcuts, palette, create) are Window-typed; `SheetTitle` is a Border typed Text that wraps
 the raw `SheetSubjectText`, so its name is the kind noun and the subject. **A page change by a navigation command** (a G-chord,
 the palette's Go to, a pointer click on a nav tab) always lands focus on the new page's region wherever focus was (the pill, a nav item, a sheet
-beside the page), and `ShellWindow.KeepFocusOrReannounce` does it: Avalonia 12.1.3 has no `ClearFocus`, so when the region
+beside the page), and `ShellView.KeepFocusOrReannounce` does it: Avalonia 12.1.3 has no `ClearFocus`, so when the region
 already has focus it pulses `Page.IsEnabled` false and true (focus drops) and focuses it again, which raises the fresh event
 the screen reader speaks. From the palette, opened from the region, it raises two (the palette's close hands focus back, then the re-announce); the page changes before the palette closes, so both carry the new page's name. Over a
 covering sheet the page is disabled and the usual keep-focus rule applies. ⌘, keeps its own rule (Settings' filter box,
 once, via `_openingSettings`). The nav tabs are a tabs pattern with automatic activation: Right, Left, Home and End on a focused tab select the neighbouring
-tab and focus stays on that tab (`ShellWindow.WatchNavigationKeys`; only a pointer click on a tab moves focus to the region).
+tab and focus stays on that tab (`ShellView.NoteNavigationKey`; only a pointer click on a tab moves focus to the region).
 Other page changes that are not a navigation command (`LeaveSettings`, the Home health strip, the pill's `GoTo(System)`) take the
 same path as a chord; any new one would too unless it says otherwise. Whether the OS screen reader speaks it is not provable headless.
 
@@ -272,7 +273,7 @@ announcement is a change again) is set only while `LiveSetting` is Off; and a hi
 show it a moment before its text changes. Refresh's "Sending…" (`TopBar`'s `RefreshSending`) does both: the region is in
 the tree from the click (`!Health.CanRefresh`), is live (`Polite`, through its `live` class) only while
 `Health.IsSending`, which turns on before the text becomes "Sending…" and off before it goes back to its resting
-"Refresh"; it is zero-width and transparent, so it takes no room and shows nothing. The Unreadable banner, the Not responding banner and the Not running card follow the same rules (WCAG 4.1.3; review run 2): `ShellWindow`'s `UnreadableLive`, `NotRespondingLive` and `NotRunningLive` sit outside the banners, zero-width and transparent, so each is in the tree before its state comes; each is live only while its state holds (`IsUnreadable`, `IsNotRespondingBanner`, `IsNotRunning`), and `ShellViewModel` changes that flag before its announcement ("Unreadable: " or "Not running: " and the reason, or the not-responding sentence), resting at "Sindri" while Off. Two more follow the same rules (review run 5): `MismatchLive` announces the version-mismatch card's sentence, and the card's heading (`VersionMismatchText`, focusable) takes focus when the state is entered, also mid-session, since the card hides the whole shell and leaves no neighbour for `KeepFocus`; `RunningLive` says "Running" (the pill's own label; spec §12 has no recovery sentence) when the state returns to Normal after trouble (Not running, Unreadable, stale or not responding, a mismatch), is silent at the first connect, and rests when trouble comes again (`ShellViewModel.IsRecovered`, `RecoveredAnnouncement`). `CommandOutcomeLive` (review run 5, K2) follows the same rules: it speaks a command the palette started and closed on before its outcome (see "A closed palette" under the palette), flag (`CommandOutcome.IsLive`) then text. If the pass finds it silent, the fallback is a head adapter posting
+"Refresh"; it is zero-width and transparent, so it takes no room and shows nothing. The Unreadable banner, the Not responding banner and the Not running card follow the same rules (WCAG 4.1.3; review run 2): `ShellView`'s `UnreadableLive`, `NotRespondingLive` and `NotRunningLive` sit outside the banners, zero-width and transparent, so each is in the tree before its state comes; each is live only while its state holds (`IsUnreadable`, `IsNotRespondingBanner`, `IsNotRunning`), and `ShellViewModel` changes that flag before its announcement ("Unreadable: " or "Not running: " and the reason, or the not-responding sentence), resting at "Sindri" while Off. Two more follow the same rules (review run 5): `MismatchLive` announces the version-mismatch card's sentence, and the card's heading (`VersionMismatchText`, focusable) takes focus when the state is entered, also mid-session, since the card hides the whole shell and leaves no neighbour for `KeepFocus`; `RunningLive` says "Running" (the pill's own label; spec §12 has no recovery sentence) when the state returns to Normal after trouble (Not running, Unreadable, stale or not responding, a mismatch), is silent at the first connect, and rests when trouble comes again (`ShellViewModel.IsRecovered`, `RecoveredAnnouncement`). `CommandOutcomeLive` (review run 5, K2) follows the same rules: it speaks a command the palette started and closed on before its outcome (see "A closed palette" under the palette), flag (`CommandOutcome.IsLive`) then text. If the pass finds it silent, the fallback is a head adapter posting
 `NSAccessibilityAnnouncementRequestedNotification` through ObjC interop; no production seam is added before that.
 
 **The owner's VoiceOver pass** (a throwaway probe window: a polite `TextBlock` changing every 3 s, an assertive one, a
@@ -370,7 +371,7 @@ accepted retry inside the 2 s, a second Copy inside the 1.5 s): the palette's re
 (`IsAnnouncing`) dark, then says it, flag before text. The mute ends when the palette has announced the run's outcome
 (accepted or refused) or, for a copy, when "Copied" clears. **A closed palette.** When the palette closes while a send is
 still in flight (Esc, or the `CloseFirst` policy), the control stays muted and the shell's command-outcome region
-(`ShellWindow`'s `CommandOutcomeLive`, `ShellViewModel.CommandOutcome`, a `CommandOutcomeRegion` in `ViewModels/Palette`; always in the tree, zero-width and transparent,
+(`ShellView`'s `CommandOutcomeLive`, `ShellViewModel.CommandOutcome`, a `CommandOutcomeRegion` in `ViewModels/Palette`; always in the tree, zero-width and transparent,
 flag then text, never "") speaks the rest of the run once: "Sending…" if it was not said yet, then the outcome or the
 refusal. Only a control whose own view is on show (the Rebuild views control of the stalled banner while the banner
 shows) is handed back at the close and speaks itself; the Rebuild views control has no view otherwise, so its outcome
@@ -575,11 +576,11 @@ immediately above its own marker and U8 adds its lines immediately below its own
 lane inserts between the markers; every marker's text says so. Two merges then touch different lines. The sheet's switch and `SheetContent` keep only U3', U9 and U11a: the U8 and U10 markers went with the Workflow and Recipe kinds when those pages were removed (#2258). The files:
 `Api/ISindriApi.cs`, `Api/SindriApiClient.cs` (a lane's routes go in a routes
 class of its own), `Api/SindriUiJsonContext.cs`, `ViewModels/Shell/ShellViewModel.cs` and
-`.Sheet.cs` (the markers sit inside the `IsSheetPlaceholderShown` switch), `Views/Shell/ShellWindow.axaml` (inside `SheetContent`, the content of the one sheet layer, chosen by the
+`.Sheet.cs` (the markers sit inside the `IsSheetPlaceholderShown` switch), `Views/Shell/ShellView.axaml` (inside `SheetContent`, the content of the one sheet layer, chosen by the
 sheet's link kind), and in `tests/Aw.Sindri.Ui.Testing`: `FakeSindriHandler.cs` (inside
 `Route()`'s switch) and `SindriApiContract.cs`. This page has its own marker at the end of "Tests". A lane's new shell state goes in its
 own `ShellViewModel.<Slice>.cs` partial (the file cap is 300 lines), and a lane's new window behavior goes in a
-`ShellWindow.<Slice>.cs` partial (`ShellWindow.axaml.cs` is near the cap). The sheet keeps the **kind** of the link that opened it
+`ShellView.<Slice>.cs` partial (`ShellView.axaml.cs` is near the cap). The sheet keeps the **kind** of the link that opened it
 (`SheetLink`: kind and subject; `SheetSubject` is derived), so `item/X` and `node/X` are two sheets and the edge tab
 reopens the right one. The sheet's content is chosen by that kind: `ShellViewModel.IsSheetPlaceholderShown` is `SheetLink?.Kind switch { …, _ => true }`, and `SheetBody` ("not served yet") binds its `IsVisible` to it. Each lane claims its kinds with one `DeepLinkKind.X or … => false` arm at its own marker inside that switch (U3' above its marker), then adds its content inside `SheetContent`. The kinds follow screens spec §8, and each marker's text lists them as `(kinds: …)`, which a test parses: **U3'** claims `NeedsYou` and `Decision`. `Item` is U2's item sheet (#197): its arm, `DeepLinkKind.Item => false`, is written above both markers. `HomeNeedsYou` is a page link, not a sheet. **U9** has a marker of its own, below U3''s: it claims `Node` (`(kinds: Node)`, a test parses it) for the Context page's node card; the arm itself is written by U9b, and until then `Node` still shows the placeholder. **U11a** has a fifth marker, below U9's (`(kinds: Session)`, a test parses it); its arm is written with the session sheet, and its XAML marker sits after U9's. `System`, `Service` and `Job` are claimed later, at this switch, by the phase that renders them (screens spec §8). The sheet's accessible name carries the kind's noun (`SheetName`: "Node X", "Session X", "System X", "Service X") and the edge tab's follows it; an item, decision, job or needs-you row keeps its bare id, which names itself. The rev-8 links (`node/`, `session/`, `system/`) go to their page and open the
 sheet on their subject. The desk-complete and nonce sends are **not declared** on `ISindriApi`: their shapes come with
@@ -708,7 +709,7 @@ that code and its detail as they are (API spec §3.6).
 | `SND-UI-001` | No usable endpoint record, or it names a process that isn't the one answering |
 | `SND-UI-002` | Nothing answered at the recorded endpoint, or not within 2 s |
 | `SND-UI-003` | The API answered, but not with the record this build reads (an error status other than a 403 with Sindri's ProblemDetails, or another body). The banner says it in words ("SND-UI-003: /sindri/status answered with something this build can't read", or "… answered 500"); a body's parser detail (record, JSON path, byte position) goes only to the log, as a `SND-UI-003` warning |
-| `SND-UI-004` | The app's start-up, its following of the control plane, the launch before it (claiming the single instance, handing over) or ending the instance and the motion poll after it threw: logged (code and exception type) and the app exits 2. Not shown in a window: there may be none |
+| `SND-UI-004` | The app's start-up, its following of the control plane, the launch before it (claiming the single instance, handing over) or ending the instance and the motion poll after it threw: logged (code and exception type). The desktop app exits 2 and shows nothing in a window: there may be none. An app with one view (a phone) stays open and shows the code (`StartFailedView`) |
 
 ## Tests
 
@@ -840,7 +841,7 @@ U9 builds the Context page in stages that run in parallel after U9a0: the lens s
 
 **Not served yet.** `GET /sindri/context/sources` has no golden, so the fake answers it as not served; the lenses have no `draft=true` success golden, so the fake answers 044 for a draft. Neighbors, path and query have no success goldens and are not in the contract.
 
-**Seams.** `ContextPageViewModel` (U9a) holds four stage view models, `MapReviewViewModel` (U9c), `FileMapViewModel` (U9d), `NodeCardViewModel` and `SourcesPanelViewModel` (U9b), each created by an `Init*` partial named for its stage (`.Review.cs`, `.FileMap.cs`, `.Side.cs`) and each taking the page's one `ContextPorts` (`ViewModels/Context/ContextPorts.cs`: the API, its URL, the clipboard, the clock, the catalog and `Follow`, the shell's re-read-on-connect hook; U9a0 owns the record, append-only; it is a positional record, so a new port is a new member there plus a new argument in `InitContext` (`ShellViewModel.Context.cs`), and no stage edits the page's constructor; a stage registers its own refresh with `ports.Follow` from its own view model). `Views/Context/ContextPage.axaml` hosts each stage's seam view, bound to that stage's view model: `Views/Context/Review/MapReviewPanel` (`ReviewHost`), `FileMap/FileMapTree` (`FileMapHost`), `Node/NodeCard` (`NodeHost`) and `Sources/SourcesPanel` (`SourcesHost`); only `LensStackHost` is a bare panel, U9a's own. A stage fills its seam view and its view model and never edits the page. `ShellViewModel.Context.cs` (`InitContext`) builds the ports. The page is mounted in `ShellWindow.axaml` in place of the placeholder; it opens empty (an empty, hidden head: "no map" is for the served no-map case U9a wires) with focus in the anchor box, and reads nothing before an anchor.
+**Seams.** `ContextPageViewModel` (U9a) holds four stage view models, `MapReviewViewModel` (U9c), `FileMapViewModel` (U9d), `NodeCardViewModel` and `SourcesPanelViewModel` (U9b), each created by an `Init*` partial named for its stage (`.Review.cs`, `.FileMap.cs`, `.Side.cs`) and each taking the page's one `ContextPorts` (`ViewModels/Context/ContextPorts.cs`: the API, its URL, the clipboard, the clock, the catalog and `Follow`, the shell's re-read-on-connect hook; U9a0 owns the record, append-only; it is a positional record, so a new port is a new member there plus a new argument in `InitContext` (`ShellViewModel.Context.cs`), and no stage edits the page's constructor; a stage registers its own refresh with `ports.Follow` from its own view model). `Views/Context/ContextPage.axaml` hosts each stage's seam view, bound to that stage's view model: `Views/Context/Review/MapReviewPanel` (`ReviewHost`), `FileMap/FileMapTree` (`FileMapHost`), `Node/NodeCard` (`NodeHost`) and `Sources/SourcesPanel` (`SourcesHost`); only `LensStackHost` is a bare panel, U9a's own. A stage fills its seam view and its view model and never edits the page. `ShellViewModel.Context.cs` (`InitContext`) builds the ports. The page is mounted in `ShellView.axaml` in place of the placeholder; it opens empty (an empty, hidden head: "no map" is for the served no-map case U9a wires) with focus in the anchor box, and reads nothing before an anchor.
 
 **Tests.** `ContextGoldenTests`, `SindriApiClientContextTests`, the context cases of the API contract (`SindriApiContract.Context.cs`, fake and client), `ContextPageViewModelTests`, `LaneAnchorTests` (unit); `ContextPageWindowTests` (integration, one window).
 
@@ -918,6 +919,8 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 
 **Columns and cards.** The five Clawban columns carry colored top accents and header dots (Backlog grey, To Do blue, In Progress amber, In Review violet, Done green), a per-column collapse toggle (`→|←`), and an inline `+ Add card` input at the bottom (`POST /sindri/board-cards`). Every card takes focus, draws inline `KEY Title`, priority/label/due/PR chips, a 4-stage lifecycle rail (`Todo · Agent · PR · Merged`), a live status line, and blue/amber/red state borders. Titles, names and authors lose escape sequences, control characters and hidden characters (`BoardText.Clean`). Stored cards move between columns by drag/drop or the `Move` menu (`POST /sindri/board-cards/move`); PR-only cards stay pinned.
 
+**Why Auto-move left a card.** When Auto-move could not move a card or stopped a chain, the card and its detail panel show the reason in amber (`AutoMoveNote`). The [reasons](sindri.md#auto-move) come from the server as one sentence. The note goes with the card's next move.
+
 **Card actions and detail panel.** Every card button is live: `▶ Start` creates a Sindri item and advances the card, blue `Review` opens the PR popover (review status, CI, diff stats, link, `Open on GitHub` for https links only), `Open in Rex` sends `POST /sindri/rex/focus`, and `>_ Peek` opens an inline `EmbeddedTerminalPane` preview. Clicking or pressing `Enter` on a card opens the right Card Detail Panel (`BoardCardDetailPanel`) with editable Status, Priority, Due, Labels, a live Hands-off toggle (`POST /sindri/board-cards/hands-off`), Notes, and the `AGENT · REX` section (status, branch, Pull requests list, `Open in Rex`, `>_ Peek`). `Esc` closes Peek, the detail panel, or inline forms.
 
 **States.** "Reading the board…" before the first answer, "No board yet" with no board, the reason with Try again when there are no cards of that board to show, and the last cards with the reason above them when a later read fails.
@@ -961,3 +964,44 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 **Not yet.** The `Connection` Needs-you row's "Sign in again" (no such row kind on main yet), Slack in the preset list and desktop evidence screens for these pages. Fixture seeding: `scripts/sindri-ui-fixture.sh connections empty|typical|error|down` writes the connection rows the page reads.
 
 **Tests.** Unit: `tests/Aw.Sindri.Ui.Tests/Connections/` (page, add form, sheet, shell wiring), `Memory/` (page, view), `Api/ConnectionsClientTests`, `Api/MemoryClientTests`. Integration: `Views/ConnectionsFramesTests`, `Views/MemoryFramesTests` (Frames.Tests), `ConnectionsApiGoldenTests`, `MemoriesApiGoldenTests` (Sindri.Tests).
+
+## Phone: the screens over the ssh link
+
+`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. No iOS head exists yet.
+The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_type`). The package reaches the link library through `Aw.RemoteLink.Core` only.
+
+- **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
+- **Ports a head fills** (`Platform/`): `IAppLock` asks for the owner, `IPhoneStore` saves the computers and the lock's settings, `IPhoneSystem` opens Settings and says whether iOS blocks the local network. `PhonePorts` carries them with the link's ports and the clipboard.
+- **The password** lives in `LinkSession.Password`, in memory. The form reads and writes it there. These exits empty it: the key is installed, the sign-in failed, Cancel, "Doesn't match: stop", the app goes to the background, the app locks, and "use a key". `PasswordFlowTests` has a test for each one.
+- **This phone's key** on a computer is remembered as `SavedComputer.KeyMayBeThere`. The app saves it before the key is written and before the key line is shown. Only the computer's own word that the line is gone ends it. The remove screen offers the key removal while it is set.
+- **Another place with this phone's key** is kept in `SavedComputer.KeysElsewhere`: the old machine after a new fingerprint, the old account after a new login name, and an install that answered or was replaced. A computer with such a place leaves the list only after the remove screen named it.
+- **Another install**: the screen says what that computer got. `SavedComputer.PasswordWentOut` is saved before a password is sent, and ends when the phone connects.
+- **The lock** is on by default. It asks when the app opens and after 5 minutes in the background. While it is locked, no link is open and no screen is drawn behind it. A phone with no passcode has no lock.
+- **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Face ID sheet makes the app inactive too.
+- **Dark only.**
+
+`tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at 390 x 844, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
+
+### Centralized Mate drawer (Boards PR 8)
+
+`Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) opens and closes the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellView.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows one live terminal on `claude-code/snd-mate`, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
+
+### Reviews: the Files pane and the updated flags (#5525 R2)
+
+**Files pane.** The review page's diff pane has a folder tree on the left (`ViewModels/Reviews/ReviewFileTree*`: folders first, each A to Z, a folder that holds only one folder runs together with it, a folder folds from its row) and the one scrolling diff on the right. Each file card has a fold button and a Viewed box. A file past the budget starts folded (`ReviewAutoFold`: a file starts open while the files before it hold fewer than 1,500 diff lines; the first file is always open; files in a collapsed group count, a deleted file whose contents are hidden counts 0) and the line above the diff says how many. A Viewed file starts folded and does not count toward the budget. Ticking Viewed folds the card; clearing it leaves the card as it is. A Viewed mark keeps a stamp of the file's status, counts and patch, so a changed file un-checks, including a binary or too-large one. A toggle never deletes the marks of files the diff does not list, and a page whose stored marks could not be read writes none. A folder row's box marks every file under it, or clears them all when they are all marked already; it shows "2/5" while some are. A click on a file row opens its group and the file and moves focus to its header. The diff is still the flat row list of #2776 (`ReviewDiffRows`), so a fold or an unfold replaces only that file's rows.
+
+**Viewed marks are the viewer's own.** They are the preference `reviewsViewed` in `$AW_SINDRI_HOME/ui/preferences.json`: per PR (`owner/name#N`), each Viewed path with a twelve-character stamp of the file's diff (`ReviewFileFingerprint`). A file whose diff has another stamp the next time the page opens (the author changed that file) reads as not Viewed; a push that leaves the file's diff alone keeps the mark. The newest 200 PRs are kept, 3,000 files each. Sindri holds nothing of them: no ledger or views change.
+
+**Updated flags.** Each Reviews row carries the head commit (`headSha`). The preference `reviewsSeenHeads` holds, per PR, the head the review page last showed (a cached page does not count). A PR the viewer opened whose head differs from that gets a dot on its row and counts in "n updated" on its repo heading; opening the PR at the current head clears both. A PR the viewer never opened is never flagged.
+
+### Reviews: the chat pane, citations and custom buttons (#5525 R3)
+
+**Chat pane.** A right pane beside the review page (`Views/Reviews/ReviewChatPane`, `ViewModels/Reviews/ReviewChatViewModel*`). Its left edge is a drag grip: the width (default 380, 280 to 720) is saved on release in the `reviewsChat.width` preference, and a double-click puts it back to 380. "Start review chat" starts one agent for the PR through the existing `POST /sindri/sessions` (`StartAgentRequest`, repo = the profile repo that matches the PR's repo, prompt = the PR's link and title) and shows that agent's terminal in an `EmbeddedTerminalPane`; there is no new launcher. A PR whose repo is not in the profile says so and starts nothing. The input below the terminal pastes its text and Enter into that terminal.
+
+**Citations.** Cmd+click (Ctrl+click off macOS) on the PR title, a tree file, a file header, a diff line, a CI check or a conversation line adds one bracketed line to the chat input (`ReviewCitations`: `[file src/Sync.cs]`, `[src/Sync.cs:42 new` + "`return x;`" + `]`, `[check ci/build: failing]`, `[comment by sam: "..."]`, `[PR acme/api#7 "Title"]`), text cut to 120 characters. `ReviewCitationTargets.Of` picks the nearest citable data context from the clicked element up.
+
+**Ask another board.** "Ask another board" lists the live agents on the boards (`ListBoards`/`GetBoard`, a card's sessions), pastes the question into the picked agent's terminal and shows the tail of its screen. Asking the Centralized Mate waits on #5656.
+
+**Custom buttons.** The review bar shows the viewer's own buttons (label, shell command or workflow slug), kept in `reviewsChat.actions` (at most 12). "Edit buttons" adds and removes them. A shell button posts to `POST /sindri/reviews/{owner}/{repo}/{number}/action`; Sindri substitutes `{url}`, `{number}`, `{repo}`, `{head}` and `{base}`, each in single quotes, and runs it. A workflow button starts the workflow with those five values as its payload. The result line and the last output lines show under the bar.
+
+**Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.

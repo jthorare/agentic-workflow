@@ -11,39 +11,38 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>The launch's files and argv (the part of <see cref="Launcher"/> that prepares a start and cleans up after one).</summary>
 internal sealed partial class Launcher
 {
-    private async ValueTask<Result<Prepared>> Prepare(LaunchRequest request, AgentEntry entry, CancellationToken cancellationToken)
+    private async ValueTask<Result<Prepared>> Prepare(LaunchRequest request, AgentEntry entry, bool sandboxEnabled, CancellationToken cancellationToken)
     {
-        var created = request.Worktree is { } expected && !Directory.Exists(expected);
-        var located = await WorkDirectory(request, cancellationToken).ConfigureAwait(false);
+        var fetched = await FetchPrForLaunch(request, cancellationToken).ConfigureAwait(false);
+        if (fetched.IsError)
+        {
+            return fetched.Error;
+        }
+
+        var (effective, pr) = fetched.Value;
+        var created = effective.Worktree is { } expected && !Directory.Exists(expected);
+        var located = await WorkDirectory(effective, pr?.Head, cancellationToken).ConfigureAwait(false);
         if (located.IsError)
         {
             return located.Error;
         }
+
         var workDir = located.Value;
-        if (created && request.Worktree is { } made && LaunchWorktree.IsTrial(request))
+        if (created && effective.Worktree is { } made && LaunchWorktree.IsTrial(effective))
         {
-            _trialTrees[request.Launch] = (request.RepoPath, made);   // removed when the launch ends, whatever the outcome (Cleanup)
+            _trialTrees[effective.Launch] = (effective.RepoPath, made);   // removed when the launch ends, whatever the outcome (Cleanup)
         }
 
-        if (await GuardAndPrepare(request, entry, (workDir, created), cancellationToken).ConfigureAwait(false) is { } refusedStart)
+        if (await GuardAndPrepare(effective, entry, (workDir, created), cancellationToken).ConfigureAwait(false) is { } refusedStart)
         {
             return refusedStart;   // the guard's refusal, or SND-LAUNCH-021 (a step failure; nothing started)
         }
 
         try
         {
-            if (await WriteStepFiles(request, workDir, cancellationToken).ConfigureAwait(false) is { } refused)
-            {
-                return refused;
-            }
-
-            var pr = await PrHeadFetch.For(request, cancellationToken).ConfigureAwait(false);   // before the sandbox: the session reads the PR from the repo's own refs
-            if (pr.IsError)
-            {
-                return pr.Error;
-            }
-
-            return await Assemble(request, entry, (workDir, pr.Value), cancellationToken).ConfigureAwait(false);
+            return await WriteStepFiles(effective, workDir, sandboxEnabled, cancellationToken).ConfigureAwait(false) is { } refused
+                ? refused
+                : await Assemble(effective, entry, (workDir, pr), sandboxEnabled, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -51,10 +50,30 @@ internal sealed partial class Launcher
         }
     }
 
-    /// <summary>The argv, the secret and the sandbox of a start, once its files are written and the PR (if any) is fetched.</summary>
-    private async ValueTask<Result<Prepared>> Assemble(LaunchRequest request, AgentEntry entry, (string WorkDir, FetchedPr? Pr) located, CancellationToken cancellationToken)
+    // Fetch the PR head before creating a fresh worktree so PR-scoped skill runs start directly at the PR head commit on their own local branch.
+    private static async ValueTask<Result<(LaunchRequest Request, FetchedPr? Pr)>> FetchPrForLaunch(LaunchRequest request, CancellationToken cancellationToken)
     {
-        var composed = await Compose(request, entry, located.WorkDir, cancellationToken).ConfigureAwait(false);
+        if (!Directory.Exists(request.RepoPath))
+        {
+            return (request, null);
+        }
+
+        var pr = await PrHeadFetch.For(request, cancellationToken).ConfigureAwait(false);
+        if (pr.IsError)
+        {
+            return pr.Error;
+        }
+
+        var effective = request.PrHeadBranch is null && pr.Value?.HeadBranch is { Length: > 0 } fetchedHeadBranch
+            ? request with { PrHeadBranch = fetchedHeadBranch }
+            : request;
+        return (effective, pr.Value);
+    }
+
+    /// <summary>The argv, the secret and the sandbox of a start, once its files are written and the PR (if any) is fetched.</summary>
+    private async ValueTask<Result<Prepared>> Assemble(LaunchRequest request, AgentEntry entry, (string WorkDir, FetchedPr? Pr) located, bool sandboxEnabled, CancellationToken cancellationToken)
+    {
+        var composed = await Compose(request, entry, located.WorkDir, sandboxEnabled, cancellationToken).ConfigureAwait(false);
         if (composed.IsError)
         {
             return composed.Error;
@@ -62,7 +81,10 @@ internal sealed partial class Launcher
 
         WriteCaptureRule(request.Launch, entry);
         var prior = await MintSecret(request.Launch, cancellationToken).ConfigureAwait(false);
-        var confined = await Confine(request, composed.Value.Argv, await Environment(request, located.WorkDir, located.Pr?.Branch, cancellationToken).ConfigureAwait(false), composed.Value.Session, cancellationToken).ConfigureAwait(false);
+        var env = await Environment(request, located.WorkDir, located.Pr?.Branch, cancellationToken).ConfigureAwait(false);
+        var confined = sandboxEnabled
+            ? await Confine(request, composed.Value.Argv, env, composed.Value.Session, cancellationToken).ConfigureAwait(false)
+            : Results.Success(new Confined(composed.Value.Argv, env, Summary: null));
         if (confined.IsError)
         {
             return confined.Error;   // a refusal carries its SND-LAUNCH-014..017 or -020 code; Start cleans up (and releases) after it
@@ -82,17 +104,17 @@ internal sealed partial class Launcher
     }
 
     /// <summary>The Step's declared read facts, in its run directory before the session starts; the first refusal, else null.</summary>
-    private async ValueTask<Error?> WriteStepFiles(LaunchRequest request, string workDir, CancellationToken cancellationToken)
+    private async ValueTask<Error?> WriteStepFiles(LaunchRequest request, string workDir, bool sandboxEnabled, CancellationToken cancellationToken)
     {
-        MakeRunDirectory(request);
+        MakeRunDirectory(request, sandboxEnabled);
         return await WriteFacts(request, workDir, cancellationToken).ConfigureAwait(false) ?? await WriteOutputFolder(request, workDir, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>SB17: the Step's own run directory under Sindri's home (0700), made before its files and before the sandbox checks that it exists; nothing without a home (the run directory is then the worktree).</summary>
-    private void MakeRunDirectory(LaunchRequest request)
+    private void MakeRunDirectory(LaunchRequest request, bool sandboxEnabled)
     {
         var directory = request.Attended
-            ? parts.Sandbox is null ? null : AttendedOpen.RunDirectory(parts.Options.SindriHome, request.Launch)   // why: the sandbox plan keeps its files here (sandbox spec 3.9)
+            ? !sandboxEnabled ? null : AttendedOpen.RunDirectory(parts.Options.SindriHome, request.Launch)   // why: the sandbox plan keeps its files here (sandbox spec 3.9)
             : parts.Options.SindriHome is null ? null : StepEnvironment.RunDirectoryOf(request, parts.Options.SindriHome);
         if (directory is not null)
         {
@@ -113,11 +135,11 @@ internal sealed partial class Launcher
             : null;
 
     /// <summary>Where the session runs: the holdout evaluator's own scratch checkout at the head sha (removed with the launch, LN-LCH2), else the launch's worktree or the repo.</summary>
-    private async ValueTask<Result<string>> WorkDirectory(LaunchRequest request, CancellationToken cancellationToken)
+    private async ValueTask<Result<string>> WorkDirectory(LaunchRequest request, string? prStartRef, CancellationToken cancellationToken)
     {
         if (request.Evaluator is not { } evaluator)
         {
-            return await LaunchWorktree.Ensure(parts.Worktrees, request, cancellationToken).ConfigureAwait(false) is { } missing ? missing : request.Worktree ?? request.RepoPath;
+            return await LaunchWorktree.Ensure(parts.Worktrees, request, cancellationToken, prStartRef).ConfigureAwait(false) is { } missing ? missing : request.Worktree ?? request.RepoPath;
         }
 
         if (request.Attended || request.Step?.Policy is null)
@@ -128,7 +150,7 @@ internal sealed partial class Launcher
         return await parts.Scratch.Create(request.RepoPath, ScratchPath(request.Launch), evaluator.HeadSha, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<(IReadOnlyList<string> Argv, SessionId? Session, string Seed)>> Compose(LaunchRequest request, AgentEntry entry, string workDir, CancellationToken cancellationToken)
+    private async ValueTask<Result<(IReadOnlyList<string> Argv, SessionId? Session, string Seed)>> Compose(LaunchRequest request, AgentEntry entry, string workDir, bool sandboxEnabled, CancellationToken cancellationToken)
     {
         var step = Denying(request.Attended ? null : request.Step, request, entry, workDir);
         var policyFile = step?.Policy is { } policy ? await PolicyFile(entry, request.Launch, workDir, policy, cancellationToken).ConfigureAwait(false) : Results.Success<string?>(value: null);
@@ -139,9 +161,9 @@ internal sealed partial class Launcher
 
         var policyPath = policyFile.Value;
         var session = request.Mode == LaunchMode.Resume && request.Resume is { } resumed ? resumed : PreChosen(entry);
-        var seed = ArgvBuilder.Seed(request.Item) + StepSeed(step);
+        var seed = SeedFor(request, step);
         var (staged, stagedArguments) = McpLaunchConfig.Prepare(entry.McpForm, entry.McpForm == McpForm.None ? null : ForStep(await parts.McpFor(request.RepoPath, cancellationToken).ConfigureAwait(false), request), parts.Options.LaunchDirectory, request.Launch);
-        var (mcpPath, mcpArguments) = InSessionHome(staged, stagedArguments, request.Launch);
+        var (mcpPath, mcpArguments) = InSessionHome(staged, stagedArguments, request.Launch, sandboxEnabled);
         var built = ArgvBuilder.Build(entry, request.Mode, new ArgvInputs(request.Item, workDir, SessionName(request.Launch), seed, session, mcpPath, step, policyPath));
         if (built.IsError)
         {
@@ -154,9 +176,9 @@ internal sealed partial class Launcher
 
     // #2151: a sandboxed agent is given the config's final place, in its read-only session home (the sandbox moves the staged file there once it has made the home, as it does a policy file);
     // the Sindri-home mask hides launch/, where the file is staged.
-    private (string? Path, IReadOnlyList<string> Arguments) InSessionHome(string? staged, IReadOnlyList<string> arguments, LaunchId launch)
+    private (string? Path, IReadOnlyList<string> Arguments) InSessionHome(string? staged, IReadOnlyList<string> arguments, LaunchId launch, bool sandboxEnabled)
     {
-        if (staged is null || parts.Sandbox is null || parts.Options.SindriHome is not { } home)
+        if (staged is null || !sandboxEnabled || parts.Options.SindriHome is not { } home)
         {
             return (staged, arguments);
         }
@@ -203,6 +225,10 @@ internal sealed partial class Launcher
         }
     }
 
+    /// <summary>The launch seed: a graph node has no ledger item in views.db, so it gets the step seed alone; every other launch keeps the item seed first.</summary>
+    private static string SeedFor(LaunchRequest request, StepArgs? step) =>
+        request.Node is not null && step is not null ? StepSeed(step).TrimStart() : ArgvBuilder.Seed(request.Item) + StepSeed(step);
+
     /// <summary>What an unattended launch adds to the seed: which Step it is, then the Step's brief when it has one (engine P8 F13).</summary>
     private static string StepSeed(StepArgs? step) =>
         step is null ? string.Empty : $" This is the {step.Ref.State} step, block {step.Ref.Block}." + (step.Brief is { Length: > 0 } brief ? " " + brief : string.Empty);
@@ -244,6 +270,11 @@ internal sealed partial class Launcher
         if (prBranch is not null)
         {
             env[PrReference.BranchVariable] = prBranch;   // the branch the host fetched the PR head to; the session reads it with git
+        }
+
+        if (request.PrHeadBranch is { } prHead && PrReference.IsAllowedPushTarget(prHead))
+        {
+            env[PrReference.HeadBranchVariable] = prHead;
         }
 
         if (request.Attended || request.Step is null)

@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
-using Aw.RemoteLink.Infrastructure.Http;
+using Aw.Sindri.Ui.Phone.Http;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.RemoteLink.Tests.Http;

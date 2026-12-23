@@ -11,7 +11,7 @@ public sealed class GraphBlockIconsTests
     private static readonly string[] _catalog =
     [
         "manual", "schedule", "connection_event", "code", "condition", "http", "notify", "wait", "collect", "prompt", "create_item",
-        "board_card", "board_create", "board_card_upsert",
+        "board_card", "board_create", "board_card_upsert", "board_card_link",
         "run_agent", "run_workflow", "for_each", "call_tool", "ask_owner", "only_new", "memory_search", "memory_write", "memory_forget",
     ];
 

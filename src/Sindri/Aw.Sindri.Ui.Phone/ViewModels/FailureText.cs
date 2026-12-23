@@ -1,0 +1,123 @@
+using Aw.RemoteLink.Core;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>The words of every failure: what happened, what to do, one next step.</summary>
+internal static class FailureText
+{
+    private const string Stop = "!";
+
+    private static readonly FailureButton _again = new("Try again", FailureAction.TryAgain);
+
+    private static readonly Dictionary<LinkFailure, string> _short = new()
+    {
+        [LinkFailure.WrongPassword] = "wrong password",
+        [LinkFailure.PasswordsNotAllowed] = "takes keys only",
+        [LinkFailure.KeyRejected] = "doesn't know this phone",
+        [LinkFailure.KeyRejectedAfterInstall] = "refuses this phone's key",
+        [LinkFailure.ConnectionRefused] = "refused the connection",
+        [LinkFailure.Unreachable] = "asleep or off",
+        [LinkFailure.SindriNotInstalled] = "Sindri isn't installed",
+        [LinkFailure.SindriNotRunning] = "Sindri isn't running",
+        [LinkFailure.RemoteOff] = "remote access is off",
+        [LinkFailure.HostKeyChanged] = "its fingerprint changed",
+        [LinkFailure.ComputerChanged] = "another computer answers",
+        [LinkFailure.AccessEnded] = "access ended",
+        [LinkFailure.ConnectionLost] = "connection lost",
+        [LinkFailure.ForwardingRefused] = "ssh allows no tunnels",
+        [LinkFailure.Cancelled] = "stopped",
+        [LinkFailure.Other] = "something went wrong",
+    };
+
+    private static readonly Dictionary<PasswordTrace, string> _traces = new()
+    {
+        [PasswordTrace.None] = "This phone didn't pair with it. No password was sent.",
+        [PasswordTrace.MaybeSent] =
+            "This phone didn't pair with it. That computer may have got your password, and this phone's key may have been added to it. If it isn't yours, change the password you typed.",
+        [PasswordTrace.Sent] =
+            "This phone didn't pair with it. That computer did get your password, and this phone's key was added to it. If it isn't yours, change the password you typed.",
+    };
+
+    private static readonly Dictionary<LinkFailure, Func<Computer, FailureCard>> _cards = new()
+    {
+        [LinkFailure.WrongPassword] = static c => Card(
+            PhoneTone.Error, "That password didn't work", $"{c.Name} didn't accept the password for {c.User}. Check the user name too.", new("Enter it again", FailureAction.EnterPassword)),
+        [LinkFailure.PasswordsNotAllowed] = static c => Card(
+            PhoneTone.Warning, $"{c.Name} only takes keys", "It doesn't accept passwords over ssh. Add this phone's key by hand instead.", new("Use a key", FailureAction.UseKey)),
+        [LinkFailure.KeyRejected] = static c => Card(
+            PhoneTone.Warning, $"{c.Name} no longer knows this phone", "The phone's key was removed from the computer. Enter the computer's password once to add it again.", new("Enter password", FailureAction.EnterPassword)),
+        [LinkFailure.KeyRejectedAfterInstall] = static c => Card(
+            PhoneTone.Warning, $"{c.Name} has this phone's key but refuses it", $"Check on the computer that ssh allows key sign-in for {c.User} and that ~/.ssh is only yours to write.", _again),
+        [LinkFailure.ConnectionRefused] = static c => Card(
+            PhoneTone.Warning, $"{c.Name} refused the connection", "Remote Login is probably off. On the Mac: System Settings › General › Sharing › Remote Login, turn it on. On Linux: start sshd.", _again),
+        [LinkFailure.Unreachable] = static c => Card(
+            PhoneTone.Warning, $"Can't reach {c.Name}", "It is asleep, off, or on another network. Wake it or open its lid.", _again, "z"),
+        [LinkFailure.SindriNotInstalled] = static c => new FailureCard(
+            PhoneTone.Warning, "?", $"Sindri isn't installed on {c.Name}", ["Signed in fine, but there is no sindri there. Install it on the computer, then try again."], [new("Copy install steps", FailureAction.CopyInstallSteps, ButtonLook.Plain), _again]),
+        [LinkFailure.SindriNotRunning] = static c => Card(
+            PhoneTone.Primary, $"Sindri isn't running on {c.Name}", "Start it from here, or open the Sindri app on the computer.", new("Start Sindri", FailureAction.StartSindri), "S"),
+        [LinkFailure.RemoteOff] = static c => Card(
+            PhoneTone.Warning, $"Remote access is off on {c.Name}", "Turn it on in Sindri's Settings on the computer.", _again),
+        [LinkFailure.HostKeyChanged] = static c => Card(
+            PhoneTone.Error, $"{c.Name}'s fingerprint changed", "This phone stopped before it signed in. This happens after a reinstall. It can also mean another machine is answering for it.", new("Compare fingerprints", FailureAction.CompareFingerprints)),
+        [LinkFailure.ComputerChanged] = static c => new FailureCard(
+            PhoneTone.Error,
+            Stop,
+            $"This isn't the {c.Name} this phone knows",
+            ["Another Sindri install answers under this name. Either Sindri was reinstalled on your computer, or another computer is answering for it."],
+            [new("Don't connect", FailureAction.DontConnect), new("It's a new install: use it", FailureAction.UseNewInstall, ButtonLook.Quiet)]),
+        [LinkFailure.AccessEnded] = static c => Card(
+            PhoneTone.Warning, "This phone's access ended", $"{c.Name} no longer accepts this phone. Pair it again to keep going. Your ssh sign-in still works.", new("Pair again", FailureAction.PairAgain)),
+        [LinkFailure.ForwardingRefused] = static c => new FailureCard(
+            PhoneTone.Warning,
+            Stop,
+            $"ssh on {c.Name} doesn't allow tunnels",
+            ["Sign-in worked, but the computer refused the tunnel. It may be restarting: try again in a minute.", "If it stays, set the line below in /etc/ssh/sshd_config on the computer and restart ssh."],
+            [_again],
+            "AllowTcpForwarding yes"),
+    };
+
+    /// <summary>Gives the screen of a failure.</summary>
+    /// <param name="failure">Why the link failed.</param>
+    /// <param name="computer">Which computer.</param>
+    /// <param name="detail">The link's own line, or null. Shown only where the failure has no words of its own.</param>
+    /// <param name="localNetworkDenied">True when the phone keeps the app off the local network.</param>
+    /// <param name="sent">What is known about a password that went to the computer that answers.</param>
+    /// <returns>The screen.</returns>
+    internal static FailureCard For(LinkFailure failure, Computer computer, string? detail, bool localNetworkDenied, PasswordTrace sent = PasswordTrace.None)
+    {
+        if (failure == LinkFailure.Unreachable && localNetworkDenied)
+        {
+            return Card(
+                PhoneTone.Warning, "Sindri can't use the local network", "iPhone is blocking this app from devices on your network. Turn on Local Network for Sindri.", new("Open Settings", FailureAction.OpenSettings));
+        }
+
+        if (!_cards.TryGetValue(failure, out var make))
+        {
+            return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again." : detail, _again);
+        }
+
+        var card = make(computer);
+        if (failure == LinkFailure.ComputerChanged)
+        {
+            return WithTrace(card, sent);
+        }
+
+        return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host)
+            ? card with { Lines = [.. card.Lines, $"Away from home? {computer.Host} only answers on your home network. Connect your VPN first."] }
+            : card;
+    }
+
+    private static FailureCard WithTrace(FailureCard card, PasswordTrace sent)
+    {
+        var told = card with { Lines = [.. card.Lines, _traces[sent]] };
+        return sent == PasswordTrace.None ? told : told with { Buttons = [card.Buttons[0], new("Remove this phone's key", FailureAction.RemoveKey, ButtonLook.Plain), .. card.Buttons.Skip(1)] };
+    }
+
+    /// <summary>The same failure in a few words, for the computer's row.</summary>
+    /// <param name="failure">Why the link failed.</param>
+    /// <returns>The words.</returns>
+    internal static string Short(LinkFailure failure) => _short[failure];
+
+    private static FailureCard Card(PhoneTone tone, string title, string line, FailureButton button, string mark = Stop) => new(tone, mark, title, [line], [button]);
+}

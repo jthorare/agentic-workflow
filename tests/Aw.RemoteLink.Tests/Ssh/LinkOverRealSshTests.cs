@@ -2,10 +2,10 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features.Answers;
-using Aw.RemoteLink.Infrastructure.Http;
 using Aw.RemoteLink.Infrastructure.Ssh;
 using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Http;
+using Aw.Sindri.Ui.Phone.Http;
 
 namespace Aw.RemoteLink.Tests.Ssh;
 
@@ -118,7 +118,7 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
 
         Assert.Equal(LinkFailure.SindriNotInstalled, (await link.TrustHostKey(Ct)).Value.Failure);
 
-        await server.Stub("sindri", "echo '{\"running\":false}'; exit 1");
+        server.Stub("sindri", "echo '{\"running\":false}'; exit 1");
         Assert.Equal(LinkFailure.SindriNotRunning, (await link.Connect(Ct)).Value.Failure);
     }
 
@@ -131,15 +131,16 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
         }
     }
 
-    private async Task Sindri(ScratchSshd server)
+    private Task Sindri(ScratchSshd server)
     {
         var port = _sindri.Port.ToString(CultureInfo.InvariantCulture);
         var status = $$"""{"enabled":true,"running":true,"listening":true,"remotePort":{{port}},"installId":"{{Id}}"}""";
-        await server.Stub("sindri", $$"""if [ "$2" = status ]; then echo '{{status}}'; else echo '{"code":"ABCD-EFGH"}'; fi""");
+        server.Stub("sindri", $$"""if [ "$2" = status ]; then echo '{{status}}'; else echo '{"code":"ABCD-EFGH"}'; fi""");
         _ = _sindri
             .On("/app/ready", "200 OK", $$"""{"service":"sindri-remote","installId":"{{Id}}"}""")
             .On("/app/pair", "200 OK", """{"deviceId":"dev_1","name":"phone","token":"scratch-credential"}""")
             .On("/sindri/ping", "200 OK", """{"pid":42,"epoch":7}""");
+        return Task.CompletedTask;
     }
 
     private ComputerLink Link(ScratchSshd server, ISshTransport? transport = null)

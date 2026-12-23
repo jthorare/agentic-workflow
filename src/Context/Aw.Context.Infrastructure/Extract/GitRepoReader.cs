@@ -71,6 +71,42 @@ internal sealed class GitRepoReader(GitCli git) : IRepoReader
         return Results.Success<IReadOnlyList<RepoFile>>(files);
     }
 
+    public async ValueTask<Result<Unit>> ReadEach(ContextRepo repo, string commit, IReadOnlyList<string> paths, FileTake take, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(take);
+        var ids = await BlobIds(repo, commit, paths, cancellationToken).ConfigureAwait(false);
+        if (ids.IsError || paths.Any(path => path.StartsWith(':')))   // ls-tree would take a leading ':' for pathspec magic; a single read can name it
+        {
+            return Unreadable(repo, commit);
+        }
+
+        var known = paths.Where(ids.Value.ContainsKey).ToList();
+        var next = 0;
+        void Pass(string? until)
+        {
+            for (; next < paths.Count && !string.Equals(paths[next], until, StringComparison.Ordinal); next++)
+            {
+                take.Take(paths[next], null);   // no file of the commit, or a denied one
+            }
+        }
+
+        var read = await git.EachBlob(repo.Path, [.. known.Select(path => ids.Value[path])], take.MaxChars, (index, text) =>
+        {
+            Pass(known[index]);
+            next++;
+            take.Take(known[index], text);
+        }, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return Unreadable(repo, commit);
+        }
+
+        Pass(until: null);
+        return Unit.Value;
+    }
+
     public async ValueTask<Result<string>> Read(ContextRepo repo, string commit, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repo);
