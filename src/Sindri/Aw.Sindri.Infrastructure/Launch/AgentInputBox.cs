@@ -41,15 +41,15 @@ internal static partial class AgentInputBox
         var rows = screen.Split('\n');
         for (var i = rows.Length - 1; i >= 0; i--)
         {
-            // why: the input box is below the transcript, so a list above it is something already said
             if (i > 0 && IsPrompt(rows[i]) && rows[i - 1].StartsWith(Rule))
             {
                 return false;
             }
 
-            if (MarkedOption().IsMatch(rows[i]))
+            // why: the lowest mark decides; a list above an input prompt, framed or not, is something already said
+            if (IsPrompt(rows[i].TrimStart(' ', '\u2502')))
             {
-                return true;
+                return MarkedOption.IsMatch(rows[i]);
             }
         }
 
@@ -57,7 +57,7 @@ internal static partial class AgentInputBox
     }
 
     [GeneratedRegex(@"^[ \u2502]*[\u276F\u203A] [0-9]+\. ", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex MarkedOption();
+    private static partial Regex MarkedOption { get; }
 
     // Claude Code draws '❯', Codex '›'.
     private static bool IsPrompt(string row) => row.StartsWith('❯') || row.StartsWith('›');

@@ -157,6 +157,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
                 var confirmed = await attempt.Confirm(text, unread, grant, CancellationToken.None).ConfigureAwait(false);
                 return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, unread ? "sent" : "delivered");
             case CardReplySend.Refused:
+            case CardReplySend.Asking:
                 return await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false);
             case CardReplySend.Unknown:
             default:

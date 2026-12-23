@@ -59,6 +59,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     [InlineData("› 1. fix it\n  2. test it\n\n───\n› \n───\n", CardReplySend.Sent)]
     [InlineData("❯ 1. fix it\n\n───\n❯ \n───\n", CardReplySend.Sent)]
     [InlineData("│ > hello there │\n", CardReplySend.Unchecked)]
+    [InlineData("\u203a 1. fix it\n  2. test it\n\n  Done.\n\n\u203a \n  model \u00b7 dir\n", CardReplySend.Unchecked)]   // an input box with no rule
     public async Task A_reply_is_sent_only_when_the_input_box_let_go_of_it(string screen, CardReplySend expected)
     {
         var (host, _) = Recording(screen);
