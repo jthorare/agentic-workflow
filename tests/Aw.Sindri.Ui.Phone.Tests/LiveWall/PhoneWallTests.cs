@@ -112,6 +112,44 @@ public sealed class PhoneWallTests
     }
 
     [Fact]
+    public async Task An_ended_session_is_gone_after_leaving_the_tab()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+        _sessions.Clear();
+        await wall.Refresh(Cancel);
+
+        wall.Hide();
+        wall.Show();
+
+        Assert.Empty(Streaming);
+        Assert.Empty(wall.Pills);
+        await wall.Refresh(Cancel);
+        Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
+    }
+
+    [Fact]
+    public async Task With_two_panes_a_swipe_away_from_an_ended_session_shows_the_next_two()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c"), Session("d")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+        _sessions.RemoveAt(0);
+        await wall.Refresh(Cancel);
+
+        wall.Step(1);
+
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a", "b", "c", "d"], _opened.Select(static t => t.Id), StringComparer.Ordinal);
+        wall.Step(-1);
+        Assert.Equal(["b", "c"], Streaming.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_failed_read_says_why_and_keeps_the_pane()
     {
         _sessions.Add(Session("a"));
