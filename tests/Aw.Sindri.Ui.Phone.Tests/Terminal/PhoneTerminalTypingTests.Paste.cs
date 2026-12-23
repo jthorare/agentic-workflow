@@ -5,6 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Terminal;
+using Aw.Sindri.Ui.Tests.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -58,6 +59,7 @@ public sealed partial class PhoneTerminalTypingTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(Asks(terminal, "Paste 2 lines?"));
+        FrameFile.Save(window, "phone-terminal-paste-question");
         Assert.Empty(_terminals.Sent);
         Tap(terminal, "Paste the lines");
         Assert.Equal(["""{"t":"paste","text":"cd /tmp\nls\n"}"""], _terminals.Sent, StringComparer.Ordinal);
@@ -108,6 +110,7 @@ public sealed partial class PhoneTerminalTypingTests
         Tap(terminal, "Paste the lines");
         await Until(() => Asks(terminal, "The clipboard changed, so nothing was pasted."));
 
+        FrameFile.Save(window, "phone-terminal-clipboard-changed");
         Assert.False(Asks(terminal, "Paste 2 lines?"));
         Assert.Empty(_terminals.Sent);
         window.Close();
