@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Commands;
+
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Where the Centralized Mate stands (Boards PR 8).</summary>
@@ -7,4 +9,10 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="Socket">The tmux socket the session lives on.</param>
 /// <param name="Attach">The command that attaches a terminal to the session, or null when it is stopped.</param>
 /// <param name="RexBlock">The live Rex terminal block id when the Mate runs natively in Rex, or null when running in tmux or stopped.</param>
-internal sealed record MateStatus(string State, string Session, int? ForwarderPort, string Socket, string? Attach, string? RexBlock = null);
+internal sealed record MateStatus(string State, string Session, int? ForwarderPort = null, string? Socket = null, string? Attach = null, string? RexBlock = null)
+{
+    /// <summary>The answer as <paramref name="caller"/> gets it: a paired device learns the state and the session, and no port, tmux socket, Rex block or command of this machine.</summary>
+    /// <param name="caller">Who asked.</param>
+    /// <returns>The status for that caller.</returns>
+    internal MateStatus SeenBy(CallerContext caller) => caller.RemoteDevice is null ? this : new MateStatus(State, Session);
+}

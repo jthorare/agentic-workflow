@@ -1064,6 +1064,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-001` | The Centralized Mate is not running, so there is no session to attach to (404; fix: `sindri mate restart`) |
 | `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
 | `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
+| `SND-MATE-008` | A start with `onlyIfStopped`: Rex or tmux did not say in time whether the Mate runs, so nothing was started or stopped (503; try again) |
 | `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
 | `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
 | `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
