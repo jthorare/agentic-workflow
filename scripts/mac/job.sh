@@ -85,7 +85,7 @@ rm -f "$O/box-error.txt" "$O/box-error.detail" "$O/build.exit" "$O/verdict"
 if [ "$(cat "$MACBOX/src.sha" 2>/dev/null)" != "$sha" ] || [ ! -d "$SRC" ]; then
   step "checkout"
   rm -rf "$SRC" "$MACBOX/src.sha"; mkdir -p "$SRC"
-  m=$(aw_unpack "$CLONE" "$sha" "$SRC") || box_error "could not write the tree of $sha: $m"
+  m=$(aw_unpack "$CLONE" "$sha" "$SRC") || box_error "could not write the tree of $sha" "$m"
   echo "$sha" >"$MACBOX/src.sha"
 fi
 sandbox_holds "$O/tests" || box_error "Seatbelt does not stop a job from reading a denied folder (sandbox-exec). Nothing ran."
