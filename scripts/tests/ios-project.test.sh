@@ -57,4 +57,8 @@ ok "the project names the icon set" 1 "$(grep -c '<AppIcon>AppIcon</AppIcon>' "$
 ok "the icon is in the app" 1 "$(grep -c 'ImageAsset Include="Assets.xcassets/' "$PROJ")"
 ok "the solution doesn't hold it" 0 "$(grep -c 'Ui.iOS' AgenticWorkflow.slnx)"
 ok "no workflow builds an iPhone app" "" "$(grep -rnE 'Ui\.iOS|workload (install|restore)|xcodebuild|net[0-9.]+-ios|iossimulator' .github/workflows)"
+# Fixtures/PhoneFixtures.cs is compiled into the phone tests and into the app. A project that shows its internals to the tests only builds on Linux and breaks on the Mac.
+for p in $(grep -rlF 'InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests"' src --include='*.csproj' | sort); do
+  ok "$(basename "$p" .csproj) shows the app what it shows the phone tests" 1 "$(grep -cF 'InternalsVisibleTo Include="Aw.Sindri.Ui.iOS.Host"' "$p")"
+done
 echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]

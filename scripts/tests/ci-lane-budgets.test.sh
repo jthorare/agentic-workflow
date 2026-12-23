@@ -114,21 +114,33 @@ $(cat "$WORK/log")"
   echo "PASS: test_sums_each_package_and_passes_under_budget"
 }
 
-test_a_package_over_budget_fails_with_the_rule_id() {
+test_a_package_over_budget_warns_with_the_rule_id() {
   local d="$WORK/over"; make_fixture "$d"; : > "$WORK/log"
   # Aw.Foo.Tests is the slower of Foo's two projects, so the fix command names it.
   export STUB_Aw_Foo_Tests_unit=0.6 STUB_Aw_Foo_Core_Tests_unit=0.1
-  run_check "$d" --budget unit=0.5,integration=5
-  unset STUB_Aw_Foo_Tests_unit STUB_Aw_Foo_Core_Tests_unit
-  [ "$RC" -eq 1 ] || fail "over budget must exit 1, got $RC:
+  GITHUB_ACTIONS='' run_check "$d" --budget unit=0.5,integration=5
+  [ "$RC" -eq 0 ] || fail "over budget is a warning and must exit 0, got $RC:
 $OUT"
-  printf '%s\n' "$OUT" | grep -E '^LANE-PKG-001' | grep -F 'Foo' | grep -F 'unit' | grep -F 'limit 0.5 s' \
+  printf '%s\n' "$OUT" | has -E '^OVER +Foo +unit' || fail "the row must still read OVER:
+$OUT"
+  printf '%s\n' "$OUT" | has -F 'within budget' && fail "a run over budget must not say it is within budget:
+$OUT"
+  printf '%s\n' "$OUT" | grep -E '^warning: LANE-PKG-001' | grep -F 'Foo' | grep -F 'unit' | grep -F 'limit 0.5 s' \
     | grep -F 'Slowest project: Aw.Foo.Tests' | has -F 'dotnet test --project tests/Aw.Foo.Tests/Aw.Foo.Tests.csproj' \
     || fail "LANE-PKG-001 must name the package, lane, measured s, limit, the slowest project and the fix command:
 $OUT"
   printf '%s\n' "$OUT" | has -E '^ok +FooData' || fail "a package under budget still reports ok:
 $OUT"
-  echo "PASS: test_a_package_over_budget_fails_with_the_rule_id"
+  GITHUB_ACTIONS=true run_check "$d" --budget unit=0.5,integration=5
+  printf '%s\n' "$OUT" | has -E '^::warning title=Over the lane budget::LANE-PKG-001 Foo unit' || fail "GitHub must show the warning on the run:
+$OUT"
+  STUB_EXIT_Aw_Foo_Data_Tests_integration=2 run_check "$d" --budget unit=0.5,integration=5
+  unset STUB_Aw_Foo_Tests_unit STUB_Aw_Foo_Core_Tests_unit
+  [ "$RC" -eq 1 ] || fail "a failed run still exits 1 when a lane is also over budget, got $RC:
+$OUT"
+  printf '%s\n' "$OUT" | has -E '^LANE-PKG-002' || fail "the failed run must be named next to the warning:
+$OUT"
+  echo "PASS: test_a_package_over_budget_warns_with_the_rule_id"
 }
 
 test_a_failing_test_run_fails_the_check() {
@@ -309,7 +321,7 @@ test_sums_each_package_and_passes_under_budget
 test_sindri_ui_budgets_are_130_s_and_17_s
 test_sindri_budgets_are_195_s_and_37_s
 test_a_listed_test_project_is_its_own_row_outside_the_package_sum
-test_a_package_over_budget_fails_with_the_rule_id
+test_a_package_over_budget_warns_with_the_rule_id
 test_a_failing_test_run_fails_the_check
 test_a_failing_run_names_its_failed_test_past_the_log_lines
 test_tool_errors_exit_2
