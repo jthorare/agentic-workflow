@@ -40,7 +40,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
     {
         (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
-        _typing = new TerminalTyping(Say, () => _history!.GoLive(), _closed.Token);
+        _typing = new TerminalTyping(Say, GoLive, _closed.Token);
         AutomationProperties.SetName(_fit, "Fit to phone");
         AutomationProperties.SetName(_type, "Type");
         _type.Click += (_, _) => _typing.Input.Box.Focus();
@@ -124,6 +124,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         Say(words);
         _retry.IsVisible = retry;
     }
+
+    private void GoLive() => _history.GoLive();
 
     private void Draw(TerminalGrid grid, int older)
     {

@@ -131,14 +131,17 @@ internal sealed class TerminalHistory
             _asked = _answered ? _shown : _asked;
         }
 
-        // A finger moving down has a negative delta. What isn't taken here pans the picture.
-        var older = e.Delta.Y < 0 && _scroll.Offset.Y <= 0 && _asked < _oldest;
-        var newer = e.Delta.Y > 0 && _asked > 0;
-        if (!older && !newer)
+        if (Moves(e.Delta.Y))
         {
-            return;
+            Move(e, row);
         }
+    }
 
+    // A finger moving down has a negative delta. What isn't taken here pans the picture.
+    private bool Moves(double down) => down < 0 ? _scroll.Offset.Y <= 0 && _asked < _oldest : down > 0 && _asked > 0;
+
+    private void Move(ScrollGestureEventArgs e, double row)
+    {
         e.Handled = true;
         _scroll.Offset = _scroll.Offset.WithX(_scroll.Offset.X + e.Delta.X);
         _rest -= e.Delta.Y;
