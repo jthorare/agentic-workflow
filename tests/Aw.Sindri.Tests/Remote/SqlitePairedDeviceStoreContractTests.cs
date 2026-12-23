@@ -33,7 +33,7 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
     protected override void Advance(TimeSpan by) => _clock.Advance(by);
 
     [Fact]
-    public void The_migration_that_makes_the_tables_is_number_32_and_named_paired_devices() =>
+    public void The_migration_that_makes_the_tables_is_number_33_and_named_paired_devices() =>
         Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 33 && string.Equals(m.Name, "paired_devices", StringComparison.Ordinal));
 
     [Fact]
