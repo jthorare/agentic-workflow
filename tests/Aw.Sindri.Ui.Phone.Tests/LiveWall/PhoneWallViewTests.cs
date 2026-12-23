@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -49,7 +52,14 @@ public sealed class PhoneWallViewTests
             }
 
             Assert.Equal(panes, window.GetVisualDescendants().OfType<TerminalPaneControl>().Count(static p => p.IsEffectivelyVisible));
-            FrameFile.Save(window, "phone-wall-" + name);
+            // every state has a dot somebody can see, the shown panes' pills stand out, and each pane says whose it is
+            Assert.All(window.GetVisualDescendants().OfType<Ellipse>(), static dot => Assert.NotNull(dot.Fill));
+            var pills = window.GetVisualDescendants().OfType<Button>().Select(static b => ((ISolidColorBrush)b.GetVisualDescendants().OfType<ContentPresenter>().First().Background!).Color).ToList();
+            Assert.Equal(panes, pills.Count(c => c == pills[0]));
+            Assert.NotEqual(pills[0], pills[^1]);
+            var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text).ToList();
+            Assert.Contains("Running", words, StringComparer.Ordinal);
+            Assert.Equal(panes == 2, words.Contains("Asking", StringComparer.Ordinal));
             window.Close();
             return true;
         },

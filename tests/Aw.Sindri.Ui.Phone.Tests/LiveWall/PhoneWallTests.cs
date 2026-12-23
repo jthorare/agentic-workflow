@@ -133,6 +133,7 @@ public sealed class PhoneWallTests
 
         wall.SetWidth(866);
         Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal([true, true, false], wall.Pills.Select(static p => p.IsSelected));
         wall.SetWidth(466);
 
         Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
