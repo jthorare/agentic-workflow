@@ -10,9 +10,10 @@ namespace Aw.Sindri.Features.Mate;
 /// <summary>
 /// Starts the Centralized Mate, or replaces the one that runs (Boards PR 8). Stops any prior Rex or tmux session,
 /// ensures the forwarder listens, then starts the agent with its dedicated orchestrator registration.
-/// Restarts run one at a time for the whole process.
+/// Restarts run one at a time for the whole process. A request that ends while it waits for its turn stops nothing; from the stop of the old Mate on,
+/// the restart runs to its end (<see cref="RestartMateRun"/>).
 /// </summary>
-internal sealed class RestartMateService(ISessionHost host, ISessionPanes panes, IMateForwarder forwarder, IMateStarter starter, ICallerContextAccessor callers, IMateRexHost? rexHost = null) : IService<RestartMateRequest, MateStatus>
+internal sealed class RestartMateService(ISessionHost host, ISessionPanes panes, IMateForwarder forwarder, IMateStarter starter, ICallerContextAccessor callers, RestartMateRun run, IMateRexHost? rexHost = null) : IService<RestartMateRequest, MateStatus>
 {
     private static readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
@@ -27,8 +28,8 @@ internal sealed class RestartMateService(ISessionHost host, ISessionPanes panes,
         await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var replaced = await Replace(cancellationToken).ConfigureAwait(false);
-            return replaced.IsError ? replaced : replaced.Value.SeenBy(caller);
+            cancellationToken.ThrowIfCancellationRequested();
+            return run.For(caller, await run.ToTheEnd(Replace).ConfigureAwait(false));
         }
         finally
         {

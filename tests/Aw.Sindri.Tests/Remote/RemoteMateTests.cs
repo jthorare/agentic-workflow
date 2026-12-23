@@ -1,6 +1,7 @@
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Testing.Launch;
@@ -115,8 +116,9 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.Equal(0, _starter.Starts);
     }
 
+    // the old Mate is stopped by now: a dropped phone must not leave the owner with none
     [Fact(Timeout = 30_000)]
-    public async Task A_revoke_ends_a_restart_that_is_still_running()
+    public async Task A_revoke_after_the_old_mate_stopped_leaves_the_new_one_starting()
     {
         var ct = TestContext.Current.CancellationToken;
         var (id, credential) = await _host.Device();
@@ -126,8 +128,55 @@ public sealed class RemoteMateTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, (await _host.Revoke(id)).Status);
 
-        await _starter.Cancelled.Task.WaitAsync(ct);
         _ = await Assert.ThrowsAnyAsync<HttpRequestException>(() => restart);
+        _starter.Release.SetResult();
+        await _starter.Completed.Task.WaitAsync(ct);
+        Assert.False(_starter.Cancelled.Task.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_failed_restart_tells_a_device_nothing_about_the_computer()
+    {
+        const string Reason = "Access to the path '/home/someone/sindri-app/mate' is denied.";
+        var (_, credential) = await _host.Device();
+        _starter.Fails = Reason;
+
+        var phone = await _host.Remote.Ask(CallerRequests.Post(Restart, "{}", RemoteHost.Bearer(credential)));
+        var owner = await _host.Owner.Ask(CallerRequests.Post(Restart, "{}", CallerRequests.Human(_host.Token.Value)));
+
+        Assert.Equal(owner.Code, phone.Code);
+        Assert.DoesNotContain("sindri-app", phone.Body, StringComparison.Ordinal);
+        Assert.Contains("look at the computer", phone.Body, StringComparison.Ordinal);
+        Assert.Contains("sindri-app", owner.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_restart_from_a_device_is_recorded_under_that_device()
+    {
+        var (id, credential) = await _host.Device();
+
+        _ = await _host.Remote.Ask(CallerRequests.Post(Restart, "{}", RemoteHost.Bearer(credential)));
+        var rows = await _host.Owner.Ask(CallerRequests.Get("/sindri/ledger?type=command.handled&max=200", CallerRequests.Human(_host.Token.Value)));
+
+        Assert.Contains("RestartMate", rows.Body, StringComparison.Ordinal);
+        Assert.Contains("remote:" + id.Value, rows.Body, StringComparison.Ordinal);
+    }
+
+    // issue 5668: a restart takes seconds, and a phone can ask for one at any time
+    [Fact(Timeout = 30_000)]
+    public async Task Another_command_gets_through_while_a_restart_is_running()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, credential) = await _host.Device();
+        _starter.Hold = true;
+        var restart = _host.Remote.Ask(CallerRequests.Post(Restart, "{}", RemoteHost.Bearer(credential)));
+        await _starter.Entered.Task.WaitAsync(ct);
+
+        var other = await _host.Owner.Ask(CallerRequests.Post("/sindri/remote/pair-codes", json: null, CallerRequests.Human(_host.Token.Value)));
+
+        Assert.True(other.Status == HttpStatusCode.OK, other.Status + " " + other.Body);
+        _starter.Release.SetResult();
+        Assert.Equal(HttpStatusCode.OK, (await restart).Status);
     }
 
     // the watch moves its saved progress when read, and the MCP route opens only for the Mate's own launch
@@ -153,6 +202,12 @@ public sealed class RemoteMateTests : IAsyncLifetime
 
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public string? Fails { get; set; }
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async ValueTask<Result<HostRef>> Start(int forwarderPort, CancellationToken cancellationToken)
@@ -163,13 +218,19 @@ public sealed class RemoteMateTests : IAsyncLifetime
             {
                 try
                 {
-                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                    await Release.Task.WaitAsync(cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
                     _ = Cancelled.TrySetResult();
                     throw;
                 }
+            }
+
+            _ = Completed.TrySetResult();
+            if (Fails is { } reason)
+            {
+                return SindriErrors.MateStartFailed.With(reason);
             }
 
             return new HostRef(HostKind.Tmux, MateSession.Name);

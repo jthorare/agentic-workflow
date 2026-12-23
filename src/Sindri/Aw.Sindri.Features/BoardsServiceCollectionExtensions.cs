@@ -34,7 +34,8 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<Mate.GetMateRequest>, AcceptAllValidator<Mate.GetMateRequest>>().AddQuery<Mate.GetMateRequest, Mate.MateStatus, Mate.GetMateService>()
             .AddScoped<Mate.MateEventClassifier>()   // issue 5730: what the Mate watch wakes on
             .AddSingleton<Mate.MateWatchGate>().AddScoped<Mate.MateLiveWait>().AddScoped<IValidator<Mate.WatchMateRequest>, Mate.WatchMateValidator>().AddQuery<Mate.WatchMateRequest, Mate.MateBatch, Mate.WatchMateService>()
-            .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>()
+            .AddScoped<Mate.RestartMateRun>()
+            .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddUngatedCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>()   // a restart takes seconds and a paired phone can ask for one; the service runs them one at a time itself
             .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
             .AddScoped<IValidator<FocusRexSessionRequest>, FocusRexSessionValidator>().AddCommand<FocusRexSessionRequest, FocusRexSessionResponse, FocusRexSessionService>()
             .AddScoped<RexBlockSessions>().AddScoped<BindAgentCardResolver>().AddScoped<BindAgentPeers>().AddScoped<IValidator<BindAgentRequest>, BindAgentValidator>().AddCommand<BindAgentRequest, BindAgentResponse, BindAgentService>()

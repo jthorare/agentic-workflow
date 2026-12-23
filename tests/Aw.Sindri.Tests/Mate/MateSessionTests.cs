@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
@@ -7,6 +8,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Mate;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -33,7 +35,9 @@ public sealed class MateSessionTests : IDisposable
 
     private MateStarter Starter() => new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host);
 
-    private RestartMateService Restart(IMateForwarder forwarder) => new(_host, _host, forwarder, Starter(), new FixedCallerContextAccessor(A.Caller().Human().Build()));
+    private static RestartMateRun Run() => new(new NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance);
+
+    private RestartMateService Restart(IMateForwarder forwarder) => new(_host, _host, forwarder, Starter(), new FixedCallerContextAccessor(A.Caller().Human().Build()), Run());
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_mate_starts_with_a_clean_truecolor_environment_orchestrator_mcp_and_a_folder_that_is_no_repo()
@@ -69,7 +73,7 @@ public sealed class MateSessionTests : IDisposable
         var rex = new FakeMateRexHost();
         var forwarder = new FakeMateForwarder(port: 4242);
         var starter = new MateStarter(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host, rex);
-        var restart = new RestartMateService(_host, _host, forwarder, starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), rex);
+        var restart = new RestartMateService(_host, _host, forwarder, starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), Run(), rex);
 
         var started = await restart.Handle(new RestartMateRequest(), ct);
 
@@ -217,6 +221,11 @@ public sealed class MateSessionTests : IDisposable
         }
 
         private int _inside;
+    }
+
+    private sealed class NeverStops : ICommandGate
+    {
+        public ValueTask<IDisposable?> Enter(CancellationToken cancellationToken) => ValueTask.FromResult<IDisposable?>(null);
     }
 
     private sealed class FakeMateRexHost : IMateRexHost
