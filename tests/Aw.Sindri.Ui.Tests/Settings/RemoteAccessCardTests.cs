@@ -1,4 +1,5 @@
 using System.Net;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Remote;
 using Microsoft.Extensions.Time.Testing;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Tests.Settings;
 
 /// <summary>Settings' Remote access card: on or off, what listens, the paired devices and whether the computer stays awake.</summary>
+[Lane(TestLane.Unit)]
 public sealed class RemoteAccessCardTests
 {
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
