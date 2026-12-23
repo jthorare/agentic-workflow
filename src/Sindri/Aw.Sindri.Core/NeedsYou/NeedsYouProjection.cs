@@ -125,7 +125,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
         var row = NeedsYouRows.ForWorkflowQuestion(asked.Value, recorded.Envelope.OccurredAt, scrubber);
         return row.IsError
             ? row.Error
-            : await rows.Put(ViewNames.NeedsYou, row.Value.Id.Value, new NeedsYouRowRecord(row.Value, recorded.Sequence) { BatchWorkflow = asked.Value.BatchWorkflow }, cancellationToken).ConfigureAwait(false);   // why: the record keeps the waiting workflow off the wire row; the answer reads it to find a loop item's child
+            : await rows.Put(ViewNames.NeedsYou, row.Value.Id.Value, new NeedsYouRowRecord(row.Value with { Ask = recorded.Sequence }, recorded.Sequence) { BatchWorkflow = asked.Value.BatchWorkflow }, cancellationToken).ConfigureAwait(false);   // why: the record keeps the waiting workflow off the wire row; the answer reads it to find a loop item's child
     }
 
     private async ValueTask<Result<Unit>> Answered(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
