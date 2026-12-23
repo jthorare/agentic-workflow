@@ -30,18 +30,18 @@ internal static class LaunchdPlist
     /// <param name="sindri">The absolute path of the sindri command to run.</param>
     /// <param name="environment">The variables serve starts with (PATH and the AW_* ones that were set), in the order given.</param>
     /// <param name="log">The file serve's stdout and stderr go to.</param>
+    /// <param name="once">The label of a job that runs serve one time and isn't started again; null for the installed job, which is back after a crash.</param>
     /// <returns>The XML.</returns>
-    internal static string Text(string sindri, IReadOnlyList<KeyValuePair<string, string>> environment, string log)
+    internal static string Text(string sindri, IReadOnlyList<KeyValuePair<string, string>> environment, string log, string? once = null)
     {
         var text = new StringBuilder()
             .Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
             .Append("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
             .Append("<plist version=\"1.0\">\n<dict>\n")
-            .Append("  <key>Label</key>\n  <string>").Append(Label).Append("</string>\n")
+            .Append("  <key>Label</key>\n  <string>").Append(once ?? Label).Append("</string>\n")
             .Append("  <key>ProgramArguments</key>\n  <array>\n    <string>").Append(Escape(sindri)).Append("</string>\n    <string>serve</string>\n  </array>\n")
             .Append("  <key>RunAtLoad</key>\n  <true/>\n")
-            .Append("  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n")
-            .Append("  <key>ThrottleInterval</key>\n  <integer>").Append(ThrottleSeconds).Append("</integer>\n")
+            .Append(once is null ? $"  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n  <key>ThrottleInterval</key>\n  <integer>{ThrottleSeconds}</integer>\n" : string.Empty)
             .Append("  <key>ExitTimeOut</key>\n  <integer>").Append(ExitSeconds).Append("</integer>\n")
             .Append("  <key>ProcessType</key>\n  <string>Interactive</string>\n");
         if (environment.Count > 0)
