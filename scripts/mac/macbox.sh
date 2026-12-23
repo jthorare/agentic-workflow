@@ -89,6 +89,8 @@ once() {
   mkdir -p "$MACBOX/done" "$MACBOX/runs"; date +%s >"$MACBOX/heartbeat"
   if grep -q '^disk:' "$MACBOX/STOP" 2>/dev/null && make_room; then rm -f "$MACBOX/STOP"; ev "disk: $(free_gb) GB free, goes on"; fi
   [ ! -f "$MACBOX/STOP" ] || { echo "paused" >"$MACBOX/now"; return 0; }
+  # also here: the release can be set up after the box was started
+  may_run_prs || { echo "waiting: see status" >"$MACBOX/now"; ev "waiting: $(shared_text)"; return 0; }
   n=$(next_job) || return 0
   if [ -z "$n" ] && [ "$main_hours" -gt 0 ] && [ -z "$(find "$MACBOX/baseline/sha" -mmin "-$((main_hours * 60))" 2>/dev/null)" ]; then n=0; fi
   [ -n "$n" ] || { echo "idle: nothing to do" >"$MACBOX/now"; return 0; }
@@ -149,6 +151,8 @@ status() {
   [ ! -f "$MACBOX/STOP" ] || echo "PAUSED: $(cat "$MACBOX/STOP")"
   [ ! -f "$MACBOX/STOP" ] || [ ! -f "$MACBOX/STOP.detail" ] || aw_fenced mac-box-error <"$MACBOX/STOP.detail"
   [ "$sandbox" != 0 ] || echo "$NO_SANDBOX"
+  may_run_prs || echo "REFUSED: $(shared_text)"
+  shared_warnings
   echo "now: $(cat "$MACBOX/now" 2>/dev/null || echo "never ran")"
   # shellcheck disable=SC2012
   last=$(ls -t "$MACBOX"/runs/*/step 2>/dev/null | head -n 1)
@@ -174,6 +178,8 @@ start() {
   local path="" t d moved=""
   [ -f "$MACBOX/bin/macbox.sh" ] || die "not installed: bash scripts/mac/macbox.sh install"
   need_authors
+  may_run_prs || die "$(shared_text)"
+  shared_warnings
   # launchd starts an agent with a bare PATH: give it the folders the tools are in now
   for t in git gh dotnet python3 xcodebuild claude; do
     d=$(command -v "$t") || { [ "$t" = claude ] && continue; die "$t is not on PATH"; }
@@ -220,6 +226,10 @@ selftest() {
   no_() { echo "$1"; bad=1; }
   if [ -n "$(echo "$authors" | tr -d ' ')" ]; then echo "allowed to start a job: $authors"; else no_ "ALLOWED_AUTHORS is empty in $CONF: put your GitHub login there"; fi
   if gh auth status >/dev/null 2>&1; then echo "gh: signed in"; else no_ "gh: not signed in: gh auth login"; fi
+  u=$(gh api user -q .login 2>/dev/null)
+  if [ -n "$u" ] && allowed "$u"; then echo "WARNING: gh is signed in as $u, which is in ALLOWED_AUTHORS: an app that reads this token can open a request as an allowed author"; fi
+  may_run_prs || no_ "$(shared_text)"
+  shared_warnings
   if fetch_main; then echo "repo: $repo at $(main_sha | cut -c1-7)"; else no_ "repo: could not fetch https://github.com/$repo.git"; fi
   rm -rf "$MACBOX/selftest"; mkdir -p "$MACBOX/selftest"
   if git_ -C "$CLONE" archive --format=tar refs/heads/main 2>/dev/null | tar -xf - -C "$MACBOX/selftest" && m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "${m:-the tree of main could not be written}"; fi
