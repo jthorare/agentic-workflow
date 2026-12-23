@@ -8,7 +8,7 @@ using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Queue;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Queue page; a row's title click opens its sheet, and Create item opens the form.</summary>
 internal sealed partial class QueuePage : UserControl
 {

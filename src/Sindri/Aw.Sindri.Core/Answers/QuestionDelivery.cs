@@ -24,6 +24,9 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
     /// <summary>Maximum length in characters of a delivered answer text or choice.</summary>
     public const int AnswerMax = 4000;
 
+    /// <summary>How much of the answer a run already took is shown to someone who sent another one.</summary>
+    private const int ShownAnswerMax = 120;
+
     /// <summary>Checks and delivers <paramref name="answer"/>, then records it.</summary>
     /// <param name="answer">The answer; its batch workflow is looked up here.</param>
     /// <param name="expected">The version of the question the caller saw (its ledger sequence), checked as the last thing before the delivery; null skips the check.</param>
@@ -40,7 +43,9 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
 
         if (await RunRefusal(answer, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            return refused;
+            return refused.Code == SindriErrors.GraphRunEnded.Code
+                ? await AfterEnd(answer, given.Value, refused, cancellationToken).ConfigureAwait(false)
+                : refused;
         }
 
         // why: the lease is checked before the answer is delivered, so a refusal leaves the question open and a retry works
@@ -61,10 +66,56 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             return moved;
         }
 
-        var delivered = await answerer.Answer(answer with { BatchWorkflow = batch.Value }, cancellationToken).ConfigureAwait(false);
+        var target = answer with { BatchWorkflow = batch.Value };
+        var delivered = await answerer.Answer(target, cancellationToken).ConfigureAwait(false);
         return delivered.IsError
-            ? delivered.Error
+            ? await Settle(target, given.Value, delivered.Error, grant).ConfigureAwait(false)
             : await Record(answer, given.Value, grant).ConfigureAwait(false);
+    }
+
+    // why: a run that ended may have ended on this very answer, sent before with its reply lost (issue 5659)
+    private async ValueTask<Result<string>> AfterEnd(GraphAnswer answer, string given, Error failed, CancellationToken cancellationToken)
+    {
+        if (held.Current is not { } grant)
+        {
+            return failed;
+        }
+
+        var batch = await asks.Batch(answer, cancellationToken).ConfigureAwait(false);
+        return batch.IsError ? failed : await Settle(answer with { BatchWorkflow = batch.Value }, given, failed, grant).ConfigureAwait(false);
+    }
+
+    /// <summary>Asks the workflow which answer it took before the caller hears of a failure: the same answer by the same one is done, another one is named, and none is the failure itself (issue 5659).</summary>
+    private async ValueTask<Result<string>> Settle(GraphAnswer answer, string given, Error failed, LeaseGrant grant)
+    {
+        var lost = failed.Code == SindriErrors.EngineUnavailable.Code;
+        if (!lost && failed.Code != SindriErrors.GraphNotWaiting.Code && failed.Code != SindriErrors.GraphRunEnded.Code)
+        {
+            return failed;
+        }
+
+        // why: a caller who went away is one way to lose the reply, so its token must not stop the question; the port limits it
+        var asked = await answerer.Taken(answer, CancellationToken.None).ConfigureAwait(false);
+        if (asked.IsError)
+        {
+            return lost ? SindriErrors.EngineUnavailable.With($"Sindri doesn't know whether your answer arrived, so send the same answer again (the run never takes it twice): {failed.Message}") : failed;
+        }
+
+        if (asked.Value is { } taken)
+        {
+            return Refusal(taken, answer, given) is { } other ? other : await Record(answer, given, grant).ConfigureAwait(false);
+        }
+
+        return lost ? SindriErrors.EngineUnavailable.With($"the workflow does not have your answer, so send it again (the run never takes it twice): {failed.Message}") : failed;
+    }
+
+    /// <summary>Null when the workflow took this very answer from this very caller, else the refusal that names the one it took.</summary>
+    private Error? Refusal(GraphAnswer taken, GraphAnswer sent, string given)
+    {
+        var words = string.IsNullOrWhiteSpace(taken.Text) ? taken.Choice ?? string.Empty : taken.Text;
+        return string.Equals(words, given, StringComparison.Ordinal) && string.Equals(taken.By, sent.By, StringComparison.Ordinal)
+            ? null
+            : SindriErrors.GraphNotWaiting.With($"'{sent.Node.Value}' is already answered with '{SafeText.Clean(scrubber, words, ShownAnswerMax)}' by {SafeText.Clean(scrubber, taken.By, ShownAnswerMax)}; your answer was not used");
     }
 
     // why: a loop item's question waits in its batch's child workflow, whose id only the question knows (the batch size is known at run time)
