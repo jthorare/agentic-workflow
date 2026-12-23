@@ -120,7 +120,7 @@ internal sealed partial class BoardHubViewModel
 
         if (!string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal))
         {
-            return "Delivery unknown. Check the agent's conversation.";
+            return "Reply sent. Check the agent's conversation to see that it arrived.";
         }
 
         if (string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))

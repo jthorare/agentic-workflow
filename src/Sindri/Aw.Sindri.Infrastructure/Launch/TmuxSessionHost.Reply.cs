@@ -34,7 +34,27 @@ internal sealed partial class TmuxSessionHost
             return CardReplySend.Refused;
         }
 
-        return await TypeThenEnter(host, line, cancellationToken).ConfigureAwait(false);
+        var sent = await TypeThenEnter(host, line, cancellationToken).ConfigureAwait(false);
+        return sent == CardReplySend.Sent && !await LeftTheInputBox(host, line, cancellationToken).ConfigureAwait(false) ? CardReplySend.Unknown : sent;
+    }
+
+    // True only on a screen that shows the input box without the text. Anything else (no box, a dialog, another agent's layout) is not proof.
+    private async ValueTask<bool> LeftTheInputBox(HostRef host, string line, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(_submitPause, clock ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
+            var shown = await Run(["capture-pane", "-p", "-t", OptionTarget(host)], cancellationToken, _callBudget).ConfigureAwait(false);
+            return shown.ExitCode == 0 && AgentInputBox.LetGoOf(shown.Output, line);
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     // Refused: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.

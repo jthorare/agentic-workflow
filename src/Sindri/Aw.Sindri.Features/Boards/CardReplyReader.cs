@@ -36,7 +36,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
 
             free.Value.Dispose();
             return new CardReplyState("uncertain", PendingReplyId: outstanding.ReplyId,
-                Reason: "Delivery unknown. Check the agent's conversation, then release before sending again.");
+                Reason: "Reply sent, not confirmed. Check the agent's conversation, then release before sending again.");
         }
 
         var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
