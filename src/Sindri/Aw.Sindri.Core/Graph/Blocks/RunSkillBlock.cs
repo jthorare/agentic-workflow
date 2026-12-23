@@ -9,7 +9,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// The seed is the skill's invocation alone; the skill writes its result file, and the node leaves by the outcome the block's 'outcomes' map names (and by 'out' whatever the outcome).
 /// This class describes the block (config, outputs, checks against the loaded skill blocks); the walk runs it in the workflow's agent loop, as it runs 'run_agent'.
 /// </summary>
-/// <param name="skills">The skill blocks this process loaded.</param>
+/// <param name="skills">The skill blocks this process has now.</param>
 public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
 {
     /// <summary>The fields every 'run_skill' node hands on besides the outputs its skill block declares.</summary>
