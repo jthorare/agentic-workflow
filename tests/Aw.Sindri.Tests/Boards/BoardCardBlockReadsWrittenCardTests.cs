@@ -57,4 +57,16 @@ public sealed class BoardCardBlockReadsWrittenCardTests
         Assert.Null(outputs["labels"]);
         Assert.Equal("already scoped", outputs["snapshot"]!["notes"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task A_card_from_events_without_the_new_fields_projects_as_before()
+    {
+        var h = await BoardCardsHarness.Start();
+        var written = (await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Linear(BoardCardsHarness.Issue, "acme")!, "Login times out", "AW-12"), Token)).Value;
+        await h.Boards.CatchUp();
+
+        var row = (await h.Boards.Views.Views.Get<BoardCardRow>(ViewNames.BoardCards, written.Card.Id.Value, Token)).Value!;
+
+        Assert.Equal((null, null, null, null, 1L), (row.Notes, row.Priority, row.Due, row.Labels, row.Version));
+    }
 }
