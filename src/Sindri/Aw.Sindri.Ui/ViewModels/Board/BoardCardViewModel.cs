@@ -19,7 +19,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
-        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(StopDetail), nameof(HasStopDetail),
+        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
     ];
@@ -151,14 +151,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The 4-stage Clawban lifecycle rail: Todo · Agent · PR · Merged.</summary>
     public IReadOnlyList<BoardLifecycleStage> Stages { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border).</summary>
-    public bool IsFailed => (_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed;
+    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border). Never for a done card: there is nothing left to fix.</summary>
+    public bool IsFailed => !IsDoneColumn && ((_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed);
 
-    /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border).</summary>
+    /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border). A done card waits only on a live session that asks.</summary>
     public bool IsWaiting => !IsFailed && (
-        (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal)))
-        || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
-        || IsRunWaiting);
+        (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
+        || IsSessionAsking
+        || (!IsDoneColumn && (IsRunWaiting
+            || (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))))));
 
     /// <summary>True when a session or workflow run works on it and nothing is in its way (the blue border).</summary>
     public bool IsActive => !IsFailed && !IsWaiting && (

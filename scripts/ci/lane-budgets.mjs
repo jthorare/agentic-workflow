@@ -64,6 +64,8 @@ const PACKAGE_BUDGETS = {
 // #3692: Aw.Sindri.Ui.Frames.Tests grew to 126 s, over its 90 s row, so suites moved to Aw.Sindri.Ui.Frames.Panels.Tests: the
 // system panel, todo panel, clickable-state, overlay opener, Needs you, Linear-since card, whole map and context map suites.
 // #2841: Home, Pages, Shell and Workflows also run on independent headless UI threads.
+// #5561: Panels reached 141 s and Pages 91 s in CI, so the System page suites moved to Aw.Sindri.Ui.Frames.SystemPage.Tests and the
+// Services card suites to Aw.Sindri.Ui.Frames.Services.Tests.
 // Every frame assembly keeps the same 90 s integration limit.
 const PROJECT_BUDGETS = {
   "Aw.Sindri.Engine.Tests": { integration: 110 },
@@ -72,7 +74,9 @@ const PROJECT_BUDGETS = {
   "Aw.Sindri.Ui.Frames.Home.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Pages.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Panels.Tests": { integration: 90 },
+  "Aw.Sindri.Ui.Frames.Services.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Shell.Tests": { integration: 90 },
+  "Aw.Sindri.Ui.Frames.SystemPage.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Workflows.Tests": { integration: 90 },
 };
 const SOLUTION = "AgenticWorkflow.slnx";
