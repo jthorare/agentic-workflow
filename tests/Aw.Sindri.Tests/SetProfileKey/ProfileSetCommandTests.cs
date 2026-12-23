@@ -14,8 +14,6 @@ public sealed class ProfileSetCommandTests : IDisposable
     private readonly StringWriter _error = new();
     private readonly TextWriter _consoleOut = Console.Out;
     private readonly TextWriter _consoleError = Console.Error;
-    private string? _launch;
-    private string? _oneOff;
     private bool _token = true;
 
     public ProfileSetCommandTests()
@@ -41,7 +39,7 @@ public sealed class ProfileSetCommandTests : IDisposable
         File.WriteAllText(Path.Combine(_home.Path, "auth", "human.token"), "a-human-token\n");
     }
 
-    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_LAUNCH" => _launch, "AW_SINDRI_ONEOFF" => _oneOff, _ => null };
+    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
     private Task<int> Run(params string[] args)
     {
