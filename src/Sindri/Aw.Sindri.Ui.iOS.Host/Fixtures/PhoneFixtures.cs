@@ -1,11 +1,16 @@
 using System.Net;
 using System.Text;
+using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
@@ -35,6 +40,7 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
+        ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
         ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", empty: true),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
@@ -102,7 +108,7 @@ internal static class PhoneFixtures
         var api = new SindriApiClient(new HttpClient(new Canned(empty)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Label == "Wall" ? CannedWall(context) : k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -111,6 +117,40 @@ internal static class PhoneFixtures
         home.Tab = tab;
         home.Follow(state);
         return home;
+    }
+
+    // The wall with made-up sessions: no socket is opened and no secret is read.
+    private static PhoneWallViewModel CannedWall(PhoneTabContext context) => new(
+        _ => Task.FromResult<Result<SessionList>>(new SessionList(
+            [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+        target => new PhoneTerminal(new CannedTerminals(), context.Address, target),
+        context.Clock);
+
+    private static SessionRowView Session(string name, string state) => new(
+        "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
+        new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
+        new SessionFocusView("none", Possible: false, Why: null), Title: name, Pid: null);
+
+    private sealed class CannedTerminals : ITerminalConnector
+    {
+        public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken) => Task.FromResult<ITerminalLink?>(new CannedLink());
+    }
+
+    private sealed class CannedLink : ITerminalLink
+    {
+        private const string Frame = """{"t":"frame","seq":1,"rows":["$ dotnet test","  total: 42","  failed: 0","  succeeded: 42","","> Fix the login timeout","  Reading the retry code","  in the sample app"],"cursor":{"x":0,"y":7},"w":40,"h":8,"inMode":0,"alt":0,"dead":0}""";
+
+        public int? CloseCode => null;
+
+        public async IAsyncEnumerable<TerminalServerMessage> Read([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            yield return TerminalSocketMessages.Parse(Frame);
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        }
+
+        public Task<bool> Send(string json, CancellationToken cancellationToken) => Task.FromResult(true);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class NoToken : IHumanTokenSource
