@@ -393,3 +393,45 @@ static Aw.BugFix.Features.StartAttempt.StartAttemptResponse.operator !=(Aw.BugFi
 static Aw.BugFix.Features.StartAttempt.StartAttemptResponse.operator ==(Aw.BugFix.Features.StartAttempt.StartAttemptResponse? left, Aw.BugFix.Features.StartAttempt.StartAttemptResponse? right) -> bool
 static Aw.BugFix.Features.Status.StatusRequest.operator !=(Aw.BugFix.Features.Status.StatusRequest? left, Aw.BugFix.Features.Status.StatusRequest? right) -> bool
 static Aw.BugFix.Features.Status.StatusRequest.operator ==(Aw.BugFix.Features.Status.StatusRequest? left, Aw.BugFix.Features.Status.StatusRequest? right) -> bool
+Aw.BugFix.Features.Recover.RecoverRequest.<Clone>$() -> Aw.BugFix.Features.Recover.RecoverRequest!
+Aw.BugFix.Features.Recover.RecoverRequest.Deconstruct(out string! StateDirectory, out string! From, out Aw.BugFix.Core.Ids.CandidateId Candidate, out string! BaselineDirectory, out string! WorkingDirectory) -> void
+Aw.BugFix.Features.Recover.RecoverRequest.Equals(Aw.BugFix.Features.Recover.RecoverRequest? other) -> bool
+Aw.BugFix.Features.Recover.RecoverRequest.RecoverRequest(string! StateDirectory, string! From, Aw.BugFix.Core.Ids.CandidateId Candidate, string! BaselineDirectory, string! WorkingDirectory) -> void
+Aw.BugFix.Features.Recover.RecoverRequest
+override Aw.BugFix.Features.Recover.RecoverRequest.Equals(object? obj) -> bool
+override Aw.BugFix.Features.Recover.RecoverRequest.GetHashCode() -> int
+override Aw.BugFix.Features.Recover.RecoverRequest.ToString() -> string!
+static Aw.BugFix.Features.Recover.RecoverRequest.operator !=(Aw.BugFix.Features.Recover.RecoverRequest? left, Aw.BugFix.Features.Recover.RecoverRequest? right) -> bool
+static Aw.BugFix.Features.Recover.RecoverRequest.operator ==(Aw.BugFix.Features.Recover.RecoverRequest? left, Aw.BugFix.Features.Recover.RecoverRequest? right) -> bool
+Aw.BugFix.Features.Recover.RecoverRequest.StateDirectory.get -> string!
+Aw.BugFix.Features.Recover.RecoverRequest.StateDirectory.init -> void
+Aw.BugFix.Features.Recover.RecoverRequest.From.get -> string!
+Aw.BugFix.Features.Recover.RecoverRequest.From.init -> void
+Aw.BugFix.Features.Recover.RecoverRequest.Candidate.get -> Aw.BugFix.Core.Ids.CandidateId
+Aw.BugFix.Features.Recover.RecoverRequest.Candidate.init -> void
+Aw.BugFix.Features.Recover.RecoverRequest.BaselineDirectory.get -> string!
+Aw.BugFix.Features.Recover.RecoverRequest.BaselineDirectory.init -> void
+Aw.BugFix.Features.Recover.RecoverRequest.WorkingDirectory.get -> string!
+Aw.BugFix.Features.Recover.RecoverRequest.WorkingDirectory.init -> void
+Aw.BugFix.Features.Recover.RecoverResponse.<Clone>$() -> Aw.BugFix.Features.Recover.RecoverResponse!
+Aw.BugFix.Features.Recover.RecoverResponse.Deconstruct(out string! State, out Aw.BugFix.Core.Ids.CandidateId Candidate, out System.Collections.Generic.IReadOnlyList<string!>! Changed, out string! Red, out string! Green, out string! Next) -> void
+Aw.BugFix.Features.Recover.RecoverResponse.Equals(Aw.BugFix.Features.Recover.RecoverResponse? other) -> bool
+Aw.BugFix.Features.Recover.RecoverResponse.RecoverResponse(string! State, Aw.BugFix.Core.Ids.CandidateId Candidate, System.Collections.Generic.IReadOnlyList<string!>! Changed, string! Red, string! Green, string! Next) -> void
+Aw.BugFix.Features.Recover.RecoverResponse
+override Aw.BugFix.Features.Recover.RecoverResponse.Equals(object? obj) -> bool
+override Aw.BugFix.Features.Recover.RecoverResponse.GetHashCode() -> int
+override Aw.BugFix.Features.Recover.RecoverResponse.ToString() -> string!
+static Aw.BugFix.Features.Recover.RecoverResponse.operator !=(Aw.BugFix.Features.Recover.RecoverResponse? left, Aw.BugFix.Features.Recover.RecoverResponse? right) -> bool
+static Aw.BugFix.Features.Recover.RecoverResponse.operator ==(Aw.BugFix.Features.Recover.RecoverResponse? left, Aw.BugFix.Features.Recover.RecoverResponse? right) -> bool
+Aw.BugFix.Features.Recover.RecoverResponse.State.get -> string!
+Aw.BugFix.Features.Recover.RecoverResponse.State.init -> void
+Aw.BugFix.Features.Recover.RecoverResponse.Candidate.get -> Aw.BugFix.Core.Ids.CandidateId
+Aw.BugFix.Features.Recover.RecoverResponse.Candidate.init -> void
+Aw.BugFix.Features.Recover.RecoverResponse.Changed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.BugFix.Features.Recover.RecoverResponse.Changed.init -> void
+Aw.BugFix.Features.Recover.RecoverResponse.Red.get -> string!
+Aw.BugFix.Features.Recover.RecoverResponse.Red.init -> void
+Aw.BugFix.Features.Recover.RecoverResponse.Green.get -> string!
+Aw.BugFix.Features.Recover.RecoverResponse.Green.init -> void
+Aw.BugFix.Features.Recover.RecoverResponse.Next.get -> string!
+Aw.BugFix.Features.Recover.RecoverResponse.Next.init -> void

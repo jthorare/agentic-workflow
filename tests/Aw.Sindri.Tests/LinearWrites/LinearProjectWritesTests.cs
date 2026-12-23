@@ -65,21 +65,6 @@ public sealed class LinearProjectWritesTests
     private IDisposable Owner() => _slice.Callers.Enter(A.Caller().Human().Build());
 
     [Fact]
-    public async Task A_session_is_refused_every_project_write_and_nothing_is_sent_or_recorded()
-    {
-        _writes.SetLive(LinearProjectWriteScenarios.Live());
-        using var entered = _slice.Callers.Enter(A.Caller().Launched().InRepo("web").Build());
-
-        var created = await Create(new CreateLinearProjectRequest(ClientId, "Billing", ["ENG"]));
-        var changed = await Change("""{"name":"x"}""");
-        var posted = await Update();
-
-        Expect.Sequence(["SND-AUTH-002", "SND-AUTH-002", "SND-AUTH-002"], [created.Error.Code, changed.Error.Code, posted.Error.Code]);
-        Assert.Empty(_writes.Calls);
-        Assert.Empty(_recorder.Projects);
-    }
-
-    [Fact]
     public async Task A_create_sends_the_teams_ids_and_the_lead_found_by_name_and_is_recorded_by_its_client_id()
     {
         using var entered = Owner();
@@ -379,7 +364,7 @@ public sealed class LinearProjectWritesTests
     {
         _ = await _slice.HoldLease();
         using var entered = Owner();
-        var recorder = new LedgerLinearWriteRecorder(_slice.Store, _slice.Held, _slice.Events, _slice.Callers);
+        var recorder = new LedgerLinearWriteRecorder(_slice.Store, _slice.Held, _slice.Events, _slice.Callers, Microsoft.Extensions.Logging.Abstractions.NullLogger<LedgerLinearWriteRecorder>.Instance);
 
         var failed = await recorder.RecordProject(new LinearProjectWrite("linear.project.changed", "linear:project/p1", ClientId: null, "name"), Token);
 

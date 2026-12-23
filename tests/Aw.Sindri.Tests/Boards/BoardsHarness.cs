@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
@@ -75,6 +76,11 @@ internal sealed class BoardsHarness
     private BoardRepos Repos() => new(Slice.Profiles, Tree, Slice.Clock, Seen);
 
     private BoardWriter Writer() => new(Slice.Store, Slice.Held, Slice.Events);
+
+    /// <summary>The board as a read composes it.</summary>
+    internal async Task<ComposedBoard> Compose(BoardRow board) =>
+        (await new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot())
+            .Compose(board, TestContext.Current.CancellationToken)).Value!;
 
     internal IDisposable Human() => Slice.Callers.Enter(A.Caller().Human().Build());
 

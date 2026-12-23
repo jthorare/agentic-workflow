@@ -25,6 +25,12 @@ public static class SandboxPlanner
             return refusal;
         }
 
+        var mounts = LinkedPaths.Close(PlanMounts.Build(c), request.Host);
+        if (mounts.IsError)
+        {
+            return mounts.Error;
+        }
+
         var hooks = HookPermissionPolicy.ForSession(request.Host.InstalledHooks);
         var linux = new SandboxPlan(
             PlanVersion,
@@ -35,7 +41,7 @@ public static class SandboxPlanner
             request.Paths.Worktree,
             request.RunNamespace,
             request.Paths.RunDirectory,
-            PlanMounts.Build(c),
+            mounts.Value,
             Network(request, c),
             PlanEnvironment.Build(c),
             c.Limits,
@@ -48,13 +54,19 @@ public static class SandboxPlanner
         {
             AllowedPushBranch = c.Github.EnablesPush() && Launch.PrReference.IsAllowedPushTarget(request.AllowedPushBranch) ? request.AllowedPushBranch : null,
         };
+        return ForMechanism(linux, c);
+    }
+
+    private static Result<SandboxPlan> ForMechanism(SandboxPlan linux, PlanContext c)
+    {
+        var mechanism = linux.Mechanism;
         var plan = mechanism == SandboxMechanism.Seatbelt ? SeatbeltPlan.Rewrite(linux, c) : linux;
         if (mechanism == SandboxMechanism.Seatbelt && SeatbeltPlan.Check(plan, c.RunArea, c.SessionHome, StagedLoginDirectory(c)) is { } unsafePlan)
         {
             return unsafePlan;
         }
 
-        return plan with { PlanHash = PlanHasher.Hash(plan, PerLaunchPaths(request)) };
+        return plan with { PlanHash = PlanHasher.Hash(plan, PerLaunchPaths(c.Request)) };
     }
 
     // why: SeatbeltPlan.AddRemappedLoginLink places symlinks for read-only owner login entries inside this launch's own OwnerCopy login directory; only that exact per-launch path is safe to replace slots under.
@@ -75,7 +87,16 @@ public static class SandboxPlanner
         var (mode, until) = request.Learn is { } learn
             ? LearnWindow.Decide(profileMode, learn.History, learn.Now)
             : (profileMode ?? SandboxDefaults.Network, null);
-        return new PlanNetwork(mode, c.Groups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir, until);
+        var upstream = request.InferencePort is null ? null : HostGroups.InferenceHost(request.Target.Value);
+        var groups = upstream is null ? c.Groups : [.. c.Groups.Select(group => group with
+        {
+            Hosts = [.. group.Hosts.Where(host => !string.Equals(host, upstream, StringComparison.OrdinalIgnoreCase))],
+        })];
+        return new PlanNetwork(mode, groups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir, until)
+        {
+            InferencePort = request.InferencePort,
+            InferenceHost = upstream,
+        };
     }
 
     private static void RequireConsistentKind(SandboxRequest request)

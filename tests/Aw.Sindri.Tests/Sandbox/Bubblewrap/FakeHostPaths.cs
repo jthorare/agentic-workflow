@@ -16,4 +16,6 @@ internal sealed class FakeHostPaths : IHostPaths
     public string? ReadText(string path) => Files.GetValueOrDefault(path);
 
     public string Resolve(string path) => path;
+
+    public string? Real(string path) => path;
 }
