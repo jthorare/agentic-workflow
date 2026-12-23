@@ -16,8 +16,14 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TabItem">
-            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}">
-              <StackPanel Spacing="3"><Border Classes="tab-mark" /><TextBlock Text="{Binding Label}" /></StackPanel>
+            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Badge}">
+              <StackPanel Spacing="3">
+                <Border Classes="tab-mark" />
+                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                  <TextBlock Text="{Binding Label}" />
+                  <TextBlock Classes="phone-caption" Text="{Binding Badge}" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </StackPanel>
             </Button>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

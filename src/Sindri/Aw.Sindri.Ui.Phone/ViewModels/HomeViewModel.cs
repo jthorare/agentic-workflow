@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.ViewModels;
 
@@ -24,6 +25,17 @@ internal sealed class HomeViewModel : ObservableObject
     {
         (NeedsYou, Boards) = (needsYou, boards);
         _live = live?.Invoke(ReadAll);
+        if (needsYou is not null)
+        {
+            // The badge counts what the tab holds; it asks Sindri nothing of its own.
+            needsYou.PropertyChanged += (_, e) =>
+            {
+                if (string.Equals(e.PropertyName, nameof(NeedsYouViewModel.Cards), StringComparison.Ordinal))
+                {
+                    OnChanged(nameof(Tabs));
+                }
+            };
+        }
         (Computer, Retry, OpenComputers) = (computer, new PhoneCommand(retry), new PhoneCommand(computers));
     }
 
@@ -61,7 +73,7 @@ internal sealed class HomeViewModel : ObservableObject
     }
 
     /// <summary>Gets the tabs.</summary>
-    public IReadOnlyList<TabItem> Tabs => [.. _labels.Select(l => new TabItem(l.Tab, l.Label, l.Tab == Tab, new PhoneCommand(() => Tab = l.Tab)))];
+    public IReadOnlyList<TabItem> Tabs => [.. _labels.Select(l => new TabItem(l.Tab, l.Label, l.Tab == Tab, new PhoneCommand(() => Tab = l.Tab), Badge(l.Tab)))];
 
     /// <summary>Gets the tab's title.</summary>
     public string Title => _labels.First(l => l.Tab == Tab).Label;
@@ -127,6 +139,9 @@ internal sealed class HomeViewModel : ObservableObject
             _live?.Stop();
         }
     }
+
+    private string? Badge(PhoneTab tab) =>
+        tab == PhoneTab.NeedsYou && NeedsYou is { Cards.Count: > 0 and var count } ? count.ToString(CultureInfo.InvariantCulture) : null;
 
     // Needs You is read whichever tab shows: the badge counts it.
     private async Task<long> ReadAll()
