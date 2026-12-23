@@ -12,6 +12,15 @@ git_() {
     -c core.fsmonitor=false -c core.attributesFile=/dev/null "$@"
 }
 
+# aw_tree CLONE REF DIR: the files of REF into DIR. 1 and git's or tar's last words on stdout when that fails. Through a file,
+# not a pipe: macOS tar stops at the archive's end marker, and a git still writing then dies of SIGPIPE.
+aw_tree() {
+  local out rc
+  out=$({ git_ -C "$1" archive --format=tar -o "$3.tar" "$2" && tar -xf "$3.tar" -C "$3"; } 2>&1); rc=$?
+  rm -f "$3.tar"
+  [ "$rc" = 0 ] || { printf '%s\n' "${out:-exit $rc}" | tail -n 3; return 1; }
+}
+
 # aw_real PATH: the path with its links resolved, also when the file or folder is not there
 aw_real() { python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
 

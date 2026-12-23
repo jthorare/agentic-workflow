@@ -182,7 +182,7 @@ echo "publishing $sha as build $build. Logs: $logs"
 
 # ---- 5. build, unsigned ----
 rm -rf "$SRC"; mkdir -p "$SRC"
-git_ -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || failed "could not write the files of $sha to $SRC"
+why=$(aw_tree "$CLONE" "$sha" "$SRC") || failed "could not write the files of $sha to $SRC: ${why//$'\n'/ }"
 # The build runs main's code and its packages, third parties' included. It gets no key: a profile denies it the signing folder
 # but for the copy of the code and a package cache of its own, and what the Mac box's jobs are kept from too (aw_sb_common): the
 # keychain and the account's other logins. Signing runs outside the profile.
