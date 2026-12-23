@@ -32,7 +32,9 @@ internal sealed class LinearQueries(LinearStore store)
             node["assignedIssues"] = Select(assigned, mine, newestFirst: true);
         }
 
-        return LinearShape.Select(node, field, field.Name);
+        // the connection is paged above with its arguments; the shaping pass must not apply them a second time
+        var shaped = field with { Selections = field.Selections is { } all ? [.. all.Select(static f => f.Name == "assignedIssues" ? f with { Arguments = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) } : f)] : null };
+        return LinearShape.Select(node, shaped, field.Name);
     }
 
     private static JsonNode? Introspect(GraphQlField field)
