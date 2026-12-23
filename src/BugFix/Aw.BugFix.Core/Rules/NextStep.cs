@@ -16,9 +16,9 @@ public static class NextStep
         }
 
         // A resolving candidate wins over an escalation of another one in the same attempt.
-        if (state.Phase == Phase.Evaluate && Final([.. state.CurrentCandidates]) is { } final)
+        if (state.CurrentCandidates.FirstOrDefault(static c => c.Resolves) is { } resolving && state.Phase == Phase.Evaluate)
         {
-            return ReportOf(final);
+            return ReportOf(resolving);
         }
 
         return state.Phase switch
@@ -32,10 +32,6 @@ public static class NextStep
         };
     }
 
-    // the candidate that ends the fix: one that resolves the ticket, else one whose unproven part no attempt can prove
-    private static Candidate? Final(List<Candidate> current) =>
-        current.Find(static c => c.Resolves) ?? current.Find(static c => c.EndsAttempts);
-
     private static string ReportOf(Candidate candidate) => $"advance report --candidate {candidate.Id.Value} --sweep <sweep.md>";
 
     // Phase 5 runs in the main checkout detached at the candidate, possibly left that way by an interrupted session,
@@ -43,9 +39,9 @@ public static class NextStep
     private static string InAttempt(BugFixState state)
     {
         var current = state.CurrentCandidates.ToList();
-        if (Final(current) is { } final)
+        if (current.Find(static c => c.Resolves) is { } resolving)
         {
-            return ReportOf(final);
+            return ReportOf(resolving);
         }
 
         if (current.Find(static c => c.Run is null) is { } unrun)
@@ -81,6 +77,7 @@ public static class NextStep
     // The reasons judge gave for the attempt's candidates go with the instruction, so the next attempt starts from them.
     private static string Onward(BugFixState state, List<Candidate> current)
     {
+        // why: no attempt may follow at the cap or after a partial fix only a deploy can prove, and a partial fix is reported, never dropped (issue 5960)
         if (!AttemptRule.CanStart(state, FixMode.A).IsSuccess)
         {
             return current.Find(static c => c.IsPartialFix) is { } partial ? ReportOf(partial) : "advance report --unresolved";

@@ -28,7 +28,8 @@ public static class AttemptRule
 
         if (state.Attempt >= BugFixState.MaxAttempts)
         {
-            return BugFixErrors.AttemptRefused.With(string.Create(CultureInfo.InvariantCulture, $"attempt cap ({BugFixState.MaxAttempts}) reached; run advance report --unresolved"));
+            var report = state.CurrentCandidates.FirstOrDefault(static c => c.IsPartialFix) is { } partial ? $"--candidate {partial.Id.Value} --sweep <sweep.md>" : "--unresolved";
+            return BugFixErrors.AttemptRefused.With(string.Create(CultureInfo.InvariantCulture, $"attempt cap ({BugFixState.MaxAttempts}) reached; run advance report {report}"));
         }
 
         if (mode != FixMode.B && state.Attempt == 0 && !state.Confirmed)
@@ -39,18 +40,13 @@ public static class AttemptRule
         return mode == FixMode.B ? Competing(state) : Results.Ok();
     }
 
-    // A candidate that resolves the ticket, or one not evaluated yet, holds the next attempt back.
+    // A candidate that resolves the ticket, one not evaluated yet, or a partial fix only a deploy can prove holds the next attempt back.
     private static Error? Pending(BugFixState state, bool abandonJudge, bool abandonUnrun)
     {
         var current = state.CurrentCandidates.ToList();
         if (current.Find(static c => c.Resolves) is { } resolving)
         {
             return BugFixErrors.AttemptRefused.With($"candidate {resolving.Id.Value} already resolves the ticket; run advance report --candidate {resolving.Id.Value}");
-        }
-
-        if (current.Find(static c => c.EndsAttempts) is { } unprovable)
-        {
-            return BugFixErrors.AttemptRefused.With($"every part {unprovable.Id.Value} leaves unproven needs a deploy, so no attempt can add to it; run advance report --candidate {unprovable.Id.Value}");
         }
 
         if (current.Find(c => !c.Evaluated && !(abandonJudge && c.JudgeInterrupted) && !(abandonUnrun && c.Run is null)) is { } pending)
@@ -60,7 +56,10 @@ public static class AttemptRule
                 : $"candidate {pending.Id.Value} has not been evaluated yet");
         }
 
-        return null;
+        // why: checked last, so the attempt's other candidate, which may still resolve the ticket, is evaluated first
+        return current.Find(static c => c.EndsAttempts) is { } unprovable
+            ? BugFixErrors.AttemptRefused.With($"every part {unprovable.Id.Value} leaves unproven needs a deploy, so no attempt can add to it; run advance report --candidate {unprovable.Id.Value} --sweep <sweep.md>")
+            : null;
     }
 
     // Mode B (competing implementers) is the escalation after a failed attempt, one implementer per open hypothesis.

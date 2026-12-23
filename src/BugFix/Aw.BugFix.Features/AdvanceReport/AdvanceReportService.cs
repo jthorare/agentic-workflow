@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.BugFix.Core.Errors;
 using Aw.BugFix.Core.Ids;
 using Aw.BugFix.Core.Model;
@@ -45,7 +46,7 @@ internal sealed class AdvanceReportService(IStateStore store, IRunLedger ledger,
         var (candidate, status) = reported.Value;
         store.Save(
             request.StateDirectory,
-            (state with { Status = status, ResolvedBy = status == BugFixStatus.Resolved ? id : null }).Step(Phase.Report, $"advance report {id.Value} --sweep {request.SweepFile}", clock.GetUtcNow(), candidate.Run?.Evidence));
+            (state with { Status = status, ResolvedBy = id }).Step(Phase.Report, $"advance report {id.Value} --sweep {request.SweepFile}", clock.GetUtcNow(), candidate.Run?.Evidence));
         return new AdvanceReportResponse(Phase.Report, status, id);
     }
 
@@ -76,8 +77,24 @@ internal sealed class AdvanceReportService(IStateStore store, IRunLedger ledger,
             return status.Error;
         }
 
-        return status.Value == BugFixStatus.Partial && state.CurrentCandidates.FirstOrDefault(static c => c.Resolves) is { } resolving
+        if (status.Value == BugFixStatus.Partial && PartialRefused(state, candidate.Value) is { } refused)
+        {
+            return refused;
+        }
+
+        return (candidate.Value, status.Value);
+    }
+
+    // why: a partial report opens a pull request, so it is the last attempt's commit and nothing in that attempt resolves the ticket (issue 5960)
+    private static Error? PartialRefused(BugFixState state, Candidate candidate)
+    {
+        if (candidate.Attempt != state.Attempt)
+        {
+            return BugFixErrors.ReportRefused.With(string.Create(CultureInfo.InvariantCulture, $"{candidate.Id.Value} is from attempt {candidate.Attempt} and the last attempt is {state.Attempt}; report a candidate of the last attempt, or run advance report --unresolved"));
+        }
+
+        return state.CurrentCandidates.FirstOrDefault(static c => c.Resolves) is { } resolving
             ? BugFixErrors.ReportRefused.With($"{resolving.Id.Value} resolves the ticket; report that candidate")
-            : (candidate.Value, status.Value);
+            : null;
     }
 }
