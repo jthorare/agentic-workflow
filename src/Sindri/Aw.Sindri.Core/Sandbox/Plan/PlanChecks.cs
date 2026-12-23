@@ -201,6 +201,6 @@ internal static partial class PlanChecks
 
     private static Error Failed(string reason, string detail) => SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, reason, detail);
 
-    [GeneratedRegex("^(?:sindri|wf)(/[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?){2}\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex("^(?:sindri|wf)(/[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?){2}\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RunNamespace { get; }
 }

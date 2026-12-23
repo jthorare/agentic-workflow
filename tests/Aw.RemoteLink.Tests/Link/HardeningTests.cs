@@ -87,7 +87,7 @@ public sealed class HardeningTests
     {
         var f = new LinkFixture();
         _ = await f.Link.InstallKey(new LinkPassword(f.Machine.Password), LinkFixture.Ct);
-        _ = await f.Link.TrustHostKey(LinkFixture.Ct);
+        Assert.Equal(LinkPhase.Idle, LinkFixture.Unwrap(await f.Link.TrustHostKey(LinkFixture.Ct)).Phase);
         Assert.Equal(0, f.Transport.PasswordUses);
 
         var state = LinkFixture.Unwrap(await f.Link.InstallKey(new LinkPassword(f.Machine.Password), LinkFixture.Ct));
