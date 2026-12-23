@@ -32,9 +32,9 @@ public sealed class UsageFlowTests : IDisposable
     private static string Row(string id, string kind, string title) =>
         $$$"""{"id":"{{{id}}}","version":1,"kind":"{{{kind}}}","group":"needs-you","title":"{{{title}}}","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
 
-    private void Home(params string[] rows) => Home("""{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""", rows);
+    private void Home(params string[] rows) => HomeFrom("""{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""", rows);
 
-    private void Home(string? source, params string[] rows) =>
+    private void HomeFrom(string source, params string[] rows) =>
         _sindri.On("GET /sindri/home", $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{string.Join(',', rows)}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{{{source}}}]}""");
 
     [Theory]
@@ -43,7 +43,7 @@ public sealed class UsageFlowTests : IDisposable
     [InlineData("""{"name":"github","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""", "Sindri can't see agent usage on this computer")]
     public async Task A_computer_Sindri_cannot_see_usage_on_does_not_say_nobody_is_out(string source, string said)
     {
-        Home(source);
+        HomeFrom(source);
 
         await _tab.Load();
 
@@ -54,7 +54,7 @@ public sealed class UsageFlowTests : IDisposable
     [Fact]
     public async Task A_stale_read_keeps_its_rows_and_says_from_when_they_are()
     {
-        Home("""{"name":"home-lanes","state":"stale","lastGoodRead":"2026-01-01T09:30:00Z","reason":"not read in the last 5 minutes"}""", Row("lane:limited:api", "agent-limited", "api: stopped"));
+        HomeFrom("""{"name":"home-lanes","state":"stale","lastGoodRead":"2026-01-01T09:30:00Z","reason":"not read in the last 5 minutes"}""", Row("lane:limited:api", "agent-limited", "api: stopped"));
 
         await _tab.Load();
 
@@ -66,7 +66,7 @@ public sealed class UsageFlowTests : IDisposable
     [Fact]
     public async Task A_stale_read_with_no_row_does_not_say_nobody_is_out()
     {
-        Home("""{"name":"home-lanes","state":"stale","lastGoodRead":"2026-01-01T09:30:00Z"}""");
+        HomeFrom("""{"name":"home-lanes","state":"stale","lastGoodRead":"2026-01-01T09:30:00Z"}""");
 
         await _tab.Load();
 

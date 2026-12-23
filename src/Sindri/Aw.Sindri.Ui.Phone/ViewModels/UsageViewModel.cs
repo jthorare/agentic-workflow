@@ -1,4 +1,6 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -10,6 +12,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 {
     private const string Kind = "agent-limited";
+    private const string Source = "home-lanes";
     private const int MaxPages = 5;
 
     private readonly ISindriApi _api;
@@ -49,6 +52,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     {
         IsLoading = !_read;
         var stops = new List<UsageStop>();
+        HomeSourceHealthView? lanes = null;
         string? after = null;
         for (var page = 0; page < MaxPages && (page == 0 || after is not null); page++)
         {
@@ -62,11 +66,29 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             stops.AddRange(home.Value.NeedsYou.Concat(home.Value.Moving)
                 .Where(static r => string.Equals(r.Kind, Kind, StringComparison.Ordinal))
                 .Select(static r => new UsageStop(r.Title)));
+            lanes = home.Value.Sources?.FirstOrDefault(static s => string.Equals(s.Name, Source, StringComparison.Ordinal));
             after = home.Value.Cursor;
         }
 
         _read = true;
-        Stops = stops;
-        (IsLoading, IsEmpty, Problem) = (false, stops.Count == 0, null);
+        Show(stops, lanes);
     }
+
+    // why: the rows come from one source; only a current read of it can say that nobody is out
+    private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes)
+    {
+        var ok = string.Equals(lanes?.State, "ok", StringComparison.Ordinal);
+        var stale = string.Equals(lanes?.State, "stale", StringComparison.Ordinal);
+        Stops = stops;
+        Old = stale ? Since(lanes?.LastGoodRead) : null;
+        Unseen = ok || stale ? null : CantSee(lanes?.Reason);
+        (IsLoading, IsEmpty, Problem) = (false, ok && stops.Count == 0, null);
+    }
+
+    private static string CantSee(string? reason) =>
+        reason is null ? "Sindri can't see agent usage on this computer" : "Sindri can't see agent usage on this computer: " + reason;
+
+    private static string Since(DateTimeOffset? read) => read is { } at
+        ? "Not read lately. This is from " + at.UtcDateTime.ToString("MMM d HH:mm 'UTC'", CultureInfo.InvariantCulture) + "."
+        : "Not read lately.";
 }
