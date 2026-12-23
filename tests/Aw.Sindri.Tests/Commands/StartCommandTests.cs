@@ -189,7 +189,7 @@ public sealed class StartCommandTests : IDisposable
                 return await run;
             }
 
-            await _clock.Step(StartCommand.Poll);
+            await _clock.Step(StartCommand.Poll, () => run.IsCompleted);
         }
     }
 

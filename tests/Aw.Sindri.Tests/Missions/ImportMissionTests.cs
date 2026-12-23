@@ -1,0 +1,154 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Missions;
+using Aw.Sindri.Features.Missions;
+using Aw.Sindri.Host.Missions;
+using Aw.Sindri.Testing;
+using static Aw.Sindri.Tests.Missions.MissionPacketFixture;
+
+namespace Aw.Sindri.Tests.Missions;
+
+[Lane(TestLane.Unit)]
+public sealed class ImportMissionTests
+{
+    private static async Task<Result<MissionImported>> Import(ImportMissionRequest request) =>
+        await new ImportMissionService(new MissionPlanReader(), new FakeMissionStore()).Handle(request, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Hand_written_packet_imports()
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\"")));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value.Waves[StageId.From("S2")]);
+        Assert.Equal(["S1", "S2"], result.Value.Cards.Select(static c => c.Stage.Value), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Import_never_sets_merge()
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), mergeSuggest: "auto"));
+
+        Assert.All(result.Value.Cards, static c => Assert.Equal((CardMerge.Me, null), (c.Merge, c.MergeSetBy)));
+    }
+
+    [Fact]
+    public async Task Import_refuses_cycle()
+    {
+        var result = await Import(Request(Task("S1", "\"S2\"", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\"")));
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-MISSION-015", result.Error.Code);
+        Assert.Contains("PKT-GRAPH-002", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Two_tasks_with_one_id_are_refused_and_named()
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S1", "", "\"src/b.cs\"")));
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-MISSION-015", result.Error.Code);
+        Assert.Contains("two tasks share the id S1", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Import_allows_a_listed_shared_file()
+    {
+        var both = "\"src/Usage.cs\"";
+
+        var result = await Import(Request(Task("S1", "", both), Task("S2", "", both), shared: ["src/Usage.cs"]));
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Overlap_refusal_names_both_stages_file_and_key()
+    {
+        var both = "\"src/a.cs\"";
+
+        var result = await Import(Request(Task("S1", "", both), Task("S2", "", both), shared: ["src/Usage.cs"]));
+
+        Assert.True(result.IsError);
+        Assert.All(["S1", "S2", "src/a.cs", "missions.sharedFiles"], part => Assert.Contains(part, result.Error.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Missing_plan_files_are_named()
+    {
+        var request = Valid() with { PlanFiles = new Dictionary<string, string>(StringComparer.Ordinal) };
+
+        await Refused(request, "SND-MISSION-015", "plan/tasks.json", "plan/mission.json", "plan/decisions.json");
+    }
+
+    [Fact]
+    public async Task Wrong_field_is_refused_with_its_file_and_path() =>
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"cards":{}}"""), "SND-MISSION-015", "plan/mission.json", "goal");
+
+    // schemas/packets/mission-decisions.schema.json, not the unrelated decisions.schema.json.
+    [Fact]
+    public async Task Wrong_decisions_file_names_the_mission_decisions_schema() =>
+        await Refused(With("plan/decisions.json", """{"schemaVersion":1}"""), "SND-MISSION-015", "plan/decisions.json", "mission-decisions.schema.json");
+
+    [Fact]
+    public async Task Stage_without_a_card_is_refused() =>
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md"}}"""), "SND-MISSION-015", "S2", "cards.S2");
+
+    [Fact]
+    public async Task Card_path_outside_the_packet_is_refused() =>
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md","S2":"../secret.md"}}"""), "SND-MISSION-015", "S2");
+
+    [Fact]
+    public async Task Null_task_is_refused_before_graph_checks() =>
+        await Refused(With("plan/tasks.json", """{"schemaVersion":1,"workstreams":[],"tasks":[null]}"""),
+            "SND-MISSION-015", "plan/tasks.json");
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"id":" ","text":"ok"}""")]
+    [InlineData("""{"id":"D1","text":" "}""")]
+    public async Task Invalid_decision_is_refused(string decision) =>
+        await Refused(With("plan/decisions.json", $$"""{"schemaVersion":1,"decisions":[{{decision}}]}"""),
+            "SND-MISSION-015", "plan/decisions.json", "decisions[0]");
+
+    [Theory]
+    [InlineData("""{"S1":null,"S2":"prs/pr-02.md"}""", "cards.S1")]
+    [InlineData("""{"S1":"prs/pr-01.md","S2":"prs/pr-02.md","bad":"extra.md"}""", "cards.bad")]
+    public async Task Invalid_card_entry_is_refused(string cards, string field) =>
+        await Refused(With("plan/mission.json", $$"""{"schemaVersion":1,"goal":"g","cards":{{cards}}}"""),
+            "SND-MISSION-015", "plan/mission.json", field);
+
+    [Fact]
+    public async Task Invalid_unused_merge_suggestion_is_refused() =>
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{},"mergeSuggest":{"S3":"yes"}}"""),
+            "SND-MISSION-015", "mergeSuggest.S3");
+
+    [Fact]
+    public async Task Card_limit_counts_utf8_bytes()
+    {
+        var atLimit = new string('é', 32 * 1024);
+
+        var result = await Import(With("prs/pr-01.md", atLimit));
+
+        Assert.True(result.IsSuccess);
+        await Refused(With("prs/pr-01.md", atLimit + "a"), "SND-MISSION-015", "cards.S1", "64 KiB");
+    }
+
+    private static ImportMissionRequest Valid() => Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "", "\"src/b.cs\""));
+
+    private static ImportMissionRequest With(string file, string text)
+    {
+        var request = Valid();
+        return request with { PlanFiles = new Dictionary<string, string>(request.PlanFiles, StringComparer.Ordinal) { [file] = text } };
+    }
+
+    private static async Task Refused(ImportMissionRequest request, string code, params string[] parts)
+    {
+        var result = await Import(request);
+
+        Assert.True(result.IsError);
+        Assert.Equal(code, result.Error.Code);
+        Assert.All(parts, part => Assert.Contains(part, result.Error.Message, StringComparison.Ordinal));
+    }
+}

@@ -25,8 +25,12 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     internal BoardsViewModel(ISindriApi api, Func<Uri> address)
     {
         (_api, _address) = (api, address);
+        Panes = new ListDetail(_cards);
         Reload = new PhoneCommand(Load);
     }
+
+    /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
+    public ListDetail Panes { get; }
 
     /// <summary>Gets the boards to pick from, empty with one board.</summary>
     public IReadOnlyList<PhoneChoice> Boards { get; private set => Set(ref field, value); } = [];
@@ -46,8 +50,11 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what an empty column says under its line, or null.</summary>
     public string? EmptyHint { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    /// <summary>Gets why the last read failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets why the last move didn't count.</summary>
+    public TapNote Refused { get; } = new();
 
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
@@ -103,6 +110,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         if (_board is null)
         {
             _cards.Clear();
+            Panes.Update();
             (Columns, Empty, EmptyHint) = ([], "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
@@ -112,15 +120,16 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         _cards.Follow(_column is null ? [] : In(_column), static c => c.Key);
+        Panes.Update();
         (Empty, EmptyHint) = Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
     }
 
     private List<PhoneBoardCard> In(string column) =>
     [
         .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Card),
-        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
+        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), []) { Id = "pr:" + c.Pr.Pr }),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], [])),
+            .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], []) { Id = "session:" + c.IssueKey + "\n" + c.Title }),
     ];
 
     private PhoneBoardCard Card(BoardCardView card) => new(
@@ -134,6 +143,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
             .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))])
     {
+        Id = card.Card.Id,
         Of = string.Create(CultureInfo.InvariantCulture, $"{card.Card.Id}@{card.Card.Version}"),
     };
 
@@ -177,12 +187,14 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private Task Pick(string board)
     {
         _boardId = board;
+        Panes.Forget();
         return Load();
     }
 
     private void Turn(string column)
     {
         _column = column;
+        Panes.Forget();
         Show();
     }
 
@@ -194,14 +206,12 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         }
 
         _moving = true;
+        Refused.Text = null;
         try
         {
             var moved = await _api.MoveBoardCard(_address(), card.Id, column, card.Version, CancellationToken.None).ConfigureAwait(true);
+            Refused.Text = moved.IsError ? moved.Error.Message : null;
             await Load().ConfigureAwait(true);
-            if (moved.IsError)
-            {
-                Problem = moved.Error.Message;
-            }
         }
         finally
         {
