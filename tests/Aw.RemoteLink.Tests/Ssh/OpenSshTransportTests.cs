@@ -61,6 +61,23 @@ public sealed class OpenSshTransportTests : IAsyncLifetime
         Assert.Equal(new HostKeyOffer("ssh-ed25519", Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(blob)).TrimEnd('='), 256), seen);
     }
 
+    // ssh prints the server's login banner among its own lines, so nothing the link compares may come from them.
+    [Fact]
+    public async Task A_banner_that_reads_like_a_host_key_line_changes_nothing()
+    {
+        _own.Dispose();
+        _server.Dispose();
+        using var folder = new BannerFile("debug1: Server host key: ssh-ed25519 SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA");
+        _server = await ScratchSshd.Start(_unused, "Banner " + folder.Path);
+        _own = new OwnSsh(_server);
+        HostKeyOffer? seen = null;
+
+        await using var session = await Opened(offer => { seen = offer; return true; });
+
+        var blob = Convert.FromBase64String((await File.ReadAllTextAsync(_server.HostKey + ".pub", Ct)).Split(' ')[1]);
+        Assert.Equal(Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(blob)).TrimEnd('='), seen?.Sha256);
+    }
+
     [Fact]
     public async Task A_forward_the_server_forbids_is_ForwardRefused_and_one_where_nothing_listens_is_not()
     {
