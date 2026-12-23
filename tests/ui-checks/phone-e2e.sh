@@ -609,7 +609,8 @@ step_switch() {
   tap "Needs You"
 }
 
-banner_gone() { ! d search --contains "Reconnecting to" 2> /dev/null | jq -e '[.matches[] | select(.visible)] | length > 0' > /dev/null; }
+# The driver answered and shows no banner. A search that failed prints no match list, so it is not "gone".
+banner_gone() { d search --contains "Reconnecting to" 2> /dev/null | jq -es 'length == 1 and ([.[0].matches[] | select(.visible)] | length == 0)' > /dev/null 2>&1; }
 # cut_and_return <picture number>: the ssh server and its connections are killed, then started again.
 cut_and_return() {
   local began
@@ -620,6 +621,8 @@ cut_and_return() {
   SSHD_PID="$STARTED"
   began="$(now_ms)"
   wait_until 60 banner_gone || { miss "still reconnecting 60 s after the computer came back"; return 1; }
+  # The banner also goes when the app gives up, so the tabs of 'studio' must be back.
+  connected studio 5000 || { miss "the reconnecting banner went, but the screen shows no tabs for 'studio'"; return 1; }
   echo "reconnected after $(($(now_ms) - began)) ms (load $(load))" | tee -a "$E2E_RESULTS"
 }
 step_cut() { tap "Needs You" && cut_and_return 14 && snap 15-back; }
