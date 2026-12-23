@@ -120,7 +120,7 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
-            var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, title, column.Key), cancellationToken).ConfigureAwait(true);
+            var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, title, column.Key, TitleMayNameIssue: true), cancellationToken).ConfigureAwait(true);
             if (added.IsError)
             {
                 if (added.Error.IsNotFound())
@@ -147,7 +147,7 @@ internal sealed partial class BoardHubViewModel
         column.CancelAddCard();
         var id = "crd_local_" + Guid.NewGuid().ToString("N")[..8];
         var card = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, column.Key, title, Version: 1)), _ports);
-        card.SetQuickActionContext(BuildQuickActionContext());
+        card.SetQuickActionContext(QuickActionContext());
         _cards[(0, id)] = card;
         column.Show([.. column.All, card], IsRadarOn, FilterQuery);
         RecomputeStripMetrics();

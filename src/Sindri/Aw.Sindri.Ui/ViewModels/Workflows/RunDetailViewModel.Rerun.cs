@@ -82,23 +82,19 @@ internal sealed partial class RunDetailViewModel
         Note(string.Empty);
         try
         {
-            var sent = await api.RerunWorkflowRun(url, id, node, cancellationToken).ConfigureAwait(true);
+            var sent = await api.RerunWorkflowRun(url, id, node, carryOn: false, cancellationToken).ConfigureAwait(true);
             if (!string.Equals(Id, id, StringComparison.Ordinal))
             {
                 return;   // another run is open now
             }
 
-            if (sent.IsError)
+            if (Labels.WfRerunNote(sent) is { Length: > 0 } note)
             {
-                Note(Labels.WfRerunRefused(sent.Error));
-            }
-            else if (string.Equals(sent.Value.Status, "started", StringComparison.Ordinal))
-            {
-                await (Reran?.Invoke(sent.Value, cancellationToken) ?? Task.CompletedTask).ConfigureAwait(true);
+                Note(note);
             }
             else
             {
-                Note(string.Equals(sent.Value.Status, "queued", StringComparison.Ordinal) ? Labels.WfRerunQueued : Labels.WfRerunSkipped);
+                await (Reran?.Invoke(sent.Value, cancellationToken) ?? Task.CompletedTask).ConfigureAwait(true);
             }
         }
         finally

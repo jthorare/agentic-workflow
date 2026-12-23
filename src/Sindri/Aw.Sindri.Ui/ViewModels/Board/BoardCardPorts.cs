@@ -16,6 +16,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <param name="OpenWorkflowRun">Navigates to the workflow run detail page ('workflow-run/&lt;runId&gt;') for the card's latest run.</param>
 /// <param name="RemoveCard">Removes a card from its board; returns null on success, or an error.</param>
 /// <param name="Clock">Clock used to render live elapsed times and heartbeat staleness; defaults to <see cref="TimeProvider.System"/>.</param>
+/// <param name="RerunStep">Runs a failed run again from a step: the run, the step to start at, and true to continue the step on its saved branch.</param>
 internal sealed record BoardCardPorts(
     Func<string, CancellationToken, Task<Error?>> FocusRex,
     Func<Uri, CancellationToken, Task<bool>> OpenLink,
@@ -28,4 +29,5 @@ internal sealed record BoardCardPorts(
     Func<string, CancellationToken, Task<Error?>>? FocusRexSession = null,
     Action<string>? OpenWorkflowRun = null,
     TimeProvider? Clock = null,
-    Func<BoardCardViewModel, CancellationToken, Task<Error?>>? RemoveCard = null);
+    Func<BoardCardViewModel, CancellationToken, Task<Error?>>? RemoveCard = null,
+    Func<string, string, bool, CancellationToken, Task<Result<WorkflowRerunStarted>>>? RerunStep = null);

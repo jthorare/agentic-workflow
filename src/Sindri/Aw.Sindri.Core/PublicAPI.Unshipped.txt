@@ -15461,6 +15461,9 @@ Aw.Sindri.Core.Skills.SkillWaitReasons
 static Aw.Sindri.Core.Skills.SkillWaitReasons.Wire(this Aw.Sindri.Core.Skills.SkillWaitReason reason) -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.PromptedSuffix = ".prompted" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.PromptedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.OwnerPromptedSuffix = ".owner-prompted" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.OwnerPromptedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.OwnerPromptedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.ILaunchFiles.PromptedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launch.StepPolicy.TurnMarkers.get -> bool
 Aw.Sindri.Core.Launch.StepPolicy.TurnMarkers.init -> void
@@ -26758,6 +26761,7 @@ Aw.Sindri.Core.Worktrees.IWorktreeInspector.FolderExists(string! path) -> bool
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HeldBy(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsLeftover(string! path) -> bool
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HasGit(string! path) -> bool
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.Ignored(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>?>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Inspect(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.WorktreeState!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsBranchName(string! repoRoot, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsContained(string! root, string! path) -> bool
@@ -27182,6 +27186,8 @@ Aw.Sindri.Core.Graph.Blocks.BoardSettled.Deconstruct(out Aw.Sindri.Core.Ids.Boar
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(Aw.Sindri.Core.Graph.Blocks.BoardSettled? other) -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Removed.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Kept.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Kept.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeRemovals
 Aw.Sindri.Core.Worktrees.WorktreeRemovals.End(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> void
 static Aw.Sindri.Core.Worktrees.WorktreeRemovals.Busy(Aw.Sindri.Core.Ids.WorktreeId worktreeId, System.DateTimeOffset since) -> Aw.Kernel.Error!
@@ -27194,8 +27200,10 @@ Aw.Sindri.Core.Worktrees.WorktreeView.RemovingSince.init -> void
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveUntracked(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.IWorktreeTracking! tracking, Aw.Sindri.Core.Commands.ICommandGate! gate, Aw.Sindri.Core.Worktrees.WorktreeRemovals! removals) -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.TypeName = "board_settle" -> string!
+const Aw.Sindri.Core.Graph.Blocks.BoardSettled.RemovedField = "removedWorktrees" -> string!
 override Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Blocks.BoardSettled.GetHashCode() -> int
 override Aw.Sindri.Core.Graph.Blocks.BoardSettled.ToString() -> string!
@@ -28669,6 +28677,8 @@ Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.get -> long
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.init -> void
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.get -> string!
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Sequences.get -> System.Collections.Generic.IReadOnlyList<long>?
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Sequences.init -> void
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.WorkflowNotesClearedPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, long Through, string! By) -> void
 override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.GetHashCode() -> int
@@ -31114,6 +31124,21 @@ static readonly Aw.Sindri.Core.Remote.RemoteSecrets.DeviceIdle -> System.TimeSpa
 static readonly Aw.Sindri.Core.Remote.RemoteSecrets.TicketLife -> System.TimeSpan
 Aw.Sindri.Core.Remote.IRemoteListener.ClosedReason.get -> string?
 static Aw.Sindri.Core.Remote.RemotePorts.Named(System.Func<string!, string?>! environment) -> bool
+Aw.Sindri.Core.Profile.RemoteSettings
+Aw.Sindri.Core.Profile.RemoteSettings.<Clone>$() -> Aw.Sindri.Core.Profile.RemoteSettings!
+Aw.Sindri.Core.Profile.RemoteSettings.Deconstruct(out bool? StayAwake) -> void
+Aw.Sindri.Core.Profile.RemoteSettings.Equals(Aw.Sindri.Core.Profile.RemoteSettings? other) -> bool
+Aw.Sindri.Core.Profile.RemoteSettings.StayAwake.get -> bool?
+Aw.Sindri.Core.Profile.RemoteSettings.StayAwake.init -> void
+Aw.Sindri.Core.Profile.RemoteSettings.RemoteSettings(bool? StayAwake = null) -> void
+override Aw.Sindri.Core.Profile.RemoteSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.RemoteSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.RemoteSettings.ToString() -> string!
+static Aw.Sindri.Core.Profile.RemoteSettings.operator !=(Aw.Sindri.Core.Profile.RemoteSettings? left, Aw.Sindri.Core.Profile.RemoteSettings? right) -> bool
+static Aw.Sindri.Core.Profile.RemoteSettings.operator ==(Aw.Sindri.Core.Profile.RemoteSettings? left, Aw.Sindri.Core.Profile.RemoteSettings? right) -> bool
+static Aw.Sindri.Core.Profile.RemoteSettings.StaysAwake(Aw.Sindri.Core.Profile.RemoteSettings? settings) -> bool
+Aw.Sindri.Core.Profile.SindriProfile.Remote.get -> Aw.Sindri.Core.Profile.RemoteSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Remote.init -> void
 Aw.Sindri.Core.Tunnel.DeviceToken
 Aw.Sindri.Core.Tunnel.DeviceToken.<Clone>$() -> Aw.Sindri.Core.Tunnel.DeviceToken!
 Aw.Sindri.Core.Tunnel.DeviceToken.Deconstruct(out string! Value) -> void
@@ -31987,6 +32012,8 @@ const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Recorded = "recorded" -> string!
 const Aw.Sindri.Core.Graph.Timers.WorkflowTimer.Failed = "failed" -> string!
 Aw.Sindri.Core.Launch.Argv.BypassFlags
 static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardCardRunSummary.BeforeDone.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRunSummary.BeforeDone.init -> void
 Aw.Sindri.Core.Boards.BoardCardLockWait
 Aw.Sindri.Core.Boards.BoardCardLockWait.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardLockWait!
 Aw.Sindri.Core.Boards.BoardCardLockWait.BoardCardLockWait(string! Lock, System.DateTimeOffset Since) -> void
@@ -32769,6 +32796,14 @@ override Aw.Sindri.Core.Answers.AskedQuestion.ToString() -> string!
 static Aw.Sindri.Core.Answers.AskedQuestion.operator !=(Aw.Sindri.Core.Answers.AskedQuestion? left, Aw.Sindri.Core.Answers.AskedQuestion? right) -> bool
 static Aw.Sindri.Core.Answers.AskedQuestion.operator ==(Aw.Sindri.Core.Answers.AskedQuestion? left, Aw.Sindri.Core.Answers.AskedQuestion? right) -> bool
 Aw.Sindri.Core.Answers.QuestionAsks.Open(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Answers.AskedQuestion?>!>
+Aw.Sindri.Core.Remote.ISleepPlanner
+Aw.Sindri.Core.Remote.ISleepPlanner.Plan(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Remote.SleepPlan>
+Aw.Sindri.Core.Remote.SleepPlan
+Aw.Sindri.Core.Remote.SleepPlan.KeptAwake = 0 -> Aw.Sindri.Core.Remote.SleepPlan
+Aw.Sindri.Core.Remote.SleepPlan.SwitchedOff = 1 -> Aw.Sindri.Core.Remote.SleepPlan
+Aw.Sindri.Core.Remote.SleepPlan.OnBattery = 2 -> Aw.Sindri.Core.Remote.SleepPlan
+Aw.Sindri.Core.Remote.SleepPlan.NoTool = 3 -> Aw.Sindri.Core.Remote.SleepPlan
+Aw.Sindri.Core.Remote.ISleepPlanner.Holding.get -> bool
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Choices.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.WorkingSessions.get -> int
@@ -32855,3 +32890,65 @@ static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
+Aw.Sindri.Core.Boards.IGitHubIssueTitleReader
+Aw.Sindri.Core.Boards.IGitHubIssueTitleReader.Title(Aw.Sindri.Core.Boards.BoardIssueRef! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.get -> string?
+Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.init -> void
+Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.get -> string?
+Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BoardWakeAsk(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, string! Pr, string! HeadSha) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string! Pr, out string! HeadSha) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Equals(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? other) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? left, Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? left, Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Run.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Node.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Pr.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Pr.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSha.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSha.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardWoken!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.BoardWoken(Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch Branch, Aw.Sindri.Core.Ids.BoardCardId? Card, string! Reason) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Deconstruct(out Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch Branch, out Aw.Sindri.Core.Ids.BoardCardId? Card, out string! Reason) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Equals(Aw.Sindri.Core.Graph.Blocks.BoardWoken? other) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWoken.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardWoken.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardWoken.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardWoken.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardWoken? left, Aw.Sindri.Core.Graph.Blocks.BoardWoken? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardWoken.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardWoken? left, Aw.Sindri.Core.Graph.Blocks.BoardWoken? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Branch.get -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Branch.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Card.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Reason.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.Reason.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch.Skip = 0 -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch.Start = 1 -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch.Told = 2 -> Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch
+Aw.Sindri.Core.Graph.Blocks.IBoardWakePort
+Aw.Sindri.Core.Graph.Blocks.IBoardWakePort.Wake(Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk! ask, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardWoken!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.BoardCardWakeBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! boards) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Type.get -> string!
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.TypeName = "board_card_wake" -> string!
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.OutcomeField = "outcome" -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Name(Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch branch) -> string!
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.BoardWakeBlocks(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! boards) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+static Aw.Sindri.Core.Graph.Blocks.GraphFence.BoardWake(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! live) -> Aw.Sindri.Core.Graph.Blocks.IBoardWakePort!

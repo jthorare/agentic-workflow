@@ -69,7 +69,7 @@ public sealed class CommandTableContainerTests : IDisposable
         "context filemap accept l1", "context page list", "context search words", "context subgraph x", "context code x",
         "context lenses", "context map whole", "context map", "context query words",
         "wf create w --template t", "wf edit w --base 1 --ops []", "wf activate w", "wf pause w", "wf delete w",
-        "wf validate --slug w", "wf run w", "wf cancel r1", "wf rerun r1", "wf seen r1", "wf takeover r1 n1",
+        "wf validate --slug w", "wf run w", "wf cancel r1", "wf rerun r1", "wf seen r1", "wf clear-notes", "wf takeover r1 n1",
         "wf handback r1 n1", "wf list", "wf blocks", "wf docs", "wf show w", "wf runs w", "wf run-show r1", "answer r1 yes"];
 
     /// <summary>

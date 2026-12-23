@@ -64,7 +64,7 @@ internal sealed partial class DecisionSheet : UserControl
         }
 
         var button = this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyEnabled && b.DataContext is DecisionOption o && string.Equals(o.Id, _pressed, StringComparison.Ordinal));
-        _ = (button ?? (top as Control)?.FindControl<Control>("SheetTitle"))?.Focus(_keyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+        _ = (button ?? this.FindAncestorOfType<Shell.ShellView>()?.FindControl<Control>("SheetTitle"))?.Focus(_keyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
     }
 }
 #pragma warning restore MA0182

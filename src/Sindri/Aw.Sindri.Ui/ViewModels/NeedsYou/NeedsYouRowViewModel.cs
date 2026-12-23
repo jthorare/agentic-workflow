@@ -56,7 +56,8 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
     /// <summary>The name screen readers hear: the urgency word, the chip, the title and the id, and "new" while the row is unseen (§11.3).</summary>
     public string AccessibleName => Labels.NeedsYouRowName(UrgencyWord, Entry.Chip?.Word ?? "", Entry.Title, IdShown, Entry.Urgency == NeedsYouUrgency.Pulse && !_seen);
 
-    private string UrgencyWord => Entry.Urgency switch
+    // why: a question and a failure share the colour urgency, and nothing failed when a run asks
+    private string UrgencyWord => string.Equals(Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal) ? Labels.UrgencyQuestion : Entry.Urgency switch
     {
         NeedsYouUrgency.Pulse => Labels.UrgencyPulse,
         NeedsYouUrgency.Colour => Labels.UrgencyColour,
