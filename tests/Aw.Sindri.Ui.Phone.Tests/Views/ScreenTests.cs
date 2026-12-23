@@ -72,6 +72,28 @@ public sealed class ScreenTests
     });
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task Move_to_needs_no_scrolling_on_the_closed_phone_under_the_longest_title(double text) => OnUi(() =>
+    {
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            var window = Open("6j-card-longest-title");
+            var move = Assert.Single(window.GetVisualDescendants().OfType<Expander>(), static e => e.IsEffectivelyVisible);
+            var side = move.FindAncestorOfType<ScrollViewer>()!;
+            Assert.InRange(move.TranslatePoint(default, side)!.Value.Y + move.Bounds.Height, 44, side.Bounds.Height);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    [Theory]
     [InlineData("3-fingerprint", "It matches: trust this computer")]
     [InlineData("3b-fingerprint-changed", "Doesn't match: stop")]
     public Task The_safe_answer_is_the_filled_button_and_comes_first(string name, string first) => OnUi(() =>
@@ -105,15 +127,20 @@ public sealed class ScreenTests
     {
         // why: iOS gives the keyboard's size also as it goes away
         var (width, height) = _poses[pose];
-        var keyboard = new Rect(0, height, width, height * 0.4);
+        var keyboard = new Rect(0, height * 0.6, width, height * 0.4);
+        var below = new Rect(0, height, width, height * 0.4);
         var edges = new Thickness(0, 0, 85, 34);
         var view = new PhoneView();
 
-        view.Fit(edges, PhoneView.Covered(InputPaneState.Open, keyboard));
-        Assert.Equal(new Thickness(0, 0, 85, height * 0.4), view.Slot.Margin);
-        view.Fit(edges, PhoneView.Covered(InputPaneState.Closed, keyboard));
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Open, keyboard, height));
+        Assert.Equal(height * 0.4, view.Slot.Margin.Bottom, precision: 3);
+
+        // iOS calls a keyboard open and puts it below the screen after a fold, when a hardware keyboard is in use.
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Open, below, height));
         Assert.Equal(edges, view.Slot.Margin);
-        Assert.Equal(0, PhoneView.Covered(state: null, keyboard));
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Closed, keyboard, height));
+        Assert.Equal(edges, view.Slot.Margin);
+        Assert.Equal(0, PhoneView.Covered(state: null, keyboard, height));
     });
 
     // On the Duo a keyboard of 40% leaves these two boxes clear without any scrolling. So the keyboard here leaves less than they need, to put them under it.
