@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class HomeViewModel : ObservableObject
 {
     private static readonly (PhoneTab Tab, string Label)[] _labels =
-        [(PhoneTab.Boards, "Boards"), (PhoneTab.NeedsYou, "Needs You"), (PhoneTab.LiveWall, "Live Wall"), (PhoneTab.Mate, "Mate"), (PhoneTab.Quota, "Quota")];
+        [(PhoneTab.Boards, "Boards"), (PhoneTab.NeedsYou, "Needs You")];
 
     private LinkState _state = LinkState.Idle;
 
@@ -38,9 +38,6 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Gets a value indicating whether the Boards tab shows.</summary>
     public bool ShowsBoards => Boards is not null && Tab == PhoneTab.Boards;
 
-    /// <summary>Gets a value indicating whether the shown tab isn't built yet.</summary>
-    public bool ShowsLater => !ShowsNeedsYou && !ShowsBoards;
-
     /// <summary>Gets the computer's name.</summary>
     public string Name => Computer.Name;
 
@@ -55,7 +52,6 @@ internal sealed class HomeViewModel : ObservableObject
             OnChanged(nameof(Title));
             OnChanged(nameof(ShowsNeedsYou));
             OnChanged(nameof(ShowsBoards));
-            OnChanged(nameof(ShowsLater));
             Refresh();
         }
     }
