@@ -75,6 +75,24 @@ public sealed class BoardClosedIssueSweepTests
         Assert.Equal(["GH-5512"], result.Value.Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task GitHubClosedIssueReader_reads_an_issues_title_and_gives_none_without_one()   // GH-5952
+    {
+        using var handler = new StubHttpHandler(req => req.RequestUri?.AbsolutePath switch
+        {
+            "/repos/acme/app/issues/34" => JsonResponse(HttpStatusCode.OK, "{\"title\":\"Crash on start\",\"state\":\"open\"}"),
+            _ => JsonResponse(HttpStatusCode.NotFound, "{}"),
+        });
+        using var http = new HttpClient(handler);
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"));
+
+        var found = await reader.Title(new BoardIssueRef("GH-34", "acme/app"), Token);
+        var missing = await reader.Title(new BoardIssueRef("GH-35", "acme/app"), Token);
+        var noRepo = await reader.Title(new BoardIssueRef("GH-34", Repo: null), Token);
+
+        Assert.Equal(("Crash on start", null, null), (found, missing, noRepo));
+    }
+
     private static BoardCardRow Card(BoardId board, string id, string column, string issueKey, bool handsOff) =>
         new(BoardCardId.From(id), board, column, $"Title {issueKey}", issueKey, PrimaryPr: null, handsOff, Version: 1, DateTimeOffset.UnixEpoch, BoardCardIds.Local(id));
 

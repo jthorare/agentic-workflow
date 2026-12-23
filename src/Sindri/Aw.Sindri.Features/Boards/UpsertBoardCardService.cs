@@ -10,10 +10,11 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Adds a card or updates the one the same work has (issue 5247; desk, the owner's): names the work's source (a Linear issue by its immutable id, or a local id minted from the
-/// request's key, else from this command's id) and hands it to <see cref="IBoardCards.Upsert"/>.
+/// request's key, else from this command's id, or the issue a typed title names) and hands it to <see cref="IBoardCards.Upsert"/>.
 /// </summary>
 /// <param name="cards">The card writer.</param>
 /// <param name="callers">The caller.</param>
+/// <param name="pasted">Reads a title typed into the add box as an issue.</param>
 internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAccessor callers, PastedIssue? pasted = null) : IService<UpsertBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(UpsertBoardCardRequest request, CancellationToken cancellationToken)
@@ -30,10 +31,33 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
             return SindriErrors.InvalidInput.With("that is not a board id (sindri board list shows them)");
         }
 
-        var source = Source(request, caller.Value);
+        var wanted = await Wanted(request, board, caller.Value, cancellationToken).ConfigureAwait(false);
+        return wanted.IsError
+            ? wanted.Error
+            : BoardCardCalls.Answer(caller.Value, await cards.Upsert(wanted.Value, cancellationToken).ConfigureAwait(false));
+    }
+
+    // The card to write: the issue a typed title names (issue 5952), else the work the request names.
+    private async ValueTask<Result<BoardCardUpsert>> Wanted(UpsertBoardCardRequest request, BoardId board, CallerContext caller, CancellationToken cancellationToken)
+    {
+        if (pasted is not null && request is { TitleMayNameIssue: true, LinearIssue: null, IssueKey: null, LocalKey: null, PrimaryPr: null, Title: { } typed })
+        {
+            var named = await pasted.Read(board, typed, cancellationToken).ConfigureAwait(false);
+            if (named.IsError)
+            {
+                return named.Error;
+            }
+
+            if (named.Value is { } issue)
+            {
+                return new BoardCardUpsert(board, issue.Source, issue.Title, issue.IssueKey, request.Column, PrimaryPr: null);
+            }
+        }
+
+        var source = Source(request, caller);
         return source.IsError
             ? source.Error
-            : BoardCardCalls.Answer(caller.Value, await cards.Upsert(new BoardCardUpsert(board, source.Value, request.Title ?? string.Empty, request.IssueKey, request.Column, request.PrimaryPr), cancellationToken).ConfigureAwait(false));
+            : new BoardCardUpsert(board, source.Value, request.Title ?? string.Empty, request.IssueKey, request.Column, request.PrimaryPr);
     }
 
     private static Result<BoardCardSource> Source(UpsertBoardCardRequest request, CallerContext caller)

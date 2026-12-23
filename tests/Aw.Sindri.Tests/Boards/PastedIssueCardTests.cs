@@ -88,7 +88,8 @@ public sealed class PastedIssueCardTests
 
         var card = await Add(h, typed);
 
-        Assert.Equal((typed, (string?)null, BoardCardSource.Local), (card.Title, card.IssueKey, card.Source?.Kind));
+        Assert.Null(card.IssueKey);
+        Assert.Equal((typed, BoardCardSource.Local), (card.Title, card.Source?.Kind));
     }
 
     [Fact]
@@ -99,8 +100,7 @@ public sealed class PastedIssueCardTests
 
         var card = await Add(h, "#34", BoardCardsHarness.Work);
 
-        Assert.Equal(("#34", (string?)"GH-34"), (card.Title, card.IssueKey));   // the key the add already read from a leading number (#5809)
-        Assert.NotEqual("Crash on start", card.Title, StringComparer.Ordinal);
+        Assert.Equal(("#34", "GH-34"), (card.Title, card.IssueKey));   // the key the add already read from a leading number (#5809)
     }
 
     private sealed class Linear : IIssueTitleLookup
@@ -112,6 +112,6 @@ public sealed class PastedIssueCardTests
     private sealed class GitHub : IGitHubIssueTitleReader
     {
         public ValueTask<string?> Title(BoardIssueRef issue, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(issue is { Key: "GH-34", Repo: "acme/app" } ? "Crash on start" : null);
+            ValueTask.FromResult(string.Equals(issue.Key, "GH-34", StringComparison.Ordinal) && string.Equals(issue.Repo, "acme/app", StringComparison.Ordinal) ? "Crash on start" : null);
     }
 }
