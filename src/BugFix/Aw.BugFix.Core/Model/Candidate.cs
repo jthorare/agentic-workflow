@@ -62,7 +62,7 @@ public sealed record Candidate(
     public bool IsPartialFix => Run is { Passed: true } && Verdict?.Decision == JudgeDecision.Partial;
 
     // nothing another attempt could add: every part left unproven needs a deploy
-    internal bool EndsAttempts => IsPartialFix && Verdict!.OnlyProvableAfterDeploy;
+    internal bool EndsAttempts => IsPartialFix && Verdict is { OnlyProvableAfterDeploy: true };
 
     /// <summary>The status a report of this candidate records.</summary>
     /// <returns>Resolved or partial; a refusal without a passing run and one of those two decisions.</returns>
