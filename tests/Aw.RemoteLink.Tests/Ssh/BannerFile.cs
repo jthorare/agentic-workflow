@@ -5,7 +5,10 @@ internal sealed class BannerFile : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("aw-banner-");
 
-    internal BannerFile(string line) => File.WriteAllText(Path, line + "\n");
+    internal BannerFile(string line)
+    {
+        File.WriteAllText(Path, line + "\n");
+    }
 
     internal string Path => System.IO.Path.Combine(_root.FullName, "banner");
 

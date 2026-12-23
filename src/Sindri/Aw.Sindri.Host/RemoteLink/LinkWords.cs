@@ -25,7 +25,7 @@ internal static class LinkWords
             LinkFailure.ComputerChanged => SindriErrors.HostChanged.With($"{host}: {said} (fix: {Again(host)})"),
             LinkFailure.AccessEnded => Unpaired(host),
             LinkFailure.ForwardingRefused => SindriErrors.TunnelFailed.With($"the ssh server on {host} forbids port forwards (fix: allow them there, 'AllowTcpForwarding local' in its sshd_config)"),
-            LinkFailure.Cancelled or LinkFailure.Other or null => SindriErrors.TunnelFailed.With($"the tunnel to {host} didn't come up: {said}"),
+            LinkFailure.Cancelled or LinkFailure.Other or LinkFailure.SindriDataUnreadable or null => SindriErrors.TunnelFailed.With($"the tunnel to {host} didn't come up: {said}"),
             _ => SindriErrors.TunnelFailed.With($"the tunnel to {host} didn't come up: {said}"),
         };
     }

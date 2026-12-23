@@ -59,10 +59,7 @@ internal static partial class Composition
             .AddContextCore()
             .AddContextFeatures()
             .AddContextInfrastructure(ContextEnvironment(environment))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
-            .AddCodeIndexFeatures()
-            .AddRemoteLinkAnswers()
-            .AddSingleton<Aw.RemoteLink.Core.ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<TimeProvider>()))
-            .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment))   // 'sindri remote connect' (compose edge)
+            .AddCodeIndexFeatures().AddRemoteConnect(environment)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
             .AddTranscriptsInfrastructure(environment)   // the local agent transcripts (compose edge): ~/.claude, ~/.codex, ~/.cursor and the agent homes, read-only
             .AddSlackConnectorFactory()
@@ -87,6 +84,13 @@ internal static partial class Composition
             .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
             .AddHostedService<ExecutorService>()
             .AddScoped<IDoctorChecks, ExecutorDoctorChecks>();
+
+    /// <summary>What 'sindri remote connect' needs (compose edge).</summary>
+    private static IServiceCollection AddRemoteConnect(this IServiceCollection services, Func<string, string?> environment)
+        => services
+            .AddRemoteLinkAnswers()
+            .AddSingleton<Aw.RemoteLink.Core.ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<TimeProvider>()))
+            .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment));   // 'sindri remote connect' (compose edge)
 
     /// <summary>
     /// The CLI's client composition (#3727): what a verb that only calls the running control plane resolves (the clock, the
