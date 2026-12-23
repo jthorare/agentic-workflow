@@ -76,9 +76,7 @@ internal static class BoardRunFormatting
     {
         if (run.LockWait is { } wait)
         {
-            var queued = FormatElapsed(wait.Since, now);
-            var label = $"⏳ {LockWaitLabel(wait)}";
-            return queued.Length > 0 ? $"{label} · {queued} · {wf}" : $"{label} · {wf}";
+            return FormatQueuedText(wait, wf, now);
         }
 
         var step = ActiveStepLabel(run);
@@ -103,6 +101,13 @@ internal static class BoardRunFormatting
         }
 
         return string.Join(" · ", parts);
+    }
+
+    private static string FormatQueuedText(BoardCardLockWaitView wait, string wf, DateTimeOffset now)
+    {
+        var queued = FormatElapsed(wait.Since, now);
+        var label = $"⏳ {LockWaitLabel(wait)}";
+        return queued.Length > 0 ? $"{label} · {queued} · {wf}" : $"{label} · {wf}";
     }
 
     private static string LockWaitLabel(BoardCardLockWaitView wait) =>

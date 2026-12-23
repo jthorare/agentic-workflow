@@ -47,8 +47,7 @@ public sealed class AgentSwitchSignalsTests
     [Theory]
     [InlineData("""{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"usage_limit_exceeded"}}}""", true)]
     [InlineData("""{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"other"}}}""", false)]
-    [InlineData("""{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"usage_limit_exceeded"}}}
-{"type":"event_msg","payload":{"type":"task_started"}}""", false)]
+    [InlineData("""{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"usage_limit_exceeded"}}}""" + "\n" + """{"type":"event_msg","payload":{"type":"task_started"}}""", false)]
     public async Task A_codex_limit_is_read_from_the_newest_turn_of_the_rollout_in_the_worktree(string turns, bool expected)
     {
         using var home = new TempHome();

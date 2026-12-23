@@ -64,7 +64,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))   // 'board_settle' (REQ-10)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
-            .AddScoped<BoardLinearProjectSync>()
+            .AddScoped<AssignedSources>().AddScoped<BoardLinearProjectSync>()
             .AddScoped<ITriageBoardIntake, TriageBoardIntake>()
             .AddScoped<IValidator<SyncBoardLinearRequest>, AcceptAllValidator<SyncBoardLinearRequest>>().AddUngatedCommand<SyncBoardLinearRequest, SyncBoardLinearResponse, SyncBoardLinearService>()
             .AddScoped<IScheduledService, BoardLinearSyncService>().AddSingleton(BoardLinearSyncService.BuiltIn)   // 'board-linear-sync' (issue 5524): pulls Linear issues onto project-backed boards every 2m

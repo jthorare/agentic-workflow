@@ -10,6 +10,9 @@ internal sealed record BoardRemovedCard(string Id, string Title, string Column, 
     /// <summary>The line the list draws.</summary>
     public string Text => Labels.BoardRemovedLine(Title, Column);
 
+    /// <summary>The Restore button's text.</summary>
+    public string RestoreText { get; } = Labels.BoardRestoreCard;
+
     /// <summary>Accessible name of the row's Restore button.</summary>
     public string RestoreName => Labels.BoardRestoreCardName(Title);
 }

@@ -42,7 +42,12 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
             return new(Sentence(text["limit: ".Length..]), Raise);
         }
 
-        text = text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text;
+        return Diagnosed(text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text);
+    }
+
+    // the engine's failure kinds after the launch and exit heads are off
+    private static BoardStopReason Diagnosed(string text)
+    {
         if (text.StartsWith("lost", StringComparison.Ordinal))
         {
             return new("The agent session stopped reporting before it finished.", Retry);

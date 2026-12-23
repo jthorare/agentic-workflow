@@ -61,7 +61,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task A_started_receipt_left_behind_becomes_unknown_interrupted()
     {
-        Assert.True((await _receipts.Begin(_run, _node, 0, "true", "/tmp", Token)).Value);
+        Assert.True((await _receipts.Begin(new CommandStep(_run, _node, 0), "true", "/tmp", Token)).Value);
 
         Assert.Equal(1, (await _receipts.InterruptAll(Token)).Value);
 
@@ -88,7 +88,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
         var nudges = new Typed();
         var activities = new AgentTimerActivities(_timers, null!, null!, nudges, null!, null!);
 
-        var typed = await new ActivityEnvironment().RunAsync(() => activities.PromptAsync(timer.Id, timer.Launch.Value));
+        var typed = await new ActivityEnvironment().RunAsync(() => activities.PromptAsync(timer.Id.Value, timer.Launch.Value));
 
         Assert.True(typed);
         Assert.Equal(["Sindri timer fired: check CI Continue your step."], nudges.Lines);
@@ -100,9 +100,9 @@ public sealed class ReceiptsAndTimersTests : IDisposable
     {
         var address = NodeRunAddress.Of(_run, _node);
 
-        Assert.Equal(address.FollowUp("tmr_a"), address.FollowUp("tmr_a"));
-        Assert.NotEqual(address.FollowUp("tmr_a"), address.FollowUp("tmr_b"));
-        Assert.NotEqual(address.Launch(), address.FollowUp("tmr_a"));
+        Assert.Equal(address.FollowUp(WorkflowTimerId.From("tmr_a")), address.FollowUp(WorkflowTimerId.From("tmr_a")));
+        Assert.NotEqual(address.FollowUp(WorkflowTimerId.From("tmr_a")), address.FollowUp(WorkflowTimerId.From("tmr_b")));
+        Assert.NotEqual(address.Launch(), address.FollowUp(WorkflowTimerId.From("tmr_a")));
     }
 
     private async Task<string?> Status() => (await RecipeSessions.Read(_database, LedgerDatabase.ReceiptsAndTimersVersion, (string?)null, async ValueTask<Result<string?>> (session, token) =>
@@ -113,7 +113,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
 
     private static WorkflowTimer Timer(string note) => new()
     {
-        Id = "tmr_1",
+        Id = WorkflowTimerId.From("tmr_1"),
         Run = _run,
         Node = _node,
         ItemIndex = 0,

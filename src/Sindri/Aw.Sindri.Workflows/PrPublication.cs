@@ -8,6 +8,14 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="Until">When the wait gives up; set only for the wait.</param>
 internal sealed record PrPublication(string RepoPath, int Number, string Commit = "", bool Unchanged = false, DateTimeOffset? Until = null)
 {
+    /// <summary>Whether the step made no commit. A continued step (it has a saved branch) never reads as one: the interrupted run may have committed before this session started.</summary>
+    /// <param name="started">The launch.</param>
+    /// <param name="commit">The head the session left.</param>
+    /// <param name="emptyDiff">Read when the start head is unknown.</param>
+    /// <returns>Whether nothing was changed.</returns>
+    public static bool MadeNothing(AgentNodeLaunched started, string commit, bool emptyDiff) =>
+        started.Branch is null && (started.Launched.StartHead is { } start ? string.Equals(start, commit, StringComparison.OrdinalIgnoreCase) : emptyDiff);
+
     /// <summary>True when there is nothing left to wait for: the fix is in or the PR is closed.</summary>
     /// <param name="state">What was read.</param>
     /// <returns>Whether the wait is over.</returns>

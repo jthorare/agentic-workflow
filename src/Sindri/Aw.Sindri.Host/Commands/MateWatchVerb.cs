@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
@@ -9,10 +10,15 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>
 /// 'sindri mate watch --until-event [--after CURSOR] [--for DURATION] [--json]' (issue 5730): waits for one batch, prints it with its cursor and exits. Passing the
 /// cursor as --after on the next watch acknowledges the batch. It never starts the control plane. Exit 0 a batch or history, 1 --for passed (silent), 2 usage or a
-/// refused cursor, 3 another watch runs, 4 the connection broke or Sindri is not running, 5 the progress or the scan store can't be used.
+/// refused cursor, 3 another watch runs, 4 the connection broke or Sindri is not running and stayed so for ten minutes (a restart is ridden out), 5 the progress or the scan
+/// store can't be used.
 /// </summary>
-internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
+internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, TimeSpan? patience = null, TimeSpan? pause = null)
 {
+    // why: the Mate stops watching for good on exit 4, so a restart of Sindri must not reach it
+    private readonly TimeSpan _patience = patience ?? TimeSpan.FromMinutes(10);
+    private readonly TimeSpan _pause = pause ?? TimeSpan.FromSeconds(2);
+
     internal const string Usage = "mate watch --until-event [--after CURSOR] [--for DURATION] [--json]";
 
     // why: in MateEventKind's order
@@ -30,13 +36,7 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return 2;
         }
 
-        if (await ensureRunning(false, ct).ConfigureAwait(false) is { } down)
-        {
-            _ = await output.Error(down).ConfigureAwait(false);
-            return 4;
-        }
-
-        var answer = await client.Get<MateBatch>("/sindri/mate/events" + parsed.Query, ct).ConfigureAwait(false);
+        var answer = await Ask("/sindri/mate/events" + parsed.Query, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             _ = await output.Error(answer.Error).ConfigureAwait(false);
@@ -49,6 +49,23 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
         }
 
         return parsed.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Render(answer.Value.Value), 0).ConfigureAwait(false);
+    }
+
+    // the same cursor is safe to send again: what it acknowledges stays acknowledged, and a batch nobody received is replayed
+    private async Task<Result<ApiAnswer<MateBatch>>> Ask(string route, CancellationToken ct)
+    {
+        var since = TimeProvider.System.GetTimestamp();
+        while (true)
+        {
+            var down = await ensureRunning(false, ct).ConfigureAwait(false);
+            var answer = down is null ? await client.Get<MateBatch>(route, ct).ConfigureAwait(false) : down;
+            if (!answer.IsError || ExitCode(answer.Error) != 4 || TimeProvider.System.GetElapsedTime(since) >= _patience)
+            {
+                return answer;
+            }
+
+            await Task.Delay(_pause, TimeProvider.System, ct).ConfigureAwait(false);
+        }
     }
 
     private static int ExitCode(Error error)

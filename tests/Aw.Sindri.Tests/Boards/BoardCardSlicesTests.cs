@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -18,7 +19,13 @@ public sealed class BoardCardSlicesTests
 
     private static UpsertBoardCardService Upsert(BoardCardsHarness h) => new(h.Cards(), h.Boards.Slice.Callers);
 
-    private static GetBoardCardService Read(BoardCardsHarness h) => new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers);
+    private static GetBoardCardService Read(BoardCardsHarness h)
+    {
+        var none = new NoCardReplies();
+        var views = h.Boards.Views.Views;
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none);
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets));
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Work_with_no_ticket_gets_one_card_per_local_key()

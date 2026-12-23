@@ -41,7 +41,7 @@ internal sealed class BoardPrWorld
 
     public InMemorySindriStore Ledger => Poll.Connections.Ledger;
 
-    private static ConnectionName Name { get; } = ConnectionName.From("github:work");
+    private static ConnectionName Name { get; } = ConnectionName.Parse("github:work").Value;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 

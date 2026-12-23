@@ -41,9 +41,9 @@ public sealed record NodeRunAddress(WorkflowSlug Workflow, WorkflowRunId Run, No
     /// <summary>The launch id of the session a fired timer starts for this node run (issue 5555): made from the run, node, item and timer, so a retried activity never starts a second one.</summary>
     /// <param name="timerId">The timer.</param>
     /// <returns>The launch id.</returns>
-    public LaunchId FollowUp(string timerId)
+    public LaunchId FollowUp(WorkflowTimerId timerId)
     {
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"agent-timer:{Run.Value}:{Node.Value}:{ItemIndex}:{timerId}")));
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"agent-timer:{Run.Value}:{Node.Value}:{ItemIndex}:{timerId.Value}")));
         return LaunchId.From("LCH-" + Convert.ToHexStringLower(digest)[..32]);
     }
 

@@ -1,5 +1,5 @@
+using System.Globalization;
 using Aw.Context.Core.Linear;
-using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Linear;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,13 +21,13 @@ public sealed class LinearAssignmentsTests : IAsyncLifetime
     {
         _world = await LinearHubWorld.Start(static seed =>
         {
-            seed.Team("ENG").Team("OPS");
+            _ = seed.Team("ENG").Team("OPS");
             for (var i = 0; i < Many; i++)
             {
-                seed.Issue("ENG", $"Mine {i}", new FakeLinearIssueSeed { State = "In Progress", Assignee = "Fixture Viewer" });
+                _ = seed.Issue("ENG", string.Create(CultureInfo.InvariantCulture, $"Mine {i}"), new FakeLinearIssueSeed { State = "In Progress", Assignee = "Fixture Viewer" });
             }
 
-            seed.Issue("OPS", "Mine elsewhere", new FakeLinearIssueSeed { State = "Todo", Assignee = "Fixture Viewer" })
+            _ = seed.Issue("OPS", "Mine elsewhere", new FakeLinearIssueSeed { State = "Todo", Assignee = "Fixture Viewer" })
                 .Issue("ENG", "Finished", new FakeLinearIssueSeed { State = "Done", Assignee = "Fixture Viewer" })
                 .Issue("ENG", "Nobody's");
         });
@@ -46,7 +46,7 @@ public sealed class LinearAssignmentsTests : IAsyncLifetime
         var set = read.Value;
         Assert.Equal(Many + 1, set.Issues.Count);
         Assert.Contains(set.Issues, static i => i.Identifier.StartsWith("OPS-", StringComparison.Ordinal));
-        Assert.DoesNotContain(set.Issues, static i => i.Title is "Finished" or "Nobody's");
+        Assert.DoesNotContain(set.Issues, static i => string.Equals(i.Title, "Finished", StringComparison.Ordinal) || string.Equals(i.Title, "Nobody's", StringComparison.Ordinal));
         Assert.NotEqual(set.Viewer, set.Workspace);
         Assert.NotEmpty(set.WorkspaceKey);
     }

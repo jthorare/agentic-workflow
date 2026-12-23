@@ -14,6 +14,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
+using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 using static Aw.Sindri.Tests.ApiGoldens.WrapSessionScenarios;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -41,7 +42,7 @@ public sealed class RestartRecoveryTests
             await JobHost.ReleaseLease(first, ct);
         }
 
-        for (var restart = 1; restart <= 2; restart++)
+        for (var restart = 1U; restart <= 2; restart++)
         {
             await using var host = await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, home: home.Path, idScope: restart);
             await ViewScenarios.CatchUp(host, ct);
