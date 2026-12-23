@@ -32,6 +32,11 @@ internal sealed partial class WorkflowsPage
             if (panel.IsVisible && panel.TranslatePoint(default, _pages) is { } at)
             {
                 var wanted = GraphZoom.StageHeight(_pages.Viewport.Height, at.Y + _pages.Offset.Y, 16);
+                if (panel == RunPanel)
+                {
+                    wanted = NeededByRun(panel, wanted);
+                }
+
                 if (Math.Abs(panel.Height - wanted) > 0.5)
                 {
                     panel.Height = wanted;
@@ -39,4 +44,10 @@ internal sealed partial class WorkflowsPage
             }
         }
     }
+
+    // why: a run's graph is read, not edited, so it takes no more than its steps need (issue 5901); before the canvas has a width the window's height stands
+    private double NeededByRun(Border panel, double most) =>
+        RunCanvas.Graph is { Nodes.Count: > 0 } graph && RunCanvas.Canvas.Bounds.Width > 0
+            ? Math.Min(most, graph.NeededHeight(RunCanvas.Canvas.Bounds.Width, most, RunCanvas.TextScale) + panel.BorderThickness.Top + panel.BorderThickness.Bottom)
+            : most;
 }

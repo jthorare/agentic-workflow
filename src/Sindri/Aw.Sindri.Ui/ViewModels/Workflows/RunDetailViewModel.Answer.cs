@@ -5,6 +5,12 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>Answering a waiting step's question (<see cref="RunDetailViewModel"/>, continued).</summary>
 internal sealed partial class RunDetailViewModel
 {
+    /// <summary>The steps that wait for an answer, shown at the top of the page (issue 5901).</summary>
+    public IReadOnlyList<NodeRunViewModel> Questions => [.. Groups.SelectMany(static g => g.Runs).Where(static r => r.HasQuestion)];
+
+    /// <summary>True when a step waits for an answer.</summary>
+    public bool HasQuestions => Questions.Count > 0;
+
     private NodeRunViewModel? Row(string node, int item) =>
         Groups.SelectMany(static g => g.Runs).FirstOrDefault(r => r.ItemIndex == item && string.Equals(r.Node, node, StringComparison.Ordinal));
 

@@ -237,6 +237,8 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     private void Changed()
     {
         OnChanged(nameof(HasError));
+        OnChanged(nameof(Questions));
+        OnChanged(nameof(HasQuestions));
         OnChanged(nameof(HasFailure));
         OnChanged(nameof(HasOutputs));
         OnChanged(nameof(IsError));

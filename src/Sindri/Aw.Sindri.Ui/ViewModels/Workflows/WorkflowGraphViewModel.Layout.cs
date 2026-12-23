@@ -56,6 +56,20 @@ internal sealed partial class WorkflowGraphViewModel
         }
     }
 
+    /// <summary>The height a stage needs to show the whole graph at this width, never over what the window leaves it (issue 5901).</summary>
+    /// <param name="width">The canvas's width.</param>
+    /// <param name="maxHeight">The stage's height when the graph needs all of it.</param>
+    /// <param name="textScale">The text size setting as a factor.</param>
+    /// <returns>The stage's height, the zoom band included.</returns>
+    internal double NeededHeight(double width, double maxHeight, double textScale)
+    {
+        var fit = GraphFit.Compute(Layers(), width, maxHeight - GraphZoom.StripHeight, textScale);
+        var content = (fit.Height + (EndLabelHeight * textScale)) * fit.Zoom;   // a missing branch's words may hang under its card
+        return Math.Min(maxHeight, Math.Ceiling(content) + GraphZoom.StripHeight);
+    }
+
+    private GraphFitInput Layers() => new(_layers, [.. Edges.Select(e => (e.From, e.To))]);
+
     /// <summary>Puts every card where <see cref="GraphFit"/> wraps it for this canvas; the served positions then only give the layer order. Edges and missing-branch words follow the cards.</summary>
     /// <param name="canvasWidth">The canvas clip's width in pixels.</param>
     /// <param name="canvasHeight">The canvas clip's height in pixels.</param>
@@ -64,7 +78,7 @@ internal sealed partial class WorkflowGraphViewModel
     internal double Relayout(double canvasWidth, double canvasHeight, double textScale)
     {
         RelayoutCount++;
-        var fit = GraphFit.Compute(new GraphFitInput(_layers, [.. Edges.Select(e => (e.From, e.To))]), canvasWidth, canvasHeight, textScale);   // every card one line tall (#4203)
+        var fit = GraphFit.Compute(Layers(), canvasWidth, canvasHeight, textScale);   // every card one line tall (#4203)
         foreach (var node in Nodes)
         {
             if (fit.Cards.TryGetValue(node.Id, out var card))

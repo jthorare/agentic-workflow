@@ -490,6 +490,38 @@
         </Border>
         <Button x:Name="RunRetry" Content="{Binding Run.RetryText}" Click="OnRetryRun" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Run.RetryText}" />
       </StackPanel>
+      <!-- A waiting step's question and its answer controls (issue 5901): here, where a failed run says so, and nowhere else. -->
+      <ItemsControl x:Name="RunQuestions" ItemsSource="{Binding Run.Questions}" IsVisible="{Binding Run.HasQuestions}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="wf:NodeRunViewModel">
+            <Border Classes="callout attn" Margin="0,0,0,8" AutomationProperties.Name="{Binding QuestionHeading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="body-strong" Text="{Binding QuestionHeading}" TextWrapping="Wrap" />
+                <StackPanel Name="StepQuestion" Spacing="6">
+                  <SelectableTextBlock Name="StepQuestionText" Text="{Binding QuestionText}" TextWrapping="Wrap" AutomationProperties.Name="Question" />
+                  <SelectableTextBlock Name="StepQuestionObserved" Classes="caption subtle" Text="{Binding ObservedText}" IsVisible="{Binding HasObserved}" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding Choices}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="board:CardReplyChoice">
+                        <Button Classes.accent="{Binding Recommended}" Content="{Binding Label}" Click="OnChooseAnswer" IsEnabled="{Binding CanChoose}" Margin="0,0,6,6" AutomationProperties.Name="{Binding Label}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding TakesText}">
+                    <TextBox Name="StepAnswerBox" Text="{Binding AnswerDraft, Mode=TwoWay}" PlaceholderText="Your answer…" MaxLength="4000" AutomationProperties.Name="Answer" />
+                    <Button Grid.Column="1" Name="StepAnswerSend" Content="Answer" Click="OnSendAnswer" IsEnabled="{Binding CanSendAnswer}" AutomationProperties.Name="Send answer" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <Border x:Name="RunFailureName" Classes="run-failure" IsVisible="{Binding Run.HasFailure}" AutomationProperties.Name="{Binding Run.Failure.Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
         <StackPanel Spacing="8">
           <TextBlock Classes="body-strong" Text="{Binding Run.Failure.HeadingText}" AutomationProperties.AccessibilityView="Raw" />
@@ -553,26 +585,6 @@
                           </StackPanel>
                           <Button HorizontalAlignment="Left" Content="{Binding TakeOverText}" Click="OnTakeOverNode" IsVisible="{Binding CanTakeOver}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding TakeOverText}" />
                           <Button HorizontalAlignment="Left" Content="{Binding HandBackText}" Click="OnHandBackNode" IsVisible="{Binding CanHandBack}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding HandBackText}" />
-                          <StackPanel Name="StepQuestion" Spacing="6" IsVisible="{Binding HasQuestion}">
-                            <SelectableTextBlock Name="StepQuestionText" Text="{Binding QuestionText}" TextWrapping="Wrap" AutomationProperties.Name="Question" />
-                            <SelectableTextBlock Name="StepQuestionObserved" Classes="caption subtle" Text="{Binding ObservedText}" IsVisible="{Binding HasObserved}" TextWrapping="Wrap" />
-                            <ItemsControl ItemsSource="{Binding Choices}">
-                              <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                  <WrapPanel />
-                                </ItemsPanelTemplate>
-                              </ItemsControl.ItemsPanel>
-                              <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="board:CardReplyChoice">
-                                  <Button Classes.accent="{Binding Recommended}" Content="{Binding Label}" Click="OnChooseAnswer" IsEnabled="{Binding CanChoose}" Margin="0,0,6,6" AutomationProperties.Name="{Binding Label}" />
-                                </DataTemplate>
-                              </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding TakesText}">
-                              <TextBox Name="StepAnswerBox" Text="{Binding AnswerDraft, Mode=TwoWay}" PlaceholderText="Your answer…" MaxLength="4000" AutomationProperties.Name="Answer" />
-                              <Button Grid.Column="1" Name="StepAnswerSend" Content="Answer" Click="OnSendAnswer" IsEnabled="{Binding CanSendAnswer}" AutomationProperties.Name="Send answer" />
-                            </Grid>
-                          </StackPanel>
                           <TextBlock Classes="caption" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
                           <Button x:Name="EditFailedStep" HorizontalAlignment="Left" Content="{Binding EditStepText}" Click="OnEditFailedStep" IsVisible="{Binding CanEditStep}" AutomationProperties.Name="{Binding EditStepText}" />
                           <Button x:Name="RerunFromHere" HorizontalAlignment="Left" Content="{Binding RerunText}" Click="OnRerunStep" IsVisible="{Binding CanRerun}" IsEnabled="{Binding CanPressRerun}" AutomationProperties.Name="{Binding RerunText}" />
