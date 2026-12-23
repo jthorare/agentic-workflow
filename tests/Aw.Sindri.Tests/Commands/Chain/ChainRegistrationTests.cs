@@ -137,7 +137,7 @@ public sealed class ChainRegistrationTests : IDisposable
         || service.GenericTypeArguments[0] == typeof(Features.RemoveSessionWorktree.RemoveSessionWorktreeRequest);
 
     // A restart starts an agent, which takes seconds, and a paired phone can ask for one; restarts wait for each other inside the service.
-    [Fact]
+    [Fact, Trait("Lane", "unit")]
     public void The_mate_restart_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateRestart, expectedCount: 1);
 
     private static bool IsMateRestart(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.RestartMateRequest);
