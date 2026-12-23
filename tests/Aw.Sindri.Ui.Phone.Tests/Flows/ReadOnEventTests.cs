@@ -56,6 +56,7 @@ public sealed class ReadOnEventTests : IDisposable
     {
         var (home, needsYou, _) = Home();
         var stream = Stream(8);
+        _ = _sindri.Open.Add(Events);
         await Start(home);
         var before = Count(Rows);
         _sindri.Drop(Rows);
@@ -64,13 +65,30 @@ public sealed class ReadOnEventTests : IDisposable
         await Settle();
         _sindri.On(Rows, Waiting(8, question: true));
 
-        // why: less than the wait before the stream is listened to again, which would read everything anyway
+        // why: the stream stays open, so only the read being made again can bring it
         for (var i = 0; i < 4 && needsYou.Cards.Count == 0; i++)
         {
             _clock.Advance(TimeSpan.FromSeconds(1));
             await Settle();
         }
 
+        _ = Assert.Single(needsYou.Cards);
+    });
+
+    [Fact]
+    public void The_history_is_not_streamed_from_its_start_when_the_first_read_fails() => UiPump.Run(async () =>
+    {
+        var (home, needsYou, _) = Home();
+        _ = Stream(8);
+        _sindri.Drop(Rows);
+        home.Follow(LinkState.Connected(5000));
+        await Until(() => Count(Rows) == 1);
+        await Settle();
+        Assert.Equal(0, Count(Events));
+
+        _sindri.On(Rows, Waiting(8, question: true));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await Until(() => Count(Events) == 1);
         _ = Assert.Single(needsYou.Cards);
     });
 
@@ -116,6 +134,7 @@ public sealed class ReadOnEventTests : IDisposable
     {
         var (home, _, boards) = Home();
         var stream = Stream(8);
+        _ = _sindri.Open.Add(Events);
         home.Tab = "Boards";
         await Start(home);
         var before = Count(Board);
@@ -126,7 +145,7 @@ public sealed class ReadOnEventTests : IDisposable
         await Settle();
         _sindri.On(Board, Cards("New card"));
 
-        // why: less than the wait before the stream is listened to again, which would read everything anyway
+        // why: the stream stays open, so only the read being made again can bring it
         for (var i = 0; i < 4 && boards.Cards is not [{ Title: "New card" }]; i++)
         {
             _clock.Advance(TimeSpan.FromSeconds(1));
@@ -134,6 +153,37 @@ public sealed class ReadOnEventTests : IDisposable
         }
 
         Assert.Equal("New card", Assert.Single(boards.Cards).Title);
+        Assert.Null(boards.Problem);
+    });
+
+    [Fact]
+    public void A_board_that_keeps_failing_is_read_again_alone_and_holds_up_no_event() => UiPump.Run(async () =>
+    {
+        var (home, needsYou, boards) = Home();
+        var stream = Stream(8);
+        _ = _sindri.Open.Add(Events);
+        _sindri.Drop(Board);
+        home.Tab = "Boards";
+        await Start(home);
+        Assert.NotNull(boards.Problem);
+        var (rows, board) = (Count(Rows), Count(Board));
+
+        for (var i = 0; i < 10; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Settle();
+        }
+
+        Assert.Equal(rows, Count(Rows));
+        Assert.InRange(Count(Board) - board, 3, 7);
+
+        _sindri.On(Rows, Waiting(8, question: true));
+        stream.SetResult();
+        await Until(() => needsYou.Badge is not null);
+
+        _sindri.On(Board, Cards("New card"));
+        _clock.Advance(LiveReads.Again);
+        await Until(() => boards.Cards is [{ Title: "New card" }]);
         Assert.Null(boards.Problem);
     });
 
@@ -179,7 +229,7 @@ public sealed class ReadOnEventTests : IDisposable
         var computer = ComputerId.Create("studio").Value;
         var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), computer, _clock);
         static Uri Address() => RemoteSindri.Address(5000);
-        var needsYou = new NeedsYouViewModel(api, Address, new FakeAppLock());
+        var needsYou = new NeedsYouViewModel(api, Address, new FakeAppLock(), _clock);
         var boards = new BoardsViewModel(api, Address);
         var home = new HomeViewModel(
             new Computer(computer, "studio-mac", "studio-mac.local", "dev"),

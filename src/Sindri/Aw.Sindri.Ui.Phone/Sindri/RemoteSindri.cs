@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
@@ -18,6 +20,10 @@ internal static class RemoteSindri
     /// <summary>The one client the app calls Sindri with.</summary>
     internal static HttpMessageHandler Shared { get; } = Handler();
 
+    // The client sends a call without a token when it can't be read. This phone's call would only be refused then, for a reason that isn't true, so it stays here
+    // and gets the true one, in the shape of a refusal by Sindri.
+    private const string KeyUnread = """{"title":"PHONE-KEY-UNREAD","detail":"This phone couldn't read its key for this computer, so nothing was sent. Unlock the phone and try again."}""";
+
     // A removed phone's reads are refused long before the link's next probe: each refusal asks for that probe now.
 #pragma warning disable CA2000 // why: the client lives as long as the screens that hold it, and the handler under it is the app's own
     internal static HttpClient Watched(HttpMessageHandler sindri, Action refused) => new(new Refusals(sindri, refused), disposeHandler: false);
@@ -27,15 +33,20 @@ internal static class RemoteSindri
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
     internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
-        new(http, new Credential(secrets, computer), clock);
+        new(http, new Credential(secrets, computer, unreadIsIo: true), clock);
 
     /// <summary>The live terminal's socket, with this phone's credential on the upgrade.</summary>
-    internal static ITerminalConnector Terminals(ILinkSecrets secrets, ComputerId computer) => new WebSocketTerminalConnector(new Credential(secrets, computer), onUpgrade: true);
+    internal static ITerminalConnector Terminals(ILinkSecrets secrets, ComputerId computer) => new WebSocketTerminalConnector(new Credential(secrets, computer, unreadIsIo: false), onUpgrade: true);
 
     private sealed class Refusals(HttpMessageHandler sindri, Action refused) : DelegatingHandler(sindri)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (!request.Headers.Contains("X-Sindri-Token"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent(KeyUnread, Encoding.UTF8, "application/problem+json") };
+            }
+
             var answer = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (answer.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -46,12 +57,21 @@ internal static class RemoteSindri
         }
     }
 
-    // Read at each call, so a pairing that ends or starts again is what goes out.
-    private sealed class Credential(ILinkSecrets secrets, ComputerId computer) : IHumanTokenSource
+    // Read at each call, so a pairing that ends or starts again is what goes out. The client expects a token that can't be read to be an IOException.
+    private sealed class Credential(ILinkSecrets secrets, ComputerId computer, bool unreadIsIo) : IHumanTokenSource
     {
         public string Location => "the phone's keychain";
 
-        public async ValueTask<string?> Read(CancellationToken cancellationToken) =>
-            (await secrets.Load(computer, cancellationToken).ConfigureAwait(false)).Credential?.Value;
+        public async ValueTask<string?> Read(CancellationToken cancellationToken)
+        {
+            try
+            {
+                return (await secrets.Load(computer, cancellationToken).ConfigureAwait(false)).Credential?.Value;
+            }
+            catch (CryptographicException refused) when (unreadIsIo)
+            {
+                throw new IOException(refused.Message, refused);
+            }
+        }
     }
 }

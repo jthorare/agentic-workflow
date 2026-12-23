@@ -263,6 +263,21 @@ computed independently of the C# code.
 its `baseSha`). A failed check freezes nothing (exit 1); the same hash again says `already frozen`; a packet whose
 `packet.json` records `status: frozen` and its `hash` freezes to the same hash, since neither is hashed.
 
+## Mission import (Sindri)
+
+Sindri imports a mission packet with two of these rules, in process (`TaskPlanChecks`): the graph rules
+(`PKT-GRAPH-001`, `PKT-GRAPH-002`) and the write-scope rules (`PKT-SCOPE-001`, `PKT-SCOPE-002`). A mission packet has
+no `packet.json`. Sindri reads three files and the stage cards they name.
+
+| File | Schema |
+|---|---|
+| `plan/tasks.json` | `schemas/packets/tasks.schema.json`; task ids are `S1`, `S2` and so on |
+| `plan/mission.json` | `schemas/packets/mission.schema.json` |
+| `plan/decisions.json` | `schemas/packets/mission-decisions.schema.json` |
+
+`tests/fixtures/missions/example/` holds a filled example. Every refusal is `SND-MISSION-015` and names the file or
+the rule. The profile's `missions.sharedFiles` globs do not count for the overlap rule.
+
 ## Exit codes and errors
 
 | Exit | When |
