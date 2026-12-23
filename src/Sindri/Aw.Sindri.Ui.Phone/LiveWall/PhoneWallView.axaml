@@ -3,7 +3,7 @@
              xmlns:w="using:Aw.Sindri.Ui.Phone.LiveWall"
              x:Class="Aw.Sindri.Ui.Phone.LiveWall.PhoneWallView"
              x:DataType="w:PhoneWallViewModel">
-  <!-- The Live Wall tab (mobile mockup 8): pills to switch, one terminal, swipe between panes. -->
+  <!-- The Live Wall tab (mobile mockup 8): pills to switch, one terminal closed and two from 700 points on, swipe between panes. -->
   <DockPanel>
     <ScrollViewer DockPanel.Dock="Top" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
       <ItemsControl x:Name="WallPills" ItemsSource="{Binding Pills}" Margin="12,4">
@@ -26,7 +26,11 @@
     <TextBlock DockPanel.Dock="Top" Margin="16,8" TextWrapping="Wrap" Text="{Binding Message}"
                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <Border x:Name="WallPane" Background="Transparent">
-      <ContentControl Content="{Binding Pane}" />
+      <ItemsControl ItemsSource="{Binding Panes}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
     </Border>
   </DockPanel>
   <UserControl.Styles>

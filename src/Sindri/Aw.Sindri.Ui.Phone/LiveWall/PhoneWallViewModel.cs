@@ -1,35 +1,78 @@
+using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.LiveWall;
 
 /// <summary>
-/// The phone's Live Wall tab: one pane at a time, a pill per live session, and a swipe to the next. Only the shown pane has a terminal; leaving a pane
-/// or the tab closes it, so nothing streams that nobody sees.
+/// The phone's Live Wall tab: one pane closed, two side by side from <see cref="TwoPaneWidth"/> points on, a pill per live session, and a swipe to the
+/// next. Only a shown pane has a terminal; leaving a pane or the tab closes it, so nothing streams that nobody sees.
 /// </summary>
-/// <param name="list">Reads the live sessions.</param>
-/// <param name="open">Opens a terminal of one session.</param>
-internal sealed class PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open) : ObservableObject, IDisposable
+internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposable
 {
+    internal const double TwoPaneWidth = 700;
+
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
+    private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
+    private readonly Func<WallTarget, IWallTerminal> _open;
+    private readonly List<(string Ref, IWallTerminal Terminal)> _terminals = [];
     private IReadOnlyList<SessionRowView> _sessions = [];
-    private IWallTerminal? _terminal;
     private string? _selected;
-    private string? _openRef;
+    private int _columns = 1;
     private bool _shown;
+
+    /// <summary>The wall of the connected computer.</summary>
+    /// <param name="context">What a tab of that computer gets.</param>
+    /// <returns>The wall.</returns>
+    internal static PhoneWallViewModel For(PhoneTabContext context) => new(
+        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context));
+
+    /// <summary>A wall over one computer's sessions.</summary>
+    /// <param name="list">Reads the live sessions.</param>
+    /// <param name="open">Opens a terminal of one session.</param>
+    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open)
+    {
+        (_list, _open) = (list, open);
+        Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
+    }
+
+    /// <inheritdoc />
+    public PhoneCommand Reload { get; }
 
     /// <summary>Gets one pill per session.</summary>
     public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>Gets the terminal that shows, or null.</summary>
-    public Control? Pane { get; private set => Set(ref field, value); }
+    /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
+    public ObservableCollection<Control?> Panes { get; } = [];
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <inheritdoc />
+    public void Shown(bool on)
+    {
+        if (on)
+        {
+            Show();
+        }
+        else
+        {
+            Hide();
+        }
+    }
+
+    /// <summary>The screen's width changed: the phone was opened, closed or turned.</summary>
+    /// <param name="width">The tab's width in points.</param>
+    internal void SetWidth(double width)
+    {
+        _columns = width >= TwoPaneWidth ? 2 : 1;
+        Sync();
+    }
 
     /// <summary>The tab came on screen.</summary>
     internal void Show()
@@ -38,7 +81,7 @@ internal sealed class PhoneWallViewModel(Func<CancellationToken, Task<Result<Ses
         Sync();
     }
 
-    /// <summary>The tab left the screen: the terminal closes.</summary>
+    /// <summary>The tab left the screen: the terminals close.</summary>
     internal void Hide()
     {
         _shown = false;
@@ -50,7 +93,7 @@ internal sealed class PhoneWallViewModel(Func<CancellationToken, Task<Result<Ses
     /// <returns>When the list is in.</returns>
     internal async Task Refresh(CancellationToken cancellationToken)
     {
-        var read = await list(cancellationToken).ConfigureAwait(true);
+        var read = await _list(cancellationToken).ConfigureAwait(true);
         if (read.IsError)
         {
             Message = "Couldn't read the sessions: " + read.Error.Message;
@@ -96,16 +139,35 @@ internal sealed class PhoneWallViewModel(Func<CancellationToken, Task<Result<Ses
             string.Equals(s.Ref, _selected, StringComparison.Ordinal),
             new PhoneCommand(() => Select(s.Ref))))];
 
-        var wanted = _shown ? _sessions.FirstOrDefault(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)) : null;
-        if (string.Equals(wanted?.Ref, _openRef, StringComparison.Ordinal))
+        var wanted = Wanted();
+        for (var i = _terminals.Count - 1; i >= 0; i--)
         {
-            return;
+            if (!wanted.Exists(s => string.Equals(s.Ref, _terminals[i].Ref, StringComparison.Ordinal)))
+            {
+                _terminals[i].Terminal.Dispose();
+                _terminals.RemoveAt(i);
+                Panes.RemoveAt(i);
+            }
         }
 
-        _terminal?.Dispose();
-        _openRef = wanted?.Ref;
-        _terminal = wanted is null ? null : open(new WallTarget(wanted.Provider, wanted.Id));
-        Pane = _terminal?.View;
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (i < _terminals.Count && string.Equals(_terminals[i].Ref, wanted[i].Ref, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var terminal = _open(new WallTarget(wanted[i].Provider, wanted[i].Id));
+            _terminals.Insert(i, (wanted[i].Ref, terminal));
+            Panes.Insert(i, terminal.View);
+        }
+    }
+
+    // why: whole pages of panes, so picking the neighbor that already shows moves nothing
+    private List<SessionRowView> Wanted()
+    {
+        var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected ?? string.Empty);
+        return !_shown || at < 0 ? [] : [.. _sessions.Skip(at - (at % _columns)).Take(_columns)];
     }
 
     private static PhoneTone ToneOf(string state) => state switch

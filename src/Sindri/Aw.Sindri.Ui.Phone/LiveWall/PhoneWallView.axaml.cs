@@ -7,10 +7,8 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.LiveWall;
 
-#pragma warning disable MA0182 // why: the tab frame places it in a data template, which the analyzer cannot see
 /// <summary>The Live Wall tab. A sideways drag across the pane steps to the next or the previous session.</summary>
 internal sealed partial class PhoneWallView : UserControl
-#pragma warning restore MA0182
 {
     private const double SwipeDistance = 60;
 
@@ -21,11 +19,21 @@ internal sealed partial class PhoneWallView : UserControl
         InitializeComponent();
         WallPane.AddHandler(PointerPressedEvent, (_, e) => _from = e.GetPosition(this), RoutingStrategies.Tunnel, handledEventsToo: true);
         WallPane.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        SizeChanged += (_, _) => Measured();
+        DataContextChanged += (_, _) => Measured();
     }
 
     public static IValueConverter IsOk { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Ok);
 
     public static IValueConverter IsWarning { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Warning);
+
+    private void Measured()
+    {
+        if (Bounds.Width > 0 && DataContext is PhoneWallViewModel wall)
+        {
+            wall.SetWidth(Bounds.Width);
+        }
+    }
 
     private void OnReleased(object? sender, PointerReleasedEventArgs e)
     {

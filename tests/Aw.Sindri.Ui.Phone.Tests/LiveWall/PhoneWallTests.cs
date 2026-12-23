@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 
@@ -17,7 +18,7 @@ public sealed class PhoneWallTests
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private PhoneWallViewModel Wall() => new(
-        _ => Task.FromResult<Result<SessionList>>(_refused is { } no ? no : new SessionList([.. _sessions], [], [])),
+        _ => Task.FromResult<Result<SessionList>>(_refused is { } no ? no : new SessionList([.. _sessions], [], [], new SessionListCounts(_sessions.Count, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
         target =>
         {
             var terminal = new FakeTerminal(target.Id);
@@ -29,7 +30,7 @@ public sealed class PhoneWallTests
 
     private static SessionRowView Session(string id, string state = "running") => new(
         "claude-code/" + id, "claude-code", "Claude", id, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
-        new SessionHostView("tmux", "tmux", "tmux", 0), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch, new SessionFocusView("none", Possible: false, Why: null),
+        new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch, new SessionFocusView("none", Possible: false, Why: null),
         Title: "t-" + id, Pid: null);
 
     [Fact]
@@ -42,9 +43,9 @@ public sealed class PhoneWallTests
         Assert.Empty(_opened);
         wall.Show();
 
-        Assert.Equal(["a"], Streaming);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
         wall.Select("claude-code/b");
-        Assert.Equal(["b"], Streaming);
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
         wall.Hide();
         Assert.Empty(Streaming);
     }
@@ -58,11 +59,11 @@ public sealed class PhoneWallTests
         await wall.Refresh(Cancel);
 
         wall.Step(-1);
-        Assert.Equal(["a"], Streaming);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
         wall.Step(1);
         wall.Step(1);
 
-        Assert.Equal(["b"], Streaming);
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
         Assert.Equal([false, true], wall.Pills.Select(static p => p.IsSelected));
         Assert.Equal(2, _opened.Count);
     }
@@ -80,12 +81,13 @@ public sealed class PhoneWallTests
 
         _sessions.RemoveAt(0);
         await wall.Refresh(Cancel);
-        Assert.Equal(["b"], Streaming);
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
 
         _sessions.Clear();
         await wall.Refresh(Cancel);
         Assert.Empty(Streaming);
-        Assert.Equal((null, PhoneWallViewModel.NoSessions), (wall.Pane, wall.Message));
+        Assert.Empty(wall.Panes);
+        Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
     }
 
     [Fact]
@@ -99,9 +101,43 @@ public sealed class PhoneWallTests
         _refused = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
         await wall.Refresh(Cancel);
 
-        Assert.Equal(["a"], Streaming);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
         Assert.Contains("not running", wall.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task The_wall_streams_only_while_its_tab_shows()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+
+        await wall.Reload.Run();
+        Assert.Empty(_opened);
+        wall.Shown(on: true);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        wall.Shown(on: false);
+
+        Assert.Empty(Streaming);
+    }
+
+    [Fact]
+    public async Task An_opened_phone_shows_two_panes_and_keeps_the_one_already_open()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c")]);
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        wall.SetWidth(866);
+        Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
+        wall.SetWidth(466);
+
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(2, _opened.Count);
+    }
+
+    [Fact]
+    public void Live_Wall_is_a_tab_of_a_connected_computer() => Assert.Contains("Wall", PhoneTabs.All.Select(static t => t.Label), StringComparer.Ordinal);
 
     private sealed class FakeTerminal(string id) : IWallTerminal
     {

@@ -13,9 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// The read-only live terminal of one session. It is drawn at the computer's own width and panned, never refitted, so the phone opening, closing or turning
 /// keeps the place and changes nothing on the computer.
 /// </summary>
-#pragma warning disable MA0182 // why: its one user is the Live Wall tab on team5/phone-wall, which isn't merged here yet
 internal sealed class PhoneTerminal : IWallTerminal
-#pragma warning restore MA0182
 {
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
