@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_53() =>
-        Assert.Equal(54, ViewSchema.Version);   // BoardAssignee's namespace is part of the row-shape hash (#5799)
+    public void Version_is_54() =>
+        Assert.Equal(54, ViewSchema.Version);   // the card row carries notes, priority, due date and labels (#5808)
 }
