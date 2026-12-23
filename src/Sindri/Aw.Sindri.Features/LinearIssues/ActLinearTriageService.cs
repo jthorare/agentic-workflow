@@ -33,7 +33,7 @@ internal sealed class ActLinearTriageService(
     public async ValueTask<Result<ActLinearTriageResponse>> Handle(ActLinearTriageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Triaging a Linear issue") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "Triaging a Linear issue") is { } refused)
         {
             return refused;
         }

@@ -52,9 +52,14 @@ public sealed class CallerHost : IAsyncLifetime
         _ = app.MapGet("/test/caller", (ICallerContextAccessor callers) => callers.Current is { } caller ? caller.Class + "|" + caller.Launch?.Value : "none");
 
     /// <summary>Builds and starts a host over <paramref name="environment"/>, holding the lease and <paramref name="token"/>.</summary>
-    public static async Task<WebApplication> Start(Func<string, string?> environment, HumanToken token, Action<WebApplication>? map = null)
+    public static async Task<WebApplication> Start(Func<string, string?> environment, HumanToken token, Action<WebApplication>? map = null, Action<IServiceCollection>? more = null)
     {
-        var app = LoopbackBinding.Build([], environment, TimeProvider.System, NoTemporal.Use);   // the Temporal side is faked: these tests are about the API
+        // the Temporal side is faked: these tests are about the API
+        var app = LoopbackBinding.Build([], environment, TimeProvider.System, services =>
+        {
+            NoTemporal.Use(services);
+            more?.Invoke(services);
+        });
         _ = Pipeline.Configure(app);
         await using (var scope = app.Services.CreateAsyncScope())
         {
