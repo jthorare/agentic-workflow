@@ -219,7 +219,7 @@
 
   function draw() {
     var picks = boards.length < 2 ? [] : boards.map(function (b) {
-      return pill(b.name, b.id === boardId, function () { boardId = b.id; radar = false; lost('Loading…'); read(); });
+      return pill(b.name, b.id === boardId, function () { boardId = b.id; radar = false; drawn = null; lost('Loading…'); read(); });
     });
     byId('boards').replaceChildren.apply(byId('boards'), picks);
     if (!shown) {
