@@ -23,6 +23,7 @@ public static class BypassFlags
         PolicyForm.ClaudeSettingsFile or PolicyForm.Antigravity => ClaudeSkip,
         PolicyForm.CodexOverrides => CodexBypass,
         PolicyForm.CursorConfig => Yolo,
+        PolicyForm.None => null,
         _ => null,
     };
 
@@ -39,6 +40,7 @@ public static class BypassFlags
             PolicyForm.CodexOverrides => argv.Contains(Yolo, StringComparer.Ordinal) ? argv : Append(argv, CodexBypass),   // why: --yolo is its short name, and codex exits on the switch twice (#4353)
             PolicyForm.CursorConfig => argv.Contains("--force", StringComparer.Ordinal) ? argv : Append(argv, Yolo),
             PolicyForm.Antigravity => argv.Contains(ClaudeSkip, StringComparer.Ordinal) ? argv : [argv[0], ClaudeSkip, .. argv.Skip(1)],   // why: agy stops reading flags at the prompt
+            PolicyForm.None => argv,
             _ => argv,
         };
     }

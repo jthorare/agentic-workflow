@@ -19,18 +19,28 @@ internal sealed record ReplyMutation(BoardCardReplyRequested Request, ReplyDesti
         "AND type IN ($kind) AND json_extract(payload_json, '$.card') = $card " +
         "ORDER BY seq DESC LIMIT 1 ";
 
+    // why: a flag write sets hands-off, and so does a restore that held the card (BoardCardArchiveSet.Hold); the later of the two is the card's flag
+    private const string LatestHandsOff = "SELECT CASE type WHEN 'board.card.flags.set' THEN json_extract(payload_json, '$.handsOff') ELSE 1 END " +
+        "FROM events INDEXED BY events_reply_card_state " +
+        "WHERE type GLOB 'board.card.*' AND json_valid(payload_json) " +
+        "AND type IN ('board.card.flags.set','board.card.archive.set') AND json_extract(payload_json, '$.card') = $card " +
+        "AND (type='board.card.flags.set' OR json_extract(payload_json, '$.hold') IS NOT NULL) " +
+        "ORDER BY seq DESC LIMIT 1 ";
+
     // Each scalar subquery is one index seek. Target resolution supplies the last observed link sequence.
     internal static readonly string Acceptable = "SELECT EXISTS(SELECT 1 FROM events WHERE idempotency_key=$added) " +
         "AND NOT EXISTS(SELECT 1 FROM events WHERE idempotency_key=$removed) " +
-        "AND $version=COALESCE((SELECT json_extract(payload_json, '$.version') FROM events INDEXED BY events_reply_card_version " +
+        "AND $version=MAX(COALESCE((SELECT json_extract(payload_json, '$.version') FROM events INDEXED BY events_reply_card_version " +
         "WHERE type IN ('board.card.updated','board.card.moved','board.card.pr.bound','board.card.flags.set','board.card.reopened') " +
-        "AND json_valid(payload_json) AND json_extract(payload_json, '$.card')=$card ORDER BY json_extract(payload_json, '$.version') DESC LIMIT 1),1) " +
+        "AND json_valid(payload_json) AND json_extract(payload_json, '$.card')=$card ORDER BY json_extract(payload_json, '$.version') DESC LIMIT 1),1), " +
+        // why: removing and restoring a card bump its version too; that type is outside the version index, so it is read through the state index
+        "COALESCE(json_extract(( " + Latest.Replace("$kind", "'board.card.archive.set'", StringComparison.Ordinal) + "), '$.version'), 1)) " +
         "AND NOT EXISTS(SELECT 1 FROM events INDEXED BY events_reply_card_state " +
         "WHERE type GLOB 'board.card.*' AND json_valid(payload_json) " +
         "AND type IN ('board.card.linked','board.card.pr.bound','board.card.link.conflicted') " +
         "AND json_extract(payload_json, '$.card')=$card AND seq > $resolved) " +
-        "AND NOT COALESCE(json_extract(( " + Latest.Replace("$kind", "'board.card.flags.set'", StringComparison.Ordinal) + "), '$.handsOff'), 0) " +
-        "AND NOT COALESCE(json_extract(( " + Latest.Replace("$kind", "'board.card.moved','board.card.reopened'", StringComparison.Ordinal) + "), '$.archived'), 0) ";
+        "AND NOT COALESCE(( " + LatestHandsOff + "), 0) " +
+        "AND NOT COALESCE(json_extract(( " + Latest.Replace("$kind", "'board.card.moved','board.card.reopened','board.card.archive.set'", StringComparison.Ordinal) + "), '$.archived'), 0) ";
 
     internal async ValueTask<Result<Unit>> Apply(SqliteUnitOfWork session, LedgerEntry entry, LedgerAppend append, CancellationToken cancellationToken)
     {

@@ -91,7 +91,7 @@ public sealed class StepFormsTests
         var open = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs()).Value;
         var resume = ArgvBuilder.Build(entry, LaunchMode.Resume, Inputs()).Value;
 
-        Assert.Single(open, a => string.Equals(a, flag, StringComparison.Ordinal));
+        _ = Assert.Single(open, a => string.Equals(a, flag, StringComparison.Ordinal));
         Assert.Contains(flag, resume, StringComparer.Ordinal);
     }
 
