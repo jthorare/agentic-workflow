@@ -14,6 +14,8 @@ The run's `trigger` holds `kind` (`connection_event`), `connection`, `event`, `d
 
 `github.pr.checks` fires when every check run on an open pull request's head has finished. Its `conclusion` is `red` or `green`, never GitHub's word for one run (`failure`, `success`), and `failing` lists the red runs. To act on failed checks, filter on `trigger.conclusion == "red"`. A re-run that ends red on the same head is a new event.
 
+A cancelled run is never red. When a newer run of the same check replaced it, it does not count. When nothing replaced it, the head is neither red nor green and no event fires.
+
 ## What the service does
 
 1. Every 30 seconds `workflow-poll` lists the active workflows and groups their `connection_event` nodes by (connection, event kind). Three workflows on `github:work` and `github.pr.merged` make one provider call.
