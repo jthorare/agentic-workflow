@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -26,6 +27,8 @@ public sealed class OpenDuoTests : IDisposable
     private const double Open = 866;
     private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
     private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress"],"autoMove":false}""";
+
+    private static readonly string _long = string.Concat(Enumerable.Repeat("The checks pass and the change is small. ", 60));
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
@@ -197,6 +200,84 @@ public sealed class OpenDuoTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task Another_question_opens_at_its_top_and_the_same_one_stays_where_it_was() => OnUi(async () =>
+    {
+        var (window, tab) = await NeedsYou(Open, Asked(1, _long), Asked(2, _long));
+        var side = Shown<TextBox>(window)[0].FindAncestorOfType<ScrollViewer>()!;
+        side.Offset = new Vector(0, 200);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(200, side.Offset.Y);
+
+        Waiting(Asked(1, _long + " and more"), Asked(2, _long));
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(200, side.Offset.Y);
+
+        Tap(RowButtons(window)[1]);
+        Assert.Equal(0, side.Offset.Y);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_row_says_its_summary_and_whether_it_is_selected_and_keeps_its_button() => OnUi(async () =>
+    {
+        var (window, tab) = await NeedsYou(Open, Asked(1), Asked(2));
+        var rows = RowButtons(window);
+        Assert.Equal(["Ship 1?, a run asks, selected", "Ship 2?, a run asks"], rows.Select(AutomationProperties.GetName), StringComparer.Ordinal);
+
+        Tap(rows[1]);
+        Waiting(Asked(1, "a run asks again"), Asked(2));
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Ship 1?, a run asks again", "Ship 2?, a run asks, selected"], rows.Select(AutomationProperties.GetName), StringComparer.Ordinal);
+        Assert.Equal(rows, RowButtons(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Opening_the_phone_while_typing_lets_the_list_go() => OnUi(async () =>
+    {
+        var (window, tab) = await NeedsYou(Closed, Asked(1), Asked(2));
+        Assert.True(Shown<TextBox>(window)[1].Focus());
+        Dispatcher.UIThread.RunJobs();
+        Waiting(Asked(2));
+        await tab.Load();
+        Assert.Equal(2, tab.Cards.Count);
+
+        Resize(window, Open);
+
+        _ = Assert.Single(tab.Cards);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Opening_the_phone_picks_the_question_that_was_scrolled_to_and_shows_its_row() => OnUi(async () =>
+    {
+        var (window, _) = await NeedsYou(Closed, [.. Enumerable.Range(1, 20).Select(static n => Asked(n))]);
+        Shown<TextBox>(window)[17].BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+
+        Resize(window, Open);
+
+        var row = Assert.Single(RowButtons(window), static b => b.Classes.Contains("on"));
+        Assert.InRange(RowButtons(window).IndexOf(row), 14, 18);
+        Assert.InRange(row.TranslatePoint(default, window)!.Value.Y, 0, 669 - row.Bounds.Height);
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_first_card_follows_the_pills_closely_on_the_closed_phone() => OnUi(async () =>
+    {
+        var (window, _) = await Boards(Closed, Card("card_1", "First"));
+        var pill = Shown<Button>(window).First(static b => b.Classes.Contains("choice"));
+
+        var gap = Top("First", window) - pill.TranslatePoint(default, window)!.Value.Y - pill.Bounds.Height;
+        Assert.InRange(gap, 0, 40);
+        window.Close();
+    });
+
     [Theory]
     [InlineData(Closed, 0, 2)]
     [InlineData(Upright, 0, 2)]
@@ -238,8 +319,8 @@ public sealed class OpenDuoTests : IDisposable
         boards.Close();
     });
 
-    private static string Asked(int n) => $$"""
-        {"id":"question:nightly@3:{{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"Ship {{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}?","reason":"a run asks","repo":null,"urgency":"colour",
+    private static string Asked(int n, string reason = "a run asks") => $$"""
+        {"id":"question:nightly@3:{{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"Ship {{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}?","reason":"{{reason}}","repo":null,"urgency":"colour",
         "since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}
         """;
 
