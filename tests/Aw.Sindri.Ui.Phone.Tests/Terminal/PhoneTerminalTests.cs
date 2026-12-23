@@ -78,6 +78,29 @@ public sealed class PhoneTerminalTests
         window.Close();
     });
 
+    // why: following used to lay out from inside a layout pass, which overflowed the stack as the keyboard came up or the phone folded
+    [Fact]
+    public Task The_view_changes_size_while_pictures_arrive_and_access_ends() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        _ = _terminals.Add(closeCode: 4401);
+        using var terminal = Open();
+        var window = Show(terminal, 381, 678);
+        for (var i = 0; i < 6; i++)
+        {
+            link.Say(Screen(40 + (i * 5), "newest"));
+            (window.Width, window.Height) = i % 2 == 0 ? (866, 400) : (381, 678);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        link.Break();
+        await Until(() => terminal.Streaming.IsCompleted);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("This phone's access ended. Pair it again on the computer.", Words(terminal), StringComparer.Ordinal);
+        window.Close();
+    });
+
     // why: a Rex block is drawn only as wide and as tall as the hello says; a tmux window ignores it
     [Fact]
     public Task The_hello_asks_for_a_wide_screen() => OnUi(async () =>
