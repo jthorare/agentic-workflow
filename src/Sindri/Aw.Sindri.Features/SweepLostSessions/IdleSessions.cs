@@ -29,7 +29,9 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
         foreach (var launch in liveness.Active())
         {
             var action = IdleRules.Decide(reads.Read(launch, now), LaunchRules.StalledAfter);
-            if (action == IdleAction.None || await takeovers.Held(launch, cancellationToken).ConfigureAwait(false))
+            // why: a session waiting on its own timer is not idle (issue 5555)
+            if (action == IdleAction.None || await takeovers.Held(launch, cancellationToken).ConfigureAwait(false)
+                || await reads.TimerArmed(launch, cancellationToken).ConfigureAwait(false))
             {
                 continue;
             }

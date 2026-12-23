@@ -30,21 +30,7 @@ internal static class LoopbackBinding
             throw new ArgumentException("This host takes no command-line arguments: its address is fixed to loopback.", nameof(args));
         }
 
-        // The environment is pinned too: an inherited ASPNETCORE_ENVIRONMENT/DOTNET_ENVIRONMENT=Development would make
-        // the request binding throw instead of answering 400, turning bad input into a 500. The content root is the build
-        // folder, never the working directory: the builder's appsettings reload watcher walks and watches every folder
-        // under its root, so serve started in ~ never got to control.json (#2930). The host reads no file from it.
-        // The one argument turns that watcher off: each one is an inotify instance, a user gets 128, and a test run
-        // starts hundreds of hosts (#3459). Sources.Clear() below drops the argument again with every other source.
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
-        {
-            Args = [NoConfigReload],
-            EnvironmentName = Environments.Production,
-            ContentRootPath = AppContext.BaseDirectory,
-        });
-        builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
-        _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
-        _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
+        var builder = CreateBuilder();
         _ = builder.WebHost.UseKestrel(kestrel =>
         {
             if (kestrel.ApplicationServices.GetService<ServePort>() is null)   // serve adds its loopback listener once it chose the port
@@ -61,6 +47,26 @@ internal static class LoopbackBinding
         var app = builder.Build();
         _ = app.Services.GetRequiredService<TelemetryRuntime>();   // resolved here, so the container disposes it with the app (Program.cs and every test)
         return app;
+    }
+
+    internal static WebApplicationBuilder CreateBuilder()
+    {
+        // The environment is pinned too: an inherited ASPNETCORE_ENVIRONMENT/DOTNET_ENVIRONMENT=Development would make
+        // the request binding throw instead of answering 400, turning bad input into a 500. The content root is the build
+        // folder, never the working directory: the builder's appsettings reload watcher walks and watches every folder
+        // under its root, so serve started in ~ never got to control.json (#2930). The host reads no file from it.
+        // The one argument turns that watcher off: each one is an inotify instance, a user gets 128, and a test run
+        // starts hundreds of hosts (#3459). Sources.Clear() below drops the argument again with every other source.
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            Args = [NoConfigReload],
+            EnvironmentName = Environments.Production,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+        builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
+        _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
+        _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
+        return builder;
     }
 
     private static int PortFrom(Func<string, string?> environment)

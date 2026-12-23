@@ -10,7 +10,7 @@ internal sealed class RunUiService(IStateStore store, IRunLedger ledger, WorkTre
     : IService<RunUiRequest, RunUiResponse>
 {
     public ValueTask<Result<RunUiResponse>> Handle(RunUiRequest request, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(store.Load(request.StateDirectory).Bind(state => Run(request, state)));
+        ValueTask.FromResult(ledger.NotRecovered(request.StateDirectory).Bind(_ => store.Load(request.StateDirectory)).Bind(state => Run(request, state)));
 
     private Result<RunUiResponse> Run(RunUiRequest request, BugFixState state)
     {

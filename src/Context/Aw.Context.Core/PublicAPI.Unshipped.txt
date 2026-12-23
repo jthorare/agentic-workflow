@@ -12916,3 +12916,43 @@ Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.get -> System.Collections.Ge
 Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.init -> void
 Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.get -> Aw.Context.Core.Sources.RecordKey?
 Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.init -> void
+Aw.Context.Core.Linear.ILinearAssignments
+Aw.Context.Core.Linear.ILinearAssignments.Open(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearAssignmentSet!>!>
+Aw.Context.Core.Linear.LinearAssignedIssue
+Aw.Context.Core.Linear.LinearAssignedIssue.<Clone>$() -> Aw.Context.Core.Linear.LinearAssignedIssue!
+Aw.Context.Core.Linear.LinearAssignedIssue.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Identifier, out string! Title, out string? StateName, out string! StateType) -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.Equals(Aw.Context.Core.Linear.LinearAssignedIssue? other) -> bool
+Aw.Context.Core.Linear.LinearAssignedIssue.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearAssignedIssue.Id.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.Identifier.get -> string!
+Aw.Context.Core.Linear.LinearAssignedIssue.Identifier.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.LinearAssignedIssue(Aw.Context.Core.Sources.ExternalId Id, string! Identifier, string! Title, string? StateName, string! StateType) -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.StateName.get -> string?
+Aw.Context.Core.Linear.LinearAssignedIssue.StateName.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.StateType.get -> string!
+Aw.Context.Core.Linear.LinearAssignedIssue.StateType.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.Title.get -> string!
+Aw.Context.Core.Linear.LinearAssignedIssue.Title.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet
+Aw.Context.Core.Linear.LinearAssignmentSet.<Clone>$() -> Aw.Context.Core.Linear.LinearAssignmentSet!
+Aw.Context.Core.Linear.LinearAssignmentSet.Deconstruct(out Aw.Context.Core.Sources.ExternalId Workspace, out Aw.Context.Core.Sources.ExternalId Viewer, out string! WorkspaceKey, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearAssignedIssue!>! Issues) -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.Equals(Aw.Context.Core.Linear.LinearAssignmentSet? other) -> bool
+Aw.Context.Core.Linear.LinearAssignmentSet.Issues.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearAssignedIssue!>!
+Aw.Context.Core.Linear.LinearAssignmentSet.Issues.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.LinearAssignmentSet(Aw.Context.Core.Sources.ExternalId Workspace, Aw.Context.Core.Sources.ExternalId Viewer, string! WorkspaceKey, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearAssignedIssue!>! Issues) -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.Viewer.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearAssignmentSet.Viewer.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.Workspace.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearAssignmentSet.Workspace.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.WorkspaceKey.get -> string!
+Aw.Context.Core.Linear.LinearAssignmentSet.WorkspaceKey.init -> void
+override Aw.Context.Core.Linear.LinearAssignedIssue.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearAssignedIssue.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearAssignedIssue.ToString() -> string!
+override Aw.Context.Core.Linear.LinearAssignmentSet.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearAssignmentSet.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearAssignmentSet.ToString() -> string!
+static Aw.Context.Core.Linear.LinearAssignedIssue.operator !=(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
+static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
+static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
+static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool

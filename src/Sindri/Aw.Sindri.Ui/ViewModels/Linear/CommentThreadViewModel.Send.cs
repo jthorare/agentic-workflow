@@ -48,7 +48,7 @@ internal sealed partial class CommentThreadViewModel
         {
             case LinearCommentPosted posted:
                 Reset();
-                ReplyStatus = posted.Slow ? Labels.LinearRepliedSlow : Labels.LinearReplied;
+                ReplyStatus = Labels.LinearNotRecorded(posted.Warning) ? Labels.LinearPostedNotRecorded : posted.Slow ? Labels.LinearRepliedSlow : Labels.LinearReplied;
                 _panel.Replied(this, posted.Comment);
                 _panel.Focus(this, CommentThreadFocus.ReplyButton);
                 break;
