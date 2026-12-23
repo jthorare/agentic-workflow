@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Ids;
+
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Where a reply from this card would go now.</summary>
@@ -7,4 +9,4 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Reason">Why nothing can be sent.</param>
 /// <param name="PendingReplyId">The outstanding send.</param>
 /// <param name="Question">The question the run asks, when the route is 'question'.</param>
-public sealed record CardReplyState(string Availability, string? Route = null, string? Target = null, string? Reason = null, string? PendingReplyId = null, string? Question = null);
+public sealed record CardReplyState(string Availability, string? Route = null, string? Target = null, string? Reason = null, BoardReplyId? PendingReplyId = null, string? Question = null);

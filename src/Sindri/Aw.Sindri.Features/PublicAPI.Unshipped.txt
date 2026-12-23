@@ -6811,7 +6811,6 @@ static Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.operator !=(Aw.Sindri.F
 static Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.operator ==(Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? left, Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? right) -> bool
 Aw.Sindri.Features.Boards.CardReplyState
 Aw.Sindri.Features.Boards.CardReplyState.<Clone>$() -> Aw.Sindri.Features.Boards.CardReplyState!
-Aw.Sindri.Features.Boards.CardReplyState.CardReplyState(string! Availability, string? Route = null, string? Target = null, string? Reason = null, string? PendingReplyId = null, string? Question = null) -> void
 Aw.Sindri.Features.Boards.CardReplyState.Availability.get -> string!
 Aw.Sindri.Features.Boards.CardReplyState.Availability.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.Route.get -> string?
@@ -6820,11 +6819,9 @@ Aw.Sindri.Features.Boards.CardReplyState.Target.get -> string?
 Aw.Sindri.Features.Boards.CardReplyState.Target.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.Reason.get -> string?
 Aw.Sindri.Features.Boards.CardReplyState.Reason.init -> void
-Aw.Sindri.Features.Boards.CardReplyState.PendingReplyId.get -> string?
 Aw.Sindri.Features.Boards.CardReplyState.PendingReplyId.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.Question.get -> string?
 Aw.Sindri.Features.Boards.CardReplyState.Question.init -> void
-Aw.Sindri.Features.Boards.CardReplyState.Deconstruct(out string! Availability, out string? Route, out string? Target, out string? Reason, out string? PendingReplyId, out string? Question) -> void
 Aw.Sindri.Features.Boards.CardReplyState.Equals(Aw.Sindri.Features.Boards.CardReplyState? other) -> bool
 override Aw.Sindri.Features.Boards.CardReplyState.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.CardReplyState.GetHashCode() -> int
@@ -6833,18 +6830,14 @@ static Aw.Sindri.Features.Boards.CardReplyState.operator !=(Aw.Sindri.Features.B
 static Aw.Sindri.Features.Boards.CardReplyState.operator ==(Aw.Sindri.Features.Boards.CardReplyState? left, Aw.Sindri.Features.Boards.CardReplyState? right) -> bool
 Aw.Sindri.Features.Boards.ReplyToCardRequest
 Aw.Sindri.Features.Boards.ReplyToCardRequest.<Clone>$() -> Aw.Sindri.Features.Boards.ReplyToCardRequest!
-Aw.Sindri.Features.Boards.ReplyToCardRequest.ReplyToCardRequest(string! Card, string! ReplyId, string! Text, long ExpectedVersion, string! ExpectedTarget) -> void
 Aw.Sindri.Features.Boards.ReplyToCardRequest.Card.get -> string!
 Aw.Sindri.Features.Boards.ReplyToCardRequest.Card.init -> void
-Aw.Sindri.Features.Boards.ReplyToCardRequest.ReplyId.get -> string!
-Aw.Sindri.Features.Boards.ReplyToCardRequest.ReplyId.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardRequest.Text.get -> string!
 Aw.Sindri.Features.Boards.ReplyToCardRequest.Text.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardRequest.ExpectedVersion.get -> long
 Aw.Sindri.Features.Boards.ReplyToCardRequest.ExpectedVersion.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardRequest.ExpectedTarget.get -> string!
 Aw.Sindri.Features.Boards.ReplyToCardRequest.ExpectedTarget.init -> void
-Aw.Sindri.Features.Boards.ReplyToCardRequest.Deconstruct(out string! Card, out string! ReplyId, out string! Text, out long ExpectedVersion, out string! ExpectedTarget) -> void
 Aw.Sindri.Features.Boards.ReplyToCardRequest.Equals(Aw.Sindri.Features.Boards.ReplyToCardRequest? other) -> bool
 override Aw.Sindri.Features.Boards.ReplyToCardRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.ReplyToCardRequest.GetHashCode() -> int
@@ -6853,12 +6846,9 @@ static Aw.Sindri.Features.Boards.ReplyToCardRequest.operator !=(Aw.Sindri.Featur
 static Aw.Sindri.Features.Boards.ReplyToCardRequest.operator ==(Aw.Sindri.Features.Boards.ReplyToCardRequest? left, Aw.Sindri.Features.Boards.ReplyToCardRequest? right) -> bool
 Aw.Sindri.Features.Boards.ReplyToCardResponse
 Aw.Sindri.Features.Boards.ReplyToCardResponse.<Clone>$() -> Aw.Sindri.Features.Boards.ReplyToCardResponse!
-Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(string! ReplyId, string! Outcome) -> void
-Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> string!
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.Outcome.get -> string!
 Aw.Sindri.Features.Boards.ReplyToCardResponse.Outcome.init -> void
-Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out string! ReplyId, out string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.Equals(Aw.Sindri.Features.Boards.ReplyToCardResponse? other) -> bool
 override Aw.Sindri.Features.Boards.ReplyToCardResponse.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.ReplyToCardResponse.GetHashCode() -> int
@@ -6867,12 +6857,8 @@ static Aw.Sindri.Features.Boards.ReplyToCardResponse.operator !=(Aw.Sindri.Featu
 static Aw.Sindri.Features.Boards.ReplyToCardResponse.operator ==(Aw.Sindri.Features.Boards.ReplyToCardResponse? left, Aw.Sindri.Features.Boards.ReplyToCardResponse? right) -> bool
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.<Clone>$() -> Aw.Sindri.Features.Boards.ReleaseCardReplyRequest!
-Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.ReleaseCardReplyRequest(string! Card, string! ReplyId) -> void
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Card.get -> string!
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Card.init -> void
-Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.ReplyId.get -> string!
-Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.ReplyId.init -> void
-Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Deconstruct(out string! Card, out string! ReplyId) -> void
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Equals(Aw.Sindri.Features.Boards.ReleaseCardReplyRequest? other) -> bool
 override Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.GetHashCode() -> int
@@ -6928,3 +6914,17 @@ Aw.Sindri.Features.Boards.SyncBoardLinearResponse.Removed.init -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardId BoardId, out string? ProjectKey, out int Added, out int Updated, out int Skipped, out int Total, out long? Sequence, out string! Source, out int Removed) -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearResponse.SyncBoardLinearResponse(Aw.Sindri.Core.Ids.BoardId BoardId, string? ProjectKey, int Added, int Updated, int Skipped, int Total, long? Sequence = null, string! Source = "project", int Removed = 0) -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearResponse.ProjectKey.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.PendingReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId?
+Aw.Sindri.Features.Boards.CardReplyState.CardReplyState(string! Availability, string? Route = null, string? Target = null, string? Reason = null, Aw.Sindri.Core.Ids.BoardReplyId? PendingReplyId = null, string? Question = null) -> void
+Aw.Sindri.Features.Boards.CardReplyState.Deconstruct(out string! Availability, out string? Route, out string? Target, out string? Reason, out Aw.Sindri.Core.Ids.BoardReplyId? PendingReplyId, out string? Question) -> void
+Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Deconstruct(out string! Card, out string! Reply) -> void
+Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.ReleaseCardReplyRequest(string! Card, string! Reply) -> void
+Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Reply.get -> string!
+Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Reply.init -> void
+Aw.Sindri.Features.Boards.ReplyToCardRequest.Deconstruct(out string! Card, out string! Reply, out string! Text, out long ExpectedVersion, out string! ExpectedTarget) -> void
+Aw.Sindri.Features.Boards.ReplyToCardRequest.ReplyToCardRequest(string! Card, string! Reply, string! Text, long ExpectedVersion, string! ExpectedTarget) -> void
+Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.get -> string!
+Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.init -> void
+Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Outcome) -> void
+Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Outcome) -> void
+Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId

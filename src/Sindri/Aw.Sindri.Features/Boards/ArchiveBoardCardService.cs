@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -54,7 +53,7 @@ internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomation
             if (active.Value.Count > 0)
             {
                 var named = string.Join(", ", active.Value.Select(static r => r.Id.Value));
-                return SindriErrors.CardConflict.With(string.Create(CultureInfo.InvariantCulture, $"The card {card.Value} has an active run ({named}). Wait for it or cancel it (sindri wf cancel <run>), then remove the card."));
+                return SindriErrors.CardConflict.With($"The card {card.Value} has an active run ({named}). Wait for it or cancel it (sindri wf cancel <run>), then remove the card.");
             }
         }
         else

@@ -89,9 +89,8 @@ internal sealed class OpenPrBoardComposer(
         var unbound = open.Where(o => board.Assignee is null && !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
         var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
-
-        var cards = new List<BoardCardView>(boardCards.Count);
         var handsOff = new HashSet<string>(StringComparer.Ordinal);
+        var cards = new List<BoardCardView>(boardCards.Count);
         foreach (var card in boardCards)
         {
             var pr = card.PrimaryPr is { } bound && open.TryGetValue(Key(bound), out var pull) ? await Status(pull, inputs.Sync, now, cancellationToken).ConfigureAwait(false) : null;
@@ -101,13 +100,12 @@ internal sealed class OpenPrBoardComposer(
                 _ = card.HandsOff && handsOff.Add(pr.Pr);
             }
 
-            var sessions = live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
-            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = live.BlocksOf(sessions) });
+            cards.Add(View(card, pr, local, live));
         }
 
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
-        var removed = local.Cards.Where(c => c.Board == board.Id && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).ToList();
+        var removed = Removed(local, board.Id);
         return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
             Removed = removed.Count > 0 ? removed : null,
@@ -131,6 +129,15 @@ internal sealed class OpenPrBoardComposer(
 
         return prOnly;
     }
+
+    private static BoardCardView View(BoardCardRow card, BoardPrStatus? pr, LocalWork local, BoardLiveSessions live)
+    {
+        var sessions = live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
+        return new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = live.BlocksOf(sessions) };
+    }
+
+    private static List<BoardCardRow> Removed(LocalWork local, BoardId board) =>
+        [.. local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
 
     private static bool ActiveOn(BoardCardRow card, BoardId board) => card.Board == board && !card.Archived;
 

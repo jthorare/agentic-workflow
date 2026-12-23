@@ -184,7 +184,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var target = detail.Reply?.Target ?? "replay";
         if (parsed.Value("--reply-id") is null && detail.Reply is not { Availability: "ready" })
         {
-            return await output.Error(SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId, ")")}")).ConfigureAwait(false);
+            return await output.Error(SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId?.Value, ")")}")).ConfigureAwait(false);
         }
 
         var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
@@ -235,7 +235,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {line.At:u}  {Words(line)}  by {line.Actor}");
         }
 
-        _ = text.AppendLine(CultureInfo.InvariantCulture, $"replies ({read.Replies.Count}){(read.Reply is { } state ? "  next: " + state.Availability + Opt(" via ", state.Route) + Opt("  ", state.Reason) + Opt("  outstanding ", state.PendingReplyId) : string.Empty)}");
+        _ = text.AppendLine(CultureInfo.InvariantCulture, $"replies ({read.Replies.Count}){(read.Reply is { } state ? "  next: " + state.Availability + Opt(" via ", state.Route) + Opt("  ", state.Reason) + Opt("  outstanding ", state.PendingReplyId?.Value) : string.Empty)}");
         foreach (var reply in read.Replies.Reverse())
         {
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {reply.At:u}  {reply.Caller}: {reply.Text}");

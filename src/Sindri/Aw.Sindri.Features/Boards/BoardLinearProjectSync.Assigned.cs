@@ -1,13 +1,11 @@
 using System.Collections.Concurrent;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Linear;
-using Aw.Context.Core.Sources;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 
@@ -47,9 +45,9 @@ internal sealed partial class BoardLinearProjectSync
             return parsed.Error;
         }
 
-        return assignments is null || parsed.Value.Linear is not { } settings
+        return assigned?.Assignments is not { } source || parsed.Value.Linear is not { } settings
             ? SindriErrors.InvalidInput.With("Linear isn't connected in the profile (context.sources.linear)")
-            : await assignments.Open(settings, cancellationToken).ConfigureAwait(false);
+            : await source.Open(settings, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<SyncBoardLinearResponse>> SyncAssigned(BoardId id, CancellationToken cancellationToken)
@@ -74,7 +72,7 @@ internal sealed partial class BoardLinearProjectSync
             return board.Error;
         }
 
-        var assignee = board.Value.Assignee!;
+        var assignee = board.Value.Assignee!;   // why: FreshBoard answers only a board with an assignee
         var read = await ReadAssigned(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
@@ -101,16 +99,7 @@ internal sealed partial class BoardLinearProjectSync
 
     private async ValueTask<Result<(List<string> Members, Counts Counts)>> ApplyAssigned(SyncTarget target, IReadOnlyList<LinearAssignedIssue> issues, CancellationToken cancellationToken)
     {
-        // why: matched by the issue's uuid, so a card added by hand keeps its links, even one whose id predates the derived ids
-        var byIssue = target.Existing.Values
-            .Where(static c => c.Source?.Kind == BoardCardSource.Linear)
-            .GroupBy(static c => c.Source!.Identity, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static g => g.Key, static g => g.OrderBy(static c => c.Archived).ThenBy(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).ToList(), StringComparer.OrdinalIgnoreCase);
-        // why: a manual or agent-bound card for the same issue key is that issue's card; a second one is never added
-        var byKey = target.Existing.Values
-            .Where(static c => c.Source?.Kind != BoardCardSource.Linear && c.IssueKey is not null)
-            .GroupBy(static c => c.IssueKey!.Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static g => g.Key, static g => g.OrderBy(static c => c.Archived).ThenByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).First(), StringComparer.OrdinalIgnoreCase);
+        var (byIssue, byKey) = Held(target);
         var members = new List<string>(issues.Count);
         var counts = new Counts();
         foreach (var issue in issues)
@@ -122,8 +111,8 @@ internal sealed partial class BoardLinearProjectSync
             }
 
             var derived = BoardCardIds.For(target.Board.Id, source);
-            var card = byIssue.TryGetValue(source.Identity, out var held) ? held.Find(c => c.Id == derived) ?? held[0] : byKey.GetValueOrDefault(issue.Identifier);
-            var outcome = await SyncAssignedIssue(card, derived, Wanted(target.Board.Id, source, issue.Title, issue.Identifier, issue.Id.Value, column) with { Synced = true }, column, cancellationToken).ConfigureAwait(false);
+            var card = byIssue.TryGetValue(source.Identity, out var same) ? same.Find(c => c.Id == derived) ?? same[0] : byKey.GetValueOrDefault(issue.Identifier);
+            var outcome = await SyncAssignedIssue(card, derived, Wanted(target.Board.Id, source, new IssueText(issue.Title, issue.Identifier, issue.Id.Value), column) with { Synced = true }, column, cancellationToken).ConfigureAwait(false);
             if (outcome.IsError)
             {
                 return outcome.Error;
@@ -135,6 +124,21 @@ internal sealed partial class BoardLinearProjectSync
 
         members.Sort(StringComparer.Ordinal);
         return (members, counts);
+    }
+
+    private static (Dictionary<string, List<BoardCardRow>> ByIssue, Dictionary<string, BoardCardRow> ByKey) Held(SyncTarget target)
+    {
+        // why: matched by the issue's uuid, so a card added by hand keeps its links, even one whose id predates the derived ids
+        var byIssue = target.Existing.Values
+            .Where(static c => c.Source?.Kind == BoardCardSource.Linear)
+            .GroupBy(static c => c.Source!.Identity, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(static g => g.Key, static g => g.OrderBy(static c => c.Archived).ThenBy(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).ToList(), StringComparer.OrdinalIgnoreCase);
+        // why: a manual or agent-bound card for the same issue key is that issue's card; a second one is never added
+        var byKey = target.Existing.Values
+            .Where(static c => c.Source?.Kind != BoardCardSource.Linear && c.IssueKey is not null)
+            .GroupBy(static c => c.IssueKey!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(static g => g.Key, static g => g.OrderBy(static c => c.Archived).ThenByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).First(), StringComparer.OrdinalIgnoreCase);
+        return (byIssue, byKey);
     }
 
     private async ValueTask<Result<IssueOutcome>> SyncAssignedIssue(BoardCardRow? card, BoardCardId derived, BoardCardUpsert upsert, string column, CancellationToken cancellationToken)
@@ -166,7 +170,8 @@ internal sealed partial class BoardLinearProjectSync
         var sequence = counts.MaxSequence;
         if (board.Value.SyncedAt is null || removed > 0 || members.Count != before.Count)
         {
-            var published = await writer!.Record(new BoardAssigneeSynced(id, members, board.Value.Snapshot + 1), cancellationToken).ConfigureAwait(false);
+            var published = await assigned!.Writer!.Record(   // why: an assigned board is only bound when the sources are wired
+                new BoardAssigneeSynced(id, members, board.Value.Snapshot + 1), cancellationToken).ConfigureAwait(false);
             if (published.IsError)
             {
                 return published.Error;
@@ -180,7 +185,7 @@ internal sealed partial class BoardLinearProjectSync
 
     private async ValueTask<Result<BoardRow>> FreshBoard(BoardId id, CancellationToken cancellationToken)
     {
-        if (progress is not null && ledger is not null)
+        if (assigned is { Progress: { } progress, Ledger: { } ledger })
         {
             var ready = await ViewsReady.Wait(progress, ledger, "the board wasn't synced", cancellationToken).ConfigureAwait(false);
             if (ready.IsError)

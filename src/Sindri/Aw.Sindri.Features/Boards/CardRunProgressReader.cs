@@ -10,13 +10,16 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="liveness">In-memory launch heartbeats for active session liveness timestamps, when wired.</param>
 /// <param name="workflowRuns">Workflow node-run store for live step progress, when wired.</param>
 /// <param name="workflows">Workflow revision store for step titles and pending steps, when wired.</param>
+/// <param name="clock">The time elapsed steps are measured against.</param>
 internal sealed class CardRunProgressReader(
     LaunchLiveness? liveness = null,
     IWorkflowRunStore? workflowRuns = null,
     IWorkflowStore? workflows = null,
     TimeProvider? clock = null)
 {
-    internal DateTimeOffset Now => (clock ?? TimeProvider.System).GetUtcNow();
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+    internal DateTimeOffset Now => _clock.GetUtcNow();
 
     internal LaunchLiveness? Liveness { get; } = liveness;
 
