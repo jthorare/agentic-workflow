@@ -35,6 +35,8 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
+        ["9-mate"] = () => Home(LinkState.Connected(7415), "Mate"),
+        ["9b-mate-restart"] = MateAsking,
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
         ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", empty: true),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
@@ -96,13 +98,20 @@ internal static class PhoneFixtures
         return view;
     }
 
+    private static HomeViewModel MateAsking()
+    {
+        var home = Home(LinkState.Connected(7415), "Mate");
+        ((Phone.Mate.PhoneMateViewModel)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Act.Execute(parameter: null);
+        return home;
+    }
+
     private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false)
     {
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new Canned(empty)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, string.Equals(k.Label, "Mate", StringComparison.Ordinal) ? MateFixtures.Running() : k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
