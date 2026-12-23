@@ -56,6 +56,7 @@ public sealed class ReadOnEventTests : IDisposable
     {
         var (home, needsYou, _) = Home();
         var stream = Stream(8);
+        _ = _sindri.Open.Add(Events);
         await Start(home);
         var before = Count(Rows);
         _sindri.Drop(Rows);
@@ -64,7 +65,7 @@ public sealed class ReadOnEventTests : IDisposable
         await Settle();
         _sindri.On(Rows, Waiting(8, question: true));
 
-        // why: less than the wait before the stream is listened to again, which would read everything anyway
+        // why: the stream stays open, so only the read being made again can bring it
         for (var i = 0; i < 4 && needsYou.Cards.Count == 0; i++)
         {
             _clock.Advance(TimeSpan.FromSeconds(1));
@@ -116,6 +117,7 @@ public sealed class ReadOnEventTests : IDisposable
     {
         var (home, _, boards) = Home();
         var stream = Stream(8);
+        _ = _sindri.Open.Add(Events);
         home.Tab = "Boards";
         await Start(home);
         var before = Count(Board);
@@ -126,7 +128,7 @@ public sealed class ReadOnEventTests : IDisposable
         await Settle();
         _sindri.On(Board, Cards("New card"));
 
-        // why: less than the wait before the stream is listened to again, which would read everything anyway
+        // why: the stream stays open, so only the read being made again can bring it
         for (var i = 0; i < 4 && boards.Cards is not [{ Title: "New card" }]; i++)
         {
             _clock.Advance(TimeSpan.FromSeconds(1));
