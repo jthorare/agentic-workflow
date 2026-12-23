@@ -49,6 +49,7 @@ internal static partial class Composition
             .AddKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
+            .AddSingleton<Core.Missions.IMissionPlanReader, Missions.MissionPlanReader>()   // the packet rules live in Aw.Packets.Core; Features is at its project limit
             .AddSindriInfrastructure(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap + session cap on Linux, UnavailableSandbox elsewhere)

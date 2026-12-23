@@ -291,6 +291,14 @@
           "OpenTelemetry": "[1.19.1, 1.19.1]"
         }
       },
+      "aw.packets.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
       "aw.redaction": {
         "type": "Project"
       },

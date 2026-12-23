@@ -40,19 +40,19 @@ internal sealed class SqliteMissionStore(LedgerDatabase database, IIdGenerator i
             "INSERT INTO missions(mission_id,repo,goal,cap,state,current_revision,decisions_json) VALUES ($id,$repo,$goal,$cap,'planning',1,$decisions)",
             c =>
             {
-                c.Bind("$id", id);
-                c.Bind("$repo", repo);
-                c.Bind("$goal", plan.Goal);
-                c.Bind("$cap", DefaultCap);
-                c.Bind("$decisions", plan.DecisionsJson);
+                _ = c.Bind("$id", id);
+                _ = c.Bind("$repo", repo);
+                _ = c.Bind("$goal", plan.Goal);
+                _ = c.Bind("$cap", DefaultCap);
+                _ = c.Bind("$decisions", plan.DecisionsJson);
             });
         yield return new SqlStatement(
             "INSERT INTO mission_revisions(mission_id,revision,tasks_json,hash) VALUES ($id,1,$tasks,$hash)",
             c =>
             {
-                c.Bind("$id", id);
-                c.Bind("$tasks", plan.TasksJson);
-                c.Bind("$hash", plan.TasksHash);
+                _ = c.Bind("$id", id);
+                _ = c.Bind("$tasks", plan.TasksJson);
+                _ = c.Bind("$hash", plan.TasksHash);
             });
         foreach (var stage in plan.Stages)
         {
@@ -60,10 +60,10 @@ internal sealed class SqliteMissionStore(LedgerDatabase database, IIdGenerator i
                 "INSERT INTO mission_cards(mission_id,revision,stage_id,attempt,state,merge_suggest,card_text) VALUES ($id,1,$stage,1,'waiting',$suggest,$text)",
                 c =>
                 {
-                    c.Bind("$id", id);
-                    c.Bind("$stage", stage.Id.Value);
-                    c.Bind("$suggest", stage.MergeSuggest);
-                    c.Bind("$text", stage.CardText);
+                    _ = c.Bind("$id", id);
+                    _ = c.Bind("$stage", stage.Id.Value);
+                    _ = c.Bind("$suggest", stage.MergeSuggest);
+                    _ = c.Bind("$text", stage.CardText);
                 });
         }
     }
