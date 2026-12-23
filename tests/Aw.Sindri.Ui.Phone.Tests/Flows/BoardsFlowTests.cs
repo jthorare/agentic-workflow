@@ -4,6 +4,7 @@ using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
@@ -19,6 +20,19 @@ public sealed class BoardsFlowTests : IDisposable
         {"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","issueKey":"AW-1","version":3},
         "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"fail","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}],"prOnly":[],"leftBehind":0}}
         """;
+
+    // one stored card and one PR with no card are left behind; the card the owner took out of automation isn't listed
+    private const string Radar = $$$"""
+        {"boards":null,"board":{"board":{{{Row}}},"cards":[
+        {"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","version":3},
+        "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"fail","conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"ci_failing_idle"}},
+        {"card":{"id":"card_2","column":"In Progress","title":"Mine to watch","handsOff":true,"version":1},
+        "pr":{"pr":"o/r#3","title":"y","author":null,"url":null,"draft":false,"review":null,"ci":null,"conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"stale_idle"}}],
+        "prOnly":[{"column":"In Progress","pr":{"pr":"o/r#4","title":"Old one","author":null,"url":null,"draft":false,"review":null,"ci":null,"conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"stale_idle"}}],"leftBehind":2}}
+        """;
+
+    private const string InProgress = "\"id\":\"card_1\",\"column\":\"In Progress\"";
+    private const string InToDo = "\"id\":\"card_1\",\"column\":\"To Do\"";
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
@@ -87,6 +101,131 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.True(_tab.Boards[1].IsOn);
         Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
         Assert.Null(_tab.Problem);
+    }
+
+    [Fact]
+    public async Task With_nothing_left_behind_there_is_no_pill()
+    {
+        await _tab.Load();
+
+        Assert.Null(_tab.LeftBehind);
+        Assert.Equal(_tab.Columns, _tab.Pills);
+    }
+
+    [Fact]
+    public async Task The_left_behind_pill_lists_those_PRs_from_every_column_and_a_column_tap_goes_back()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        Assert.Equal("PRs left behind (2)", _tab.LeftBehind!.Label);
+        Assert.Equal(["To Do 0", "In Progress 3", "PRs left behind (2)"], _tab.Pills.Select(static c => c.Label), StringComparer.Ordinal);
+
+        await _tab.LeftBehind.Open.Run();
+
+        Assert.Equal(["Fix the thing", "Old one"], _tab.Cards.Select(static c => c.Title), StringComparer.Ordinal);
+        Assert.Contains(_tab.Cards[0].Chips, static c => c.Tone == PhoneTone.Error && string.Equals(c.Text, Labels.BoardBucketCi, StringComparison.Ordinal));
+        Assert.All(_tab.Cards, static c => Assert.Equal(new PhoneChip("In Progress", PhoneTone.Neutral), c.Chips[0]));
+        Assert.True(_tab.LeftBehind!.IsOn);
+        Assert.DoesNotContain(_tab.Columns, static c => c.IsOn);
+
+        await _tab.Columns[0].Open.Run();
+
+        Assert.False(_tab.LeftBehind!.IsOn);
+        Assert.Equal("To Do is empty", _tab.Empty);
+
+        await _tab.Columns[1].Open.Run();
+
+        Assert.All(_tab.Cards, static c => Assert.DoesNotContain(c.Chips, static chip => string.Equals(chip.Text, "In Progress", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task While_GitHub_does_not_sync_there_is_no_pill_and_the_list_closes()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":false,\"lastCode\":\"SND-X-001\"}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Null(_tab.LeftBehind);
+        Assert.Equal(_tab.Columns, _tab.Pills);
+        Assert.Equal(Labels.BoardGithubStale("SND-X-001"), _tab.SourceText);
+        Assert.Contains(_tab.Columns, static c => c.IsOn);
+    }
+
+    [Fact]
+    public async Task When_the_last_PR_is_dealt_with_the_list_stays_and_says_so()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _sindri.On("GET /sindri/boards/brd_1", Board);
+
+        await _tab.Load();
+
+        Assert.Empty(_tab.Cards);
+        Assert.Equal(Labels.BoardRadarEmpty, _tab.Empty);
+        Assert.True(_tab.LeftBehind!.IsOn);
+        Assert.DoesNotContain(_tab.Columns, static c => c.IsOn);
+
+        await _tab.LeftBehind.Open.Run();
+
+        Assert.Null(_tab.LeftBehind);
+        _ = Assert.Single(_tab.Cards);
+    }
+
+    [Fact]
+    public async Task A_card_opened_from_the_left_behind_list_leads_back_there_and_says_when_its_PR_moves_on()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _tab.Panes.Pick("card_1");
+        Assert.Equal((true, CardLabels.BackToLeftBehind), (_tab.Panes.IsPage, _tab.BackLabel));
+
+        _sindri.On("GET /sindri/boards/brd_1", Board);
+        await _tab.Load();
+
+        Assert.Equal((true, CardLabels.NotLeftBehind), (_tab.Panes.IsGone, _tab.Gone));
+    }
+
+    [Fact]
+    public async Task A_card_moved_from_the_left_behind_list_stays_in_it_until_its_PR_moves_on()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _tab.Panes.Pick("card_1");
+        _sindri.On("POST /sindri/board-cards/move", """{"card":{"id":"card_1","column":"To Do","title":"Fix the thing","version":4}}""");
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace(InProgress, InToDo, StringComparison.Ordinal));
+
+        await _tab.Cards[0].Moves[0].Open.Run();
+
+        Assert.False(_tab.Panes.IsGone);
+        Assert.Equal("To Do", _tab.Cards[0].Chips[0].Text);
+
+        _sindri.On("GET /sindri/boards/brd_1", Board);
+        await _tab.Load();
+
+        Assert.Equal((true, CardLabels.NotLeftBehind), (_tab.Panes.IsGone, _tab.Gone));
+    }
+
+    [Fact]
+    public async Task When_the_list_closes_by_itself_the_open_card_stays_in_front()
+    {
+        var radar = Radar.Replace(InProgress, InToDo, StringComparison.Ordinal);
+        _sindri.On("GET /sindri/boards/brd_1", radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _tab.Panes.Pick("card_1");
+        _sindri.On("GET /sindri/boards/brd_1", radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":false,\"lastCode\":\"SND-X-001\"}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Null(_tab.LeftBehind);
+        Assert.Equal((true, false, "card_1"), (_tab.Panes.IsPage, _tab.Panes.IsGone, _tab.Panes.Picked?.Id));
+        Assert.Equal("Back to To Do", _tab.BackLabel);
     }
 
     [Fact]

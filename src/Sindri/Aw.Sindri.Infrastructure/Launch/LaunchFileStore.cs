@@ -101,6 +101,8 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public DateTimeOffset? PromptedAt(LaunchId launch) => MarkAt(LaunchFiles.PromptedName(launch));
 
+    public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => MarkAt(LaunchFiles.OwnerPromptedName(launch)) ?? PromptedAt(launch);
+
     public bool ToolRunning(LaunchId launch) => MarkAt(LaunchFiles.ToolRunningName(launch)) is not null;
 
     public bool TakenOver(LaunchId launch) => MarkAt(LaunchFiles.TakenOverName(launch)) is not null;
@@ -246,6 +248,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerPromptedName(launch)));   // why: after '.prompted', which stands in for it when it is absent
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerWaitingName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.LockWaitName(launch)));
@@ -262,6 +265,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|nudged|prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|nudged|prompted|owner-prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

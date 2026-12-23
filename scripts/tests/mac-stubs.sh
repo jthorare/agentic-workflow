@@ -87,6 +87,7 @@ S
 [ "$1" = -f ] || exit 64
 cp "$2" "$F/last-profile"; prof=$2; shift 2
 case " $* " in *" dotnet restore "*) cp "$prof" "$F/restore-profile" ;; esac
+if [ -f "$F/profile-breaks" ] && [ "$(basename "$prof")" = "$(cat "$F/profile-breaks")" ]; then echo "sandbox-exec: bad profile" >&2; exit 65; fi
 [ ! -f "$F/keychains-open" ] || [ "$1" != /bin/ls ] || exit 0
 [ -f "$F/sandbox-open" ] || for a; do
   # a later allow wins, as in Seatbelt
