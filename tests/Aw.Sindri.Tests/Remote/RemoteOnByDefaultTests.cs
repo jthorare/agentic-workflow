@@ -142,7 +142,7 @@ public sealed class RemoteOnByDefaultTests
         var app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => home, RemotePorts.Variable => port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services =>
             {
-                _ = services.AddHostedService<RemoteStart>();
+                _ = services.AddHostedService<RemoteStart>().AddHostedService<BeforeApplicationStarted>();
                 if (listener is not null)
                 {
                     // why: the variable above always names a port; a test of "nobody named one" passes the listener its own options
@@ -151,6 +151,34 @@ public sealed class RemoteOnByDefaultTests
             });
         await app.Services.GetServices<IHostedService>().OfType<RemoteStart>().Single().Opened;
         return app;
+    }
+
+    // A later lifecycle callback still runs before Kestrel can verify a rebind, even when the default port is taken.
+    private sealed class BeforeApplicationStarted(IServiceProvider services) : IHostedLifecycleService
+    {
+        private Task? _before;
+
+        private RemoteStart StartService => services.GetServices<IHostedService>().OfType<RemoteStart>().Single();
+
+        public Task StartingAsync(CancellationToken cancellationToken)
+        {
+            _before = StartService.Opened;
+            return Task.CompletedTask;
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StartedAsync(CancellationToken cancellationToken)
+        {
+            Assert.Same(_before, StartService.Opened);
+            return Task.CompletedTask;
+        }
+
+        public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private static async Task<JsonElement> Status(HttpClient owner) =>
