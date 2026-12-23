@@ -8,6 +8,8 @@
 #   bash scripts/mac/macbox.sh selftest     tools, login, sandbox, simulator, disk: what works and what to do about the rest
 #   bash scripts/mac/macbox.sh once         one pass in the foreground
 #   bash scripts/mac/macbox.sh uninstall    stop, remove the agent and the box's simulator; results and config stay
+#   bash scripts/mac/macbox.sh agent start|stop|status   a Claude session for what the box can't do itself, kept at work (agent.sh)
+#   bash scripts/mac/macbox.sh next         what that session does now: an item, wait, or start the watcher
 #
 # A request is an open issue with the label for:mac, opened by someone in ALLOWED_AUTHORS, titled exactly
 # "[validate] #<PR> <full sha>" or "[validate] main" (lib.sh authorize has every rule). Each pass takes the oldest one, runs
@@ -18,11 +20,14 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=scripts/mac/lib.sh
 . "$HERE/lib.sh"
+agent_tick() { :; }   # a self-update from a copy that did not know agent.sh brings it one pass later
+# shellcheck source=scripts/mac/agent.sh
+[ ! -f "$HERE/agent.sh" ] || . "$HERE/agent.sh"
 LABEL=dev.agentic-workflow.macbox
 job_pid=
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 DOMAIN=gui/$(id -u)
-FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example"
+FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example agent.sh agent-screen.py agent-role.md"
 NO_SANDBOX="WARNING: SANDBOX=0: jobs run WITHOUT Seatbelt and can read everything you can"
 # pause_for TEXT [FILE]: TEXT is the box's own words. FILE may hold what a PR's code printed; status shows it marked.
 pause_for() {
@@ -80,7 +85,7 @@ finish() {
 run_job() {
   local rc
   set -m; bash "$HERE/job.sh" "$1" >>"$MACBOX/job.log" 2>&1 & job_pid=$!; set +m
-  while kill -0 "$job_pid" 2>/dev/null; do date +%s >"$MACBOX/heartbeat"; sleep 1; done
+  while kill -0 "$job_pid" 2>/dev/null; do date +%s >"$MACBOX/heartbeat"; agent_tick; sleep 1; done
   wait "$job_pid"; rc=$?; job_pid=; return $rc
 }
 
@@ -137,7 +142,7 @@ loop() {
   [ "$(wc -c <"$MACBOX/events.log" 2>/dev/null || echo 0)" -lt 1000000 ] || { tail -n 2000 "$MACBOX/events.log" >"$MACBOX/events.tmp" && mv "$MACBOX/events.tmp" "$MACBOX/events.log"; }
   ev "up (pid $$)"
   while :; do
-    self_update; once
+    self_update; once; agent_tick
     sleep "$poll" & wait $!   # a wait ends at once on TERM, a plain sleep would not
   done
 }
@@ -158,6 +163,7 @@ status() {
   last=$(ls -t "$MACBOX"/runs/*/step 2>/dev/null | head -n 1)
   [ -z "$last" ] || echo "last step: $(cat "$last") ($(dirname "$last"))"
   echo "main's reds: from $(cut -c1-7 "$MACBOX/baseline/sha" 2>/dev/null || echo "no run yet")"
+  [ ! -d "$MACBOX/agent" ] || agent_cmd status
   echo "last events:"; tail -n 12 "$MACBOX/events.log" 2>/dev/null
   return 0
 }
@@ -180,9 +186,10 @@ start() {
   need_authors
   may_run_prs || die "$(shared_text)"
   shared_warnings
+  if [ -f "$A/on" ]; then agent_allowed && agent_token_ok || exit 1; echo "$AGENT_RISK"; fi
   # launchd starts an agent with a bare PATH: give it the folders the tools are in now
-  for t in git gh dotnet python3 xcodebuild claude; do
-    d=$(command -v "$t") || { [ "$t" = claude ] && continue; die "$t is not on PATH"; }
+  for t in git gh dotnet python3 xcodebuild claude tmux; do
+    d=$(command -v "$t") || { case $t in claude | tmux) continue ;; esac; die "$t is not on PATH"; }
     d=$(dirname "$d"); case ":$path:" in *":$d:"*) ;; *) path=${path:+$path:}$d ;; esac
   done
   # launchd does not pass your shell's environment on: a moved key folder has to be in the agent, or a job could read it
@@ -214,6 +221,7 @@ XML
 
 uninstall() {
   local pid u i
+  [ ! -f "$MACBOX/agent/on" ] || agent_cmd stop
   pid=$(running_pid); launchctl bootout "$DOMAIN/$LABEL" >/dev/null 2>&1; rm -f "$PLIST"
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do [ -n "$(running_pid)" ] || break; [ "$i" != 12 ] || kill -TERM "$pid" 2>/dev/null; sleep 2; done
   if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || [ -n "$(running_pid)" ]; then die "the agent is still there: launchctl bootout $DOMAIN/$LABEL"; fi
@@ -226,14 +234,14 @@ selftest() {
   no_() { echo "$1"; bad=1; }
   if [ -n "$(echo "$authors" | tr -d ' ')" ]; then echo "allowed to start a job: $authors"; else no_ "ALLOWED_AUTHORS is empty in $CONF: put your GitHub login there"; fi
   if gh auth status >/dev/null 2>&1; then echo "gh: signed in"; else no_ "gh: not signed in: gh auth login"; fi
-  # only classic and sign-in tokens list their scopes. A fine-grained one says nothing about itself, so nothing is guessed.
-  u=$(gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Oo][Aa]uth-[Ss]copes: *//p')
-  case ", $u," in *", repo,"* | *", public_repo,"*) echo "WARNING: gh's token can push code (scopes: $u), and a pull request's app in the simulator can read it. The box needs one that can only read: docs/ios/mac-box.md" ;; esac
+  u=$(gh_push_scopes)
+  [ -z "$u" ] || echo "WARNING: gh's token can push code (scopes: $u), and a pull request's app in the simulator can read it. The box needs one that can only read: docs/ios/mac-box.md"
   may_run_prs || no_ "$(shared_text)"
   shared_warnings
   if fetch_main; then echo "repo: $repo at $(main_sha | cut -c1-7)"; else no_ "repo: could not fetch https://github.com/$repo.git"; fi
   rm -rf "$MACBOX/selftest"; mkdir -p "$MACBOX/selftest"
-  if git_ -C "$CLONE" archive --format=tar refs/heads/main 2>/dev/null | tar -xf - -C "$MACBOX/selftest" && m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "${m:-the tree of main could not be written}"; fi
+  if ! m=$(aw_unpack "$CLONE" refs/heads/main "$MACBOX/selftest"); then no_ "the tree of main could not be written: $m"
+  elif m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "$m"; fi
   rm -rf "$MACBOX/selftest"
   if [ "$sandbox" = 0 ]; then echo "$NO_SANDBOX"; elif sandbox_holds; then
     if m=$(sandbox_tools); then echo "Seatbelt: stops a job from reading the denied folders, and the iOS tools run under it"; else no_ "Seatbelt: $m; the box won't run a job"; fi
@@ -244,13 +252,15 @@ selftest() {
 }
 
 cmd=${1:-status}
-case "$cmd" in install | start | status | pause | resume | selftest | once | uninstall | loop) ;; *) sed -n '4,10p' "$0" | sed 's/^# *//' >&2; exit 2 ;; esac
+case "$cmd" in install | start | status | pause | resume | selftest | once | uninstall | loop | next | agent) ;; *) sed -n '4,12p' "$0" | sed 's/^# *//' >&2; exit 2 ;; esac
 [ "$(uname -s)" = Darwin ] || { echo "This runs on the owner's Mac." >&2; exit 3; }
 [ "$cmd" = install ] || load_config
 case "$cmd" in
-  once) need_authors; aw_lock "$MACBOX/lock" || { echo "the box already runs (pid $aw_lock_pid)"; exit 1; }; trap 'rm -rf "$MACBOX/lock"' EXIT; trap 'end_job; exit 143' TERM INT; fetch_main; once ;;
-  loop) need_authors; loop ;;
+  once) need_authors; agent_tick() { :; }; aw_lock "$MACBOX/lock" || { echo "the box already runs (pid $aw_lock_pid)"; exit 1; }; trap 'rm -rf "$MACBOX/lock"' EXIT; trap 'end_job; exit 143' TERM INT; fetch_main; once ;;
+  loop) need_authors; [ ! -f "$HERE/agent.sh" ] || agent_config; loop ;;
   pause) pause_for "by hand. Then: macbox.sh resume" ;;
   resume) rm -f "$MACBOX/STOP"; ev "resumed" ;;
+  next) agent_cmd next ;;
+  agent) shift; agent_cmd "$@" ;;
   *) "$cmd" ;;
 esac

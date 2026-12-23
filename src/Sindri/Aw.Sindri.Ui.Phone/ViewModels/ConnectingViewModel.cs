@@ -1,0 +1,57 @@
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>The steps of a connect, each ticked when the next one starts. A password sign-in dials twice; a step that was ticked stays ticked.</summary>
+internal sealed class ConnectingViewModel : ObservableObject
+{
+    private readonly Computer _computer;
+    private int _now;
+
+    /// <summary>The screen of one connect.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <param name="cancel">What Cancel does.</param>
+    internal ConnectingViewModel(Computer computer, Func<Task> cancel)
+    {
+        (_computer, Cancel) = (computer, new PhoneCommand(cancel));
+    }
+
+    /// <summary>Gets the computer's name.</summary>
+    public string Name => _computer.Name;
+
+    /// <summary>Gets the steps, in order.</summary>
+    public IReadOnlyList<ConnectStep> Steps =>
+    [
+        Step(0, PhoneLabels.Reaching(_computer.Host), PhoneLabels.Reached(_computer.Host)),
+        Step(1, PhoneLabels.SigningIn(_computer.User), PhoneLabels.SignedIn(_computer.User)),
+        Step(2, PhoneLabels.CheckingSindri, PhoneLabels.CheckingSindri),
+        Step(3, PhoneLabels.OpeningConnection, PhoneLabels.OpeningConnection),
+        Step(4, PhoneLabels.PairingPhone, PhoneLabels.PairingPhone),
+    ];
+
+    /// <summary>Gets what Cancel does.</summary>
+    public PhoneCommand Cancel { get; }
+
+    /// <summary>Moves the ticks to where the link is.</summary>
+    /// <param name="phase">The link's step.</param>
+    internal void Follow(LinkPhase phase)
+    {
+        var now = phase switch
+        {
+            LinkPhase.SigningIn or LinkPhase.InstallingKey => 1,
+            LinkPhase.CheckingSindri => 2,
+            LinkPhase.OpeningPort => 3,
+            LinkPhase.Pairing => 4,
+            LinkPhase.Idle or LinkPhase.Reaching or LinkPhase.CheckingHostKey or LinkPhase.Connected or LinkPhase.Reconnecting or LinkPhase.Failed or LinkPhase.CheckingLink => 0,
+            _ => 0,
+        };
+        if (now > _now)
+        {
+            _now = now;
+            OnChanged(nameof(Steps));
+        }
+    }
+
+    private ConnectStep Step(int index, string now, string done) => new(index < _now ? done : now, index < _now, index == _now);
+}

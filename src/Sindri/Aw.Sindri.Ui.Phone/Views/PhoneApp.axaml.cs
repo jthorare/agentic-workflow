@@ -1,0 +1,57 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Views;
+
+/// <summary>The phone app. A head makes it over its ports and tells it when the app leaves the screen and comes back; the constructor without ports is the theme only.</summary>
+public sealed class PhoneApp : Application
+{
+    private readonly PhonePorts? _ports;
+    private PhoneViewModel? _phone;
+
+    /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
+    public PhoneApp()
+    {
+    }
+
+    /// <summary>The app.</summary>
+    /// <param name="ports">The head's ports.</param>
+    public PhoneApp(PhonePorts ports)
+    {
+        _ports = ports;
+    }
+
+    /// <inheritdoc />
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    /// <inheritdoc />
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (_ports is not null && ApplicationLifetime is ISingleViewApplicationLifetime lifetime)
+        {
+            // The view models take the current context when they are built, and the link reports on its own threads.
+            AvaloniaSynchronizationContext.InstallIfNeeded();
+            _phone = new PhoneViewModel(_ports);
+            lifetime.MainView = new PhoneView { DataContext = _phone };
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>The app went to the background. Call it there and not when it only lost the focus: the phone's own owner check takes the focus too.</summary>
+    /// <returns>Ends when nothing secret is held any more.</returns>
+    public Task Leave() => _phone?.Leave() ?? Task.CompletedTask;
+
+    /// <summary>The app is on the screen again.</summary>
+    /// <returns>Ends when the link was told.</returns>
+    public Task Return() => _phone?.Return() ?? Task.CompletedTask;
+
+    /// <summary>Sizes the text for the phone's setting.</summary>
+    /// <param name="scale">1 for the default.</param>
+    public void ScaleText(double scale) => PhoneTextScale.Apply(Resources, scale);
+}

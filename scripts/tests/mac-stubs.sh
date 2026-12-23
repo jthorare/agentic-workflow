@@ -61,7 +61,11 @@ case "$1" in
   create) echo BOX-SIM ;;
   get_app_container) mkdir -p "$S/container"; echo "$S/container" ;;
   launch) env >"$S/env/xcrun.launch"; [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
-  io) for last; do :; done; cp "$F/shot.png" "$last" 2>/dev/null || echo png >"$last" ;;
+  io) [ "$3" != enumerate ] || { cat "$F/displays" 2>/dev/null; exit 0; }
+      for last; do :; done
+      case "$last" in *"$(cat "$F/shot-fails" 2>/dev/null || echo /no/such/)"*) echo "Timeout waiting for screen surfaces" >&2; exit 60 ;; esac
+      case " $* " in *" --display=DARK "*) cp "$F/dark.png" "$last"; exit 0 ;; esac
+      cp "$F/shot.png" "$last" 2>/dev/null || echo png >"$last" ;;
 esac
 exit 0
 S
@@ -104,6 +108,8 @@ case "$1 $2" in
   "issue edit") set_issue ".labels += [{\"name\":\"$lab\"}]" ;;
   "issue close") set_issue '.state = "CLOSED"' ;;
   "pr view") cat "$G/pr-$n.json" 2>/dev/null | jq -r "$q" ;;
+  "api graphql") [ -f "$F/api.exit" ] && exit "$(cat "$F/api.exit")"; for a; do case "$a" in n=*) n=${a#n=} ;; esac; done
+    jq --argjson n "$n" '.[] | select(.number == $n) | {data:{repository:{issue:{state, title, author, editor:(.editor // null), lastEditedAt:(if .edited then .edited elif .editor then "2026-01-01" else null end), timelineItems:{totalCount:(.renames // 0)}}}}}' "$G/issues.json" | jq -r "$q" ;;
   "api -i") cat "$G/headers" 2>/dev/null ;;
   api*) f=$(echo "$2" | sed 's#?.*##; s#[^A-Za-z0-9]#_#g'); [ -f "$F/api.exit" ] && exit "$(cat "$F/api.exit")"
     if [ -f "$G/$f.json" ]; then jq -r "$q" "$G/$f.json"; else echo '[]' | jq -r "$q"; fi ;;

@@ -1,0 +1,111 @@
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>The phone app: which screen shows. The screens follow the link; the person's taps only start calls and pick where to be. The lock stands before all of them.</summary>
+internal sealed class PhoneViewModel : ObservableObject
+{
+    private readonly PhonePorts _ports;
+    private readonly PhoneBook _book;
+    private readonly PhoneScreens _screens;
+    private readonly LockGate _gate = new();
+    private readonly LockViewModel _lock;
+    private readonly LockViewModel _cover;
+    private Task _left = Task.CompletedTask;
+
+    /// <summary>The app over the head's ports. Build it on the UI thread. It starts locked when the lock is on.</summary>
+    /// <param name="ports">The ports.</param>
+    internal PhoneViewModel(PhonePorts ports)
+    {
+        (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
+        _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
+        _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
+        _screens = new PhoneScreens(ports, _book, Session, OpenLock) { Listener = Changed };
+        if (LockOn)
+        {
+            _gate.Lock();
+        }
+    }
+
+    /// <summary>Gets the screen that shows; while the app is locked or away it is the lock and nothing else.</summary>
+    public ObservableObject Screen => _gate.IsAway ? _cover : _gate.IsLocked ? _lock : _screens.Screen;
+
+    /// <summary>Gets the link the screens follow.</summary>
+    internal LinkSession Session { get; }
+
+    // A phone without a passcode can't ask anyone, so the lock doesn't hold there.
+    private bool LockOn => _book.Data.LockOn && _ports.Lock.IsAvailable;
+
+    /// <summary>The app left the screen.</summary>
+    /// <returns>Ends when nothing secret is held any more.</returns>
+    internal Task Leave()
+    {
+        _gate.Leave(_ports.Clock.GetUtcNow());
+        Changed();
+        Session.Suspend();
+        _left = _screens.Leave();
+        return _left;
+    }
+
+    /// <summary>The app is back on the screen.</summary>
+    /// <returns>Ends when the link was told, and closed if the app locked.</returns>
+    internal async Task Return()
+    {
+        var locked = _gate.Return(_ports.Clock.GetUtcNow(), LockOn, _book.Data.LockAfter);
+        Changed();
+        await _left.ConfigureAwait(true);
+        if (locked)
+        {
+            _left = Close();
+            await _left.ConfigureAwait(true);
+        }
+        else
+        {
+            Session.Resume();
+        }
+    }
+
+    private async Task Close()
+    {
+        await Session.StopAll().ConfigureAwait(true);
+        _screens.Locked();
+    }
+
+    private async Task Unlock(UnlockMethod method)
+    {
+        var turn = _gate.Turn;
+        var passed = await _ports.Lock.Unlock(method, CancellationToken.None).ConfigureAwait(true);
+        if (_gate.Answer(passed, turn))
+        {
+            // The links close while the question is up; they come back only after that ended.
+            await _left.ConfigureAwait(true);
+            Changed();
+            Session.Resume();
+        }
+    }
+
+    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLock, _screens.ShowComputers));
+
+    private async Task<string?> ChangeLock(bool on, TimeSpan after)
+    {
+        if (on && !_ports.Lock.IsAvailable)
+        {
+            return PhoneLabels.LockUnavailable;
+        }
+
+        if (LockOn && (!on || after > _book.Data.LockAfter))
+        {
+            var turn = _gate.Turn;
+            if (!await _ports.Lock.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true) || turn != _gate.Turn)
+            {
+                return PhoneLabels.LockUnchanged;
+            }
+        }
+
+        _book.SetLock(on, after);
+        return null;
+    }
+
+    private void Changed() => OnChanged(nameof(Screen));
+}
