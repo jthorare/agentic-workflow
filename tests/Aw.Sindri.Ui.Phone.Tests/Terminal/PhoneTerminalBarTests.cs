@@ -9,6 +9,7 @@ using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -41,6 +42,40 @@ public sealed class PhoneTerminalBarTests
         },
         TestContext.Current.CancellationToken);
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task Every_button_has_its_words_in_the_middle(double text) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
+        async () =>
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, text);
+            try
+            {
+                var terminals = new FakeTerminals();
+                var link = terminals.Add();
+                using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+                var window = Show(terminal);
+                link.Say("""{"t":"frame","seq":1,"rows":["older"],"cursor":{"x":0,"y":0},"w":40,"h":1,"back":3,"hist":3,"inMode":0,"alt":0,"dead":0}""");
+                await Until(() => Words(window).Any(static b => string.Equals((string)b.Content!, "Latest", StringComparison.Ordinal)));
+                _ = window.GetVisualDescendants().OfType<TextBox>().Single().Focus();
+                window.KeyTextInput("one\ntwo\n");   // two lines: the question's buttons show too
+                Dispatcher.UIThread.RunJobs();
+
+                var buttons = Words(window);
+                string[] all = ["Cancel", "Ctrl", "Esc", "Fit to phone", "Latest", "Paste", "Paste", "Tab", "Type", "\u2190", "\u2191", "\u2192", "\u2193"];
+                Assert.Equal(all, buttons.Select(static b => (string)b.Content!).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+                Assert.All(buttons, static b => InTheMiddle(b));
+                window.Close();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(Application.Current!.Resources, 1);
+            }
+
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
     [Fact]
     public Task A_problem_takes_the_width_beside_Retry() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
         async () =>
@@ -57,6 +92,28 @@ public sealed class PhoneTerminalBarTests
             return true;
         },
         TestContext.Current.CancellationToken);
+
+    private static List<Button> Words(Window window) =>
+        [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string && b.IsEffectivelyVisible)];
+
+    private static void InTheMiddle(Button button)
+    {
+        var words = button.GetVisualDescendants().OfType<TextBlock>().Single();
+        var middle = words.TranslatePoint(new Point(words.Bounds.Width / 2, words.Bounds.Height / 2), button)!.Value;
+        var (x, y) = (middle.X - (button.Bounds.Width / 2), middle.Y - (button.Bounds.Height / 2));
+        Assert.True(Math.Abs(x) <= 2 && Math.Abs(y) <= 2, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is {x:0.0} right of and {y:0.0} below the middle"));
+    }
+
+    private static async Task Until(Func<bool> seen)
+    {
+        for (var i = 0; i < 500 && !seen(); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(seen(), "it never showed");
+    }
 
     private static Window Show(PhoneTerminal terminal)
     {
