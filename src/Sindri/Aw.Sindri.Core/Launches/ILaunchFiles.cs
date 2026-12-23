@@ -63,6 +63,14 @@ public interface ILaunchFiles
     /// <returns>When it was touched, or null.</returns>
     public DateTimeOffset? PromptedAt(LaunchId launch) => null;
 
+    /// <summary>
+    /// When the owner last prompted the launch's session. A background task's notice or another session's message moves only <see cref="PromptedAt"/>, and answers nothing (issue 5956).
+    /// A session started before its hook told the two apart has only the one file, so this is <see cref="PromptedAt"/> there.
+    /// </summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>When it was, or null.</returns>
+    public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => PromptedAt(launch);
+
     /// <summary>Whether a tool call is running in the launch's session: the PreToolUse hook's file, deleted when the call returns or fails and when the turn ends.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>

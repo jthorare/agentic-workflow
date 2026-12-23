@@ -6,10 +6,10 @@
              x:DataType="vm:PhoneBoardCard">
   <!-- One card of a board, with everything a person can do with it. Every text here is somebody else's data and is drawn as plain text. -->
   <UserControl.Resources>
-    <!-- "Move to" stays quiet: the card's title is what matters. -->
-    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
-    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
-    <Thickness x:Key="ExpanderHeaderPadding">0,0,8,0</Thickness>
+    <!-- "Move to" has the frame of the small buttons, so it reads as something to tap. -->
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="{StaticResource Color.Surface2}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="{StaticResource Color.HairlineStrong}" />
+    <Thickness x:Key="ExpanderHeaderPadding">12,0,8,0</Thickness>
     <Thickness x:Key="ExpanderChevronMargin">12,0,0,0</Thickness>
     <x:Double x:Key="ExpanderMinHeight">44</x:Double>
   </UserControl.Resources>
@@ -18,7 +18,7 @@
       <StackPanel Spacing="6">
         <TextBlock Classes="phone-strong" Text="{Binding Title}" />
         <!-- Right under the title, so a move needs no scrolling on the closed phone. -->
-        <Expander Header="Move to" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
+        <Expander Header="Move to" CornerRadius="{DynamicResource Radius.MD}" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
           <ItemsControl ItemsSource="{Binding Moves}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">

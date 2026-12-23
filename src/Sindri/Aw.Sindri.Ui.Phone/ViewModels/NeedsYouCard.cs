@@ -24,6 +24,26 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets a value indicating whether an answer can be typed.</summary>
     public bool TakesReply => SendReply is not null;
 
+    /// <summary>Gets why the last answer to this row didn't count, said on its own card. The cards of one row share it.</summary>
+    public TapNote Why { get; init; } = new();
+
+    /// <summary>Gets which question it asks: another one under the same row is another value. Empty for a decision.</summary>
+    internal string Asks { get; init; } = string.Empty;
+
+    /// <summary>Gets what is typed for it.</summary>
+    public Draft Draft { get; } = new();
+
+    /// <summary>Gets what VoiceOver calls the box, so that two open questions are told apart.</summary>
+    public string BoxName => $"Your answer to {Title}";
+
     /// <summary>Gets or sets the typed answer.</summary>
-    public string Reply { get; set; } = string.Empty;
+    public string Reply
+    {
+        get => Draft.Text;
+        set => Draft.Text = value;
+    }
+
+    /// <summary>Takes over what was typed on the card this row had before.</summary>
+    /// <param name="before">That card.</param>
+    internal void TakeDraft(NeedsYouCard before) => Draft.Take(before.Draft, string.Equals(Asks, before.Asks, StringComparison.Ordinal));
 }

@@ -11,6 +11,9 @@ internal sealed partial class ShellViewModel
     /// <summary>Home's Needs-you list.</summary>
     public NeedsYouViewModel NeedsYou { get; }
 
+    /// <summary>The workflows' plain notices, apart from what needs an answer.</summary>
+    public NoticesViewModel Notices { get; }
+
     /// <summary>The decision sheet.</summary>
     public DecisionSheetViewModel Decision { get; }
 
@@ -37,6 +40,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        Notices.Update(feed.Notices);
         NeedsYou.Update(feed, ShownOnHome);   // the inbox lists every row, whatever Home's filter says (see ShownOnHome)
         FollowDecision();
     }
