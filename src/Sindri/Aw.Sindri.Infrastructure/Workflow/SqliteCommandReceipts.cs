@@ -42,7 +42,7 @@ internal sealed class SqliteCommandReceipts(LedgerDatabase database, TimeProvide
     public ValueTask<Result<Unit>> Finish(CommandStep step, string status, int? exitCode, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<Unit>> (session, token) =>
         {
-            var statement = new SqlStatement(End, c => Key(c, step).Bind("$status", status).Bind("$exit", (long?)exitCode).Bind("$at", clock.GetUtcNow()));
+            var statement = new SqlStatement(End, c => Key(c, step).Bind("$status", status).Bind("$exit", exitCode).Bind("$at", clock.GetUtcNow()));
             var changed = await RecipeSessions.Execute(session, statement, token).ConfigureAwait(false);
             return changed.IsError ? changed.Error : Unit.Value;
         }, cancellationToken);

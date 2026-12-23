@@ -148,8 +148,7 @@ using Aw.Sindri.Host.Mcp;
 namespace Aw.Sindri.Host;
 
 /// <summary>The package's one source-generated JSON context (spec §4b.3): through AwJson.CreateOptions, and an http host's resolver after ASP.NET's ProblemDetails context.</summary>
-[JsonSerializable(typeof(SandboxGhReadBody)), JsonSerializable(typeof(Sandbox.SandboxGhReadResponse))]
-[JsonSerializable(typeof(AgentLimits))]
+[JsonSerializable(typeof(SandboxGhReadBody)), JsonSerializable(typeof(Sandbox.SandboxGhReadResponse)), JsonSerializable(typeof(AgentLimits))]
 [JsonSerializable(typeof(Error)), JsonSerializable(typeof(SindriProfile)), JsonSerializable(typeof(ControlEndpoint)), JsonSerializable(typeof(Ping))]
 [JsonSerializable(typeof(ApiProblem)), JsonSerializable(typeof(ApiProblemBuilding)), JsonSerializable(typeof(ApiProblemNoMap)), JsonSerializable(typeof(ProcessStarted)), JsonSerializable(typeof(ProcessStopped)), JsonSerializable(typeof(WorkflowEventPayload))]
 [JsonSerializable(typeof(ProfileApproved)), JsonSerializable(typeof(ProfileApprovalsRemoved)), JsonSerializable(typeof(Heartbeat)), JsonSerializable(typeof(CommandHandled)), JsonSerializable(typeof(ServiceRan))]
@@ -210,14 +209,12 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(TimelineResponse)), JsonSerializable(typeof(BlockDescriptor))]
 
 [JsonSerializable(typeof(WrapLimits))]   // SB-3a: the wrap limits file
-[JsonSerializable(typeof(WorkflowEvent))]
-[JsonSerializable(typeof(CompleteStepResponse)), JsonSerializable(typeof(InstanceView))]
+[JsonSerializable(typeof(WorkflowEvent)), JsonSerializable(typeof(CompleteStepResponse)), JsonSerializable(typeof(InstanceView))]
 [JsonSerializable(typeof(ScopingApproved)), JsonSerializable(typeof(ScopingEscape))]   // SC-K: the scoping verbs
 // LN-K: the line verbs; LN-API1
 // API17: 'docs check'
 // LN-L: 'line doctor'
-[JsonSerializable(typeof(RequestKind))]   // API P8: the sindri_request kind argument binds through it
-[JsonSerializable(typeof(FleetChanged))]
+[JsonSerializable(typeof(RequestKind)), JsonSerializable(typeof(FleetChanged))]   // API P8: the sindri_request kind argument binds through RequestKind
 [JsonSerializable(typeof(CodeIndex.Core.Facade.DuplicatesAnswer)), JsonSerializable(typeof(CodeIndex.Core.Values.RepoName?), TypeInfoPropertyName = "NullableCodeIndexRepoName"), JsonSerializable(typeof(Features.CodeIndexReads.CodeIndexStatusView)), JsonSerializable(typeof(Features.CodeIndexReads.RepoHealth)), JsonSerializable(typeof(CodeIndex.Core.Facade.FindSymbolsAnswer)), JsonSerializable(typeof(CodeIndex.Core.Values.RepoName), TypeInfoPropertyName = "CodeIndexRepoName"), JsonSerializable(typeof(Features.CodeIndexReads.CodeCallsView)), JsonSerializable(typeof(CodeIndex.Core.Facade.RepoStatus), TypeInfoPropertyName = "CodeIndexRepoStatus")]   // code-index reads (CI-10a)
 [JsonSerializable(typeof(SessionList)), JsonSerializable(typeof(SessionView)), JsonSerializable(typeof(SessionRow)), JsonSerializable(typeof(SessionSandbox)), JsonSerializable(typeof(SessionMemory)), JsonSerializable(typeof(EndedSessionRow)), JsonSerializable(typeof(SessionStatus))]   // collector spec CA-1, CA-2, CA-8
 [JsonSerializable(typeof(LaunchPicks)), JsonSerializable(typeof(LaunchPickView)), JsonSerializable(typeof(StateEscalation)), JsonSerializable(typeof(PickRunRow)), JsonSerializable(typeof(PickRunDetail)), JsonSerializable(typeof(PickRunDelta)), JsonSerializable(typeof(PickRunFrame))]   // model-pick spec §6.1: GET /sindri/launch/picks
@@ -262,15 +259,13 @@ namespace Aw.Sindri.Host;
 
 // API P12: GET /workflow/recipes/{id}/stats
 [JsonSerializable(typeof(EngineView)), JsonSerializable(typeof(EngineInstanceList)), JsonSerializable(typeof(EngineHistory))]   // API P13: GET /engine, /engine/instances, /engine/instances/{id}/history (their members are reached through these)
-[JsonSerializable(typeof(StatusTimeout))]
-[JsonSerializable(typeof(MapImportChallenge))]
+[JsonSerializable(typeof(StatusTimeout)), JsonSerializable(typeof(MapImportChallenge))]
 
 [JsonSerializable(typeof(ContextChallenge)), JsonSerializable(typeof(ReviewContextMapRequest)), JsonSerializable(typeof(ReviewContextMapResponse)), JsonSerializable(typeof(PromoteContextMapRequest))]
 [JsonSerializable(typeof(PromoteContextMapResponse)), JsonSerializable(typeof(ProposeContextMapRequest)), JsonSerializable(typeof(ProposeContextMapResponse)), JsonSerializable(typeof(ReviewQueueView))]
 [JsonSerializable(typeof(ReviewHistoryView)), JsonSerializable(typeof(ReviewExported)), JsonSerializable(typeof(ReviewResult)), JsonSerializable(typeof(ProposalsView))]
 [JsonSerializable(typeof(LensesView)), JsonSerializable(typeof(ScopeGraphView)), JsonSerializable(typeof(ScopeGraphCitation)), JsonSerializable(typeof(LensesSetView)), JsonSerializable(typeof(HistoryView)), JsonSerializable(typeof(CodeView)), JsonSerializable(typeof(SubgraphView)), JsonSerializable(typeof(GetContextLensesAnswerRequest)), JsonSerializable(typeof(GetContextHistoryRequest)), JsonSerializable(typeof(GetContextCodeRequest)), JsonSerializable(typeof(GetContextSubgraphRequest)), JsonSerializable(typeof(FileMapView)), JsonSerializable(typeof(WholeMapView)), JsonSerializable(typeof(MapSearchView)), JsonSerializable(typeof(SearchContextMapRequest)), JsonSerializable(typeof(ConceptsView)), JsonSerializable(typeof(ConceptMembersView)), JsonSerializable(typeof(ConceptGlossaryView)), JsonSerializable(typeof(PagesView)), JsonSerializable(typeof(PageRow)), JsonSerializable(typeof(PageActionRow)), JsonSerializable(typeof(PinSuggestView)), JsonSerializable(typeof(PinSuggestTerm)), JsonSerializable(typeof(PinSuggestFeature)), JsonSerializable(typeof(PinSuggestMatch)), JsonSerializable(typeof(ContextPinsView)), JsonSerializable(typeof(ContextPinRow)), JsonSerializable(typeof(ContextPinMoved)), JsonSerializable(typeof(ContextPinMovedTo)), JsonSerializable(typeof(PinMove)), JsonSerializable(typeof(PinMoveTo)), JsonSerializable(typeof(ContextRebuildView)), JsonSerializable(typeof(GetContextPinsRequest)), JsonSerializable(typeof(ContextMapReviewed)), JsonSerializable(typeof(ContextMapPromoted))]
-[JsonSerializable(typeof(ContextMapProposed)), JsonSerializable(typeof(ContextMapBuilt))]
-[JsonSerializable(typeof(FleetChanged))]
+[JsonSerializable(typeof(ContextMapProposed)), JsonSerializable(typeof(ContextMapBuilt)), JsonSerializable(typeof(FleetChanged))]
 [JsonSerializable(typeof(ItemOpenRequested)), JsonSerializable(typeof(LaunchStarted)), JsonSerializable(typeof(LaunchStartedPublic)), JsonSerializable(typeof(LaunchFailed)), JsonSerializable(typeof(LaunchWaiting)), JsonSerializable(typeof(ModelPicked)), JsonSerializable(typeof(ModelPicking)), JsonSerializable(typeof(PickedFile)), JsonSerializable(typeof(OmittedFile))]   // API P10a (U0)
 [JsonSerializable(typeof(LaunchOwnerWaiting))]   // skill flows spec §7: launch.owner-waiting
 [JsonSerializable(typeof(LaunchShowReport)), JsonSerializable(typeof(LaunchProbed)), JsonSerializable(typeof(SessionEnded)), JsonSerializable(typeof(SessionUsage)), JsonSerializable(typeof(LaunchSessionReported))]
