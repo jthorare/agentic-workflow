@@ -28,6 +28,17 @@ public sealed class RunSkillBlockValidationTests
         Assert.Empty(Problems("""{"skill":"review","repo":"web","inputs":{"pr":"42"},"timeout":"2h","agent":"agy"}"""));
     }
 
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("2", false)]
+    [InlineData("\"1\"", false)]
+    public void Report_version_one_is_the_only_one_a_node_may_name(string version, bool allowed)
+    {
+        var problems = Problems($$"""{"skill":"review","repo":"web","inputs":{"pr":"1"},"timeout":"2h","reportVersion":{{version}}}""");
+
+        Assert.Equal(allowed, problems.Count == 0);
+    }
+
     [Fact]
     public void A_camel_case_skill_name_is_refused_with_its_kebab_case_block_id()
     {

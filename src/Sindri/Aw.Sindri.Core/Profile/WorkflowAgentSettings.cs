@@ -8,6 +8,7 @@ namespace Aw.Sindri.Core.Profile;
 /// <param name="Models">Agent id to its models, cheapest first, and the default: overrides discovery (model-pick spec §3).</param>
 /// <param name="Pin">An agent id, or 'agent/stateId', to the model every step of it runs on; no pick is asked.</param>
 /// <param name="Cap">Agent id to the model no pick goes above.</param>
+/// <param name="SwitchOnLimit">'off' stops Sindri continuing a node on another agent when its agent runs out of usage; absent or 'on' continues.</param>
 /// <param name="Pick">'on' or 'off'; absent is off until the owner has approved a profile whose summary showed the notice (model-pick spec §8, "Consent").</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WorkflowAgentSettings(
@@ -15,7 +16,8 @@ public sealed record WorkflowAgentSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, AgentModels>? Models = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Pin = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Cap = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pick = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pick = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SwitchOnLimit = null)
 {
     /// <summary>The pick is asked for (once consent is recorded).</summary>
     public const string On = "on";

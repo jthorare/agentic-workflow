@@ -246,6 +246,19 @@ internal sealed partial class FakeSindriApi
         return Held<SyncBoardLinearResult>(call, SyncLinearResult ?? new SyncBoardLinearResult(board, projectKey, Added: 2, Updated: 0, Skipped: 0, Total: 2));
     }
 
+    public Task<Result<SyncBoardLinearResult>> AssignBoard(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var call = "assign " + board;
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        return NotReceived<SyncBoardLinearResult>(api) is { } unanswered
+            ? Held(call, unanswered)
+            : Held<SyncBoardLinearResult>(call, SyncLinearResult ?? new SyncBoardLinearResult(board, ProjectKey: null, Added: 1, Updated: 0, Skipped: 0, Total: 1));
+    }
+
     public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, AddBoardCardBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -323,6 +336,17 @@ internal sealed partial class FakeSindriApi
         return (list, removed);
     }
 
+    internal CardReplyDetailView CardReplies { get; set; } = new();
+
+    public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardReplyDetailView>>(CardReplies);
+
+    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "delivered"));
+
+    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
+
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken)
     {
         var call = $"move-card {card}|{column}";
@@ -360,6 +384,24 @@ internal sealed partial class FakeSindriApi
         }
 
         return Held<BoardCardChangedResult>(call, new Error("SND-CARD-404", ErrorKind.NotFound, "no such card"));
+    }
+
+    public Task<Result<BoardCardChangedResult>> SetBoardCardArchived(Uri api, string card, bool archived, long? version, CancellationToken cancellationToken)
+    {
+        var call = $"{(archived ? "remove" : "restore")} {card}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardCardChangedResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        return BoardWriteError is { } refused
+            ? Held<BoardCardChangedResult>(call, refused)
+            : Held<BoardCardChangedResult>(call, new BoardCardChangedResult());
     }
 
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken)

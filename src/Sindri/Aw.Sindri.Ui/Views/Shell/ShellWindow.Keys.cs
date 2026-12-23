@@ -140,7 +140,8 @@ internal sealed partial class ShellWindow
         }
         else if (key == "/" && shell.Queue.IsFiltering)
         {
-            Dispatcher.UIThread.Post(() => _ = this.Get<TextBox>("QueueFilter").Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+            // why: the box is in QueuePage's name scope, so Get on the window throws (#5644); null when the page went before this ran
+            Dispatcher.UIThread.Post(() => _ = Built<TextBox>("QueueFilter")?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
         }
     }
 

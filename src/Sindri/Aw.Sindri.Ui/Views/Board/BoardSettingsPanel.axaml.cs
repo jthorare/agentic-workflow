@@ -22,6 +22,8 @@ internal sealed partial class BoardSettingsPanel : UserControl
 
     private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseSettings();
 
+    private void OnFollowAssignments(object? sender, RoutedEventArgs e) => _ = Hub?.FollowAssignments(CancellationToken.None);
+
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnAutoMoveChanged(object? sender, RoutedEventArgs e)
     {

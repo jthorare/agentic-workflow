@@ -223,4 +223,6 @@ plus `epic` (epic slug); `stages_done` (count of stages with a PR); `pr` (the pr
 }
 ```
 
+Under `AW_RESULT_SKILL`, a run that ends with no pull request leaves `pr` out, keeps `prs` empty and adds `report` (`kind`: `done`, `waiting`, `blocked` or `ready_local`; `summary`; see [`report`](../_shared/output-contract.md#report-ending-without-a-pull-request)). A stage that is only partly built is `blocked` or `waiting`, not `done`.
+
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

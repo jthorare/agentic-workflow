@@ -17,6 +17,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="LastActivityAt">When the run's live agent session last reported activity/heartbeat, or null.</param>
 /// <param name="StaleAfterSeconds">Seconds of quiet after <paramref name="LastActivityAt"/> before the chip flags the run stale, or null.</param>
 /// <param name="Steps">Compact ordered workflow steps for the detail panel progress strip, or null.</param>
+/// <param name="LockWait">The lock the live session's test run is queued for, or null.</param>
 internal sealed record BoardCardRunSummaryView(
     string RunId,
     string Workflow,
@@ -33,4 +34,5 @@ internal sealed record BoardCardRunSummaryView(
     int? TotalSteps = null,
     DateTimeOffset? LastActivityAt = null,
     int? StaleAfterSeconds = null,
-    IReadOnlyList<BoardCardRunStepView>? Steps = null);
+    IReadOnlyList<BoardCardRunStepView>? Steps = null,
+    BoardCardLockWaitView? LockWait = null);

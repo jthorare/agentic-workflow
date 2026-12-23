@@ -121,7 +121,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
-    public async Task The_mate_card_move_records_human_mate_actor_while_a_non_mate_launched_session_stays_restricted()
+    public async Task The_mate_card_move_records_human_mate_actor_and_any_launched_session_may_start_an_agent()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
@@ -153,13 +153,12 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var mateStart = await mateMcp.Call("agents_start", """{"repo":"alpha","agent":"claude-code","actId":"k3j9x0a1"}""", ct);
         Assert.DoesNotContain("SND-AUTH-002", string.Join(' ', mateStart.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal);
 
-        // An ordinary non-Mate Step launch on /sindri/mcp still gets SND-AUTH-002 on owner-only tools such as agents_start.
+        // Since PR 5765 an ordinary non-Mate Step launch passes it too.
         var stepLaunch = LaunchId.From("LCH-00000000000000000000000000000b02");
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, stepLaunch, "step-secret");
         await using var stepMcp = await McpSession.OpenAt(host, "/sindri/mcp", repo: "alpha", ct, (SindriHeaders.Launch, stepLaunch.Value));
-        var refused = await stepMcp.Call("agents_start", """{"repo":"alpha","agent":"claude-code","actId":"k3j9x0a2"}""", ct);
-        Assert.Equal(true, refused.IsError);
-        Assert.Contains("SND-AUTH-002", string.Join(' ', refused.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal);
+        var stepStart = await stepMcp.Call("agents_start", """{"repo":"alpha","agent":"claude-code","actId":"k3j9x0a2"}""", ct);
+        Assert.DoesNotContain("SND-AUTH-002", string.Join(' ', stepStart.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal);
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]

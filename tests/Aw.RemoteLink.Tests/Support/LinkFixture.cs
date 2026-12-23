@@ -1,0 +1,76 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.RemoteLink.Tests.Support;
+
+/// <summary>One computer link over fakes and a clock the test steps.</summary>
+internal sealed class LinkFixture
+{
+    internal LinkFixture(string deviceName = "joi-phone", int reconnectTries = LinkRules.ReconnectTries)
+    {
+        Clock = new SteppedClock(new FakeTimeProvider(KnownInstants.Epoch));
+        Rig = new LinkRig(Clock, deviceName, reconnectTries);
+    }
+
+    internal static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    internal SteppedClock Clock { get; }
+
+    internal LinkRig Rig { get; }
+
+    internal ComputerLink Link => Rig.Link;
+
+    internal FakeComputer Machine => Rig.Machine;
+
+    internal FakeSshTransport Transport => Rig.Transport;
+
+    internal FakeLinkHttp Http => Rig.Http;
+
+    internal IReadOnlyList<LinkPhase> Phases => Rig.Observer.Phases;
+
+    /// <summary>The key is on the computer and the host key is pinned: the person has been through the first connect before.</summary>
+    internal async Task Known()
+    {
+        Rig.AuthorizeKey();
+        await Rig.PinHostKey();
+    }
+
+    internal async Task<LinkState> Connect() => Unwrap(await Link.Connect(Ct));
+
+    /// <summary>A computer the phone knows, connected and paired.</summary>
+    internal async Task<LinkState> Connected()
+    {
+        await Known();
+        var state = await Connect();
+        Assert.Equal(LinkPhase.Connected, state.Phase);
+        return state;
+    }
+
+    internal static LinkState Unwrap(Result<LinkState> result)
+    {
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        return result.Value;
+    }
+
+    /// <summary>Steps the clock a second at a time until <paramref name="done"/> holds.</summary>
+    internal async Task Until(Func<bool> done)
+    {
+        for (var steps = 0; !done(); steps++)
+        {
+            Assert.True(steps < 600, $"the link didn't get there in 600 steps: {Link.State}, {string.Join(' ', Phases)}");
+            await Clock.Armed(done);
+            if (!done())
+            {
+                await Clock.Step(TimeSpan.FromSeconds(1));
+            }
+        }
+    }
+
+    internal Task UntilPhase(LinkPhase phase, int times = 1) => Until(() => Phases.Where(p => p == phase).Skip(times - 1).Any());
+
+    /// <summary>Everything the link could have shown or sent that holds text: states, commands, stored values.</summary>
+    internal string Everything() => string.Join('\n', Rig.Observer.Text, string.Join('\n', Transport.Commands), string.Join('\n', Rig.Secrets.Writes), string.Join('\n', Http.Calls));
+}
