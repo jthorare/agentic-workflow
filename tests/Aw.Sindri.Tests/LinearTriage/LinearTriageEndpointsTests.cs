@@ -83,6 +83,18 @@ public sealed class LinearTriageEndpointsTests
         Assert.Equal(2, cardsAfter.Value.Count);
     }
 
+    [Fact]
+    public async Task Get_triage_fences_for_a_person_who_asks_with_fence_1()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await StartHost(ct);
+
+        var fenced = await host.Http.Ask(Get("/sindri/linear/triage?fence=1", ItemScenarios.Human(host)));
+
+        using var body = JsonDocument.Parse(fenced.Body);
+        Assert.Equal(Fence + "Checkout crashes on coupon</untrusted>", body.RootElement.GetProperty("items")[0].GetProperty("title").GetString());
+    }
+
     private static async Task<BoardRow> AssertInitialTriageBoard(GoldenHost host, CancellationToken ct)
     {
         await ViewScenarios.CatchUp(host, ct);
