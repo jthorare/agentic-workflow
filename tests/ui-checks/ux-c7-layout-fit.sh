@@ -17,8 +17,10 @@ ctx_window 1920 1080
 canvas="$(ctx_node --type ZoomBorder)"; [ -n "$canvas" ] || setup_fail "no canvas at 1920x1080"
 gap="$(awk -v c="$(jq .y <<<"$canvas")" -v f="$(files_bottom)" 'BEGIN { print c - f }')"
 lt "$(awk -v g="$gap" -v b="$gap_at_1280" 'BEGIN { print g - b }')" 12 || fail "at 1920x1080 the map starts ${gap} px under the controls (${gap_at_1280} px at 1280x900): a dead band"
-bottom="$(jq '.y + .height' <<<"$canvas")"
-lt 1020 "$bottom" || fail "at 1920x1080 the canvas ends at y=$bottom, more than 60 px short of the window's bottom (1080)"
+# The key hints sit under the canvas, so it is the hints that reach the window's bottom.
+hints="$(ctx_node --automation-id ContextKeyHints)"; [ -n "$hints" ] || setup_fail "no key hints at 1920x1080"
+bottom="$(jq '.y + .height' <<<"$hints")"
+lt 1020 "$bottom" || fail "at 1920x1080 the stage's key hints end at y=$bottom, more than 60 px short of the window's bottom (1080)"
 ctx_geometry
 off="$(awk -v l="$WORLD_L" -v r="$WORLD_R" -v cx="$CANVAS_X" -v cw="$CANVAS_W" 'BEGIN { d = (l + r) / 2 - (cx + cw / 2); print (d < 0 ? -d : d) }')"
 lt "$off" "$(awk -v cw="$CANVAS_W" 'BEGIN { print cw * 0.1 }')" || fail "at 1920x1080 the map is $off px off the middle of the canvas (it was fitted at the old size)"
