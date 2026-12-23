@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.RemoteAccess;
 
-/// <summary>Mints a 128-bit pair code and stores its hash. A person may, and an agent session that holds this start's token, so not a sandboxed one (owner, 2026-12-22); a paired device can't pair another one.</summary>
+/// <summary>Mints a 128-bit pair code and stores its hash. A person may, and an agent session that holds this start's token, so not a sandboxed one (the owner's decision, 2026-12-22: an agent may pair a phone); a paired device can't pair another one.</summary>
 /// <param name="store">Where the code's hash goes.</param>
 /// <param name="entropy">The randomness port.</param>
 /// <param name="listener">The remote port, for the tunnel lines.</param>

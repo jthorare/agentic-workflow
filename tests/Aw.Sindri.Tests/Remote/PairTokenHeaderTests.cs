@@ -4,7 +4,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Remote;
 
-/// <summary>A session's CLI sends the per-start token with one call only, the mint of a pair code, and only to this machine; it still calls as a session.</summary>
+/// <summary>A session's CLI sends the per-start token with two calls only, the mint of a pair code and 'remote on', and only to this machine; it still calls as a session.</summary>
 public sealed class PairTokenHeaderTests
 {
     private const string Mint = "http://127.0.0.1:7480/sindri/remote/pair-codes";
@@ -12,12 +12,13 @@ public sealed class PairTokenHeaderTests
     [Theory, Trait("Lane", "unit")]
     [InlineData(Mint, false, true)]
     [InlineData(Mint, true, true)]
-    [InlineData("http://127.0.0.1:7480/sindri/remote/on", false, false)]
+    [InlineData("http://127.0.0.1:7480/sindri/remote/on", false, true)]
+    [InlineData("http://127.0.0.1:7480/sindri/remote/off", false, false)]
     [InlineData("http://127.0.0.1:7480/sindri/status", false, false)]
     [InlineData("http://127.0.0.1:7480/sindri/status", true, false)]
     [InlineData("http://127.0.0.1:7480/sindri/remote/pair-codes/other", false, false)]
     [InlineData("http://203.0.113.7:7480/sindri/remote/pair-codes", false, false)]
-    public async Task A_session_sends_the_token_only_with_the_mint_to_loopback(string url, bool launched, bool sends)
+    public async Task A_session_sends_the_token_only_with_the_two_opening_calls_to_loopback(string url, bool launched, bool sends)
     {
         var session = new AgentSession(Terminal: false, Prover: false, Launch: launched ? "LCH-" + new string('a', 32) : null, OneOff: !launched);
         var headers = CallerHeaders.For(session, InMemoryHumanTokenStore.WithToken(), static _ => ValueTask.FromResult<RepoName?>(null));

@@ -7,7 +7,7 @@ Remote access lets your phone or another computer use this machine's Sindri. Whe
 Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the remote port. There is no setup step and no `sindri remote on` to run.
 
 - `sindri remote off` closes the port. Sindri stores that choice, so the port stays closed after a restart and after an upgrade.
-- `sindri remote on` opens the port again after an `off`.
+- `sindri remote on` opens the port again after an `off`. A sandboxed agent session can't run it (`SND-AUTH-002`).
 - `sindri remote status` says whether the port is open. When it is closed, it says why.
 - The port is 7411 when it is free. If another program holds 7411, Sindri picks a free port and `sindri remote status` names it. A client reads the port from `sindri remote status --json` on every connect and never assumes a number.
 - A port you name with `AW_SINDRI_REMOTE_PORT` is never swapped. If another program holds it, Sindri and the app start all the same, the port stays closed, and `sindri remote status` prints `another program holds 127.0.0.1:<port>` with the fix.
@@ -54,9 +54,9 @@ Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running
 
 `ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. You and an agent session may both run it: an agent may pair a phone (your decision, 2026-12-22). A paired device may not. A sandboxed session may not either (see below); that and the next rule are our decisions, told to you. The ledger's `command.handled` row of `MintPairCode` names who ran it, and the device's `pairedBy` names the same caller.
 
-`remote on` and a pair code need a caller that sends this start's token. So a sandboxed session can't open the port again after you turn it off. `off` and `revoke` only close things, so every session may run them; a sandboxed session can cut off a phone that way.
+`sindri remote on` and `sindri remote pair` open something. So a sandboxed session can't open the port again after you turn it off. `off` and `revoke` only close things, so every session may run them; a sandboxed session can cut off a phone that way.
 
-A pair code is made only for a caller that sends this start's token. For an agent session the CLI reads it from Sindri's home and sends it with this one call. Every sandbox Sindri launches denies that home, so a sandboxed session can't. It gets `SND-AUTH-002`, and so does any caller that sends no token, because Sindri can't tell what it is. Launch headers alone don't decide this: a sandboxed session can leave them off.
+`remote on` runs, and a pair code is made, only for a caller that sends this start's token. For an agent session the CLI reads it from Sindri's home and sends it with these two calls. Every sandbox Sindri launches denies that home, so a sandboxed session can't. It gets `SND-AUTH-002`, and so does any caller that sends no token, because Sindri can't tell what it is. Launch headers alone don't decide this: a sandboxed session can leave them off.
 
 `GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host before it sends a credential.
 
