@@ -380,6 +380,32 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
+    public void A_done_card_says_failed_nowhere_on_its_face_nor_in_its_name()
+    {
+        var served = BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, ci: "fail", radar: "ci_failing_idle"));
+        var card = new BoardCardViewModel(
+            served with
+            {
+                Card = served.Card with { Priority = "Urgent" },
+                LatestRun = new BoardCardRunSummaryView(
+                    "stage-build@1:2", "stage-build", "failed", "SND-LAUNCH-016: fs-deny", BoardSamples.Noon, BoardSamples.Noon,
+                    Steps: [new BoardCardRunStepView("build", "Build", "failed", BoardSamples.Noon, BoardSamples.Noon.AddMinutes(2), 120)]),
+            },
+            Ports);
+
+        Assert.Equal(("\u25cb Stopped stage-build", string.Empty, false), (card.RunChipLabel, card.PrCiLabel, card.IsLeftBehind));
+        Assert.DoesNotContain("fail", card.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
+        Assert.Contains(card.Chips, static c => string.Equals(c.Text, "urgent", StringComparison.Ordinal));
+        Assert.False(Assert.Single(card.RunSteps).IsFailed);
+
+        card.ApplyColumn("In Progress");   // back in work, the same facts are failures again
+
+        Assert.Equal(("\u2715 Failed stage-build", "CI failing", true), (card.RunChipLabel, card.PrCiLabel, card.IsLeftBehind));
+        Assert.True(Assert.Single(card.RunSteps).IsFailed);
+    }
+
+    [Fact]
     public void A_done_card_still_shows_a_question_its_live_session_asks()
     {
         var card = new BoardCardViewModel(
