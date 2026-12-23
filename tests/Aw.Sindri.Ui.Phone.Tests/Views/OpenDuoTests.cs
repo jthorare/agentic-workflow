@@ -314,7 +314,7 @@ public sealed class OpenDuoTests : IDisposable
         {
             Resize(window, Open);
             Assert.Same(command, Approve(window).Command);
-            Assert.Contains("Title of DEC-9", Texts(window));
+            Assert.Contains("Title of DEC-9", Texts(window), StringComparer.Ordinal);
             Resize(window, Closed);
         }
 
@@ -409,8 +409,7 @@ public sealed class OpenDuoTests : IDisposable
 
     // The first card, from the top, of which a finger's width (44 points, its gap included) is on the screen.
     private static NeedsYouCard TopCard(Window window) => Assert.IsType<NeedsYouCard>(Shown<Border>(window)
-        .Where(static b => b.Classes.Contains("phone-card") && b.DataContext is NeedsYouCard)
-        .First(b => b.TranslatePoint(default, window)!.Value.Y + b.Bounds.Height + b.Margin.Bottom >= 44).DataContext);
+        .First(b => b.Classes.Contains("phone-card") && b.DataContext is NeedsYouCard && b.TranslatePoint(default, window)!.Value.Y + b.Bounds.Height + b.Margin.Bottom >= 44).DataContext);
 
     private static double Top(string text, Window window) => Shown<TextBlock>(window).Single(t => string.Equals(t.Text, text, StringComparison.Ordinal)).TranslatePoint(default, window)!.Value.Y;
 
