@@ -381,7 +381,7 @@ if d search --text "Live Wall" 2> /dev/null | jq -e '.total > 0' > /dev/null; th
   check S11 "open a session's terminal" false
 else
   snap 18-tabs-no-terminal
-  skip S11 "open a session's terminal" "the app has two tabs, Boards and Needs You; there is no session list or terminal screen"
+  skip S11 "open a session's terminal" "not testable until team5/phone-terminal and team5/phone-wall are merged into the app"
 fi
 check S15 "add a second computer while connected to the first" step_second_add
 check S16 "the second computer's screens show only its own things" step_second_screens
