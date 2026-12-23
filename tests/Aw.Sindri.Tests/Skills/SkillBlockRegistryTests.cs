@@ -63,7 +63,7 @@ public sealed class SkillBlockRegistryTests : IDisposable
 
         Write("schema: 1\nblocks: [");
 
-        Assert.Equal(good.ManifestHash, Assert.Single(registry.Loaded).ManifestHash);
+        Assert.Equal(good.ManifestHash, Assert.Single(registry.Loaded).ManifestHash, StringComparer.Ordinal);
         var skipped = Assert.Single(registry.Skipped);
         Assert.Equal(("review", _manifest), (skipped.Name, skipped.Path));
         Assert.Contains("YAML", skipped.Reason, StringComparison.Ordinal);
@@ -71,7 +71,7 @@ public sealed class SkillBlockRegistryTests : IDisposable
         Write(WithAReadyInput());
 
         Assert.Empty(registry.Skipped);
-        Assert.NotEqual(good.ManifestHash, Assert.Single(registry.Loaded).ManifestHash);
+        Assert.NotEqual(good.ManifestHash, Assert.Single(registry.Loaded).ManifestHash, StringComparer.Ordinal);
     }
 
     [Fact]
