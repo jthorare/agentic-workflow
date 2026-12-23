@@ -163,8 +163,8 @@ public sealed class SqliteDatabaseReaderContractTests : ReadOnlyDatabaseContract
             await ExecuteAsync(writer, "PRAGMA journal_mode = DELETE; INSERT INTO notes(text) WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 500) SELECT 'committed-' || x || hex(randomblob(150)) FROM c");
             // A transaction that spills dirty pages into the file and is still open: what is on disk is a crashed commit (changed pages plus a hot journal).
             await ExecuteAsync(writer, "PRAGMA cache_size = 2; PRAGMA cache_spill = 1; BEGIN; UPDATE notes SET text = 'uncommitted' || id || hex(randomblob(150))");
-            File.Copy(source, source + ".crash");
-            File.Copy(source + "-journal", source + ".crash-journal");
+            await CopyWhileLockedAsync(source, source + ".crash");
+            await CopyWhileLockedAsync(source + "-journal", source + ".crash-journal");
             await ExecuteAsync(writer, "ROLLBACK");
         }
 
@@ -393,4 +393,12 @@ public sealed class SqliteDatabaseReaderContractTests : ReadOnlyDatabaseContract
             .Order(StringComparer.Ordinal).Select(static f => f + " " + Sha(f)));
 
     public void Dispose() => _root.Dispose();
+
+    // cp, not File.Copy: on macOS .NET's own file lock collides with the lock the open transaction holds.
+    private static async Task CopyWhileLockedAsync(string from, string to)
+    {
+        using var cp = System.Diagnostics.Process.Start("cp", [from, to]);
+        await cp.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, cp.ExitCode);
+    }
 }

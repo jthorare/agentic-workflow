@@ -31,7 +31,7 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsRemoteOff(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeRemove(type) && !IsRemoteOff(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -126,6 +126,15 @@ public sealed class ChainRegistrationTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void Remote_off_is_audited_and_authorized_but_does_not_wait_on_the_command_gate() =>
         AssertUngatedCommands(IsRemoteOff, expectedCount: 1);
+
+    // A remove and a sweep wait for 'git worktree remove', which takes as long as the tree is big and is never killed on a timer (issue 5497): TrackedWorktreeRemoval takes the gate around its mark and around the record's drop only, and the remove of a session's one-off tree writes nothing under it.
+    [Fact, Trait("Lane", "unit")]
+    public void The_worktree_remove_and_sweep_are_audited_and_authorized_but_do_not_hold_the_gate_while_git_deletes() =>
+        AssertUngatedCommands(IsWorktreeRemove, expectedCount: 3);
+
+    private static bool IsWorktreeRemove(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoveWorktree.RemoveWorktreeRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.SweepWorktrees.SweepWorktreesRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.RemoveSessionWorktree.RemoveSessionWorktreeRequest);
 
     private void AssertUngatedCommands(Func<Type, bool> match, int expectedCount)
     {

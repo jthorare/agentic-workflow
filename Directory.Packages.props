@@ -68,6 +68,9 @@
          role). Npgsql 10.0.3 published 2026-05-27 (nuget.org); only Aw.Evidence.Infrastructure references it, behind the
          IDatabaseReader port (PostgresDatabaseReader), so the driver stays replaceable. -->
     <PackageVersion Include="Npgsql" Version="[10.0.3]" />
+    <!-- The phone's ssh client (issue 4921): iOS has no ssh program. MIT, managed code only; it brings BouncyCastle.Cryptography (MIT).
+         Aw.RemoteLink.Infrastructure only. -->
+    <PackageVersion Include="SSH.NET" Version="[2026.0.1]" />
     <!-- The Sindri UI (readiness spec §4a "UI"): MIT-licensed Avalonia packages only, all at 12.1.4 (published
          2026-10-09). Aw.Sindri.Ui and the Aw.Sindri.Ui.Desktop head use them;
          the headless ones are test-only (tests/Aw.Sindri.Ui.Tests). Avalonia brings in Avalonia.BuildServices

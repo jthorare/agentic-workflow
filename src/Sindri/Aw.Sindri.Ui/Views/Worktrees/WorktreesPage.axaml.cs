@@ -8,7 +8,7 @@ using Aw.Sindri.Ui.ViewModels.Worktrees;
 
 namespace Aw.Sindri.Ui.Views.Worktrees;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>
 /// The Worktrees page: Sweep shows its dry run and asks first, Remove asks first, Esc backs out of either, and focus follows the view model's request
 /// (the row that took a removed row's place, or the Sweep button).

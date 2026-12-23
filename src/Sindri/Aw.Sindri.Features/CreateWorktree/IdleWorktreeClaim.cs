@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Worktrees;
 
 namespace Aw.Sindri.Features.CreateWorktree;
@@ -9,9 +10,10 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// a branch that is not merged. The tree must be the caller's, of the repo, made by the profile's strategy, with its folder there, clean, merged and with no process working in it (never dirty, never unmerged, never
 /// in use). Git switches first and the record changes after, so a failed or cancelled switch leaves the registry as it was and there is nothing to put back. At most <see cref="MaxScanned"/> candidates are inspected, oldest first.
 /// A tree already on the branch is answered as it is, under the same base rule as a normal create. Null when none qualifies, the start can't be resolved or git refuses: the caller then makes a new tree as it always did.
+/// A tree a remove is deleting (issue 5497) is never taken, and asking for its branch again is SND-WT-007: the remove runs outside the command gate.
 /// The session bound to a tree is not read here: only a process working in its folder ('HeldBy', Linux only) keeps it.
 /// </summary>
-internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking)
+internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking, WorktreeRemovals removals)
 {
     /// <summary>The most candidates one claim inspects: each costs several git calls, and the scan holds the lock.</summary>
     internal const int MaxScanned = 8;
@@ -43,7 +45,8 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
                 // why: a re-pointed tree keeps its old folder name, so asking again finds it by branch; the folder must really be on it
                 if (string.Equals(await inspector.CurrentBranch(same.Path, cancellationToken).ConfigureAwait(false), want.Branch, StringComparison.Ordinal))
                 {
-                    return await Again(same, want, start, cancellationToken).ConfigureAwait(false);
+                    var id = WorktreeId.From(same.Ref);
+                    return removals.Since(id) is { } since ? WorktreeRemovals.Busy(id, since) : await Again(same, want, start, cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -58,7 +61,7 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
     private async ValueTask<Result<WorktreeView>?> Idle(List<ManagedWorktree> mine, Want want, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
     {
         var strategy = await worktrees.Strategy(cancellationToken).ConfigureAwait(false);
-        foreach (var idle in mine.Where(w => string.Equals(w.Strategy, strategy, StringComparison.Ordinal) && !string.Equals(w.Branch, want.Branch, StringComparison.Ordinal)).Take(MaxScanned))
+        foreach (var idle in mine.Where(w => string.Equals(w.Strategy, strategy, StringComparison.Ordinal) && !string.Equals(w.Branch, want.Branch, StringComparison.Ordinal) && removals.Since(WorktreeId.From(w.Ref)) is null).Take(MaxScanned))
         {
             if ((await inspector.Inspect(idle, cancellationToken).ConfigureAwait(false)).Reclaimable && await inspector.HeldBy(idle.Path, cancellationToken).ConfigureAwait(false) is null)
             {

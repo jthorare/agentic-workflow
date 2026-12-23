@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -5,6 +6,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -90,6 +92,28 @@ public sealed class BoardSettlerTests
         Assert.False(early);
         Assert.NotNull(write);
         Assert.Equal("Done", (await write).Value);
+    }
+
+    [Fact]
+    public async Task A_tree_somebody_else_removed_while_git_deleted_another_one_counts_as_gone_and_the_card_is_settled()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        _ = await rig.Tree("feat/one");
+        _ = await rig.Tree("feat/two");
+        var records = await rig.Trees.Registry.List(Token);
+        rig.Trees.BeforeGitRemove = async (folder, _) =>
+        {
+            rig.Trees.BeforeGitRemove = null;   // while git deletes the first tree, a person removes the other one
+            Assert.True((await rig.Trees.Removal.Remove(records.Single(w => !string.Equals(w.Path, folder, StringComparison.Ordinal)), Token)).IsSuccess);
+        };
+
+        var settled = await rig.Settle(run, card);
+
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.ToString() : null);
+        _ = Assert.Single(settled.Value.Removed);   // it names only what it removed itself
+        Assert.Equal("Done", await rig.Column(card));
+        Assert.Empty(await rig.Trees.Registry.List(Token));
     }
 
     [Fact]
@@ -230,6 +254,33 @@ public sealed class BoardSettlerTests
         await Untouched(rig, card, kept.IsError ? kept.Error : null, SindriErrors.WorktreeDirty.Code);
         Assert.True(Directory.Exists(tree.Path));
         _ = Assert.Single(await rig.Trees.Registry.List(Token));
+    }
+
+    [Fact]
+    public async Task A_tree_with_a_commit_after_the_merge_that_a_process_works_in_is_kept_with_SND_WT_007()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree("feat/squashed");
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: true, await rig.Trees.SquashMerge(tree.Path, "feat/squashed", Token));
+        await WorktreeRig.Commit(tree.Path);
+        var head = await TempGitRepo.GitOut(tree.Path, "rev-parse", "HEAD");
+        using var holder = Process.Start(new ProcessStartInfo("sleep", ["60"]) { WorkingDirectory = tree.Path, UseShellExecute = false })!;   // why: Start returns a process for a command it found
+
+        try
+        {
+            var held = await rig.Settle(run, card);
+
+            await Untouched(rig, card, held.IsError ? held.Error : null, SindriErrors.WorktreeInUse.Code);
+            Assert.Equal(head, await TempGitRepo.GitOut(tree.Path, "rev-parse", "HEAD"));
+            _ = Assert.Single(await rig.Trees.Registry.List(Token));
+        }
+        finally
+        {
+            holder.Kill();
+            await holder.WaitForExitAsync(Token);
+        }
     }
 
     [Fact]

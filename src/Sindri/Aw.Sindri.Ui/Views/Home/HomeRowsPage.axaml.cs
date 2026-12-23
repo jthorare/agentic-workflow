@@ -11,7 +11,7 @@ using Aw.Sindri.Ui.Views.Controls.Rows;
 namespace Aw.Sindri.Ui.Views.Home;
 
 /// <summary>Home as rows (home spec §7.1, U1): a click on a tab selects its split, and the tab keeps keyboard focus when the tabs are drawn again. `/` focuses the first filter, J or K the first row, and Esc in the list clears the filters.</summary>
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it, which the analyzer cannot see
 [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All)]
 internal sealed partial class HomeRowsPage : UserControl
 {
