@@ -60,7 +60,7 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
 
     public async ValueTask Send(string json, CancellationToken cancellationToken)
     {
-        await _sending.Writer.WriteAsync(true, cancellationToken);
+        await _sending.Writer.WriteAsync(item: true, cancellationToken);
         try
         {
             lock (_sent)
@@ -81,7 +81,7 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
 
     public async ValueTask Close(int code, string reason, CancellationToken cancellationToken)
     {
-        await _sending.Writer.WriteAsync(true, cancellationToken);
+        await _sending.Writer.WriteAsync(item: true, cancellationToken);
         try
         {
             if (CloseHangs)

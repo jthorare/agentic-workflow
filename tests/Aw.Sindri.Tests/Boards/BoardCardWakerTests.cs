@@ -39,7 +39,7 @@ public sealed class BoardCardWakerTests
 
         Assert.Equal(3, rig.Replies.Sent.Count);
         Assert.Equal(rig.Replies.Sent[0].Reply, rig.Replies.Sent[1].Reply);
-        Assert.NotEqual(rig.Replies.Sent[0].Reply, rig.Replies.Sent[2].Reply);
+        Assert.NotEqual(rig.Replies.Sent[0].Reply, rig.Replies.Sent[2].Reply, StringComparer.Ordinal);
     }
 
     [Theory]

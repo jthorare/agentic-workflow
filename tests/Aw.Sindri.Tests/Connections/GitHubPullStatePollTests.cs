@@ -92,10 +92,8 @@ public sealed class GitHubPullStatePollTests
     }
 
     [Fact]
-    public async Task A_cancelled_run_that_nothing_replaced_is_neither_red_nor_green()
-    {
+    public async Task A_cancelled_run_that_nothing_replaced_is_neither_red_nor_green() =>
         Assert.Empty(await AfterBaseline(("lint", "completed", "success", "2026-11-08T10:01:00Z"), ("build", "completed", "cancelled", "2026-11-08T10:05:00Z")));
-    }
 
     // What the second poll fires when the checks were still running at the first one.
     private static async Task<IReadOnlyList<PolledEvent>> AfterBaseline(params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs)

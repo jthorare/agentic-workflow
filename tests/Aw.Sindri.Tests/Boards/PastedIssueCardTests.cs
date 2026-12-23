@@ -249,7 +249,7 @@ public sealed class PastedIssueCardTests
             cards.Add(await Add(h, typed, BoardCardsHarness.Work));
         }
 
-        Assert.Equal([App, Lib, "GH-34"], cards.Select(static c => c.Title));
+        Assert.Equal([App, Lib, "GH-34"], cards.Select(static c => c.Title), StringComparer.Ordinal);
         Assert.Equal(3, cards.Select(static c => c.Id).Distinct().Count());
     }
 

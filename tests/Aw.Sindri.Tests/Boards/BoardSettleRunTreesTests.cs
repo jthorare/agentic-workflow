@@ -29,7 +29,9 @@ public sealed class BoardSettleRunTreesTests
         var build = await rig.RunTree(CardGateRig.Trigger(card));
         var review = await rig.RunTree(CardGateRig.Trigger(card), "review_1");
         var conflict = await rig.RunTree(BoardSettleRig.PullEvent(kind: "github.pr.conflict"), "fix");
-        var run = await rig.Run(BoardSettleRig.PullEvent(headSha: await rig.Trees.SquashMerge(build.Path, build.Branch, Token)));
+        var head = await rig.Trees.SquashMerge(build.Path, build.Branch, Token);
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: true, head);
+        var run = await rig.Run(BoardSettleRig.PullEvent(headSha: head));
 
         var settled = await rig.Settle(run, card);
 
@@ -248,8 +250,18 @@ public sealed class BoardSettleRunTreesTests
             case "a look at the agents two minutes ago":
                 rig.Sessions = rig.Seen(age: TimeSpan.FromMinutes(2));
                 break;
+            default:
+                await HoldIgnoredFile(rig, path, held);
+                break;
+        }
+    }
+
+    private static async Task HoldIgnoredFile(BoardSettleRig rig, string path, string held)
+    {
+        switch (held)
+        {
             case "an agent's report":
-                await Ignore(rig, "out/");
+                await Ignore(rig, "out/report.md");
                 await Write(path, "out/report.md");
                 break;
             case "a file of secrets":

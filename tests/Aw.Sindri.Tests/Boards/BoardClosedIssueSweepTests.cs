@@ -378,8 +378,8 @@ public sealed class BoardClosedIssueSweepTests
         public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken) where TRow : class =>
             (view, column) switch
             {
-                (ViewNames.BoardCardHistory, ViewColumn.Card) => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)History.Where(r => string.Equals(r.Card.Value, value, StringComparison.Ordinal)).ToList())),
-                (ViewNames.BoardCardReplies, ViewColumn.Card) => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)Replies.Where(r => string.Equals(r.Card.Value, value, StringComparison.Ordinal)).ToList())),
+                (ViewNames.BoardCardHistory, ViewColumn.Card) => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. History.Where(r => string.Equals(r.Card.Value, value, StringComparison.Ordinal)).Cast<TRow>()])),
+                (ViewNames.BoardCardReplies, ViewColumn.Card) => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Replies.Where(r => string.Equals(r.Card.Value, value, StringComparison.Ordinal)).Cast<TRow>()])),
                 _ => throw new NotSupportedException(),
             };
 
