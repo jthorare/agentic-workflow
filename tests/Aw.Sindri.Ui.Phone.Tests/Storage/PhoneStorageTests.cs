@@ -51,10 +51,7 @@ public sealed class PhoneStorageTests
     [InlineData("{")]
     [InlineData("null")]
     [InlineData("{\"computers\":null,\"lockOn\":false,\"lockAfterSeconds\":0}")]
-    public void A_file_that_cannot_be_read_gives_no_data(string text)
-    {
-        Assert.Null(PhoneStorage.ReadPhone(Encoding.UTF8.GetBytes(text)).Data);
-    }
+    public void A_file_that_cannot_be_read_gives_no_data(string text) => Assert.Null(PhoneStorage.ReadPhone(Encoding.UTF8.GetBytes(text)).Data);
 
     [Fact]
     public void A_computer_the_form_would_refuse_is_left_out()
