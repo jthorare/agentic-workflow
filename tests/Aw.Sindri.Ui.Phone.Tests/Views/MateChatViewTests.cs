@@ -85,6 +85,27 @@ public sealed class MateChatViewTests
         window.Close();
     });
 
+    // why: each restart of the Mate writes the same words
+    [Fact]
+    public Task Two_dividers_with_the_same_words_are_two_places() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 8).SelectMany(Long)]);
+        chat.Lines.Insert(2, new MateDivider(MateChatWords.NewConversation));
+        var second = new MateDivider(MateChatWords.NewConversation);
+        chat.Lines.Insert(6, second);
+        Dispatcher.UIThread.RunJobs();
+        var scroll = Scroll(window);
+        var line = window.GetVisualDescendants().OfType<TextBlock>().Single(t => ReferenceEquals(t.DataContext, second));
+        scroll.Offset = new Vector(0, scroll.Offset.Y + line.TranslatePoint(default, scroll)!.Value.Y);
+        Dispatcher.UIThread.RunJobs();
+        var place = scroll.Offset.Y;
+
+        Add(chat, 21);
+
+        Assert.Equal((place, true), (scroll.Offset.Y, chat.HasNew));
+        window.Close();
+    });
+
     [Fact]
     public Task Folding_keeps_the_text_and_the_box() => OnUi(() =>
     {
