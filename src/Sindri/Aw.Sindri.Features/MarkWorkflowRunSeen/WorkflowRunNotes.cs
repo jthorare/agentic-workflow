@@ -107,7 +107,7 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
         if (payload.Sequences is { } selected)
         {
             // why: two selections and a run-wide clear can all have the same newest note before the view catches up
-            var list = string.Join(",", selected.Select(static s => s.ToString(CultureInfo.InvariantCulture)));
+            var list = string.Join(',', selected.Select(static s => s.ToString(CultureInfo.InvariantCulture)));
             key += ":" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(list)));
         }
 
