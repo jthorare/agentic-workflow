@@ -59,7 +59,7 @@ public sealed class HostTests : IDisposable
 
         Assert.Equal(27, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th, RemoteStart (issue 5561) the 26th, StayAwakeHost the 27th
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
-        _ = Assert.Single(hosted.OfType<Aw.Sindri.Host.Remote.StayAwakeHost>());
+        _ = Assert.Single(hosted.OfType<StayAwakeHost>());
         _ = Assert.Single(hosted.OfType<QueuedClockStart>());
         _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());
         _ = Assert.Single(hosted.OfType<SchedulerHost>());

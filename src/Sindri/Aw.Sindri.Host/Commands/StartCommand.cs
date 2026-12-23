@@ -109,10 +109,8 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
                 return found;
             }
 
-            // why: a job that was running already and is gone now was a serve that was still stopping, not another start's: load it now
-            if (child is LoginJob { Found: true, HasExited: true })
+            if (await Replacement(child, ct).ConfigureAwait(false) is { } again)
             {
-                var again = await StartServe(ct).ConfigureAwait(false);
                 if (again.IsError)
                 {
                     return again.Error;
@@ -132,6 +130,10 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
         return SindriErrors.StartFailed.With(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"'sindri serve' didn't answer within {Budget.TotalSeconds:0} s{exited} (log: {child.LogPath})"));
     }
+
+    // why: a job that was running already and is gone now was a serve that was still stopping, not another start's: load it now
+    private async Task<Result<ILaunchedProcess>?> Replacement(ILaunchedProcess child, CancellationToken ct) =>
+        child is LoginJob { Found: true, HasExited: true } ? await StartServe(ct).ConfigureAwait(false) : null;
 
     private async Task<Result<ILaunchedProcess>> StartServe(CancellationToken ct)
     {

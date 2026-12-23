@@ -8,10 +8,11 @@ namespace Aw.Sindri.Host.Daemon;
 /// <param name="exited">Whether launchd already said that it ended.</param>
 /// <param name="log">The log its output is appended to.</param>
 /// <param name="start">The log's length before this start: an earlier run's error line isn't this one's.</param>
+/// <param name="found">Whether the job was running already.</param>
 internal sealed class LoginJob(int pid, bool exited, string log, long start, bool found = false) : ILaunchedProcess
 {
     /// <summary>Gets a value indicating whether the job was running already, so this start didn't load it.</summary>
-    internal bool Found => found;
+    internal bool Found { get; } = found;
 
     public int Pid => pid;
 
