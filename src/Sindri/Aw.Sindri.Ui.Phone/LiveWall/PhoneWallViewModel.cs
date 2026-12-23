@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Terminal;
@@ -16,6 +15,8 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 {
     internal const double TwoPaneWidth = 700;
 
+    internal static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
+
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
@@ -23,6 +24,9 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     private readonly List<(string Ref, IWallTerminal Terminal)> _terminals = [];
     private IReadOnlyList<SessionRowView> _sessions = [];
     private string? _selected;
+    private readonly TimeProvider _clock;
+    private CancellationTokenSource? _reading;
+    private string _pilled = string.Empty;
     private int _columns = 1;
     private bool _shown;
 
@@ -30,14 +34,15 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="context">What a tab of that computer gets.</param>
     /// <returns>The wall.</returns>
     internal static PhoneWallViewModel For(PhoneTabContext context) => new(
-        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context));
+        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context), context.Clock);
 
     /// <summary>A wall over one computer's sessions.</summary>
     /// <param name="list">Reads the live sessions.</param>
     /// <param name="open">Opens a terminal of one session.</param>
-    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open)
+    /// <param name="clock">Times the reads while the tab is up.</param>
+    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null)
     {
-        (_list, _open) = (list, open);
+        (_list, _open, _clock) = (list, open, clock ?? TimeProvider.System);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
     }
 
@@ -48,7 +53,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
-    public ObservableCollection<Control?> Panes { get; } = [];
+    public ObservableCollection<WallPane> Panes { get; } = [];
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
@@ -78,6 +83,12 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     internal void Show()
     {
         _shown = true;
+        if (_reading is null)
+        {
+            _reading = new CancellationTokenSource();
+            _ = Watch(_reading.Token);
+        }
+
         Sync();
     }
 
@@ -85,6 +96,9 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     internal void Hide()
     {
         _shown = false;
+        _reading?.Cancel();
+        _reading?.Dispose();
+        _reading = null;
         Sync();
     }
 
@@ -131,15 +145,49 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 
     public void Dispose() => Hide();
 
+    // why: a session starting or asking writes no ledger event, so the list is read on a clock while somebody looks
+    private async Task Watch(CancellationToken stop)
+    {
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                await Task.Delay(Every, _clock, stop).ConfigureAwait(true);
+                await Refresh(stop).ConfigureAwait(true);
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // the tab left the screen
+        }
+    }
+
+    // why: new pill buttons every few seconds would throw away how far the row is scrolled
+    private void Label(List<SessionRowView> wanted)
+    {
+        // lit: the panes on the screen, or the picked one while the tab is away
+        bool Lit(SessionRowView s) => wanted.Count > 0
+            ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
+            : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
+
+        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, s.State, Lit(s) ? "on" : string.Empty)));
+        if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _pilled = pilled;
+        Pills = [.. _sessions.Select(s => new WallPill(
+            NameOf(s),
+            ToneOf(s.State),
+            Lit(s),
+            new PhoneCommand(() => Select(s.Ref))))];
+    }
+
     private void Sync()
     {
-        Pills = [.. _sessions.Select(s => new WallPill(
-            s.Title is { Length: > 0 } title ? title : s.ProviderLabel,
-            ToneOf(s.State),
-            string.Equals(s.Ref, _selected, StringComparison.Ordinal),
-            new PhoneCommand(() => Select(s.Ref))))];
-
         var wanted = Wanted();
+        Label(wanted);
         for (var i = _terminals.Count - 1; i >= 0; i--)
         {
             if (!wanted.Exists(s => string.Equals(s.Ref, _terminals[i].Ref, StringComparison.Ordinal)))
@@ -152,16 +200,34 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 
         for (var i = 0; i < wanted.Count; i++)
         {
-            if (i < _terminals.Count && string.Equals(_terminals[i].Ref, wanted[i].Ref, StringComparison.Ordinal))
+            var at = _terminals.FindIndex(t => string.Equals(t.Ref, wanted[i].Ref, StringComparison.Ordinal));
+            if (at >= 0)
             {
+                if (at != i)
+                {
+                    var moved = _terminals[at];
+                    _terminals.RemoveAt(at);
+                    _terminals.Insert(i, moved);
+                    Panes.Move(at, i);
+                }
+
                 continue;
             }
 
             var terminal = _open(new WallTarget(wanted[i].Provider, wanted[i].Id));
             _terminals.Insert(i, (wanted[i].Ref, terminal));
-            Panes.Insert(i, terminal.View);
+            Panes.Insert(i, new WallPane(terminal.View));
+        }
+
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            Panes[i].Say(NameOf(wanted[i]), WordOf(wanted[i].State), ToneOf(wanted[i].State));
         }
     }
+
+    private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
+
+    private static string NameOf(SessionRowView s) => s.Title is { Length: > 0 } title ? title : s.ProviderLabel;
 
     // why: whole pages of panes, so picking the neighbor that already shows moves nothing
     private List<SessionRowView> Wanted()

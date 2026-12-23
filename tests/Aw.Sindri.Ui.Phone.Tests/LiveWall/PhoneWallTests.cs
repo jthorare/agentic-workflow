@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Views;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 
@@ -13,6 +14,7 @@ public sealed class PhoneWallTests
 {
     private readonly List<FakeTerminal> _opened = [];
     private readonly List<SessionRowView> _sessions = [];
+    private readonly FakeTimeProvider _clock = new();
     private Error? _refused;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -24,7 +26,8 @@ public sealed class PhoneWallTests
             var terminal = new FakeTerminal(target.Id);
             _opened.Add(terminal);
             return terminal;
-        });
+        },
+        _clock);
 
     private IEnumerable<string> Streaming => _opened.Where(static t => !t.Closed).Select(static t => t.Id);
 
@@ -130,10 +133,46 @@ public sealed class PhoneWallTests
 
         wall.SetWidth(866);
         Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal([true, true, false], wall.Pills.Select(static p => p.IsSelected));
         wall.SetWidth(466);
 
         Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
         Assert.Equal(2, _opened.Count);
+    }
+
+    [Fact]
+    public async Task A_list_that_comes_back_in_another_order_opens_no_new_terminal()
+    {
+        _sessions.AddRange([Session("a"), Session("b")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        _sessions.Reverse();
+        await wall.Refresh(Cancel);
+
+        Assert.Equal(2, wall.Panes.Count);
+        Assert.Equal(2, _opened.Count);
+        Assert.Equal(2, Streaming.Count());
+    }
+
+    [Fact]
+    public async Task A_new_session_shows_while_the_tab_is_up_and_nothing_is_read_after_it()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Shown(on: true);
+        await wall.Reload.Run();
+
+        _sessions.Add(Session("b"));
+        _clock.Advance(PhoneWallViewModel.Every);
+        Assert.Equal(2, wall.Pills.Count);
+        wall.Shown(on: false);
+        _sessions.Add(Session("c"));
+        _clock.Advance(PhoneWallViewModel.Every);
+
+        Assert.Equal(2, wall.Pills.Count);
     }
 
     [Fact]
