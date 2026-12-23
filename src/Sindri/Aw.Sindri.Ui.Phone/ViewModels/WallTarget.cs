@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Ui.Phone.Terminal;
+namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The session a terminal shows.</summary>
 /// <param name="Provider">The agent.</param>
