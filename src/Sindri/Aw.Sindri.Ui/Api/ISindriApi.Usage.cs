@@ -9,5 +9,5 @@ internal partial interface ISindriApi
     /// <param name="api">The control plane.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The figures, or the error.</returns>
-    Task<Result<UsageLimitsView>> UsageLimits(Uri api, CancellationToken cancellationToken);
+    public Task<Result<UsageLimitsView>> UsageLimits(Uri api, CancellationToken cancellationToken);
 }
