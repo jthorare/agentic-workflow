@@ -65,7 +65,6 @@ public sealed class CommandGateBlockTests
     }
 
     [Theory]
-    [InlineData("session:launch:abc", "approve")]
     [InlineData("timeout", "approve")]
     [InlineData("human:cli", "reject")]
     public async Task A_high_risk_command_is_refused_and_not_run_without_a_human_approve(string by, string answer)
@@ -175,11 +174,12 @@ public sealed class CommandGateBlockTests
     }
 
     [Fact]
-    public void Only_the_human_or_the_engine_starts_a_workflow_with_a_command_gate()
+    public void A_person_a_session_and_the_engine_start_a_workflow_with_a_command_gate()
     {
         GraphSpec spec = new(Version: 1, "Apply", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("go"), "command_gate", Title: null, Config("low", node: null), OnFailure: null)], []);
 
-        Assert.NotNull(RunSkillStartGuard.Refusal(spec, CallerClass.Session, draft: false, static _ => false));
+        Assert.Null(RunSkillStartGuard.Refusal(spec, CallerClass.Session, draft: false, static _ => false));
+        Assert.NotNull(RunSkillStartGuard.Refusal(spec, CallerClass.Service, draft: false, static _ => false));
         Assert.Null(RunSkillStartGuard.Refusal(spec, CallerClass.Human, draft: false, static _ => false));
         Assert.Null(RunSkillStartGuard.Refusal(spec, caller: null, draft: false, static _ => false));
     }

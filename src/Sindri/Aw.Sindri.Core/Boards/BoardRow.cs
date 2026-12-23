@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;
@@ -10,5 +11,16 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="AutoMove">Whether bound workflows may automatically move cards to their outcome destination (issue 5248); false by default so existing boards stay unchanged.</param>
 /// <param name="ProjectKey">Optional Linear project key ('linear:project/&lt;id&gt;') whose issues sync onto this board (issue 5524); null for manual boards.</param>
+/// <param name="Assignee">The Linear user whose open assigned issues sync onto this board; null for other boards.</param>
+/// <param name="Members">The ids of the cards of the last completed assignee sync.</param>
+/// <param name="Snapshot">How many times the members were published.</param>
+/// <param name="SyncedAt">When the members were last published; null before the first completed sync.</param>
 /// <param name="Archived">Whether the board has been archived (hidden from active views and background automation; keeps default repo boards from being recreated).</param>
-public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false);
+public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false,
+    BoardAssignee? Assignee = null, IReadOnlyList<string>? Members = null, int Snapshot = 0, DateTimeOffset? SyncedAt = null)
+{
+    /// <summary>Whether <paramref name="card"/> shows on this board: on an assigned-to-me board, once a sync has completed, only the cards of the last completed one do.</summary>
+    /// <param name="card">A card of this board.</param>
+    /// <returns>True when it shows.</returns>
+    public bool Shows(BoardCardId card) => Assignee is null || SyncedAt is null || Members?.Contains(card.Value, StringComparer.Ordinal) == true;
+}

@@ -39,6 +39,7 @@ internal sealed class LedgerAgentSessions(ILaunchViews views, ILedgerReader ledg
         {
             SessionEndReason.Exit => new AgentSessionState(AgentSessionEnd.Exit, payload.Value.ExitCode),
             SessionEndReason.Lost => new AgentSessionState(AgentSessionEnd.Lost, payload.Value.ExitCode),
+            SessionEndReason.Interrupted => new AgentSessionState(AgentSessionEnd.Interrupted),
             SessionEndReason.Idle => new AgentSessionState(AgentSessionEnd.Idle, ExitCode: null, IdleDetail),
             SessionEndReason.Limit when payload.Value is { Kind: { } kind, Limit: { } limit, Peak: { } peak } =>
                 new AgentSessionState(AgentSessionEnd.Limit, ExitCode: null, Of(kind, limit, peak).Detail, Refused: false, Of(kind, limit, peak)),

@@ -8,15 +8,6 @@ internal sealed partial class Launcher
 {
     private async ValueTask Cleanup(LaunchId launch)
     {
-        try
-        {
-            Directory.Delete(GhConfigPath(launch), recursive: true);   // a missing one is fine
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // an empty directory left behind holds nothing
-        }
-
         LaunchSecrets.Delete(parts.Options.SecretsDirectory, launch);
         LaunchFileStore.DeleteFlat(parts.Options, launch);
         LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.PathFor(parts.Options.PolicyDirectory, launch));

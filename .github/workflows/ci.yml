@@ -21,8 +21,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  # Only superseded PR runs are cancelled; every main commit keeps its own result.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A superseded PR run is cancelled. On main the running run finishes and only the newest waiting one is kept, so a
+  # replaced commit shows "cancelled" and gets no verdict of its own. One run per commit held every runner for hours
+  # and hid a main that didn't build (#5561). main-build.yml reports a broken build sooner.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -226,6 +228,13 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      - name: Install zsh for the ssh link script tests
+        if: steps.sln.outputs.run == 'true'
+        # tests/Aw.RemoteLink.Tests/Scripts run the commands the phone sends under sh, dash, bash, zsh (a Mac's login
+        # shell) and busybox sh. ubuntu runners ship without zsh, and with CI set a missing shell fails, not skips.
+        run: |
+          command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          zsh --version
       - name: dotnet test
         if: steps.sln.outputs.run == 'true'
         env:

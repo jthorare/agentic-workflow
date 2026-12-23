@@ -27,7 +27,7 @@ internal static class WorkflowResumeScenarios
         (Slug, "bad-id"),
         (Slug, "not-found"),
         (Slug, "version-mismatch"),
-        (Slug, "session-refused"),
+        (Slug, "session"),
     ];
 
     public static bool Handles(string slug, string scenario) => All.Contains((slug, scenario));
@@ -41,8 +41,9 @@ internal static class WorkflowResumeScenarios
         {
             case "bad-id":
                 return (await host.Http.Ask(Post("/sindri/workflow-runs/not-a-run/nodes/ask/resume", "{\"choice\":\"yes\",\"questionSequence\":1}", human))).Body;
-            case "session-refused":
-                return (await host.Http.Ask(Post(route, "{\"choice\":\"yes\",\"questionSequence\":1}", ItemScenarios.Session("demo")))).Body;
+            case "session":
+                var asked = await Seed(host, ct);
+                return (await host.Http.Ask(Post(route, $"{{\"choice\":\"yes\",\"questionSequence\":{asked.ToString(CultureInfo.InvariantCulture)},\"expectedAttempt\":1}}", ItemScenarios.Session("demo")))).Body;
             case "not-found":
                 return (await host.Http.Ask(Post(route, "{\"choice\":\"yes\",\"questionSequence\":1}", human))).Body;
             case "version-mismatch":
