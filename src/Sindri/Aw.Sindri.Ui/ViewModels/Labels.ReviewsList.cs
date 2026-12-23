@@ -36,6 +36,9 @@ internal static partial class Labels
     /// <summary>No CI ran.</summary>
     internal const string ReviewsCiNone = "no CI";
 
+    /// <summary>CI on the PR's newest commit hasn't been read yet.</summary>
+    internal const string ReviewsCiUnread = "not read";
+
     /// <summary>The PR names a design doc.</summary>
     internal const string ReviewsClaimsDoc = "claims a doc";
 

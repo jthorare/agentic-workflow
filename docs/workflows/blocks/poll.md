@@ -14,7 +14,10 @@ The run's `trigger` holds `kind` (`connection_event`), `connection`, `event`, `d
 
 `github.pr.checks` fires when every check run on an open pull request's head has finished. Its `conclusion` is `red` or `green`, never GitHub's word for one run (`failure`, `success`), and `failing` lists the red runs. To act on failed checks, filter on `trigger.conclusion == "red"`. A re-run that ends red on the same head is a new event.
 
-A cancelled run is never red. When a newer run of the same check replaced it, it does not count. When nothing replaced it, the head is neither red nor green and no event fires.
+A cancelled run does not count when a newer run of the same check replaced it. When nothing replaced it, Sindri reads the run's annotations:
+
+- GitHub also reports a job that ran past its `timeout-minutes` as `cancelled`. Its annotation says that it exceeded the maximum execution time. That job is red.
+- Any other cancelled run leaves the head neither red nor green, and no event fires.
 
 ## What the service does
 
