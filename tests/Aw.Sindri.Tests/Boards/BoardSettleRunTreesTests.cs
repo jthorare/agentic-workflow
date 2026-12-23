@@ -29,16 +29,17 @@ public sealed class BoardSettleRunTreesTests
         var build = await rig.RunTree(CardGateRig.Trigger(card));
         var review = await rig.RunTree(CardGateRig.Trigger(card), "review_1");
         var conflict = await rig.RunTree(BoardSettleRig.PullEvent(kind: "github.pr.conflict"), "fix");
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: null);   // the event starts the run before the GitHub sync stores the merge, so the merged head comes from the event
         var run = await rig.Run(BoardSettleRig.PullEvent(headSha: await rig.Trees.SquashMerge(build.Path, build.Branch, Token)));
 
         var settled = await rig.Settle(run, card);
 
         Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        Assert.True(settled.Value.Kept.Count == 0, string.Join('\n', settled.Value.Kept));   // first: a tree that stayed says why
         Assert.Equal([build.Path, review.Path, conflict.Path], settled.Value.Removed.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.False(Directory.Exists(build.Path));
         Assert.False(Directory.Exists(review.Path));
         Assert.False(Directory.Exists(conflict.Path));
-        Assert.Empty(settled.Value.Kept);
         Assert.Equal("Done", await rig.Column(card));
     }
 
@@ -51,7 +52,7 @@ public sealed class BoardSettleRunTreesTests
     [InlineData("a branch somebody took it for", "feat/else")]
     [InlineData("no look at the agents yet", "has not looked for agents")]
     [InlineData("a look at the agents two minutes ago", "has not looked for agents")]
-    [InlineData("an agent's report", "out/report.md")]
+    [InlineData("an agent's report", "out/")]   // git names the ignored folder, not the file in it
     [InlineData("a file of secrets", ".env")]
     public async Task A_runs_tree_that_may_still_be_needed_stays_and_the_answer_says_why(string held, string reason)
     {

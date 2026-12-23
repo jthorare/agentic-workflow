@@ -40,11 +40,8 @@ internal sealed partial class HealthViewModel
         var reads = Task.WhenAll(views.Select(view => Start(view, url, cancellationToken)));
         try
         {
-            using var waited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var first = await Task.WhenAny(reads, Task.Delay(RoundWait, clock, waited.Token)).ConfigureAwait(true);
-            await waited.CancelAsync().ConfigureAwait(true);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (first == reads)
+            // Reads that answered at once end the round here, with no wait and no hop off this thread: the follower opens the event stream right after.
+            if (reads.IsCompleted || await EndedInTime(reads, cancellationToken).ConfigureAwait(true))
             {
                 await reads.ConfigureAwait(true);
             }
@@ -59,6 +56,21 @@ internal sealed partial class HealthViewModel
 
         ViewReads++;
         OnChanged(nameof(ViewReads));
+    }
+
+    // True when the round's reads ended within RoundWait. A cancel ends a round whose reads haven't; one whose reads ended is done.
+    private async Task<bool> EndedInTime(Task reads, CancellationToken cancellationToken)
+    {
+        using var waited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var first = await Task.WhenAny(reads, Task.Delay(RoundWait, clock, waited.Token)).ConfigureAwait(true);
+        await waited.CancelAsync().ConfigureAwait(true);
+        if (first == reads)
+        {
+            return true;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return false;
     }
 
     /// <summary>

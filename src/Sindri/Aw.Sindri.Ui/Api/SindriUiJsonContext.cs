@@ -114,6 +114,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Worktrees.SweepWorktreesResult))]
 [JsonSerializable(typeof(Worktrees.RemovedWorktree))]
 [JsonSerializable(typeof(HomeView))]
+[JsonSerializable(typeof(UsageLimitsView))]
 [JsonSerializable(typeof(HomeRowOne))]
 [JsonSerializable(typeof(HomeDoneView))]
 [JsonSerializable(typeof(Memory.MemoryList))]

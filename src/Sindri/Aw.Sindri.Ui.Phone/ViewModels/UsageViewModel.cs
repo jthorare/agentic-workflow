@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
-/// The Usage tab: the agents out of usage and when each resets, read from Home. It only reads. Sindri holds no figure for how much is left, so the tab shows none.
+/// The Usage tab: how much each provider has left, and the agents out of usage, read from Home. It only reads.
 /// What was read stays on the screen while the link is gone. Nothing is kept on disk.
 /// </summary>
 internal sealed class UsageViewModel : ObservableObject, IPhoneTab
@@ -18,12 +18,22 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
     private bool _read;
+    private UsageLimitsView? _limits;
 
-    internal UsageViewModel(ISindriApi api, Func<Uri> address)
+    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock)
     {
-        (_api, _address) = (api, address);
+        (_api, _address, Clock) = (api, address, clock);
         Reload = new PhoneCommand(Load);
     }
+
+    /// <summary>Gets the clock whose time zone the times are shown in.</summary>
+    internal TimeProvider Clock { get; }
+
+    /// <summary>Gets how much of each provider is left.</summary>
+    public IReadOnlyList<UsageCard> Providers { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets a value indicating whether the cards say anything the line about an unseen computer doesn't.</summary>
+    public bool ShowsProviders { get; private set => Set(ref field, value); }
 
     /// <summary>Gets who is out of usage.</summary>
     public IReadOnlyList<UsageStop> Stops { get; private set => Set(ref field, value); } = [];
@@ -54,6 +64,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     internal async Task Load()
     {
         IsLoading = !_read;
+        var limitsProblem = await ReadLimits().ConfigureAwait(true);
         var stops = new List<UsageStop>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
@@ -63,6 +74,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             if (home.IsError)
             {
                 (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
+                ShowsProviders = true;
                 return;
             }
 
@@ -75,6 +87,23 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
         _read = true;
         Show(stops, lanes, partial: after is not null);
+        Problem = limitsProblem;
+        ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
+    }
+
+    // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
+    private async Task<string?> ReadLimits()
+    {
+        var read = await _api.UsageLimits(_address(), CancellationToken.None).ConfigureAwait(true);
+        if (read.IsError && !read.Error.IsNotFound())
+        {
+            Providers = _limits is null ? [] : UsageCards.From(_limits, Clock);
+            return read.Error.Message;
+        }
+
+        _limits = read.IsError ? new([]) : read.Value;
+        Providers = UsageCards.From(_limits, Clock);
+        return null;
     }
 
     // why: the rows come from one source; only a current read of it can say that nobody is out

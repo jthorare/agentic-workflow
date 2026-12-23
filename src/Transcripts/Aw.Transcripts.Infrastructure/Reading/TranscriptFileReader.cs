@@ -68,7 +68,7 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
     }
 
     // A pattern that runs out of time on one hostile line (Cursor's prompt and timestamp patterns, 1 s) skips that line, never the file or the list.
-    private static void ReadLine(ILineReader reader, int number, string line, ParsedFile parsed)
+    internal static void ReadLine(ILineReader reader, int number, string line, ParsedFile parsed)
     {
         try
         {
@@ -80,7 +80,8 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
         }
     }
 
-    private ILineReader LineReader(TranscriptFile file) => file.Provider switch
+    /// <summary>The line rules of the file's provider; Antigravity has none, it is a database.</summary>
+    internal ILineReader LineReader(TranscriptFile file) => file.Provider switch
     {
         TranscriptProvider.ClaudeCode => new ClaudeLineReader(file.IsSubagentByPlace, file.ModifiedAt, Scrub),
         TranscriptProvider.Codex => new CodexLineReader(file.ModifiedAt, Scrub),

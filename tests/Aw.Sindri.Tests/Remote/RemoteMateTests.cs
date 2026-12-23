@@ -21,19 +21,22 @@ public sealed class RemoteMateTests : IAsyncLifetime
     private const string State = "/sindri/mate";
     private const string Restart = "/sindri/mate/restart";
 
-    private readonly GatedStarter _starter = new();
+    private readonly GatedStarter _starter;
     private readonly FakeSessionHost _sessions = new() { AnswersPresence = true };
+    private readonly InMemoryMateRecordStore _records = new();
     private readonly RemoteHost _host;
 
     public RemoteMateTests()
     {
+        _starter = new GatedStarter(_sessions);
         _host = new RemoteHost
         {
             More = services => _ = services.AddSingleton<IMateStarter>(_starter)
                 .AddSingleton<ISessionHost>(_sessions)
                 .AddSingleton<ISessionPanes>(_sessions)
                 .AddSingleton<IMateForwarder>(new FakeMateForwarder(45_001))
-                .AddSingleton<IMateRexHost>(new NoRex()),
+                .AddSingleton<IMateRexHost>(new NoRex())
+                .AddSingleton<IMateRecordStore>(_records),
         };
     }
 
@@ -193,6 +196,24 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.True(await _sessions.Exists(running, ct));
     }
 
+    // issue 5966's note can name an agent; a paired device gets the state and the session only
+    [Fact]
+    public async Task A_device_does_not_see_the_note_of_the_last_start()
+    {
+        const string Note = "This is a new conversation: the last one ran on codex";
+        var ct = TestContext.Current.CancellationToken;
+        var (_, credential) = await _host.Device();
+        var mate = new HostSession(MateSession.Name, "/tmp", ["agent"], new Dictionary<string, string>(StringComparer.Ordinal));
+        _ = await _sessions.Start(mate, TimeSpan.FromSeconds(1), ct);
+        _records.Record = new MateRecord(Wanted: true, Note: Note);
+
+        var phone = await _host.Remote.Ask(CallerRequests.Get(State, RemoteHost.Bearer(credential)));
+        var owner = await _host.Owner.Ask(CallerRequests.Get(State, CallerRequests.Human(_host.Token.Value)));
+
+        Assert.DoesNotContain(Note, phone.Body, StringComparison.Ordinal);
+        Assert.Contains(Note, owner.Body, StringComparison.Ordinal);
+    }
+
     // the watch moves its saved progress when read, and the MCP route opens only for the Mate's own launch
     [Theory]
     [InlineData("/sindri/mate/events")]
@@ -206,7 +227,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (answer.Status, answer.Code));
     }
 
-    private sealed class GatedStarter : IMateStarter
+    private sealed class GatedStarter(FakeSessionHost sessions) : IMateStarter
     {
         private int _starts;
 
@@ -224,7 +245,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
 
         public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public async ValueTask<Result<HostRef>> Start(int forwarderPort, CancellationToken cancellationToken)
+        public async ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken)
         {
             _ = Interlocked.Increment(ref _starts);
             _ = Entered.TrySetResult();
@@ -247,7 +268,9 @@ public sealed class RemoteMateTests : IAsyncLifetime
                 return SindriErrors.MateStartFailed.With(reason);
             }
 
-            return new HostRef(HostKind.Tmux, MateSession.Name);
+            var session = new HostSession(MateSession.Name, "/tmp", ["agent"], new Dictionary<string, string>(StringComparer.Ordinal));
+            var started = await sessions.Start(session, TimeSpan.FromSeconds(1), cancellationToken);
+            return started.IsError ? started.Error : new MateRecord(Wanted: true);
         }
     }
 

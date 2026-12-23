@@ -9,7 +9,6 @@ using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Mate;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -37,8 +36,7 @@ public sealed class MateStartUnknownTests : IDisposable
 
         var rex = new QuietRex(rexIsSilent ? null : false);
         var starter = new CountingStarter();
-        var run = new RestartMateRun(new MateSessionTests.NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance);
-        var service = new RestartMateService(sessions, sessions, new FakeMateForwarder(port: 4242), starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), run, rex);
+        var service = MateServices.Restart(new MateSeat(sessions, sessions, rex), new FakeMateForwarder(port: 4242), starter, new InMemoryMateRecordStore());
 
         var answer = await service.Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
 
@@ -54,8 +52,7 @@ public sealed class MateStartUnknownTests : IDisposable
     {
         var sessions = new FakeSessionHost { TmuxMissing = true };
         var starter = new CountingStarter();
-        var run = new RestartMateRun(new MateSessionTests.NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance);
-        var service = new RestartMateService(sessions, sessions, new FakeMateForwarder(port: 4242), starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), run, new QuietRex(presence: false));
+        var service = MateServices.Restart(new MateSeat(sessions, sessions, new QuietRex(presence: false)), new FakeMateForwarder(port: 4242), starter, new InMemoryMateRecordStore());
 
         var answer = await service.Handle(new RestartMateRequest(OnlyIfStopped: true), TestContext.Current.CancellationToken);
 
@@ -86,32 +83,14 @@ public sealed class MateStartUnknownTests : IDisposable
         Assert.Equal(expected, await host.Presence(TestContext.Current.CancellationToken));
     }
 
-    private sealed class QuietRex(bool? presence) : IMateRexHost
-    {
-        public int Stops { get; private set; }
-
-        public ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken) => ValueTask.FromResult<MateRexBlock?>(null);
-
-        public ValueTask<bool?> Presence(CancellationToken cancellationToken) => ValueTask.FromResult(presence);
-
-        public ValueTask<Result<MateRexBlock?>> Start(string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<MateRexBlock?>>((MateRexBlock?)null);
-
-        public ValueTask Stop(CancellationToken cancellationToken)
-        {
-            Stops++;
-            return ValueTask.CompletedTask;
-        }
-    }
-
     private sealed class CountingStarter : IMateStarter
     {
         public int Starts { get; private set; }
 
-        public ValueTask<Result<HostRef>> Start(int forwarderPort, CancellationToken cancellationToken)
+        public ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken)
         {
             Starts++;
-            return ValueTask.FromResult<Result<HostRef>>(new HostRef(HostKind.Tmux, MateSession.Name));
+            return ValueTask.FromResult<Result<MateRecord>>(new MateRecord(Wanted: true));
         }
     }
 }

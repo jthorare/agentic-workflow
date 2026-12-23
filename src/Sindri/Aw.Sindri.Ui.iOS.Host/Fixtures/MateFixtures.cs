@@ -43,6 +43,7 @@ internal static class MateFixtures
         ["9j-mate-command"] = () => Tapped(home("command"), static tab => Say(tab, "/clear")),
         ["9k-mate-long-message"] = () => home("long"),
         ["9l-mate-older-messages"] = () => home("older"),
+        ["9m-mate-start"] = () => Tapped(home("stopped"), static tab => tab.Mate.Act),
     };
 
     /// <summary>The tab with one of the sample chats.</summary>

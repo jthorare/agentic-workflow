@@ -78,6 +78,7 @@ On macOS, Antigravity runs a language server on a localhost port, so its profile
 - An agent session outside a sandbox can make a pair code and use it, and then holds a paired device's rights. A sandboxed one can't make a code, and can't reach the remote port to use someone else's.
 - The code is only in the answer to whoever asked for it. It is not in the events, the ledger or the logs. An agent's own transcript does hold the code its command printed.
 - A code has 128 random bits, lives 5 minutes and pairs one device.
+- When a device pairs, Sindri writes a notice with its name, the time, who let it in and the command that removes it, to `notifications.jsonl`. On macOS with `terminal-notifier` it also shows a banner. Linux shows no banner.
 
 ## What the remote port checks
 
@@ -160,6 +161,7 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
 - The Mate: whether it runs and which session to open, and start or restart it. The phone asks "are you sure" before it replaces a Mate. The answer holds no port, tmux socket or attach command. `GET /sindri/mate/events` stays closed.
+- The chat with the Mate: read what you and the Mate said, and send it a message. These routes refuse every agent session.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
 - The app's shell: ping, status, the event stream, the command catalog.

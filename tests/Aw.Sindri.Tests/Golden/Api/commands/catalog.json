@@ -1390,6 +1390,24 @@
       "confirm": null
     },
     {
+      "action": "MessageMate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/messages",
+      "cli": "sindri mate say <text> [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "MintGatewayToken",
       "class": "desk",
       "allowedCallers": [
@@ -2202,7 +2220,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/mate/restart",
-      "cli": "sindri mate restart [--json] [--no-start]",
+      "cli": "sindri mate restart [--fresh] [--json] [--no-start]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
