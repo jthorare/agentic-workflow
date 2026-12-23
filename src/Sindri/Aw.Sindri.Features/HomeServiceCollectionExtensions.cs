@@ -28,6 +28,7 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<ListHomeRequest>, AcceptAllValidator<ListHomeRequest>>().AddQuery<ListHomeRequest, ListHomeResponse, ListHomeService>()
             .AddScoped<IValidator<GetHomeRowRequest>, AcceptAllValidator<GetHomeRowRequest>>().AddQuery<GetHomeRowRequest, GetHomeRowResponse, GetHomeRowService>()
             .AddScoped<IValidator<ListHomeDoneRequest>, AcceptAllValidator<ListHomeDoneRequest>>().AddQuery<ListHomeDoneRequest, ListHomeDoneResponse, ListHomeDoneService>()
+            .AddScoped<IValidator<ListUsageLimits.ListUsageLimitsRequest>, AcceptAllValidator<ListUsageLimits.ListUsageLimitsRequest>>().AddQuery<ListUsageLimits.ListUsageLimitsRequest, ListUsageLimits.ListUsageLimitsResponse, ListUsageLimits.ListUsageLimitsService>()
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
             .AddScoped<DecisionAsks>().AddScoped<IHomeAskReader>(static sp => sp.GetRequiredService<DecisionAsks>()).AddScoped<DecisionMarks>()

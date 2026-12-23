@@ -64,6 +64,7 @@ internal static partial class LauncherServiceCollectionExtensions
     private static IServiceCollection AddUsage(IServiceCollection services, Func<string, string?> environment, SindriSettings settings) => services
             .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
             .AddSingleton<ICodexLimits>(new CodexLimits(CodexSessionRoots(environment, settings)))
+            .AddSingleton<Core.Usage.IUsageLimitReader>(sp => new CodexUsageLeft(CodexSessionRoots(environment, settings)[0], sp.GetRequiredService<TimeProvider>()))
             .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
             .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>());

@@ -32687,3 +32687,5 @@ override Aw.Sindri.Core.Usage.UsageWindow.ToString() -> string!
 static Aw.Sindri.Core.Usage.UsageWindow.operator !=(Aw.Sindri.Core.Usage.UsageWindow? left, Aw.Sindri.Core.Usage.UsageWindow? right) -> bool
 static Aw.Sindri.Core.Usage.UsageWindow.operator ==(Aw.Sindri.Core.Usage.UsageWindow? left, Aw.Sindri.Core.Usage.UsageWindow? right) -> bool
 Aw.Sindri.Core.Usage.UsageWindow.<Clone>$() -> Aw.Sindri.Core.Usage.UsageWindow!
+Aw.Sindri.Core.Usage.IUsageLimitReader
+Aw.Sindri.Core.Usage.IUsageLimitReader.Read() -> Aw.Sindri.Core.Usage.ProviderUsageLimit!
