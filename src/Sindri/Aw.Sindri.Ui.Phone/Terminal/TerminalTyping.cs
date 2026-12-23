@@ -17,13 +17,13 @@ internal sealed class TerminalTyping
     private readonly CancellationToken _whileOpen;
     private readonly TextBlock _question = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 8, 0) };
     private readonly DockPanel _ask = new() { IsVisible = false, Margin = new(0, 0, 0, 4) };
-    private (ITerminalLink Link, string Text, bool Copied)? _asked;   // Copied: it came from the clipboard
+    private (ITerminalLink Link, string Text)? _asked;   // kept only while the question is open
     private Task _sending = Task.CompletedTask;
 
     internal TerminalTyping(Action<string?> say, CancellationToken whileOpen)
     {
         (_say, _whileOpen) = (say, whileOpen);
-        Input = new TerminalInput(Send, text => Offer(text, copied: false), () => _ = Paste()) { Enabled = false };
+        Input = new TerminalInput(Send, Offer, () => _ = Paste()) { Enabled = false };
         BuildQuestion();
     }
 
@@ -83,12 +83,12 @@ internal sealed class TerminalTyping
         // why: iOS may ask first, and the link can drop meanwhile
         if (text is { Length: > 0 } && ReferenceEquals(link, Link))
         {
-            Offer(text, copied: true);
+            Offer(text);
         }
     }
 
     // Sends one line, and asks about more than one.
-    private void Offer(string text, bool copied)
+    private void Offer(string text)
     {
         Ask(question: null);
         if (Link is not { } link || text.Trim('\r', '\n').Length == 0)
@@ -103,40 +103,23 @@ internal sealed class TerminalTyping
         }
 
         // why: nothing shows what is about to be sent, and a shell without bracketed paste runs every line. A lone line goes in without its end
-        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Length;
-        if (lines == 1)
+        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+        if (lines.Length == 1)
         {
             Send(TerminalSocketMessages.Paste(text.TrimEnd('\r', '\n')));
             return;
         }
 
-        _asked = (link, text, copied);
-        Ask(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Paste {lines} lines?"));
+        _asked = (link, text);
+        Ask(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Paste {lines.Length} lines? It starts with \"{Start(lines)}\"."));
     }
 
-    private async Task Agreed()
+    // The first line that has something on it, cut to what fits beside the buttons.
+    private static string Start(string[] lines)
     {
-        if (_asked is not { } asked)
-        {
-            return;
-        }
-
-        Ask(question: null);   // one tap sends once
-        var same = !asked.Copied || (TopLevel.GetTopLevel(_ask)?.Clipboard is { } clipboard
-            && string.Equals(await clipboard.TryGetTextAsync().ConfigureAwait(true), asked.Text, StringComparison.Ordinal));
-        if (!ReferenceEquals(asked.Link, Link))
-        {
-            return;   // the link dropped or the view closed, before the tap or while the clipboard was read
-        }
-
-        if (same)
-        {
-            Send(TerminalSocketMessages.Paste(asked.Text));
-        }
-        else
-        {
-            _say("The clipboard changed, so nothing was pasted.");
-        }
+        const int most = 40;
+        var line = new System.Globalization.StringInfo((lines.FirstOrDefault(static l => !string.IsNullOrWhiteSpace(l)) ?? string.Empty).Trim());
+        return line.LengthInTextElements > most ? line.SubstringByTextElements(0, most) + "\u2026" : line.String;
     }
 
     private void BuildQuestion()
@@ -146,7 +129,15 @@ internal sealed class TerminalTyping
         AutomationProperties.SetName(yes, "Paste the lines");
         AutomationProperties.SetName(no, "Cancel the paste");
         (yes.Focusable, no.Focusable) = (false, false);
-        yes.Click += (_, _) => _ = Agreed();
+        yes.Click += (_, _) =>
+        {
+            var asked = _asked;
+            Ask(question: null);   // one tap sends once
+            if (asked is { } shown && ReferenceEquals(shown.Link, Link))
+            {
+                Send(TerminalSocketMessages.Paste(shown.Text));   // the text the question was about, whatever the clipboard holds now
+            }
+        };
         no.Click += (_, _) => Ask(question: null);
         foreach (var button in new[] { no, yes })
         {
