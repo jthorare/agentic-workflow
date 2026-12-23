@@ -81,6 +81,11 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
                 .Append("then the address there:         ").Append(status.Url).Append('\n');
         }
 
+        if (status.Sleep is { } sleep)
+        {
+            _ = text.Append(SleepLine(sleep)).Append('\n');
+        }
+
         if (status.WrongCodesRefused is { } wrong)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"wrong pair codes turned away past the limit since Sindri started: {wrong} (if that wasn't you, something is guessing; close the port: sindri remote off)\n");
@@ -98,6 +103,15 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
 
         return text.ToString();
     }
+
+    private static string SleepLine(string sleep) => sleep switch
+    {
+        RemoteStatusResponse.KeptAwake => "sleep: kept from idle sleep while it is on power (closing the lid still puts it to sleep)",
+        RemoteStatusResponse.SwitchedOff => "sleep: it may sleep when idle, because 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)",
+        RemoteStatusResponse.OnBattery => "sleep: it may sleep when idle, because it is on battery (or the power source can't be read)",
+        RemoteStatusResponse.NotHeld => "sleep: it may sleep when idle, because nothing is holding it awake right now (Sindri asks again every 30 seconds)",
+        _ => "sleep: it may sleep when idle, because this system has no caffeinate or systemd-inhibit",
+    };
 
     private static void DeviceLine(StringBuilder text, RemoteDeviceView device, bool fence) =>
         _ = text.Append(device.Id.Value).Append("  ").Append(Name(device.Name, fence)).Append("  paired ").Append(At(device.PairedAt))
@@ -120,7 +134,7 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
     {
         ArgumentNullException.ThrowIfNull(revoked);
         return string.Create(CultureInfo.InvariantCulture, $"{revoked.Device.Id.Value} {Name(revoked.Device.Name, fence)} revoked; {revoked.Closed} open connection(s) ended\n")
-            + "a computer that can still ssh into this account can pair again: for a lost one, also remove its key from ~/.ssh/authorized_keys\n";
+            + "it can still sign in to this computer over ssh and pair again. If it's lost, also take its key out of ~/.ssh/authorized_keys on this computer (a phone's line ends in sindri-phone:), or change your password if it signed in with one.\n";
     }
 
     private static string At(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
