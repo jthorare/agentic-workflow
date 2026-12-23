@@ -14,7 +14,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="settings">The namespace and the task queue.</param>
 /// <param name="activities">The activity classes the worker serves.</param>
 /// <param name="logger">The log.</param>
-/// <param name="receipts">Marks commands left 'started' as interrupted when the worker starts; null marks none.</param>
+/// <param name="receipts">The command receipts: the ones still 'started' when the worker starts are marked interrupted; null marks none.</param>
 internal sealed partial class SindriWorkerHost(
     TemporalSettings settings, WorkerActivities activities, ILogger<SindriWorkerHost> logger, Core.Graph.Timers.ICommandReceipts? receipts = null) : ITemporalWorker
 {

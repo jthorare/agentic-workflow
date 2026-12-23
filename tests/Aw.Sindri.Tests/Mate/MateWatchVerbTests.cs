@@ -59,6 +59,7 @@ public sealed class MateWatchVerbTests
         Assert.Equal(1, exit);
         Assert.Equal("?for=2", api.Asked[0]);
         Assert.Equal("?for=1", api.Asked[^1]);
+        Assert.Contains("unreachable", stderr.ToString(), StringComparison.Ordinal);
     }
 
     // refuses the first calls as a stopped server does, then answers a batch

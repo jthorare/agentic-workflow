@@ -3,7 +3,7 @@ using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.SetProfileKey;
 
-/// <summary>'sindri profile set' as Program dispatches it, with no control plane (#1740): the edit is checked before it is written, a launched session is refused and nothing is ever approved.</summary>
+/// <summary>'sindri profile set' as Program dispatches it, with no control plane (#1740): the edit is checked before it is written and nothing is ever approved.</summary>
 [Collection(ProcessEnvironment.Name)]
 public sealed class ProfileSetCommandTests : IDisposable
 {
