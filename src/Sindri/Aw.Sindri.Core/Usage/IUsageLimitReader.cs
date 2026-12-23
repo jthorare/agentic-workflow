@@ -5,5 +5,5 @@ public interface IUsageLimitReader
 {
     /// <summary>Reads the newest figure.</summary>
     /// <returns>The provider's figure, or why there is none.</returns>
-    ProviderUsageLimit Read();
+    public ProviderUsageLimit Read();
 }
