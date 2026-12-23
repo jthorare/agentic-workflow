@@ -197,6 +197,16 @@
             </StackPanel>
           </Border>
 
+          <!-- GITHUB ISSUE: only for a card that has no issue yet -->
+          <StackPanel x:Name="DetailIssueSection" Spacing="6" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="board:BoardHubViewModel" IsVisible="{Binding ShowLinkIssue}">
+            <TextBlock Classes="eyebrow subtle" Text="GITHUB ISSUE" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <TextBox x:Name="DetailIssueBox" Text="{Binding IssueDraft, Mode=TwoWay}" PlaceholderText="Issue link or #number" AutomationProperties.Name="GitHub issue" />
+              <Button x:Name="DetailIssueLink" Grid.Column="1" Content="Link issue" Click="OnLinkIssue" IsEnabled="{Binding CanLinkIssue}" />
+            </Grid>
+            <TextBlock Classes="caption subtle" Text="{Binding IssueNote}" IsVisible="{Binding HasIssueNote}" TextWrapping="Wrap" />
+          </StackPanel>
+
           <!-- NOTES Section -->
           <StackPanel Spacing="6">
             <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
