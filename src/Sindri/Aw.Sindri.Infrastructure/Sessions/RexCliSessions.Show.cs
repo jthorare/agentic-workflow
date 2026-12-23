@@ -31,7 +31,8 @@ internal sealed partial class RexCliSessions
         while (Left(pressed) > _appStartPoll)
         {
             Pause(_appStartPoll, cancellationToken);
-            if (cancellationToken.IsCancellationRequested)
+            // why: a pause can run long, and no question may get a limit of zero or less.
+            if (cancellationToken.IsCancellationRequested || Left(pressed) <= TimeSpan.Zero)
             {
                 return false;
             }

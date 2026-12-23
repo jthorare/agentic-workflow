@@ -159,11 +159,12 @@ internal static partial class Labels
     /// <summary>Open in Rex with no Sindri to ask.</summary>
     internal const string SindriNotRunningForRex = "Couldn't open it in Rex: Sindri is not running.";
 
+    /// <summary>Open in Rex is waiting for Rex.</summary>
+    internal const string RexOpening = "Opening Rex...";
+
     /// <summary>Open in Rex that failed: the reason follows.</summary>
     /// <param name="error">The failure.</param>
     /// <returns>The words.</returns>
-    internal const string RexOpening = "Opening Rex...";
-
     internal static string BoardRexFailed(Error error) => "Couldn't open it in Rex. " + InstanceRefused(error);
 
     /// <summary>A PR's review state in words; empty when there is none to say.</summary>
