@@ -967,7 +967,7 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 ## Phone: the screens over the ssh link
 
-`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS.Host` is the iPhone head. **Nobody has built it for iOS yet.**
+`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS.Host` is the iPhone head. It builds with Xcode 27.1 and runs in the iPhone Duo simulator. No real phone has run it yet. The layout rules are in `.agents/rules/iphone-duo.md`.
 The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_type`). The package reaches the link library through `Aw.RemoteLink.Core` only.
 
 - **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
@@ -980,7 +980,7 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 - **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Face ID sheet makes the app inactive too.
 - **Dark only.**
 
-`tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at 390 x 844, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
+`tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at the iPhone Duo's sizes (closed, open, upright) and at the narrowest iPhone width, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
 
 ### The iPhone head
 
