@@ -1,0 +1,49 @@
+# ~/.aw-macbox/config: the Mac box's settings, KEY=value lines. Read as text, never run. Mode 600: the box refuses a file that
+# others can read or write, since ALLOWED_AUTHORS decides whose code runs on this Mac. Never commit your copy. No secrets here.
+
+# The GitHub repo, owner/name.
+REPO=jthorare/agentic-workflow
+
+# GitHub logins whose [validate] issues start a job, with commas. Empty: the box runs nothing.
+ALLOWED_AUTHORS=
+
+# The iOS project, the screens to shoot (AW_PHONE_FIXTURE names, with commas; empty: the first screen) and the test projects
+# to run on the Mac (with commas; empty: none).
+# IOS_PROJECT is only for another project than the one in scripts/mac/common.sh.
+# IOS_PROJECT=path/to/Phone.csproj
+SCREENS=1-computers,2-add-computer,3-fingerprint,5.3-unreachable,6-home,L1-locked,L3-lock-settings
+TEST_PROJECTS=tests/Aw.Sindri.Ui.Phone.Tests,tests/Aw.RemoteLink.Tests
+
+# 1: after the screens, tap through the app with the steps of scripts/mac/walk.txt, with a picture at each "shot". It needs the UI
+# driver in the app's Debug build (docs/csharp/ui-driver.md). 0 until that ran on a real Mac once.
+WALK=0
+
+# 0: every report stays on this Mac, and gh needs a token that can only read. 1: the report goes on the request's issue, which
+# gets mac:pass or mac:fail and is closed. That needs a token that can write issues, and whoever steals it can open issues in
+# your name. Screenshots always stay on this Mac.
+POST_REPORTS=0
+
+# With an empty queue, run main when its last run is this many hours old: the list of main's own reds. 0: never.
+MAIN_EVERY_HOURS=24
+
+# 1: after each run a headless `claude -p` looks at the screenshots and writes review.txt next to them. It uses your plan.
+AGENT_REVIEW=0
+
+# 1: each job runs under a Seatbelt profile that denies the signing key's folder, ~/.ssh and gh's login. More folders to
+# deny, with commas: DENY_READ. 0 only if a build can't run under it.
+SANDBOX=1
+# DENY_READ=
+
+# The box refuses to run in a macOS user that holds the TestFlight release: a pull request's app in the simulator can read the
+# signing key there. Use a separate user (docs/ios/mac-box.md). 1 allows it anyway.
+LET_PR_APPS_READ_MY_RELEASE_KEY=0
+
+# Another Xcode than xcode-select's.
+# DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+
+# Seconds between looks at the queue; GB that must be free to start a job; runs kept; minutes a build and a test run may take.
+POLL=120
+MIN_FREE_GB=20
+KEEP_RUNS=20
+BUILD_MINUTES=60
+TEST_MINUTES=30
