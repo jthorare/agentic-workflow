@@ -31,8 +31,9 @@ internal sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
     }
 
     /// <summary>Waits until the loop armed a wait it hadn't when the last step began, then advances the clock by <paramref name="by"/>.</summary>
-    public async Task Step(TimeSpan by)
+    public async Task Step(TimeSpan by, Func<bool>? orElse = null)
     {
+        _ = orElse;
         await Armed();
         _seen = Volatile.Read(ref _timers);
         fake.Advance(by);

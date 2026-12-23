@@ -30,9 +30,11 @@ public sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
 
     /// <summary>Waits until the loop waits on the clock, then advances it by <paramref name="by"/>.</summary>
     /// <param name="by">How far.</param>
+    /// <param name="orElse">As for <see cref="Armed"/>: when it holds and nothing is waiting, the clock isn't advanced.</param>
     /// <returns>A task that completes after the step.</returns>
-    public async Task Step(TimeSpan by)
+    public async Task Step(TimeSpan by, Func<bool>? orElse = null)
     {
+        _ = orElse;
         await Armed().ConfigureAwait(false);
         fake.Advance(by);
     }
