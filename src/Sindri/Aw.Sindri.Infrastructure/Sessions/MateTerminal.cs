@@ -8,7 +8,8 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Types into the Mate's terminal (issue 5668): its tmux session the way a card reply is typed, or its Rex block with `rex send` and `rex send-key`.
-/// Either way it looks at the screen first and types nothing when Enter would pick an option, and it calls a message delivered only when the input box shows without it.
+/// It asks right before the text and before Enter whether the meant process is still there. It types nothing when the screen shows that Enter would pick an option; a screen it
+/// can't read stops the typing in Rex, not in tmux. It calls a message delivered only when the input box shows without it.
 /// </summary>
 /// <param name="tmux">The tmux host.</param>
 /// <param name="rexCli">Runs `rex`.</param>
@@ -18,13 +19,25 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
 {
     // why: an agent reads an Enter right after typed text as part of a paste, and submits nothing
     private static readonly TimeSpan _submitPause = TimeSpan.FromMilliseconds(500);
+    private static readonly HostRef _session = new(HostKind.Tmux, MateSession.Name);
 
-    public ValueTask<bool> IsThere(MateTarget target, CancellationToken cancellationToken) => ValueTask.FromResult(processes is not null);
+    public async ValueTask<bool> IsThere(MateTarget target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Rex is { } block)
+        {
+            // why: Rex doesn't name a block's process, but the process itself carries its block, and Rex gives a restarted Mate another one
+            return Table(cancellationToken).Any(p => p.Pid == target.Pid && p.StartTicks == target.StartTicks)
+                && processes.Environment(target.Pid).TryGetValue("REX_BLOCK", out var inside) && string.Equals(inside, block.Block, StringComparison.Ordinal);
+        }
+
+        return await tmux.PanePid(_session, cancellationToken).ConfigureAwait(false) is { } pane && PreviewRules.InPane(target.Pid, target.StartTicks, pane, Table(cancellationToken));
+    }
 
     public async ValueTask<MateSend> Send(MateTarget target, string line, CancellationToken cancellationToken) =>
         target.Rex is { } block
-            ? await ToRex(block, line, cancellationToken).ConfigureAwait(false)
-            : await tmux.SendReply(new HostRef(HostKind.Tmux, MateSession.Name), line, cancellationToken).ConfigureAwait(false) switch
+            ? await ToRex(target, block, line, cancellationToken).ConfigureAwait(false)
+            : await tmux.SendReply(_session, line, cancellationToken, () => IsThere(target, cancellationToken)).ConfigureAwait(false) switch
             {
                 CardReplySend.Refused => MateSend.Refused,
                 CardReplySend.Asking => MateSend.Asking,
@@ -34,7 +47,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
                 _ => MateSend.Uncertain,
             };
 
-    private async ValueTask<MateSend> ToRex(MateRexBlock block, string line, CancellationToken cancellationToken)
+    private async ValueTask<MateSend> ToRex(MateTarget target, MateRexBlock block, string line, CancellationToken cancellationToken)
     {
         if (rexCli.Locate() is not { } rex || await Screen(rex, block, cancellationToken).ConfigureAwait(false) is not { } before)
         {
@@ -46,6 +59,11 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
             return MateSend.Asking;
         }
 
+        if (!await IsThere(target, cancellationToken).ConfigureAwait(false))
+        {
+            return MateSend.Refused;
+        }
+
         // why: from the first key on, a call that fails or times out may have typed something
         if (await Call(rex, RexArgv.Send(block.Session, block.Block), line, cancellationToken).ConfigureAwait(false) is null)
         {
@@ -53,7 +71,8 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
         }
 
         await Task.Delay(_submitPause, clock, cancellationToken).ConfigureAwait(false);
-        if (await Call(rex, RexArgv.SendKey(block.Session, block.Block, "Enter"), standardInput: null, cancellationToken).ConfigureAwait(false) is null)
+        if (!await IsThere(target, cancellationToken).ConfigureAwait(false)
+            || await Call(rex, RexArgv.SendKey(block.Session, block.Block, "Enter"), standardInput: null, cancellationToken).ConfigureAwait(false) is null)
         {
             return MateSend.Uncertain;
         }
@@ -66,6 +85,8 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
             null => MateSend.Sent,
         };
     }
+
+    private IReadOnlyList<ProcessEntry> Table(CancellationToken cancellationToken) => processes.Read(cancellationToken) is { IsSuccess: true } read ? read.Value : [];
 
     // `rex capture` gives the screen with its colors; the end of it holds the input box
     private async ValueTask<string?> Screen(RexBinary rex, MateRexBlock block, CancellationToken cancellationToken) =>

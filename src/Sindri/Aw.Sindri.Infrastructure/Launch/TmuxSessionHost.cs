@@ -137,7 +137,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     internal async ValueTask<bool> SendLine(HostRef host, string text, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
-        var sent = await TypeThenEnter(host, text, cancellationToken).ConfigureAwait(false);
+        var sent = await TypeThenEnter(host, text, _always, cancellationToken).ConfigureAwait(false);
         if (sent == CardReplySend.Unknown)
         {
             cancellationToken.ThrowIfCancellationRequested();

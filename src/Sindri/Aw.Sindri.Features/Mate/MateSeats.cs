@@ -3,61 +3,106 @@ using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Mate;
 
-/// <summary>Tells which observed agent session is the Mate, by where it runs: the Mate's Rex block, or its tmux session on Sindri's own server.</summary>
+/// <summary>
+/// Tells which observed agent session is the Mate. The list of sessions is some seconds old and holds every Sindri's sessions on this computer, so it only names
+/// candidates: the terminal itself says whether a candidate's process runs in it now.
+/// </summary>
 /// <param name="snapshot">The observed sessions.</param>
 /// <param name="terminal">Tells whether a process runs in the Mate's terminal right now.</param>
-/// <param name="processes">Tells which files a process has open.</param>
+/// <param name="processes">Tells which processes run, and which files one has open.</param>
 /// <param name="clock">Spaces out the questions to Rex.</param>
 /// <param name="rex">Knows the Mate's Rex block.</param>
 internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal terminal, IProcessTable processes, TimeProvider clock, IMateRexHost? rex = null)
 {
+    private const string Codex = "codex";
+
     // why: a question to Rex starts three processes, and an open chat asks every second
     private static readonly TimeSpan _askRexEvery = TimeSpan.FromSeconds(5);
 
-    private RexAnswer? _rexSaid = terminal is null || processes is null ? throw new ArgumentNullException(nameof(terminal)) : null;
+    private RexAnswer? _rexSaid;
 
     /// <summary>The Mate for a read: Rex is asked again only when the block it named has no session any more.</summary>
-    /// <param name="cancellationToken">Cancels the question to Rex.</param>
-    /// <returns>The Mate, or null when no observed session is it.</returns>
+    /// <param name="cancellationToken">Cancels the questions.</param>
+    /// <returns>The Mate, or null when no observed session is it for sure.</returns>
     internal async ValueTask<MateSeat?> Now(CancellationToken cancellationToken)
     {
         if (!Chats().Any(static s => s.Host.RexBlock is not null))
         {
-            return InTmux();
+            return await InTmux(cancellationToken).ConfigureAwait(false);
         }
 
         var said = Volatile.Read(ref _rexSaid);
-        if (InRex(said?.Block) is { } known)
+        if (said?.Block is { } block && await InRex(block, cancellationToken).ConfigureAwait(false) is { } known)
         {
             return known;
         }
 
-        return said is not null && clock.GetUtcNow() - said.At < _askRexEvery ? InTmux() : await Fresh(cancellationToken).ConfigureAwait(false);
+        return said is not null && clock.GetUtcNow() - said.At < _askRexEvery
+            ? said.Block is null ? await InTmux(cancellationToken).ConfigureAwait(false) : null
+            : await Fresh(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The Mate for a send: Rex is always asked.</summary>
-    /// <param name="cancellationToken">Cancels the question to Rex.</param>
-    /// <returns>The Mate, or null when no observed session is it.</returns>
+    /// <param name="cancellationToken">Cancels the questions.</param>
+    /// <returns>The Mate, or null when no observed session is it for sure.</returns>
     internal async ValueTask<MateSeat?> Fresh(CancellationToken cancellationToken)
     {
         var block = rex is null ? null : await rex.Find(cancellationToken).ConfigureAwait(false);
         Volatile.Write(ref _rexSaid, new RexAnswer(block, clock.GetUtcNow()));
 
         // why: with a Mate in Rex, a tmux session of the same name is an old one
-        return block is null ? InTmux() : InRex(block);
+        return block is null ? await InTmux(cancellationToken).ConfigureAwait(false) : await InRex(block, cancellationToken).ConfigureAwait(false);
     }
 
-    private MateSeat? InRex(MateRexBlock? block) =>
-        block is not null && First(s => string.Equals(s.Host.RexBlock, block.Block, StringComparison.Ordinal)) is { } session ? new MateSeat(session, block) : null;
+    private async ValueTask<MateSeat?> InTmux(CancellationToken cancellationToken) =>
+        await There(Chats().Where(static s => s.Host.Tmux is { Session: MateSession.Name }), rexBlock: null, cancellationToken).ConfigureAwait(false) is [var first, ..] ? Seat(first, rexBlock: null) : null;
 
-    private MateSeat? InTmux() =>
-        First(static s => s.Host.Tmux is { SocketKind: "sindri", Session: MateSession.Name }) is { } session ? new MateSeat(session, Rex: null) : null;
+    private async ValueTask<MateSeat?> InRex(MateRexBlock block, CancellationToken cancellationToken) =>
+        await There(Chats().Where(s => string.Equals(s.Host.RexBlock, block.Block, StringComparison.Ordinal)), block, cancellationToken).ConfigureAwait(false) switch
+        {
+            [] => null,
+            [var only] => Seat(only, block),
+            [var first, .. var rest] => StartedAll(first, rest, cancellationToken) ? Seat(first, block) : null,
+        };
 
-    // why: an agent that the Mate starts runs in the same terminal, and it started later
-    private ObservedSession? First(Func<ObservedSession, bool> isThere) => Chats().Where(isThere).MinBy(static s => s.StartTicks);
+    // The candidates whose process is in the terminal now, oldest first: an agent that the Mate starts runs in the same terminal, and it started later.
+    private async ValueTask<List<ObservedSession>> There(IEnumerable<ObservedSession> candidates, MateRexBlock? rexBlock, CancellationToken cancellationToken)
+    {
+        List<ObservedSession> there = [];
+        foreach (var session in candidates.OrderBy(static s => s.StartTicks))
+        {
+            if (await terminal.IsThere(new MateTarget(rexBlock, session.Pid, session.StartTicks), cancellationToken).ConfigureAwait(false))
+            {
+                there.Add(session);
+            }
+        }
+
+        return there;
+    }
+
+    // why: Rex doesn't say which process its block holds, so of several agents in it only the one that started the others is the Mate
+    private bool StartedAll(ObservedSession first, IEnumerable<ObservedSession> rest, CancellationToken cancellationToken)
+    {
+        var table = processes.Read(cancellationToken);
+        return table.IsSuccess && rest.All(s => PreviewRules.InPane(s.Pid, s.StartTicks, first.Pid, table.Value));
+    }
+
+    private MateSeat? Seat(ObservedSession session, MateRexBlock? rexBlock) => WritesAnother(session) ? null : new MateSeat(session, rexBlock);
+
+    // why: Codex's session id can come from a state file that any agent may write, and that must not open another session's transcript
+    private bool WritesAnother(ObservedSession session)
+    {
+        if (!string.Equals(session.Ref.Provider.Value, Codex, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        List<string> written = [.. processes.OpenFiles(session.Pid).Where(static f => f[(f.LastIndexOf('/') + 1)..].StartsWith("rollout-", StringComparison.Ordinal))];
+        return written.Count > 0 && !written.Exists(f => f.Contains(session.Ref.Id.Value, StringComparison.OrdinalIgnoreCase));
+    }
 
     // the agents whose transcript can be followed, once their session id is known
-    private IEnumerable<ObservedSession> Chats() => (snapshot.Current?.Sessions ?? []).Where(static s => s is { IdKnown: true, Ref.Provider.Value: "claude-code" or "codex" });
+    private IEnumerable<ObservedSession> Chats() => (snapshot.Current?.Sessions ?? []).Where(static s => s is { IdKnown: true, Ref.Provider.Value: "claude-code" or Codex });
 
     private sealed record RexAnswer(MateRexBlock? Block, DateTimeOffset At);
 }

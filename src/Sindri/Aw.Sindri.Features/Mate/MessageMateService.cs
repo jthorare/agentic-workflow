@@ -24,6 +24,11 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return refused;
         }
 
+        if (IsCommand(request.Text))
+        {
+            return SindriErrors.InvalidInput.With("commands that start with / or ! only work in the terminal; nothing was typed");
+        }
+
         if (!MateMessageId.TryFrom(request.Message, out var message) || !IsOneLine(request.Text) || string.IsNullOrEmpty(request.Conversation))
         {
             return SindriErrors.InvalidInput.With($"a message to the Mate needs a lower-case UUID version 7, the conversation, and one line of 1 to {TextMax} characters without control characters");
@@ -38,6 +43,13 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         {
             _ = _oneAtATime.Release();
         }
+    }
+
+    // why: "/clear" would end the conversation, and "!" runs a shell command. U+FEFF: JavaScript, so Claude Code, trims it as a space
+    private static bool IsCommand(string? text)
+    {
+        var first = (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && c != '\uFEFF');
+        return first is '/' or '!';
     }
 
     private static bool IsOneLine(string? text) =>
@@ -61,7 +73,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
 
         if (loaded.Value.IsTooOld(message))
         {
-            return SindriErrors.MateMessageRefused.With("this id is older than every message Sindri remembers, so it may have been typed before; nothing was typed (fix: look at the conversation, then send it as a new message)");
+            return SindriErrors.MateMessageRefused.With("this id is older than every message Sindri remembers, so it may have been typed before; nothing was typed (fix: look at the conversation, then send it as a new message; when that is refused too, set the sender's clock)");
         }
 
         if (await seats.Fresh(cancellationToken).ConfigureAwait(false) is not { } seat)
@@ -90,7 +102,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             _ = receipts.Save(before);   // nothing was typed, so the id stays free; when this fails, a repeat is "uncertain", never a second time typed
             return send == MateSend.Asking
                 ? SindriErrors.MateAsking.With("nothing was typed (fix: answer in the Mate's terminal)")
-                : SindriErrors.MateChatUnavailable.With("its terminal takes no input; nothing was typed");
+                : SindriErrors.MateChatUnavailable.With("its terminal takes no input, or the Mate was just replaced; nothing was typed (fix: try again)");
         }
 
         _ = receipts.Save(open.With(fresh with { Outcome = send }));   // when this fails, a repeat is "uncertain"
