@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
@@ -22,7 +21,6 @@ namespace Aw.Sindri.Tests.RerunWorkflowRun;
 public sealed class RerunTestCallerTests
 {
     private const string Fenced = "{\"withModel\":false,\"withAgents\":false}";
-    private const string WithModel = "{\"withModel\":true,\"withAgents\":false}";
     private const string WithAgents = "{\"withModel\":false,\"withAgents\":true}";
 
     private static readonly WorkflowId _id = WorkflowId.From("WF-00000000000000000000000000000001");
@@ -63,12 +61,6 @@ public sealed class RerunTestCallerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, _starter.Started);
-    }
-
-    private sealed class FailingLaunches(Error error) : IGraphLaunchRuns
-    {
-        public ValueTask<Result<WorkflowRunId?>> RunOf(Core.Launch.LaunchId launch, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<WorkflowRunId?>>(error);
     }
 
     private ValueTask<Result<RerunWorkflowRunResponse>> Rerun(CallerClass caller)

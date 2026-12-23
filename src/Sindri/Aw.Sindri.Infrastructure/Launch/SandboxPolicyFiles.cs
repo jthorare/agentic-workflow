@@ -31,7 +31,7 @@ internal static class SandboxPolicyFiles
             {
                 StepPermissionMode.Default => "bypassPermissions",
                 StepPermissionMode.Plan => "plan",
-                _ => overlay.Inner.DefaultMode,
+                StepPermissionMode.ReadOnly or _ => overlay.Inner.DefaultMode,
             },
             DisableBypassPermissionsMode = mode != StepPermissionMode.Default && InnerPolicy.DisableBypassPermissions ? "disable" : null,
         };

@@ -79,7 +79,7 @@ public sealed class LostSessionRegressionRecoveryTests
     public void A_timeout_keeps_its_own_state_and_never_publishes()
     {
         var ending = GraphAgentLoop.TimedOut(TimeSpan.FromMinutes(4));
-        var result = GraphAgentLoop.FinishSkill(input: null, ending, outcome: null, Address(_reference), _closed);
+        var result = GraphAgentLoop.FinishSkill(input: null, ending, outcome: null, Address(_reference).WorkBranch, _closed);
         Assert.Equal(NodeAgentStates.EndedTimedOut, NodeAgentRecorder.EndState(result.Error));
         Assert.Empty(result.Taken);
     }
@@ -111,6 +111,6 @@ public sealed class LostSessionRegressionRecoveryTests
     private static async Task<GraphBlockOutcome> Finish(Task<SkillNodeEnded> watch, AgentNodeRef reference)
     {
         var (ending, outcome) = await GraphAgentLoop.SkillEnded(watch, reference);
-        return GraphAgentLoop.FinishSkill(input: null, ending, outcome, Address(reference), _closed);
+        return GraphAgentLoop.FinishSkill(input: null, ending, outcome, Address(reference).WorkBranch, _closed);
     }
 }

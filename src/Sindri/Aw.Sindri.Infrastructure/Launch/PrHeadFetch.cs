@@ -26,16 +26,10 @@ internal static class PrHeadFetch
             return Results.Success<FetchedPr?>(value: null);
         }
 
-        var number = PrReference.Number(input);
+        var number = await NumberIn(request.RepoPath, input, cancellationToken).ConfigureAwait(false);
         if (number.IsError)
         {
             return number.Error;
-        }
-
-        // Number() already validated the input. A bare number has no link: it is scoped to this checkout.
-        if (PrReference.PullLink(input) is { } qualified && !await MatchesOrigin(request.RepoPath, input, cancellationToken).ConfigureAwait(false))
-        {
-            return SindriErrors.SkillPrInputInvalid.With($"the PR is in {PrReference.OwnerRepoOf(qualified)}, which does not match this checkout's origin (fix: select the checkout for this PR and verify its origin)");
         }
 
         var fetched = await GitProcess.Run(request.RepoPath, ["fetch", "--quiet", "origin", PrReference.Refspec(number.Value, branch)], cancellationToken).ConfigureAwait(false);
@@ -54,6 +48,19 @@ internal static class PrHeadFetch
             ? request.PrHeadBranch
             : await UniqueRemoteBranchAt(request.RepoPath, head.Output, cancellationToken).ConfigureAwait(false);
         return new FetchedPr(branch, head.Output, headBranch);
+    }
+
+    private static async ValueTask<Result<int>> NumberIn(string repoPath, string input, CancellationToken cancellationToken)
+    {
+        var number = PrReference.Number(input);
+
+        // Number() already validated the input. A bare number has no link: it is scoped to this checkout.
+        if (!number.IsError && PrReference.PullLink(input) is { } qualified && !await MatchesOrigin(repoPath, input, cancellationToken).ConfigureAwait(false))
+        {
+            return SindriErrors.SkillPrInputInvalid.With($"the PR is in {PrReference.OwnerRepoOf(qualified)}, which does not match this checkout's origin (fix: select the checkout for this PR and verify its origin)");
+        }
+
+        return number;
     }
 
     private static async ValueTask<bool> MatchesOrigin(string repoPath, string input, CancellationToken cancellationToken)
