@@ -39,37 +39,50 @@ internal static class ServeCommand
             return 2;
         }
 
+        string? proxyRefusal = null;
         var app = LoopbackBinding.Build([], environment, clock, services =>
         {
-            _ = services.AddSindriServe();
+            proxyRefusal = Composition.RegisterProxy(services.AddSindriServe(), environment);
             configure?.Invoke(services);   // tests only: Program passes nothing
         });
         await using (app.ConfigureAwait(false))
         {
+            if (proxyRefusal is not null)
+            {
+                await error.WriteLineAsync(proxyRefusal).ConfigureAwait(false);
+                return 2;
+            }
+
             _ = Pipeline.Configure(app);
-            var port = app.Services.GetRequiredService<ServePort>();
-            _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);
-            if (port.Chosen is null)   // checked before the lease is taken; ServeListenerCheck is the backstop at start
-            {
-                await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} serve chose no port, so it has no loopback listener and won't start "
-                    + "(fix: report it; it is a bug)").ConfigureAwait(false);
-                return 2;
-            }
-
-            var started = await Call<StartProcessRequest, StartProcessResponse>(app, new StartProcessRequest()).ConfigureAwait(false);
-            if (started.IsError)
-            {
-                await error.WriteLineAsync($"{started.Error.Code} {started.Error.Message}").ConfigureAwait(false);
-                return started.Error.Code == SindriErrors.LeaseHeld.Code ? 1 : 2;
-            }
-
-            if (!await MintToken(app, error).ConfigureAwait(false) || !await Listen(app, error).ConfigureAwait(false))
-            {
-                return 2;
-            }
-
-            return await RunUntilStopped(app, started.Value).ConfigureAwait(false);
+            return await Serve(app, environment, error).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Picks the port, takes the lease, mints the token, listens and runs until stopped.</summary>
+    private static async Task<int> Serve(WebApplication app, Func<string, string?> environment, TextWriter error)
+    {
+        var port = app.Services.GetRequiredService<ServePort>();
+        _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);
+        if (port.Chosen is null)   // checked before the lease is taken; ServeListenerCheck is the backstop at start
+        {
+            await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} serve chose no port, so it has no loopback listener and won't start "
+                + "(fix: report it; it is a bug)").ConfigureAwait(false);
+            return 2;
+        }
+
+        var started = await Call<StartProcessRequest, StartProcessResponse>(app, new StartProcessRequest()).ConfigureAwait(false);
+        if (started.IsError)
+        {
+            await error.WriteLineAsync($"{started.Error.Code} {started.Error.Message}").ConfigureAwait(false);
+            return started.Error.Code == SindriErrors.LeaseHeld.Code ? 1 : 2;
+        }
+
+        if (!await MintToken(app, error).ConfigureAwait(false) || !await Listen(app, error).ConfigureAwait(false))
+        {
+            return 2;
+        }
+
+        return await RunUntilStopped(app, started.Value).ConfigureAwait(false);
     }
 
     /// <summary>Removes the old approved-snapshot folder once, after its ledger note (#2258 PR 1); best effort, since a leftover folder harms nothing.</summary>
@@ -129,12 +142,14 @@ internal static class ServeCommand
         var shutdown = app.Services.GetRequiredService<ProcessShutdown>();
         using var either = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Stopping, app.Lifetime.ApplicationStopping);
 
+        var runtime = app.Services.GetRequiredService<TemporalRuntime>();
+        using var working = CancellationTokenSource.CreateLinkedTokenSource(either.Token);
+
         // the Temporal worker polls the dev server until serve stops, and stops before the lease goes
         var worker = started.Temporal is { } temporal
-            ? app.Services.GetRequiredService<ITemporalWorker>().Run(temporal, either.Token)
+            ? app.Services.GetRequiredService<ITemporalWorker>().Run(temporal, working.Token)
             : Task.CompletedTask;
-        var runtime = app.Services.GetRequiredService<TemporalRuntime>();
-        runtime.Track(worker);   // StopProcess waits for it before it stops the dev server
+        runtime.Track(worker, working.Cancel);   // StopProcess waits for it before it stops the dev server
 
         // written once the worker is tracked: a client that finds control.json can stop serve, and that stop waits for it
         var endpoints = app.Services.GetRequiredService<IEndpointFile>();
@@ -150,8 +165,14 @@ internal static class ServeCommand
             // a stop request, a signal or a lost lease
         }
 
-        await EndLaunchedSessions(app).ConfigureAwait(false);   // launched sessions end (each recorded) before the record and the lease go
+        return await Shutdown(app, endpoints, grant.Holder.Pid).ConfigureAwait(false);
+    }
+
+    private static async Task<int> Shutdown(WebApplication app, IEndpointFile endpoints, int pid)
+    {
+        var runtime = app.Services.GetRequiredService<TemporalRuntime>();
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
+        await EndLaunchedSessions(app).ConfigureAwait(false);   // launched sessions end (each recorded) before the record and the lease go; a stop request has ended them already
 
         if (app.Services.GetRequiredService<HeldLease>().Current is not null)
         {
@@ -159,7 +180,7 @@ internal static class ServeCommand
         }
 
         // StopProcess removes the record before releasing the lease; this catches the rest: a lost lease, a stop with no grant, or a stop whose removal failed
-        _ = await endpoints.Remove(grant.Holder.Pid, CancellationToken.None).ConfigureAwait(false);
+        _ = await endpoints.Remove(pid, CancellationToken.None).ConfigureAwait(false);
         await DropToken(app).ConfigureAwait(false);
         await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
         return app.Services.GetRequiredService<IExitCode>().Code;

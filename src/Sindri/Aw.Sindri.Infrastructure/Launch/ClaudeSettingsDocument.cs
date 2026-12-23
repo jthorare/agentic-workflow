@@ -11,4 +11,9 @@ internal sealed record ClaudeSettingsDocument(ClaudePermissions Permissions, Cla
     [JsonPropertyName("sandbox")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ClaudeSandbox? Sandbox { get; init; }
+
+    /// <summary>Set for a Default Step: an unattended session can't answer the warning interactive Claude shows before bypass mode.</summary>
+    [JsonPropertyName("skipDangerousModePermissionPrompt")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SkipDangerousModePermissionPrompt { get; init; }
 }

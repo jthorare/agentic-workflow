@@ -18,6 +18,22 @@ public interface IRunLedger
     /// <param name="directory">The state directory.</param>
     public void CreateDigestKey(string directory);
 
+    /// <summary>Gives a recovery's new state directory the old bug fix's digest key, so environment digests stay comparable.</summary>
+    /// <param name="from">The old state directory.</param>
+    /// <param name="to">The new state directory.</param>
+    /// <returns>Success, or AW-BUGFIX-023 when the old key is missing or malformed.</returns>
+    public Result<Unit> CopyDigestKey(string from, string to);
+
+    /// <summary>The state directory a bug fix was recovered into.</summary>
+    /// <param name="directory">The state directory.</param>
+    /// <returns>The directory, or null when it wasn't recovered.</returns>
+    public string? RecoveredTo(string directory);
+
+    /// <summary>Records that <paramref name="directory"/> was recovered into <paramref name="to"/>, beside its state (which is not changed).</summary>
+    /// <param name="directory">The old state directory.</param>
+    /// <param name="to">The new state directory.</param>
+    public void MarkRecovered(string directory, string to);
+
     /// <summary>Writes a run record.</summary>
     /// <param name="slot">The run's files.</param>
     /// <param name="record">The record.</param>

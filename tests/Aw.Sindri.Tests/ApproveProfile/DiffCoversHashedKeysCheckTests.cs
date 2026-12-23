@@ -64,6 +64,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("workflow.scoping.historyWindow", _approved with { Workflow = new WorkflowSettings(Scoping: new ScopingSettings(new HistoryWindowSettings(Since: "2026-01-01"))) }),
             ("workflow.poll.intervalSeconds", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(IntervalSeconds: 60)) }),
             ("workflow.poll.catchUpPages", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(CatchUpPages: 5)) }),
+            ("workflow.poll.observeBoardPrs", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(ObserveBoardPrs: true)) }),
             ("workflow.http.hosts", _approved with { Workflow = new WorkflowSettings { Http = new HttpSettings(["api.example.com"]) } }),
             ("workflow.callDepth", _approved with { Workflow = new WorkflowSettings { CallDepth = 2 } }),
             ("workflow.editor", _approved with { Workflow = new WorkflowSettings { Editor = "steps" } }),

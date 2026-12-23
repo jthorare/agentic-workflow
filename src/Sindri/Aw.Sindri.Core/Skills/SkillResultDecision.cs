@@ -17,4 +17,8 @@ public sealed record SkillResultDecision(
     IReadOnlyDictionary<string, string> Facts,
     string? Text,
     ErrorDefinition? Error,
-    string? Detail);
+    string? Detail)
+{
+    /// <summary>The validated 'report' of a versioned result, or null.</summary>
+    public SkillReport? Report { get; init; }
+}

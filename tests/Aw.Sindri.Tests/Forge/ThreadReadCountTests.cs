@@ -84,20 +84,57 @@ public sealed class ThreadReadCountTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failed_thread_read_shows_the_threads_of_the_last_good_read_and_says_when_that_was()
+    {
+        using var world = await OnePullForge.Open(Token);
+        world.Comment();
+        _ = await Page(world);
+        world.Forge.ThreadsFailure = ForgeErrors.Unavailable.With("the thread read timed out");
+        _h.Clock.Advance(TimeSpan.FromMinutes(14));
+        _ = await Page(world);
+        _h.Clock.Advance(TimeSpan.FromMinutes(14));
+
+        var failed = await Page(world);
+
+        Assert.Null(failed.Offline);
+        Assert.Equal(("error", "Couldn't read threads: AW-FORGE-005: the thread read timed out"), (Conversation(failed).State, Conversation(failed).Text));   // not ready: the strip would show a tick
+        Assert.Equal(2, ThreadsOf(failed));
+        Assert.Equal("threads from 00:00, couldn't read them again", Assert.Single(failed.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal)).Text);
+        Assert.Equal(3, world.Forge.ThreadReads);   // every load tries again
+    }
+
+    [Fact]
+    public async Task A_good_thread_read_after_a_failed_one_replaces_the_earlier_threads()
+    {
+        using var world = await OnePullForge.Open(Token);
+        world.Comment();
+        _ = await Page(world);
+        world.Forge.ThreadsFailure = ForgeErrors.Unavailable.With("the thread read timed out");
+        _ = await Page(world);
+        world.Forge.ThreadsFailure = null;
+        world.Comment();
+
+        var good = await Page(world);
+
+        Assert.Equal(4, ThreadsOf(good));
+        Assert.DoesNotContain(good.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_page_whose_thread_read_failed_does_not_replace_the_cached_page_of_that_head()
     {
         using var world = await OnePullForge.Open(Token);
         world.Comment();
         _ = await Page(world);
         world.Forge.ThreadsFailure = ForgeErrors.Unavailable.With("the thread read timed out");
-        var failed = await Page(world);
+        _h.Clock.Advance(TimeSpan.FromMinutes(14));
+        _ = await Page(world);
         world.Forge.PullFailure = ForgeErrors.Unavailable.With("github can't be reached");
 
         var offline = await Page(world);
 
-        Assert.Equal(("error", null), (Conversation(failed).State, failed.Offline));
-        Assert.NotNull(offline.Offline);
-        Assert.Equal(2, Assert.IsType<ConversationData>(Conversation(offline).Data).Threads.Count);
+        Assert.Equal("as of 00:00, the PR may have moved", offline.Offline?.Text);
+        Assert.Equal(2, ThreadsOf(offline));
     }
 
     [Fact]
@@ -116,7 +153,7 @@ public sealed class ThreadReadCountTests : IDisposable
         var second = await Page(world);
 
         Assert.Equal(("error", OnePullForge.Head), (Conversation(first).State, first.Pr.Head.Sha));
-        Assert.Equal(2, Assert.IsType<ConversationData>(Conversation(second).Data).Threads.Count);
+        Assert.Equal(2, ThreadsOf(second));
     }
 
     [Fact]
@@ -144,6 +181,8 @@ public sealed class ThreadReadCountTests : IDisposable
         Assert.True(target.IsSuccess);
         Assert.Equal(0, world.Forge.ThreadReads);
     }
+
+    private static int ThreadsOf(ReviewPageModel page) => Assert.IsType<ConversationData>(Conversation(page).Data).Threads.Count;
 
     private static ReviewPagePanel Conversation(ReviewPageModel page) => Assert.Single(page.Panels, static p => string.Equals(p.Key, "conversation", StringComparison.Ordinal));
 

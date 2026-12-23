@@ -50,7 +50,7 @@ internal sealed class BoardSettleAuthority(IWorkflowRunStore runs, IWorkflowStor
             return activated.Error;
         }
 
-        if (activated.Value is not { } newest || newest.Revision != found.Value.Revision || !newest.By.StartsWith("human:", StringComparison.Ordinal))
+        if (activated.Value is not { } newest || newest.Revision != found.Value.Revision || !(newest.By.StartsWith("human:", StringComparison.Ordinal) || newest.By.StartsWith("session:", StringComparison.Ordinal)))
         {
             return Refused(string.Create(CultureInfo.InvariantCulture, $"no record says the owner activated revision {found.Value.Revision} of '{record.Value.Slug.Value}'"));
         }
