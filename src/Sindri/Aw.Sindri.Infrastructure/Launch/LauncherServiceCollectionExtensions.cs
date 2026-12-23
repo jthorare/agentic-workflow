@@ -63,7 +63,7 @@ internal static partial class LauncherServiceCollectionExtensions
     /// <summary>What each agent spent and whether it hit its limit.</summary>
     private static IServiceCollection AddUsage(IServiceCollection services, Func<string, string?> environment, SindriSettings settings) => services
             .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
-            .AddSingleton<ICodexLimits>(new Usage.CodexLimits(CodexSessionRoots(environment, settings)))
+            .AddSingleton<ICodexLimits>(new CodexLimits(CodexSessionRoots(environment, settings)))
             .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
             .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>());
@@ -107,7 +107,7 @@ internal static partial class LauncherServiceCollectionExtensions
         return new LauncherParts(catalog, HostFor, sp.GetRequiredService<ITerminalViewer>(), sp.GetRequiredService<LauncherOptions>(), sp.GetRequiredService<TimeProvider>())
         {
             OtherHosts = [t3],
-            Processes = sp.GetService<Core.Sessions.IProcessTable>(),
+            Processes = sp.GetService<IProcessTable>(),
             BuiltinHash = builtinHash,
             Approved = Approved(sp),
             ReviewCredentialVariables = ReviewCredentials(sp),
