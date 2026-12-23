@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
@@ -93,11 +92,11 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         var ct = TestContext.Current.CancellationToken;
         using var home = new TempHome();
         await using var app = await CliHost.Started(home, ct);
-        var asSession = await Run(app.Services, verb, ct);
+        var (_, printed, refused) = await Run(app.Services, verb, ct);
         await app.StopAsync(ct);
 
-        Assert.DoesNotContain("SND-AUTH-002", asSession.Error, StringComparison.Ordinal);
-        Assert.NotEmpty(asSession.Out);
+        Assert.DoesNotContain("SND-AUTH-002", refused, StringComparison.Ordinal);
+        Assert.NotEmpty(printed);
     }
 
     // why: the token the CLI sends beside a mint is the owner's; it is the marker here: nothing the call leaves behind may carry it
@@ -110,7 +109,7 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         await using var app = await CliHost.Started(home, ct, services: s => s.AddSingleton<ILoggerFactory>(logs));
         var token = app.Services.GetRequiredService<HeldHumanToken>().Current!;
 
-        var minted = await Run(app.Services, "pair", ct);
+        var (exit, mintedOut, mintedError) = await Run(app.Services, "pair", ct);
         var files = string.Concat(Directory.GetFiles(home.Path, "ledger.db*").Select(static f =>
         {
             using var file = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -119,9 +118,9 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         }));
         await app.StopAsync(ct);
 
-        Assert.Equal(0, minted.Exit);
+        Assert.Equal(0, exit);
         var lines = string.Join('\n', logs.Logger.Lines.Concat(logs.Logger.Exceptions.Select(static e => e.ToString())));
-        Assert.All((string[])[minted.Out, minted.Error, files, lines], text => Assert.DoesNotContain(token.Value, text, StringComparison.Ordinal));
+        Assert.All((string[])[mintedOut, mintedError, files, lines], text => Assert.DoesNotContain(token.Value, text, StringComparison.Ordinal));
     }
 
     private static async Task<(int Exit, string Out, string Error)> Run(IServiceProvider services, string verb, CancellationToken ct)

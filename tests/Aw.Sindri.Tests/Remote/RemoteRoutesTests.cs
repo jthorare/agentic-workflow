@@ -81,7 +81,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         var open = _mapped.Where(static e => e.Metadata.GetMetadata<RemoteOpen>() is not null)
             .Select(static e => RemoteScope.NormalizeRoute(e.RoutePattern.RawText ?? string.Empty)).Order(StringComparer.Ordinal);
 
-        Assert.Equal(["/app", "/app/pair", "/app/{}"], open);
+        Assert.Equal(["/app", "/app/pair", "/app/{}"], open, StringComparer.Ordinal);
     }
 
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
