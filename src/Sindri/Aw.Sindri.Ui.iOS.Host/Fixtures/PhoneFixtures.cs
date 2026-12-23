@@ -260,16 +260,12 @@ internal static class PhoneFixtures
             _ => Body(path),
         };
 
-        // why: times are taken from now, so the frame shows a fresh figure with a reset still to come
-        private static string Limits(DateTimeOffset now) =>
-            $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{now.AddMinutes(-5):O}}}","windows":[{"name":"5h","usedPct":41,"resetsAt":"{{{now.AddHours(2):O}}}"},{"name":"weekly","usedPct":12,"resetsAt":"{{{now.AddDays(3):O}}}"}]}]}""";
-
         private static string Card(string id, string title, string key, string pr, string ci) =>
             $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},{{{PhoneCardFixtures.RunOf(id)}}}"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","radar":{{{(string.Equals(id, "card_1", StringComparison.Ordinal) ? "\"ready_merge\"" : "null")}}},"conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";
 
         private static string Body(string path) => path switch
         {
-            "/sindri/usage-limits" => Limits(TimeProvider.System.GetUtcNow()),
+            "/sindri/usage-limits" => PhoneCardFixtures.Limits(TimeProvider.System.GetUtcNow()),
             "/sindri/boards" => $$$"""{"boards":[{{{Row}}}]}""",
             "/sindri/boards/brd_1" => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Card("card_1", "Retry the order export when the bucket is slow", "AW-412", "acme/shop#88", "pass")}}},{{{Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail")}}},{{{PhoneCardFixtures.LongCard}}},{{{PhoneCardFixtures.LongestTitle}}}],"prOnly":[],"leftBehind":1}}""",
             "/sindri/home" => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":1,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{LimitedRow}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T00:00:00Z"}]}""",
