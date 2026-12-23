@@ -82,7 +82,7 @@ public sealed class LockedReconnectTests
         await f.UntilPhase(LinkPhase.Reconnecting);
         await f.Clock.Step(LinkRules.Backoff(1));   // a loaded box: the clock moves on once more before the test looks
         await f.Clock.Armed();
-        var dropped = f.Rig.Observer.Times[^1];
+        var dropped = f.Rig.Observer.Times[f.Rig.Observer.States.ToList().FindIndex(static s => s.Phase == LinkPhase.Reconnecting)];
 
         await f.UntilPhase(LinkPhase.Failed);
 
