@@ -84,7 +84,7 @@ public sealed class TmuxControlTests
     public void A_format_is_quoted_and_the_attach_call_keeps_the_window_size()
     {
         Assert.Equal("display-message -p -t %0 '#{cursor_x} #{pid}'", Line(["display-message", "-p", "-t", "%0", "#{cursor_x} #{pid}"]));
-        Assert.Equal("-u -C attach-session -f ignore-size,pause-after=5 -t =snd-mate", Line(TmuxControlCommand.Attach("snd-mate")));
+        Assert.Equal("-u -C attach-session -E -f ignore-size,pause-after=5 -t =snd-mate", Line(TmuxControlCommand.Attach("snd-mate")));
     }
 
     [Fact]

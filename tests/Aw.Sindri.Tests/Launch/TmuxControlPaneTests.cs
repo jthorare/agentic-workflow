@@ -290,6 +290,57 @@ public sealed class TmuxControlPaneTests : IDisposable
         Assert.Contains("unknown flag", Assert.Single(_warnings), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Attaching_leaves_the_sessions_environment_as_it_was()
+    {
+        using var source = await Start("cat", Wrapper("export SSH_AUTH_SOCK=/serve/agent DISPLAY=:serve"));
+        Assert.NotNull(_tmux.Run("set-environment", "-t", Session, "SSH_AUTH_SOCK", "/mine/agent"));
+        Assert.NotNull(_tmux.Run("set-environment", "-t", Session, "DISPLAY", ":mine"));
+
+        await using var pane = await Open(source);
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
+
+        Assert.Equal("SSH_AUTH_SOCK=/mine/agent", _tmux.Run("show-environment", "-t", Session, "SSH_AUTH_SOCK")?.Trim());
+        Assert.Equal("DISPLAY=:mine", _tmux.Run("show-environment", "-t", Session, "DISPLAY")?.Trim());
+    }
+
+    [Fact]
+    public async Task A_tmux_that_never_attaches_is_tried_after_pauses_that_stay_at_a_minute()
+    {
+        var time = new FakeTimeProvider();
+        var tries = Path.Combine(_tmux.Scratch, "tries.log");
+        using var source = await Start("cat", Wrapper("case \" $* \" in *' -C '*) echo try >> '" + tries + "'; exit 1;; esac"), time);
+        await using var pane = await Open(source);
+        Assert.False(await TmuxTerminalPaneSource.ControlReady(pane));
+
+        foreach (var pause in (int[])[1, 2, 4, 8, 16, 32, 60])
+        {
+            time.Advance(TimeSpan.FromSeconds(pause));
+            Assert.False(await TmuxTerminalPaneSource.ControlReady(pane));
+        }
+
+        Assert.Equal(8, (await File.ReadAllLinesAsync(tries, Token)).Length);
+        time.Advance(TimeSpan.FromSeconds(30));
+        Assert.False(await TmuxTerminalPaneSource.ControlReady(pane));
+        Assert.Equal(8, (await File.ReadAllLinesAsync(tries, Token)).Length);
+    }
+
+    [Fact]
+    public async Task At_the_cap_a_client_nobody_watches_makes_room_for_a_new_viewer()
+    {
+        using var source = await Start("cat", _tmux.Options, clients: 1);
+        NewSession(Other);
+        await using (var first = await Open(source))
+        {
+            Assert.True(await TmuxTerminalPaneSource.ControlReady(first));
+        }
+
+        await using var second = await Open(source, Other);
+
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(second));
+        await Gone(() => Clients().Count == 1);
+    }
+
     private TmuxHostOptions Logging() => Wrapper("case \" $* \" in *' send-keys '*|*' capture-pane '*|*' display-message '*) echo \"$*\" >> '" + Log + "';; esac");
 
     private TmuxHostOptions Wrapper(string line)
