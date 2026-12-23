@@ -16,8 +16,8 @@ internal sealed partial class BoardHubViewModel
     private string? _detailChatKey;
     private bool _showDetailProperties;
 
-    /// <summary>Draws a live terminal frame into the side-rail Card Detail chat pane when wired by the view.</summary>
-    internal Action<TerminalGrid>? DrawDetailFrame { get; set; }
+    /// <summary>Draws a terminal picture into the side-rail Card Detail chat pane, or clears it with null, when wired by the view.</summary>
+    internal Action<TerminalGrid?>? DrawDetailFrame { get; set; }
 
     /// <summary>True when the selected card has a live terminal session to stream in the side rail.</summary>
     public bool HasDetailChat => SelectedCard is { HasLiveChatSession: true };
@@ -105,6 +105,7 @@ internal sealed partial class BoardHubViewModel
         StopDetailSession();
         var canStream = CanStreamPeek(card);
         DetailTerminal.Open(BuildPeekTarget(card, canStream), TerminalOpenIntent.Type);
+        DrawLastPicture(DetailTerminal, canStream ? sessionKey : null, DrawDetailFrame);
         if (canStream)
         {
             StartDetailSession(card);
@@ -180,7 +181,8 @@ internal sealed partial class BoardHubViewModel
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000
         _detailSessionEnds = ends;
-        var session = new TerminalSession(_connector, DetailTerminal, grid => DrawDetailFrame?.Invoke(grid));
+        var key = card.PrimarySessionId;
+        var session = new TerminalSession(_connector, DetailTerminal, grid => DrawLive(key, grid, DrawDetailFrame));
         _detailSession = session;
         SeedDetailSessionState(session);
 
