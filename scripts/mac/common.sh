@@ -167,7 +167,7 @@ aw_ios_missing() {
   if [ "$(cd "$root" && aw_dotnet --version 2>/dev/null)" != "$sdk" ]; then
     tools=0; miss ".NET SDK $sdk (global.json pins it): curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && bash dotnet-install.sh --version $sdk, with ~/.dotnet first on PATH"
   elif ! (cd "$root" && aw_dotnet workload list 2>/dev/null) | grep -E '^ios[[:space:]]' >/dev/null; then
-    tools=0; miss "the .NET iOS workload: dotnet workload install ios (with sudo when dotnet is under /usr/local)"
+    tools=0; miss "the .NET iOS workload: dotnet workload install ios --version $sdk (with sudo when dotnet is under /usr/local)"
   fi
   if [ ! -f "$root/$project" ]; then
     miss "this checkout has no phone app yet ($project): update to a main that has it"
@@ -175,7 +175,7 @@ aw_ios_missing() {
     # the workload builds with one Xcode major.minor only and stops the build on any other
     want=$(cd "$root" && aw_dotnet msbuild "$project" -getProperty:RecommendedXcodeVersion 2>/dev/null | tr -d '[:space:]')
     if [ -n "$want" ] && [ "$(aw_major_minor "$want")" != "$(aw_major_minor "$xc")" ]; then
-      miss "the installed .NET iOS workload needs Xcode $want and this is $xc: dotnet workload update, or install Xcode $want next to it and set DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer"
+      miss "the installed .NET iOS workload needs Xcode $want and this is $xc: dotnet workload install ios --version $sdk (the one made for this SDK), or install Xcode $want next to it and set DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer"
     fi
   fi
   if [ "${3:-}" = sim ] && [ -n "$xc" ] && [ -z "$(aw_sim_pick "")" ]; then
@@ -186,6 +186,7 @@ aw_ios_missing() {
 
 # aw_sim_pick NAME [newest]: "<udid>\t<name>\t<runtime id>\t<device type id>" of the simulator to use: the named one on its newest iOS, else an iPhone that
 # is already open (not with newest), else the newest iOS's iPhone Pro, else any iPhone. Nothing when there is none.
+# An iPhone Duo comes before all of these: it is the one phone the owner has.
 aw_sim_pick() {
   xcrun simctl list devices -j 2>/dev/null | python3 -I -c '
 import json, re, sys
@@ -198,8 +199,9 @@ for rt, devs in json.load(sys.stdin).get("devices", {}).items():
         if not d.get("isAvailable", True) or n.startswith("aw-macbox"): continue
         if want and n != want or not want and not n.startswith("iPhone"): continue
         pro = bool(re.fullmatch(r"iPhone \d+ Pro", n))
-        found.append((d.get("state") == "Booted" and not newest, (int(m[1]), int(m[2])), pro, n, d["udid"], rt, d.get("deviceTypeIdentifier", "")))
-if found: print("\t".join(max(found)[k] for k in (4, 3, 5, 6)))' "$1" "${2:-}" 2>/dev/null
+        duo = n == "iPhone Duo"
+        found.append((duo, d.get("state") == "Booted" and not newest, (int(m[1]), int(m[2])), pro, n, d["udid"], rt, d.get("deviceTypeIdentifier", "")))
+if found: print("\t".join(max(found)[k] for k in (5, 4, 6, 7)))' "$1" "${2:-}" 2>/dev/null
 }
 aw_sim_names() {
   xcrun simctl list devices -j 2>/dev/null | python3 -I -c '

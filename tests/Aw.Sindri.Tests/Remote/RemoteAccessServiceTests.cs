@@ -276,11 +276,15 @@ public sealed class RemoteAccessServiceTests
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
         var unproven = new FixedCallerContextAccessor(A.Caller().Session().Build());
+        var unprovenMate = new FixedCallerContextAccessor(A.Caller().Build() with { IsMate = true });
 
-        var answer = await new MintPairCodeService(_store, _entropy, _listener, unproven).Handle(new MintPairCodeRequest(), Cancel);
+        foreach (var caller in (FixedCallerContextAccessor[])[unproven, unprovenMate])
+        {
+            var answer = await new MintPairCodeService(_store, _entropy, _listener, caller).Handle(new MintPairCodeRequest(), Cancel);
 
-        Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
-        Assert.Contains("sandbox", answer.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
+            Assert.Contains("sandbox", answer.Error.Message, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -295,7 +299,7 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
-    public async Task The_status_is_the_owners_and_lists_devices_without_any_credential()
+    public async Task The_status_lists_devices_without_any_credential()
     {
         var phone = await Pair("phone");
 

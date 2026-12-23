@@ -82,11 +82,11 @@ public sealed partial class ComputerLink
         return await DialWithKey(call == PendingCall.PairAgain, afterInstall: false, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<LinkState>> DialWithKey(bool pairAgain, bool afterInstall, CancellationToken cancellationToken)
+    private async ValueTask<Result<LinkState>> DialWithKey(bool pairAgain, bool afterInstall, CancellationToken cancellationToken, bool mayPair = true)
     {
         var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
         var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
-        var plan = new DialPlan(SshSignIn.WithKey(signer), MayPair: true, ForcePair: pairAgain, AfterInstall: afterInstall);
+        var plan = new DialPlan(SshSignIn.WithKey(signer), MayPair: mayPair, ForcePair: pairAgain, AfterInstall: afterInstall);
         return Finish(await _dialer.Dial(plan, stored, cancellationToken).ConfigureAwait(false));
     }
 
