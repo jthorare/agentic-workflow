@@ -88,7 +88,7 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
         var launched = await launching.StopFirst(LaunchId.From(previousLaunch), cancel).ConfigureAwait(false) is { } running
             ? NotStarted(running.Code, running.Message)
             : previous?.ResumableId is { } session
-                ? await ResumeUnlessHandsOff(node, found.Run, launch, session, Line(found), cancel).ConfigureAwait(false)
+                ? await ResumeUnlessHandsOff(node, found.Run, new Wake(launch, session, Line(found)), cancel).ConfigureAwait(false)
                 : NotStarted(SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started");
         if (launched.Failure is { } failure)
         {
@@ -104,19 +104,21 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
     }
 
     // The card's lock is held over the check and the launch, as for a run's start. Any other card error retries the activity.
-    private async Task<AgentLaunched> ResumeUnlessHandsOff(AgentNodeRef node, WorkflowRunId run, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
+    private async Task<AgentLaunched> ResumeUnlessHandsOff(AgentNodeRef node, WorkflowRunId run, Wake wake, CancellationToken cancellationToken)
     {
         var row = GraphFailures.Value(await runs.Get(run, cancellationToken).ConfigureAwait(false));
         if (cards is null || CardBoundRun.CardOf(row.Trigger) is not { } card)
         {
-            return await launching.Resume(node, launch, session, line, cancellationToken).ConfigureAwait(false);
+            return await launching.Resume(node, wake.Launch, wake.Session, wake.Line, cancellationToken).ConfigureAwait(false);
         }
 
-        var asked = await cards.Automated(card, async (_, ct) => Results.Success(await launching.Resume(node, launch, session, line, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
+        var asked = await cards.Automated(card, async (_, ct) => Results.Success(await launching.Resume(node, wake.Launch, wake.Session, wake.Line, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
         return asked.IsError && (string.Equals(asked.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(asked.Error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal))
             ? NotStarted(asked.Error.Code, asked.Error.Message)
             : GraphFailures.Value(asked);
     }
+
+    private sealed record Wake(LaunchId Launch, SessionId Session, string Line);
 
     private static AgentLaunched NotStarted(string code, string why) =>
         new(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, code, why));

@@ -70,6 +70,7 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
                 await recorder.Started(request, started, cancellationToken).ConfigureAwait(false);
                 if (request.Node is not null)
                 {
+                    // why: RequestFor always names the worktree
                     files?.NoteSession(request.Launch, request.Agent.Value, request.Worktree!);
                 }
 
