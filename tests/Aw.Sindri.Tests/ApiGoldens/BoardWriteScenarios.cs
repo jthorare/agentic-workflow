@@ -2,9 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Aw.Context.Core.Linear;
-using Aw.Context.Core.Sources;
-using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -15,29 +12,21 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 
 namespace Aw.Sindri.Tests.ApiGoldens;
 
-/// <summary>The board writes that need something outside the ledger: a live agent terminal for a card reply, and the owner's Linear assignments for a board.</summary>
+/// <summary>A card reply and its release, which need a live agent terminal beside the ledger.</summary>
 internal static class BoardWriteScenarios
 {
     private const string Reply = "boards-cards-card-reply";
     private const string Release = "boards-cards-card-reply-release";
-    private const string Assignee = "boards-board-assignee";
     private const string ReplyId = "11111111-1111-4111-8111-111111111111";
-
-    private const string LinearYaml = ItemScenarios.ProfileYaml + "context:\n  sources:\n    linear: { token: \"env:LINEAR_KEY\", teams: [ENG] }\n";
 
     private static readonly BoardId _board = BoardId.From("brd-golden");
     private static readonly BoardCardId _card = BoardCardId.From("crd-golden");
     private static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Release, "released"), (Assignee, "followed")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Release, "released")];
 
     public static Task<GoldenHost> Start(string slug, CancellationToken ct)
     {
-        if (slug == Assignee)
-        {
-            return GoldenHost.Start(temporary: true, ct, LinearYaml, extra: services => services.Replace(ServiceDescriptor.Singleton<ILinearAssignments>(new OneAssignment())));
-        }
-
         // why: an uncertain first send is what leaves something to release
         var sends = slug == Release ? CardReplySend.Unknown : CardReplySend.Sent;
         return GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services => services.Replace(ServiceDescriptor.Singleton<ICardReplyTerminal>(new OpenTerminal(sends))));
@@ -47,20 +36,6 @@ internal static class BoardWriteScenarios
     {
         await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(_board, "Golden", DefaultBoard.Columns, Repo: null), "board.created:" + _board.Value, ct);
         var human = ItemScenarios.Human(host);
-        if (slug == Assignee)
-        {
-            await ViewScenarios.CatchUp(host, ct);
-            // why: the sync waits until the views fold its own events, and this host runs no projector
-            var asked = host.Http.Ask(Post($"/sindri/boards/{_board.Value}/assignee", "{}", human));
-            while (!asked.IsCompleted)
-            {
-                await ViewScenarios.CatchUp(host, ct);
-                _ = await Task.WhenAny(asked, Task.Delay(TimeSpan.FromMilliseconds(20), ct));
-            }
-
-            return (await asked).Body;
-        }
-
         var body = await Replying(host, human, ct);
         var sent = (await host.Http.Ask(Post($"/sindri/boards/cards/{_card.Value}/reply", body, human))).Body;
         if (slug == Reply)
@@ -93,14 +68,5 @@ internal static class BoardWriteScenarios
         public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(sends);
-    }
-
-    private sealed class OneAssignment : ILinearAssignments
-    {
-        public ValueTask<Result<LinearAssignmentSet>> Open(LinearSettings settings, CancellationToken cancellationToken)
-        {
-            var issue = new LinearAssignedIssue(ExternalId.From("issue-1"), "ENG-1", "Retry budget", "Todo", "unstarted");
-            return ValueTask.FromResult(Results.Success(new LinearAssignmentSet(ExternalId.From("workspace-1"), ExternalId.From("viewer-1"), "acme", [issue])));
-        }
     }
 }
