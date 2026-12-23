@@ -19,8 +19,13 @@
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
     <!-- Directory.Build.props leaves a Host out of the trim and AOT warnings. iOS always compiles ahead of time, so this one keeps them. -->
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Two codes the iOS linker reports about packages, never about this repo's code: IL2037 (Avalonia.iOS names interface members the linker can't
+         find) and IL2104 (Avalonia.DesignerSupport and BouncyCastle have trim warnings of their own). Every other trim warning stays an error. -->
+    <NoWarn>$(NoWarn);IL2037;IL2104</NoWarn>
     <!-- The simulator's keychain refuses an app without this. It is for the simulator only: a file named Entitlements.plist would go into every build. -->
     <CodesignEntitlements Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">Simulator.entitlements</CodesignEntitlements>
+    <!-- Entitlements make the build ask for a provisioning profile. The simulator needs none, and a Mac without an Apple account has none. -->
+    <CodesignRequireProvisioningProfile Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">false</CodesignRequireProvisioningProfile>
     <!-- Only a Mac can restore this project, so it has no lock file yet. On the Mac, in this order: delete this line, build, commit the lock file
          that the build wrote. The lock files of the referenced projects may gain an iOS part: commit those too. CI=true restores in locked mode. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>

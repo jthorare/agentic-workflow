@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Storage;
-using Foundation;
 using ObjCRuntime;
 using Security;
 

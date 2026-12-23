@@ -1,6 +1,5 @@
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Storage;
-using Foundation;
 
 namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
