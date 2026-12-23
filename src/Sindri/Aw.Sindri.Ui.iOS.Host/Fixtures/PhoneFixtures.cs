@@ -41,8 +41,8 @@ internal static class PhoneFixtures
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
         ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", offers: true),
-        ["7d-needs-you-refused"] = () => Refused(Home(LinkState.Connected(7415), "Needs You", offers: true), "That question has changed. Read it again, then answer."),
-        ["7e-needs-you-changed"] = () => Changed(Home(LinkState.Connected(7415), "Needs You", offers: true)),
+        ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", offers: true), "That question has changed. Read it again, then answer."),
+        ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", offers: true)),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["6c-card"] = () => Opened(PhoneCardFixtures.Terminal),
@@ -169,29 +169,6 @@ internal static class PhoneFixtures
         return home;
     }
 
-    // An answer Sindri refused, with its reason on the card of its question.
-    private static HomeViewModel Refused(HomeViewModel home, string why)
-    {
-        foreach (var needsYou in home.Pages.Select(static p => p.Model).OfType<NeedsYouViewModel>())
-        {
-            needsYou.Cards[0].Why.Text = why;
-        }
-
-        return home;
-    }
-
-    // Words typed for a question that changed since.
-    private static HomeViewModel Changed(HomeViewModel home)
-    {
-        foreach (var needsYou in home.Pages.Select(static p => p.Model).OfType<NeedsYouViewModel>())
-        {
-            needsYou.Cards[1].Reply = "The test store, then wait a day";
-            needsYou.Cards[1].Draft.Flag(changed: true);
-        }
-
-        return home;
-    }
-
     // The wall with made-up sessions: no socket is opened and no secret is read.
     private static PhoneWallViewModel CannedWall(PhoneTabContext context, bool older) => new(
         _ => Task.FromResult<Result<SessionList>>(new SessionList(
@@ -255,16 +232,9 @@ internal static class PhoneFixtures
             (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}]}""",
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
-            (_, "/sindri/needs-you") when offers => Offers(),
+            (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
             _ => Body(path),
         };
-
-        // Two workflow questions: three short choices, and four that also takes words.
-        private static string Offers() =>
-            $$$"""{"rows":[{{{Asks("12", "Ship the release today?", """["yes","not yet","no"]""")}}},{{{Asks("13", "Which store gets the fix first?", """["The test store","One region","All regions, but only after the night run has passed twice in a row and the error rate stayed under one percent for a full day","None"]""", takesText: true)}}}],"empty":null,"asOf":{{{AsOf}}}}""";
-
-        private static string Asks(string occurrence, string title, string choices, bool takesText = false) =>
-            $$$"""{"id":"question:release@3:{{{occurrence}}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"{{{title}}}","reason":"The workflow release asks.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x","takesText":{{{(takesText ? "true" : "false")}}},"choices":{{{choices}}}}""";
 
         private static string Card(string id, string title, string key, string pr, string ci) =>
             $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},{{{PhoneCardFixtures.RunOf(id)}}}"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";

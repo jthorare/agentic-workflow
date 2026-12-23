@@ -31,5 +31,6 @@
     <!-- The iPhone head's screens with made-up data. That project builds only on a Mac; these files have no iPhone type. -->
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneCardFixtures.cs" Link="Shared/PhoneCardFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneQuestionFixtures.cs" Link="Shared/PhoneQuestionFixtures.cs" />
   </ItemGroup>
 </Project>
