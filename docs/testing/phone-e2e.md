@@ -58,7 +58,7 @@ The steps run in this order. The ids are fixed, so a step keeps its id when the 
 | `S5`, `S6` | A computer that takes only keys says so; the phone's key line signs in |
 | `S7` | The phone pairs, and Sindri lists the device |
 | `S8` | Boards shows a new board's cards and columns |
-| `S9`, `S10` | An answer typed in Needs You reaches Sindri after a Face ID check; a question with choices shows a button for each |
+| `S9`, `S10` | An answer typed in Needs You reaches Sindri after a Face ID check; a tap on "yes" answers a question with choices |
 | `S18` | A half-typed answer keeps its text and focus when another question arrives |
 | `S11` | The Wall opens the terminals of two sessions, and each shows new lines while they are printed |
 | `S15`, `S16` | A second computer is added while the first is connected; its tabs show only its own things |

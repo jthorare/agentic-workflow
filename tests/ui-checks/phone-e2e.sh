@@ -104,6 +104,7 @@ built_from() {
 {
   echo "phone app: $(built_from "$PHONE_E2E_HOST")"
   echo "sindri:    $(built_from "$SINDRI")"
+  echo "load:      $(cut -d' ' -f1-3 /proc/loadavg), $(nproc) cores"
 } | tee -a "$E2E_RESULTS"
 
 # Two computers of this run's own: each one's HOME, Sindri home, state folder and tmux sockets are inside the scratch folder.
@@ -210,6 +211,8 @@ phone_cleanup() {
 has_remote() { cli remote status --json 2> /dev/null | jq -e 'has("listening")' > /dev/null 2>&1; }
 listening() { [ "$(cli remote status --json 2> /dev/null | jq -r '.listening')" = true ]; }
 now_ms() { date +%s%3N; }
+# Every measured time carries the box's load: a slow step on a busy box is read differently.
+load() { cut -d' ' -f1 /proc/loadavg; }
 
 # Two agent sessions on the first computer, in a tmux server of this run (its socket is in the scratch Sindri's own tmux folder).
 # No agent runs: a shell loop carries the agent's process name and reports itself through the toolkit's real fleet hook.
@@ -345,20 +348,22 @@ step_boards() {
   tap "To Do 2" && see "ShellView split" && snap 10-boards-todo
 }
 
-seed_question() {
-  local spec='{"slug":"phone-ask","spec":{"version":1,"name":"Phone ask","nodes":[{"id":"start","type":"manual","config":{}},{"id":"ask","type":"ask_owner","config":{"question":"Which port should the remote server use?"}}],"edges":[{"from":"start","to":"ask"}]}}'
-  local choice='{"slug":"phone-choice","spec":{"version":1,"name":"Phone choice","nodes":[{"id":"start","type":"manual","config":{}},{"id":"ask","type":"ask_owner","config":{"question":"Ship the release?","choices":["yes","no"]}}],"edges":[{"from":"start","to":"ask"}]}}'
-  prove_post /sindri/workflows "$spec" > "$OUT/wf-ask.json"
-  prove_post /sindri/workflows "$choice" > "$OUT/wf-choice.json"
-  cli wf activate phone-ask > "$OUT/wf-run.log" 2>&1
-  cli wf activate phone-choice >> "$OUT/wf-run.log" 2>&1
-  cli wf run phone-ask --json >> "$OUT/wf-run.log" 2>&1
-  cli wf run phone-choice --json >> "$OUT/wf-run.log" 2>&1
+# ask <slug> <question> [<choices as JSON>]: a workflow on the first computer whose one step asks the owner; it runs at once.
+ask() {
+  local spec
+  spec="$(jq -nc --arg s "$1" --arg q "$2" --argjson c "${3:-null}" '{slug:$s,spec:{version:1,name:$s,nodes:[{id:"start",type:"manual",config:{}},{id:"ask",type:"ask_owner",config:({question:$q} + (if $c then {choices:$c} else {} end))}],edges:[{from:"start",to:"ask"}]}}')"
+  prove_post /sindri/workflows "$spec" > "$OUT/wf-$1.json"
+  { cli wf activate "$1"; cli wf run "$1" --json; } >> "$OUT/wf-run.log" 2>&1
 }
+Q_PORT="Which port should the remote server use?"
+Q_SHIP="Ship the release?"
+Q_NOTE="What should the release note say?"
 
 needs_you() { prove_get /sindri/needs-you; }
-two_waiting() { [ "$(needs_you | jq '[.rows[] | select(.id | startswith("question:"))] | length')" = 2 ]; }
-one_answered() { [ "$(needs_you | jq '[.rows[] | select(.id | startswith("question:"))] | length')" = 1 ]; }
+# waits <slug>: that workflow's question is open. answered <slug>: Sindri was read and it is not.
+waits() { needs_you | jq -e --arg s "question:$1@" 'any(.rows[]; .id | startswith($s))' > /dev/null 2>&1; }
+answered() { needs_you | jq -e --arg s "question:$1@" '(.rows | type == "array") and all(.rows[]; .id | startswith($s) | not)' > /dev/null 2>&1; }
+all_wait() { waits phone-ask && waits phone-choice && waits phone-note; }
 
 # in_card <question> <driver search args>: the id of the first such control below that question's text. The order of the cards is not fixed.
 in_card() {
@@ -368,39 +373,62 @@ in_card() {
   [ -n "$top" ] || return 1
   d search "$@" --limit 50 2> /dev/null | jq -er --argjson top "$top" '[.matches[] | select(.visible and .y > $top)] | sort_by(.y) | .[0].id // empty'
 }
+# The page's problem card is the text right above its "Try again" button.
+phone_problem() {
+  local y
+  y="$(d search --type Button --text "Try again" 2> /dev/null | jq -r 'first(.matches[] | select(.visible)) | .y // empty')"
+  [ -n "$y" ] || return 0
+  d search --type TextBlock --limit 200 2> /dev/null | jq -r --argjson y "$y" '[.matches[] | select(.visible and .y < $y and (.text // "") != "")] | sort_by(.y) | last | .text // empty'
+}
+# How many answers reached the first Sindri, taken or refused.
+answer_posts() { grep -c "Executing endpoint 'HTTP: POST /sindri/workflow-runs/{run}/nodes/{node}/answer'" "$OUT/serve.log"; }
+# wait_answered <slug> <posts before>: that question is answered; if not, what became of the answer.
+wait_answered() {
+  local says
+  wait_until 30 answered "$1" && return 0
+  says="$(phone_problem)"
+  if [ "$(answer_posts)" -gt "$2" ]; then
+    miss "the answer reached Sindri and the question '$1' is still open; the phone says: ${says:-nothing}"
+  else
+    miss "the answer never reached Sindri; the phone says: ${says:-nothing}"
+  fi
+}
 
 step_needs_you() {
-  local box send
-  seed_question
-  wait_until 60 two_waiting || { miss "the two workflow questions never reached GET /sindri/needs-you (see $OUT/wf-run.log)"; return 1; }
+  local box send posts
+  ask phone-ask "$Q_PORT"
+  ask phone-choice "$Q_SHIP" '["yes","no"]'
+  ask phone-note "$Q_NOTE"
+  wait_until 60 all_wait || { miss "the three workflow questions never reached GET /sindri/needs-you (see $OUT/wf-run.log)"; return 1; }
   needs_you > "$OUT/needs-you.json"
-  tap "Needs You" && see "Which port should the remote server use?" 20000 && see "Ship the release?" 20000 && snap 11-needs-you || return 1
-  box="$(in_card "Which port should the remote server use?" --type TextBox)" || { miss "no answer box under the question about the port"; return 1; }
+  tap "Needs You" && see "$Q_PORT" 20000 && see "$Q_SHIP" 20000 && see "$Q_NOTE" 20000 && snap 11-needs-you || return 1
+  box="$(in_card "$Q_PORT" --type TextBox)" || { miss "no answer box under '$Q_PORT'"; return 1; }
   d type --node-id "$box" --value "Use 7411" --replace > /dev/null 2>&1 || { miss "can't type in the answer box"; return 1; }
   snap 12-needs-you-typed
-  send="$(in_card "Which port should the remote server use?" --type Button --text "Send answer")" || { miss "no 'Send answer' under the question about the port"; return 1; }
+  posts="$(answer_posts)"
+  send="$(in_card "$Q_PORT" --type Button --text "Send answer")" || { miss "no 'Send answer' under '$Q_PORT'"; return 1; }
   d click --node-id "$send" > /dev/null 2>&1 || { miss "can't tap 'Send answer'"; return 1; }
-  wait_until 30 one_answered || { miss "the answer never reached Sindri"; return 1; }
-  needs_you | jq -e '[.rows[].id | select(startswith("question:phone-ask@"))] | length == 0' > /dev/null || { miss "the answer went to the other question"; return 1; }
+  wait_answered phone-ask "$posts" || return 1
+  { waits phone-choice && waits phone-note; } || { miss "another question was answered too"; return 1; }
   snap 13-needs-you-answered
   grep -q '^owner-check' <(tail -n 3 "$PHONE_HOST_LOG") || { miss "a yes-capable answer didn't ask for the owner"; return 1; }
 }
 
 step_needs_you_choice() {
-  see "Ship the release?" 5000 || return 1
-  d search --text yes 2> /dev/null | jq -e '.total > 0' > /dev/null ||
-    { miss "the question with choices 'yes' / 'no' shows no button to pick one"; return 1; }
+  local yes posts
+  see "$Q_SHIP" 5000 || return 1
+  yes="$(in_card "$Q_SHIP" --type Button --text yes)" || { miss "the question with choices 'yes' / 'no' shows no button to pick one"; return 1; }
+  posts="$(answer_posts)"
+  d click --node-id "$yes" > /dev/null 2>&1 || { miss "can't tap 'yes'"; return 1; }
+  wait_answered phone-choice "$posts"
 }
 
 # Half an answer, then an event on that computer. The last part is typed without naming a box, so it only lands if the box kept the focus.
 step_typing_survives_event() {
-  local spec='{"slug":"phone-second","spec":{"version":1,"name":"Phone second","nodes":[{"id":"start","type":"manual","config":{}},{"id":"ask","type":"ask_owner","config":{"question":"Which day do we ship?"}}],"edges":[{"from":"start","to":"ask"}]}}'
   local box
-  box="$(in_card "Ship the release?" --type TextBox)" || { miss "no answer box under 'Ship the release?'"; return 1; }
+  box="$(in_card "$Q_NOTE" --type TextBox)" || { miss "no answer box under '$Q_NOTE'"; return 1; }
   d type --node-id "$box" --value "Half an ans" --replace > /dev/null 2>&1 || { miss "can't type in the answer box"; return 1; }
-  prove_post /sindri/workflows "$spec" > "$OUT/wf-second.json"
-  cli wf activate phone-second >> "$OUT/wf-run.log" 2>&1
-  cli wf run phone-second --json >> "$OUT/wf-run.log" 2>&1
+  ask phone-second "Which day do we ship?"
   see "Which day do we ship?" 30000 || return 1
   d type --value "wer" > /dev/null 2>&1 || { snap 19-focus-lost; miss "after the second question arrived the answer box no longer has the focus"; return 1; }
   snap 19-typed-across-event
@@ -427,7 +455,7 @@ terminal_follows() {
   began="$(now_ms)"
   : > "$E2E_SCRATCH/$1.more"
   wait_until 15 pane_taller_than "$before" || { miss "'$1' printed 30 lines and the terminal on the phone didn't change in 15 s"; return 1; }
-  echo "the terminal of '$1' showed new lines after $(($(now_ms) - began)) ms" | tee -a "$E2E_RESULTS"
+  echo "the terminal of '$1' showed new lines after $(($(now_ms) - began)) ms (load $(load))" | tee -a "$E2E_RESULTS"
 }
 
 step_wall() {
@@ -488,7 +516,7 @@ step_second_screens() {
     return 1
   fi
   snap 26-second-needs-you || return 1
-  if d search --contains "Ship the release?" 2> /dev/null | jq -e '[.matches[] | select(.visible)] | length > 0' > /dev/null; then
+  if d search --contains "$Q_NOTE" 2> /dev/null | jq -e '[.matches[] | select(.visible)] | length > 0' > /dev/null; then
     miss "the first computer's question shows on the second computer's tab"
     return 1
   fi
@@ -520,7 +548,7 @@ step_switch() {
     fi
     [ "$i" = 1 ] && snap 29-switched-back
   done
-  echo "switches: $n, stuck: $stuck, ms to tabs:$times" | tee -a "$E2E_RESULTS"
+  echo "switches: $n, stuck: $stuck, ms to tabs:$times (load $(load))" | tee -a "$E2E_RESULTS"
   [ "$stuck" = 0 ] || { miss "$stuck of $n switches never showed the tabs"; return 1; }
   # The cut and the revoke below are about the first computer.
   if ! connected studio 1000; then
@@ -541,7 +569,7 @@ cut_and_return() {
   SSHD_PID="$STARTED"
   began="$(now_ms)"
   wait_until 60 banner_gone || { miss "still reconnecting 60 s after the computer came back"; return 1; }
-  echo "reconnected after $(($(now_ms) - began)) ms" | tee -a "$E2E_RESULTS"
+  echo "reconnected after $(($(now_ms) - began)) ms (load $(load))" | tee -a "$E2E_RESULTS"
 }
 step_cut() { tap "Needs You" && cut_and_return 14 && snap 15-back; }
 step_cut_wall() {
@@ -568,12 +596,12 @@ step_revoke_server() {
 # The phone's half: the session ends on the screen at once, not at the link's next probe.
 step_revoke_screen() {
   if see "This phone's access ended" 3000; then
-    echo "access ended on screen $(($(now_ms) - REVOKED_AT)) ms after the revoke started" | tee -a "$E2E_RESULTS"
+    echo "access ended on screen $(($(now_ms) - REVOKED_AT)) ms after the revoke started (load $(load))" | tee -a "$E2E_RESULTS"
     snap 17-access-ended
     return 0
   fi
   snap 16-after-revoke
-  if see "This phone's access ended" 60000; then miss "the screen said so only after $(($(now_ms) - REVOKED_AT)) ms"; else miss "no 'access ended' screen 60 s after the revoke"; fi
+  if see "This phone's access ended" 60000; then miss "the screen said so only after $(($(now_ms) - REVOKED_AT)) ms (load $(load))"; else miss "no 'access ended' screen 60 s after the revoke"; fi
   snap 17-access-ended
   return 1
 }
