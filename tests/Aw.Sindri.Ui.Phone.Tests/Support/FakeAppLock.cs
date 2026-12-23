@@ -15,9 +15,13 @@ internal sealed class FakeAppLock : IAppLock
 
     internal List<UnlockMethod> Asked { get; } = [];
 
-    public Task<bool> Unlock(UnlockMethod method, CancellationToken cancellationToken)
+    /// <summary>What each question said a yes is for.</summary>
+    internal List<string> Reasons { get; } = [];
+
+    public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken)
     {
         Asked.Add(method);
+        Reasons.Add(reason);
         return Waits?.Task ?? Task.FromResult(Passes);
     }
 }

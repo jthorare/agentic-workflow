@@ -15,7 +15,7 @@ public interface IBoardSettlePort
     /// <param name="card">The card.</param>
     /// <param name="cancellationToken">Cancels the wait for the card and the work.</param>
     /// <returns>
-    /// What was done; SND-AUTH-002 when the run may not settle this card, SND-BOARD-003 for a hands-off card, SND-CARD-404 for an unknown card, SND-GRAPH-102 when no stored record says
+    /// What was done; SND-AUTH-002 when the run may not settle this card, SND-BOARD-003 for a hands-off card, SND-CARD-404 for an unknown card, SND-GRAPH-102 when neither a stored record nor the run's merge event says
     /// the PR merged, SND-WT-004 for a worktree with changes or unpushed commits and SND-WT-007 for one in use. After an error the card has not moved.
     /// </returns>
     public ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken);

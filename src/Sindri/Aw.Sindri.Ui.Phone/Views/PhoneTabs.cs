@@ -10,7 +10,7 @@ internal static class PhoneTabs
     [
         new("Boards", static c => new BoardsViewModel(c.Api, c.Address), static () => new BoardsView(), PhoneIcons.Boards),
         new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
-        new("Needs You", static c => new NeedsYouViewModel(c.Api, c.Address, c.Owner), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
+        new("Needs You", static c => new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
         new("Usage", static c => new UsageViewModel(c.Api, c.Address), static () => new UsageView(), PhoneIcons.Usage),
     ];
 }

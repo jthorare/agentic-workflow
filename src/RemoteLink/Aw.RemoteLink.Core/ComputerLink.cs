@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.Kernel;
 
 namespace Aw.RemoteLink.Core;
@@ -178,12 +179,11 @@ public sealed partial class ComputerLink : IAsyncDisposable
             finished = true;
             return result;
         }
-        catch (OperationCanceledException failure)
+        catch (Exception failure) when (failure is OperationCanceledException or CryptographicException)
         {
-            // Only the person or Disconnect cancels this token. Any other cancellation is a port's own timeout, and the person must see it.
             finished = true;
             _pending = PendingCall.None;
-            return Rest(cts.IsCancellationRequested ? LinkState.Idle : LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"));
+            return Rest(Ended(failure, cts.IsCancellationRequested));
         }
         finally
         {
@@ -200,6 +200,15 @@ public sealed partial class ComputerLink : IAsyncDisposable
             _ = done.TrySetResult();
         }
     }
+
+    // Where a call that broke off leaves the link. The person sees why and can try again; nothing above this catches it.
+    private static LinkState Ended(Exception failure, bool cancelled) => failure switch
+    {
+        CryptographicException => LinkState.Failed(LinkFailure.Other, LinkKeeper.KeyRefused(failure)),
+        // Only the person or Disconnect cancels the call's token. Any other cancellation is a port's own timeout, and the person must see it.
+        _ when cancelled => LinkState.Idle,
+        _ => LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"),
+    };
 
     private bool TryBegin(CancellationTokenSource running, Task active)
     {
