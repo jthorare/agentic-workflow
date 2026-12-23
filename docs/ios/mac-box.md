@@ -61,7 +61,7 @@ The box builds and tests. A paused box, a red run or any other request needs som
 2. Run `bash ~/.aw-macbox/bin/macbox.sh agent start`. It refuses with `POST_REPORTS=1`, unless the config has `LET_A_STOLEN_TOKEN_ORDER_THE_AGENT=1`. It also refuses a `gh` token that says it can push (`LET_THE_AGENT_HOLD_A_TOKEN_THAT_PUSHES=1` allows it). Nothing else stops a push.
 3. Open the session with the `tmux` command it prints. Answer Claude's first questions: it asks if it may trust the folder, and before it runs `macbox.sh`. Choose "don't ask again" for `macbox.sh next` and `macbox.sh agent`, or the session waits for you at every step.
 
-The session works on one thing at a time: a paused box, then a red run, then an open `for:mac` issue that is not a `[validate]` one. The issue needs an author in `ALLOWED_AUTHORS`, a title nobody changed and a text no one else edited.
+The session works on one thing at a time: a paused box, then a red run, then an open `for:mac` issue whose title is not one of the two the box takes. `[validate] main <full sha>` is such a title. The issue needs an author in `ALLOWED_AUTHORS`, a title nobody changed and a text no one else edited.
 
 | What happens | What the harness does |
 |---|---|
