@@ -1274,12 +1274,29 @@ summary, and `sandbox.denied` and `sandbox.limit-hit` are public events that inv
 
 The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR radar, the queue, items, jobs, workflows and memory, and changes nothing.
 
-1. `sindri mate restart` (or Start in the drawer, `POST /sindri/mate/restart`) stops the old `snd-mate` tmux session, starts the **Mate forwarder**, mints a fresh launch secret and starts `claude` in `<home>/mate/` with `--strict-mcp-config --tools ""` and a clean environment (no Sindri tokens, no `GH_TOKEN`, `AW_SINDRI_ONEOFF=1`).
+1. `sindri mate restart [--fresh]` (or Start in the drawer, `POST /sindri/mate/restart`) starts the **Mate forwarder**, stops the old `snd-mate` tmux session, mints a fresh launch secret and starts `claude` in `<home>/mate/` with `--strict-mcp-config --tools ""` and a clean environment (no Sindri tokens, no `GH_TOKEN`, `AW_SINDRI_ONEOFF=1`).
 2. The forwarder (`MateForwarderService`) is a second loopback listener on a free port. It answers only `POST /sindri/mate/mcp`, adds the Mate's launch id and secret itself and forwards to the control plane. The Mate's `mcp.json` names the forwarder's URL and holds no secret.
 3. The control plane's `/sindri/mate/mcp` route is guarded by `MateLaunchAuthMiddleware`, which runs before `UseMcpCaller` (that middleware strips the secret header). It needs the Mate launch id and the secret that matches the stored hash. Anything else is `403 SND-AUTH-003` and never reaches MCP. Another launch's secret is refused too.
 4. On that route `tools/list` shows only the allowlist in `MateToolPolicy` (every tool is read-only), and `tools/call` for any other name is `SND-AUTH-002` before dispatch. Toolkit tools never show.
-5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session.
-6. The forwarder port and the secret live in memory: after a control plane restart, run `sindri mate restart`.
+5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session. The state is `running`, `stale` (the agent runs but this control plane has no forwarder for it) or `stopped`. A Mate whose agent ended reads `stopped` and keeps its `attach` command, so its last output stays readable (issue 5955).
+6. The forwarder port and the secret live in memory, so a control plane restart leaves the Mate without tools. Sindri brings it back by itself (issue 5966, below).
+
+### Across a control plane restart (issue 5966)
+
+Each start saves `<home>/mate/state.json`: `wanted`, the `agent`, its `conversation` id and a `note`.
+
+- **Resume.** `sindri mate restart` hands the saved id to the agent's own resume command from the launcher catalog: `claude --resume <id>`, `codex resume <id>`, `agy --conversation <id>`. Claude Code gets an id Sindri chose (`--session-id`) at the first start. Codex and Antigravity report theirs: every 30 seconds the record takes the id the session collector sees for the agent in `<home>/mate`.
+- **Fresh.** `sindri mate restart --fresh` (`POST /sindri/mate/restart?fresh=true`) begins a new conversation.
+- **By itself.** After serve starts and holds the lease, `MateHost` waits for the collector's first pass (20 seconds at most). A Mate with `wanted: true` whose agent still runs, or whose tmux session is gone with the computer's restart, is then replaced by a start that resumes its conversation, with a new forwarder port and secret. A live session is replaced, not kept: its MCP config names the old port.
+- **Stays stopped.** A Mate whose agent ended is recorded as `wanted: false` and is not started. A home from before `state.json` starts only a Mate that still runs.
+- **Can't resume.** A start that can't resume (another agent in the profile, no id, an id that fails the catalog's pattern) begins a new conversation. A resumed agent that ends within 3 seconds is followed by one new conversation, never by a second resume. Both put the reason in `note` of the status; the drawer shows it under the title.
+- **Failure.** Nothing is stopped while the forwarder can't listen (`SND-MATE-003`, tried 5 times, 2 seconds apart). Any other failure is one warning in serve's log: run `sindri mate restart`.
+
+Not yet proven on real providers: the argument order `codex -c … resume <id>` and `agy --conversation <id> --prompt-interactive <task>`.
+
+### Names per home (issues 5792, 5954)
+
+The default home (`~/.agentic-workflow/sindri-app`) keeps the tmux socket `sindri-launch` and the Rex label `sindri-mate`. Any other home adds `-` and the first 8 hex digits of the SHA-256 of its full path: `sindri-launch-1a2b3c4d`, `sindri-mate-1a2b3c4d` (`HomeScope.Suffix`). A second Sindri on the box no longer finds, stops or replaces the first one's Mate and agents.
 
 ### Watching for events (issue 5730)
 
