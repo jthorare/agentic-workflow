@@ -61,7 +61,7 @@ public interface IBoardCards
     /// <param name="archiving">The card and which way.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>
-    /// The card. A card already where asked writes nothing. SND-CLI-003 to remove a card that is already off the board for another reason, SND-CARD-404, SND-CARD-409 for a stale version.
+    /// The card. A card already where asked writes nothing; putting back works for a card cleanup archived too. SND-CLI-003 to remove a card that is already off the board for another reason, SND-CARD-404, SND-CARD-409 for a stale version.
     /// </returns>
     public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken);
 
