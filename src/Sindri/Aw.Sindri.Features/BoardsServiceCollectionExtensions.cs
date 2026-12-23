@@ -72,7 +72,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<Mate.MateEventClassifier>()   // issue 5730: what the Mate watch wakes on
             .AddSingleton<Mate.MateWatchGate>().AddScoped<Mate.MateLiveWait>().AddScoped<IValidator<Mate.WatchMateRequest>, Mate.WatchMateValidator>().AddQuery<Mate.WatchMateRequest, Mate.MateBatch, Mate.WatchMateService>()
             .AddScoped<Mate.RestartMateRun>()
-            .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddUngatedCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>()   // a restart takes seconds and a paired phone can ask for one; the service runs them one at a time itself;
+            .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddUngatedCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>();   // a restart takes seconds and a paired phone can ask for one; the service runs them one at a time itself
 
     /// <summary>The settle and Linear state ports, then the Linear sync and its service, which registers before the collision radar.</summary>
     /// <param name="services">The service collection.</param>
