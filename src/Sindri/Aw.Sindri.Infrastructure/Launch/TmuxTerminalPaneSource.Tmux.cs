@@ -21,14 +21,14 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag}";
+            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag} #{destroy-unattached},#{exit-unattached} #{pane_id}";
             var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
                 return null;
             }
 
-            var parts = run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var parts = Extras(run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             if (parts.Length < 10 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
             {
                 return null;
@@ -45,6 +45,69 @@ internal sealed partial class TmuxTerminalPaneSource
             var mouseAny = n.Length > 10 && n[10] == 1;
             var mouseSgr = n.Length > 11 && n[11] == 1;
             return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
+        }
+
+        // The two facts that are not numbers end the line: the pane's id, and whether tmux destroys sessions nobody is attached to.
+        private string[] Extras(string[] parts)
+        {
+            if (parts is [.., ['%', ..] paneId])   // the target may name a session: output lines name the pane
+            {
+                parts = parts[..^1];
+                _paneId = paneId;
+                if (Control is { } control)
+                {
+                    control.PaneId = paneId;
+                }
+            }
+
+            if (parts is [.., { } unattached] && unattached.Contains(',', StringComparison.Ordinal))
+            {
+                parts = parts[..^1];
+                // else our detach could destroy the agent's session
+                _mayAttach = string.Equals(unattached, "off,0", StringComparison.Ordinal) || string.Equals(unattached, "0,0", StringComparison.Ordinal);
+            }
+
+            return parts;
+        }
+
+        private string[] ResizeArgs(HostSize size) =>
+            ["resize-window", "-t", target.Session, "-x", size.Cols.ToString(CultureInfo.InvariantCulture), "-y", size.Rows.ToString(CultureInfo.InvariantCulture)];
+
+        /// <summary>The size of the session's window, or null when tmux can't say or another server answers now.</summary>
+        private async ValueTask<HostSize?> WindowSize(CancellationToken cancellationToken)
+        {
+            var run = await Call(["display-message", "-p", "-t", target.Session, "#{window_width} #{window_height} #{pid}"], stdin: null, cancellationToken).ConfigureAwait(false);
+            var server = Volatile.Read(ref _server);
+            return run.ExitCode == 0
+                && run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var w, var h, var pid]
+                && int.TryParse(w, NumberStyles.None, CultureInfo.InvariantCulture, out var cols)
+                && int.TryParse(h, NumberStyles.None, CultureInfo.InvariantCulture, out var rows)
+                && int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out var answering)
+                && (server == 0 || server == answering)
+                    ? new HostSize(cols, rows)
+                    : null;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Volatile.Read(ref _resized) && !target.Foreign)
+            {
+                // why: a detached session has no client for 'latest' to follow, so the old size is put back first; a size someone else gave since then stays
+                if (_before is { } old && await WindowSize(CancellationToken.None).ConfigureAwait(false) == _given)
+                {
+                    _ = await Typed(ResizeArgs(old), stdin: null, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                _ = await Call(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
+            }
+            Control?.Dispose();
+
+            lock (_view)
+            {
+                _closed = true;   // a late wake from the client must not touch the disposed kick
+            }
+
+            _kick.Dispose();
         }
 
         private static List<string> Rows(string output, int height)
@@ -68,7 +131,7 @@ internal sealed partial class TmuxTerminalPaneSource
         {
             lock (_view)
             {
-                if (_kick.CurrentCount == 0)
+                if (!_closed && _kick.CurrentCount == 0)
                 {
                     _ = _kick.Release();
                 }
@@ -81,6 +144,7 @@ internal sealed partial class TmuxTerminalPaneSource
             if (sent.IsSuccess)
             {
                 lock (_view) { _back = 0; }
+                Pressed();
                 WakeCapture();
             }
 
@@ -94,7 +158,11 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
             }
 
-            var run = await Call(args, stdin, cancellationToken).ConfigureAwait(false);
+            return Sent(await Call(args, stdin, cancellationToken).ConfigureAwait(false));
+        }
+
+        private static Result<Unit> Sent(TmuxOutput run)
+        {
             if (run.ExitCode != 0)
             {
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
@@ -105,11 +173,26 @@ internal sealed partial class TmuxTerminalPaneSource
 
         private async Task<TmuxOutput> Call(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
-            var allowed = TmuxAllowlist.Check(target.Foreign ? TmuxList.Foreign : TmuxList.Launch, args);
-            if (allowed.IsError)
+            var list = target.Foreign ? TmuxList.Foreign : TmuxList.Launch;
+            // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
+            IReadOnlyList<IReadOnlyList<string>> calls = string.Equals(args[0], "send-keys", StringComparison.Ordinal) || string.Equals(args[0], "paste-buffer", StringComparison.Ordinal) ? [TmuxControlCommand.LeaveMode(target.Pane), args] : [args];
+            if (calls.Any(call => TmuxAllowlist.Check(list, call).IsError))
             {
                 return new TmuxOutput(2, string.Empty);
             }
+
+            if (stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
+                && await Piped(calls, cancellationToken).ConfigureAwait(false) is { } piped)
+            {
+                return piped;
+            }
+
+            // one tmux command: ';' as its own argument joins the two, so nothing comes between them
+            return await Spawned([.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])], stdin, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<TmuxOutput> Spawned(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        {
 
             var socketArgs = target.SocketIsPath ? new[] { "-S", target.Socket } : ["-L", target.Socket];
             var extra = options.TmuxTmpDir is { } tmp ? new Dictionary<string, string?>(StringComparer.Ordinal) { ["TMUX_TMPDIR"] = tmp } : null;

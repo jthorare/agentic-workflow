@@ -145,6 +145,9 @@ internal sealed partial class FakeSindriApi
         return Held<MateStatusView>("mate", MateStatus);
     }
 
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) => RestartMate(api, cancellationToken);
+
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken)
     {
         lock (_gate)

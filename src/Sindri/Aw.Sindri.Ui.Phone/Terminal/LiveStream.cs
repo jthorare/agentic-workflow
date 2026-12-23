@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Terminal;
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
 /// <summary>
-/// One live view of a session's terminal. By itself it sends only the answer to a ping; a size, a key or a paste go out when a person asks, over the link
+/// One live view of a session's terminal. By itself it sends only the answer to a ping; a size, a place in the older lines, a key or a paste go out when a person asks, over the link
 /// that drew the picture they are looking at. What the terminal says is only drawn.
 /// </summary>
 internal static class LiveStream
@@ -54,7 +54,7 @@ internal static class LiveStream
                     else if (message.Kind == TerminalServerKind.Frame)
                     {
                         drawn = true;
-                        events.Frame(TerminalFrameParser.Parse(message.Rows, message.Status));
+                        events.Frame(TerminalFrameParser.Parse(message.Rows, message.Status), message.Status.Hist);
                         events.Live(readOnly ? null : link);
                     }
                     else if (message.Kind == TerminalServerKind.Ping)

@@ -16,7 +16,7 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
 
     /// <summary>Brings a wanted Mate back after the control plane started.</summary>
     /// <param name="cancellationToken">Cancels the start.</param>
-    /// <returns>The started Mate's status; null when nothing was to do; SND-MATE-003 while the forwarder can't listen yet (nothing was stopped), or why the start failed.</returns>
+    /// <returns>The started Mate's status; null when nothing was to do; SND-MATE-003 while the forwarder can't listen yet and SND-MATE-008 while Rex or tmux don't answer (nothing was stopped or started), or why the start failed.</returns>
     internal async ValueTask<Result<MateStatus?>> Recover(CancellationToken cancellationToken)
     {
         await MateStartGate.One.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -28,7 +28,11 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
                 return Results.Success<MateStatus?>(value: null);
             }
 
-            var at = await seat.Find(cancellationToken).ConfigureAwait(false);
+            if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is not { } at)
+            {
+                return SindriErrors.MateStandingUnknown.With("Sindri can't tell whether the Mate is running, so it started none");   // the record stays wanted
+            }
+
             if (!Returns(record, at))
             {
                 _ = records.Save(record with { Wanted = false });
@@ -65,7 +69,7 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
                     _ = records.Save(record with { Agent = seen.Provider, Conversation = seen.Id });
                 }
             }
-            else if (await seat.Find(cancellationToken).ConfigureAwait(false) is { Alive: false })
+            else if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: false })
             {
                 _ = records.Save(record with { Wanted = false });   // the owner ended it, or its agent ended: it stays stopped
             }

@@ -10,12 +10,13 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// The Needs You tab. What was read stays on the screen while the link is gone, with its buttons off. Nothing is kept on disk. An answer is sent once per tap:
 /// after a call that failed the tab reads what Sindri holds, and never sends again by itself.
 /// </summary>
-internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
+internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
 {
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
     private readonly SteadyCards _list;
+    private readonly Dictionary<string, TapNote> _why = new(StringComparer.Ordinal);
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
@@ -126,9 +127,51 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
+        Unseat(rows.Value.Rows);
         Panes.Update();
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(Badge));
+    }
+
+    // The one note of a row, for every card that row has had.
+    private TapNote Why(string row)
+    {
+        if (!_why.TryGetValue(row, out var note))
+        {
+            _why[row] = note = new TapNote();
+
+            // why: beside the list a card that isn't picked isn't drawn, so its row says that it has a reason
+            note.PropertyChanged += (_, _) => Panes.Update();
+        }
+
+        return note;
+    }
+
+    // Says why a sent answer didn't count: a question Sindri itself refused on its card while that waits, everything else at the bottom.
+    private void Say(string row, Error failed)
+    {
+        var why = failed.Message;
+
+        // why: a dropped connection or an unreadable key is about no card, and a decision Sindri refused goes at the next read with its card
+        var onCard = row.StartsWith("question:", StringComparison.Ordinal)
+            && failed.Code.StartsWith("SND-", StringComparison.Ordinal) && !failed.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
+        if (!onCard || !_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)))
+        {
+            Refused.Text = why;
+            return;
+        }
+
+        Why(row).Text = why;
+        _list.Grew();
+    }
+
+    // A reason whose row has gone would be on no card: it moves to the line at the bottom.
+    private void Unseat(IReadOnlyList<NeedsYouRowView> waiting)
+    {
+        foreach (var (row, note) in _why.Where(why => why.Value.Text is not null && !waiting.Any(w => string.Equals(w.Id, why.Key, StringComparison.Ordinal))).ToList())
+        {
+            (Refused.Text, note.Text) = (note.Text, null);
+        }
     }
 
     private NeedsYouCard Card(NeedsYouRowView row, DecisionView? decision)
@@ -142,45 +185,13 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
             row.Title,
             row.Reason,
             decision?.Question,
-            decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, new NeedsYouTap(key, row.Title, o.Label, highRisk && !o.RejectLike)))])
+            decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, new NeedsYouTap(row.Id, key, row.Title, o.Label, highRisk && !o.RejectLike)))])
         {
             Id = row.Id,
             Key = key,
+            Why = Why(row.Id),
         };
     }
-
-    // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. An answer in words can be a yes, so it asks too.
-    private NeedsYouCard? Question(NeedsYouRowView row, Dictionary<string, NeedsYouCard> previous)
-    {
-        if (!string.Equals(row.AnswerKind, "text", StringComparison.Ordinal) || row.Id.Split(':') is not ["question", var at, var occurrence, var node, .. var rest])
-        {
-            return null;
-        }
-
-        int? item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
-        var key = string.Join('\n', row.Id, row.Title, row.Reason);
-        if (previous.GetValueOrDefault(row.Id) is { } same && string.Equals(same.Key, key, StringComparison.Ordinal))
-        {
-            return _questions[row.Id] = same;
-        }
-
-        NeedsYouCard? card = null;
-        // why: the command runs only after this statement has set card
-        card = new NeedsYouCard(row.Title, row.Reason, Question: null, [])
-        {
-            Id = row.Id,
-            Key = key,
-            Reply = previous.GetValueOrDefault(row.Id)?.Reply ?? string.Empty,
-            SendReply = new PhoneCommand(() => Reply(new NeedsYouTap(key, row.Title, PhoneLabels.SendAnswer, AsksOwner: true), $"{at}:{occurrence}", node, item, card!.Reply)),
-        };
-        _questions[row.Id] = card;
-        return card;
-    }
-
-    private Task Reply(NeedsYouTap tap, string run, string node, int? item, string text) =>
-        string.IsNullOrWhiteSpace(text)
-            ? Task.CompletedTask
-            : Send(tap, async () => await _api.AnswerQuestion(_address(), run, node, new AnswerQuestionBodyView(text, item), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
 
     // A yes asks for the phone's owner unless Sindri says the row is not high risk. No risk sent counts as high. Sindri sends no risk for a workflow's question,
     // so each answer to one asks too.
@@ -198,6 +209,11 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
 
         _answering = true;
         Refused.Text = null;
+        foreach (var note in _why.Values)
+        {
+            note.Text = null;
+        }
+
         try
         {
             if (!await Counts(tap).ConfigureAwait(true))
@@ -205,9 +221,18 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
                 return;
             }
 
-            Refused.Text = (await call().ConfigureAwait(true))?.Message;
+            var failed = await call().ConfigureAwait(true);
+            if (failed is null)
+            {
+                _list.Answered(tap.Row, tap.Card);
+            }
+
             Hold(Hands.Any);
             await Load().ConfigureAwait(true);
+            if (failed is not null)
+            {
+                Say(tap.Row, failed);
+            }
         }
         finally
         {
