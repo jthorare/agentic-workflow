@@ -9,11 +9,11 @@ namespace Aw.Sindri.Features.LinearConnection;
 /// <summary>What the four Connections services share: who may call them, and how Linear's answers read to the owner.</summary>
 internal static class LinearConnectionRules
 {
-    /// <summary>What a session is told on the connection read.</summary>
-    internal const string ReadRefusal = "Linear's connection is the owner's to read; a session can't (fix: use the app)";
+    /// <summary>What a call with no caller is told on the connection read.</summary>
+    internal const string ReadRefusal = "Reading Linear's connection is for a person or an agent session";
 
-    /// <summary>What a session is told on every write.</summary>
-    internal const string ChangeRefusal = "Linear's connection is the owner's to change; a session can't (fix: use the app)";
+    /// <summary>What a call with no caller is told on every write.</summary>
+    internal const string ChangeRefusal = "Changing Linear's connection is for a person or an agent session";
 
     /// <summary>What a read save with no team ticked is told.</summary>
     internal const string NoTeams = "Pick at least one team to read (fix: choose teams, then Save)";
@@ -21,9 +21,9 @@ internal static class LinearConnectionRules
     /// <summary>What a write key equal to the read key is told.</summary>
     internal const string SameAsRead = "The write key is the same as the read key (fix: make a second key with write access and paste that)";
 
-    /// <summary>Whether the current caller is the owner (a person or the app).</summary>
+    /// <summary>Whether the current caller may use the connection.</summary>
     /// <param name="callers">The current caller.</param>
-    /// <returns>True for a human or a service.</returns>
+    /// <returns>True for a human, an agent session or a service; false with no caller.</returns>
     internal static bool IsOwner(ICallerContextAccessor callers) => callers.Current?.Class is CallerClass.Human or CallerClass.Session or CallerClass.Service;
 
     /// <summary>Words Linear's refusal and silence as the page shows them; anything else passes as it is. The key is never in a message.</summary>
@@ -45,7 +45,7 @@ internal static class LinearConnectionRules
             : error;
     }
 
-    /// <summary>The refusal a session gets.</summary>
+    /// <summary>The refusal of a call with no caller.</summary>
     /// <param name="text">The words.</param>
     /// <returns>SND-AUTH-002.</returns>
     internal static Error Refused(string text) => SindriErrors.AuthRefused.With(text);

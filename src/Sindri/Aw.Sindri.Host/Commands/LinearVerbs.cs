@@ -14,7 +14,7 @@ namespace Aw.Sindri.Host.Commands;
 /// never doubles it); 'edit &lt;key&gt; [--title T] [--description D]' sends only the fields given, with the values it just read as the opened ones, so a field that changed on Linear since is a conflict and not an overwrite: the route's
 /// 409 SND-LINEAR-409, which ends the verb with exit 1 and the code on stderr (nothing on stdout, also under --json). A comment or an edit that is in Linear and has a warning (Sindri's store or its event record failed) is exit 0 with
 /// 'don't send it again' on stderr.
-/// The owner-only checks are the routes' (a session that Linear writes aren't open to gets the route's refusal). 'sindri project edit' is a different verb and stays as it was.
+/// The caller checks are the routes' (a session that Linear writes aren't open to gets the route's refusal). 'sindri project edit' is a different verb and stays as it was.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>

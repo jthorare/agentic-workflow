@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// POST /sindri/linear/issues/{key}/change (Linear hub spec 2026-11-04 §3, §5.3, D6; command, owner only): edits a stored Linear issue. 200 is the edit with the re-read issue; a field Linear changed since the sheet opened is
+/// POST /sindri/linear/issues/{key}/change (Linear hub spec 2026-11-04 §3, §5.3, D6; command, a person or an agent session): edits a stored Linear issue. 200 is the edit with the re-read issue; a field Linear changed since the sheet opened is
 /// 409 SND-LINEAR-409 with the differing fields and Linear's issue, and nothing was sent. The 409's members are written as they are, not cleaned like an error's extensions: they carry the issue's own text. Every other ending is an error.
 /// A session's 200 and 409 have the issue's Linear text inside the untrusted fence, as its GET does (#4980); the owner's are plain.
 /// </summary>

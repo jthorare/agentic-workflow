@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>
 /// 'sindri linear project create|edit|update' (boards spec D5, #4980): the owner's writes on Linear projects, clients of the /sindri/linear/projects routes. 'create' and 'update' send a fresh client id unless --client-id names the one an
 /// earlier run printed: every error that may hide a write that was made ends with 'retry with --client-id &lt;id&gt;', so a retry never doubles it. 'edit' sends only the fields given, with the values Sindri stores as the opened ones, so a
-/// field that changed in Linear since is the route's 409 SND-LINEAR-409 (exit 1, nothing sent); the fields it has no stored value for are named on stderr. The routes refuse an agent session (SND-AUTH-002).
+/// field that changed in Linear since is the route's 409 SND-LINEAR-409 (exit 1, nothing sent); the fields it has no stored value for are named on stderr. An agent session may run them.
 /// 'sindri project edit' is a different verb: it changes what Sindri itself keeps about a project.
 /// </summary>
 /// <param name="client">The API client.</param>

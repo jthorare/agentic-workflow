@@ -7,8 +7,8 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <summary>
 /// Linear triage queue and on-call auto-triage endpoints (#5249):
 /// GET /sindri/linear/triage (fenced for sessions, plain for human),
-/// POST /sindri/linear/triage/{key}/act (owner-only, LinearClientId idempotency),
-/// POST /sindri/linear/triage/on-call (owner-only toggle).
+/// POST /sindri/linear/triage/{key}/act (LinearClientId idempotency),
+/// POST /sindri/linear/triage/on-call (a toggle).
 /// </summary>
 internal static class LinearTriageEndpoints
 {

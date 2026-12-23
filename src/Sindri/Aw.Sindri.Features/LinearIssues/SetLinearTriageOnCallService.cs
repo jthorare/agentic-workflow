@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Setup;
 namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
-/// Toggles on-call Linear auto-triage in the live profile (POST /sindri/linear/triage/on-call, #5249): owner only (SND-AUTH-002 for sessions).
+/// Toggles on-call Linear auto-triage in the live profile (POST /sindri/linear/triage/on-call, #5249): for a person or an agent session (SND-AUTH-002 otherwise).
 /// Validates the triage store and records the initial backlog baseline before saving profile.yaml so a damaged or unwritable store never leaves
 /// <c language="text">boards.triage.enabled: true</c> on disk; disabling preserves all cards, decisions and history.
 /// </summary>

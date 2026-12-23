@@ -7,7 +7,7 @@ namespace Aw.Sindri.Tests.ApiGoldens;
 
 /// <summary>
 /// The custom review action run (#5525 R3): 'POST /reviews/{owner}/{repo}/{number}/action' with a shell command and the PR's values. The shell is a fake that prints the script it was given, so the
-/// goldens show the quoting; a session is refused (SND-AUTH-002), because the command is a shell script on the owner's machine.
+/// goldens show the quoting; an agent session may run it too, although the command is a shell script on the owner's machine.
 /// </summary>
 internal static class ReviewActionScenarios
 {

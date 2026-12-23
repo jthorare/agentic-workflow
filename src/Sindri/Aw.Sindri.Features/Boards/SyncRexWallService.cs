@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Direct horizontal Rex Wall sync slice (boards spec PR 12, D9/D12): validates board id against <see cref="RexBlockId"/> (rejecting `-S`/`-C`/`..`),
-/// enforces owner-only auth (<c lang="text">SND-AUTH-002</c>), collects live tmux-backed and external non-tmux Rex panes for the board, invokes
+/// takes a person or an agent session (<c lang="text">SND-AUTH-002</c> otherwise), collects live tmux-backed and external non-tmux Rex panes for the board, invokes
 /// <see cref="IRexWallSync"/>, and records an audit event `(actor, target, code)` in the ledger.
 /// </summary>
 internal sealed class SyncRexWallService(ICallerContextAccessor callers, BoardWallCollector collector, IRexWallSync wallSync, BoardWallAudit audit, RexWallMoveLog moves)

@@ -4,7 +4,7 @@ using Aw.Sindri.Features.LinearConnection;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>Settings, Connections, Linear's writes (Linear hub spec 2026-11-04 §3). Desk class like the item writes; the services themselves refuse a session, because the connection is the owner's.</summary>
+/// <summary>Settings, Connections, Linear's writes (Linear hub spec 2026-11-04 §3). Desk class like the item writes; a person and an agent session may call them.</summary>
 internal static class LinearConnectionRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

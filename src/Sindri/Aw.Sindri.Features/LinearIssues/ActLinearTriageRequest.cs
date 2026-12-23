@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.LinearIssues;
 
-/// <summary>POST /sindri/linear/triage/{key}/act (#5249): owner-only triage action with <c language="text">LinearClientId</c> idempotency.</summary>
+/// <summary>POST /sindri/linear/triage/{key}/act (#5249): a triage action with <c language="text">LinearClientId</c> idempotency.</summary>
 /// <param name="Key">Linear issue key (for example 'SPL-301').</param>
 /// <param name="Action">One of 'accept', 'accept_and_start', 'send_to_board', 'decline', 'duplicate', 'snooze'.</param>
 /// <param name="ClientId">Idempotency UUID (<c language="text">LinearClientId</c>); a retry with the same id replays the recorded outcome without duplicating writes or workflow runs.</param>
