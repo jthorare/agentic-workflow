@@ -22,8 +22,9 @@ internal sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Lis
     internal const string SwitchedOff = "switched-off";
     internal const string OnBattery = "on-battery";
     internal const string NoTool = "no-tool";
+    internal const string NotHeld = "not-held";
 
-    /// <summary>Gets what idle sleep does while the port is open: "kept-awake", "switched-off", "on-battery" or "no-tool"; null (omitted) when the port is closed.</summary>
+    /// <summary>Gets what idle sleep does while the port is open: "kept-awake", "switched-off", "on-battery", "no-tool" or "not-held"; null (omitted) when the port is closed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Sleep { get; init; }
 

@@ -36,16 +36,16 @@ internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListen
             return devices.Error;
         }
 
-        var plan = state.Value.Enabled && listener.Listening ? Word(await sleep.Plan(cancellationToken).ConfigureAwait(false)) : null;
+        var plan = state.Value.Enabled && listener.Listening ? Word(await sleep.Plan(cancellationToken).ConfigureAwait(false), sleep.Holding) : null;
         return new RemoteStatusResponse(state.Value.Enabled, Running: true, listener.Listening,
                 state.Value.Enabled && !listener.Listening ? connections.Off ? UnrecordedOff : listener.ClosedReason : null, listener.Port, install.Value, builds.Running() ?? "dev",
                 RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port), [.. devices.Value.Select(RemoteDeviceView.From)])
             { WrongCodesRefused = wrongCodes.Refused is > 0 and var refused ? refused : null, Sleep = plan };
     }
 
-    private static string Word(SleepPlan plan) => plan switch
+    private static string Word(SleepPlan plan, bool holding) => plan switch
     {
-        SleepPlan.KeptAwake => RemoteStatusResponse.KeptAwake,
+        SleepPlan.KeptAwake => holding ? RemoteStatusResponse.KeptAwake : RemoteStatusResponse.NotHeld,
         SleepPlan.SwitchedOff => RemoteStatusResponse.SwitchedOff,
         SleepPlan.OnBattery => RemoteStatusResponse.OnBattery,
         _ => RemoteStatusResponse.NoTool,

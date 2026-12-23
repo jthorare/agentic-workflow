@@ -49,7 +49,7 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
             rows.Add(plan switch
             {
                 SleepPlan.SwitchedOff => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle: 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)", Fix: null),
-                SleepPlan.OnBattery => new DoctorCheck(SleepRow, CheckState.Ok, "on battery, so this computer may sleep when idle; a sleeping computer can't answer a phone", Fix: null),
+                SleepPlan.OnBattery => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle, because it is on battery (or the power source can't be read)", Fix: null),
                 _ => new DoctorCheck(SleepRow, CheckState.Warn, "this system has no caffeinate or systemd-inhibit, so it may sleep while remote access is on", "install systemd-inhibit, or turn automatic suspend off in the system's power settings"),
             });
         }

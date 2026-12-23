@@ -60,7 +60,8 @@ internal static class SindriHostServiceCollectionExtensions
             .AddSingleton<Remote.RemoteRoutes>()
             .AddSingleton<Remote.RemoteLastSeen>()
             .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
-            .AddSingleton<Remote.ISleepGuard>(static _ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Run, OperatingSystem.IsMacOS()))
+            .AddSingleton<Remote.ISleepGuard>(static _ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Over(Composition.StartChild), Composition.StartChild, OperatingSystem.IsMacOS()))
+            .AddSingleton<Remote.SleepHoldState>()
             .AddSingleton<Core.Remote.ISleepPlanner, Remote.SleepPlanner>()
             .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
                 OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null, sp.GetRequiredService<Core.Remote.ISleepPlanner>()));   // the 'remote' rows

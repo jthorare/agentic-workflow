@@ -16,13 +16,16 @@ public sealed class StayAwakeHostTests : IDisposable
     private readonly FakeRemoteListener _listener = new();
     private readonly Guard _guard = new();
     private readonly Profiles _profiles = new();
+    private readonly SleepHoldState _state = new();
+    private readonly SleepPlanner _planner;
     private readonly ServiceProvider _services;
     private readonly StayAwakeHost _host;
 
     public StayAwakeHostTests()
     {
         _services = new ServiceCollection().AddSingleton<IApprovedProfile>(_profiles).BuildServiceProvider();
-        _host = new StayAwakeHost(new SleepPlanner(_services.GetRequiredService<IServiceScopeFactory>(), _guard), _listener, _guard, TimeProvider.System, NullLogger<StayAwakeHost>.Instance);
+        _planner = new SleepPlanner(_services.GetRequiredService<IServiceScopeFactory>(), _guard, _state);
+        _host = new StayAwakeHost(_planner, _listener, _guard, _state, TimeProvider.System, NullLogger<StayAwakeHost>.Instance);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -50,6 +53,19 @@ public sealed class StayAwakeHostTests : IDisposable
     }
 
     [Fact]
+    public async Task The_planner_says_holding_only_while_the_hold_stands()
+    {
+        _ = await _listener.Open(Ct);
+        Assert.False(_planner.Holding);
+
+        await _host.Look(Ct);
+        Assert.True(_planner.Holding);
+
+        _guard.Holds[^1].Dispose();   // the tool ended: the system refused it
+        Assert.False(_planner.Holding);
+    }
+
+    [Fact]
     public async Task It_lets_go_on_battery()
     {
         _ = await _listener.Open(Ct);
@@ -67,7 +83,7 @@ public sealed class StayAwakeHostTests : IDisposable
     [InlineData(false, 0)]
     public async Task The_profile_can_turn_it_off(bool? stayAwake, int holds)
     {
-        _profiles.Live = new LoadedProfile(new SindriProfile(1, "owner", Remote: stayAwake is null ? null : new RemoteSettings(stayAwake)), ProfileHash.From(new string('a', 64)), "/home/profile.yaml");
+        _profiles.Live = new LoadedProfile(new SindriProfile(1, "owner") { Remote = stayAwake is null ? null : new RemoteSettings(stayAwake) }, ProfileHash.From(new string('a', 64)), "/home/profile.yaml");
         _ = await _listener.Open(Ct);
 
         await _host.Look(Ct);

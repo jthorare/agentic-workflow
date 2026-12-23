@@ -9,13 +9,13 @@ namespace Aw.Sindri.Host.Remote;
 /// <param name="planner">Says whether to hold.</param>
 /// <param name="listener">The remote port.</param>
 /// <param name="guard">The system's power and sleep.</param>
+/// <param name="state">Where the hold is kept.</param>
 /// <param name="clock">Paces the looks.</param>
 /// <param name="log">Says when it starts and stops holding.</param>
-internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListener listener, ISleepGuard guard, TimeProvider clock, ILogger<StayAwakeHost> log) : BackgroundService
+internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListener listener, ISleepGuard guard, SleepHoldState state, TimeProvider clock, ILogger<StayAwakeHost> log) : BackgroundService
 {
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
 
-    private ISleepHold? _hold;
     private bool _noTool;
 
     /// <summary>One look: starts, keeps or ends the hold.</summary>
@@ -31,14 +31,14 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
             return;
         }
 
-        if (_hold is { Held: true })
+        if (state.Current is { Held: true })
         {
             return;
         }
 
-        _hold?.Dispose();   // the tool ended by itself: ask again
-        _hold = guard.Hold();
-        if (_hold is not null)
+        state.Current?.Dispose();   // the tool ended by itself: ask again
+        state.Current = guard.Hold();
+        if (state.Current is not null)
         {
             LogHolds(log);
         }
@@ -51,8 +51,8 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
 
     public override void Dispose()
     {
-        _hold?.Dispose();
-        _hold = null;
+        state.Current?.Dispose();
+        state.Current = null;
         base.Dispose();
     }
 
@@ -79,13 +79,13 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
 
     private void End()
     {
-        if (_hold is null)
+        if (state.Current is null)
         {
             return;
         }
 
-        _hold.Dispose();
-        _hold = null;
+        state.Current.Dispose();
+        state.Current = null;
         LogLetsGo(log);
     }
 

@@ -51,6 +51,12 @@ public sealed class RemoteAccessServiceTests
 
         _ = await _listener.Open(Cancel);
         Assert.Equal("on-battery", (await Reader.Read(Cancel)).Value.Sleep);
+
+        _sleep.Answer = SleepPlan.KeptAwake;
+        Assert.Equal("kept-awake", (await Reader.Read(Cancel)).Value.Sleep);
+
+        _sleep.Holding = false;
+        Assert.Equal("not-held", (await Reader.Read(Cancel)).Value.Sleep);
     }
 
     [Fact]

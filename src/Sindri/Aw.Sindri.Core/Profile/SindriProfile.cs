@@ -34,7 +34,6 @@ namespace Aw.Sindri.Core.Profile;
 /// <param name="Digest">The top-level 'digest:' block (issue 5255): the daily digest and the notes that stay quiet. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
 /// <param name="Mcp">The top-level 'mcp:' block (Executor MCP layer, PR 2): which tools /sindri/mcp lists. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
 /// <param name="Harness">The top-level 'harness:' block: agent-harness runtime settings, today the tokenized gateway endpoint. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
-/// <param name="Remote">The top-level 'remote:' block (issue 5561): whether Sindri keeps the computer awake while remote access is on. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SindriProfile(
     int SchemaVersion,
@@ -56,9 +55,13 @@ public sealed record SindriProfile(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardSettings? Boards = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DigestSettings? Digest = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McpProfileSettings? Mcp = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HarnessProfileSettings? Harness = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RemoteSettings? Remote = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HarnessProfileSettings? Harness = null)
 {
+    /// <summary>The top-level 'remote:' block (issue 5561): whether Sindri keeps the computer awake while remote access is on. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</summary>
+    // why a property: a new positional member changes the public constructor
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RemoteSettings? Remote { get; init; }
+
     /// <summary>The tenant key until team mode.</summary>
     public const string DefaultTenant = "local";
 

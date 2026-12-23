@@ -59,7 +59,8 @@ public sealed class RemoteVerbsTests
     [Theory]
     [InlineData("kept-awake", "sleep: kept from idle sleep")]
     [InlineData("switched-off", "sindri profile set remote.stayAwake true")]
-    [InlineData("on-battery", "sleep: on battery")]
+    [InlineData("on-battery", "because it is on battery")]
+    [InlineData("not-held", "nothing is holding it awake")]
     [InlineData("no-tool", "no caffeinate or systemd-inhibit")]
     public void Status_says_what_the_computers_sleep_does(string sleep, string says)
     {
