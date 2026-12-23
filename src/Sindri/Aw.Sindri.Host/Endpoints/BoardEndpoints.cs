@@ -134,17 +134,22 @@ internal static class BoardEndpoints
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
         });
-        _ = group.MapPost("/board-cards/details", static async Task<IResult> (SetBoardCardDetailsRequest request, string? fence, IService<SetBoardCardDetailsRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
-        {
-            var written = await service.Handle(request, ct).ConfigureAwait(false);
-            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
-        });
         _ = group.MapPost("/board-cards/hands-off", static async Task<IResult> (SetBoardCardHandsOffRequest request, string? fence, IService<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardHandsOff(written.Value) : written.ToHttpResult();
         });
         _ = group.MapPost("/board-cards/move", static async Task<IResult> (MoveBoardCardRequest request, string? fence, IService<MoveBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
+        });
+        return MapCardDetailsWrite(group);
+    }
+
+    private static RouteGroupBuilder MapCardDetailsWrite(RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/board-cards/details", static async Task<IResult> (SetBoardCardDetailsRequest request, string? fence, IService<SetBoardCardDetailsRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
