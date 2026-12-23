@@ -82,8 +82,9 @@ echo "run: $run  server pid: $server  ui pid: $ui_pid  keys: $keys  mode: $mode 
 [ -z "${TERM_LATENCY_SETUP_ONLY:-}" ] || { "$driver" tree > "$run/tree.txt"; echo "setup only: the app tree is in $run/tree.txt; drive $AW_UI_DRIVER_DIR by hand, then press Enter"; read -r _ || true; exit 0; }
 "$driver" click --name "${TERM_LATENCY_NAV:-Agents}" >/dev/null
 "$driver" wait-for --contains echo >/dev/null
-"$driver" click --contains echo >/dev/null
+"$driver" click --type Button --name "Claude Code, echo, idle, tmux · echo" >/dev/null
 "$driver" wait-for --name Terminal >/dev/null
+"$driver" key --chord F6 --name Terminal >/dev/null   # opening a pane only looks; F6 types in it
 sleep 2
 for ((i = 0; i < keys; i++)); do "$driver" key --chord Up --name Terminal >/dev/null; sleep 0.4; done
 sleep 2
