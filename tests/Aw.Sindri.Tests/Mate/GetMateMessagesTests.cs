@@ -29,7 +29,7 @@ public sealed class GetMateMessagesTests
     {
         Said(new(1, Yours: true, At(1), MateSession.WatchAgainTask), new(2, Yours: false, At(2), "Watching again."));
 
-        Assert.Equal(["Watching again."], (await Read()).Messages.Select(static m => m.Text));
+        Assert.Equal("Watching again.", Assert.Single((await Read()).Messages).Text);
     }
 
     [Theory]
