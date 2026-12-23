@@ -44,27 +44,13 @@ internal sealed partial class SqliteWorkflowRunStore
 
     private static async ValueTask<Result<GraphStartKind>> Decide(ISqliteSession session, WorkflowRun run, GraphConcurrency mode, CancellationToken token)
     {
-        var busy = false;
-
-        // why: a test run neither waits for a live run nor makes one wait (spec §3.2), so it is never counted against and never queued.
-        if (mode != GraphConcurrency.Unlimited && run.Mode != WorkflowRunMode.Test)
+        var noPlace = await NoPlace(session, run, mode, token).ConfigureAwait(false);
+        if (noPlace.IsError)
         {
-            var inFlight = await RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.LiveInFlight, c => c.Bind("$workflow", run.WorkflowId.Value)), WorkflowRunMapper.Instance, token).ConfigureAwait(false);
-            if (inFlight.IsError)
-            {
-                return inFlight.Error;
-            }
-
-            // why: queued runs are counted too, so a new trigger does not take the place a queued run is about to get
-            var full = await Full(session, run, inFlight.Value.Count, token).ConfigureAwait(false);
-            if (full.IsError)
-            {
-                return full.Error;
-            }
-
-            busy = full.Value;
+            return noPlace.Error;
         }
 
+        var busy = noPlace.Value;
         if (busy && mode == GraphConcurrency.OnePerWorkflow)
         {
             return GraphStartKind.Skipped;
@@ -76,6 +62,21 @@ internal sealed partial class SqliteWorkflowRunStore
                 .Bind("$status", RunStatusText.Of(status)).Bind("$outputs", run.Outputs).Bind("$error", run.Error)
                 .Bind("$item", run.ItemId?.Value).Bind("$at", run.StartedAt).Bind("$mode", run.Mode).Bind("$options", run.TestOptions), $"run {run.Id.Value}"), token).ConfigureAwait(false);
         return inserted.IsError ? inserted.Error : busy ? GraphStartKind.Queued : GraphStartKind.Started;
+    }
+
+    // Whether a new run finds every place of its workflow taken.
+    private static async ValueTask<Result<bool>> NoPlace(ISqliteSession session, WorkflowRun run, GraphConcurrency mode, CancellationToken token)
+    {
+        // why: a test run neither waits for a live run nor makes one wait (spec §3.2), so it is never counted against and never queued.
+        if (mode == GraphConcurrency.Unlimited || run.Mode == WorkflowRunMode.Test)
+        {
+            return false;
+        }
+
+        var inFlight = await RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.LiveInFlight, c => c.Bind("$workflow", run.WorkflowId.Value)), WorkflowRunMapper.Instance, token).ConfigureAwait(false);
+
+        // why: queued runs are counted too, so a new trigger does not take the place a queued run is about to get
+        return inFlight.IsError ? inFlight.Error : await Full(session, run, inFlight.Value.Count, token).ConfigureAwait(false);
     }
 
     // Whether 'counted' runs of the next run's workflow leave it no place.
