@@ -123,10 +123,9 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         // why: StillWaiting and Working leave the marker as it is: no finished result yet, and a session that asked still waits on its owner (#5028)
         if (decision.Kind != SkillResultKind.OwnerWaiting)
         {
-            // why: a turn ran on a prompt and left the file alone, so the owner answered in the terminal (issue 5895)
             if (decision.Kind == SkillResultKind.Working)
             {
-                await Close(watch, id, cancellationToken).ConfigureAwait(false);
+                await Prompted(watch, id, resultFile, turn, cancellationToken).ConfigureAwait(false);
             }
 
             return null;
@@ -147,6 +146,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         }
 
         return null;
+    }
+
+    // why: a turn ran on a prompt and left the file alone, so the owner answered in the terminal (issue 5895) and the question is over. The agent still stopped without
+    // a result, which is a wait of its own with no question (GH-5917)
+    private async Task Prompted(SkillWatch watch, LaunchId launch, string resultFile, DateTimeOffset turn, CancellationToken cancellationToken)
+    {
+        await Close(watch, launch, cancellationToken).ConfigureAwait(false);
+        await recorder.OwnerWaiting(watch, new OwnerWaitingRow(SkillWaitReason.NoResult, Text: null, resultFile, Detail: null, turn), cancellationToken).ConfigureAwait(false);
     }
 
     // why: the question shows where an ask_owner one does (run page, Needs you, Home, 'sindri answer'); a failed write is retried with the activity

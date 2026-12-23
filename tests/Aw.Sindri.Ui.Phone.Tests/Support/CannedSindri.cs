@@ -17,6 +17,12 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal List<string> Tokens { get; } = [];
 
+    /// <summary>What each POST carried.</summary>
+    internal List<string> Sent { get; } = [];
+
+    /// <summary>A route whose answer is never finished, as an event stream that stays open after what it has said.</summary>
+    internal HashSet<string> Open { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Holds the next call of a route until the returned source is set.</summary>
     internal TaskCompletionSource Hold(string route) => _holds[route] = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -29,6 +35,11 @@ internal sealed class CannedSindri : HttpMessageHandler
         var route = request.Method.Method + " " + request.RequestUri!.AbsolutePath;
         Calls.Add(route);
         Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
+        if (request.Method == HttpMethod.Post && request.Content is { } content)
+        {
+            Sent.Add(await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+        }
+
         // A held call answers what was there when it was made.
         var there = _answers.TryGetValue(route, out var answer);
         if (_holds.Remove(route, out var hold))
@@ -42,7 +53,27 @@ internal sealed class CannedSindri : HttpMessageHandler
         }
 
         return there
-            ? new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body, Encoding.UTF8, "application/json") }
+            ? new HttpResponseMessage(answer.Status)
+            {
+                Content = Open.Contains(route) ? new StreamContent(new Unfinished(Encoding.UTF8.GetBytes(answer.Body))) : new StringContent(answer.Body, Encoding.UTF8, "application/json"),
+            }
             : throw new HttpRequestException("the connection dropped");
+    }
+
+    // Gives its bytes, then nothing more until the reader gives up.
+    private sealed class Unfinished(byte[] said) : MemoryStream(said)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position == Length)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken).ConfigureAwait(false);
+            }
+
+            return Read(buffer.Span);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 }

@@ -3,15 +3,14 @@ using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
-using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
 /// The Boards tab: one board, one column at a time. What was read stays on the screen while the link is gone. Nothing is kept on disk. A move is sent once per
-/// tap, and the board is read again whatever came back.
+/// tap, and the board is read again whatever came back. A card opens as its own page, beside the list on the open phone.
 /// </summary>
-internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
+internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 {
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
@@ -22,30 +21,33 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private string? _column;
     private int _generation;
     private bool _moving;
-    private bool _radar;
 
-    internal BoardsViewModel(ISindriApi api, Func<Uri> address)
+    /// <summary>The boards of one computer.</summary>
+    /// <param name="api">Sindri on it.</param>
+    /// <param name="address">Where it answers now.</param>
+    /// <param name="doors">Where a card leads to outside this tab.</param>
+    /// <param name="clock">Times the reads of the shown card.</param>
+    internal BoardsViewModel(ISindriApi api, Func<Uri> address, BoardDoors? doors = null, TimeProvider? clock = null)
     {
-        (_api, _address) = (api, address);
+        (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
+        _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
+        Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
         Reload = new PhoneCommand(Load);
     }
+
+    /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
+    public ListDetail Panes { get; }
 
     /// <summary>Gets the boards to pick from, empty with one board.</summary>
     public IReadOnlyList<PhoneChoice> Boards { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>Gets the pill that lists the PRs left behind, or null when there are none.</summary>
-    public PhoneChoice? LeftBehind { get; private set => Set(ref field, value); }
-
     /// <summary>Gets the columns of the board.</summary>
     public IReadOnlyList<PhoneChoice> Columns { get; private set => Set(ref field, value); } = [];
-
-    /// <summary>Gets what says the left-behind reasons can't be trusted now, or null.</summary>
-    public string? SourceText { get; private set => Set(ref field, value); }
 
     /// <summary>Gets the row of pills: the columns, then the left-behind pill when there is one.</summary>
     public IReadOnlyList<PhoneChoice> Pills { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>Gets the cards of the shown column.</summary>
+    /// <summary>Gets the cards of the shown column, or of the PRs left behind.</summary>
     public IReadOnlyList<PhoneBoardCard> Cards => _cards;
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
@@ -57,8 +59,17 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what an empty column says under its line, or null.</summary>
     public string? EmptyHint { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    /// <summary>Gets why the last read failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets what the button that closes a card's page says.</summary>
+    public string BackLabel { get; private set => Set(ref field, value); } = "Back";
+
+    /// <summary>Gets what the page of a card that left the column says.</summary>
+    public string Gone { get; private set => Set(ref field, value); } = CardLabels.Gone;
+
+    /// <summary>Gets why the last move didn't count.</summary>
+    public TapNote Refused { get; } = new();
 
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
@@ -90,7 +101,12 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
-        var read = await _api.GetBoard(_address(), _boardId, CancellationToken.None).ConfigureAwait(true);
+        await ReadBoard(_boardId, generation).ConfigureAwait(true);
+    }
+
+    private async Task ReadBoard(string board, int generation)
+    {
+        var read = await _api.GetBoard(_address(), board, CancellationToken.None).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
@@ -103,9 +119,13 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
-        _board = read.Value.Board;
-        Problem = null;
+        (_board, Problem) = (read.Value.Board, null);
+        var before = Shown;
         Show();
+        if (before is not null && ReferenceEquals(before, Shown))
+        {
+            ReadShown();
+        }
     }
 
     private void Show()
@@ -114,149 +134,67 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         if (_board is null)
         {
             _cards.Clear();
+            Panes.Update();
             (Columns, Pills, LeftBehind, SourceText, Empty, EmptyHint) = ([], [], null, null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
 
         var columns = _board.Board.Columns ?? [];
-        _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : columns.FirstOrDefault(static c => string.Equals(c, "In Progress", StringComparison.Ordinal)) ?? (columns.Count > 0 ? columns[0] : null);
         ShowPill(_board);
+        _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
-        ShowCards();
-    }
-
-    private void ShowCards()
-    {
-        _cards.Follow(_radar ? Left() : _column is null ? [] : In(_column), static c => c.Key);
+        ShowCards(_radar ? Left() : _column is null ? [] : In(_column));
+        BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
+        Panes.Update();
+        Gone = Panes.IsGone ? Gone : GoneNow;
         (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
     }
 
-    // Idle time is counted against the clock, so while GitHub doesn't sync a merged PR starts to look left behind: no pill then, as on the desktop.
-    // An open list stays when its last PR goes, so that no card of a column appears under the finger.
-    private void ShowPill(ComposedBoardView board)
+    // The column a board opens at.
+    private static string? FirstOf(IReadOnlyList<string> columns) =>
+        columns.FirstOrDefault(static c => string.Equals(c, "In Progress", StringComparison.Ordinal)) ?? (columns.Count > 0 ? columns[0] : null);
+
+    private void ShowCards(List<CardFacts> facts)
     {
-        var stale = board.Github is { Usable: false };
-        SourceText = board.Github is { Usable: false } github ? Labels.BoardGithubStale(github.LastCode) : null;
-        _radar &= !stale;
-        var count = board.LeftBehind;
-        LeftBehind = !stale && (count > 0 || _radar) ? new PhoneChoice(Labels.BoardLeftBehind(count), _radar, new PhoneCommand(ToggleRadar)) : null;
+        _cards.Follow([.. facts.Select(CardOf)], static c => c.Id);
+        foreach (var (card, says) in _cards.Zip(facts))
+        {
+            card.Show(says);
+            card.ShowWaiting(_doors.NeedsYou.Find(says.Run, says.Decisions));
+        }
     }
-
-    private List<PhoneBoardCard> In(string column) =>
-    [
-        .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Card),
-        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
-        .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], [])),
-    ];
-
-    // Every column's PRs with a radar reason. A card the owner took out of automation stays out, as in the served count.
-    private List<PhoneBoardCard> Left() =>
-    [
-        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(c => In(c.Card.Column, Card(c))),
-        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(static c => In(c.Column, new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), []))),
-    ];
-
-    // The list mixes every column, so each card says which one it is in.
-    private static PhoneBoardCard In(string column, PhoneBoardCard card) => card with { Chips = [new(column, PhoneTone.Neutral), .. card.Chips] };
-
-    private void ToggleRadar()
-    {
-        _radar = !_radar;
-        Show();
-    }
-
-    private PhoneBoardCard Card(BoardCardView card) => new(
-        card.Card.Title,
-        [
-            .. Plain(Some(card.Card.IssueKey)),
-            .. Agent(card.LatestRun?.Status),
-            .. card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
-            .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
-        ],
-        [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
-            .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))])
-    {
-        Of = string.Create(CultureInfo.InvariantCulture, $"{card.Card.Id}@{card.Card.Version}"),
-    };
-
-    private static List<PhoneChip> PrChips(BoardPrStatusView pr) =>
-    [
-        .. BoardBucket.Of(pr.Radar) is { } bucket ? (PhoneChip[])[new(bucket.Label, BucketTone(bucket.Tone))] : [],
-        .. Plain(Some(pr.Pr, pr.Draft ? "draft" : null)),
-        .. string.IsNullOrEmpty(pr.Ci) || string.Equals(pr.Ci, "none", StringComparison.Ordinal) ? [] : (PhoneChip[])[new("checks " + pr.Ci, CiTone(pr.Ci))],
-        .. Labels.BoardReview(pr.Review) is { Length: > 0 } review ? (PhoneChip[])[new(review, ReviewTone(pr.Review))] : [],
-        .. pr.Conflict is true ? (PhoneChip[])[new("conflict", PhoneTone.Error)] : [],
-    ];
-
-    private static PhoneTone BucketTone(BoardTone tone) => tone switch
-    {
-        BoardTone.Ok => PhoneTone.Ok,
-        BoardTone.Error => PhoneTone.Error,
-        BoardTone.Waiting => PhoneTone.Warning,
-        BoardTone.Running => PhoneTone.Primary,
-        BoardTone.Neutral or _ => PhoneTone.Neutral,
-    };
-
-    private static PhoneTone CiTone(string ci) => ci switch
-    {
-        "pass" => PhoneTone.Ok,
-        "fail" => PhoneTone.Error,
-        "running" => PhoneTone.Primary,
-        _ => PhoneTone.Neutral,
-    };
-
-    private static PhoneTone ReviewTone(string? review) => review switch
-    {
-        "approved" => PhoneTone.Ok,
-        "waiting" or "changes_requested" => PhoneTone.Warning,
-        _ => PhoneTone.Neutral,
-    };
-
-    // A run's or a session's state. A waiting one says "needs you" by itself.
-    private static IEnumerable<PhoneChip> Agent(string? status) => status switch
-    {
-        null or "" or "waiting" => [],
-        "running" => [new("agent running", PhoneTone.Ok)],
-        "queued" => [new("agent queued", PhoneTone.Primary)],
-        "failed" => [new("run failed", PhoneTone.Error)],
-        _ => [new(status, PhoneTone.Neutral)],
-    };
-
-    private static List<PhoneChip> Plain(List<string> texts) => [.. texts.Select(static t => new PhoneChip(t, PhoneTone.Neutral))];
-
-    private static List<string> Some(params string?[] values) => [.. values.OfType<string>().Where(static v => v.Length > 0)];
 
     private Task Pick(string board)
     {
-        (_boardId, _radar) = (board, false);
+        (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
+        Panes.Forget();
         return Load();
     }
 
     private void Turn(string column)
     {
-        (_column, _radar) = (column, false);
+        (_column, _radar, Gone) = (column, false, CardLabels.Gone);
+        Panes.Forget();
         Show();
     }
 
-    private async Task Move(BoardCardRowView card, string column)
+    private async Task Move(PhoneBoardCard shown, string column)
     {
-        if (_moving)
+        if (_moving || shown.Facts.Stored is not { } card)
         {
             return;
         }
 
         _moving = true;
+        Refused.Text = null;
         try
         {
             var moved = await _api.MoveBoardCard(_address(), card.Id, column, card.Version, CancellationToken.None).ConfigureAwait(true);
+            Refused.Text = moved.IsError ? moved.Error.Message : null;
+            Gone = moved.IsError ? GoneNow : CardLabels.Moved(column);
             await Load().ConfigureAwait(true);
-            if (moved.IsError)
-            {
-                Problem = moved.Error.Message;
-            }
         }
         finally
         {

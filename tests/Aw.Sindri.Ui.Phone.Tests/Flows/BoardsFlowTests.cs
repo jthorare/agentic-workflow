@@ -31,6 +31,9 @@ public sealed class BoardsFlowTests : IDisposable
         "prOnly":[{"column":"In Progress","pr":{"pr":"o/r#4","title":"Old one","author":null,"url":null,"draft":false,"review":null,"ci":null,"conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"stale_idle"}}],"leftBehind":2}}
         """;
 
+    private const string InProgress = "\"id\":\"card_1\",\"column\":\"In Progress\"";
+    private const string InToDo = "\"id\":\"card_1\",\"column\":\"To Do\"";
+
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
     private readonly BoardsViewModel _tab;
@@ -173,6 +176,59 @@ public sealed class BoardsFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_card_opened_from_the_left_behind_list_leads_back_there_and_says_when_its_PR_moves_on()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _tab.Panes.Pick("card_1");
+        Assert.Equal((true, CardLabels.BackToLeftBehind), (_tab.Panes.IsPage, _tab.BackLabel));
+
+        _sindri.On("GET /sindri/boards/brd_1", Board);
+        await _tab.Load();
+
+        Assert.Equal((true, CardLabels.NotLeftBehind), (_tab.Panes.IsGone, _tab.Gone));
+    }
+
+    [Fact]
+    public async Task A_card_moved_from_the_left_behind_list_stays_in_it_until_its_PR_moves_on()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _tab.Panes.Pick("card_1");
+        _sindri.On("POST /sindri/board-cards/move", """{"card":{"id":"card_1","column":"To Do","title":"Fix the thing","version":4}}""");
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace(InProgress, InToDo, StringComparison.Ordinal));
+
+        await _tab.Cards[0].Moves[0].Open.Run();
+
+        Assert.False(_tab.Panes.IsGone);
+        Assert.Equal("To Do", _tab.Cards[0].Chips[0].Text);
+
+        _sindri.On("GET /sindri/boards/brd_1", Board);
+        await _tab.Load();
+
+        Assert.Equal((true, CardLabels.NotLeftBehind), (_tab.Panes.IsGone, _tab.Gone));
+    }
+
+    [Fact]
+    public async Task When_the_list_closes_by_itself_the_open_card_stays_in_front()
+    {
+        var radar = Radar.Replace(InProgress, InToDo, StringComparison.Ordinal);
+        _sindri.On("GET /sindri/boards/brd_1", radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _tab.Panes.Pick("card_1");
+        _sindri.On("GET /sindri/boards/brd_1", radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":false,\"lastCode\":\"SND-X-001\"}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Null(_tab.LeftBehind);
+        Assert.Equal((true, false, "card_1"), (_tab.Panes.IsPage, _tab.Panes.IsGone, _tab.Panes.Picked?.Id));
+        Assert.Equal("Back to To Do", _tab.BackLabel);
+    }
+
+    [Fact]
     public async Task A_move_whose_connection_drops_is_sent_once()
     {
         await _tab.Load();
@@ -180,7 +236,33 @@ public sealed class BoardsFlowTests : IDisposable
         await _tab.Cards[0].Moves[0].Open.Run();
 
         Assert.Equal(1, _sindri.Calls.Count(static c => c.StartsWith("POST ", StringComparison.Ordinal)));
-        Assert.NotNull(_tab.Problem);
+        Assert.NotNull(_tab.Refused.Text);
+    }
+
+    [Fact]
+    public async Task Same_title_sessions_keep_their_own_page_when_reordered_or_removed()
+    {
+        const string First = """{"id":"sess:codex/abc","column":"In Progress","title":"Fix","sessions":["codex/abc"]}""";
+        const string Second = """{"id":"sess:codex/def","column":"In Progress","title":"Fix","sessions":["codex/def"]}""";
+        const string BoardRead = "GET /sindri/boards/brd_1";
+        const string Start = """{"boards":null,"board":{"board":""" + Row + ""","cards":[],"prOnly":[],"leftBehind":0,"sessionOnly":[""";
+        _sindri.On(BoardRead, Start + First + "," + Second + "]}}");
+        await _tab.Load();
+        var first = _tab.Cards[0];
+        _tab.Panes.Pick(first.Id);
+        await _tab.Reading;
+
+        _sindri.On(BoardRead, Start + Second + "," + First + "]}}");
+        await _tab.Load();
+        await _tab.Reading;
+        Assert.Same(first, _tab.Cards[1]);
+        Assert.Same(first, _tab.Panes.Picked);
+        Assert.Equal("codex/abc", Assert.Single(first.Facts.Sessions));
+
+        _sindri.On(BoardRead, Start + Second + "]}}");
+        await _tab.Load();
+        Assert.True(_tab.Panes.IsGone);
+        Assert.NotSame(first, Assert.Single(_tab.Cards));
     }
 
     [Fact]

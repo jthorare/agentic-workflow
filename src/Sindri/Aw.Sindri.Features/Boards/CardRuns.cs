@@ -162,7 +162,8 @@ internal static class CardRuns
     }
 
     private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchFiles? files) =>
-        launch is not null && files is not null && files.OwnerWaiting(launch.Id) && files.TurnEndedAt(launch.Id) is not null;
+        launch is not null && files is not null && files.OwnerWaiting(launch.Id) && files.TurnEndedAt(launch.Id) is not null
+        && launch.OwnerWait?.PromptedPast(files.PromptedAt(launch.Id)) != true;
 
     // why: the waiter rewrites its file every 5 s, so an old one is a waiter that was killed
     private static BoardCardLockWait? LockWaitOf(LaunchRow? launch, AttachContext env) =>
