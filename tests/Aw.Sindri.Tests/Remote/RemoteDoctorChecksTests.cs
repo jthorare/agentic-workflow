@@ -75,7 +75,7 @@ public sealed class RemoteDoctorChecksTests
         _ = await store.Mint("code-1", RemoteSecrets.CodeLife, "human:cli", Ct);
         _ = await store.Pair("code-1", "hash-1", "phone", Ct);
         clock.Advance(RemoteSecrets.DeviceIdle);
-        var checks = new RemoteDoctorChecks(store, 7494, (_, _) => ValueTask.FromResult(true), daemon: null, clock);
+        var checks = new RemoteDoctorChecks(store, 7494, (_, _) => ValueTask.FromResult(true), daemon: null, clock, _sleep);
 
         var row = Assert.Single(await checks.Run(Ct));
 
