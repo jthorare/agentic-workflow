@@ -36,10 +36,11 @@ public sealed class MateTerminalTmuxTests : IDisposable
     [Theory]
     [InlineData("50")]
     [InlineData("")]
-    public async Task A_mate_that_isnt_in_sindris_own_pane_gets_nothing(string pane)
+    [InlineData("7", "1")]   // why: tmux keeps the pid of a Mate that ended, and its pane looks the same otherwise (issue 5955)
+    public async Task A_mate_that_isnt_in_sindris_own_pane_gets_nothing(string pane, string dead = "0")
     {
         _ = _processes.With(new ProcessEntry(50, 1, "claude", 0, 200));
-        var terminal = Terminal(pane);
+        var terminal = Terminal(pane, dead: dead);
 
         Assert.False(await terminal.IsThere(_mate, TestContext.Current.CancellationToken));
         Assert.Equal(MateSend.Refused, await terminal.Send(_mate, "hello", TestContext.Current.CancellationToken));
@@ -65,7 +66,7 @@ public sealed class MateTerminalTmuxTests : IDisposable
 
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 
-    private MateTerminal Terminal(string pane, string? afterText = null)
+    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0")
     {
         File.WriteAllText(Pane, pane);
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
@@ -73,7 +74,7 @@ public sealed class MateTerminalTmuxTests : IDisposable
         _ = ExecutableScript.Write(script, $"""
             printf '%s\n' "$*" >> '{Log}'
             case " $* " in
-              *pane_pid*) echo "0 $(cat '{Pane}')";;
+              *pane_pid*) echo "{dead} $(cat '{Pane}')";;
               *" display-message "*) echo '0 0';;
               *" capture-pane "*) printf '\342\224\200\342\224\200\342\224\200\n\342\200\272 \n\342\224\200\342\224\200\342\224\200\n';;
               *" -l "*) : ; {replace}

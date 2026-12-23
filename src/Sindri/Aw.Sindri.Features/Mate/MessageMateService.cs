@@ -77,7 +77,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
 
         if (loaded.Value.IsTooOld(message))
         {
-            return SindriErrors.MateMessageRefused.With("this id is older than every message Sindri remembers, so it may have been typed before; nothing was typed (fix: look at the conversation, then send it as a new message; when that is refused too, set the sender's clock)");
+            return SindriErrors.MateMessageRefused.With("this id is older than every message Sindri remembers; nothing was typed now, but Sindri can't tell about earlier (fix: look at the conversation, then send it as a new message; when that is refused too, set the sender's clock)");
         }
 
         if (await seats.Fresh(cancellationToken).ConfigureAwait(false) is not { } seat)
