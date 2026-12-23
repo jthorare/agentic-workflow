@@ -347,8 +347,9 @@ type_line() {
 agent_tick() {
   [ -f "$A/on" ] || return 0
   if ! agent_allowed >/dev/null; then
+    agent_lock || return 0
     rm -f "$A/on"; end_watch; tmux_ kill-server; aput state "off $(now_)"
-    told policy "$(now_)" "stopped: POST_REPORTS=1 was set while it ran"; return 0
+    told policy "$(now_)" "stopped: POST_REPORTS=1 was set while it ran"; agent_unlock; return 0
   fi
   local now last; now=$(now_); last=$(anum tick)
   [ $((now - last)) -ge "$poll" ] || [ "$last" -gt "$now" ] || return 0
