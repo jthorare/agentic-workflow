@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -43,8 +45,8 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
 
     private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), new NoInstances(), _s.Files));
 
-    private SkillNodeWatching Watching() =>
-        new(_sessions, _s.Files, new AgentLaunchRecorder(_s.Views.Slice.Store, _s.Views.Slice.Held, _s.Views.Slice.Events, _s.Liveness, _s.Views.Slice.Clock), new AgentRuntimeOptions(PollInterval: TimeSpan.FromMilliseconds(10)), _s.Views.Slice.Clock);
+    private SkillNodeWatching Watching(IQuestionPort? questions = null) =>
+        new(_sessions, _s.Files, new AgentLaunchRecorder(_s.Views.Slice.Store, _s.Views.Slice.Held, _s.Views.Slice.Events, _s.Liveness, _s.Views.Slice.Clock), new AgentRuntimeOptions(PollInterval: TimeSpan.FromMilliseconds(10)), _s.Views.Slice.Clock, questions: questions);
 
     private void Question()
     {
@@ -142,14 +144,19 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
         var settled = _s.Now - SkillStepWatching.Settle;
         _s.Files.EndTurn(Launch, settled.AddSeconds(-3));   // the turn that asked
-        var watched = Watching().Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        var port = new ClosingQuestionPort();
+        var asking = watch with { Asks = new SkillQuestionTarget(WorkflowRunId.From("pr-review@1:1"), NodeId.From("skill"), Item: null) };
+        var watched = Watching(port).Watch(asking, () => Interlocked.Increment(ref _polls), stop.Token);
         await TwoMorePolls(stop.Token);
+        Assert.Equal((1, 0), (port.Posted, port.Closed));
 
         // the owner types in the terminal: the prompt hook is all the agent hears beside the typed words
         var heard = await PromptHook(result, stop.Token);
         Assert.Contains("overwrite " + result, heard, StringComparison.Ordinal);
         _s.Files.StartTurn(Launch);
         _s.Files.Prompt(Launch, settled.AddSeconds(-2));
+        await TwoMorePolls(stop.Token);
+        Assert.Equal(1, port.Closed);   // the card and the run stop waiting while the agent is still working
         var review = Path.Combine(_directory, "review.md");
         await File.WriteAllTextAsync(review, "fine", stop.Token);
         await File.WriteAllTextAsync(result, $$"""{"skill":"review","verdict":"PASS","review_file":"{{review}}"}""", stop.Token);
@@ -176,15 +183,37 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         Assert.Empty(await PromptHook(result, Token));
     }
 
-    private async Task<string> PromptHook(string resultFile, CancellationToken cancellationToken)
+    // why: a reply sent from the CLI or MCP already names the file in the typed line, so the hook says it no second time
+    [Fact]
+    public async Task A_prompt_hook_says_nothing_when_the_prompt_already_names_the_result_file_or_the_session_is_no_skill_step()
     {
-        var start = new ProcessStartInfo("/bin/sh") { RedirectStandardOutput = true, UseShellExecute = false };
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
+        Question();
+        var result = SkillLaunchEnv.ResultFileOf(_directory, Launch);
+
+        Assert.Empty(await PromptHook(result, Token, prompt: $"{{\"prompt\":\"yes Then overwrite {result} with your final result JSON\"}}"));
+        Assert.Empty(await PromptHook(result, Token, markers: false));
+    }
+
+    private async Task<string> PromptHook(string resultFile, CancellationToken cancellationToken, string prompt = """{"prompt":"yes, main"}""", bool markers = true)
+    {
+        var start = new ProcessStartInfo("/bin/sh") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
         start.ArgumentList.Add("-c");
-        start.ArgumentList.Add(TurnHookCommands.Prompt(markers: true));
+        start.ArgumentList.Add(TurnHookCommands.Prompt(markers));
         start.Environment["AW_SINDRI_HOME"] = _directory;
         start.Environment["AW_SINDRI_LAUNCH"] = Launch.Value;
         start.Environment["AW_RESULT_FILE"] = resultFile;
         using var process = Process.Start(start)!;
+        try
+        {
+            await process.StandardInput.WriteAsync(prompt.AsMemory(), cancellationToken);
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // a hook that has nothing to say may exit before it reads
+        }
+
         var said = await process.StandardOutput.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         return said;
@@ -226,6 +255,28 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         var ended = await watched;
 
         Assert.Null(ended.Question);
+    }
+
+    private sealed class ClosingQuestionPort : IQuestionPort
+    {
+        private int _posted;
+        private int _closed;
+
+        public int Posted => Volatile.Read(ref _posted);
+
+        public int Closed => Volatile.Read(ref _closed);
+
+        public ValueTask<Kernel.Result<Kernel.Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken)
+        {
+            _ = Interlocked.Increment(ref _posted);
+            return new(Kernel.Unit.Value);
+        }
+
+        public ValueTask<Kernel.Result<Kernel.Unit>> Close(WorkflowRunId run, NodeId node, int? item, LaunchId launch, CancellationToken cancellationToken)
+        {
+            _ = Interlocked.Increment(ref _closed);
+            return new(Kernel.Unit.Value);
+        }
     }
 
     private sealed class NoInstances : IInstanceReader
