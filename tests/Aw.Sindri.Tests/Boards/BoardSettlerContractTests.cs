@@ -23,7 +23,7 @@ public sealed class BoardSettlerContractTests : BoardSettlePortContract, IDispos
             await rig.Activate();
         }
 
-        rig.Pulls.Set(BoardSettleRig.Pr, seed.Merged ? true : null);
+        rig.Pulls.Set(BoardSettleRig.Pr, seed.Merged);
         if (seed.HandsOff)
         {
             _ = (await rig.Cards.H.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), TestContext.Current.CancellationToken)).Value;

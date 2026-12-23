@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             x:Class="Aw.Sindri.Ui.Phone.Views.TapNoteView"
+             x:DataType="vm:TapNote">
+  <Border Classes="phone-card" Padding="12" Margin="16,8,16,0" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBlock Classes="phone-text" VerticalAlignment="Center" Text="{Binding Text}" AutomationProperties.LiveSetting="Assertive" />
+      <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Close" Command="{Binding Close}" />
+    </Grid>
+  </Border>
+</UserControl>
