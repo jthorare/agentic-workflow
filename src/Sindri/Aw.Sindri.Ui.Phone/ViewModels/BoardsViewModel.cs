@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -19,6 +20,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private string? _column;
     private int _generation;
     private bool _moving;
+    private bool _radar;
 
     internal BoardsViewModel(ISindriApi api, Func<Uri> address)
     {
@@ -103,16 +105,28 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
         if (_board is null)
         {
-            (Columns, Cards, Empty, EmptyHint) = ([], [], "No board yet. Make one in Sindri on the computer.", null);
+            (Columns, Cards, LeftBehind, Empty, EmptyHint) = ([], [], null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
 
         var columns = _board.Board.Columns ?? [];
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : columns.FirstOrDefault(static c => string.Equals(c, "In Progress", StringComparison.Ordinal)) ?? (columns.Count > 0 ? columns[0] : null);
+        ShowPill(_board.LeftBehind);
         Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
-        Cards = _column is null ? [] : In(_column);
-        (Empty, EmptyHint) = Cards.Count == 0 ? ($"Nothing in {_column}", "Cards show here when they move to this column.") : (null, null);
+            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+        ShowCards();
+    }
+
+    private void ShowCards()
+    {
+        Cards = _radar ? Left() : _column is null ? [] : In(_column);
+        (Empty, EmptyHint) = !_radar && Cards.Count == 0 ? ($"Nothing in {_column}", "Cards show here when they move to this column.") : (null, null);
+    }
+
+    private void ShowPill(int count)
+    {
+        _radar &= count > 0;
+        LeftBehind = count > 0 ? new PhoneChoice(Labels.BoardLeftBehind(count), _radar, new PhoneCommand(ToggleRadar)) : null;
     }
 
     private List<PhoneBoardCard> In(string column) =>
@@ -122,6 +136,19 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
             .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], [])),
     ];
+
+    // Every column's PRs with a radar reason. A card the owner took out of automation stays out, as in the served count.
+    private List<PhoneBoardCard> Left() =>
+    [
+        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(Card),
+        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
+    ];
+
+    private void ToggleRadar()
+    {
+        _radar = !_radar;
+        Show();
+    }
 
     private PhoneBoardCard Card(BoardCardView card) => new(
         card.Card.Title,
@@ -136,11 +163,21 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
 
     private static List<PhoneChip> PrChips(BoardPrStatusView pr) =>
     [
+        .. BoardBucket.Of(pr.Radar) is { } bucket ? (PhoneChip[])[new(bucket.Label, BucketTone(bucket.Tone))] : [],
         .. Plain(Some(pr.Pr, pr.Draft ? "draft" : null)),
         .. string.IsNullOrEmpty(pr.Ci) || string.Equals(pr.Ci, "none", StringComparison.Ordinal) ? [] : (PhoneChip[])[new("checks " + pr.Ci, CiTone(pr.Ci))],
         .. Labels.BoardReview(pr.Review) is { Length: > 0 } review ? (PhoneChip[])[new(review, ReviewTone(pr.Review))] : [],
         .. pr.Conflict is true ? (PhoneChip[])[new("conflict", PhoneTone.Error)] : [],
     ];
+
+    private static PhoneTone BucketTone(BoardTone tone) => tone switch
+    {
+        BoardTone.Ok => PhoneTone.Ok,
+        BoardTone.Error => PhoneTone.Error,
+        BoardTone.Waiting => PhoneTone.Warning,
+        BoardTone.Running => PhoneTone.Primary,
+        BoardTone.Neutral or _ => PhoneTone.Neutral,
+    };
 
     private static PhoneTone CiTone(string ci) => ci switch
     {
@@ -173,13 +210,13 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
 
     private Task Pick(string board)
     {
-        _boardId = board;
+        (_boardId, _radar) = (board, false);
         return Load();
     }
 
     private void Turn(string column)
     {
-        _column = column;
+        (_column, _radar) = (column, false);
         Show();
     }
 
