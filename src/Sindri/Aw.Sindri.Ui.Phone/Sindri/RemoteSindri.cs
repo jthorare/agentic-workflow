@@ -2,6 +2,7 @@ using System.Net;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Sindri;
 
@@ -27,6 +28,9 @@ internal static class RemoteSindri
 
     internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
         new(http, new Credential(secrets, computer), clock);
+
+    /// <summary>The live terminal's socket, with this phone's credential on the upgrade.</summary>
+    internal static ITerminalConnector Terminals(ILinkSecrets secrets, ComputerId computer) => new WebSocketTerminalConnector(new Credential(secrets, computer), onUpgrade: true);
 
     private sealed class Refusals(HttpMessageHandler sindri, Action refused) : DelegatingHandler(sindri)
     {
