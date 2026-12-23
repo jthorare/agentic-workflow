@@ -32899,6 +32899,22 @@ Aw.Sindri.Core.Worktrees.WorktreeCreations.Ended(Aw.Sindri.Core.Ids.WorktreeId w
 Aw.Sindri.Core.Worktrees.WorktreeCreations.PathsIn(string! repo) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Worktrees.WorktreeCreations.PathsOf(string! owner) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Worktrees.WorktreeCreations.Busy(Aw.Sindri.Core.Ids.WorktreeId worktreeId, System.DateTimeOffset since) -> Aw.Kernel.Error!
+Aw.Sindri.Core.Reviews.ReviewCi.NotRead = 4 -> Aw.Sindri.Core.Reviews.ReviewCi
+const Aw.Sindri.Core.Events.EventTypes.ReviewCiChanged = "review.ci.changed" -> string!
+Aw.Sindri.Core.Events.ReviewCiChanged
+Aw.Sindri.Core.Events.ReviewCiChanged.<Clone>$() -> Aw.Sindri.Core.Events.ReviewCiChanged!
+Aw.Sindri.Core.Events.ReviewCiChanged.Pulls.get -> int
+Aw.Sindri.Core.Events.ReviewCiChanged.Pulls.init -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Events.ReviewCiChanged.At.init -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.ReviewCiChanged(int Pulls, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.Deconstruct(out int Pulls, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.Equals(Aw.Sindri.Core.Events.ReviewCiChanged? other) -> bool
+override Aw.Sindri.Core.Events.ReviewCiChanged.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.ReviewCiChanged.GetHashCode() -> int
+override Aw.Sindri.Core.Events.ReviewCiChanged.ToString() -> string!
+static Aw.Sindri.Core.Events.ReviewCiChanged.operator !=(Aw.Sindri.Core.Events.ReviewCiChanged? left, Aw.Sindri.Core.Events.ReviewCiChanged? right) -> bool
+static Aw.Sindri.Core.Events.ReviewCiChanged.operator ==(Aw.Sindri.Core.Events.ReviewCiChanged? left, Aw.Sindri.Core.Events.ReviewCiChanged? right) -> bool
 Aw.Sindri.Core.Boards.IGitHubIssueTitleReader
 Aw.Sindri.Core.Boards.IGitHubIssueTitleReader.Title(Aw.Sindri.Core.Boards.BoardIssueRef! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.get -> string?
