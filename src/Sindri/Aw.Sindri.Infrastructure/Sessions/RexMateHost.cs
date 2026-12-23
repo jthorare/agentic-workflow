@@ -72,7 +72,8 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
         {
             ToolOutcome.Exited => run.ExitCode == 0 && ParseSessionIds(run.Output).Count > 0,
             ToolOutcome.Missing => false,
-            _ => null,
+            ToolOutcome.TimedOut or ToolOutcome.Cancelled => null,
+            _ => throw new InvalidOperationException("unknown tool outcome"),
         };
     }
 
