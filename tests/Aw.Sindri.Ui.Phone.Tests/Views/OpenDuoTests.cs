@@ -108,6 +108,58 @@ public sealed class OpenDuoTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task When_the_shown_question_goes_its_side_waits_for_a_tap() => OnUi(async () =>
+    {
+        var (window, tab) = await NeedsYou(Open, Asked(1), Asked(2), Asked(3));
+        Tap(RowButtons(window)[1]);
+
+        Waiting(Asked(1), Asked(3));
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(Shown<TextBox>(window));
+        Assert.Equal([false, false], RowButtons(window).Select(static b => b.Classes.Contains("on")));
+        Assert.Contains("This one no longer waits. Pick another from the list.", Texts(window), StringComparer.Ordinal);
+
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(Shown<TextBox>(window));
+
+        Tap(RowButtons(window)[1]);
+        Assert.Single(Shown<TextBox>(window));
+        Assert.Contains("Ship 3?", Texts(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task When_the_shown_card_leaves_the_column_its_side_waits_for_a_tap() => OnUi(async () =>
+    {
+        var (window, tab) = await Boards(Open, Card("card_1", "First"), Card("card_2", "Second"));
+
+        Board(Card("card_2", "Second"));
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(Shown<Expander>(window));
+        Assert.Contains("This card left the column. Pick another from the list.", Texts(window), StringComparer.Ordinal);
+
+        Resize(window, Closed);
+        Assert.Single(Shown<Expander>(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_column_pills_have_the_whole_width_on_the_open_phone() => OnUi(async () =>
+    {
+        var (window, _) = await Boards(Open, Card("card_1", "First"));
+        var pill = Shown<Button>(window).First(static b => b.Classes.Contains("choice"));
+
+        Assert.True(pill.FindAncestorOfType<WrapPanel>()!.Bounds.Width > 800);
+        Assert.True(Shown<Expander>(window)[0].TranslatePoint(default, window)!.Value.Y > pill.TranslatePoint(default, window)!.Value.Y + pill.Bounds.Height);
+        window.Close();
+    });
+
     [Theory]
     [InlineData(Closed, 0, 2)]
     [InlineData(Upright, 0, 2)]
