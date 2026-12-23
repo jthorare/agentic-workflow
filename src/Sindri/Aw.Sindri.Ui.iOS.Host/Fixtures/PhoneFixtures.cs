@@ -35,6 +35,8 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
+        ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
+        ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", empty: true),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
         ["5.2-refused"] = () => Failure(LinkFailure.ConnectionRefused),
         ["5.3-unreachable"] = () => Failure(LinkFailure.Unreachable),
@@ -94,10 +96,10 @@ internal static class PhoneFixtures
         return view;
     }
 
-    private static HomeViewModel Home(LinkState state, string tab = "Boards")
+    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false)
     {
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned()), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(empty)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
         var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Make(context), k.View) { Icon = k.Icon })]);
@@ -119,13 +121,21 @@ internal static class PhoneFixtures
     }
 
     // Sindri's answers to the two tabs, with made-up cards like the mockups'.
-    private sealed class Canned : HttpMessageHandler
+    private sealed class Canned(bool empty) : HttpMessageHandler
     {
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Body(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
+
+        private string Answer(string path) => (empty, path) switch
+        {
+            (true, "/sindri/boards/brd_1") => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[],"prOnly":[],"leftBehind":0}}""",
+            (true, "/sindri/needs-you") => $$$"""{"rows":[],"empty":null,"asOf":{{{AsOf}}}}""",
+            (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
+            _ => Body(path),
+        };
 
         private static string Card(string id, string title, string key, string pr, string ci) =>
             $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";
