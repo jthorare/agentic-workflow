@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -32,7 +33,7 @@ internal static partial class MateChatWords
     /// <param name="text">The text.</param>
     /// <returns>True when its first visible character is '/' or '!'.</returns>
     internal static bool IsCommand(string? text) =>
-        (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && c != '\uFEFF') is '/' or '!';
+        (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format) is '/' or '!';
 
     /// <summary>The web pages a message names, https only. Each shows its whole address, so nothing hides behind a word.</summary>
     /// <param name="text">The message.</param>
