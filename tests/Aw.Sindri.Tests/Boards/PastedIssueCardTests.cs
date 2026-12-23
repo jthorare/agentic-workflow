@@ -37,6 +37,7 @@ public sealed class PastedIssueCardTests
     {
         var removed = await h.Cards().SetRemoved(new BoardCardArchiving(card, Archived: true, Version: null, Hold: null), Token);
         Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
+        await h.Boards.CatchUp();
     }
 
     [Theory]
@@ -75,6 +76,7 @@ public sealed class PastedIssueCardTests
     {
         var archived = await h.Cards().Move(new BoardCardMoving(card, "Done", Automated: true) { Archive = true }, Token);
         Assert.True(archived.IsSuccess, archived.IsError ? archived.Error.ToString() : null);
+        await h.Boards.CatchUp();
     }
 
     [Theory]
@@ -132,6 +134,7 @@ public sealed class PastedIssueCardTests
     {
         var made = await h.Cards().Upsert(new BoardCardUpsert(_repoBoard, BoardCardIds.Local(source), "Card " + source, "AW-12"), Token);
         Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        await h.Boards.CatchUp();
         return made.Value.Card.Id;
     }
 
@@ -156,6 +159,7 @@ public sealed class PastedIssueCardTests
     {
         var added = await Service(h).Handle(new UpsertBoardCardRequest((board ?? _repoBoard).Value, typed) { TitleMayNameIssue = true }, Token);
         Assert.True(added.IsSuccess, added.IsError ? added.Error.ToString() : null);
+        await h.Boards.CatchUp();   // why: the command chain waits for the views before the next paste is read
         return added.Value.Card;
     }
 

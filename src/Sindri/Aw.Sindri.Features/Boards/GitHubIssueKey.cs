@@ -20,9 +20,6 @@ internal static partial class GitHubIssueKey
             ? "GH-" + url.Groups["number"].Value
             : null;
 
-    /// <summary>The 'owner/name' of an issue URL, else null.</summary>
-    internal static string? RepoOfUrl(string reference) => IssueUrl.Match(reference) is { Success: true } url ? url.Groups["repo"].Value : null;
-
     [GeneratedRegex(@"^#(?<number>\d{1,9})(?!\w)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex LeadingNumber { get; }
 

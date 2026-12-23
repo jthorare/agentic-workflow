@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 
@@ -9,12 +8,13 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The issue a title typed into a board's add box names, when the title is nothing but a key or a link (issue 5952): 'AW-12' or a Linear issue link, and '#34', 'GH-34' or a
-/// GitHub issue link of the board's repository. A card that has the key already stands as it is, so pasting twice changes nothing.
+/// GitHub issue link of the board's repository. It asks GitHub, so it is read before any lock is taken, and it writes nothing.
 /// </summary>
 /// <param name="views">The board and the cards it has.</param>
+/// <param name="issues">Which tracker issues are closed.</param>
 /// <param name="linear">Linear's stored issue titles.</param>
 /// <param name="github">GitHub's issue titles.</param>
-internal sealed partial class PastedIssue(IViewReader views, IIssueTitleLookup? linear = null, IGitHubIssueTitleReader? github = null)
+internal sealed partial class PastedIssue(IViewReader views, IClosedIssueIndex issues, IIssueTitleLookup? linear = null, IGitHubIssueTitleReader? github = null)
 {
     private const string GitHubPrefix = "GH-";
 
@@ -25,87 +25,109 @@ internal sealed partial class PastedIssue(IViewReader views, IIssueTitleLookup? 
     /// <returns>The card it stands for, null, or the error of a read.</returns>
     internal async ValueTask<Result<Named?>> Read(BoardId board, string title, CancellationToken cancellationToken)
     {
-        var typed = title.Trim();
         var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
         if (row.IsError)
         {
             return row.Error;
         }
 
-        if (Reference(typed, row.Value?.Repo) is not { } issue)
+        var typed = title.Trim();
+        var repo = row.Value?.Repo;
+        if (KeyOf(typed, repo) is not { } key)
         {
-            return (Named?)null;
+            return Results.Success<Named?>(value: null);
         }
 
-        var cards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
-        if (cards.IsError)
+        var held = await Held(board, key, cancellationToken).ConfigureAwait(false);
+        if (held.IsError)
         {
-            return cards.Error;
+            return held.Error;
         }
 
-        var held = cards.Value.OrderBy(static c => c.Removed).FirstOrDefault(c => c.Board == board && (c.Removed || !c.Archived) && c.Source is not null && string.Equals(c.IssueKey, issue.Key, StringComparison.OrdinalIgnoreCase));
-        return held is { Source: { } source }
-            ? new Named(held.Title, issue.Key, source)
-            : await Look(issue, typed, cancellationToken).ConfigureAwait(false);
+        return held.Value is { } card
+            ? new Named(card.Id, Add: null, card.HandsOff || Rank(card) == 0 ? null : await ClosedIssueHold.Reason(issues, key, repo, cancellationToken).ConfigureAwait(false))
+            : await New(board, new BoardIssueRef(key, repo), typed, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Named> Look(Issue issue, string typed, CancellationToken cancellationToken)
+    // no card has the issue: the one to add
+    private async ValueTask<Result<Named?>> New(BoardId board, BoardIssueRef issue, string typed, CancellationToken cancellationToken)
+    {
+        var add = await Look(board, issue, typed, cancellationToken).ConfigureAwait(false);
+        var hold = await ClosedIssueHold.Reason(issues, issue.Key, issue.Repo, cancellationToken).ConfigureAwait(false);
+
+        // why: the lookups can take seconds, and a sync may have put the issue on the board meanwhile
+        var held = await Held(board, issue.Key, cancellationToken).ConfigureAwait(false);
+        if (held.IsError)
+        {
+            return held.Error;
+        }
+
+        return held.Value is { } card ? new Named(card.Id, Add: null, hold) : new Named(BoardCardIds.For(board, add.Source), add, hold);
+    }
+
+    // the board's card of the issue: one that is on the board, else one a person removed, else one cleanup archived
+    private async ValueTask<Result<BoardCardRow?>> Held(BoardId board, string key, CancellationToken cancellationToken)
+    {
+        var cards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
+        return cards.IsError
+            ? cards.Error
+            : Results.Success(cards.Value.Where(c => c.Board == board && string.Equals(c.IssueKey, key, StringComparison.OrdinalIgnoreCase)).MinBy(Rank));
+    }
+
+    private static int Rank(BoardCardRow card) => card.Removed ? 1 : card.Archived ? 2 : 0;
+
+    // a card needs a title, so what was pasted stands when no tracker gives one
+    private async ValueTask<BoardCardUpsert> Look(BoardId board, BoardIssueRef issue, string typed, CancellationToken cancellationToken)
     {
         var local = BoardCardIds.Local("issue:" + issue.Key);
+        var pasted = Line(typed) ?? issue.Key;
         if (issue.Key.StartsWith(GitHubPrefix, StringComparison.Ordinal))
         {
-            var title = issue.Repo is { } repo && github is not null
-                ? await github.Title(new BoardIssueRef(issue.Key, repo), cancellationToken).ConfigureAwait(false)
-                : null;
-            return new Named(Line(title) ?? Line(typed) ?? issue.Key, issue.Key, local);   // why: a card needs a title, so what was pasted stands until GitHub gives one
+            var title = github is null ? null : await github.Title(issue, cancellationToken).ConfigureAwait(false);
+            return new BoardCardUpsert(board, local, Line(title) ?? pasted, issue.Key);
         }
 
-        return linear is not null && await linear.Find(issue.Key, cancellationToken).ConfigureAwait(false) is { } found
-            ? new Named(Line(found.Title) ?? issue.Key, issue.Key, found.Source)
-            : new Named(issue.Key, issue.Key, local);
+        var found = linear is null ? null : await linear.Find(issue.Key, cancellationToken).ConfigureAwait(false);
+        return new BoardCardUpsert(board, found?.Source ?? local, Line(found?.Title) ?? pasted, issue.Key);
     }
 
-    // A tracker's title as a card's: one line, no longer than a card holds.
+    // a title as a card holds it: cut to length, or null when it is empty or holds a control character
     private static string? Line(string? title)
     {
-        var line = title?.ReplaceLineEndings(" ").Trim();
-        return string.IsNullOrEmpty(line) ? null : line[..Math.Min(line.Length, BoardCardRules.MaxTitle)];
+        var line = title?.Trim();
+        return BoardCardRules.Line(line?[..Math.Min(line.Length, BoardCardRules.MaxTitle)], BoardCardRules.MaxTitle);
     }
 
-    private static Issue? Reference(string typed, string? boardRepo)
+    private static string? KeyOf(string typed, string? boardRepo)
     {
         if (LinearLink.Match(typed) is { Success: true } link)
         {
-            return new Issue(link.Groups["key"].Value.ToUpperInvariant(), Repo: null);
+            return link.Groups["key"].Value.ToUpperInvariant();
         }
 
-        if (Key.IsMatch(typed))
+        if (Key.IsMatch(typed) && !typed.StartsWith(GitHubPrefix, StringComparison.Ordinal))
         {
-            return new Issue(typed, typed.StartsWith(GitHubPrefix, StringComparison.Ordinal) ? boardRepo : null);
+            return typed;
         }
 
-        if (boardRepo is not null && Number.Match(typed) is { Success: true } number)
-        {
-            return new Issue(GitHubPrefix + number.Groups["number"].Value, boardRepo);
-        }
-
-        return GitHubIssueKey.OfUrl(typed, boardRepo) is { } key ? new Issue(key, boardRepo ?? GitHubIssueKey.RepoOfUrl(typed)) : null;
+        // why: a 'GH-34' key means issue 34 of the board's repository, so on a board without one it would stand for issue 34 of every repository
+        return boardRepo is null ? null
+            : Number.Match(typed) is { Success: true } number ? GitHubPrefix + number.Groups["number"].Value
+            : GitHubIssueKey.OfUrl(typed, boardRepo);
     }
 
     [GeneratedRegex(@"^[A-Z][A-Z0-9]{1,9}-\d{1,9}$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Key { get; }
 
-    [GeneratedRegex(@"^#(?<number>\d{1,9})$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^(#|GH-)(?<number>\d{1,9})$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Number { get; }
 
     [GeneratedRegex(@"^https://linear\.app/[\w-]+/issue/(?<key>[A-Za-z][A-Za-z0-9]{1,9}-\d{1,9})(/\S*)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinearLink { get; }
 
     /// <summary>The card the pasted text stands for.</summary>
-    /// <param name="Title">The issue's title, or what was pasted or the key when no tracker gives one.</param>
-    /// <param name="IssueKey">'AW-12' or 'GH-34'.</param>
-    /// <param name="Source">The work the card stands for.</param>
-    internal sealed record Named(string Title, string IssueKey, BoardCardSource Source);
-
-    private sealed record Issue(string Key, string? Repo);
+    /// <param name="Card">The card the board has for the issue, or the id the new one gets.</param>
+    /// <param name="Add">The card to add; null when the board has one.</param>
+    /// <param name="Hold">Why the card goes hands-off when it is added or brought back, or null.</param>
+    internal sealed record Named(BoardCardId Card, BoardCardUpsert? Add, string? Hold);
 }
