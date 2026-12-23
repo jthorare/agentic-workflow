@@ -12,15 +12,17 @@ namespace Aw.Sindri.Ui.ViewModels.Worktrees;
 internal sealed partial class WorktreesPageViewModel : ObservableObject
 {
     private readonly ISindriApi _api;
+    private readonly TimeProvider _clock;
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
     private Uri? _url;
     private bool _retrying;
 
     /// <summary>The page over its port.</summary>
     /// <param name="api">The API.</param>
-    internal WorktreesPageViewModel(ISindriApi api)
+    /// <param name="clock">The clock the re-reads wait on; the system's when none is given.</param>
+    internal WorktreesPageViewModel(ISindriApi api, TimeProvider? clock = null)
     {
-        _api = api;
+        (_api, _clock) = (api, clock ?? TimeProvider.System);
     }
 
     /// <summary>Raised when keyboard focus should move: to <see cref="FocusTarget"/>, or to the Sweep button when that is null.</summary>
@@ -137,6 +139,9 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
 
     /// <summary>The read made when the page was shown.</summary>
     internal Task CatchUp { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The reads made while a shown row is being removed.</summary>
+    internal Task Reread { get; private set; } = Task.CompletedTask;
 
     /// <summary>What the polite live region says: the result of the last sweep or remove. Never empty.</summary>
     public string Announcement { get; private set => Set(ref field, value); } = Labels.WorktreesPage;
