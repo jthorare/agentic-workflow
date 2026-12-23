@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "goal": "Add a mission list",
   "mergeSuggest": {
-    "S1": "me"
+    "S1": "me",
+    "S2": "auto"
   },
   "cards": {
     "S1": "prs/pr-01.md",
