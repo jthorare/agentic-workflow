@@ -72,6 +72,37 @@ public sealed class WorkflowQuestionRowsTests
         Assert.Contains("nightly@3:12/ask_owner", row.Cli, StringComparison.Ordinal);
     }
 
+    private async Task<NeedsYouRow> Asked(IReadOnlyList<string> choices, bool freeText = false)
+    {
+        await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, _ask, "Ship?", choices, Default: null, TimeoutAt: null, "service:workflow") { FreeText = freeText })]);
+        return Assert.Single(await Rows()).Row;
+    }
+
+    [Fact]
+    public async Task A_question_with_choices_takes_no_text_unless_it_says_so()
+    {
+        Assert.False((await Asked(["yes", "no"])).TakesText);
+    }
+
+    [Fact]
+    public async Task A_question_that_also_takes_your_own_words_says_so()
+    {
+        var row = await Asked(["yes", "no"], freeText: true);
+
+        Assert.True(row.TakesText);
+        Assert.Equal(["yes", "no"], row.Choices, StringComparer.Ordinal);
+    }
+
+    // why: the row shows a hidden character written out, and the workflow refuses that as an answer, so no list goes out
+    [Fact]
+    public async Task A_choice_that_cannot_be_shown_as_written_sends_no_choices_and_takes_text()
+    {
+        var row = await Asked(["\U0001F469\u200D\U0001F4BB build", "stop"]);
+
+        Assert.Null(row.Choices);
+        Assert.True(row.TakesText);
+    }
+
     private LedgerEvent ItemQuestion(int item) =>
         Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, _ask, $"Ship item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = item, BatchWorkflow = "nightly@3:12/each/1" });
 
