@@ -140,6 +140,23 @@ public sealed class CardReplyServiceTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_launched_sessions_reply_and_release_are_recorded_under_that_session()
+    {
+        var w = await World.Start(_home.Path);
+        var session = A.Caller().Launched(_launch.Value).InRepo("web").Build();
+        using var caller = w.Slice.Callers.Enter(session);
+        w.Terminal.Next = CardReplySend.Unknown;
+
+        _ = await w.Reply(First);
+        var released = await w.Release(First);
+
+        Assert.True(released.IsSuccess, released.IsError ? released.Error.Message : null);
+        var events = (await w.Ledger.ReadAfter(0, 1000, Token)).Value.Where(static e => e.Envelope.Type != EventTypes.BoardCardAdded).ToList();
+        Assert.NotEmpty(events);
+        Assert.All(events, e => Assert.Equal(session.Actor, e.Envelope.Actor));
+    }
+
     private sealed record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases)
     {
         public static async Task<World> Start(string home)
