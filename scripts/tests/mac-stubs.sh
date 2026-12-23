@@ -61,7 +61,10 @@ case "$1" in
   create) echo BOX-SIM ;;
   get_app_container) mkdir -p "$S/container"; echo "$S/container" ;;
   launch) env >"$S/env/xcrun.launch"; [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
-  io) for last; do :; done; cp "$F/shot.png" "$last" 2>/dev/null || echo png >"$last" ;;
+  io) [ "$3" != enumerate ] || { cat "$F/displays" 2>/dev/null; exit 0; }
+      for last; do :; done
+      case " $* " in *" --display=DARK "*) cp "$F/dark.png" "$last"; exit 0 ;; esac
+      cp "$F/shot.png" "$last" 2>/dev/null || echo png >"$last" ;;
 esac
 exit 0
 S

@@ -3,7 +3,7 @@
 #
 #   scripts/ios-sim.sh                    check the tools, build (unsigned, Debug), open the app, print what to try
 #   scripts/ios-sim.sh --check            only check: print what is missing, each with the command that installs it
-#   scripts/ios-sim.sh --device "NAME"    a simulator by its exact name (default: the open one, else the newest iPhone Pro)
+#   scripts/ios-sim.sh --device "NAME"    a simulator by its exact name (default: an iPhone Duo, else the open one, else the newest iPhone Pro)
 #   scripts/ios-sim.sh --screen NAME      open on that screen with made-up data (the app reads AW_PHONE_FIXTURE, Debug only)
 #   --project PATH                        another iOS project, from the repo root
 #

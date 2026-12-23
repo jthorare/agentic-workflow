@@ -95,6 +95,22 @@ check_not "no model run by default" test -e "$MAC/calls/claude"
 check_not "the tree has no .git" test -e "$B/src/.git"
 box once; check "a closed request does not run again" test "$(grep -c '^build ' "$MAC/calls/dotnet")" = 1
 
+echo "== a closed iPhone Duo: two screens, the first one is dark"
+python3 -I - "$F" <<'P'
+import struct, sys, zlib
+def png(path, rows):
+    def part(kind, body): return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 8, len(rows), 8, 0, 0, 0, 0)) + part(b"IDAT", zlib.compress(b"".join(b"\0" + r for r in rows))) + part(b"IEND", b""))
+png(sys.argv[1] + "/dark.png", [bytes(8)] * 60); png(sys.argv[1] + "/shot.png", [bytes([i + 1] * 8) for i in range(60)])
+P
+port() { printf 'Port:\n    UUID: %s\n    Class: Display\n    Port Identifier: com.apple.framebuffer.display\n    Display class: %s\n    Default width: 9\n\n' "$1" "$2"; }
+{ port TV 1; port DARK 0; port LIT 0; } >"$F/displays"
+fresh; issue 1 "[validate] #7 $SHA" owner; box once
+check "it looks at the dark one first" called xcrun "screenshot --display=DARK"
+check "the picture is of the lit one" cmp -s "$F/shot.png" "$B/runs/$SHA/shots/home.png"
+check_not "never of the TV output" called xcrun "--display=TV"
+rm "$F/displays" "$F/shot.png" "$F/dark.png"
+
 echo "== what a job can reach"
 check_not "no key folder, token or ssh agent in its environment" grep -qiE "aw-ios-release|AW_IOS_RELEASE_HOME|TOKEN|SSH_AUTH|ASC_" "$MAC/env/dotnet"
 for d in .aw-ios-release .ssh .config/gh; do check "Seatbelt denies ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done

@@ -68,14 +68,14 @@ walk_app() {
         wait) drive wait-for --state visible --name "$arg" ;;
         see) drive wait-for --state visible --contains "$arg" ;;
         type) drive type --name "${arg%%=*}" --value "${arg#*=}" --replace ;;
-        shot) sleep 1; xcrun simctl io "$u" screenshot "$O/shots/walk-$arg.png" ;;
+        shot) sleep 1; sim_shot "$u" "$O/shots/walk-$arg.png" ;;
         *) echo "no such step" >"$O/walk.err"; false ;;
       esac >>"$O/walk.log" 2>"$O/walk.err" || why=$(tail -n 1 "$O/walk.err")
       [ "$verb" != screen ] || [ ! -s "$O/walk.err" ] || why=$(tail -n 1 "$O/walk.err")
       [ -n "$why" ] || continue
     fi
     problem "Walk, line $line, \`$(quoted "$verb $arg" 80)\`: \`$(quoted "${why:-it failed}" 200)\`"
-    xcrun simctl io "$u" screenshot "$O/shots/walk-stopped.png" >/dev/null 2>&1; break
+    sim_shot "$u" "$O/shots/walk-stopped.png"; break
   done 3<"$f"
   unset SIMCTL_CHILD_AW_UI_DRIVER SIMCTL_CHILD_AW_UI_DRIVER_DIR
 }
@@ -146,7 +146,7 @@ if did build; then
         sleep "$settle"
         # a simulator app is a process of this Mac. ps, not kill -0: it also sees a process of another user
         if ! ps -p "$pid" >/dev/null 2>&1; then problem "The app closed by itself on the screen $s."; continue; fi
-        xcrun simctl io "$u" screenshot "$O/shots/$s.png" >/dev/null 2>&1 || { problem "No picture of the screen $s."; continue; }
+        sim_shot "$u" "$O/shots/$s.png" || { problem "No picture of the screen $s."; continue; }
         if python3 -I "$HERE/report.py" blank "$O/shots/$s.png"; then problem "The screen $s looks blank."; fi
       done
       [ "$walk" = 0 ] || walk_app
