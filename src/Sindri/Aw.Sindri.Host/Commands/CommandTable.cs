@@ -101,7 +101,7 @@ internal static partial class CommandTable
             ["--headless"] => await start.Run(ct).ConfigureAwait(false),
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
-            ["scrub" or "self-heal" or "gateway", ..] => await InProcess(args, services, output, ct).ConfigureAwait(false),
+            ["scrub" or "self-heal" or "gateway", ..] or ["remote", "connect" or "list" or "disconnect", ..] => await InProcess(args, services, output, session, ct).ConfigureAwait(false),
             ["stop"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),
             ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart => await new Verbs(client, probe, output, services, c => start.EnsureRunning(!noStart, c)).RebuildViews(ct).ConfigureAwait(false),
@@ -127,11 +127,12 @@ internal static partial class CommandTable
     }
 
     /// <summary>'sindri scrub', 'sindri self-heal draft' (Tier 2 of scripts/sindri-self-heal.sh) and 'sindri gateway stdio': in process, never starting serve.</summary>
-    private static Task<int> InProcess(string[] args, IServiceProvider services, Output output, CancellationToken ct) => args switch
+    private static Task<int> InProcess(string[] args, IServiceProvider services, Output output, AgentSession session, CancellationToken ct) => args switch
     {
         ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
         ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),
         ["gateway", "stdio", .. var rest] => new GatewayVerbs(services, Console.Error).Run(rest, ct),
+        ["remote", "connect" or "list" or "disconnect", ..] => new RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),   // never starts serve
         _ => UnknownVerb(args, output),
     };
 
