@@ -43,6 +43,24 @@ nodes:
       timeout: "8h"
       inputs:
         bug: "{{trigger.payload.bug}}"
+  # why: pr-auto-settle reads this link and leaves the issue open when the pull request of a partial fix merges (issue 5960)
+  - id: mark_partial
+    type: board_card_link
+    title: Mark the pull request as a partial fix
+    config:
+      cardId: "{{read_card.cardId}}"
+      kind: evidence
+      reference: "{{bug_fix.pr}}#not-proven"
+      from: bug-fix-orchestrator
+  # why: a run that just ends counts as succeeded and its card moves on, so an unresolved fix fails the run with the reason
+  - id: bug_unresolved
+    type: code
+    title: Stay in In Progress when unresolved
+    config:
+      input: "{{bug_fix.reason}}"
+      code: |
+        var reason = input is JsonValue v && v.TryGetValue<string>(out var s) ? s : (input?.ToJsonString() ?? "");
+        throw new System.InvalidOperationException("Bug fix ended unresolved, staying in In Progress: " + (string.IsNullOrWhiteSpace(reason) ? "the run gave no reason; open it for the summary" : reason));
   - id: review_r1
     type: run_skill
     title: Review round 1
@@ -125,7 +143,17 @@ edges:
     to: root_cause
   - from: root_cause
     to: bug_fix
+  # why: an unresolved fix has no pull request to review
   - from: bug_fix
+    to: bug_unresolved
+    output: unresolved
+  - from: bug_fix
+    to: review_r1
+    output: resolved
+  - from: bug_fix
+    to: mark_partial
+    output: partial
+  - from: mark_partial
     to: review_r1
   - from: review_r1
     to: move_in_review

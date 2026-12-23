@@ -47,6 +47,12 @@ public interface ISessionHost
     /// <returns>The argv, built from the session's checked name.</returns>
     public IReadOnlyList<string> AttachArgv(HostRef host);
 
+    /// <summary><see cref="Presence"/>, except that a host that isn't installed here has no session (false, not "can't say").</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when it exists, false when it can't, null when the host can't say.</returns>
+    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) => Presence(host, cancellationToken);
+
     /// <summary>Whether this host can start sessions here.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The facts the probe records.</returns>
