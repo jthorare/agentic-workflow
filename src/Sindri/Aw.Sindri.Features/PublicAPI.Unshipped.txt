@@ -6930,3 +6930,9 @@ Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Features.Boards.CardReplyState.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.Boards.CardReplyState.Choices.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Observed.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.Observed.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Recommended.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.Recommended.init -> void

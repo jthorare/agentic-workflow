@@ -24,6 +24,14 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnSendReply(object? sender, RoutedEventArgs e) => _ = Hub?.SendReply(CancellationToken.None);
 
+    private void OnChooseReply(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CardReplyChoice choice })
+        {
+            _ = Hub?.ChooseReply(choice, CancellationToken.None);
+        }
+    }
+
     private void OnReleaseReply(object? sender, RoutedEventArgs e) => _ = Hub?.ReleaseReply(CancellationToken.None);
 
     private void OnReplyKeyDown(object? sender, KeyEventArgs e)
