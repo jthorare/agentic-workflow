@@ -36,11 +36,18 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
             return Results.Success<PaneState?>(value: null);   // no tmux, or no such session: the lane is down
         }
 
-        var clients = await Run(name.Value, ["list-clients", "-t", "=" + session, "-F", "x"], cancellationToken).ConfigureAwait(false);
+        var clients = await Run(name.Value, ["list-clients", "-t", "=" + session, "-F", "#{client_flags}"], cancellationToken).ConfigureAwait(false);
         var count = clients.IsError || clients.Value.ExitCode != 0
             ? 0
-            : clients.Value.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+            : clients.Value.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Count(static flags => !IsSindriView(flags));
         return Results.Success<PaneState?>(new PaneState(command.Value.Stdout.Trim(), count));
+    }
+
+    // Sindri's terminal view attaches a control client to stream a pane; it is nobody watching (Sindri's TmuxClientFlags, which Meta can't reference).
+    private static bool IsSindriView(string flags)
+    {
+        var set = flags.Split(',');
+        return set.Contains("control-mode", StringComparer.Ordinal) && set.Contains("ignore-size", StringComparer.Ordinal) && set.Contains("pause-after=5", StringComparer.Ordinal);
     }
 
     public async ValueTask<Result<int?>> PanePid(string session, CancellationToken cancellationToken)

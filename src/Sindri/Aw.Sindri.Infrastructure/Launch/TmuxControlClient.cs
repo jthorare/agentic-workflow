@@ -20,6 +20,8 @@ internal sealed class TmuxControlClient : IAsyncDisposable
     private readonly SemaphoreSlim _write = new(1, 1);
     private readonly CancellationTokenSource _closed = new();
     private readonly Task _reading;
+    private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private string? _session;
     private int _ended;
 
     /// <param name="fromTmux">The client's stdout.</param>
@@ -36,6 +38,12 @@ internal sealed class TmuxControlClient : IAsyncDisposable
     /// <summary>Gets a value indicating whether the client is gone; a gone client sends nothing.</summary>
     public bool Closed => Volatile.Read(ref _ended) != 0;
 
+    /// <summary>Gets whether tmux took the attach; false when the client ended before it did. A line written before that would be of unknown fate.</summary>
+    public Task<bool> Ready => _ready.Task;
+
+    /// <summary>Gets the end of the reading: it completes once the client is gone.</summary>
+    public Task Ended => _reading;
+
     /// <summary>Sends the lines of one call with nothing between them, and waits for their answers.</summary>
     /// <param name="lines">At least one line.</param>
     /// <param name="cancellationToken">Cancels the call; lines already written leave it unknown.</param>
@@ -48,7 +56,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
         var answers = new List<Task<TmuxControlEvent.Reply?>>(lines.Count);
         try
         {
-            if (!await Write(lines, answers, either.Token).ConfigureAwait(false))
+            if (!await Write(lines, answers, either.Token, deadline.Token).ConfigureAwait(false))
             {
                 return new(TmuxControlState.NotSent, []);
             }
@@ -56,6 +64,10 @@ internal sealed class TmuxControlClient : IAsyncDisposable
             var replies = await Task.WhenAll(answers).WaitAsync(either.Token).ConfigureAwait(false);
             IReadOnlyList<TmuxControlEvent.Reply> answered = [.. replies.OfType<TmuxControlEvent.Reply>()];
             return answered.Count == replies.Length ? new(TmuxControlState.Answered, answered) : new(TmuxControlState.Unknown, []);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !deadline.IsCancellationRequested)
+        {
+            throw;   // one viewer left: the others share this client, and the answers to the lines it wrote are still taken in order
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
         {
@@ -80,9 +92,9 @@ internal sealed class TmuxControlClient : IAsyncDisposable
         _closed.Dispose();
     }
 
-    private async Task<bool> Write(IReadOnlyList<TmuxControlLine> lines, List<Task<TmuxControlEvent.Reply?>> answers, CancellationToken cancellationToken)
+    private async Task<bool> Write(IReadOnlyList<TmuxControlLine> lines, List<Task<TmuxControlEvent.Reply?>> answers, CancellationToken waiting, CancellationToken cancellationToken)
     {
-        await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _write.WaitAsync(waiting).ConfigureAwait(false);
         try
         {
             if (Closed)
@@ -122,6 +134,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
             _end();   // a tmux that stopped reading must not keep us attached, or a write blocked
         }
 
+        _ = _ready.TrySetResult(false);
         Drain();
     }
 
@@ -180,7 +193,12 @@ internal sealed class TmuxControlClient : IAsyncDisposable
                 _ = Resume(paused.Pane);
                 _output(paused.Pane);
                 break;
-            case TmuxControlEvent.Exited:
+            case TmuxControlEvent.Attached attached when _session is null:
+                _session = attached.Session;
+                _ = _ready.TrySetResult(true);
+                break;
+            case TmuxControlEvent.Attached attached when !string.Equals(attached.Session, _session, StringComparison.Ordinal):
+            case TmuxControlEvent.Exited:   // or the session ended and tmux moved the client to another one
                 await Close().ConfigureAwait(false);
                 break;
             default:   // a line that completes nothing, or tmux's own reply to the attach

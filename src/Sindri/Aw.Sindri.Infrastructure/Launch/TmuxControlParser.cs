@@ -33,6 +33,7 @@ internal sealed class TmuxControlParser
             "%output" when parts.Length > 1 => new TmuxControlEvent.Output(parts[1]),
             "%extended-output" when parts.Length > 1 => new TmuxControlEvent.Output(parts[1]),
             "%pause" when parts.Length > 1 => new TmuxControlEvent.Paused(parts[1]),
+            "%session-changed" when parts.Length > 1 => new TmuxControlEvent.Attached(parts[1]),
             "%exit" => new TmuxControlEvent.Exited(),
             _ => null,
         };

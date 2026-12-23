@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch.Usage;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -73,6 +74,8 @@ internal static partial class LauncherServiceCollectionExtensions
         .AddSingleton<Core.Worktrees.ILaunchWorktrees>(sp => LaunchWorktreesFor(sp, environment))
         .AddSingleton<Core.Worktrees.IHostGitCommit>(static _ => new Worktrees.HostGitCommit());
 
+    private static readonly Action<ILogger, string, Exception?> _controlModeOff = LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "TmuxControlModeOff"), "{Reason}");
+
     /// <summary>The Centralized Mate's one launch: its secret's hash goes in the launch secrets folder, where the launch files check it (Boards PR 8).</summary>
     private static IServiceCollection AddMateLaunch(IServiceCollection services) => services
         .AddSingleton<IMateScanIndexFactory>(static sp => new Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))   // the watch's scan scratch files (issue 5730)
@@ -83,7 +86,10 @@ internal static partial class LauncherServiceCollectionExtensions
     /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
     private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
         .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions(), sp.GetRequiredService<IMateRexHost>()))
-        .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>()));
+        .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>(), Warnings(sp.GetService<ILoggerFactory>())));
+
+    private static Action<string>? Warnings(ILoggerFactory? loggers) =>
+        loggers?.CreateLogger<TmuxTerminalPaneSource>() is { } log ? message => _controlModeOff(log, message, arg3: null) : null;
 
     private static LauncherOptions Options(Func<string, string?> environment, SindriSettings settings) => new(settings.Home)
     {

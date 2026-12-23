@@ -173,6 +173,34 @@ public sealed class TmuxControlPaneTests : IDisposable
     }
 
     [Fact]
+    public async Task A_client_started_again_is_still_not_a_person()
+    {
+        var time = new FakeTimeProvider();
+        using var source = await Start("cat", _tmux.Options, time);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+        await Lose();
+        time.Advance(TimeSpan.FromSeconds(2));
+        Assert.True((await pane.SendText("again", Token)).IsSuccess);
+        await Gone(() => Clients().Count == 1);
+
+        Assert.Equal(0, await new TmuxSessionHost(_tmux.Options).AttachedClients(new HostRef(Session), Token));
+    }
+
+    [Fact]
+    public async Task A_session_that_tmux_would_destroy_on_detach_is_polled()
+    {
+        using var source = await Start("cat", _tmux.Options);
+        Assert.NotNull(_tmux.Run("set-option", "-t", Session, "destroy-unattached", "keep-last"));
+        await using var pane = await Open(source);
+
+        Assert.False(await source.ControlReady(pane));
+        Assert.Empty(Clients());
+        Assert.True((await pane.SendText("polled", Token)).IsSuccess);
+        await Until(pane, f => f.Lines.Any(l => l.Contains("polled", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task A_renamed_session_keeps_its_stream()
     {
         using var source = await Start("cat", _tmux.Options);

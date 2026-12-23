@@ -12,6 +12,9 @@ internal abstract record TmuxControlEvent
     /// <summary>tmux stopped sending a pane's output because this client fell behind.</summary>
     internal sealed record Paused(string Pane) : TmuxControlEvent;
 
+    /// <summary>The client is on a session: told once the attach is done, and again if tmux moves the client to another one.</summary>
+    internal sealed record Attached(string Session) : TmuxControlEvent;
+
     /// <summary>The client was detached or the session went away.</summary>
     internal sealed record Exited : TmuxControlEvent;
 }

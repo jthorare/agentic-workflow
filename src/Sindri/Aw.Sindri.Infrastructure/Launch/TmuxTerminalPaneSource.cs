@@ -19,6 +19,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
+    private readonly TmuxControlHub _hub = new(options, time ?? TimeProvider.System, warn, clients);
 
     /// <inheritdoc/>
     public async ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, CancellationToken cancellationToken)
@@ -40,6 +41,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             }
 
             stream.Seed(initial);
+            stream.Join(_hub);
             var opened = stream;
             stream = null;   // the caller owns it now
             return opened;
@@ -53,13 +55,14 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
     }
 
-    public void Dispose() => warn?.Invoke(time?.ToString() ?? clients.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    /// <summary>Ends the control clients: Sindri is stopping.</summary>
+    public void Dispose() => _hub.Dispose();
 
-    /// <summary>Whether the stream's control client attached; false when this tmux has none.</summary>
-    internal Task<bool> ControlReady(IOpenTerminalPane pane) => Task.FromResult(false);
+    /// <summary>Whether the stream's control client attached; false when it has none.</summary>
+    internal Task<bool> ControlReady(IOpenTerminalPane pane) => ((PaneStream)pane).Control?.Ready ?? Task.FromResult(false);
 
     /// <summary>Ends at the next output tmux reports for the stream's pane.</summary>
-    internal Task NextOutput(IOpenTerminalPane pane) => Task.Delay(Timeout.InfiniteTimeSpan);
+    internal Task NextOutput(IOpenTerminalPane pane) => ((PaneStream)pane).Control!.NextOutput();
 
     private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target) : IOpenTerminalPane
     {
@@ -99,6 +102,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             var kicked = false;
             while (!cancellationToken.IsCancellationRequested)
             {
+                await Pace(cancellationToken).ConfigureAwait(false);
                 var facts = await Facts(cancellationToken).ConfigureAwait(false);
                 if (facts is null)
                 {
@@ -176,7 +180,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
             return text.Length == 0
                 ? Unit.Value
-                : Live(await Typed(["send-keys", "-t", target.Pane, "-l", "--", EscapeTrailingSemicolon(text)], stdin: null, cancellationToken).ConfigureAwait(false));
+                : Live(await Literal(text, cancellationToken).ConfigureAwait(false));
         }
 
         /// <summary>
@@ -291,6 +295,13 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             {
                 _ = await Call(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
             }
+            Control?.Dispose();
+
+            lock (_view)
+            {
+                _closed = true;   // a late wake from the client must not touch the disposed kick
+            }
+
             _kick.Dispose();
         }
     }

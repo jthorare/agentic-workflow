@@ -21,7 +21,7 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag}";
+            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag} #{destroy-unattached},#{exit-unattached} #{pane_id}";
             var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
@@ -29,6 +29,21 @@ internal sealed partial class TmuxTerminalPaneSource
             }
 
             var parts = run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts is [.., ['%', ..] paneId])   // the target may name a session: output lines name the pane
+            {
+                parts = parts[..^1];
+                _paneId = paneId;
+                if (Control is { } control)
+                {
+                    control.PaneId = paneId;
+                }
+            }
+            if (parts is [.., { } unattached] && unattached.Contains(',', StringComparison.Ordinal))
+            {
+                parts = parts[..^1];
+                _mayAttach = unattached is "off,0" or "0,0";   // else detaching could destroy the agent's session
+            }
+
             if (parts.Length < 10 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
             {
                 return null;
@@ -94,7 +109,11 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
             }
 
-            var run = await Call(args, stdin, cancellationToken).ConfigureAwait(false);
+            return Sent(await Call(args, stdin, cancellationToken).ConfigureAwait(false));
+        }
+
+        private static Result<Unit> Sent(TmuxOutput run)
+        {
             if (run.ExitCode != 0)
             {
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
@@ -109,6 +128,12 @@ internal sealed partial class TmuxTerminalPaneSource
             if (allowed.IsError)
             {
                 return new TmuxOutput(2, string.Empty);
+            }
+
+            if (stdin is null && args is ["display-message" or "capture-pane" or "send-keys", ..] && args is not [.., "-l", "--", _]
+                && await Piped([args], cancellationToken).ConfigureAwait(false) is { } piped)
+            {
+                return piped;
             }
 
             var socketArgs = target.SocketIsPath ? new[] { "-S", target.Socket } : ["-L", target.Socket];
