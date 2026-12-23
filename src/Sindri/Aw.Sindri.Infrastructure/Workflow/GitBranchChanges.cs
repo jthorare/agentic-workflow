@@ -14,7 +14,7 @@ internal sealed class GitBranchChanges : IBranchChanges
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(baseSha);
         ArgumentNullException.ThrowIfNull(head);
-        var names = await Git(worktree, ["-c", "core.quotepath=false", "diff", "--name-status", "--no-renames", "--no-relative", "--no-color", baseSha, head], cancellationToken).ConfigureAwait(false);
+        var names = await Git(worktree, ["-c", "core.quotepath=false", "diff", "--name-status", "-z", "--no-renames", "--no-relative", "--no-color", baseSha, head], cancellationToken).ConfigureAwait(false);
         var patch = await Git(worktree, DiffAddedLines.GitArgs(baseSha, head), cancellationToken).ConfigureAwait(false);
         var log = await Git(worktree, ["-c", "core.quotepath=false", "log", "--reverse", $"--format=%H{FieldSeparator}%P{FieldSeparator}%s", $"{baseSha}..{head}"], cancellationToken).ConfigureAwait(false);
         if (names.IsError || patch.IsError || log.IsError)
@@ -35,8 +35,8 @@ internal sealed class GitBranchChanges : IBranchChanges
     }
 
     private static List<ChangedFile> Files(string nameStatus) =>
-        [.. nameStatus.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(static line => line.Split('\t', 2))
+        [.. nameStatus.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Chunk(2)
             .Where(static f => f.Length == 2)
             .Select(static f => new ChangedFile(f[1], f[0][0] switch { 'A' => ChangeKind.Added, 'D' => ChangeKind.Deleted, _ => ChangeKind.Modified }))
             .OrderBy(static f => f.Path, StringComparer.Ordinal)];

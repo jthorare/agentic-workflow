@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace Aw.RemoteLink.Core;
 
 /// <summary>
@@ -7,12 +9,21 @@ namespace Aw.RemoteLink.Core;
 /// </summary>
 internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnvironment environment, LinkStateBox box, LinkDialer dialer)
 {
+    /// <summary>How many tries in a row the key may be refused with the app on the screen before the person is told: 30 seconds of waiting.</summary>
+    private const int RefusedTries = 5;
+
     private TaskCompletionSource _kick = NewKick();
     private int _attempt;
+    private int _refused;   // tries in a row the key was refused with the app on the screen; a locked phone has it off the screen
     private InstallChange? _change;
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
     internal void Wake() => _ = Volatile.Read(ref _kick).TrySetResult();
+
+    /// <summary>What the person reads when the device's store or key gave a refusal.</summary>
+    /// <param name="refused">What the platform threw.</param>
+    /// <returns>The sentence.</returns>
+    internal static string KeyRefused(Exception refused) => $"This device couldn't use its saved key: {refused.Message}.";
 
     /// <summary>Keeps the link until the token is cancelled or something only a person can fix happens.</summary>
     /// <param name="first">The link that works now.</param>
@@ -197,10 +208,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             _attempt++;
             box.Set(LinkState.Reconnecting(_attempt, why));
             await Task.Delay(LinkRules.Backoff(_attempt), environment.Clock, stop).ConfigureAwait(false);
-            var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
-            var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
-            var plan = new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true);
-            var outcome = await dialer.Dial(plan, stored, stop).ConfigureAwait(false);
+            var outcome = await Redial(stop).ConfigureAwait(false);
             if (outcome.Live is { } live)
             {
                 box.Prove(live.LocalPort, live.Round);
@@ -213,14 +221,57 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                 return null;
             }
 
-            // The loop has a bound: after the tries run out the link is lost, with the last cause. A later Connect or Resume starts again.
-            if (_attempt >= environment.ReconnectTries)
+            // The loop has a bound: after the tries run out, or the key was refused too often, the link is lost, with the last cause. A later Connect or Resume starts again.
+            if (_attempt >= environment.ReconnectTries || _refused >= RefusedTries)
             {
                 box.Set(LinkState.Failed(LinkFailure.ConnectionLost, outcome.Detail));
                 return null;
             }
 
             why = outcome.Detail;
+        }
+    }
+
+    // A locked phone gives no key. With the app off the screen that is no failed try: it waits for the return, tries at once, and the waits start over.
+    // With the app on the screen a refusal is one failed try, and only so many of them in a row are made.
+    private async ValueTask<DialOutcome> Redial(CancellationToken stop)
+    {
+        while (true)
+        {
+            try
+            {
+                var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
+                var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
+                _refused = 0;
+                return await dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true), stored, stop).ConfigureAwait(false);
+            }
+            catch (CryptographicException refused)
+            {
+                if (!box.Suspended)
+                {
+                    _refused++;
+                    return DialOutcome.Stop(LinkFailure.Other, KeyRefused(refused));
+                }
+            }
+
+            await Returned(stop).ConfigureAwait(false);
+            (_attempt, _refused) = (0, 0);
+        }
+    }
+
+    // Resume marks the return first and wakes the keeper after it, so the wake is taken before the mark is read.
+    private async ValueTask Returned(CancellationToken stop)
+    {
+        while (true)
+        {
+            var kick = Volatile.Read(ref _kick);
+            if (!box.Suspended)
+            {
+                return;
+            }
+
+            await kick.Task.WaitAsync(stop).ConfigureAwait(false);
+            _ = Interlocked.Exchange(ref _kick, NewKick());
         }
     }
 }
