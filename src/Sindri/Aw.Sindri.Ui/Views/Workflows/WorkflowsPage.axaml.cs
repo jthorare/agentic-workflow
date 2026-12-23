@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 
 namespace Aw.Sindri.Ui.Views.Workflows;
@@ -242,22 +241,6 @@ internal sealed partial class WorkflowsPage : UserControl
         if (DataContext is WorkflowsPageViewModel page)
         {
             await page.Pause(CancellationToken.None).ConfigureAwait(true);
-        }
-    }
-
-    private async void OnChooseAnswer(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: CardReplyChoice choice } button && button.FindAncestorOfType<ItemsControl>()?.DataContext is NodeRunViewModel node)
-        {
-            await node.Answer(choice.Value, CancellationToken.None).ConfigureAwait(true);
-        }
-    }
-
-    private async void OnSendAnswer(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: NodeRunViewModel node })
-        {
-            await node.Answer(node.AnswerDraft, CancellationToken.None).ConfigureAwait(true);
         }
     }
 

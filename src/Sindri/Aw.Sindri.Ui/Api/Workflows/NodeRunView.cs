@@ -15,4 +15,5 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 /// <param name="Failure">A failed node run's sentence and fix, or null (absent when the run did not fail or its code has no sentence).</param>
 /// <param name="Restored">True when a re-run copied this step from its source run instead of running it again (#4785); absent (false) otherwise.</param>
 /// <param name="Seconds">How long the step took, or null while it runs and for a row with no times (skipped, collect, or written before node times) (#3683).</param>
+/// <param name="Question">The question the step waits on the owner for, or null (issue 5813).</param>
 internal sealed record NodeRunView(string Node, int ItemIndex, string Status, JsonElement? Input, JsonElement? Output, bool Truncated, string? Error, string? Agent = null, string? Raw = null, double? Seconds = null, StepFailureView? Failure = null, bool Restored = false, StepQuestionView? Question = null);
