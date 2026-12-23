@@ -120,6 +120,8 @@ public sealed class ForwardedHttpTests : IAsyncDisposable
     [InlineData("401 Unauthorized", "{}", CheckKind.Lost)]
     [InlineData("403 Forbidden", "{}", CheckKind.Other)]
     [InlineData("503 Service Unavailable", "{}", CheckKind.Other)]
+    [InlineData("503 Service Unavailable", """{"title":"SND-REMOTE-009"}""", CheckKind.DataUnreadable)]
+    [InlineData("503 Service Unavailable", """{"title":"SND-REMOTE-004"}""", CheckKind.Other)]
     public async Task Only_a_401_ends_the_access(string status, string body, CheckKind expected)
     {
         _ = _server.On("/sindri/ping", status, body);

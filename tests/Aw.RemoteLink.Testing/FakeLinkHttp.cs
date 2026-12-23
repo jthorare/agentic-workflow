@@ -20,6 +20,9 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     /// <summary>Gets or sets a value indicating whether the pair call is refused.</summary>
     public bool RefusePair { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether checks say that Sindri can't read its data.</summary>
+    public bool CheckSaysDataUnreadable { get; set; }
+
     /// <summary>Gets or sets what a check says when it does not end access (a 403 or a 503): <see cref="CheckKind.Other"/> when set.</summary>
     public bool CheckSaysOther { get; set; }
 
@@ -125,6 +128,11 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
             if (!Up)
             {
                 return new CheckAnswer(CheckKind.NoAnswer);
+            }
+
+            if (CheckSaysDataUnreadable)
+            {
+                return new CheckAnswer(CheckKind.DataUnreadable);
             }
 
             if (CheckSaysOther)

@@ -48,6 +48,7 @@ public sealed class FailureTextTests
     [InlineData(LinkFailure.SindriNotRunning, "Sindri isn't running on studio-mac", nameof(FailureAction.StartSindri))]
     [InlineData(LinkFailure.RemoteOff, "Remote access is off on studio-mac", nameof(FailureAction.TryAgain))]
     [InlineData(LinkFailure.HostKeyChanged, "studio-mac's fingerprint changed", nameof(FailureAction.CompareFingerprints))]
+    [InlineData(LinkFailure.SindriDataUnreadable, "Can't reach Sindri's data. Try again.", nameof(FailureAction.TryAgain))]
     [InlineData(LinkFailure.SavedIdentityUnreadable, "Can't read the saved identity of studio-mac", nameof(FailureAction.CheckAgain))]
     [InlineData(LinkFailure.ComputerChanged, "This isn't the studio-mac this phone knows", nameof(FailureAction.DontConnect))]
     [InlineData(LinkFailure.AccessEnded, "This phone's access ended", nameof(FailureAction.PairAgain))]
