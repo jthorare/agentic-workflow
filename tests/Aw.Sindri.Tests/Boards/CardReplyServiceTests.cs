@@ -111,9 +111,35 @@ public sealed class CardReplyServiceTests : IDisposable
         Assert.Equal("delivered", next.Value.Outcome);
     }
 
+    [Fact]
+    public async Task A_second_reply_while_the_first_is_still_sending_types_nothing()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var typing = new TaskCompletionSource<CardReplySend>(TaskCreationOptions.RunContinuationsAsynchronously);
+        w.Terminal.Hold = typing.Task;
+
+        var first = w.Reply(First);
+        await w.Terminal.Reached.Task.WaitAsync(Token);
+        var same = await w.Reply(First);
+        var other = await w.Reply(Second);
+        typing.SetResult(CardReplySend.Sent);
+
+        Assert.Equal("uncertain", same.Value.Outcome);
+        Assert.True(other.IsError);
+        Assert.Contains("target_busy", other.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("delivered", (await first).Value.Outcome);
+        _ = Assert.Single(w.Terminal.Sent);
+    }
+
     private sealed class Terminal : ICardReplyTerminal
     {
         public CardReplySend Next { get; set; } = CardReplySend.Sent;
+
+        /// <summary>When set, a send stays open until this completes.</summary>
+        public Task<CardReplySend>? Hold { get; set; }
+
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public List<string> Sent { get; } = [];
 
@@ -122,7 +148,8 @@ public sealed class CardReplyServiceTests : IDisposable
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
             Sent.Add(line);
-            return ValueTask.FromResult(Next);
+            _ = Reached.TrySetResult();
+            return Hold is { } held ? new ValueTask<CardReplySend>(held) : ValueTask.FromResult(Next);
         }
     }
 
