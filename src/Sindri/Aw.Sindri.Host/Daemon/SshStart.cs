@@ -54,7 +54,7 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         {
             var start = File.Exists(Log) ? new FileInfo(Log).Length : 0;
             var job = await Running(domain, start, cancellationToken).ConfigureAwait(false) ?? await Load(domain, start, cancellationToken).ConfigureAwait(false);
-            return job is null ? null : Results.Success<ILaunchedProcess>(job);
+            return job is null ? null : Aw.Kernel.Results.Success<ILaunchedProcess>(job);
         }
     }
 
