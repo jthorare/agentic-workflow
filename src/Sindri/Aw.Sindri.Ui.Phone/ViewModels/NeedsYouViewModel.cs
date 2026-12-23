@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
@@ -16,21 +15,27 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
-    private readonly ObservableCollection<NeedsYouCard> _cards = [];
+    private readonly SteadyCards _list;
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
+    private int _generation;
 
-    internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner)
+    internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
     {
         (_api, _address, _owner) = (api, address, owner);
+        _list = new SteadyCards(clock);
+        Panes = new ListDetail(_list.Shown);
         Reload = new PhoneCommand(Load);
     }
 
     /// <summary>Gets what waits.</summary>
-    public IReadOnlyList<NeedsYouCard> Cards => _cards;
+    public IReadOnlyList<NeedsYouCard> Cards => _list.Shown;
+
+    /// <summary>Gets what waits as a list with the picked one beside it.</summary>
+    public ListDetail Panes { get; }
 
     /// <inheritdoc />
-    public string? Badge => Cards.Count > 0 ? Cards.Count.ToString(CultureInfo.InvariantCulture) : null;
+    public string? Badge => _list.Waiting > 0 ? _list.Waiting.ToString(CultureInfo.InvariantCulture) : null;
 
     /// <inheritdoc />
     long? IPhoneTab.Head => Head;
@@ -49,28 +54,64 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets a value indicating whether Sindri was read and nothing waits.</summary>
     public bool IsEmpty => !IsLoading && WasRead && Cards.Count == 0;
 
-    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    /// <summary>Gets why the last read failed, or null.</summary>
     public string? Problem
     {
         get;
         private set => Set(ref field, value);
     }
 
+    /// <summary>Gets why the last answer didn't count.</summary>
+    public TapNote Refused { get; } = new();
+
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
     /// <summary>Gets how far into Sindri's history the last read reaches.</summary>
-    internal long Head { get; private set; }
+    internal long Head { get; private set; } = LiveReads.NotRead;
 
     private bool WasRead { get; set; }
+
+    /// <summary>Gets whether a person is busy with the cards, as the view sees it.</summary>
+    internal HandsOn Hands { get; } = new();
+
+    /// <summary>A finger landed on the cards.</summary>
+    /// <param name="finger">Which one.</param>
+    internal void Landed(int finger) => Hands.Down(finger, _list.JustMoved);
+
+    /// <inheritdoc />
+    void IPhoneTab.Shown(bool on)
+    {
+        if (!on)
+        {
+            Hands.Left();
+            Hold(Hands.Any);
+        }
+    }
+
+    /// <summary>A person touches a card or types in one, or is done.</summary>
+    /// <param name="on">Whether the cards must stay where they are.</param>
+    internal void Hold(bool on)
+    {
+        _list.Hold(on);
+        Panes.Update();
+        OnChanged(nameof(IsEmpty));
+    }
 
     /// <summary>Reads what waits.</summary>
     /// <returns>The task.</returns>
     internal async Task Load()
     {
+        var generation = ++_generation;
         IsLoading = !WasRead;
         var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
         var decisions = await _api.Decisions(_address(), pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
+        if (generation != _generation)
+        {
+            // A read that began later says what is true now.
+            return;
+        }
+
         IsLoading = false;
         if (rows.IsError || decisions.IsError)
         {
@@ -84,22 +125,29 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         Problem = null;
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
-        _cards.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))], static c => c.Key);
+        _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
+        Panes.Update();
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(Badge));
     }
 
-    private NeedsYouCard Card(NeedsYouRowView row, DecisionView? decision) => new(
-        row.Title,
-        row.Reason,
-        decision?.Question,
-        decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, row.HighRisk != false))])
+    private NeedsYouCard Card(NeedsYouRowView row, DecisionView? decision)
     {
+        var highRisk = row.HighRisk != false;
         // why: the risk comes before every text an agent wrote, so no text can make a risky card read like the harmless one it replaces
-        Key = string.Join(
+        var key = string.Join(
             '\n',
-            [row.Id, row.HighRisk != false ? "risky" : "safe", decision?.Id, .. decision?.Options.Select(static o => $"{o.Id}:{o.RejectLike}:{o.Label}") ?? [], decision?.Question, row.Title, row.Reason]),
-    };
+            [row.Id, highRisk ? "risky" : "safe", decision?.Id, .. decision?.Options.Select(static o => $"{o.Id}:{o.RejectLike}:{o.Label}") ?? [], decision?.Question, row.Title, row.Reason]);
+        return new(
+            row.Title,
+            row.Reason,
+            decision?.Question,
+            decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, new NeedsYouTap(key, row.Title, o.Label, highRisk && !o.RejectLike)))])
+        {
+            Id = row.Id,
+            Key = key,
+        };
+    }
 
     // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. An answer in words can be a yes, so it asks too.
     private NeedsYouCard? Question(NeedsYouRowView row, Dictionary<string, NeedsYouCard> previous)
@@ -120,29 +168,28 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         // why: the command runs only after this statement has set card
         card = new NeedsYouCard(row.Title, row.Reason, Question: null, [])
         {
+            Id = row.Id,
             Key = key,
             Reply = previous.GetValueOrDefault(row.Id)?.Reply ?? string.Empty,
-            SendReply = new PhoneCommand(() => Reply($"{at}:{occurrence}", node, item, card!.Reply)),
+            SendReply = new PhoneCommand(() => Reply(new NeedsYouTap(key, row.Title, PhoneLabels.SendAnswer, AsksOwner: true), $"{at}:{occurrence}", node, item, card!.Reply)),
         };
         _questions[row.Id] = card;
         return card;
     }
 
-    private Task Reply(string run, string node, int? item, string text) =>
+    private Task Reply(NeedsYouTap tap, string run, string node, int? item, string text) =>
         string.IsNullOrWhiteSpace(text)
             ? Task.CompletedTask
-            : Send(asksOwner: true, async () => await _api.AnswerQuestion(_address(), run, node, new AnswerQuestionBodyView(text, item), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
+            : Send(tap, async () => await _api.AnswerQuestion(_address(), run, node, new AnswerQuestionBodyView(text, item), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
 
-    private NeedsYouChoice Choice(string decision, DecisionOptionView option, bool highRisk) =>
-        new(option.Label, !option.RejectLike, new PhoneCommand(() => Answer(decision, option, highRisk)));
+    // A yes asks for the phone's owner unless Sindri says the row is not high risk. No risk sent counts as high. Sindri sends no risk for a workflow's question,
+    // so each answer to one asks too.
+    private NeedsYouChoice Choice(string decision, DecisionOptionView option, NeedsYouTap tap) => new(option.Label, !option.RejectLike, new PhoneCommand(() => Send(
+        tap,
+        async () => await _api.Decide(_address(), decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null)));
 
-    // A yes asks for the phone's owner unless Sindri says the row is not high risk. No risk sent counts as high.
-    private Task Answer(string decision, DecisionOptionView option, bool highRisk) => Send(
-        highRisk && !option.RejectLike,
-        async () => await _api.Decide(_address(), decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
-
-    // One send at a time, never again by itself. Sindri sends no risk for a workflow's question, so each answer to one asks for the phone's owner.
-    private async Task Send(bool asksOwner, Func<Task<Error?>> call)
+    // One send at a time, never again by itself.
+    private async Task Send(NeedsYouTap tap, Func<Task<Error?>> call)
     {
         if (_answering)
         {
@@ -150,24 +197,48 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         }
 
         _answering = true;
+        Refused.Text = null;
         try
         {
-            if (asksOwner && !await _owner.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true))
+            if (!await Counts(tap).ConfigureAwait(true))
             {
-                Problem = _owner.IsAvailable ? null : "This phone has no passcode, so it can't confirm a yes. Answer on the computer.";
                 return;
             }
 
-            var failed = await call().ConfigureAwait(true);
+            Refused.Text = (await call().ConfigureAwait(true))?.Message;
+            Hold(Hands.Any);
             await Load().ConfigureAwait(true);
-            if (failed is not null)
-            {
-                Problem = failed.Message;
-            }
         }
         finally
         {
+            // Not simply let go: the person may still be typing.
+            Hold(Hands.Any);
             _answering = false;
         }
+    }
+
+    // A tap counts for the card it was shown on, as it was shown. The owner check names that card; without the check, a list that just moved makes the tap doubtful.
+    private async Task<bool> Counts(NeedsYouTap tap)
+    {
+        if (!tap.AsksOwner && (Hands.Doubtful || _list.JustMoved))
+        {
+            Refused.Text = PhoneLabels.ListMoved;
+            return false;
+        }
+
+        if (tap.AsksOwner && !await _owner.Unlock(UnlockMethod.Biometrics, PhoneLabels.Confirm(tap.Choice, tap.Title), CancellationToken.None).ConfigureAwait(true))
+        {
+            Refused.Text = _owner.IsAvailable ? null : PhoneLabels.NoPasscode;
+            return false;
+        }
+
+        // The list may have been read again while the finger or the question was there.
+        if (!_list.StillWaits(tap.Card))
+        {
+            Refused.Text = PhoneLabels.CardGone;
+            return false;
+        }
+
+        return true;
     }
 }

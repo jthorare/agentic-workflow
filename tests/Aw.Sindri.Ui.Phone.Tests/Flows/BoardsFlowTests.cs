@@ -97,7 +97,7 @@ public sealed class BoardsFlowTests : IDisposable
         await _tab.Cards[0].Moves[0].Open.Run();
 
         Assert.Equal(1, _sindri.Calls.Count(static c => c.StartsWith("POST ", StringComparison.Ordinal)));
-        Assert.NotNull(_tab.Problem);
+        Assert.NotNull(_tab.Refused.Text);
     }
 
     [Fact]

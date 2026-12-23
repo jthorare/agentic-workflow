@@ -115,6 +115,11 @@ internal static class FailureText
         return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host) ? AtHome(card, computer.Host, asksForLocalNetwork) : card;
     }
 
+    /// <summary>The screen of a key this phone couldn't read or make.</summary>
+    /// <param name="why">The phone's own words.</param>
+    /// <returns>The screen.</returns>
+    internal static FailureCard NoKey(string why) => Card(PhoneTone.Error, "This phone couldn't read its key", $"Unlock the phone and try again. The phone said: {why}.", _again);
+
     private static FailureCard AtHome(FailureCard card, string host, bool asksForLocalNetwork)
     {
         var away = $"Away from home? {host} only answers on your home network. Connect your VPN first.";
