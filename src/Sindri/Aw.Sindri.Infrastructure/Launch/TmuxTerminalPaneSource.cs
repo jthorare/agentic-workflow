@@ -14,7 +14,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <see cref="TerminalPoll"/> gives for the pane's attention (15 a second with focus, 5 on screen, none off screen), and types with 'send-keys' and 'paste-buffer -p' through the
 /// a buffer of each paste's own (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
 /// its environment. It never attaches, never enters copy-mode and never resizes a foreign window. It logs no frame or key.
-/// A test gives a long <c>tick</c> in place of the poll rate's wait, so only a wake can make the next capture (issue 5921).
+/// A test gives a long tick in place of the poll rate's wait, so only a wake can make the next capture (issue 5921).
 /// </summary>
 internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator, TimeSpan? tick = null) : ITerminalPaneSource
 {
@@ -118,10 +118,12 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
                 // A visible program may not have drawn the echo yet. Retry once if the wake saw no change.
                 var retry = kicked && !step.Emit && step.Wait is not null;
-                var wait = step.Wait is { } rate ? tick ?? rate : Timeout.InfiniteTimeSpan;   // why: a paused pane stays paused, whatever the tick
-                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : wait, cancellationToken).ConfigureAwait(false);
+                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : UntilNext(step), cancellationToken).ConfigureAwait(false);
             }
         }
+
+        // why: a paused pane stays paused, whatever the tick
+        private TimeSpan UntilNext(TerminalPollStep step) => step.Wait is { } rate ? tick ?? rate : Timeout.InfiniteTimeSpan;
 
         /// <summary>
         /// The rows this capture shows, with its offset and history size, or null when tmux refused it. With a full history it also captures the rows above
