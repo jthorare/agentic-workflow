@@ -6,6 +6,9 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 internal sealed partial class TmuxSessionHost
 {
+    // why: Codex reads an Enter that follows typed text at once as part of a paste, so it adds a new line and submits nothing
+    private static readonly TimeSpan _submitPause = TimeSpan.FromMilliseconds(500);
+
     // The session's command is exec'ed (TmuxLaunchScript), so no shell is behind the agent: when it exits, the pane is dead and takes no input.
     internal async ValueTask<bool> AcceptsInput(HostRef host, CancellationToken cancellationToken)
     {
@@ -31,8 +34,15 @@ internal sealed partial class TmuxSessionHost
             return CardReplySend.Refused;
         }
 
+        return await TypeThenEnter(host, line, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Refused: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.
+    private async ValueTask<CardReplySend> TypeThenEnter(HostRef host, string line, CancellationToken cancellationToken)
+    {
         // why: tmux reads a trailing ';' as its own command separator
         var literal = line.EndsWith(';') ? line[..^1] + "\\;" : line;
+        var textTyped = false;
         try
         {
             var typed = await Run(["send-keys", "-t", OptionTarget(host), "-l", "--", literal], cancellationToken, _callBudget).ConfigureAwait(false);
@@ -41,6 +51,8 @@ internal sealed partial class TmuxSessionHost
                 return CardReplySend.Refused;
             }
 
+            textTyped = true;
+            await Task.Delay(_submitPause, clock ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
             var entered = await Run(["send-keys", "-t", OptionTarget(host), "Enter"], cancellationToken, _callBudget).ConfigureAwait(false);
             return entered.ExitCode == 0 ? CardReplySend.Sent : CardReplySend.Unknown;
         }
@@ -48,7 +60,7 @@ internal sealed partial class TmuxSessionHost
         {
             return CardReplySend.Unknown;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (textTyped || !cancellationToken.IsCancellationRequested)
         {
             return CardReplySend.Unknown;
         }
