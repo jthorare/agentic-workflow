@@ -248,8 +248,9 @@ internal sealed class CardTalk : ObservableObject
         }
         else if (sent.IsError)
         {
-            _try.Refused();
-            Note = CardLabels.NotSent(BoardText.Clean(sent.Error.Message));
+            var why = BoardText.Clean(sent.Error.Message);
+            _try.Refused(CardLabels.IsRuled(why));
+            Note = CardLabels.NotSent(why);
         }
         else if (Is(sent.Value.Outcome, "delivered") || Is(sent.Value.Outcome, "sent"))
         {
@@ -285,7 +286,7 @@ internal sealed class CardTalk : ObservableObject
         Ask(reply: null);
         if (freed.IsError)
         {
-            Note = IsLost(freed.Error) ? CardLabels.ReleaseNoAnswer : BoardText.Clean(freed.Error.Message);
+            Note = IsLost(freed.Error) ? CardLabels.ReleaseNoAnswer : CardLabels.NotReleased(BoardText.Clean(freed.Error.Message));
         }
         else
         {

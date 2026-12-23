@@ -9,7 +9,6 @@ internal sealed class CardReplyTry
     private string _text = string.Empty;
     private string _target = string.Empty;
     private bool _lost;
-    private bool _refused;
 
     /// <summary>Gives a text its id: the one it was sent under, or a new one.</summary>
     /// <param name="text">The text.</param>
@@ -19,11 +18,9 @@ internal sealed class CardReplyTry
     {
         if (_id is null || !string.Equals(_text, text, StringComparison.Ordinal) || !string.Equals(_target, target, StringComparison.Ordinal))
         {
-            (_id, _text, _target, _lost, _refused) = (Guid.NewGuid().ToString("D"), text, target, false, false);
+            (_id, _text, _target, _lost) = (Guid.NewGuid().ToString("D"), text, target, false);
         }
 
-        // why: what a refusal said is about the send before this one
-        _refused = false;
         return _id;
     }
 
@@ -35,18 +32,10 @@ internal sealed class CardReplyTry
     /// <summary>The send ended without Sindri's answer.</summary>
     internal void Lost() => _lost = true;
 
-    /// <summary>The send was refused. A refused first send never left. After a lost one, only a read can tell.</summary>
-    internal void Refused()
-    {
-        if (_lost)
-        {
-            _refused = true;
-        }
-        else
-        {
-            _id = null;
-        }
-    }
+    /// <summary>The send was refused. A refused first send never left, so its id goes. A lost one may still land, so its id goes only when Sindri has ruled on it.</summary>
+    /// <param name="ruled">Whether Sindri said that it never takes this id again.</param>
+    // why: a rejection of the second send answers with its own reason, and only the tap after it hears of the ruling. That one tap more is the price of never sending twice.
+    internal void Refused(bool ruled) => _id = _lost && !ruled ? _id : null;
 
     /// <summary>Sindri said what became of an id, so the same text is a new reply from now on.</summary>
     /// <param name="id">The id.</param>
@@ -62,12 +51,12 @@ internal sealed class CardReplyTry
             return null;
         }
 
-        var arrived = (read.Replies ?? []).Any(r => string.Equals(r.ReplyId, id, StringComparison.Ordinal));
-        if (arrived || (_refused && !string.Equals(read.Reply?.PendingReplyId, id, StringComparison.Ordinal)))
+        if (!(read.Replies ?? []).Any(r => string.Equals(r.ReplyId, id, StringComparison.Ordinal)))
         {
-            _id = null;
+            return null;
         }
 
-        return arrived ? _text : null;
+        _id = null;
+        return _text;
     }
 }

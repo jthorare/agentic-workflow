@@ -49,6 +49,21 @@ internal static class CardLabels
         _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
     };
 
+    /// <summary>Whether a refusal says that Sindri never takes this reply id again. Only its words tell (ReplyToCardService.Replay).</summary>
+    /// <param name="why">Sindri's words.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool IsRuled(string why) => why.Contains("with a new id", StringComparison.Ordinal);
+
+    /// <summary>Why a reply wasn't released.</summary>
+    /// <param name="why">Sindri's words.</param>
+    /// <returns>A sentence.</returns>
+    internal static string NotReleased(string why) => why.Split(':')[0] switch
+    {
+        "drain_unverified" => "Not released, because Sindri can't tell yet whether the agent's terminal is done with your reply. Try again in a moment.",
+        "reply_not_active" => "Nothing to release: Sindri already knows what became of this reply.",
+        _ => why,
+    };
+
     /// <summary>Why a reply wasn't sent. Sindri says some reasons only as a code.</summary>
     /// <param name="why">Sindri's words.</param>
     /// <returns>A sentence.</returns>
@@ -58,7 +73,7 @@ internal static class CardLabels
         "stale_card" => "Nothing was sent, because the card changed in the meantime. Send it again.",
         "target_busy" => "Nothing was sent, because another reply is on its way to the agent. Send yours after it.",
         "reply_conflict" => "Nothing was sent, because Sindri knows this reply with another text. Look at the agent's terminal before you send it again.",
-        _ when why.Contains("with a new id", StringComparison.Ordinal) => "Sindri refused or released this reply before. Send it again.",
+        _ when IsRuled(why) => "Sindri refused or released this reply before. Send it again.",
         _ => why,
     };
 
