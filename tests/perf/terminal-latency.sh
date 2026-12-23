@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 mode="${1:-idle}"; keys="${2:-200}"
 [[ "$mode" == idle || "$mode" == flood ]] || { echo "usage: terminal-latency.sh idle|flood [keys]" >&2; exit 2; }
 run="$(mktemp -d "${TMPDIR:-/tmp}/term-latency.XXXXXX")"
-host="$(ls "$ROOT"/artifacts/bin/Aw.Sindri.Host/debug/sindri 2>/dev/null | head -1)"
+host="${TERM_LATENCY_HOST:-$ROOT/artifacts/bin/Aw.Sindri.Host/debug/sindri}"   # another build of serve, to compare two
 ui="$(ls "$ROOT"/artifacts/bin/Aw.Sindri.Ui.Desktop/debug/sindri-ui 2>/dev/null | head -1)"
 driver="$(ls "$ROOT"/artifacts/bin/Aw.UiDriver.Cli/debug/aw-ui-driver 2>/dev/null | head -1)"
 [ -x "$host" ] && [ -x "$ui" ] && [ -x "$driver" ] || { echo "build the host, the desktop app and the driver first" >&2; exit 2; }
