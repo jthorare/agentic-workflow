@@ -57,6 +57,28 @@ public sealed class RemoveKeyFlowTests
     });
 
     [Fact]
+    public void Cancel_during_disconnect_keeps_the_key_and_the_computer() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Tap();
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        await _rig.On<ComputerFormViewModel>().Remove.Run();
+        var remove = _rig.On<RemoveComputerViewModel>();
+        _rig.Gate.PauseAt(FakeStep.HttpCheckInFlight);
+        await _rig.Until(() => _rig.Gate.Reached(FakeStep.HttpCheckInFlight).IsCompleted, clock: true);
+
+        var run = remove.Remove.Run();
+        var cancel = remove.Cancel.Run();
+        _rig.Gate.Release(FakeStep.HttpCheckInFlight);
+        await Task.WhenAll(run, cancel);
+
+        Assert.Contains("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        _ = Assert.Single(_rig.Store.Data.Computers);
+    });
+
+    [Fact]
     public void Cancel_while_the_key_is_removed_keeps_the_computer() => Flow(async remove =>
     {
         _rig.Gate.PauseAt(FakeStep.Run);

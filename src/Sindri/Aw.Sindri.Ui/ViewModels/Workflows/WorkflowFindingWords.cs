@@ -44,6 +44,7 @@ internal static class WorkflowFindingWords
         ["GRAPH-REF-004"] = ("{T} has a half-written reference to earlier data.", "Pick the data again, or delete the half-written part."),
         ["GRAPH-BUDGET-001"] = ("{T} has a token limit that is not a whole number above 0.", "Set the most tokens one run may use to a whole number above 0, or clear the limit."),
         ["GRAPH-REF-005"] = ("{T} reads data of the wrong type for this field.", "Pick data of the right type, or type the value in."),
+        ["GRAPH-NOCHANGE-001"] = ("{T} can finish with nothing to change, and nothing is connected for that.", "Connect its noChange exit with sindri wf edit; this editor can't pick an exit yet. Without that, a run with nothing to change fails."),
     };
 
     /// <summary>True when a code has its own row (a code without one gets the generic sentence).</summary>

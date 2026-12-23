@@ -5,19 +5,20 @@
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneView"
              x:DataType="vm:PhoneViewModel"
              TopLevel.AutoSafeAreaPadding="False">
-  <!-- Avalonia would pad this view by the safe area on its own. PhoneView.Fit keeps clear of the edges, so with both the insets count twice. -->
+  <!-- Avalonia pads its content for the safe area by itself. Fit() does it here, with the keyboard, so that has to be off: both together
+       took the iPhone Duo's status column (85 points on the right of the outer screen) off the width twice. -->
   <UserControl.DataTemplates>
-    <DataTemplate x:DataType="vm:ComputersViewModel"><v:ComputersView /></DataTemplate>
-    <DataTemplate x:DataType="vm:ComputerFormViewModel"><v:ComputerFormView /></DataTemplate>
-    <DataTemplate x:DataType="vm:KeyLineViewModel"><v:KeyLineView /></DataTemplate>
-    <DataTemplate x:DataType="vm:FingerprintViewModel"><v:FingerprintView /></DataTemplate>
-    <DataTemplate x:DataType="vm:ConnectingViewModel"><v:ConnectingView /></DataTemplate>
-    <DataTemplate x:DataType="vm:FailureViewModel"><v:FailureView /></DataTemplate>
-    <DataTemplate x:DataType="vm:NewInstallViewModel"><v:NewInstallView /></DataTemplate>
-    <DataTemplate x:DataType="vm:RemoveComputerViewModel"><v:RemoveComputerView /></DataTemplate>
+    <DataTemplate x:DataType="vm:ComputersViewModel"><v:ComputersView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:ComputerFormViewModel"><v:ComputerFormView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:KeyLineViewModel"><v:KeyLineView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:FingerprintViewModel"><v:FingerprintView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:ConnectingViewModel"><v:ConnectingView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:FailureViewModel"><v:FailureView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:NewInstallViewModel"><v:NewInstallView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:RemoveComputerViewModel"><v:RemoveComputerView Classes="column" /></DataTemplate>
     <DataTemplate x:DataType="vm:HomeViewModel"><v:HomeView /></DataTemplate>
-    <DataTemplate x:DataType="vm:LockViewModel"><v:LockView /></DataTemplate>
-    <DataTemplate x:DataType="vm:LockSettingsViewModel"><v:LockSettingsView /></DataTemplate>
+    <DataTemplate x:DataType="vm:LockViewModel"><v:LockView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:LockSettingsViewModel"><v:LockSettingsView Classes="column" /></DataTemplate>
   </UserControl.DataTemplates>
   <ContentControl x:Name="Slot" Content="{Binding Screen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 </UserControl>

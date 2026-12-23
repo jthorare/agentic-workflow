@@ -1,4 +1,3 @@
-using Aw.Sindri.Host;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 
 namespace Aw.Sindri.Tests.ApiGoldens;
