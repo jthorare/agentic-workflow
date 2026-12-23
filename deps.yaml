@@ -531,6 +531,11 @@ edges:
     status: planned
     note: "every port and factory run is a packet; sindri runs aw-packets, since the use cases live in App and a project edge reaches only Core (spec §4c); Aw.Sindri.Tests holds a build-order ProjectReference to the binary's project so a scoped test build builds it (#1128)"
   - from: Sindri
+    to: Packets
+    kind: project
+    status: current
+    note: "mission import runs the packet graph and scope rules in process (Aw.Packets.Core TaskPlanChecks) from Aw.Sindri.Host; Features is at its project limit"
+  - from: Sindri
     to: BugFix
     kind: cli
     status: planned
