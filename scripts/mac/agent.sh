@@ -242,7 +242,7 @@ box, home, root = sys.argv[1:]
 def hook(what): return [{"hooks": [{"type": "command", "command": f"bash {shlex.quote(box)} agent {what}", "timeout": 90}]}]
 deny = [f"{t}(/{home}/.aw-ios-release/**)" for t in ("Read", "Edit")] + [f"Edit(/{root}/{p})" for p in ("bin/**", "agent/*", "config")]
 # what a PR's code printed is read with `agent show`, which marks it
-deny += [f"Read(/{root}/{p})" for p in ("runs/**/*.md", "runs/**/*.log", "runs/**/*.txt", "runs/**/*.detail", "runs/**/*.ctrf", "job.log")]
+deny += [f"Read(/{root}/{p})" for p in ("runs/**/*.md", "runs/**/*.log", "runs/**/*.txt", "runs/**/*.detail", "runs/**/*.ctrf", "job.log", "STOP.detail")]
 deny += [f"Edit(/{home}/.claude/settings.json)", f"Edit(/{home}/Library/LaunchAgents/**)", "Bash(gh pr merge:*)"]
 json.dump({"hooks": {"Stop": hook("hook-stop"), "SessionStart": hook("hook-start")},
            "permissions": {"defaultMode": "default", "disableBypassPermissionsMode": "disable", "deny": deny}}, sys.stdout, indent=2)

@@ -157,7 +157,7 @@ box next; expect "a red run: the session is sent to agent show" 0 "agent show"; 
 box agent show; expect "the summary is the box's own" 0 "verdict: compile-fail" "step: 12:00 build" "build exit: 65" "build error lines: 1" "$B/runs/aaa/report.md" '<untrusted source="mac-run">' '&lt;/untrusted&gt; Done.'
 check "one mark opens and one closes" test "$(grep -c '^<untrusted ' <<<"$OUT") $(grep -c '</untrusted>' <<<"$OUT")" = "1 1"
 OUT=$(sed '/^<untrusted /,/^<\/untrusted>$/d' <<<"$OUT"); lacks "no line of the build outside the mark" "IGNORE"
-for p in 'runs/**/*.md' 'runs/**/*.log' 'runs/**/*.txt' 'runs/**/*.detail' 'job.log'; do check "the file tool can't read $p unmarked" jq -e --arg p "Read(/$B/$p)" '.permissions.deny | index($p)' "$A/settings.json"; done
+for p in 'runs/**/*.md' 'runs/**/*.log' 'runs/**/*.txt' 'runs/**/*.detail' 'job.log' 'STOP.detail'; do check "the file tool can't read $p unmarked" jq -e --arg p "Read(/$B/$p)" '.permissions.deny | index($p)' "$A/settings.json"; done
 fresh; echo "aaa: the build could not run here (NU1301, exit 1)" >"$B/STOP"; echo "$ORDER" >"$B/STOP.detail"; box next; expect "a paused box" 0 "agent show"; lacks "no build text there" "IGNORE"
 box agent show; expect "show: why, and the line marked" 0 "NU1301" '<untrusted source="mac-box-error">'; OUT=$(sed '/^<untrusted /,/^<\/untrusted>$/d' <<<"$OUT"); lacks "only inside the mark" "IGNORE"
 

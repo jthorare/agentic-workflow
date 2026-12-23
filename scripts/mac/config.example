@@ -39,6 +39,10 @@ AGENT_WAKES_PER_DAY=60
 AGENT_STUCK_MINUTES=10
 # AGENT_DIR=
 
+# The box refuses to run in a macOS user that holds the TestFlight release: a pull request's app in the simulator can read the
+# signing key there. Use a separate user (docs/ios/mac-box.md). 1 allows it anyway.
+LET_PR_APPS_READ_MY_RELEASE_KEY=0
+
 # Another Xcode than xcode-select's.
 # DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 

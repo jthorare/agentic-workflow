@@ -112,7 +112,7 @@ If you moved the signing folder with `AW_IOS_RELEASE_HOME`, set the same variabl
 
 The test suite checks the profile's text. Only a Mac can show that Seatbelt keeps each rule, the keychain and tmux rules first of all.
 
-**Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps.
+**Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps. The box refuses to start in an account that holds the TestFlight release. `LET_PR_APPS_READ_MY_RELEASE_KEY=1` in the config allows it anyway. `selftest` warns about ssh keys, a git credentials file and a `gh` account in `ALLOWED_AUTHORS`.
 
 ## Off by default
 

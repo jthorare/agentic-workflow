@@ -33,6 +33,7 @@ load_config() {
   screens=$(aw_conf "$CONF" SCREENS | tr -d ' ')
   test_projects=$(aw_conf "$CONF" TEST_PROJECTS); walk=$(aw_conf "$CONF" WALK 0)
   post_reports=$(aw_conf "$CONF" POST_REPORTS 1); agent_review=$(aw_conf "$CONF" AGENT_REVIEW 0); sandbox=$(aw_conf "$CONF" SANDBOX 1)
+  let_apps_read_key=$(aw_conf "$CONF" LET_PR_APPS_READ_MY_RELEASE_KEY 0)
   main_hours=$(num MAIN_EVERY_HOURS 24); poll=$(num POLL 120); min_free=$(num MIN_FREE_GB 20); keep_runs=$(num KEEP_RUNS 20)
   build_min=$(num BUILD_MINUTES 60); test_min=$(num TEST_MINUTES 30); settle=$(num SETTLE_SECONDS 8)
   dev=$(aw_conf "$CONF" DEVELOPER_DIR); if [ -n "$dev" ]; then export DEVELOPER_DIR="$dev"; fi
@@ -42,6 +43,27 @@ num() { local v; v=$(aw_conf "$CONF" "$1" "$2"); case "$v" in *[!0-9]*) die "$1 
 need_key_folder() {
   [ -n "$key_dir" ] || die "AW_IOS_RELEASE_HOME is ${AW_IOS_RELEASE_HOME:-unset}, which is no folder this box can deny to a job. Fix it, then start again."
 }
+# has_release: 0 when this macOS user also holds the TestFlight release: its hourly agent, or its key or config. A PR's app in
+# the simulator runs outside the sandbox and reads what this user reads.
+has_release() {
+  local d
+  [ ! -e "$HOME/Library/LaunchAgents/dev.agentic-workflow.ios-release.plist" ] || return 0
+  for d in "$key_dir" "$HOME/.aw-ios-release"; do
+    [ -z "$d" ] || { [ ! -e "$d/AuthKey.p8" ] && [ ! -e "$d/release.conf" ]; } || return 0
+  done
+  return 1
+}
+may_run_prs() { ! has_release || [ "$let_apps_read_key" = 1 ]; }
+shared_text() {
+  echo "this macOS user holds the TestFlight release (its key, config or hourly agent), and a pull request's app in the simulator can read it. Run the box as another macOS user (docs/ios/mac-box.md), or set LET_PR_APPS_READ_MY_RELEASE_KEY=1 in $CONF"
+}
+# shared_warnings: what else this user holds that such an app can read. Many people have these, so it is said, not refused.
+shared_warnings() {
+  if has_release && may_run_prs; then echo "WARNING: LET_PR_APPS_READ_MY_RELEASE_KEY=1: a pull request's app in the simulator can read the TestFlight release's key"; fi
+  if grep -qs "PRIVATE KEY" "$HOME"/.ssh/*; then echo "WARNING: ~/.ssh holds a private key, and a pull request's app in the simulator can read it"; fi
+  if [ -s "$HOME/.git-credentials" ] || [ -s "$HOME/.config/git/credentials" ]; then echo "WARNING: this user has a git credentials file, and a pull request's app in the simulator can read it"; fi
+}
+
 # the repo is public: git_ (common.sh) uses no login, and leaves none where a job could find it
 fetch_main() {
   [ -d "$CLONE" ] || git_ clone -q --bare "https://github.com/$repo.git" "$CLONE" 2>/dev/null || return 1
