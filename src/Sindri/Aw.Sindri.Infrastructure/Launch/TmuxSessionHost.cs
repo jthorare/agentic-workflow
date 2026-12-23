@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Infrastructure.Launch;
@@ -127,23 +126,6 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         {
             return 0;
         }
-    }
-
-    /// <summary>Types <paramref name="text"/> and Enter into the session's pane (the idle sweep's one re-prompt).</summary>
-    /// <param name="host">The session.</param>
-    /// <param name="text">One line, typed literally.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>True when tmux took both keys; false when the session is gone or tmux could not be asked.</returns>
-    internal async ValueTask<bool> SendLine(HostRef host, string text, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(host);
-        var sent = await TypeThenEnter(host, text, cancellationToken).ConfigureAwait(false);
-        if (sent == CardReplySend.Unknown)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-
-        return sent == CardReplySend.Sent;
     }
 
     /// <inheritdoc/>

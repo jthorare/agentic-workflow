@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
@@ -8,6 +9,9 @@ internal sealed partial class TmuxSessionHost
 {
     // why: Codex reads an Enter that follows typed text at once as part of a paste, so it adds a new line and submits nothing
     private static readonly TimeSpan _submitPause = TimeSpan.FromMilliseconds(500);
+
+    // why: one line at a time per session, or another line lands in the input box before this one's Enter (issue 5823)
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _typing = new(StringComparer.Ordinal);
 
     // The session's command is exec'ed (TmuxLaunchScript), so no shell is behind the agent: when it exits, the pane is dead and takes no input.
     internal async ValueTask<bool> AcceptsInput(HostRef host, CancellationToken cancellationToken)
@@ -29,12 +33,73 @@ internal sealed partial class TmuxSessionHost
 
     internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken)
     {
-        if (!await AcceptsInput(host, cancellationToken).ConfigureAwait(false))
+        var typing = Typing(host);
+        await typing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            return CardReplySend.Refused;
+            if (!await AcceptsInput(host, cancellationToken).ConfigureAwait(false))
+            {
+                return CardReplySend.Refused;
+            }
+
+            return await TypeThenEnter(host, line, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = typing.Release();
+        }
+    }
+
+    /// <summary>Types <paramref name="text"/> and Enter into the session's pane, after any line being typed into it.</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="text">One line, typed literally.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when tmux took both keys; false when the session is gone or tmux could not be asked.</returns>
+    internal async ValueTask<bool> SendLine(HostRef host, string text, CancellationToken cancellationToken)
+    {
+        var typing = Typing(host);
+        await typing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return await TypeThenRelease(typing, host, text, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>As <see cref="SendLine"/>, but types nothing when a line is being typed into the session.</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="text">One line, typed literally.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What became of the line.</returns>
+    internal async ValueTask<NudgeSent> TrySendLine(HostRef host, string text, CancellationToken cancellationToken)
+    {
+        var typing = Typing(host);
+        if (!await typing.WaitAsync(TimeSpan.Zero, cancellationToken).ConfigureAwait(false))
+        {
+            return NudgeSent.Busy;
         }
 
-        return await TypeThenEnter(host, line, cancellationToken).ConfigureAwait(false);
+        return await TypeThenRelease(typing, host, text, cancellationToken).ConfigureAwait(false) ? NudgeSent.Typed : NudgeSent.NotTyped;
+    }
+
+    private SemaphoreSlim Typing(HostRef host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return _typing.GetOrAdd(host.Name, static _ => new SemaphoreSlim(1, 1));
+    }
+
+    private async ValueTask<bool> TypeThenRelease(SemaphoreSlim typing, HostRef host, string text, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var sent = await TypeThenEnter(host, text, cancellationToken).ConfigureAwait(false);
+            if (sent == CardReplySend.Unknown)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            return sent == CardReplySend.Sent;
+        }
+        finally
+        {
+            _ = typing.Release();
+        }
     }
 
     // Refused: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.

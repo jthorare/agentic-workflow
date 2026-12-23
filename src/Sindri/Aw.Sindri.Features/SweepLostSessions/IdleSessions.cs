@@ -38,8 +38,7 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
 
             if (action == IdleAction.Nudge)
             {
-                _ = await nudges.Send(launch, Reprompt, cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged: the session then ends StalledAfter later
-                reads.Nudged(launch, now);
+                await Nudge(launch, now, cancellationToken).ConfigureAwait(false);
             }
             else if ((await session.End(launch, SessionEndReason.Idle, exitCode: null, cancellationToken).ConfigureAwait(false)).IsSuccess)
             {
@@ -49,5 +48,14 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
         }
 
         return ended;
+    }
+
+    private async ValueTask Nudge(LaunchId launch, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // why: busy means a card reply or a timer's line is being typed; its prompt restarts the idle clock, and if it doesn't the next sweep tries again
+        if (await nudges.TrySend(launch, Reprompt, cancellationToken).ConfigureAwait(false) != NudgeSent.Busy)
+        {
+            reads.Nudged(launch, now);   // a host that can't type still counts as nudged: the session then ends StalledAfter later
+        }
     }
 }
