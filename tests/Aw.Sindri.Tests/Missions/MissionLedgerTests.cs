@@ -1,6 +1,7 @@
 using Aw.Kernel.Data;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Tests.Ledger;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 
