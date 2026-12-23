@@ -3,6 +3,7 @@ using Aw.Transcripts.Core;
 using Aw.Transcripts.Core.Ports;
 using Aw.Transcripts.Core.Refs;
 using Aw.Transcripts.Core.Sessions;
+using Aw.Transcripts.Core.Turns;
 using Aw.Transcripts.Infrastructure.Files;
 using Aw.Transcripts.Infrastructure.Reading;
 using Aw.Transcripts.Infrastructure.Repos;
@@ -16,8 +17,10 @@ namespace Aw.Transcripts.Infrastructure;
 /// </summary>
 /// <param name="settings">The roots.</param>
 /// <param name="reader">Reads one file.</param>
-internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, TranscriptFileReader reader) : ITranscriptCorpus
+internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, TranscriptFileReader reader) : ITranscriptCorpus, ILastAgentReply
 {
+    private const int TailBytes = 4 * 1024 * 1024;
+
     private readonly RepoResolver _repos = new(settings.WorktreeRoots);
 
     public async ValueTask<Result<IReadOnlyList<TranscriptSession>>> ListSessions(SessionQuery query, CancellationToken cancellationToken)
@@ -59,6 +62,20 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         var file = matches[0];
         var read = await new SessionDedupe(reader, all).Turns(file, withTurns: true, cancellationToken).ConfigureAwait(false);
         return read.Map(r => new SessionTranscript(Session(file, r.Parsed, r.HumanTurns, all), r.Turns, r.Parsed.SkippedLines));
+    }
+
+    public async ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken)
+    {
+        var file = TranscriptFileFinder.Find(settings.Roots)
+            .Where(f => !f.IsSubagentByPlace && Path.GetFileNameWithoutExtension(f.Path).EndsWith(agentSession, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(static f => f.ModifiedAt);
+        if (file is null)
+        {
+            return null;
+        }
+
+        var read = await reader.Read(file, cancellationToken, tailBytes: TailBytes).ConfigureAwait(false);
+        return read.IsError ? null : TurnAssembler.Assemble(file.SessionOf(), read.Value.Entries).LastOrDefault(static t => t.Role == TurnRole.Assistant)?.Text;
     }
 
     private TranscriptSession Session(TranscriptFile file, ParsedFile parsed, int humanTurns, IReadOnlyList<TranscriptFile> all)

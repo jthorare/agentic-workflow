@@ -19,12 +19,17 @@ public sealed class BoardCardSlicesTests
 
     private static UpsertBoardCardService Upsert(BoardCardsHarness h) => new(h.Cards(), h.Boards.Slice.Callers);
 
+    private sealed class NothingSaid : IAgentLastMessage
+    {
+        public ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+    }
+
     private static GetBoardCardService Read(BoardCardsHarness h)
     {
         var none = new NoCardReplies();
         var views = h.Boards.Views.Views;
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none);
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets));
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid()));
     }
 
     [Fact, Trait("Lane", "unit")]

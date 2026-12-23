@@ -136,7 +136,7 @@
       </StackPanel>
 
       <!-- Main Body: Live Agent Chat (default when card has a live session) -->
-      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
+      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
         <Border x:Name="DetailWaitingBanner" Grid.Row="0" Classes="board-detail-waiting" IsVisible="{Binding SelectedCard.HasWaitingQuestion}">
           <StackPanel Spacing="4">
             <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.Attention}" Text="⏳ WAITING FOR YOUR ANSWER" />
@@ -145,6 +145,9 @@
         </Border>
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
         <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" MinHeight="200" />
+        <ScrollViewer x:Name="DetailLastMessage" Grid.Row="3" MaxHeight="240" IsVisible="{Binding HasLastMessage}" HorizontalScrollBarVisibility="Disabled">
+          <SelectableTextBlock x:Name="DetailLastMessageText" Classes="body" Text="{Binding LastMessageText}" TextWrapping="Wrap" AutomationProperties.Name="The agent's last message" />
+        </ScrollViewer>
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->
