@@ -72,7 +72,8 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         }
 
         var found = new List<CardReplyTarget>();
-        foreach (var node in nodes.Value.Where(static n => n.Status == NodeRunStatus.Waiting))
+        // why: the workflow leaves an 'ask_owner' node 'running' while it waits, so the posted question says whether a node asks, not its status (issue 5813)
+        foreach (var node in nodes.Value.Where(static n => n.Status is NodeRunStatus.Running or NodeRunStatus.Waiting))
         {
             var answer = new GraphAnswer(run.Id, node.NodeId, Text: null, Choice: null, By: string.Empty) { Item = node.ItemIndex > 0 ? node.ItemIndex : null };
             var asked = await ledger.ByKey(QuestionAsks.Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
@@ -100,6 +101,8 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
                 QuestionSequence = asked.Value.Sequence,
                 Question = payload.Value.Question,
                 Choices = payload.Value.Choices,
+                Observed = payload.Value.Observed,
+                Recommended = payload.Value.Recommended,
             });
         }
 
