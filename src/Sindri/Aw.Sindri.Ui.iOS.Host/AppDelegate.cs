@@ -60,15 +60,24 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
             return;
         }
 
-        nint task = 0;
-        task = application.BeginBackgroundTask(() => application.EndBackgroundTask(task));
+        var task = UIApplication.BackgroundTaskInvalid;
+        task = application.BeginBackgroundTask(EndTask);
         try
         {
             await _app.Leave().ConfigureAwait(true);
         }
         finally
         {
-            application.EndBackgroundTask(task);
+            EndTask();
+        }
+
+        void EndTask()
+        {
+            var id = Interlocked.Exchange(ref task, UIApplication.BackgroundTaskInvalid);
+            if (id != UIApplication.BackgroundTaskInvalid)
+            {
+                application.EndBackgroundTask(id);
+            }
         }
     }
 
