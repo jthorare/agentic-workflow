@@ -26,6 +26,7 @@ internal static class FailureText
         [LinkFailure.ConnectionLost] = "connection lost",
         [LinkFailure.ForwardingRefused] = "ssh allows no tunnels",
         [LinkFailure.SavedIdentityUnreadable] = "saved identity can't be read",
+        [LinkFailure.SindriDataUnreadable] = "can't reach its data",
         [LinkFailure.Cancelled] = "stopped",
         [LinkFailure.Other] = "something went wrong",
     };
@@ -71,6 +72,8 @@ internal static class FailureText
             PhoneTone.Warning, "This phone's access ended", $"{c.Name} no longer accepts this phone. Pair it again to keep going. Your ssh sign-in still works.", new("Pair again", FailureAction.PairAgain)),
         [LinkFailure.SavedIdentityUnreadable] = static c => Card(
             PhoneTone.Error, $"Can't read the saved identity of {c.Name}", "This phone can't compare fingerprints, so it didn't connect. Check the fingerprint on the computer, then pair again.", new("Check the fingerprint and pair again", FailureAction.CheckAgain)),
+        [LinkFailure.SindriDataUnreadable] = static c => Card(
+            PhoneTone.Warning, "Can't reach Sindri's data. Try again.", $"Sindri on {c.Name} answered, but it couldn't read its own data. This phone is still paired.", _again),
         [LinkFailure.ForwardingRefused] = static c => new FailureCard(
             PhoneTone.Warning,
             Stop,

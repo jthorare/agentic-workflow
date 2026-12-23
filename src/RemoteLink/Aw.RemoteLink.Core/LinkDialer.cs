@@ -280,6 +280,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             CheckKind.Ok => null,
             CheckKind.Lost => DialOutcome.Stop(LinkFailure.AccessEnded, "the computer no longer knows this phone"),
             CheckKind.NoAnswer => DialOutcome.Stop(LinkFailure.Unreachable, "nothing answered through the forward"),
+            CheckKind.DataUnreadable => DialOutcome.Stop(LinkFailure.SindriDataUnreadable, "Sindri on the computer can't read its data"),
             CheckKind.Other => DialOutcome.Stop(LinkFailure.Other, "the computer's Sindri gave an answer this app doesn't take"),
             _ => DialOutcome.Stop(LinkFailure.Other, "the computer's Sindri gave an answer this app doesn't take"),
         };
