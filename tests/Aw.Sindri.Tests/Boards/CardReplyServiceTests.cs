@@ -1,0 +1,204 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>A reply from a card to its agent's terminal, and its release, over a real ledger file with a stand-in terminal.</summary>
+[Trait("Lane", "integration")]
+public sealed class CardReplyServiceTests : IDisposable
+{
+    private const string First = "11111111-1111-4111-8111-111111111111";
+    private const string Second = "22222222-2222-4222-8222-222222222222";
+    private const string Line = "go on";
+
+    private static readonly BoardCardId _card = BoardCardId.From("crd-1");
+    private static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('a', 32));
+
+    private readonly TempHome _home = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => _home.Dispose();
+
+    [Fact]
+    public async Task A_reply_is_sent_and_recorded_once_and_the_same_id_sends_nothing_again()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var first = await w.Reply(First);
+        var again = await w.Reply(First);
+
+        Assert.Equal("delivered", first.Value.Outcome);
+        Assert.Equal("delivered", again.Value.Outcome);
+        Assert.Equal([Line], w.Terminal.Sent);
+        Assert.Equal(1, await w.Count(EventTypes.BoardCardReplyRequested));
+        Assert.Equal(1, await w.Count(EventTypes.BoardCardReplied));
+    }
+
+    [Fact]
+    public async Task An_uncertain_send_keeps_the_destination_until_it_is_released()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Unknown;
+
+        var lost = await w.Reply(First);
+        var repeated = await w.Reply(First);
+        w.Terminal.Next = CardReplySend.Sent;
+        var blocked = await w.Reply(Second);
+
+        Assert.Equal("uncertain", lost.Value.Outcome);
+        Assert.Equal("uncertain", repeated.Value.Outcome);
+        Assert.True(blocked.IsError);
+        Assert.Contains("target_busy", blocked.Error.Message, StringComparison.Ordinal);
+        Assert.Single(w.Terminal.Sent);
+
+        var released = await w.Release(First);
+        var next = await w.Reply(Second);
+
+        Assert.Equal("released", released.Value.Outcome);
+        Assert.Equal("delivered", next.Value.Outcome);
+        Assert.Equal(2, w.Terminal.Sent.Count);
+        Assert.Equal(1, await w.Count(EventTypes.BoardCardReplyReconciled));
+    }
+
+    [Fact]
+    public async Task A_refusal_from_the_sender_is_recorded_and_frees_the_destination()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Refused;
+
+        var refused = await w.Reply(First);
+        w.Terminal.Next = CardReplySend.Sent;
+        var next = await w.Reply(Second);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(SindriErrors.InvalidInput.Code, refused.Error.Code);
+        Assert.Equal(1, await w.Count(EventTypes.BoardCardReplyRejected));
+        Assert.Equal("delivered", next.Value.Outcome);
+    }
+
+    private sealed class Terminal : ICardReplyTerminal
+    {
+        public CardReplySend Next { get; set; } = CardReplySend.Sent;
+
+        public List<string> Sent { get; } = [];
+
+        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
+        {
+            Sent.Add(line);
+            return ValueTask.FromResult(Next);
+        }
+    }
+
+    private sealed record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases)
+    {
+        public static async Task<World> Start(string home)
+        {
+            var slice = new SliceHarness();
+            var probe = new FakeProcessProbe();
+            var stores = SqliteStores.Create(home, slice.Clock, probe);
+            var grant = (await stores.Lease.Acquire(probe.Self(), Token)).Value;
+            slice.Held.Hold(grant);
+            var ledger = Assert.IsType<SqliteLedger>(stores.Ledger);
+            var added = new BoardCardAdded(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null);
+            _ = (await ledger.Append(slice.Events.Entry(EventTypes.BoardCardAdded, added, "board.card.added:crd-1"), grant, Token)).Value;
+
+            var database = new LedgerDatabase(new SindriSettings(home, Path.Combine(home, "profile.yaml")), slice.Clock);
+            var store = new CardReplyStore(new ReplyReservations(ledger, slice.Events, new FakeSindriHome(home), new PassThroughScrubber()), ledger, database, slice.Events);
+            var records = new CardReplyRecords(store, ledger, slice.Held);
+            var terminal = new Terminal();
+            var views = new LiveLaunch();
+
+            // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
+            var targets = new CardReplyTargets(views, null!, ledger, slice.Events, terminal);
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers);
+            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, slice.Callers));
+        }
+
+        public async Task<Result<ReplyToCardResponse>> Reply(string id)
+        {
+            var detail = (await new OneCard().Get(_card, Token)).Value!;   // why: the stub always has the card
+            var resolved = await Targets.Resolve(detail, Token);
+            return await Replies.Handle(new ReplyToCardRequest(_card.Value, id, Line, ExpectedVersion: 1, resolved.Value.Token), Token);
+        }
+
+        public async Task<Result<ReplyToCardResponse>> Release(string id) => await Releases.Handle(new ReleaseCardReplyRequest(_card.Value, id), Token);
+
+        public async Task<int> Count(string type) => (await Ledger.ReadAfter(0, 1000, Token)).Value.Count(e => string.Equals(e.Envelope.Type, type, StringComparison.Ordinal));
+    }
+
+    private sealed class OneCard : IBoardCards
+    {
+        public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
+        {
+            var row = new BoardCardRow(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch);
+            var link = new BoardCardLinkView("session", "claude-code/" + LaunchSessionName.For(_launch), KnownInstants.Epoch, From: null, Primary: false);
+            return ValueTask.FromResult(Results.Success<BoardCardDetail?>(new BoardCardDetail(row, [link], [])));
+        }
+
+        public ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<BoardCardWritten>> Link(BoardCardLinking link, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<BoardCardWritten>> Reopen(BoardCardReopening reopen, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<BoardCardWritten>>> ReopenReverted(string revertedPr, string revertPr, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<BoardCardWritten>> SetHandsOff(BoardCardFlagging flag, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<BoardCardWritten>> Move(BoardCardMoving move, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    /// <summary>Views that hold one live launch and no workflow run.</summary>
+    private sealed class LiveLaunch : IViewReader
+    {
+        public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
+            where TRow : class
+        {
+            var row = new LaunchRow(
+                _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "engine", LaunchState.Started,
+                KnownInstants.Epoch, OutcomeAt: null, Code: null, Message: null, Stage: null, SessionId: null, ReportedSessionId: null,
+                TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, Ended: null,
+                new LaunchStep(), Sequence: 1);
+            return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(row is TRow found ? [found] : []));
+        }
+
+        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class => throw new NotSupportedException();
+
+        public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+            where TRow : class => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+            where TRow : class => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
+            where TRow : class => throw new NotSupportedException();
+
+        public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<ProjectorState?>> State(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}
