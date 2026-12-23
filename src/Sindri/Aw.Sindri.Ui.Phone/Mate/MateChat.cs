@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// and the Mate never gets it twice; nothing is sent again by itself. It reads every second while something is on its way, else every five, and only while it is seen.
 /// </summary>
 #pragma warning disable CA1001 // why: Shown(false) disposes the source, and the tab says it whenever the chat, the app or the link goes
-internal sealed class MateChat : ObservableObject
+internal sealed partial class MateChat : ObservableObject
 #pragma warning restore CA1001
 {
     // why: the server may see a new Mate's session only some seconds after its start
@@ -150,57 +150,6 @@ internal sealed class MateChat : ObservableObject
         {
             // The chat left the screen.
         }
-    }
-
-    // True when newer messages follow the ones it took.
-    private async Task<bool> ReadOnce(CancellationToken stop)
-    {
-        var read = await _read(_after, _conversation, stop).ConfigureAwait(true);
-        stop.ThrowIfCancellationRequested();
-        if (read.IsError)
-        {
-            Status = "Couldn't read the chat: " + UntrustedText.Line(read.Error.Message);
-            return false;
-        }
-
-        var before = _after;
-        Take(read.Value);
-        return read.Value.More && _after != before;
-    }
-
-    private void Take(MateMessagesView view)
-    {
-        HasChat = view.Conversation is not null;
-        IsWorking = Is(view.State, "working");
-        IsAsking = Is(view.State, "asking");
-        if (view.Conversation is { } conversation)
-        {
-            _missingSince = null;
-            Take(view, conversation);
-            return;
-        }
-
-        _missingSince ??= _clock.GetUtcNow();
-        Status = _clock.GetUtcNow() - _missingSince < _patience ? MateChatWords.Waiting : MateChatWords.NoChat;
-    }
-
-    private void Take(MateMessagesView view, string conversation)
-    {
-        if (_conversation is not null && !Is(_conversation, conversation))
-        {
-            _lines.Leave();
-            _after = null;
-        }
-
-        _conversation = conversation;
-        _typedFor = Draft.Length == 0 ? null : _typedFor ?? conversation;
-        if (view.Earlier)
-        {
-            _lines.Divide(_after is null ? MateChatWords.Older : MateChatWords.LeftOut);
-        }
-
-        _after = _lines.Take(view.Messages ?? [], _after);
-        Status = Lines.Count == 0 ? MateChatWords.Nothing : null;
     }
 
     private async Task Deliver()
