@@ -63,6 +63,20 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.Equal([agent, checks, reviewed], coloured, StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_done_card_shows_no_failure()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Board
+            .Replace("In Progress", "Done", StringComparison.Ordinal)
+            .Replace("\"conflict\":null", "\"conflict\":true", StringComparison.Ordinal)
+            .Replace("\"updatedAt\":\"2026-01-01T00:00:00Z\"}", "\"updatedAt\":\"2026-01-01T00:00:00Z\"},\"latestRun\":{\"runId\":\"r1\",\"workflow\":\"w\",\"status\":\"failed\"}", StringComparison.Ordinal));
+        await _tab.Load();
+
+        await _tab.Columns[1].Open.Run();
+
+        Assert.Equal([new("AW-1", PhoneTone.Neutral), new PhoneChip("o/r#2", PhoneTone.Neutral)], Assert.Single(_tab.Cards).Chips);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
