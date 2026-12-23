@@ -107,8 +107,11 @@ public static class CiGate
             "PASS" => check.State,
             _ => check.Bucket,
         };
-        return string.Equals(check.State, word, StringComparison.OrdinalIgnoreCase) || string.Equals(check.State, check.Bucket, StringComparison.OrdinalIgnoreCase)
-            ? word
-            : $"{check.State} ({word})";
+        if (string.Equals(check.State, word, StringComparison.OrdinalIgnoreCase))
+        {
+            return check.State;
+        }
+
+        return string.Equals(check.State, check.Bucket, StringComparison.OrdinalIgnoreCase) ? word : $"{check.State} ({word})";
     }
 }
