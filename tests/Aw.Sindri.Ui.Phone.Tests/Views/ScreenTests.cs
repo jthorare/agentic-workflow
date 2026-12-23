@@ -1,8 +1,11 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -18,6 +21,9 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 public sealed class ScreenTests
 {
     private const double Finger = 44;
+
+    // The height a keyboard leaves in the typing tests.
+    private const double Left = 180;
     private const double Column = 600;
 
     // The Duo's screens in points, without the 85 on the right that iOS keeps for the time and the battery. "narrow" is the smallest iPhone width.
@@ -89,6 +95,84 @@ public sealed class ScreenTests
     [Fact]
     public Task The_safe_area_is_kept_clear_once_by_this_view_and_not_by_avalonia_too() => OnUi(static () =>
         Assert.False(TopLevel.GetAutoSafeAreaPadding(new PhoneView())));
+
+    [Theory]
+    [InlineData("duo-closed")]
+    [InlineData("duo-open")]
+    public Task A_keyboard_that_went_away_gives_the_space_back(string pose) => OnUi(() =>
+    {
+        // why: iOS gives the keyboard's size also as it goes away
+        var (width, height) = _poses[pose];
+        var keyboard = new Rect(0, height, width, height * 0.4);
+        var edges = new Thickness(0, 0, 85, 34);
+        var view = new PhoneView();
+
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Open, keyboard));
+        Assert.Equal(new Thickness(0, 0, 85, height * 0.4), view.Slot.Margin);
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Closed, keyboard));
+        Assert.Equal(edges, view.Slot.Margin);
+        Assert.Equal(0, PhoneView.Covered(state: null, keyboard));
+    });
+
+    // On the Duo a keyboard of 40% leaves these two boxes clear without any scrolling. So the keyboard here leaves less than they need, to put them under it.
+    [Theory]
+    [InlineData("duo-closed", "Host")]
+    [InlineData("duo-closed", "Port")]
+    [InlineData("duo-open", "Host")]
+    [InlineData("duo-open", "Port")]
+    public Task The_box_being_typed_in_stays_above_the_keyboard(string pose, string box) => OnUi(() =>
+    {
+        var (width, height) = _poses[pose];
+        var (window, view) = OpenForm(width, height);
+        var typing = Box(view, box);
+        Assert.True(typing.Focus());
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(typing.TranslatePoint(default, window)!.Value.Y + typing.Bounds.Height > Left);
+        view.Fit(default, height - Left);
+        Dispatcher.UIThread.RunJobs();
+
+        AssertAbove(typing, window, Left);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("duo-closed")]
+    [InlineData("duo-open")]
+    public Task The_screen_follows_the_focus_to_the_next_box(string pose) => OnUi(() =>
+    {
+        var (width, height) = _poses[pose];
+        var (window, view) = OpenForm(width, height);
+        Assert.True(Box(view, "Host").Focus());
+        view.Fit(default, height - Left);
+        Dispatcher.UIThread.RunJobs();
+
+        var next = Box(view, "Port");
+        Assert.True(next.Focus(NavigationMethod.Tab));
+        Dispatcher.UIThread.RunJobs();
+
+        AssertAbove(next, window, Left);
+        window.Close();
+    });
+
+    private static (Window Window, PhoneView View) OpenForm(double width, double height)
+    {
+        var view = new PhoneView();
+        view.Slot.Content = PhoneFixtures.Make("2-add-computer");
+        var window = new Window { Width = width, Height = height, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, view);
+    }
+
+    private static TextBox Box(PhoneView view, string name) =>
+        view.GetVisualDescendants().OfType<TextBox>().Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
+
+    private static void AssertAbove(TextBox box, Window window, double edge)
+    {
+        var top = box.TranslatePoint(default, window)!.Value.Y;
+        Assert.True(top >= 0 && top + box.Bounds.Height <= edge, string.Create(CultureInfo.InvariantCulture, $"the box is at {top} to {top + box.Bounds.Height}, and the keyboard starts at {edge}"));
+    }
 
     private static Window Open(string name, string pose = "duo-closed")
     {

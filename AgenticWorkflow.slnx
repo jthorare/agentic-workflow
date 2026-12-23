@@ -124,7 +124,9 @@
     <Project Path="tests/Aw.Sindri.Ui.Frames.Home.Tests/Aw.Sindri.Ui.Frames.Home.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Pages.Tests/Aw.Sindri.Ui.Frames.Pages.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Panels.Tests/Aw.Sindri.Ui.Frames.Panels.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Ui.Frames.Services.Tests/Aw.Sindri.Ui.Frames.Services.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Shell.Tests/Aw.Sindri.Ui.Frames.Shell.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Ui.Frames.SystemPage.Tests/Aw.Sindri.Ui.Frames.SystemPage.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Workflows.Tests/Aw.Sindri.Ui.Frames.Workflows.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Phone.Tests/Aw.Sindri.Ui.Phone.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Testing/Aw.Sindri.Ui.Testing.csproj" />

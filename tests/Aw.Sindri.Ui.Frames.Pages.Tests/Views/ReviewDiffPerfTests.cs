@@ -7,10 +7,11 @@ using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.ReviewPage;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 
-namespace Aw.Sindri.Ui.Tests.ReviewPage;
+namespace Aw.Sindri.Ui.Frames.Pages.Tests.Views;
 
 /// <summary>
 /// A big PR stays cheap (#5525 R2): 200 files of 100 lines (20,000 diff lines) open with only the first files unfolded, and scrolling the whole page builds a screenful at a time. The test
@@ -55,7 +56,7 @@ public sealed class ReviewDiffPerfTests : FrameHost
     [Fact]
     public Task A_200_file_20000_line_diff_opens_folded_past_the_budget_and_scrolls_a_screenful_at_a_time() => OnUi(async () =>
     {
-        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewDiffVirtualTests.BigDiff(Files, LinesPerFile));
+        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewDiffFixture.BigDiff(Files, LinesPerFile));
         var (window, shell) = await Connected(width: 1440, height: 900);
         var timer = Stopwatch.StartNew();
 
@@ -77,7 +78,7 @@ public sealed class ReviewDiffPerfTests : FrameHost
     [Fact]
     public Task Unfolding_every_file_of_the_same_diff_still_builds_only_the_rows_in_view() => OnUi(async () =>
     {
-        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewDiffVirtualTests.BigDiff(Files, LinesPerFile));
+        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewDiffFixture.BigDiff(Files, LinesPerFile));
         var (window, shell) = await Connected(width: 1440, height: 900);
         shell.Navigate(DeepLink.ForReview("acme/api", 2071));
         await Until(window, () => shell.IsReviewPageShown && shell.ReviewPage.State == ReviewPageState.Ready && Visible(window, "ReviewDiffLine"), "the review page never showed its diff");
