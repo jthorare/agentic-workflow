@@ -165,6 +165,14 @@ internal static class WorkflowReadScenarios
         return await Ask(host, Get(RunRoute(1), human));
     }
 
+    /// <summary>One finished run of an active workflow, with step outputs, for a test that reads it.</summary>
+    internal static async Task<string> SeedFinishedRun(GoldenHost host, CancellationToken ct)
+    {
+        await Create(host, _morning, _morningSlug, "Morning check", activate: true, ct);
+        await FinishedRun(host, ct);
+        return RunRoute(1);
+    }
+
     private static string RunRoute(int occurrence) => $"/sindri/workflow-runs/{Uri.EscapeDataString(WorkflowRunId.Of(_morningSlug, 1, occurrence).Value)}";
 
     private static GraphSpec Spec(string name) =>
