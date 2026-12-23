@@ -112,6 +112,16 @@ contain explicit `Goal:`, `Acceptance criteria:` and `Proof command:` lines.
    If the ticket has no clear expected behaviour, **Ask the user** once for it — that sentence is the
    acceptance target for everything after it.
 3. `bugfix-state init --state "$STATE" --ticket "$STATE/ticket.json"`
+4. When the ticket has an id, look for work already started on it:
+
+   ```bash
+   bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prior-work.sh" <ticket>
+   ```
+
+   For each pull request or branch it lists, read the diff and the ticket's handover comments. Continue from it:
+   start the working branch at its head (`origin/<branch>`) and keep its failing test if it fails for the ticket's
+   symptom. Don't continue when it is wrong, stale or not fetched here; write which and why in `resolution.md`, so
+   two branches never carry the same fix unexplained. Exit 1 means nobody knows whether work exists; say so there.
 
 ## Phase 2 — Investigate
 
@@ -405,7 +415,7 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=bugFixOrchestrator`; 
 
 - **Prefix.** `PREFIX="${AW_SINDRI_BRANCH%/work}"`. Name the working branch `$PREFIX/fix`, each candidate `$PREFIX/a<attempt>` (mode B: `$PREFIX/a<attempt>-h<hypothesis#>`). Never `bugfix/<ticket-slug>`.
 - **One implementer at a time, in this worktree.** No `git worktree add`: create each candidate with `git checkout -b $PREFIX/a<attempt> <baseline-commit>` and run the implementers one after the other (mode B's two implementers run in sequence, each from the baseline commit). Skip the worktree removals; the Step's worktree goes with the run.
-- **Push.** After Phase 6, with `status` `resolved`: `git push origin <winning branch>:refs/heads/$AW_SINDRI_BRANCH`, open it as a **draft** PR (`gh pr create --draft`, body from `resolution.md`), and put its URL in `pr`. Any other status: push and open nothing, leave `pr` out. A Sindri Step never runs the PR champion loop: Sindri's workflow owns the review, address and ready Steps on this PR. Then `git checkout --detach` so the next Step (addressReview) can check the branch out in its own worktree.
+- **Push.** After Phase 6, with `status` `resolved`: `git push origin <winning branch>:refs/heads/$AW_SINDRI_BRANCH`, open it as a **draft** PR with `gh pr create --draft --body-file <body.md>` and put its URL in `pr`. Write `<body.md>` from the template in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/pr-body.md` (read it): the repo's own PR template wins, and the report in `resolution.md` goes into its Agent Notes, never in place of its headings. When the repo has `scripts/ci/check-pr-description.mjs`, run `node scripts/ci/check-pr-description.mjs --body-file <body.md>` and fix every error before `gh pr create`. Any other status: push and open nothing, leave `pr` out. A Sindri Step never runs the PR champion loop: Sindri's workflow owns the review, address and ready Steps on this PR. Then `git checkout --detach` so the next Step (addressReview) can check the branch out in its own worktree.
 - **No Linear offer.** Skip Phase 6 step 3 and say in `summary` that nothing was posted to Linear.
 - **Questions become `waiting`.** The three asks (no clear expected behaviour in Phase 1, the check passed so the bug is not reproduced in Phase 3, the check script is broken after one repair) go in `waiting` as the output contract describes, in place of AskUserQuestion. The dirty-tree preflight in Phase 3 is not an ask here: the Step's tree is clean, and if it is not, stop as `unresolved` and say why in `summary`.
 - **No ship chain**: the push and PR above are the ship step; skip Phase 6 step 5's chain and step 6.

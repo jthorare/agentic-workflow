@@ -38,11 +38,18 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when there is history to show.</summary>
     public bool HasReplyHistory => _replyDetail?.Replies is { Count: > 0 };
 
+    // why: Clean folds all white space into one space, so it runs on each line and the message keeps its lines
+    /// <summary>The agent's whole last message, which the terminal pane may cut off.</summary>
+    public string LastMessageText => string.Join('\n', (_replyDetail?.Reply?.LastMessage ?? string.Empty).Split('\n').Select(BoardText.Clean)).Trim();
+
+    /// <summary>True when there is a last message to show.</summary>
+    public bool HasLastMessage => LastMessageText.Length > 0;
+
     /// <summary>Where the reply goes, or why it cannot.</summary>
     public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
     {
         null => "Checking destination…",
-        { Route: var route, Availability: var availability } state when string.Equals(availability, "ready", StringComparison.Ordinal) && string.Equals(route, "question", StringComparison.Ordinal) => "Answers the run's question: " + BoardText.Clean(state.Question ?? string.Empty),
+        { Route: var route, Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) && string.Equals(route, "question", StringComparison.Ordinal) => "Answers the run's question.",
         { Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) => "Goes to the live agent terminal (one line).",
         { Availability: "busy" } => "Another reply is sending.",
         var state => BoardText.Clean(state.Reason ?? "No destination."),
@@ -90,12 +97,20 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Sends the draft once.</summary>
     internal async Task SendReply(CancellationToken cancellationToken)
     {
-        if (!CanSendReply || _url is not { } api || _replyCard is not { } card || _replyDetail is not { Card: { } version, Reply.Target: { } target })
+        if (CanSendReply)
+        {
+            await Deliver(ReplyDraft, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    // one send of a typed reply or a chosen answer
+    private async Task Deliver(string text, CancellationToken cancellationToken)
+    {
+        if (_url is not { } api || _replyCard is not { } card || _replyDetail is not { Card: { } version, Reply.Target: { } target })
         {
             return;
         }
 
-        var text = ReplyDraft;
         (_replySending, ReplyNote) = (true, "Sending…");
         ReplyChanged();
         var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
@@ -148,5 +163,6 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
     }
 
-    private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply));
+    private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
+        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput), nameof(LastMessageText), nameof(HasLastMessage));
 }
