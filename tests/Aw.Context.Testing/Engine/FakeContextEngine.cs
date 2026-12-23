@@ -109,7 +109,20 @@ public sealed class FakeContextEngine : IContextEngine
 
     /// <summary>The fake keeps no records: a project read answers like every query (all sources unavailable).</summary>
     public ValueTask<Result<ProjectFactsAnswer>> Projects(ProjectFactsRequest request, ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<ProjectFactsAnswer>>(Down());
+        ValueTask.FromResult<Result<ProjectFactsAnswer>>(Side is { } side ? new ProjectFactsAnswer(side.Viewer, [], [], [], FirstReadDone: true) : Down());
+
+    /// <summary>Gets the canned Linear side reads, the viewer and what changed; null keeps the unavailable answers.</summary>
+    public (UserRef Viewer, LinearSince Changes)? Side { get; private init; }
+
+    /// <summary>An engine whose pickers' read and changes read refuse an agent session's scope, as Context does, and answer any other with the given data.</summary>
+    /// <param name="viewer">The Linear user the project facts name.</param>
+    /// <param name="changes">What <see cref="IssueSince"/> answers.</param>
+    /// <param name="team">What <see cref="IssueLookups"/> answers for a team.</param>
+    /// <returns>The engine.</returns>
+    public static FakeContextEngine WithOwnerOnlySideReads(UserRef viewer, LinearSince changes, Func<string, LinearTeamLookups> team) =>
+        new(probes: null) { Side = (viewer, changes), Lookups = (key, scope) => scope.Caller.Kind == ContextCallerKind.Session ? Refused() : team(key) };
+
+    private static Error Refused() => ContextErrors.SessionsDisabled.With("this read is the owner's, not an agent session's");
 
     /// <summary>The open pull requests <see cref="OpenPulls"/> returns; empty by default.</summary>
     public IReadOnlyList<StoredRecord> Pulls { get; set; } = [];
@@ -182,7 +195,7 @@ public sealed class FakeContextEngine : IContextEngine
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<LinearIssueRow?>> IssueGet(RecordKey key, ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<LinearIssueRow?>>(Down());
+        ValueTask.FromResult(Side is null ? (Result<LinearIssueRow?>)Down() : Results.Success<LinearIssueRow?>(value: null));
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken) =>
@@ -206,7 +219,7 @@ public sealed class FakeContextEngine : IContextEngine
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<LinearSince>> IssueSince(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<LinearSince>>(Down());
+        ValueTask.FromResult(Side is not { } side ? (Result<LinearSince>)Down() : scope.Caller.Kind == ContextCallerKind.Session ? Refused() : side.Changes);
 
     /// <summary>An embed run answers like every query (all sources unavailable) unless the engine came from <see cref="WithEmbed"/>.</summary>
     public ValueTask<Result<EmbedRecordsReport>> Embed(EmbedRecordsRequest request, ContextScope scope, CancellationToken cancellationToken) =>
