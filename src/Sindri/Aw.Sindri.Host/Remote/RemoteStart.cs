@@ -41,6 +41,7 @@ internal sealed partial class RemoteStart(RemoteSwitch access, ILogger<RemoteSta
     {
         try
         {
+            _stopping.Token.ThrowIfCancellationRequested();   // a stop that came before the application had started leaves the port closed
             var opened = await access.Start(_stopping.Token).ConfigureAwait(false);
             if (opened.IsError)
             {

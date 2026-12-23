@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.RemoteAccess;
@@ -16,6 +17,13 @@ internal sealed class TurnRemoteOnService(RemoteSwitch access, RemoteStatusReade
         if (OwnerCaller.Refusal(callers, "Turning remote access on") is { } refused)
         {
             return refused;
+        }
+
+        // why: the owner turns remote access off when something looks wrong; a sandboxed session must not open it again, and only a caller proven to read Sindri's home is not one
+        if (callers.Current is not { Class: CallerClass.Human } and not { HoldsHomeToken: true })
+        {
+            return SindriErrors.AuthRefused.With(
+                "Sindri can't tell that this caller runs outside a sandbox, so it leaves remote access off (fix: run 'sindri remote on' in your own terminal, or in an agent session that isn't sandboxed)");
         }
 
         var turned = await access.On(callers.Current?.Actor ?? "none", cancellationToken).ConfigureAwait(false);
