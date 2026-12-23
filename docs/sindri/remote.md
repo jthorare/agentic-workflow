@@ -187,6 +187,13 @@ Remote access needs no login job: the port is open whenever Sindri runs, and ope
 
 On Linux the command refuses with `SND-REMOTE-006` and installs nothing.
 
+## Starting serve over ssh
+
+`sindri --headless` works from an ssh login.
+
+- **macOS.** A process of an ssh session can't read the login keychain. So the start hands serve to launchd, which runs it in your login session one time. The job file is `serve-once.plist` in the Sindri home, and it isn't installed. With nobody logged in at the Mac, serve runs in the ssh session and the start says so.
+- **Linux.** Serve runs in a session of its own and outlives the ssh login. Some systems end all your processes at logout (`KillUserProcesses=yes`). There, the start prints the commands that keep serve running. Sindri never runs them for you.
+
 ## Health
 
 `sindri doctor` has a `remote` row: off (someone ran `sindri remote off`), on and answering with the count of paired devices, or on with a closed port and the fix. `sindri remote status` prints why a port is closed. On macOS the `remote:daemon` row says whether the optional launchd job is installed. It never warns.
