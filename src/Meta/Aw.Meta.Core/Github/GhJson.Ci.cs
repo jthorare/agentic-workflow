@@ -84,10 +84,10 @@ public static partial class GhJson
         }
 
         var ended = string.Equals(conclusion, "cancelled", StringComparison.Ordinal) ? "cancel" : "fail";
-        return new RequiredCheck("workflow " + Text(run, "name"), finished ? conclusion : Text(run, "status"), finished ? ended : "pending");
+        return new RequiredCheck("workflow " + Text(run, "name"), finished ? conclusion : Text(run, "status"), finished ? ended : "pending") { Link = Text(run, "html_url") };
     }
 
-    /// <summary>Reads `gh pr checks --required --json name,state,bucket`.</summary>
+    /// <summary>Reads `gh pr checks --required --json name,state,bucket,link`.</summary>
     /// <param name="json">The output.</param>
     /// <returns>The checks, or null when the output is not a JSON array.</returns>
     public static IReadOnlyList<RequiredCheck>? Checks(string json)
@@ -99,7 +99,7 @@ public static partial class GhJson
             return document.RootElement.ValueKind == JsonValueKind.Array
                 ? [.. document.RootElement.EnumerateArray()
                     .Where(item => item.ValueKind == JsonValueKind.Object)
-                    .Select(item => new RequiredCheck(Text(item, "name"), Text(item, "state"), Text(item, "bucket")))]
+                    .Select(item => new RequiredCheck(Text(item, "name"), Text(item, "state"), Text(item, "bucket")) { Link = Text(item, "link") })]
                 : null;
         }
         catch (JsonException)
@@ -117,6 +117,6 @@ public static partial class GhJson
         var rows = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(line => line.Split('\t')).ToList();
         return rows.Exists(parts => parts.Length < 2 || parts[0].Trim().Length == 0)
             ? null
-            : [.. rows.Select(parts => new RequiredCheck(parts[0].Trim(), parts[1].Trim(), parts[1].Trim()))];
+            : [.. rows.Select(parts => new RequiredCheck(parts[0].Trim(), parts[1].Trim(), parts[1].Trim()) { Link = parts.Length > 3 ? parts[3].Trim() : string.Empty })];
     }
 }
