@@ -50,7 +50,7 @@ public sealed class MateSayVerbTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var body = request.Method == HttpMethod.Get ? """{"conversation":"a","state":"idle","messages":[],"earlier":false,"more":false}""" : answer ?? throw new HttpRequestException("connection reset");
+            var body = request.Method == HttpMethod.Get ? """{"conversation":"a","state":"idle","messages":[],"earlier":false,"more":false,"continues":false}""" : answer ?? throw new HttpRequestException("connection reset");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
         }
     }

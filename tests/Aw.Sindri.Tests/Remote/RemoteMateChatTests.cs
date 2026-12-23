@@ -54,7 +54,7 @@ public sealed class RemoteMateChatTests : IAsyncLifetime
 
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK), (read.Status, sent.Status, again.Status));
         using var body = JsonDocument.Parse(read.Body);
-        Assert.Equal(["conversation", "earlier", "messages", "more", "state"], body.RootElement.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["continues", "conversation", "earlier", "messages", "more", "state"], body.RootElement.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         var message = Assert.Single(body.RootElement.GetProperty("messages").EnumerateArray());
         Assert.Equal((7, "mate", "private words"), (message.GetProperty("seq").GetInt32(), message.GetProperty("from").GetString(), message.GetProperty("text").GetString()));
         Assert.DoesNotContain(MateChatWorld.Session, read.Body, StringComparison.Ordinal);
