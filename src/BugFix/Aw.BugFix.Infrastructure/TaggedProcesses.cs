@@ -158,6 +158,11 @@ internal static partial class TaggedProcesses
                 return true;
             }
 
+            if (parent == pid)
+            {
+                break;   // its own parent: a strange table must not loop
+            }
+
             pid = parent;
         }
 
