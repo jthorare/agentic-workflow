@@ -1,0 +1,70 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>Typing to the Mate with the keyboard up (issue 5668): the box and Send have the first claim on the room that is left.</summary>
+[Trait("Lane", "integration")]
+public sealed class MateKeyboardTests
+{
+    private const string SixLines = "Look at the pull request for the shop, check why the build is red since this morning, fix it when it is only the format, and tell me first when it is anything else. Then close the old branch and write down what you did, please.";
+
+    public static MatrixTheoryData<string, bool, double> Cases => new(["9-mate", "9d-mate-working", "9e-mate-asks", "9j-mate-command", "9g-mate-new-conversation"], [false, true], [1, 1.5]);
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public Task Send_is_whole_and_above_the_keyboard(string fixture, bool open, double text) => OnUi(() =>
+    {
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            var (width, height) = open ? (866.0, 669.0) : (381.0, 678.0);
+            var view = new PhoneView();
+            view.Slot.Content = PhoneFixtures.Make(fixture);
+            var window = new Window { Width = width, Height = height, Content = view };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var box = window.GetVisualDescendants().OfType<TextBox>().Single(static b => string.Equals(AutomationProperties.GetName(b), "Message Mate", StringComparison.Ordinal));
+            var keep = box.Text;
+            Assert.True(box.Focus());
+            box.Text = string.IsNullOrEmpty(keep) ? SixLines : keep;
+
+            view.Fit(default, height * 0.4);
+            Dispatcher.UIThread.RunJobs();
+
+            var send = window.GetVisualDescendants().OfType<Button>().Single(static b => b is { IsEffectivelyVisible: true, Content: "Send" });
+            AssertWhole(send, window, height * 0.6);
+            AssertWhole(box, window, height * 0.6);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    // Whole: every point of it is inside all that holds it, so nothing cuts it.
+    private static void AssertWhole(Control control, Window window, double edge)
+    {
+        var top = control.TranslatePoint(default, window)!.Value.Y;
+        var bottom = top + control.Bounds.Height;
+        Assert.True(top >= 0 && bottom <= edge + 0.5 && control.Bounds.Height >= 44, string.Create(CultureInfo.InvariantCulture, $"{control.GetType().Name} is at {top} to {bottom}, and the keyboard starts at {edge}"));
+        foreach (var holder in control.GetVisualAncestors().OfType<Control>().Where(static c => c is DockPanel or UserControl))
+        {
+            var from = holder.TranslatePoint(default, window)!.Value.Y;
+            Assert.True(top >= from - 0.5 && bottom <= from + holder.Bounds.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"{control.GetType().Name} at {top} to {bottom} is cut by {holder.GetType().Name} at {from} to {from + holder.Bounds.Height}"));
+        }
+    }
+
+    private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MateKeyboardTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
+}

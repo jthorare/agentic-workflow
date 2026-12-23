@@ -48,6 +48,43 @@ public sealed class MateChatViewTests
         window.Close();
     });
 
+    // why: a bubble's height changes with its width, so the same offset shows another message
+    [Theory]
+    [InlineData(Closed, Open)]
+    [InlineData(Open, Closed)]
+    public Task Folding_keeps_the_message_at_the_top(double before, double after) => OnUi(() =>
+    {
+        var (window, chat) = Show(before, [.. Enumerable.Range(1, 20).SelectMany(Long)]);
+        var scroll = Scroll(window);
+        scroll.Offset = new Vector(0, scroll.Extent.Height / 2);
+        Dispatcher.UIThread.RunJobs();
+        var top = AtTop(window);
+
+        window.Width = after;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(top, AtTop(window));
+        Assert.False(chat.HasNew);
+        window.Close();
+    });
+
+    [Fact]
+    public Task An_old_message_that_leaves_doesnt_move_the_one_being_read() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 20).SelectMany(Long)]);
+        var scroll = Scroll(window);
+        scroll.Offset = new Vector(0, scroll.Extent.Height / 2);
+        Dispatcher.UIThread.RunJobs();
+        var top = AtTop(window);
+
+        chat.Lines.RemoveAt(0);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(top, AtTop(window));
+        Assert.False(chat.HasNew);
+        window.Close();
+    });
+
     [Fact]
     public Task Folding_keeps_the_text_and_the_box() => OnUi(() =>
     {
@@ -99,6 +136,9 @@ public sealed class MateChatViewTests
     }
 
     private static ScrollViewer Scroll(Window window) => window.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
+
+    private static object? AtTop(Window window) =>
+        window.GetVisualDescendants().OfType<StackPanel>().First(p => p.Classes.Contains("message") && p.TranslatePoint(new Point(0, p.Bounds.Height), Scroll(window))!.Value.Y > 0).DataContext;
 
     private static bool AtEnd(ScrollViewer scroll) => scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 1 && scroll.Offset.Y > 0;
 

@@ -59,6 +59,9 @@ internal sealed class MateChat : ObservableObject
     /// <summary>Gets a value indicating whether Send does something.</summary>
     public bool CanSend => HasChat && !IsOff && !IsAsking && !_sending && !string.IsNullOrWhiteSpace(Draft);
 
+    /// <summary>Gets a value indicating whether a message can be sent now.</summary>
+    public bool CanRetry => !_sending;
+
     /// <summary>Gets why the last text wasn't sent, or null.</summary>
     public string? Note
     {
