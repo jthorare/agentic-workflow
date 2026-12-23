@@ -82,7 +82,7 @@ setting() { # setting KEY PATTERN DEFAULT FILL: the value, checked; FILL stands 
 team=$(setting APPLE_TEAM_ID '[A-Za-z0-9]+' "" dryrun) || failed "$team"
 key_id=$(setting ASC_KEY_ID '[A-Za-z0-9]+' "" dryrun) || failed "$key_id"
 issuer=$(setting ASC_ISSUER_ID '[A-Za-z0-9-]+' "" dryrun) || failed "$issuer"
-bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+' "" com.example.phone) || failed "$bundle"
+bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*' "" com.example.phone) || failed "$bundle"
 repo=$(setting REPO '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' jthorare/agentic-workflow "") || failed "$repo"
 max=$(setting MAX_FAILURES '[1-9][0-9]?' 3 "") || failed "$max"
 internal=$(setting INTERNAL_ONLY '[01]' 1 "") || failed "$internal"

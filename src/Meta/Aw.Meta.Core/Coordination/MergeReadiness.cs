@@ -80,7 +80,7 @@ public sealed partial class MergeReadiness(IMetaConfig config, IGateStore gates,
         var (view, main) = current;
         if (team.Gate.IsCi)
         {
-            return await CiGated(team, pr, history[0], review, current).ConfigureAwait(false);
+            return await CiGated(team, pr, history, review, current).ConfigureAwait(false);
         }
 
         var (gate, repoPassed, scopeRuns) = Choose(history, view.Head, team.Gate);
