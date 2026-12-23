@@ -38,6 +38,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | `GRAPH-BUDGET-001` | a `budget` whose `tokens` is missing, 0 or less (#3805); write a whole number above 0 or remove `budget` |
 | `GRAPH-RESULT-001` | the top-level `result` names no node of the graph; name the node whose output is the run's result, or clear `result` with `set_meta` and `"result": ""` (a `remove_node` of the result node needs that op in the same batch) (#3807) |
 | `GRAPH-PROMPT-001` | warning: a `prompt` whose question (`config.prompt`) has no `{{...}}` reference and whose only parents are triggers, so the model answers about no data. Add a step before it and read its output with `{{step.field}}` |
+| `GRAPH-NOCHANGE-001` | warning: a step that can end as `noChange` (a `run_skill` of `address-review`) has outgoing edges and none for `noChange`, so a run where it has nothing to change fails |
 
 `GRAPH-TRIGGER-001` / `-002`, `GRAPH-CYCLE-001` and `GRAPH-WIRING-001` are node-level findings: they name nodes and have no field.
 
