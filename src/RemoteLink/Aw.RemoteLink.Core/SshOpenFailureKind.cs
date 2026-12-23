@@ -29,4 +29,7 @@ public enum SshOpenFailureKind
 
     /// <summary>Anything else; the text says what.</summary>
     Other,
+
+    /// <summary>The ssh program itself doesn't trust the host key: the person's known_hosts holds none for this computer, or another one. No sign-in happened.</summary>
+    KnownHostsRefused,
 }

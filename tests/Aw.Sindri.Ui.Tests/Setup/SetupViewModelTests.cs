@@ -194,6 +194,17 @@ public sealed class SetupViewModelTests
     }
 
     [Fact]
+    public async Task A_long_run_of_blanks_in_a_steps_words_does_not_break_the_page()
+    {
+        var words = "Connect" + new string(' ', 64_000) + "later";
+        _f.Serve(WithExtraStep(Golden("first-run"), "later", "Connect later", "todo", words));
+
+        var later = Step(await _f.Read(Token), "later");
+
+        Assert.Equal((words, false), (later.Sub, later.HasLink));
+    }
+
+    [Fact]
     public async Task A_failed_steps_band_does_not_repeat_the_line_under_its_title()
     {
         _f.Serve(UnreadableProfile());

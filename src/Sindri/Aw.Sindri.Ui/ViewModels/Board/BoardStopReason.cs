@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>Why a card's run stopped and what to do next, in words: the engine's own failure kinds and Sindri's diagnostics, with secret shapes masked.</summary>
 /// <param name="Reason">The whole reason on one line.</param>
 /// <param name="NextStep">What the owner does about it.</param>
-internal sealed partial record BoardStopReason(string Reason, string NextStep)
+internal sealed record BoardStopReason(string Reason, string NextStep)
 {
     private const int CardLength = 160;
     private const string NodeHead = "node '";
@@ -81,7 +81,7 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
     /// <summary>A served error as it may be drawn: cleaned, on one line, with secret shapes masked.</summary>
     /// <param name="raw">The error as served, or null.</param>
     /// <returns>The whole text, or empty.</returns>
-    public static string Redact(string? raw) => SecretShape.Replace(BoardText.Clean(raw), "${keep}" + Masked);
+    public static string Redact(string? raw) => SecretShape.Replace(BoardText.Clean(raw), "${keep}" + Masked + "${tail}");
 
     /// <summary>A waiting run's reason: the served (redacted) question when there is one.</summary>
     /// <param name="question">The cleaned question, or empty.</param>
@@ -103,15 +103,18 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
         return at < 0 ? error : error[(at + Separator.Length)..];
     }
 
-    // why: shapes of a secret value, not the words for one: "used its whole token budget" is a diagnostic; the UI references no redaction package
-    [GeneratedRegex(
+    // why: shapes of a secret value, not the words for one: "used its whole token budget" is a diagnostic; the UI references no redaction package.
+    // NonBacktracking with no clock (#5671): it takes no lookarounds. The "@" after a URL's credentials is captured and put back, and a
+    // "key: value" (eight or more characters, one a digit) has one alternative for each place the first digit can be.
+    private static Regex SecretShape { get; } = new(
         @"(?<keep>\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}"
         + @"|(?<keep>(token|secret|password|passwd|api[_-]?key)[""']?\s*=\s*)(""[^""]*""|'[^']*'|[^\s;,]+)"
-        + @"|(?<keep>(token|secret|password|passwd|api[_-]?key)[""']?\s*:\s*)[""']?(?=[^\s""';,]*[0-9])[^\s""';,]{8,}"
-        + @"|(?<keep>://)[^/\s:@]+:[^/\s@]+(?=@)"
+        + @"|(?<keep>(token|secret|password|passwd|api[_-]?key)[""']?\s*:\s*)[""']?(?:"
+        + @"[0-9][^\s""';,]{7,}|[^\s""';,][0-9][^\s""';,]{6,}|[^\s""';,]{2}[0-9][^\s""';,]{5,}|[^\s""';,]{3}[0-9][^\s""';,]{4,}"
+        + @"|[^\s""';,]{4}[0-9][^\s""';,]{3,}|[^\s""';,]{5}[0-9][^\s""';,]{2,}|[^\s""';,]{6}[0-9][^\s""';,]+|[^\s""';,]{7,}[0-9][^\s""';,]*)"
+        + @"|(?<keep>://)[^/\s:@]+:[^/\s@]+(?<tail>@)"
         + @"|\b(gh[pousr]_[A-Za-z0-9]{10,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|lin_api_\w{10,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)"
         + @"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*",
-        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 1000)]
-    private static partial Regex SecretShape { get; }
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking,
+        Regex.InfiniteMatchTimeout);
 }

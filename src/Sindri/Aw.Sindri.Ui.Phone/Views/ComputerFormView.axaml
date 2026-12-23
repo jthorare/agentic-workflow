@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ComputerFormView"
+             x:DataType="vm:ComputerFormViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Cancel" Command="{Binding Cancel}" />
+      <TextBlock Classes="phone-title" Text="{Binding Title}" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Margin="16,0,16,16" Spacing="4">
+        <TextBlock Classes="phone-label" Text="Name" />
+        <TextBox x:Name="NameBox" Classes="phone" Text="{Binding Name}" AutomationProperties.Name="Name" TextInputOptions.ShowSuggestions="False" />
+        <TextBlock Classes="phone-label" Text="Host" />
+        <TextBox x:Name="HostBox" Classes="phone" Text="{Binding Host}" AutomationProperties.Name="Host" PlaceholderText="studio-mac.local"
+                 TextInputOptions.ContentType="Url" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
+        <TextBlock Classes="phone-caption" Text="{Binding HostNote}" IsVisible="{Binding HostNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Grid ColumnDefinitions="*,96" ColumnSpacing="12">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="phone-label" Text="User" />
+            <TextBox Classes="phone" Text="{Binding User}" AutomationProperties.Name="User" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Classes="phone-label" Text="Port" />
+            <TextBox Classes="phone" Text="{Binding Port}" AutomationProperties.Name="Port" TextInputOptions.ContentType="Digits" />
+          </StackPanel>
+        </Grid>
+        <StackPanel IsVisible="{Binding AsksPassword}" Spacing="4">
+          <TextBlock Classes="phone-label" Text="The computer's password" />
+          <!-- No undo: the box would keep what was typed after the field is emptied. No reveal button, no suggestions, and no password content type: the phone must not offer to save it. -->
+          <TextBox x:Name="PasswordBox" Classes="phone" Text="{Binding Password}" PasswordChar="•" IsUndoEnabled="False" AutomationProperties.Name="The computer's password"
+                   PlaceholderText="Password" TextInputOptions.IsSensitive="True" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
+          <Border Classes="phone-note">
+            <TextBlock Classes="phone-caption">
+              <Run FontWeight="SemiBold" Text="Used once, never saved." />
+              <Run Text="The password signs in one time to add this phone's own key to the computer. It leaves the phone only after you accept the computer's fingerprint." />
+            </TextBlock>
+          </Border>
+        </StackPanel>
+        <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Margin="0,8,0,0" Spacing="12">
+          <Button Classes="phone primary" Content="{Binding SubmitLabel}" Command="{Binding Submit}" />
+          <Button Classes="phone quiet" Content="This computer refuses passwords: use a key" Command="{Binding UseKey}" IsVisible="{Binding AsksPassword}" />
+          <Button Classes="phone danger" Content="Remove computer" Command="{Binding Remove}" IsVisible="{Binding CanRemove}" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

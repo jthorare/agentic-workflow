@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
@@ -13,8 +14,9 @@ namespace Aw.Sindri.Features.GetWorkflowRun;
 /// <param name="workflows">The revision the run walked: it gives the order the node runs are served in (graph order, #3307) and says which nodes are 'run_agent' nodes.</param>
 /// <param name="files">The per-launch files: the held marker says whether a person holds an agent node, when the run can't be asked.</param>
 /// <param name="control">Asks the run's workflow which agent node it waits on and whether it is held: the same query a takeover flips, so a read right after one is current.</param>
+/// <param name="asks">The questions the run's steps wait on; null serves none.</param>
 /// <param name="frozen">The budget the run started with (#4550); null, or a run that has none kept, shows its spec's budget, else none: never the profile's as it is now (#4657).</param>
-internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IFrozenRunBudgets? frozen = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
+internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IFrozenRunBudgets? frozen = null, QuestionAsks? asks = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
 {
     private const string CodeHead = "SND-";
     private const string OverBudgetCode = "SND-GRAPH-135: ";
@@ -42,8 +44,14 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         var restored = await RestoredSteps.Of(runs, found, spec, cancellationToken).ConfigureAwait(false);
         var tokens = await Tokens(found, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
         var slug = WorkflowSlug.From(found.Id.Value[..found.Id.Value.IndexOf('@', StringComparison.Ordinal)]);
-        return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
-            [.. RunOrder.Of(spec, nodes.Value).Select(n => View(n, agentNodes, titles, restored))],
+        var questions = await Questions(found, nodes.Value, cancellationToken).ConfigureAwait(false);
+        if (questions.IsError)
+        {
+            return questions.Error;
+        }
+
+        return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(questions.Value.Count > 0 ? WorkflowRunStatus.Waiting : found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
+            [.. RunOrder.Of(spec, nodes.Value).Select(n => Asking(View(n, agentNodes, titles, restored), questions.Value.GetValueOrDefault((n.NodeId, n.ItemIndex))))],
             tokens)
         {
             TriggerKind = RunWords.TriggerWord(found.Trigger),
@@ -51,7 +59,39 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         };
     }
 
+    // The open question of each row of a run that is still going; only a row that runs or waits can ask one.
+    private async ValueTask<Result<Dictionary<(NodeId, int), StepQuestion>>> Questions(WorkflowRun run, IReadOnlyList<NodeRun> rows, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<(NodeId, int), StepQuestion>();
+        if (asks is null || run.Status is not (WorkflowRunStatus.Running or WorkflowRunStatus.Waiting))
+        {
+            return found;
+        }
+
+        foreach (var row in rows.Where(static r => r.Status is NodeRunStatus.Running or NodeRunStatus.Waiting))
+        {
+            var answer = new GraphAnswer(run.Id, row.NodeId, Text: null, Choice: null, By: string.Empty) { Item = row.ItemIndex > 0 ? row.ItemIndex : null };
+            var asked = await asks.Open(answer, cancellationToken).ConfigureAwait(false);
+            if (asked.IsError)
+            {
+                return asked.Error;
+            }
+
+            if (asked.Value is { } open)
+            {
+                var payload = open.Payload;
+                found[(row.NodeId, row.ItemIndex)] = new StepQuestion(payload.Question, payload.Choices, payload.Observed, payload.Recommended, open.Sequence, payload.FreeText);
+            }
+        }
+
+        return found;
+    }
+
     // One node row as the run page shows it; Seconds is null while the row has not ended or when it was written before node times (#3683).
+    // why: a step that waits for the owner's answer is stored as running (only the walk writes its row), and reads as waiting (issue 5895)
+    private static NodeRunView Asking(NodeRunView view, StepQuestion? question) =>
+        question is null ? view : view with { Status = RunText.Of(NodeRunStatus.Waiting), Question = question };
+
     private static NodeRunView View(NodeRun n, AgentRows agentNodes, Dictionary<NodeId, string> titles, HashSet<NodeId> restored) =>
         new(n.NodeId, n.ItemIndex, RunText.Of(n.Status), RunText.Json(n.Input), RunText.Json(n.Output), n.Truncated, n.Error, agentNodes.Of(n), n.Raw, Failure(n, titles))
         {

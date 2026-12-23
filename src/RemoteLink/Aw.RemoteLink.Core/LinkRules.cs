@@ -59,7 +59,7 @@ public static class LinkRules
     /// <param name="attempt">The try that failed, from 1.</param>
     /// <returns>True to wait and try again.</returns>
     public static bool Retries(LinkFailure failure, int attempt) =>
-        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other || (failure is LinkFailure.SindriNotRunning or LinkFailure.ForwardingRefused && attempt < RestartTries);
+        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other or LinkFailure.SindriDataUnreadable || (failure is LinkFailure.SindriNotRunning or LinkFailure.ForwardingRefused && attempt < RestartTries);
 
     /// <summary>
     /// Makes text from a remote machine safe to show: drops every control character (C0 and C1, so no terminal escape survives), turns each run

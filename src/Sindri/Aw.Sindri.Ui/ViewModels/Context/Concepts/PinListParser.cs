@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
 /// and defined by the lines after it, except that a line with a separator of its own (a colon, " - ", " – ") starts the next concept. Pure text work: nothing here reads the map or the profile.
 /// </summary>
 #pragma warning disable MA0182 // Q7b: the Add several view model and its tests use it
-internal static partial class PinListParser
+internal static class PinListParser
 {
     /// <summary>The most concepts one list takes; the rest is left out.</summary>
     internal const int MaxLines = 100;
@@ -123,13 +123,10 @@ internal static partial class PinListParser
 
     private static string Unbulleted(string line) => Bullet.Replace(line, string.Empty, count: 1).Trim();
 
-    [GeneratedRegex(@"^\s*(?:[-*•]|\d+[.)])(?:\s+|$)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Bullet { get; }
+    private static Regex Bullet { get; } = new(@"^\s*(?:[-*•]|\d+[.)])(?:\s+|$)", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
-    [GeneratedRegex(@"\(\s*also\s*:\s*(?<words>[^)]*)\)\s*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Also { get; }
+    private static Regex Also { get; } = new(@"\(\s*also\s*:\s*(?<words>[^)]*)\)\s*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
-    [GeneratedRegex(@"[.!?](?=\s|$)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex SentenceEnd { get; }
+    private static Regex SentenceEnd { get; } = new(@"[.!?](?:\s|$)", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }
 #pragma warning restore MA0182

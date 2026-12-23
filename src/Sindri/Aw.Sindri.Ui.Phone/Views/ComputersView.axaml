@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ComputersView"
+             x:DataType="vm:ComputersViewModel">
+  <Panel>
+    <DockPanel IsVisible="{Binding !IsEmpty}">
+      <Grid DockPanel.Dock="Top" Classes="nav">
+        <Button Classes="phone nav" HorizontalAlignment="Right" Content="{Binding EditLabel}" Command="{Binding ToggleEdit}" />
+      </Grid>
+      <ScrollViewer>
+        <StackPanel Margin="16,8,16,16" Spacing="16">
+          <TextBlock Classes="phone-large" Text="Computers" />
+          <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
+              <Button Classes="phone nav" Content="Got it" Command="{Binding SeenSetAside}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="phone-card">
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ComputerRow">
+                  <Button Classes="phone row" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                      <Border Classes="dot" Classes.ok="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Ok}}" Classes.primary="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Primary}}" Classes.warning="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Warning}}" Classes.error="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Error}}" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="phone-strong" Text="{Binding Name}" />
+                        <TextBlock Classes="phone-caption" Text="{Binding Line}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <Button Classes="phone primary" Content="Add computer" Command="{Binding Add}" />
+          <TextBlock Classes="phone-caption" Text="Sindri runs on your computer. This phone reaches it over ssh, on your own network or VPN." />
+          <Border Classes="phone-card">
+            <Button Classes="phone row" Command="{Binding OpenLock}" AutomationProperties.Name="{Binding LockLine, StringFormat='Lock, {0}'}">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="Lock" />
+                <TextBlock Grid.Column="1" Classes="phone-caption" VerticalAlignment="Center" Text="{Binding LockLine}" />
+                <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
+              </Grid>
+            </Button>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+    <ScrollViewer IsVisible="{Binding IsEmpty}">
+      <StackPanel Classes="centered">
+        <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
+            <Button Classes="phone nav" Content="Got it" Command="{Binding SeenSetAside}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="glyph primary"><TextBlock Text="S" /></Border>
+        <TextBlock Classes="phone-heading" Text="Add your computer" />
+        <TextBlock Classes="phone-text" Text="Sindri runs on your computer. This phone connects to it over ssh." />
+        <TextBlock Classes="phone-text" Text="On the computer: open the Sindri app, and turn on Remote Login (Mac) or sshd (Linux)." />
+        <Button Classes="phone primary" Content="Add computer" Command="{Binding Add}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

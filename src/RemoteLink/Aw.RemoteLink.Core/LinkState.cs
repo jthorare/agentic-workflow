@@ -65,8 +65,9 @@ public sealed record LinkState
 
     /// <summary>Makes the state of a link that dropped and is made again.</summary>
     /// <param name="attempt">The try, from 1.</param>
+    /// <param name="detail">What ended the link, or what the last try met, or null.</param>
     /// <returns>The state.</returns>
-    public static LinkState Reconnecting(int attempt) => new(LinkPhase.Reconnecting) { Attempt = attempt };
+    public static LinkState Reconnecting(int attempt, string? detail = null) => new(LinkPhase.Reconnecting) { Attempt = attempt, Detail = detail is null ? null : LinkRules.Clean(detail) };
 
     /// <summary>Makes a failed state.</summary>
     /// <param name="failure">Why.</param>

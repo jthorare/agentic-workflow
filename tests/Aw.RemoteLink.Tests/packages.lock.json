@@ -203,7 +203,6 @@
           "Aw.Kernel": "[1.0.0, )",
           "Aw.RemoteLink.Core": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]",
           "SSH.NET": "[2026.0.1, 2026.0.1]"
         }
       },
@@ -212,7 +211,8 @@
         "dependencies": {
           "Aw.Kernel.Testing": "[1.0.0, )",
           "Aw.RemoteLink.Core": "[1.0.0, )",
-          "Aw.RemoteLink.Features": "[1.0.0, )"
+          "Aw.RemoteLink.Features": "[1.0.0, )",
+          "Microsoft.Extensions.TimeProvider.Testing": "[10.10.0, 10.10.0]"
         }
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {

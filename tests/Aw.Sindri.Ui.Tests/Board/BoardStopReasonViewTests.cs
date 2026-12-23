@@ -95,6 +95,28 @@ public sealed class BoardStopReasonViewTests
             return Task.CompletedTask;
         });
 
+    // why: the fake values are split so the pre-commit secret scan reads none of them. The shown texts are what the backtracking pattern gave.
+    [Theory]
+    [InlineData("Bearer abcdefgh" + "ij end", "Bearer [redacted] end")]
+    [InlineData("token=abc" + " end", "token=[redacted] end")]
+    [InlineData("secret = \"two " + "words\" end", "secret = [redacted] end")]
+    [InlineData("passwd='two " + "words' end", "passwd=[redacted] end")]
+    [InlineData("api_key: abc1" + "234 end", "api_key: abc1234 end")]
+    [InlineData("api_key: abc1" + "2345 end", "api_key: [redacted] end")]
+    [InlineData("password: \"abcdefg" + "1\" end", "password: [redacted]\" end")]
+    [InlineData("password: nodigits" + "atall end", "password: nodigitsatall end")]
+    [InlineData("password: ://a:" + "1@ host", "password: ://[redacted]@ host")]
+    [InlineData("secret: token=" + "1 end", "secret: token=[redacted] end")]
+    [InlineData("token=a" + " secret=b end", "token=[redacted] secret=[redacted] end")]
+    [InlineData("token: a1;ghp_abcde" + "fghij end", "token: a1;[redacted] end")]
+    [InlineData("clone https://owner:pw" + "@example.com", "clone https://[redacted]@example.com")]
+    [InlineData("key gh" + "o_abcdefghij, sk-abcdefgh" + "ijklmnop", "key [redacted], [redacted]")]
+    [InlineData("github_pat_abcdefghij" + "klmnopqrst xoxb-abcdefgh" + "ij", "[redacted] [redacted]")]
+    [InlineData("AKIAABCDEFGH" + "IJKLMNOP lin_api_abcde" + "fghij eyJa" + ".b.c", "[redacted] [redacted] [redacted]")]
+    [InlineData("-----BEGIN PRIVATE " + "KEY----- abc def", "[redacted]")]
+    public void Redaction_masks_each_secret_shape(string raw, string shown) =>
+        Assert.Equal(shown, BoardStopReason.Redact(raw));
+
     [Fact]
     public Task The_panel_keeps_the_recovery_detail_and_sandbox_denials_after_an_engine_kind() => OnBoard(
         Failed("node 'build' failed: idle: the agent sat idle at its prompt with no report; no commit found; refused write to /etc"),

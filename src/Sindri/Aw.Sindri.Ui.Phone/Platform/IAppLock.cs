@@ -1,0 +1,17 @@
+namespace Aw.Sindri.Ui.Phone.Platform;
+
+/// <summary>Port: the phone's own check that its owner is holding it (Face ID, Touch ID or the passcode).</summary>
+public interface IAppLock
+{
+    /// <summary>Gets a value indicating whether the phone can check at all: false when it has no passcode.</summary>
+    public bool IsAvailable { get; }
+
+    /// <summary>Gets what the phone calls its check, such as 'Face ID'.</summary>
+    public string Name { get; }
+
+    /// <summary>Asks the owner. Any end but a yes is false: a cancel, a failure, a check that isn't there.</summary>
+    /// <param name="method">What the person tapped.</param>
+    /// <param name="cancellationToken">Ends the question.</param>
+    /// <returns>True when the owner passed.</returns>
+    public Task<bool> Unlock(UnlockMethod method, CancellationToken cancellationToken);
+}

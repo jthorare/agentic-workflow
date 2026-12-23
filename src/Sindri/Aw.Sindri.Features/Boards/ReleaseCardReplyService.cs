@@ -14,7 +14,7 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
     public async ValueTask<Result<ReplyToCardResponse>> Handle(ReleaseCardReplyRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("a release needs a caller");
         }
@@ -49,10 +49,10 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
                 : SindriErrors.InvalidInput.With("reply_not_active: that send already ended");
         }
 
-        return await Release(found, released, cancellationToken).ConfigureAwait(false);
+        return await Release(found, released, caller.Actor, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<ReplyToCardResponse>> Release(SavedCardReply found, ReplyToCardResponse released, CancellationToken cancellationToken)
+    private async ValueTask<Result<ReplyToCardResponse>> Release(SavedCardReply found, ReplyToCardResponse released, string by, CancellationToken cancellationToken)
     {
         if (records.Held.Current is not { } grant)
         {
@@ -66,7 +66,7 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
         }
 
         using var attempt = opened.Value;
-        var appended = await attempt.Release(grant, cancellationToken).ConfigureAwait(false);
+        var appended = await attempt.Release(by, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : released;
     }
 }

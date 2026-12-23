@@ -60,9 +60,12 @@ internal sealed class ReplyReservations(SqliteLedger ledger, EventFactory events
             return result;
         }
 
-        internal ValueTask<Result<LedgerAppend>> Confirm(string text, LeaseGrant grant, CancellationToken cancellationToken) =>
+        internal ValueTask<Result<LedgerAppend>> Confirm(string text, bool unconfirmed, LeaseGrant grant, CancellationToken cancellationToken) =>
             Finish(EventTypes.BoardCardReplied, new BoardCardReplied(request.Card, request.ReplyId, request.Caller, request.Launch, request.Route,
-                request.Target, _sequence, owner._scrubber.Scrub(text)), grant, cancellationToken);
+                request.Target, _sequence, owner._scrubber.Scrub(text))
+            {
+                Unconfirmed = unconfirmed,
+            }, grant, cancellationToken);
 
         internal ValueTask<Result<LedgerAppend>> Reject(string code, LeaseGrant grant, CancellationToken cancellationToken) =>
             Finish(EventTypes.BoardCardReplyRejected, new BoardCardReplyRejected(request.Card, request.ReplyId, request.Caller, request.Launch,
@@ -71,12 +74,12 @@ internal sealed class ReplyReservations(SqliteLedger ledger, EventFactory events
         internal async ValueTask<Result<LedgerAppend>> Reconcile(ReplyInspection proof, LeaseGrant grant, CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(!held.CanWrite, this);
-            if (_winner || !proof.Human || !proof.Inspected)
+            if (_winner || string.IsNullOrEmpty(proof.By) || !proof.Inspected)
             {
                 return SindriErrors.InvalidInput.With("inspection_required");
             }
 
-            // A human can inspect a session's attempt. Never claim a new request during recovery.
+            // Any caller can inspect another's attempt. Never claim a new request during recovery.
             var key = Key(EventTypes.BoardCardReplyRequested);
             var verified = await VerifyRequest(key, cancellationToken).ConfigureAwait(false);
             if (verified.IsError)
@@ -102,7 +105,7 @@ internal sealed class ReplyReservations(SqliteLedger ledger, EventFactory events
                 return SindriErrors.InvalidInput.With("drain_unverified");
             }
 
-            var released = new BoardCardReplyReconciled(request.Card, request.ReplyId, "human", request.Launch, request.Route, request.Target, _sequence);
+            var released = new BoardCardReplyReconciled(request.Card, request.ReplyId, proof.By, request.Launch, request.Route, request.Target, _sequence);
             return await Finish(EventTypes.BoardCardReplyReconciled, released, grant, cancellationToken).ConfigureAwait(false);
         }
 

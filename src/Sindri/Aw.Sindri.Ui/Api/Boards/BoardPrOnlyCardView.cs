@@ -6,4 +6,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Worktrees">The tracked worktrees of the PR.</param>
 /// <param name="Sessions">The sessions linked to the PR.</param>
 /// <param name="RexBlocks">The Rex blocks those sessions run in; null or empty when none runs in Rex, and Open in Rex stays off.</param>
-internal sealed record BoardPrOnlyCardView(BoardPrStatusView Pr, string Column, IReadOnlyList<string>? Worktrees = null, IReadOnlyList<string>? Sessions = null, IReadOnlyList<string>? RexBlocks = null);
+/// <param name="WorkingSessions">How many of the sessions are running now.</param>
+internal sealed record BoardPrOnlyCardView(BoardPrStatusView Pr, string Column, IReadOnlyList<string>? Worktrees = null, IReadOnlyList<string>? Sessions = null, IReadOnlyList<string>? RexBlocks = null, int WorkingSessions = 0);

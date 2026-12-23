@@ -35,4 +35,20 @@ public sealed record BoardCardRow(
     /// <summary>Why Auto-move left the card where it is (issue 5567); gone with the card's next move, hands-off change or reopen.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardCardAutoMove? AutoMove { get; init; }
+
+    /// <summary>The person's notes on the card, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes { get; init; }
+
+    /// <summary>The priority word, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Priority { get; init; }
+
+    /// <summary>The due date as typed, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Due { get; init; }
+
+    /// <summary>The labels as typed, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Labels { get; init; }
 }

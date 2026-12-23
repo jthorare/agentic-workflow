@@ -19,6 +19,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="Cli">The one command to copy.</param>
 /// <param name="Chip">The served chip (U3'-API-9); null until the API serves one.</param>
 /// <param name="Open">The one place the owner acts on the row (q65); the API always serves it, null only for a body from before it.</param>
+/// <param name="HighRisk">Whether a phone asks for Face ID before a yes, for display only: the server checks itself. Null means unknown and counts as high.</param>
 internal sealed record NeedsYouRowView(
     string Id,
     string Kind,
@@ -37,4 +38,5 @@ internal sealed record NeedsYouRowView(
     IReadOnlyList<string> Actions,
     string Cli,
     StateChip? Chip = null,
-    NeedsYouOpenView? Open = null);
+    NeedsYouOpenView? Open = null,
+    bool? HighRisk = null);

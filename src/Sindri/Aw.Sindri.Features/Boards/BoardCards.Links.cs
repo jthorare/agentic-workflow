@@ -92,7 +92,27 @@ internal sealed partial class BoardCards
         var alreadyLinked = AlreadyLinked(lines.Value, card.Id, link.From);
         return link.Primary
             ? await LinkPrimary(card, write, alreadyLinked, cancellationToken).ConfigureAwait(false)
-            : await LinkOnly(card, write, alreadyLinked, cancellationToken).ConfigureAwait(false);
+            : await LinkOnly(card, write, alreadyLinked, cancellationToken).ConfigureAwait(false) is var linked && linked is { IsError: false, Value: { } done }
+                ? await KeyFromIssue(done, link, grant, cancellationToken).ConfigureAwait(false)
+                : linked;
+    }
+
+    // an issue URL linked as evidence names the issue of a card that has none (issue 5809)
+    private async ValueTask<Result<BoardCardWritten?>> KeyFromIssue(BoardCardWritten written, BoardCardLinking link, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        if (link.Kind != BoardCardLinkKind.Evidence || written.Card.IssueKey is not null)
+        {
+            return written;
+        }
+
+        var board = await views.Get<BoardRow>(ViewNames.Boards, written.Card.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError || GitHubIssueKey.OfUrl(link.Reference, board.Value?.Repo) is not { } key)
+        {
+            return board.IsError ? board.Error : written;
+        }
+
+        var updated = await UpdateCard(written.Card, new BoardCardUpdated(written.Card.Id, written.Card.Title, key, written.Card.Version), grant, cancellationToken).ConfigureAwait(false);
+        return updated.IsError || updated.Value is null ? updated : updated.Value with { Sequence = updated.Value.Sequence ?? written.Sequence };
     }
 
     private static bool AlreadyLinked(IReadOnlyList<BoardCardHistoryRow> lines, BoardCardId card, string? from) =>

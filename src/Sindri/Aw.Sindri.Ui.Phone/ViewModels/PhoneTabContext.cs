@@ -1,0 +1,16 @@
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Phone.Platform;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>What a tab of one computer is made from.</summary>
+/// <param name="Computer">The computer.</param>
+/// <param name="Api">Sindri on it, with the phone's device credential.</param>
+/// <param name="Address">Where the forward listens now. Read it at each call: a reconnect may forward another port.</param>
+/// <param name="Owner">The phone's check that its owner holds it.</param>
+/// <param name="Secrets">The phone's saved identity of each computer, for a connection that isn't an <see cref="SindriApiClient"/> call.</param>
+/// <param name="Clock">The clock.</param>
+/// <param name="Show">Puts a page over the tabs, with Back: a session's terminal, say.</param>
+internal sealed record PhoneTabContext(
+    Computer Computer, SindriApiClient Api, Func<Uri> Address, IAppLock Owner, ILinkSecrets Secrets, TimeProvider Clock, Action<PhonePage> Show);

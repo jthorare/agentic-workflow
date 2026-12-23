@@ -249,6 +249,14 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<WorkflowRunSeen>(api, WorkflowRoutes.Seen(runId), MarkWorkflowRunSeenAnswer));
     }
 
+    internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
+
+    public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
+    {
+        AnsweredSteps.Add((runId, node, answer));
+        return Task.FromResult<Result<StepAnswered>>(new StepAnswered(answer.Choice ?? answer.Text ?? string.Empty));
+    }
+
     public async Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken)
     {
         Record("takeover", runId, node, itemIndex);

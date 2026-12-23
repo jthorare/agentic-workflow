@@ -1,0 +1,76 @@
+using Aw.RemoteLink.Core;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>Where this phone's key is, and taking it off. A saved computer leaves the list only when no place is left that may have the key, or the person was told.</summary>
+internal sealed partial class PhoneScreens
+{
+    private async Task<string?> Remove(Computer computer, bool alsoKey)
+    {
+        if (alsoKey && await _session.RemoveKey(computer).ConfigureAwait(true) is { } why)
+        {
+            return PhoneLabels.KeyNotConfirmed(computer, why);
+        }
+
+        var places = _book.Find(computer.Id)?.KeysElsewhere ?? [];
+        if (places.Count == 0)
+        {
+            return await Drop(computer).ConfigureAwait(true);
+        }
+
+        // Two installs can answer under one name and one fingerprint, so then nobody knows which of them took the key off.
+        if (alsoKey && places.All(static p => p.Install is null))
+        {
+            _book.NoteKeyOff(computer.Id);
+        }
+
+        return PhoneLabels.KeysElsewhere(computer, places);
+    }
+
+    private async Task<string?> Drop(Computer computer)
+    {
+        await _session.Disconnect(computer.Id).ConfigureAwait(true);
+        await _ports.Link.Secrets.Remove(computer.Id, CancellationToken.None).ConfigureAwait(true);
+        _book.Remove(computer.Id);
+        ShowComputers();
+        return null;
+    }
+
+    // Takes the key off the computer that answers under a saved one's name. The saved one stays: it is another install, and its own key may still be there.
+    private async Task TakeKeyOff(Computer computer, InstallId? install)
+    {
+        var working = new FailureViewModel(computer.Name, KeyRemovalText.Working(computer), _ => _session.StopRemoval(), ShowComputers);
+        Open(working);
+        var why = await _session.RemoveKey(computer).ConfigureAwait(true);
+        if (why is null && install is { } cleaned)
+        {
+            _book.NoteKeyOffInstall(computer.Id, cleaned);
+        }
+
+        if (ReferenceEquals(_opened, working))
+        {
+            var card = why is null ? KeyRemovalText.OffOther(computer) : KeyRemovalText.MaybeOnOther(computer, why);
+            Open(new FailureViewModel(computer.Name, card, action => action == FailureAction.RemoveKey ? TakeKeyOff(computer, install) : Stop(), ShowComputers));
+        }
+    }
+
+    private Task UseInstall(Computer computer, InstallChange? change)
+    {
+        if (change is not null)
+        {
+            _book.NoteNewInstall(computer.Id, change);
+        }
+
+        return Start(computer, _session.UseNewInstall);
+    }
+
+    private Task Trust()
+    {
+        if (_session is { Current: { } computer, State.HostKey: { IsChanged: true } key })
+        {
+            _book.NoteNewMachine(computer.Id, key.OldSha256);
+        }
+
+        return Go(_session.Trust);
+    }
+}

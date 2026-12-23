@@ -1,5 +1,8 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.RemoveWorktree;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -62,6 +65,45 @@ public sealed class WorktreeRemoveGateTests
         Assert.False(Directory.Exists(slow.Path));
         Assert.Empty(await rig.Tracked());
         Assert.Null(rig.Removals.Since(slow.WorktreeId.Value));
+    }
+
+    [Fact]
+    public async Task A_list_that_read_the_tree_while_it_was_removed_still_says_so_when_the_remove_ends_first()
+    {
+        using var rig = await WorktreeRig.Create();
+        var slow = (await rig.Create(WorktreeRig.Human(), "feat/slow")).Value;
+        var (reached, go) = HoldGit(rig, slow.Path);
+        var removing = rig.Remove(WorktreeRig.Human(), slow.WorktreeId!.Value.Value).AsTask();
+        await reached.WaitAsync(_patience, TimeProvider.System, Token);
+        rig.ListInspector = new EndsAfterRead(rig.Inspector, async () =>
+        {
+            go.SetResult();
+            Assert.True((await removing.WaitAsync(_patience, TimeProvider.System, Token)).IsSuccess);
+        });
+
+        var listed = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
+
+        Assert.True(Assert.Single(listed).RemovingSince.HasValue);   // what it read is from during the remove: the page reads again
+    }
+
+    [Fact]
+    public async Task A_list_that_read_the_tree_before_its_remove_started_says_it_is_being_removed()
+    {
+        using var rig = await WorktreeRig.Create();
+        var slow = (await rig.Create(WorktreeRig.Human(), "feat/slow")).Value;
+        var (reached, go) = HoldGit(rig, slow.Path);
+        Task<Result<RemovedManagedWorktree>>? removing = null;
+        rig.ListInspector = new EndsAfterRead(rig.Inspector, async () =>
+        {
+            removing = rig.Remove(WorktreeRig.Human(), slow.WorktreeId!.Value.Value).AsTask();
+            await reached.WaitAsync(_patience, TimeProvider.System, Token);
+        });
+
+        var listed = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
+
+        Assert.True(Assert.Single(listed).RemovingSince.HasValue);
+        go.SetResult();
+        Assert.True((await removing!.WaitAsync(_patience, TimeProvider.System, Token)).IsSuccess);
     }
 
     [Fact]
@@ -176,5 +218,34 @@ public sealed class WorktreeRemoveGateTests
 
         Assert.True(removed.IsSuccess);
         Assert.Empty(await rig.Tracked());
+    }
+
+    // the real inspector; the remove ends between the list's read of the tree and the list's answer
+    private sealed class EndsAfterRead(IWorktreeInspector inner, Func<Task> end) : IWorktreeInspector
+    {
+        public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
+        {
+            var state = await inner.Inspect(worktree, cancellationToken);
+            await end();
+            return state;
+        }
+
+        public ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken) => inner.IsBranchName(repoRoot, branch, cancellationToken);
+
+        public bool IsContained(string root, string path) => inner.IsContained(root, path);
+
+        public bool FolderExists(string path) => inner.FolderExists(path);
+
+        public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken) => inner.Unpushed(worktree, cancellationToken);
+
+        public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken) => inner.HeldBy(path, cancellationToken);
+
+        public ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken) => inner.Untracked(repoRoot, tracked, cancellationToken);
+
+        public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => inner.StatusSummary(path, cancellationToken);
+
+        public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => inner.HeadCommit(path, cancellationToken);
+
+        public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => inner.CurrentBranch(path, cancellationToken);
     }
 }
