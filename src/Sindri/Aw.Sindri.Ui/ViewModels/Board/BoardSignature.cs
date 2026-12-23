@@ -27,7 +27,7 @@ internal static class BoardSignature
     {
         foreach (var card in board.Cards ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{card.Card.AutoMove?.Text}\t{Joined(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
+            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{card.Card.AutoMove?.Text}\t{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
             Run(text, card.LatestRun);
             Pr(text, card.Pr);
         }
@@ -38,7 +38,7 @@ internal static class BoardSignature
     {
         foreach (var card in board.PrOnly ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
+            _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
             Pr(text, card.Pr);
         }
 
