@@ -45,6 +45,9 @@ public static partial class EventTypes
     /// <summary>A card was removed from its board.</summary>
     public const string BoardCardRemoved = "board.card.removed";
 
+    /// <summary>The owner took a card off its board, or put it back; nothing is deleted.</summary>
+    public const string BoardCardArchiveSet = "board.card.archive.set";
+
     /// <summary>A PR bound to a tracked worktree closed or merged: its worktrees become reclaimable for the clean sweep (D14).</summary>
     public const string BoardPrClosed = "board.pr.closed";
 
@@ -74,6 +77,12 @@ public static partial class EventTypes
 
     /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
     public const string BoardSettingsUpdated = "board.settings.updated";
+
+    /// <summary>A manual board was set to follow the connected Linear user's assigned issues.</summary>
+    public const string BoardAssigneeSet = "board.assignee.set";
+
+    /// <summary>A complete read of the assigned issues published a board's members.</summary>
+    public const string BoardAssigneeSynced = "board.assignee.synced";
 
     /// <summary>A board was archived or restored.</summary>
     public const string BoardArchived = "board.archived";

@@ -81,6 +81,47 @@ public abstract class RunDiffContract
         Expect.True(head.IsError && empty.IsError);
     }
 
+    /// <summary>An untouched worktree holds nothing unpublished.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task An_untouched_worktree_holds_nothing_unpublished()
+    {
+        var (diff, worktree) = await Create();
+        var start = await diff.Head(worktree, Token);
+
+        var unpublished = await diff.IsUnpublished(worktree, start.Value, Token);
+
+        Expect.True(unpublished.IsSuccess && !unpublished.Value);
+    }
+
+    /// <summary>A new file is unpublished.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_new_file_is_unpublished()
+    {
+        var (diff, worktree) = await Create();
+        var start = await diff.Head(worktree, Token);
+        await WriteFile(worktree);
+
+        var unpublished = await diff.IsUnpublished(worktree, start.Value, Token);
+
+        Expect.True(unpublished.IsSuccess && unpublished.Value);
+    }
+
+    /// <summary>A commit no remote holds is unpublished.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_local_commit_is_unpublished()
+    {
+        var (diff, worktree) = await Create();
+        var start = await diff.Head(worktree, Token);
+        await Commit(worktree);
+
+        var unpublished = await diff.IsUnpublished(worktree, start.Value, Token);
+
+        Expect.True(unpublished.IsSuccess && unpublished.Value);
+    }
+
     /// <summary>Nothing differs from the start commit in an untouched worktree.</summary>
     /// <returns>The test.</returns>
     [Fact]

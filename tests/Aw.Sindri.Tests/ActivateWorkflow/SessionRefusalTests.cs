@@ -1,37 +1,23 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Aw.Kernel.Ids;
-using Aw.Kernel.Json;
-using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.PauseWorkflow;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.WorkflowWrites;
-using Microsoft.Extensions.DependencyInjection;
-using ModelContextProtocol.Protocol;
-using static Aw.Sindri.Tests.Graph.GraphFixtures;
 using static Aw.Sindri.Tests.WorkflowWrites.WorkflowWriteRig;
-using HostWorkflowTools = Aw.Sindri.Host.Mcp.WorkflowTools;
 
 namespace Aw.Sindri.Tests.ActivateWorkflow;
 
-/// <summary>Sessions can activate workflows through the service and MCP. Only the owner can pause them.</summary>
+/// <summary>Sessions can activate workflows through the service. Only the owner can pause them.</summary>
 [Lane(TestLane.Unit)]
 public sealed class SessionRefusalTests : IDisposable
 {
     private readonly WorkflowWriteRig _rig = new();
 
     public void Dispose() => _rig.Dispose();
-
-    private static JsonNode Structured(CallToolResult result) => JsonNode.Parse(result.StructuredContent!.Value.GetRawText())!;   // why: every tool result carries structuredContent
 
     private IDisposable EnterSession()
     {
@@ -45,20 +31,6 @@ public sealed class SessionRefusalTests : IDisposable
     private ActivateWorkflowService Activate() => new(_rig.Workflows, _rig.Checker, _rig.Log, _rig.Harness.Callers);
 
     private PauseWorkflowService Pause() => new(_rig.Workflows, _rig.Log, _rig.Harness.Callers);
-
-    private ServiceProvider Services() => new ServiceCollection()
-        .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
-        .AddSingleton(_rig.Harness.Callers)
-        .AddSingleton<IService<ActivateWorkflowRequest, ActivateWorkflowResponse>>(Activate())
-        .AddSingleton<IService<PauseWorkflowRequest, PauseWorkflowResponse>>(Pause())
-        .BuildServiceProvider();
-
-    private static ValueTask<CallToolResult> Call(IServiceProvider services, string tool) =>
-        HostWorkflowTools.Call(tool, services, new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["slug"] = JsonSerializer.SerializeToElement(Slug.Value) }, Token);
-
-    private static GraphSpec WithCommandGate() => Spec(
-        [Trigger("daily"), new GraphNode(NodeId.From("go"), "command_gate", Title: null, new JsonObject { ["command"] = new JsonArray("true"), ["cwd"] = "/", ["risk"] = "low" }, OnFailure: null)],
-        [Edge("daily", "go")]);
 
     [Fact]
     public async Task A_session_can_activate_the_latest_revision_and_resume_after_a_pause()

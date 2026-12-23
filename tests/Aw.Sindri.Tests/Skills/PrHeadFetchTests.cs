@@ -91,7 +91,7 @@ public sealed class PrHeadFetchTests : IAsyncLifetime
         var own = await PrHeadFetch.For(Request("https://github.com/acme/" + repo + "/pull/27569"), Token);
 
         Assert.Equal(sha, own.Value!.Head);
-        Assert.NotEqual(_prSha, own.Value.Head);
+        Assert.NotEqual(_prSha, own.Value.Head, StringComparer.Ordinal);
     }
 
     [Theory]

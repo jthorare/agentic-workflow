@@ -1,5 +1,4 @@
 using Aw.Kernel.Json;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.ConnectAccount;

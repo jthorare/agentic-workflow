@@ -115,6 +115,22 @@ internal static partial class BoardTools
         return await CardResult(services, reopened, ct).ConfigureAwait(false);
     }
 
+    private static async ValueTask<CallToolResult> CallCardRemove(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(CardRemove, arguments, "card", "restore", "version");
+        var card = McpArguments.RequiredString(CardRemove, arguments, "card", "crd_0123456789abcdef");
+        var restore = McpArguments.OptionalBool(CardRemove, arguments, "restore");
+        var version = McpArguments.OptionalLong(CardRemove, arguments, "version", min: 1);
+        if ((refused ?? McpArguments.Failed(card) ?? McpArguments.Failed(restore) ?? McpArguments.Failed(version)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var written = await services.GetRequiredService<IService<ArchiveBoardCardRequest, BoardCardResponse>>()
+            .Handle(new ArchiveBoardCardRequest(card.Value, restore.Value != true, version.Value), ct).ConfigureAwait(false);
+        return await CardResult(services, written, ct).ConfigureAwait(false);
+    }
+
     private static async ValueTask<CallToolResult> CallCardHandsOff(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         var refused = McpArguments.Only(CardHandsOff, arguments, "card", "on", "off", "version");

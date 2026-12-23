@@ -21,12 +21,12 @@ internal sealed class TemporalAgentTimers(Func<CancellationToken, ValueTask<Resu
                 return SindriErrors.EngineUnavailable.With(client.Error.Message);
             }
 
-            _ = await client.Value.StartWorkflowAsync((TimerWorkflow w) => w.RunAsync(timer.Id, timer.FireAt), new WorkflowOptions("timer:" + timer.Id, settings.TaskQueue)
+            _ = await client.Value.StartWorkflowAsync((TimerWorkflow w) => w.RunAsync(timer.Id.Value, timer.FireAt), new WorkflowOptions("timer:" + timer.Id.Value, settings.TaskQueue)
             {
                 IdConflictPolicy = WorkflowIdConflictPolicy.UseExisting,
                 Rpc = new RpcOptions { CancellationToken = cancellationToken },
             }).ConfigureAwait(false);
-            var signal = new AgentTimerSignal(timer.Node.Value, timer.ItemIndex, timer.Id, Fired: false);
+            var signal = new AgentTimerSignal(timer.Node.Value, timer.ItemIndex, timer.Id.Value, Fired: false);
             await client.Value.GetWorkflowHandle(timer.Run.Value).SignalAsync("agent-timer", [signal], new WorkflowSignalOptions { Rpc = new RpcOptions { CancellationToken = cancellationToken } }).ConfigureAwait(false);
             return Unit.Value;
         }

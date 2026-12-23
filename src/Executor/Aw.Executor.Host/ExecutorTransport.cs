@@ -14,6 +14,11 @@ namespace Aw.Executor.Host;
 internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, StreamReader grants)
 {
     private bool _suspended;
+    private string? _sessionId;
+    private string? _protocolVersion;
+
+    // why: a duplicate key would otherwise surface later, as an ArgumentException from JsonObject, and end the process
+    internal static readonly JsonDocumentOptions StrictJson = new() { AllowDuplicateProperties = false };
 
     internal async Task<string> Post(string frame, CancellationToken cancellationToken)
     {
@@ -27,6 +32,13 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         await using var tls = new SslStream(socket.GetStream());
         await Authenticate(tls, cancellationToken).ConfigureAwait(false);
 
+        var token = await Authorize(cancellationToken).ConfigureAwait(false);
+        var (body, eventStream) = await Send(tls, frame, token, cancellationToken).ConfigureAwait(false);
+        return Reply(eventStream ? EventData(body) : [body], token);
+    }
+
+    private async Task<string> Authorize(CancellationToken cancellationToken)
+    {
         // A late answer to a timed-out exchange must never authorize a later frame.
         _suspended = true;
         await broker.WriteAsync("AUTHORIZE\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
@@ -37,18 +49,67 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         }
 
         _suspended = false;
-        var token = grant[7..];
-        var body = await Send(tls, frame, token, cancellationToken).ConfigureAwait(false);
-        if (body.Length != 0)
+        return grant[7..];
+    }
+
+    private string Reply(IEnumerable<string> messages, string token)
+    {
+        var reply = string.Empty;
+        foreach (var message in messages)
         {
-            using var json = JsonDocument.Parse(body);
+            if (message.Length == 0)
+            {
+                continue;
+            }
+
+            using var json = JsonDocument.Parse(message, StrictJson);
             if (ContainsGrant(json.RootElement, token))
             {
                 throw new AuthenticationException();
             }
+
+            // A stream may carry notifications and server requests before the reply. Only the reply is forwarded.
+            if (json.RootElement.ValueKind == JsonValueKind.Object && !json.RootElement.TryGetProperty("method", out _))
+            {
+                reply = message;
+                RememberProtocol(json.RootElement);
+            }
         }
 
-        return body;
+        return reply;
+    }
+
+    // Only an initialize result names a protocol version.
+    private void RememberProtocol(JsonElement reply)
+    {
+        if (reply.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.Object
+            && result.TryGetProperty("protocolVersion", out var version) && version.ValueKind == JsonValueKind.String)
+        {
+            _protocolVersion = version.GetString();
+        }
+    }
+
+    // Server-sent events: the 'data:' lines of one event join with a newline; a blank line ends it.
+    private static IEnumerable<string> EventData(string body)
+    {
+        var data = new List<string>();
+        foreach (var line in body.Split('\n').Select(static l => l.TrimEnd('\r')))
+        {
+            if (line.StartsWith("data:", StringComparison.Ordinal))
+            {
+                data.Add(line[5..].TrimStart());
+            }
+            else if (line.Length == 0 && data.Count > 0)
+            {
+                yield return string.Join('\n', data);
+                data.Clear();
+            }
+        }
+
+        if (data.Count > 0)
+        {
+            yield return string.Join('\n', data);
+        }
     }
 
     private async Task Authenticate(SslStream tls, CancellationToken cancellationToken)
@@ -80,7 +141,7 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         _ => throw new JsonException(),
     };
 
-    private static async Task<string> Send(SslStream tls, string frame, string token, CancellationToken cancellationToken)
+    private async Task<(string Body, bool EventStream)> Send(SslStream tls, string frame, string token, CancellationToken cancellationToken)
     {
         // HTTP framing runs over this already authenticated TLS stream. Never let the
         // handler dial again, including after a close between authorization and POST.
@@ -102,14 +163,35 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
             },
         };
         using var client = new HttpClient(handler) { MaxResponseContentBufferSize = 16 * 1024 * 1024, Timeout = Timeout.InfiniteTimeSpan };
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("http://127.0.0.1:4312/mcp"))
+        using var request = Request(frame, token);
+        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        _ = response.EnsureSuccessStatusCode();
+        if (response.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
+        {
+            _sessionId = sessions.FirstOrDefault();
+        }
+
+        var eventStream = string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase);
+        return (await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false), eventStream);
+    }
+
+    private HttpRequestMessage Request(string frame, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri("http://127.0.0.1:4312/mcp"))
         {
             Content = new StringContent(frame, Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.ParseAdd("application/json, text/event-stream");
-        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        _ = response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (_sessionId is not null)
+        {
+            request.Headers.Add("Mcp-Session-Id", _sessionId);
+        }
+
+        if (_protocolVersion is not null)
+        {
+            request.Headers.Add("MCP-Protocol-Version", _protocolVersion);
+        }
+        return request;
     }
 }

@@ -41,4 +41,12 @@ public enum BoardCardChange
     /// <summary>Auto-move left it where it is; the line's reason says why (issue 5567).</summary>
     [JsonStringEnumMemberName("auto-move")]
     AutoMove,
+
+    /// <summary>The owner took it off the board.</summary>
+    [JsonStringEnumMemberName("removed")]
+    Removed,
+
+    /// <summary>The owner put it back.</summary>
+    [JsonStringEnumMemberName("restored")]
+    Restored,
 }

@@ -42,7 +42,12 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
             return new(Sentence(text["limit: ".Length..]), Raise);
         }
 
-        text = text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text;
+        return Diagnosed(text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text);
+    }
+
+    // the engine's failure kinds after the launch and exit heads are off
+    private static BoardStopReason Diagnosed(string text)
+    {
         if (text.StartsWith("lost", StringComparison.Ordinal))
         {
             return new("The agent session stopped reporting before it finished.", Retry);
@@ -56,6 +61,12 @@ internal sealed partial record BoardStopReason(string Reason, string NextStep)
         if (text.StartsWith("timeout:", StringComparison.Ordinal))
         {
             return new("The step ran past its time limit.", Retry);
+        }
+
+        // why: the session is closed by now, so the answer goes in before the step is run again
+        if (text.StartsWith("waiting: ", StringComparison.Ordinal))
+        {
+            return new($"Waiting on you: {text["waiting: ".Length..]}", "Open run in card details, answer what it asks, then run the step again.");
         }
 
         if (!text.StartsWith("SND-", StringComparison.Ordinal))

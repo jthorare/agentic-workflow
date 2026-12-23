@@ -27,6 +27,20 @@ internal static class StepPolicyFile
             directories = [path];
         }
 
+        var deny = Denied(policy, ref directories);
+        var permissions = new ClaudePermissions(allow)
+        {
+            Deny = deny.Count == 0 ? null : [.. deny],
+            DefaultMode = policy.Mode == StepPermissionMode.Default ? null : "plan",
+            AdditionalDirectories = directories,
+        };
+        var document = Document(permissions, policy, sandbox) with { SkipDangerousModePermissionPrompt = policy.Mode == StepPermissionMode.Default ? true : null };
+        return [.. AwJson.Serialize(document, _json), .. "\n"u8];
+    }
+
+    // what the session may not touch; a read-only path is also a directory it can read
+    private static List<string> Denied(StepPolicy policy, ref string[]? directories)
+    {
         var deny = new List<string>();
         foreach (var denied in policy.DeniedPaths ?? [])
         {
@@ -39,14 +53,7 @@ internal static class StepPolicyFile
             directories = [.. directories ?? [], readOnly];
         }
 
-        var permissions = new ClaudePermissions(allow)
-        {
-            Deny = deny.Count == 0 ? null : [.. deny],
-            DefaultMode = policy.Mode == StepPermissionMode.Default ? null : "plan",
-            AdditionalDirectories = directories,
-        };
-        var document = Document(permissions, policy, sandbox) with { SkipDangerousModePermissionPrompt = policy.Mode == StepPermissionMode.Default ? true : null };
-        return [.. AwJson.Serialize(document, _json), .. "\n"u8];
+        return deny;
     }
 
     private static ClaudeSettingsDocument Document(ClaudePermissions permissions, StepPolicy policy, SandboxPolicyOverlay? sandbox) => sandbox is null

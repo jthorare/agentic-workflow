@@ -18,7 +18,7 @@ public sealed record PlanNetwork(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LearnUntil = null)
 {
     /// <summary>The dedicated inference listener for a metered sandbox, otherwise null.</summary>
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? InferencePort { get; init; }
 
     /// <summary>The upstream that only the metered listener may reach, even during network learning.</summary>
