@@ -276,3 +276,38 @@ static Aw.Kernel.Dates.DueWords.Resolve(string! word, System.DateOnly today) -> 
 static Aw.Kernel.Dates.DueWords.Split(string! typed, System.DateOnly today) -> Aw.Kernel.Result<Aw.Kernel.Dates.DueSplit!>!
 static readonly Aw.Kernel.Dates.DueErrors.BadDue -> Aw.Kernel.ErrorDefinition!
 Aw.Kernel.Dates.DueErrors
+Aw.Kernel.Providers.CodexRateLimits
+Aw.Kernel.Providers.ProviderSignal
+Aw.Kernel.Providers.ProviderSignal.<Clone>$() -> Aw.Kernel.Providers.ProviderSignal!
+Aw.Kernel.Providers.ProviderSignal.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>! Windows, out bool LimitReached) -> void
+Aw.Kernel.Providers.ProviderSignal.Equals(Aw.Kernel.Providers.ProviderSignal? other) -> bool
+Aw.Kernel.Providers.ProviderSignal.LimitReached.get -> bool
+Aw.Kernel.Providers.ProviderSignal.LimitReached.init -> void
+Aw.Kernel.Providers.ProviderSignal.ProviderSignal(System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>! Windows, bool LimitReached) -> void
+Aw.Kernel.Providers.ProviderSignal.RemainingPct.get -> double?
+Aw.Kernel.Providers.ProviderSignal.Windows.get -> System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>!
+Aw.Kernel.Providers.ProviderSignal.Windows.init -> void
+Aw.Kernel.Providers.ProviderWindow
+Aw.Kernel.Providers.ProviderWindow.<Clone>$() -> Aw.Kernel.Providers.ProviderWindow!
+Aw.Kernel.Providers.ProviderWindow.Deconstruct(out string! Name, out double UsedPct, out System.DateTimeOffset? ResetsAt) -> void
+Aw.Kernel.Providers.ProviderWindow.Equals(Aw.Kernel.Providers.ProviderWindow? other) -> bool
+Aw.Kernel.Providers.ProviderWindow.Name.get -> string!
+Aw.Kernel.Providers.ProviderWindow.Name.init -> void
+Aw.Kernel.Providers.ProviderWindow.ProviderWindow(string! Name, double UsedPct, System.DateTimeOffset? ResetsAt) -> void
+Aw.Kernel.Providers.ProviderWindow.ResetsAt.get -> System.DateTimeOffset?
+Aw.Kernel.Providers.ProviderWindow.ResetsAt.init -> void
+Aw.Kernel.Providers.ProviderWindow.UsedPct.get -> double
+Aw.Kernel.Providers.ProviderWindow.UsedPct.init -> void
+override Aw.Kernel.Providers.ProviderSignal.Equals(object? obj) -> bool
+override Aw.Kernel.Providers.ProviderSignal.GetHashCode() -> int
+override Aw.Kernel.Providers.ProviderSignal.ToString() -> string!
+override Aw.Kernel.Providers.ProviderWindow.Equals(object? obj) -> bool
+override Aw.Kernel.Providers.ProviderWindow.GetHashCode() -> int
+override Aw.Kernel.Providers.ProviderWindow.ToString() -> string!
+static Aw.Kernel.Providers.CodexRateLimits.Read(System.Collections.Generic.IReadOnlyList<string!>! lines, System.DateTimeOffset now) -> Aw.Kernel.Providers.ProviderSignal?
+static Aw.Kernel.Providers.ProviderSignal.operator !=(Aw.Kernel.Providers.ProviderSignal? left, Aw.Kernel.Providers.ProviderSignal? right) -> bool
+static Aw.Kernel.Providers.ProviderSignal.operator ==(Aw.Kernel.Providers.ProviderSignal? left, Aw.Kernel.Providers.ProviderSignal? right) -> bool
+static Aw.Kernel.Providers.ProviderWindow.operator !=(Aw.Kernel.Providers.ProviderWindow? left, Aw.Kernel.Providers.ProviderWindow? right) -> bool
+static Aw.Kernel.Providers.ProviderWindow.operator ==(Aw.Kernel.Providers.ProviderWindow? left, Aw.Kernel.Providers.ProviderWindow? right) -> bool
+Aw.Kernel.Providers.ProviderSignal.ObservedAt.get -> System.DateTimeOffset?
+Aw.Kernel.Providers.ProviderSignal.ObservedAt.init -> void

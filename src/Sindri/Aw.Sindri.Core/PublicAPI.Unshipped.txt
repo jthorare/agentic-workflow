@@ -32911,6 +32911,46 @@ static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
+Aw.Sindri.Core.Usage.ProviderUsageLimit
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ProviderUsageLimit(string! Provider, Aw.Sindri.Core.Usage.UsageLimitState State, System.DateTimeOffset? ObservedAt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.UsageWindow!>! Windows) -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Provider.get -> string!
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Provider.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.State.get -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.ProviderUsageLimit.State.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ObservedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ObservedAt.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Windows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.UsageWindow!>!
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Windows.init -> void
+Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Ok = 1 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Missing = 2 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Unreadable = 3 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Deconstruct(out string! Provider, out Aw.Sindri.Core.Usage.UsageLimitState State, out System.DateTimeOffset? ObservedAt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.UsageWindow!>! Windows) -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Equals(Aw.Sindri.Core.Usage.ProviderUsageLimit? other) -> bool
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.GetHashCode() -> int
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.ToString() -> string!
+static Aw.Sindri.Core.Usage.ProviderUsageLimit.operator !=(Aw.Sindri.Core.Usage.ProviderUsageLimit? left, Aw.Sindri.Core.Usage.ProviderUsageLimit? right) -> bool
+static Aw.Sindri.Core.Usage.ProviderUsageLimit.operator ==(Aw.Sindri.Core.Usage.ProviderUsageLimit? left, Aw.Sindri.Core.Usage.ProviderUsageLimit? right) -> bool
+Aw.Sindri.Core.Usage.ProviderUsageLimit.<Clone>$() -> Aw.Sindri.Core.Usage.ProviderUsageLimit!
+Aw.Sindri.Core.Usage.UsageWindow
+Aw.Sindri.Core.Usage.UsageWindow.UsageWindow(string! Name, double? UsedPct, System.DateTimeOffset? ResetsAt) -> void
+Aw.Sindri.Core.Usage.UsageWindow.Name.get -> string!
+Aw.Sindri.Core.Usage.UsageWindow.Name.init -> void
+Aw.Sindri.Core.Usage.UsageWindow.UsedPct.get -> double?
+Aw.Sindri.Core.Usage.UsageWindow.UsedPct.init -> void
+Aw.Sindri.Core.Usage.UsageWindow.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Usage.UsageWindow.ResetsAt.init -> void
+Aw.Sindri.Core.Usage.UsageWindow.Deconstruct(out string! Name, out double? UsedPct, out System.DateTimeOffset? ResetsAt) -> void
+Aw.Sindri.Core.Usage.UsageWindow.Equals(Aw.Sindri.Core.Usage.UsageWindow? other) -> bool
+override Aw.Sindri.Core.Usage.UsageWindow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Usage.UsageWindow.GetHashCode() -> int
+override Aw.Sindri.Core.Usage.UsageWindow.ToString() -> string!
+static Aw.Sindri.Core.Usage.UsageWindow.operator !=(Aw.Sindri.Core.Usage.UsageWindow? left, Aw.Sindri.Core.Usage.UsageWindow? right) -> bool
+static Aw.Sindri.Core.Usage.UsageWindow.operator ==(Aw.Sindri.Core.Usage.UsageWindow? left, Aw.Sindri.Core.Usage.UsageWindow? right) -> bool
+Aw.Sindri.Core.Usage.UsageWindow.<Clone>$() -> Aw.Sindri.Core.Usage.UsageWindow!
+Aw.Sindri.Core.Usage.IUsageLimitReader
+Aw.Sindri.Core.Usage.IUsageLimitReader.Read() -> Aw.Sindri.Core.Usage.ProviderUsageLimit!
 Aw.Sindri.Core.Worktrees.WorktreeCreations
 Aw.Sindri.Core.Worktrees.WorktreeCreations.WorktreeCreations(System.TimeProvider! clock) -> void
 Aw.Sindri.Core.Worktrees.WorktreeCreations.TryBegin(Aw.Sindri.Core.Ids.WorktreeId worktreeId, string! repo, string! owner, string! path) -> bool

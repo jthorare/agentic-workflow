@@ -1,4 +1,4 @@
-namespace Aw.Meta.Core.Routing;
+namespace Aw.Kernel.Providers;
 
 /// <summary>One usage window a provider reports.</summary>
 /// <param name="Name">5h, weekly or the length in minutes.</param>

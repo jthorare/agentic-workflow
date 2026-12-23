@@ -69,6 +69,7 @@ internal static class EndpointTable
         _ = queries.MapTodoReads();
         _ = queries.MapBoardReads().MapMateRead();
         _ = queries.MapHomeReads();
+        _ = queries.MapUsageReads();
         _ = queries.MapWorkflowReads();
         _ = queries.MapGetProjects();
         _ = queries.MapMessagesReads();

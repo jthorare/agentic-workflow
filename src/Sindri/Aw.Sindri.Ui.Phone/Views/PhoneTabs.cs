@@ -14,7 +14,7 @@ internal static class PhoneTabs
         new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
         new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
         new("Mate", PhoneMateViewModel.For, static () => new PhoneMateView(), PhoneIcons.Mate),
-        new("Usage", static c => new UsageViewModel(c.Api, c.Address), static () => new UsageView(), PhoneIcons.Usage),
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage),
     ];
 
     // why: a card opens a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)
