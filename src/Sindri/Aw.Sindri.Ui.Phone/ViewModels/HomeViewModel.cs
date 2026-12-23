@@ -191,10 +191,10 @@ internal sealed class HomeViewModel : ObservableObject
             return 0;
         }
 
-        await followed.Model.Reload.Run().ConfigureAwait(true);
+        await followed.Model.Reload.Fresh().ConfigureAwait(true);
         if (Pages.FirstOrDefault(static p => p.IsShown) is { } shown && shown != followed)
         {
-            await shown.Model.Reload.Run().ConfigureAwait(true);
+            await shown.Model.Reload.Fresh().ConfigureAwait(true);
         }
 
         return followed.Model.Head ?? 0;

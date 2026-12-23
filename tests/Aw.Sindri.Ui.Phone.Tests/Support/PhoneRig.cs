@@ -45,8 +45,15 @@ internal sealed class PhoneRig
 
     internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
 
-    internal PhoneViewModel App => field ??= new PhoneViewModel(new PhonePorts(
-        _link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock), PhoneTabs.All);
+    // why: the forward's port is made up, so no call of a test may go to whatever listens there on this box
+    internal CannedSindri Sindri { get; } = new();
+
+    internal PhoneViewModel App => field ??= new PhoneViewModel(Ports(), PhoneTabs.All);
+
+    private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
+    {
+        Sindri = Sindri,
+    };
 
     internal T On<T>()
         where T : class => Assert.IsType<T>(App.Screen);

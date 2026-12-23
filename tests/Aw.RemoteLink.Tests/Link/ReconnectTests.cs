@@ -14,6 +14,7 @@ public sealed class ReconnectTests
 
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting);
+        Assert.False(string.IsNullOrEmpty(f.Link.State.Detail));
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.NotEqual(first.LocalPort, f.Link.State.LocalPort);
@@ -78,6 +79,38 @@ public sealed class ReconnectTests
 
         Assert.Equal(LinkFailure.AccessEnded, f.Link.State.Failure);
         Assert.NotNull((await f.Rig.Secrets.Load(f.Rig.Typed.Id, LinkFixture.Ct)).Credential);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_check_asked_for_ends_a_revoked_phone_without_waiting_for_the_timer()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Http.RevokeAll();
+
+        f.Link.CheckNow();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.AccessEnded, f.Link.State.Failure);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_check_asked_for_that_finds_nothing_counts_as_one_miss_and_keeps_the_link()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var calls = f.Http.Calls.Count;
+        f.Http.Up = false;
+
+        f.Link.CheckNow();
+        await f.Until(() => f.Http.Calls.Count > calls);
+        f.Http.Up = true;
+        await f.Clock.Step(LinkRules.ProbeEvery);
+        await f.Until(() => f.Http.Calls.Count > calls + 1);
+
+        Assert.Equal(LinkPhase.Connected, f.Link.State.Phase);
+        Assert.Equal(1, f.Transport.SessionsOpened);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
