@@ -62,7 +62,7 @@ xcrun simctl launch --terminate-running-process "$udid" "$bundle" >/dev/null || 
 
 cat <<'LIST'
 Open. Try this:
- 1. Touch ID: in the simulator's menu turn on Features > Touch ID > Enrolled, open the app, then choose Matching Touch.
+ 1. Touch ID: in Device Hub's menu turn on Device > Touch ID > Enrolled, open the app, then choose Authorized with Touch ID.
  2. Add a computer: host 127.0.0.1, your user name, port 22. First turn on System Settings > General > Sharing > Remote Login.
  3. Check the fingerprint it shows against: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
  4. The password is asked once. iOS must not offer to save it.
