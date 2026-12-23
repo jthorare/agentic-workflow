@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -15,12 +14,12 @@ internal sealed partial class NeedsYouView : UserControl
     /// <summary>Gets what lays out one question's answers.</summary>
     public static FuncTemplate<Panel?> Answers { get; } = new(static () => new AnswerRow());
 
-    /// <summary>Gets what tells whether a typed answer says anything.</summary>
-    public static IValueConverter SaysSomething { get; } = new FuncValueConverter<string?, bool>(static text => !string.IsNullOrWhiteSpace(text));
-
     public NeedsYouView()
     {
         InitializeComponent();
+        PickList.Follow(this, Stacked, Side, Beside, () => Tab?.Panes);
+        // why: opening or closing the phone takes the box being typed in off the screen, and it can't tell that itself any more
+        SizeChanged += (_, _) => Later(static _ => { });
         AddHandler(PointerPressedEvent, (_, e) => Landed(e.Pointer.Id), RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, (_, e) => Later(hands => hands.Up(e.Pointer.Id)), RoutingStrategies.Tunnel, handledEventsToo: true);
         // why: a touch the system takes away, or that turns into a scroll, ends without a release

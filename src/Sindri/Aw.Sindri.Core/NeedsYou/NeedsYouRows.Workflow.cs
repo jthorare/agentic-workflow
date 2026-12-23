@@ -61,7 +61,7 @@ public static partial class NeedsYouRows
             return cli.Error;
         }
 
-        var slug = run.Id.Value[..run.Id.Value.IndexOf('@', StringComparison.Ordinal)];
+        var slug = RunSlug(run.Id);
         return new NeedsYouRow(
             NeedsYouRowIds.RunFailed(run.Id),
             NeedsYouKind.RunFailed,
@@ -81,6 +81,8 @@ public static partial class NeedsYouRows
             cli.Value.Text,
             new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(run.Id), "Open the run"));
     }
+
+    private static string RunSlug(WorkflowRunId run) => run.Value[..run.Value.IndexOf('@', StringComparison.Ordinal)];
 
     /// <summary>The subject id of a run's rows: the run id with its '@' written as '.', because a subject id holds no '@'. A slug holds no '.', so the result stays unique and the mapping reverses.</summary>
     /// <param name="run">The run.</param>

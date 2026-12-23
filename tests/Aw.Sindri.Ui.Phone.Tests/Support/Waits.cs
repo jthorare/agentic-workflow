@@ -19,14 +19,22 @@ internal static class Waits
         }
     }
 
+    internal const string NoDecisions = $$"""{"decisions":[],"empty":null,"asOf":{{AsOf}}}""";
+
+    /// <summary>One question that takes typed words, by its run and node.</summary>
+    internal static string Question(string at) => $$"""
+        {"rows":[{"id":"question:{{at}}","kind":"question","label":"workflow","subject":null,"item":null,"title":"Push it?","reason":"a run asks","repo":null,"urgency":"colour",
+        "since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
+        """;
+
     internal static string Answer(string id) => "POST /sindri/decisions/" + id;
 
-    private static string Row(string id, bool risky) => $$"""
+    internal static string Row(string id, bool risky) => $$"""
         {"id":"decision:{{id}}","kind":"decision","label":"decision","subject":{"kind":"decision","id":"{{id}}"},"item":null,"title":"Title of {{id}}","reason":"asked by a session","repo":"demo",
         "urgency":"pulse","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":"Decide","actions":["Decide"],"cli":"x","highRisk":{{(risky ? "true" : "false")}}}
         """;
 
-    private static string Decision(string id) => $$"""
+    internal static string Decision(string id) => $$"""
         {"id":"{{id}}","kind":"accept-request","class":"decision","label":"decision","item":null,"itemVersion":0,"repo":"demo","question":"Push?","options":[
         {"id":"accept","label":"Approve","rejectLike":false,"cli":"x"},{"id":"decline","label":"Decline","rejectLike":true,"cli":"y"}],"recommended":"accept","state":"pending","filedBy":"session:cli",
         "filedAt":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"actions":["Decide"],"cli":"x"}
