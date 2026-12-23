@@ -52,25 +52,12 @@ internal sealed partial class PhoneScreens
         computer,
         _book.Find(computer.Id)?.KeyMayBeThere == true,
         alsoKey => Remove(computer, alsoKey),
+        () => Drop(computer),
         () =>
         {
             ShowComputers();
             return _session.StopRemoval();
         }));
-
-    private async Task<string?> Remove(Computer computer, bool alsoKey)
-    {
-        if (alsoKey && await _session.RemoveKey(computer).ConfigureAwait(true) is { } why)
-        {
-            return PhoneLabels.KeyNotConfirmed(computer, why);
-        }
-
-        await _session.Disconnect(computer.Id).ConfigureAwait(true);
-        await _ports.Link.Secrets.Remove(computer.Id, CancellationToken.None).ConfigureAwait(true);
-        _book.Remove(computer.Id);
-        ShowComputers();
-        return null;
-    }
 
     private Task Act(FailureAction action)
     {
@@ -87,7 +74,7 @@ internal sealed partial class PhoneScreens
             FailureAction.PairAgain => Start(computer, _session.PairAgain),
             FailureAction.CompareFingerprints => Compare(computer),
             FailureAction.DontConnect => Stop(),
-            FailureAction.RemoveKey => Show(action, computer),
+            FailureAction.RemoveKey => TakeKeyOff(computer, _session.State.InstallChange?.Now),
             FailureAction.CopyInstallSteps => _ports.Clipboard.SetText(PhoneLabels.InstallSteps, CancellationToken.None),
             FailureAction.EnterPassword or FailureAction.UseNewInstall or FailureAction.OpenSettings => Show(action, computer),
             _ => Show(action, computer),
@@ -100,13 +87,10 @@ internal sealed partial class PhoneScreens
         {
             ShowForm(FormMode.Password, computer);
         }
-        else if (action == FailureAction.RemoveKey)
-        {
-            ShowRemove(computer);
-        }
         else if (action == FailureAction.UseNewInstall)
         {
-            Open(new NewInstallViewModel(computer.Name, _session.State.Detail ?? string.Empty, () => Start(computer, _session.UseNewInstall), Back));
+            var (detail, change) = (_session.State.Detail ?? string.Empty, _session.State.InstallChange);
+            Open(new NewInstallViewModel(computer.Name, detail, () => UseInstall(computer, change), Back));
         }
         else
         {

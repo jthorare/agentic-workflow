@@ -15,7 +15,8 @@
     <ApplicationTitle>Sindri</ApplicationTitle>
     <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">0.1.0</ApplicationDisplayVersion>
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
-    <AppIcon>AppIcon</AppIcon>
+    <!-- Directory.Build.props leaves a Host out of the trim and AOT warnings. iOS always compiles ahead of time, so this one keeps them. -->
+    <IsAotCompatible>true</IsAotCompatible>
     <!-- The simulator's keychain refuses an app without this. It is for the simulator only: a file named Entitlements.plist would go into every build. -->
     <CodesignEntitlements Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">Simulator.entitlements</CodesignEntitlements>
     <!-- Only a Mac can restore this project, so it has no lock file yet. On the Mac, in this order: delete this line, build, commit the lock file

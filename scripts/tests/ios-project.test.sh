@@ -38,7 +38,6 @@ ok "the version and the bundle id are not in Info.plist" "" "$(grep -oE 'CFBundl
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
 ok "no file that every build would sign with" "" "$(find "$DIR" -name Entitlements.plist)"
 ok "the privacy file is in the app and reads as a plist" 3 "$(grep -c 'BundleResource Include="PrivacyInfo.xcprivacy"' "$PROJ" | grep -qx 1 && python3 -c 'import plistlib,sys; print(len(plistlib.load(open(sys.argv[1],"rb"))["NSPrivacyAccessedAPITypes"]))' "$DIR/PrivacyInfo.xcprivacy")"
-ok "the icon the project names is there" AppIcon.png "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["images"][0]["filename"])' "$DIR/Assets.xcassets/$(sed -n 's:.*<AppIcon>\(.*\)</AppIcon>.*:\1:p' "$PROJ").appiconset/Contents.json")"
 ok "the solution doesn't hold it" 0 "$(grep -c 'Ui.iOS' AgenticWorkflow.slnx)"
 ok "no workflow builds an iPhone app" "" "$(grep -rnE 'Ui\.iOS|workload (install|restore)|xcodebuild|net[0-9.]+-ios|iossimulator' .github/workflows)"
 echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]

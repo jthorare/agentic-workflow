@@ -1,6 +1,7 @@
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
@@ -49,6 +50,9 @@ internal static class PhoneFixtures
         ["5.15-other"] = () => Failure(LinkFailure.Other),
         ["11-remove"] = () => Remove(problem: null),
         ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/dev/.ssh/authorized_keys"))),
+        ["11c-remove-key-elsewhere"] = () => Remove(PhoneLabels.KeysElsewhere(_studio, [new KeyLeft("dev", "studio-mac.local", "fedcba9876543210fedcba9876543210")]), elsewhere: true),
+        ["11d-other-install-key-off"] = () => Told(KeyRemovalText.OffOther(_studio)),
+        ["11e-other-install-key-maybe"] = () => Told(KeyRemovalText.MaybeOnOther(_studio, KeyRemovalText.Stopped)),
         ["L1-locked"] = () => new LockViewModel("Face ID", asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Face ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
@@ -92,10 +96,10 @@ internal static class PhoneFixtures
         return home;
     }
 
-    private static RemoveComputerViewModel Remove(string? problem)
+    private static RemoveComputerViewModel Remove(string? problem, bool elsewhere = false)
     {
-        var told = problem is null ? null : PhoneLabels.KeyNotConfirmed(_studio, problem);
-        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), Wait);
+        var told = problem is null || elsewhere ? problem : PhoneLabels.KeyNotConfirmed(_studio, problem);
+        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), Wait, Wait);
         if (told is not null)
         {
             view.Remove.Execute(parameter: null);
@@ -103,6 +107,8 @@ internal static class PhoneFixtures
 
         return view;
     }
+
+    private static FailureViewModel Told(FailureCard card) => new("studio-mac", card, static _ => Task.CompletedTask, Skip);
 
     private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>
         new("studio-mac", FailureText.For(failure, _studio, detail: null, asksForLocalNetwork, sent), static _ => Task.CompletedTask, Skip);

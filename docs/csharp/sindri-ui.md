@@ -120,7 +120,8 @@ desktop lifetime).
 **Start-up never fails silently.** The start-up and the following run as one task on the UI thread; when it throws,
 the app logs `SND-UI-004` through `SindriPlatform.Log` (an `ILogger`; the desktop head's is `Aw.Kernel.Telemetry`'s,
 JSON lines on standard error, `AW_LOG_LEVEL`) with the exception's type only (no message, no stack: they can carry paths
-and payloads), then ends with exit code 2 (`SindriApp.FailedExitCode`) instead of staying up without a window or tray.
+and payloads). The desktop app then ends with exit code 2 (`SindriApp.FailedExitCode`) instead of staying up without a window or tray.
+An app with one view (a phone) can't end itself: it stays open and `StartFailedView` shows the code and the exception's type, with the focus on its title.
 `SingleLaunch` then writes `sindri-ui: failed (SND-UI-004); the log names the cause unless AW_LOG_LEVEL is none`
 on standard error. `SingleLaunch` is also the head's boundary: anything that throws before or around the app (composing the
 platform, claiming the instance when `ui/` can't be made, a hand-over socket it can't use, ending the instance and the
@@ -708,7 +709,7 @@ that code and its detail as they are (API spec §3.6).
 | `SND-UI-001` | No usable endpoint record, or it names a process that isn't the one answering |
 | `SND-UI-002` | Nothing answered at the recorded endpoint, or not within 2 s |
 | `SND-UI-003` | The API answered, but not with the record this build reads (an error status other than a 403 with Sindri's ProblemDetails, or another body). The banner says it in words ("SND-UI-003: /sindri/status answered with something this build can't read", or "… answered 500"); a body's parser detail (record, JSON path, byte position) goes only to the log, as a `SND-UI-003` warning |
-| `SND-UI-004` | The app's start-up, its following of the control plane, the launch before it (claiming the single instance, handing over) or ending the instance and the motion poll after it threw: logged (code and exception type) and the app exits 2. Not shown in a window: there may be none |
+| `SND-UI-004` | The app's start-up, its following of the control plane, the launch before it (claiming the single instance, handing over) or ending the instance and the motion poll after it threw: logged (code and exception type). The desktop app exits 2 and shows nothing in a window: there may be none. An app with one view (a phone) stays open and shows the code (`StartFailedView`) |
 
 ## Tests
 
@@ -969,7 +970,10 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 
 - **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
 - **Ports a head fills** (`Platform/`): `IAppLock` asks for the owner, `IPhoneStore` saves the computers and the lock's settings, `IPhoneSystem` opens Settings and says whether the phone asks before an app may use the local network. `PhonePorts` carries them with the link's ports and the clipboard.
-- **The password** lives in the Add computer view model, in memory. These exits empty it: the key is installed, the sign-in failed, Cancel, "Doesn't match: stop", the app goes to the background, the app locks, and "use a key". `PasswordFlowTests` has a test for each one.
+- **The password** lives in `LinkSession.Password`, in memory. The form reads and writes it there. These exits empty it: the key is installed, the sign-in failed, Cancel, "Doesn't match: stop", the app goes to the background, the app locks, and "use a key". `PasswordFlowTests` has a test for each one.
+- **This phone's key** on a computer is remembered as `SavedComputer.KeyMayBeThere`. The app saves it before the key is written and before the key line is shown. Only the computer's own word that the line is gone ends it. The remove screen offers the key removal while it is set.
+- **Another place with this phone's key** is kept in `SavedComputer.KeysElsewhere`: the old machine after a new fingerprint, the old account after a new login name, and an install that answered or was replaced. A computer with such a place leaves the list only after the remove screen named it.
+- **Another install**: the screen says what that computer got. `SavedComputer.PasswordWentOut` is saved before a password is sent, and ends when the phone connects.
 - **The lock** is on by default. It asks when the app opens and after 5 minutes in the background. While it is locked, no link is open and no screen is drawn behind it. A phone with no passcode has no lock.
 - **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Face ID sheet makes the app inactive too.
 - **Dark only.**

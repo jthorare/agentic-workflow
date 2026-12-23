@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -63,8 +64,31 @@ internal static class PhoneLabels
     internal static string KeyPlace(Computer computer)
     {
         ArgumentNullException.ThrowIfNull(computer);
-        return $"If you remove it from this phone only, this phone's key may still work on {computer.Name}. To take the key off by hand, delete its line on that computer. The line ends in {AuthorizedKeyLine.CommentPrefix}{computer.Id} and is normally in ~/.ssh/authorized_keys.";
+        return $"If you remove it from this phone only, this phone's key may still work on {computer.Name}. {ByHand(computer)}";
     }
+
+    internal static string ByHand(Computer computer)
+    {
+        ArgumentNullException.ThrowIfNull(computer);
+        return $"To take the key off by hand, delete its line on that computer. The line ends in {AuthorizedKeyLine.CommentPrefix}{computer.Id} and is normally in ~/.ssh/authorized_keys.";
+    }
+
+    internal static string KeysElsewhere(Computer computer, IReadOnlyList<KeyLeft> places)
+    {
+        ArgumentNullException.ThrowIfNull(computer);
+        ArgumentNullException.ThrowIfNull(places);
+        var start = places.Any(static p => p.Install is not null)
+            ? $"More than one Sindri install answered as {computer.Name}, and this phone can't tell them apart here. Its key may still be on one of them, such as"
+            : "This phone's key may still be on";
+        return $"{start} {string.Join(", and on ", places.Select(static p => Place(p)))}, so {computer.Name} stays in the list.";
+    }
+
+    private static string Place(KeyLeft place) => place switch
+    {
+        { Install: { } install } => $"{place.User}@{place.Host} with install {install}",
+        { Fingerprint: { } fingerprint } => $"{place.User}@{place.Host} with the old fingerprint SHA256:{fingerprint}",
+        _ => $"{place.User}@{place.Host}",
+    };
 
     internal static string LockAfter(bool on, TimeSpan after) => (on, after.TotalMinutes) switch
     {

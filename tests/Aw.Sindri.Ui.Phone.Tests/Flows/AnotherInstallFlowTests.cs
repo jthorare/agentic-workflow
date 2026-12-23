@@ -47,15 +47,78 @@ public sealed class AnotherInstallFlowTests
     });
 
     [Fact]
-    public void Its_button_takes_the_key_off_through_the_remove_screen() => Flow(async () =>
+    public void Its_button_takes_the_key_off_that_computer_and_keeps_the_one_this_phone_knew() => Flow(async () =>
+    {
+        await TapRemoveKey(await ChangedAfterPassword());
+        var done = _rig.On<FailureViewModel>();
+        Assert.Equal("This phone's key is off that computer", done.Title);
+        Assert.Contains("studio-mac stays in your list. The one this phone knew may still have this phone's key.", done.Lines, StringComparer.Ordinal);
+        Assert.DoesNotContain("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        Assert.Equal(PhoneRig.Studio, Assert.Single(_rig.Store.Data.Computers).Computer);
+        await done.Back.Run();
+        Assert.True((await ToRemove()).HasKey);
+    });
+
+    [Fact]
+    public void A_key_that_may_still_be_on_the_other_one_is_named_before_the_computer_leaves_the_list() => Flow(async () =>
     {
         var failure = await ChangedAfterPassword();
-        await Assert.Single(failure.Buttons, static b => b.Label == RemoveLabel).Tap.Run();
-        var remove = _rig.On<RemoveComputerViewModel>();
-        Assert.True(remove.AlsoKey);
-        await remove.Remove.Run();
-        Assert.Empty(_rig.Store.Data.Computers);
-        Assert.DoesNotContain("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        _rig.Machine.Reachable = false;
+        await TapRemoveKey(failure);
+        var told = _rig.On<FailureViewModel>();
+        Assert.Equal("This phone's key may still be on that computer", told.Title);
+        Assert.Contains(told.Lines, static l => l.Contains("didn't answer", StringComparison.Ordinal));
+        Assert.Contains(told.Lines, static l => l.Contains("~/.ssh/authorized_keys", StringComparison.Ordinal));
+        _rig.Machine.Reachable = true;
+        await told.Back.Run();
+        await StaysAndNames(await ToRemove(), FakeComputer.OtherInstall.Value);
+    });
+
+    [Fact]
+    public void Stop_while_the_key_is_taken_off_is_not_a_removed_key() => Flow(async () =>
+    {
+        var failure = await ChangedAfterPassword();
+        _rig.Gate.PauseAt(FakeStep.Run);
+        var run = Assert.Single(failure.Buttons, static b => b.Label == RemoveLabel).Tap.Run();
+        Assert.Equal("Taking this phone's key off", _rig.On<FailureViewModel>().Title);
+        await _rig.Gate.Reached(FakeStep.Run);
+        await Assert.Single(_rig.On<FailureViewModel>().Buttons).Tap.Run();
+        _rig.Gate.Release(FakeStep.Run);
+        await run;
+        Assert.Equal("This phone's key may still be on that computer", _rig.On<FailureViewModel>().Title);
+    });
+
+    [Fact]
+    public void Using_the_new_install_still_remembers_the_key_on_the_old_one() => Flow(async () =>
+    {
+        var failure = await ChangedAfterPassword();
+        await failure.Buttons.Single(static b => b.Button.Action == FailureAction.UseNewInstall).Tap.Run();
+        await _rig.On<NewInstallViewModel>().Use.Run();
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        await StaysAndNames(await ToRemove(), FakeComputer.FirstInstall.Value);
+    });
+
+    [Fact]
+    public void Trusting_a_new_fingerprint_still_remembers_the_key_behind_the_old_one() => Flow(async () =>
+    {
+        var old = _rig.Machine.HostKey.Sha256;
+        _rig.Machine.HostKey = _rig.Machine.HostKey with { Sha256 = "anotherfingerprint" };
+        await _rig.Tap();
+        await (await _rig.Until<FailureViewModel>()).Buttons[0].Tap.Run();
+        await (await _rig.Until<FingerprintViewModel>()).Trust.Run();
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        await StaysAndNames(await ToRemove(), old);
+    });
+
+    [Fact]
+    public void Another_login_name_still_remembers_the_key_under_the_old_one() => Flow(async () =>
+    {
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        var form = _rig.On<ComputerFormViewModel>();
+        form.User = "build";
+        await form.Submit.Run();
+        await StaysAndNames(await ToRemove(), "joi@studio-mac.local");
     });
 
     [Fact]
@@ -69,6 +132,33 @@ public sealed class AnotherInstallFlowTests
         await _rig.Tap();
         Assert.Contains("This phone didn't pair with it. No password was sent.", (await _rig.Until<FailureViewModel>()).Lines, StringComparer.Ordinal);
     });
+
+    private static async Task TapRemoveKey(FailureViewModel failure) => await Assert.Single(failure.Buttons, static b => b.Label == RemoveLabel).Tap.Run();
+
+    // Remove doesn't drop it: the screen names where the key may still be, and only then the person may take it off the phone.
+    private async Task StaysAndNames(RemoveComputerViewModel remove, string place)
+    {
+        await remove.Remove.Run();
+        _ = Assert.Single(_rig.Store.Data.Computers);
+        Assert.Same(remove, _rig.App.Screen);
+        Assert.Contains(place, remove.Problem, StringComparison.Ordinal);
+        Assert.True(remove.LeavesKey);
+        await remove.RemoveHereOnly.Run();
+        Assert.Empty(_rig.Store.Data.Computers);
+    }
+
+    private async Task<RemoveComputerViewModel> ToRemove()
+    {
+        var list = _rig.On<ComputersViewModel>();
+        if (!list.IsEditing)
+        {
+            await list.ToggleEdit.Run();
+        }
+
+        await _rig.Tap();
+        await _rig.On<ComputerFormViewModel>().Remove.Run();
+        return _rig.On<RemoveComputerViewModel>();
+    }
 
     private void Flow(Func<Task> flow) => _rig.Run(async () =>
     {

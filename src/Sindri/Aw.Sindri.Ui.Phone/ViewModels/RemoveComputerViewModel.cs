@@ -11,9 +11,10 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     /// <summary>The screen.</summary>
     /// <param name="computer">Which computer.</param>
     /// <param name="hasKey">Whether this phone's key may be on the computer.</param>
-    /// <param name="remove">Removes it, with or without the key line; says what went wrong, or null.</param>
+    /// <param name="remove">Removes it, with or without the key line; says why it stays, or null.</param>
+    /// <param name="hereOnly">Takes it off the phone, whatever is known about the key.</param>
     /// <param name="cancel">What Cancel does.</param>
-    internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task> cancel)
+    internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task> hereOnly, Func<Task> cancel)
     {
         (Name, HasKey, KeyPlace, _alsoKey) = (computer.Name, hasKey, PhoneLabels.KeyPlace(computer), hasKey);
         Remove = new PhoneCommand(async () =>
@@ -21,7 +22,7 @@ internal sealed class RemoveComputerViewModel : ObservableObject
             Problem = null;
             Problem = await remove(AlsoKey).ConfigureAwait(true);
         });
-        RemoveHereOnly = new PhoneCommand(() => remove(false));
+        RemoveHereOnly = new PhoneCommand(hereOnly);
         Cancel = new PhoneCommand(cancel);
     }
 
@@ -56,8 +57,8 @@ internal sealed class RemoveComputerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Gets a value indicating whether the screen says that the key may stay: the switch is off, or removing the line didn't work.</summary>
-    public bool LeavesKey => HasKey && (!AlsoKey || Problem is not null);
+    /// <summary>Gets a value indicating whether the screen says that the key may stay: the switch is off, or the phone doesn't know that every line is gone.</summary>
+    public bool LeavesKey => Problem is not null || (HasKey && !AlsoKey);
 
     /// <summary>Gets where the key stays.</summary>
     public string KeyPlace { get; }
