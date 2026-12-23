@@ -13,7 +13,7 @@ Use this page once the Mac work is in main. Nothing here runs until you run it, 
 
 The box reads requests from GitHub and keeps its reports on the Mac. The Claude session and the reports on GitHub stay off.
 
-**With one macOS user instead**, a pull request's app can read that user's files and keys, the signing key too. The box and the hourly install refuse until you set `LET_PR_APPS_READ_MY_RELEASE_KEY=1` ([What stays off](#what-stays-off-until-you-turn-it-on)). The steps below assume two users.
+**With one macOS user instead**, a pull request's app can read that user's files and keys, the signing key too. The box and the hourly install refuse until you set `LET_PR_APPS_READ_MY_RELEASE_KEY=1`. Set it in `~/.aw-macbox/config` for the box and in `~/.aw-ios-release/release.conf` for the hourly install ([What stays off](#what-stays-off-until-you-turn-it-on)). The steps below assume two users.
 
 ## Have ready
 
