@@ -11,14 +11,18 @@ public sealed record GateConfig
     /// <param name="scopes">Every scope by name; the order is the order they run in; absent: none.</param>
     /// <param name="parallelSteps">How many heavy steps of one gate run at once; absent: the team's heavy cap (<see cref="HeavyConfig.Cap"/>). 1 runs the gate serially.</param>
     /// <param name="mode">"local" (the default; a file without the key reads so): gate-run runs the scopes' steps in a gate tree on this box. "ci": gate-run only reads the pull request's required checks, review decision and merge state from GitHub. Any other value is AW-META-003 at load.</param>
+    /// <param name="checks">In ci mode, which checks count: "required" (the default) is the base branch's required checks; "all" is every check on the pull request's head, for a repo with no branch protection. Any other value is AW-META-003 at load.</param>
+    /// <param name="requireApproval">In ci mode, whether the review decision must be APPROVED (the default). False: only requested changes refuse.</param>
     [JsonConstructor]
-    public GateConfig(IReadOnlyList<string>? always = null, IReadOnlyList<string>? docsOnly = null, IReadOnlyDictionary<string, ScopeConfig>? scopes = null, int? parallelSteps = null, string mode = LocalMode)
+    public GateConfig(IReadOnlyList<string>? always = null, IReadOnlyList<string>? docsOnly = null, IReadOnlyDictionary<string, ScopeConfig>? scopes = null, int? parallelSteps = null, string mode = LocalMode, string checks = RequiredChecksOnly, bool requireApproval = true)
     {
         Always = always ?? [];
         DocsOnly = docsOnly ?? [];
         Scopes = scopes ?? new Dictionary<string, ScopeConfig>(StringComparer.Ordinal);
         ParallelSteps = parallelSteps;
         Mode = mode;
+        Checks = checks;
+        RequireApproval = requireApproval;
     }
 
     /// <summary>Scopes that run for every pull request.</summary>
@@ -35,6 +39,22 @@ public sealed record GateConfig
 
     /// <summary>"local" or "ci"; see the constructor.</summary>
     public string Mode { get; init; }
+
+    /// <summary>"required" or "all"; see the constructor.</summary>
+    public string Checks { get; init; }
+
+    /// <summary>Whether a ci gate needs an APPROVED review decision; see the constructor.</summary>
+    public bool RequireApproval { get; init; }
+
+    /// <summary>The base branch's required checks count (the default).</summary>
+    public const string RequiredChecksOnly = "required";
+
+    /// <summary>Every check on the pull request's head counts.</summary>
+    public const string AllHeadChecks = "all";
+
+    /// <summary>Whether every check on the head counts.</summary>
+    [JsonIgnore]
+    public bool UsesAllChecks => string.Equals(Checks, AllHeadChecks, StringComparison.Ordinal);
 
     /// <summary>The gate runs its steps on this box (the default).</summary>
     public const string LocalMode = "local";
