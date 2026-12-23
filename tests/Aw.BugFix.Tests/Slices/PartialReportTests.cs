@@ -60,6 +60,44 @@ public sealed class PartialReportTests : IDisposable
         var capped = state with { Attempt = BugFixState.MaxAttempts, Candidates = [state.Candidates[0] with { Attempt = BugFixState.MaxAttempts }] };
 
         Assert.Equal("advance report --candidate c1 --sweep <sweep.md>", NextStep.For(capped));
+        Assert.Contains("advance report --candidate c1", World.Refused(AttemptRule.CanStart(capped, FixMode.A), BugFixErrors.AttemptRefused).Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_partial_fix_of_an_earlier_attempt_is_not_reported()
+    {
+        var c1 = await Judged(JudgeDecision.Partial, "the empty list is not covered");
+        _w.Store.Save(World.State, _w.Now with { Attempt = 2 });
+
+        var error = World.Refused(await Report(c1), BugFixErrors.ReportRefused);
+        var unresolved = World.Ok(await _w.Run<AdvanceReportRequest, AdvanceReportResponse>(new AdvanceReportRequest(World.State, Candidate: null, Unresolved: true)));
+
+        Assert.Contains("c1 is from attempt 1", error.Message, StringComparison.Ordinal);
+        Assert.Equal(BugFixStatus.Unresolved, unresolved.Status);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_partial_report_records_the_candidate_the_run_settled_on()
+    {
+        var c1 = await Judged(JudgeDecision.Partial, "the empty list is not covered");
+
+        _ = World.Ok(await Report(c1));
+
+        Assert.Equal(c1, _w.Now.ResolvedBy);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Proof_that_needs_a_deploy_waits_for_the_other_candidate_of_its_attempt()
+    {
+        _ = await Judged(JudgeDecision.Partial, AfterDeploy);
+        var state = _w.Now;
+        var c1 = state.Candidates[0];
+        var unrun = state with { Mode = FixMode.B, Candidates = [c1, c1 with { Id = CandidateId.Numbered(2), Run = null, Verdict = null }] };
+        var failed = unrun with { Candidates = [c1, unrun.Candidates[1] with { Run = c1.Run! with { Passed = false } }] };
+
+        Assert.Contains("record-run c2", NextStep.For(unrun), StringComparison.Ordinal);
+        Assert.Contains("c2 has not been evaluated", World.Refused(AttemptRule.CanStart(unrun, FixMode.A), BugFixErrors.AttemptRefused).Message, StringComparison.Ordinal);
+        Assert.Equal("advance report --candidate c1 --sweep <sweep.md>", NextStep.For(failed));
     }
 
     [Fact, Trait("Lane", "unit")]
