@@ -17,12 +17,13 @@ public sealed class BoardHubAnswerOrderTests : IDisposable
         BoardSamples.Board([BoardSamples.Card("crd_9", "To Do", "Send the invoices")], [], leftBehind: 0, BoardSamples.Github) with { Board = new BoardRowView("brd_2", "Billing", ["To Do", "Done"], "acme/billing") };
 
     private readonly FakeSindriApi _server = new();
+    private readonly FakeTimeProvider _clock = new(BoardSamples.Noon);
     private readonly BoardHubViewModel _hub;
 
     public BoardHubAnswerOrderTests()
     {
         _server.SeedBoards(BoardSamples.Typical, _billing);
-        _hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon));
+        _hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: _clock);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -44,6 +45,23 @@ public sealed class BoardHubAnswerOrderTests : IDisposable
     }
 
     private static ComposedBoardView OneCard(string title) => BoardSamples.Board([BoardSamples.Card("crd_1", "Backlog", title)], [], leftBehind: 0, BoardSamples.Github);
+
+    private static ComposedBoardView OneBusyCard(string title) => BoardSamples.Board([BoardSamples.Card("crd_1", "Backlog", title, sessions: 1)], [], leftBehind: 0, BoardSamples.Github);
+
+    // lets the session beat read the board and waits until its answer is drawn
+    private async Task Beat()
+    {
+        var drawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hub.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.LeftBehindName), StringComparison.Ordinal))
+            {
+                _ = drawn.TrySetResult();
+            }
+        };
+        _clock.Advance(BoardHubViewModel.SessionReadEvery);
+        await drawn.Task.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);   // real time: the fake clock never runs out on its own
+    }
 
     private IEnumerable<string> Titles() => _hub.Columns.SelectMany(static c => c.Cards).Select(static c => c.Title);
 
@@ -133,6 +151,40 @@ public sealed class BoardHubAnswerOrderTests : IDisposable
         await older;
 
         Assert.Equal("Newer", Titles().Single());
+    }
+
+    [Fact]
+    public async Task An_event_answer_asked_for_before_the_session_beat_never_replaces_the_beats()
+    {
+        _server.SeedBoards(OneBusyCard("First"));
+        await Show();
+        _server.SeedBoards(OneBusyCard("Event"));
+        var answer = Hold("get brd_1");
+        var fromEvent = _hub.Connected(_url, Token);
+        _server.SeedBoards(OneBusyCard("Beat"));
+        await Beat();
+
+        answer.SetResult();
+        await fromEvent;
+
+        Assert.Equal("Beat", Titles().Single());
+    }
+
+    [Fact]
+    public async Task An_event_still_listing_the_boards_during_a_beat_shows_its_newer_answer()
+    {
+        _server.SeedBoards(OneBusyCard("First"));
+        await Show();
+        var list = Hold("list");
+        var fromEvent = _hub.Connected(_url, Token);
+        _server.SeedBoards(OneBusyCard("Beat"));
+        await Beat();
+
+        _server.SeedBoards(OneBusyCard("Event"));
+        list.SetResult();
+        await fromEvent;
+
+        Assert.Equal("Event", Titles().Single());
     }
 
     [Fact]
