@@ -198,7 +198,7 @@ internal sealed partial class BoardHubViewModel
 
     private void ApplyLoadedBindings(string boardId, int read, Result<BoardBindingsListView> listed)
     {
-        if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal))
+        if (read < _answered || !string.Equals(_board, boardId, StringComparison.Ordinal))
         {
             return;
         }

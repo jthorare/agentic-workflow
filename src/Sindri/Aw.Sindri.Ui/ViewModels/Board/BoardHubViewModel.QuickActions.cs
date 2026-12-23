@@ -39,7 +39,7 @@ internal sealed partial class BoardHubViewModel
         _workflowsLoaded = true;
     }
 
-    private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
+    private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, CancellationToken cancellationToken)
     {
         if (_workflowsLoaded)
         {
@@ -47,7 +47,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         var listed = await _api.Workflows(url, cancellationToken).ConfigureAwait(true);
-        if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal) || listed.IsError)
+        if (_workflowsLoaded || listed.IsError)
         {
             return;
         }
