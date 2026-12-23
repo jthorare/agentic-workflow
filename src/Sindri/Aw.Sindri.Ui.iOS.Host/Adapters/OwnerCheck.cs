@@ -22,13 +22,13 @@ internal sealed class OwnerCheck : IAppLock
         get
         {
             using var context = new LAContext();
-            return !context.CanEvaluatePolicy(LAPolicy.DeviceOwnerAuthenticationWithBiometrics, out _) ? "passcode" : context.BiometryType switch
+            return !context.CanEvaluatePolicy(LAPolicy.DeviceOwnerAuthenticationWithBiometrics, out _) ? IAppLock.Passcode : context.BiometryType switch
             {
                 LABiometryType.FaceId => "Face ID",
                 LABiometryType.TouchId => "Touch ID",
                 LABiometryType.OpticId => "Optic ID",
-                LABiometryType.None => "passcode",
-                _ => "passcode",
+                LABiometryType.None => IAppLock.Passcode,
+                _ => IAppLock.Passcode,
             };
         }
     }

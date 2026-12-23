@@ -59,6 +59,68 @@ public sealed class NeedsYouFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_question_with_choices_is_a_button_for_each_in_its_order_and_sends_the_one_tapped()
+    {
+        _sindri.On("GET /sindri/needs-you", Question.Replace("\"cli\":\"x\"", "\"cli\":\"x\",\"choices\":[\"yes\",\"not yet\",\"no\"]", StringComparison.Ordinal));
+        _sindri.On("POST /sindri/workflow-runs/nightly%403%3A12/nodes/ask/answer", "{}");
+        await _tab.Load();
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal((false, false), (card.TakesReply, card.OnComputerOnly));
+        Assert.Equal(["yes", "not yet", "no"], card.Choices.Select(static c => c.Label), StringComparer.Ordinal);
+
+        await card.Choices[1].Send.Run();
+
+        var body = Assert.Single(_sindri.Bodies);
+        Assert.Contains("\"choice\":\"not yet\"", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"text\":\"", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_choice_that_the_owner_does_not_confirm_is_not_sent()
+    {
+        Offers("yes", "no");
+        await _tab.Load();
+        _owner.Passes = false;
+
+        await Assert.Single(_tab.Cards).Choices[1].Send.Run();
+
+        Assert.DoesNotContain("POST /sindri/workflow-runs/nightly%403%3A12/nodes/ask/answer", _sindri.Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_question_whose_choices_change_is_a_new_card()
+    {
+        Offers("yes", "no");
+        await _tab.Load();
+        var first = Assert.Single(_tab.Cards);
+        await _tab.Load();
+        Assert.Same(first, Assert.Single(_tab.Cards));
+
+        Offers("yes", "not yet");
+        await _tab.Load();
+
+        Assert.Equal(["yes", "not yet"], Assert.Single(_tab.Cards).Choices.Select(static c => c.Label), StringComparer.Ordinal);
+    }
+
+    // A choice has no length limit and may hold line breaks: the button folds them, and what is sent stays as Sindri wrote it.
+    [Fact]
+    public async Task A_choice_with_line_breaks_reads_as_one_line_and_is_sent_exactly()
+    {
+        _sindri.On("POST /sindri/workflow-runs/nightly%403%3A12/nodes/ask/answer", "{}");
+        Offers("ship it\\r\\nto the test store\\nfirst");
+        await _tab.Load();
+        var choice = Assert.Single(Assert.Single(_tab.Cards).Choices);
+        Assert.Equal("ship it to the test store first", choice.Label);
+
+        await choice.Send.Run();
+
+        Assert.Contains("\"choice\":\"ship it\\r\\nto the test store\\nfirst\"", Assert.Single(_sindri.Bodies), StringComparison.Ordinal);
+    }
+
+    private void Offers(params string[] choices) => _sindri.On(
+        "GET /sindri/needs-you", Question.Replace("\"cli\":\"x\"", $"\"cli\":\"x\",\"choices\":[\"{string.Join("\",\"", choices)}\"]", StringComparison.Ordinal));
+
+    [Fact]
     public async Task A_yes_that_the_owner_does_not_confirm_is_not_sent()
     {
         await _tab.Load();
