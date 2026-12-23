@@ -3,6 +3,7 @@ using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Support;
@@ -16,6 +17,10 @@ internal sealed class PhoneRig
     {
         _link = new LinkRig(Clock);
         Store.Data = PhoneData.New with { Computers = saved };
+
+        // Nothing waits and there is no board: the reads work, so the event stream opens.
+        Waits.Decisions(Sindri, risky: false);
+        Sindri.On("GET /sindri/boards", """{"boards":[]}""");
     }
 
     internal static Computer Studio { get; } = A.Computer().WithId("studio").WithName("studio-mac").WithHost("studio-mac.local").Build();
@@ -44,8 +49,15 @@ internal sealed class PhoneRig
 
     internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
 
-    internal PhoneViewModel App => field ??= new PhoneViewModel(new PhonePorts(
-        _link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock));
+    // why: the forward's port is made up, so no call of a test may go to whatever listens there on this box
+    internal CannedSindri Sindri { get; } = new();
+
+    internal PhoneViewModel App => field ??= new PhoneViewModel(Ports(), PhoneTabs.All);
+
+    private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
+    {
+        Sindri = Sindri,
+    };
 
     internal T On<T>()
         where T : class => Assert.IsType<T>(App.Screen);

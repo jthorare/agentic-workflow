@@ -10,6 +10,7 @@ internal sealed partial class BoardCardViewModel
     internal void Update(BoardCardView card)
     {
         Version = card.Card.Version;
+        DrawDetails(card.Card);
         (IssueKey, IsHandsOff) = (BoardText.Clean(card.Card.IssueKey), card.Card.HandsOff);
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _decisions = card.Decisions ?? [];
@@ -17,6 +18,7 @@ internal sealed partial class BoardCardViewModel
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
+        _working = card.WorkingSessions;
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -27,6 +29,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Pr.Pr);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
+        _working = card.WorkingSessions;
         Draw(card.Pr, card.Column, card.Pr.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -148,8 +151,10 @@ internal sealed partial class BoardCardViewModel
         : _pr is not null && string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) ? $"CI failing · {PrNumberText}"
         : string.Empty;
 
+    // why: a card that draws why its run waits says so there, in full (issue 5915); this line is for the waits it draws no reason for
     private string WaitingStatusLine() =>
-        HasWaitingQuestion ? $"Waiting for you: {WaitingQuestion}"
+        IsRunWaiting && !IsDoneColumn ? string.Empty
+        : HasWaitingQuestion ? $"Waiting for you: {WaitingQuestion}"
         : IsRunWaiting ? "Waiting for you"
         : _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
             ? "Waiting for you"
@@ -171,7 +176,7 @@ internal sealed partial class BoardCardViewModel
 
         if (SessionCount > 0)
         {
-            return $"Agent working · {Labels.BoardSessions(SessionCount)}";
+            return IsAtWork ? $"Agent working · {Labels.BoardSessions(SessionCount)}" : Labels.BoardSessions(SessionCount);
         }
 
         return _pr is null ? string.Empty : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";

@@ -45,6 +45,7 @@ public sealed class ScreenTests
     {
         var window = Open(name, pose);
         Check(window);
+        Settle();
         FrameFile.Save(window, $"phone-{pose}-{name}");
         window.Close();
     });
@@ -60,6 +61,7 @@ public sealed class ScreenTests
         {
             var window = Open(name, pose);
             Check(window);
+            Settle();
             FrameFile.Save(window, $"phone-large-{pose}-{name}");
             window.Close();
         }
@@ -87,7 +89,7 @@ public sealed class ScreenTests
     public Task An_open_duo_shows_a_column_and_only_home_takes_the_whole_width(string name) => OnUi(() =>
     {
         var window = Open(name, "duo-open");
-        var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c is not PhoneView);
+        var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c.FindAncestorOfType<UserControl>() is PhoneView);
         Assert.Equal(screen is HomeView ? _poses["duo-open"].Width : Column, screen.Bounds.Width);
         window.Close();
     });
@@ -172,6 +174,22 @@ public sealed class ScreenTests
     {
         var top = box.TranslatePoint(default, window)!.Value.Y;
         Assert.True(top >= 0 && top + box.Bounds.Height <= edge, string.Create(CultureInfo.InvariantCulture, $"the box is at {top} to {top + box.Bounds.Height}, and the keyboard starts at {edge}"));
+    }
+
+    // why: the chevron of a closed Expander turns as the screen loads, and a picture taken at once has it mid-turn
+    private static void Settle()
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("AW_UI_FRAMES"), "1", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var from = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(from) < TimeSpan.FromMilliseconds(250))
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     private static Window Open(string name, string pose = "duo-closed")

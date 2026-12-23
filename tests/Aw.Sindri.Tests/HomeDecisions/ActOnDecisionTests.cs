@@ -61,6 +61,19 @@ public sealed class ActOnDecisionTests
         Assert.Contains("your text", done.Value.Effect, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, "rebase it first")]
+    [InlineData("yes", null)]
+    public async Task A_question_with_options_and_free_text_takes_an_option_or_the_persons_own_text(string? choice, string? text)
+    {
+        await _h.Ask(DecisionHarness.Question() with { FreeText = true });
+
+        _ = (await Act("choose", choice, text)).Value;
+
+        var sent = Assert.Single(_h.Answerer.Answers);
+        Assert.Equal((choice, text), (sent.Choice, sent.Text));
+    }
+
     [Fact]
     public async Task A_free_text_choose_over_4000_chars_or_with_a_choice_is_refused_with_the_home_code()
     {

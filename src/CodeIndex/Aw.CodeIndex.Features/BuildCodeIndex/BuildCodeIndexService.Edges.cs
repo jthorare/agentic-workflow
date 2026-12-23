@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Resolution;
@@ -7,8 +8,6 @@ namespace Aw.CodeIndex.Features.BuildCodeIndex;
 
 public sealed partial class BuildCodeIndexService
 {
-    private const int EdgeBatch = 5_000;
-
     private static async ValueTask<Result<EdgeShares>> WriteEdges(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlySet<string> projectDirectories, CancellationToken cancellationToken)
     {
         request.Progress.Report("resolving calls");
@@ -25,22 +24,13 @@ public sealed partial class BuildCodeIndexService
         }
 
         var edges = new CallResolver(symbols.Value, projectDirectories).Resolve(rows);
-        var cleared = await build.ClearEdges(EdgeBasis.Syntax, cancellationToken).ConfigureAwait(false);
-        if (cleared.IsError)
+        var synced = await build.SyncEdges(EdgeBasis.Syntax, edges, cancellationToken).ConfigureAwait(false);
+        if (synced.IsError)
         {
-            return cleared.Error;
+            return synced.Error;
         }
 
-        foreach (var batch in edges.Chunk(EdgeBatch))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var added = await build.AddEdges(batch, cancellationToken).ConfigureAwait(false);
-            if (added.IsError)
-            {
-                return added.Error;
-            }
-        }
-
+        request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"calls: {synced.Value.Inserted} of {edges.Count} edges written, {synced.Value.Deleted} removed"));
         return EdgeShares.Of(edges);
     }
 

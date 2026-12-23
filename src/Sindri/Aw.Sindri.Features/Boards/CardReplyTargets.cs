@@ -102,6 +102,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             QuestionSequence = sequence,
             Question = payload.Question,
             Choices = payload.Choices,
+            FreeText = payload.FreeText,
             Observed = payload.Observed,
             Recommended = payload.Recommended,
         };

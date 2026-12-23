@@ -21,7 +21,7 @@ internal sealed partial class BoardHubViewModel
         : [];
 
     /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
-    public bool ShowReplyInput => ReplyChoices.Count == 0;
+    public bool ShowReplyInput => ReplyChoices.Count == 0 || _replyDetail?.Reply?.FreeText == true;
 
     /// <summary>Answers the question with one of its choices.</summary>
     internal async Task ChooseReply(CardReplyChoice choice, CancellationToken cancellationToken)

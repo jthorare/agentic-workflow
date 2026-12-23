@@ -131,6 +131,21 @@ public sealed class SkillSessionSourceTests
     }
 
     [Fact]
+    public async Task A_question_the_agent_was_prompted_past_is_not_reported_again()   // GH-5917
+    {
+        await Asked();
+        _v.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        _files.Prompt(A.FirstLaunchId, Now);   // the answer reached the agent
+        _files.EndTurn(A.FirstLaunchId, Now.AddSeconds(5));
+        _v.Slice.Clock.Advance(SkillSessionSource.Settle + TimeSpan.FromSeconds(5));
+
+        Assert.Empty(await Read());
+
+        await Stops("Squash or merge?");
+        Assert.Equal("Squash or merge?", Assert.Single(await Read()).Row.Title);
+    }
+
+    [Fact]
     public async Task An_ended_session_is_reported_as_answered()
     {
         await Asked();

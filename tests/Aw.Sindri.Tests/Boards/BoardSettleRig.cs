@@ -93,10 +93,10 @@ internal sealed class BoardSettleRig : IDisposable
     }
 
     /// <summary>The trigger a poll writes for a PR event.</summary>
-    internal static string PullEvent(string pr = Pr, string kind = "github.pr.merged")
+    internal static string PullEvent(string pr = Pr, string kind = "github.pr.merged", string? headSha = null)
     {
         Assert.True(BoardPr.TryParse(pr, out var repo, out var number));
-        return new JsonObject { ["repo"] = repo, ["number"] = number, ["kind"] = "connection_event", ["connection"] = "github:work", ["event"] = kind, ["deliveryId"] = "d-1" }.ToJsonString();
+        return new JsonObject { ["repo"] = repo, ["number"] = number, ["headSha"] = headSha, ["kind"] = "connection_event", ["connection"] = "github:work", ["event"] = kind, ["deliveryId"] = "d-1" }.ToJsonString();
     }
 
     /// <summary>The trigger a hand start records.</summary>

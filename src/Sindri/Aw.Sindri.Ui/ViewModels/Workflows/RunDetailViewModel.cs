@@ -173,6 +173,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     {
         Id = runId;
         Groups = [];
+        SyncQuestions();
         Graph = null;
         (Status, Tone, NoticeText) = (string.Empty, ChipTone.Neutral, string.Empty);
         (ChipWord, ChipGlyph, ChipToneWord) = (string.Empty, string.Empty, "neutral");
@@ -208,6 +209,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         OutputsText = WorkflowJson.Pretty(run.Outputs);
         var types = NodeTypes(Shape);
         Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode))];
+        SyncQuestions();
         MarkReused();
         KeepRerunning();
         // No next-run time on purpose (#4188): this page shows a past run, so its Schedule card carries no "next ..." chip.

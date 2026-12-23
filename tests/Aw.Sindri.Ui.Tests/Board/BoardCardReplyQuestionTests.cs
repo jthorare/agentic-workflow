@@ -14,8 +14,10 @@ public sealed class BoardCardReplyQuestionTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task A_question_shows_with_its_choices_and_a_click_sends_the_choice()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_question_shows_with_its_choices_and_a_click_sends_the_choice(bool freeText)
     {
         var server = new FakeSindriApi();
         server.SeedBoards(new ComposedBoardView(
@@ -25,13 +27,13 @@ public sealed class BoardCardReplyQuestionTests
             LeftBehind: 0,
             BoardSamples.Github));
         server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("ready", "question", "tok",
-            Question: "Approve the design?", Choices: ["approve-build", "hold"], Observed: "Review passed.", Recommended: "approve-build"));
+            Question: "Approve the design?", Choices: ["approve-build", "hold"], Observed: "Review passed.", Recommended: "approve-build", FreeText: freeText));
         var hub = new BoardHubViewModel(server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
         await hub.Refresh(_url, Token);
         hub.SelectCard(hub.Columns[0].Cards.Single());
         await hub.LoadReplies(Token);
 
-        Assert.Equal((true, "Approve the design?", "Review passed.", false), (hub.HasReplyQuestion, hub.ReplyQuestionText, hub.ReplyObservedText, hub.ShowReplyInput));
+        Assert.Equal((true, "Approve the design?", "Review passed.", freeText), (hub.HasReplyQuestion, hub.ReplyQuestionText, hub.ReplyObservedText, hub.ShowReplyInput));
         Assert.Equal(["approve-build (recommended)", "hold"], hub.ReplyChoices.Select(static c => c.Label), StringComparer.Ordinal);
 
         await hub.ChooseReply(hub.ReplyChoices[0], Token);

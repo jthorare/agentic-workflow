@@ -13,4 +13,8 @@ namespace Aw.Sindri.Ui.Phone.Platform;
 /// <param name="Clipboard">The clipboard.</param>
 /// <param name="Ids">The ids of new computers.</param>
 /// <param name="Clock">The clock.</param>
-public sealed record PhonePorts(LinkPorts Link, string DeviceName, IPhoneStore Store, IAppLock Lock, IPhoneSystem System, IClipboard Clipboard, IIdGenerator Ids, TimeProvider Clock);
+public sealed record PhonePorts(LinkPorts Link, string DeviceName, IPhoneStore Store, IAppLock Lock, IPhoneSystem System, IClipboard Clipboard, IIdGenerator Ids, TimeProvider Clock)
+{
+    /// <summary>Gets the handler that calls Sindri through the forward, or null for the app's own. A test sets one with canned answers.</summary>
+    public HttpMessageHandler? Sindri { get; init; }
+}

@@ -11,27 +11,55 @@
         <Button Grid.Column="1" Classes="phone small" Content="Retry" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" />
       </Grid>
     </Border>
-    <Border DockPanel.Dock="Bottom" Classes="tab-bar">
-      <ItemsControl ItemsSource="{Binding Tabs}">
+    <Border DockPanel.Dock="Bottom" Classes="tab-bar" IsVisible="{Binding !HasSheet}">
+      <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
+      <ItemsControl ItemsSource="{Binding Tabs}" UseLayoutRounding="False">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TabItem">
-            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}">
-              <StackPanel Spacing="3"><Border Classes="tab-mark" /><TextBlock Text="{Binding Label}" /></StackPanel>
+            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Badge}">
+              <StackPanel Spacing="3">
+                <Panel Width="40" Height="24" HorizontalAlignment="Center">
+                  <Path Classes="tab-icon" Data="{Binding Icon, Converter={x:Static v:HomeView.Drawing}}" />
+                  <Border Classes="badge" Margin="24,0,0,0" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding Badge}" />
+                  </Border>
+                </Panel>
+                <TextBlock Text="{Binding Label}" />
+              </StackPanel>
             </Button>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
-    <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" Classes="content">
+    <Panel>
+    <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <Border DockPanel.Dock="Top" MinHeight="44"><TextBlock Classes="phone-title" Text="{Binding Title}" /></Border>
       <Button DockPanel.Dock="Top" Classes="phone pill" Margin="16,0,16,12" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
         <StackPanel Orientation="Horizontal" Spacing="6"><Border Classes="dot" Classes.ok="{Binding IsLive}" /><TextBlock Text="{Binding Name}" /></StackPanel>
       </Button>
-      <StackPanel Classes="centered">
-        <TextBlock Classes="phone-heading" Text="{Binding Title, StringFormat='{}{0} isn\'t here yet'}" />
-        <TextBlock Classes="phone-text" Text="{Binding Name, StringFormat='This phone is connected to {0}. This tab comes in a later version.'}" />
-      </StackPanel>
+      <Panel>
+        <ItemsControl ItemsSource="{Binding Pages}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhonePage">
+              <ContentControl IsVisible="{Binding IsShown}" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
+              </ContentControl>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Panel>
     </DockPanel>
+    <DockPanel IsVisible="{Binding HasSheet}" IsEnabled="{Binding IsLive}" Classes="content">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="8" MinHeight="44">
+        <Button Classes="phone small" Content="Back" Command="{Binding CloseSheet}" />
+        <TextBlock Grid.Column="1" Classes="phone-title" Text="{Binding Sheet.Label}" />
+      </Grid>
+      <ContentControl Content="{Binding Sheet}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
+      </ContentControl>
+    </DockPanel>
+    </Panel>
   </DockPanel>
 </UserControl>

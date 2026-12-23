@@ -154,5 +154,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
             Lines.Add(text);
             return ValueTask.FromResult(true);
         }
+
+        public bool Busy(LaunchId launch) => false;
     }
 }
