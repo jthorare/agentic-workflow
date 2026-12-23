@@ -22,6 +22,7 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="needsYou">The Needs You tab, or null in a screen with no link.</param>
     /// <param name="boards">The Boards tab, or null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
+    /// <param name="wall">The Live Wall tab, or null.</param>
     internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null, BoardsViewModel? boards = null, Func<Func<Task<long>>, LiveReads>? live = null, PhoneWallViewModel? wall = null)
     {
         (NeedsYou, Boards, Wall) = (needsYou, boards, wall);
@@ -153,9 +154,9 @@ internal sealed class HomeViewModel : ObservableObject
     // The pane streams only while its tab is on screen, the app is in front and the link is up.
     private void WatchWall()
     {
-        if (ShowsWall && IsLive && !_away)
+        if (Wall is { } wall && ShowsWall && IsLive && !_away)
         {
-            Wall!.Show();
+            wall.Show();
         }
         else
         {
@@ -180,9 +181,9 @@ internal sealed class HomeViewModel : ObservableObject
             await Boards.Reload.Run().ConfigureAwait(true);
         }
 
-        if (ShowsWall)
+        if (Wall is { } wall && ShowsWall)
         {
-            await Wall!.Refresh(CancellationToken.None).ConfigureAwait(true);
+            await wall.Refresh(CancellationToken.None).ConfigureAwait(true);
         }
 
         return NeedsYou.Head;
@@ -194,9 +195,9 @@ internal sealed class HomeViewModel : ObservableObject
         if (IsLive)
         {
             (ShowsNeedsYou ? NeedsYou?.Reload : ShowsBoards ? Boards?.Reload : null)?.Execute(parameter: null);
-            if (ShowsWall)
+            if (Wall is { } wall && ShowsWall)
             {
-                _ = Wall!.Refresh(CancellationToken.None);
+                _ = wall.Refresh(CancellationToken.None);
             }
         }
     }

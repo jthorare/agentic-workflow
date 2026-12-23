@@ -79,7 +79,7 @@ internal sealed class PhoneWallViewModel(Func<CancellationToken, Task<Result<Ses
     /// <param name="by">+1 or -1.</param>
     internal void Step(int by)
     {
-        var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected!);
+        var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected ?? string.Empty);
         if (at >= 0)
         {
             Select(_sessions[Math.Clamp(at + by, 0, _sessions.Count - 1)].Ref);
