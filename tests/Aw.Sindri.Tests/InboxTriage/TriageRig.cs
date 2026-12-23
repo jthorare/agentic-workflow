@@ -117,7 +117,7 @@ internal sealed class TriageRig
     internal TriageAuthority Authority() => new(Runs, Workflows, Slice.Store, Slice.Events);
 
     internal TriageAnswerPort Port() =>
-        new(Authority(), V.Views, new QuestionDelivery(Runs, new QuestionAsks(V.Views, Slice.Store, Slice.Events), Answerer, Slice.Store, Slice.Held, Slice.Events, new RedactingScrubber(Redactor.Default), new NoCardReplies()));
+        new(Authority(), V.Views, new QuestionDelivery(Runs, new QuestionAsks(V.Views, Slice.Store, Slice.Events), new AnswerRoutes(Answerer, new NoCardReplies()), Slice.Store, Slice.Held, Slice.Events, new RedactingScrubber(Redactor.Default)));
 
     // why: the rig holds the lease from Start
     private async Task Record<TPayload>(string type, TPayload payload, string key) =>

@@ -1,9 +1,8 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Text;
@@ -17,13 +16,12 @@ namespace Aw.Sindri.Core.Answers;
 /// </summary>
 /// <param name="runs">The runs.</param>
 /// <param name="asks">Which workflow waits, and whether the question is still the one the caller saw.</param>
-/// <param name="answerer">Delivers the answer to the run's workflow.</param>
+/// <param name="routes">Where the answer goes: the run's workflow, or the agent session that asked.</param>
 /// <param name="ledger">Appends 'workflow.answered'.</param>
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entry.</param>
-/// <param name="terminal">Types an answer into the agent session that asked.</param>
 /// <param name="scrubber">Scrubs the answer before the ledger stores it; the workflow gets the answer as given.</param>
-public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, IGraphRunAnswerer answerer, ILedgerStore ledger, HeldLease held, EventFactory events, ITextScrubber scrubber, ICardReplyTerminal terminal)
+public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, AnswerRoutes routes, ILedgerStore ledger, HeldLease held, EventFactory events, ITextScrubber scrubber)
 {
     /// <summary>Maximum length in characters of a delivered answer text or choice.</summary>
     public const int AnswerMax = 4000;
@@ -64,51 +62,55 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             return open.Error;
         }
 
-        if (open.Value is { Payload.Launch: { } launch } agents)
-        {
-            return await Say(answer, agents.Round, launch, given.Value, expected, grant, cancellationToken).ConfigureAwait(false);
-        }
+        var send = new Send(answer, given.Value, expected, grant);
+        return open.Value is { Payload.Launch: { } launch } agents
+            ? await Say(send, agents.Round, launch, cancellationToken).ConfigureAwait(false)
+            : await ToWorkflow(send, cancellationToken).ConfigureAwait(false);
+    }
 
-        var batch = await ResolveBatch(answer, expected, cancellationToken).ConfigureAwait(false);
+    private async ValueTask<Result<string>> ToWorkflow(Send send, CancellationToken cancellationToken)
+    {
+        var batch = await ResolveBatch(send.Answer, send.Expected, cancellationToken).ConfigureAwait(false);
         if (batch.IsError)
         {
             return batch.Error;
         }
 
         // why: nothing is read between this check and the delivery; after it only the workflow itself can tell that the node stopped waiting, and it refuses then
-        if (expected is { } version && await asks.Moved(answer, version, cancellationToken).ConfigureAwait(false) is { } moved)
+        if (send.Expected is { } version && await asks.Moved(send.Answer, version, cancellationToken).ConfigureAwait(false) is { } moved)
         {
             return moved;
         }
 
-        var target = answer with { BatchWorkflow = batch.Value };
-        var delivered = await answerer.Answer(target, cancellationToken).ConfigureAwait(false);
+        var target = send.Answer with { BatchWorkflow = batch.Value };
+        var delivered = await routes.Workflow.Answer(target, cancellationToken).ConfigureAwait(false);
         return delivered.IsError
-            ? await Settle(target, given.Value, delivered.Error, grant).ConfigureAwait(false)
-            : await Record(answer, given.Value, grant, round: 1).ConfigureAwait(false);
+            ? await Settle(target, send.Given, delivered.Error, send.Grant).ConfigureAwait(false)
+            : await Record(send.Answer, send.Given, send.Grant, round: 1).ConfigureAwait(false);
     }
 
     // why: a question an agent asked is answered in its terminal; the workflow only watches that session, so it is told nothing (issue 5895)
-    private async ValueTask<Result<string>> Say(GraphAnswer answer, int round, LaunchId launch, string given, long? expected, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<string>> Say(Send send, int round, LaunchId launch, CancellationToken cancellationToken)
     {
-        if (expected is { } version && await asks.Moved(answer, version, cancellationToken).ConfigureAwait(false) is { } moved)
+        if (send.Expected is { } version && await asks.Moved(send.Answer, version, cancellationToken).ConfigureAwait(false) is { } moved)
         {
             return moved;
         }
 
-        var typed = await terminal.Send(launch, given, CancellationToken.None).ConfigureAwait(false);
+        var node = send.Answer.Node.Value;
+        var typed = await routes.Session.Send(launch, send.Given, CancellationToken.None).ConfigureAwait(false);
         if (typed is CardReplySend.Asking or CardReplySend.Refused)
         {
             return typed == CardReplySend.Asking
                 ? SindriErrors.InvalidInput.With("the agent is asking you to pick an option; open its terminal to answer")
-                : SindriErrors.GraphNotWaiting.With($"the session of '{answer.Node.Value}' took no input (it may have ended)");
+                : SindriErrors.GraphNotWaiting.With($"the session of '{node}' took no input (it may have ended)");
         }
 
         // why: as a card reply, a send Sindri can't confirm is kept as sent, so a second click never types the answer twice
-        var recorded = await Record(answer, given, grant, round).ConfigureAwait(false);
+        var recorded = await Record(send.Answer, send.Given, send.Grant, round).ConfigureAwait(false);
         return recorded.IsError || typed is CardReplySend.Sent or CardReplySend.Unchecked
             ? recorded
-            : SindriErrors.ServiceFailed.With($"Sindri doesn't know whether the session of '{answer.Node.Value}' got your answer and will not send it again; look at its terminal");
+            : SindriErrors.ServiceFailed.With($"Sindri doesn't know whether the session of '{node}' got your answer and will not send it again; look at its terminal");
     }
 
     // why: a run that ended may have ended on this very answer, sent before with its reply lost (issue 5659)
@@ -133,7 +135,7 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         }
 
         // why: a caller who went away is one way to lose the reply, so its token must not stop the question; the port limits it
-        var asked = await answerer.Taken(answer, CancellationToken.None).ConfigureAwait(false);
+        var asked = await routes.Workflow.Taken(answer, CancellationToken.None).ConfigureAwait(false);
         if (asked.IsError)
         {
             return lost ? SindriErrors.EngineUnavailable.With($"Sindri doesn't know whether your answer arrived, so send the same answer again (the run never takes it twice): {failed.Message}") : failed;
@@ -215,4 +217,7 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             ? SindriErrors.GraphNotWaiting.With($"the run '{answer.Run.Value}' is queued; it has asked nothing yet")
             : null;
     }
+
+    // One checked answer on its way.
+    private sealed record Send(GraphAnswer Answer, string Given, long? Expected, LeaseGrant Grant);
 }

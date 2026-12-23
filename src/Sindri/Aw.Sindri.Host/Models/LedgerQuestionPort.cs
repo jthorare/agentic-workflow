@@ -22,6 +22,7 @@ namespace Aw.Sindri.Host.Models;
 /// <param name="callers">The caller, when there is one.</param>
 /// <param name="scrubber">Scrubs every text of the question before the ledger stores them.</param>
 /// <param name="triage">Queues a posted question for the owner-activated 'inbox-triage' workflow (Boards PR 7); the tries and waits run on the host's loop, not on this request.</param>
+/// <param name="reader">Finds an agent session's last question.</param>
 internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, ITextScrubber scrubber, IInboxTriageScheduler triage, ILedgerReader reader) : IQuestionPort
 {
     public async ValueTask<Result<Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken)
@@ -32,39 +33,14 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var by = callers.Current?.Actor ?? "service:workflow";
-        var payload = new WorkflowQuestionPayload(ask.Run, ask.Node, scrubber.Scrub(ask.Question), [.. ask.Choices.Select(scrubber.Scrub)], Scrubbed(ask.Default), ask.TimeoutAt, by)
+        var key = await KeyOf(ask, cancellationToken).ConfigureAwait(false);
+        if (key.IsError || key.Value is null)
         {
-            Launch = ask.Launch,
-            ResultWritten = ask.ResultWritten,
-            FreeText = ask.FreeText,
-            Item = ask.Item,
-            BatchWorkflow = ask.BatchWorkflow,
-            Observed = Scrubbed(ask.Observed),
-            Recommended = Scrubbed(ask.Recommended),
-            Tradeoff = Scrubbed(ask.Tradeoff),
-            Action = Scrubbed(ask.Action),
-            Proof = ask.Proof?.Select(scrubber.Scrub).ToList(),
-        };
-        var key = QuestionAsks.Key(EventTypes.WorkflowQuestion, ask.Run, ask.Node, ask.Item);
-        if (ask.Launch is not null)
-        {
-            var latest = await QuestionAsks.Latest(reader, ask.Run, ask.Node, ask.Item, cancellationToken).ConfigureAwait(false);
-            var last = latest.IsError || latest.Value.Asked is null ? null : events.Payload<WorkflowQuestionPayload>(latest.Value.Asked);
-            if (latest.IsError || last is { IsError: true })
-            {
-                return latest.IsError ? latest.Error : last!.Value.Error;
-            }
-
-            if (last is { } seen && seen.Value.Launch == ask.Launch && seen.Value.ResultWritten == ask.ResultWritten)
-            {
-                return Unit.Value;
-            }
-
-            key = latest.Value.Round == 0 ? key : string.Create(CultureInfo.InvariantCulture, $"{key}:q{latest.Value.Round + 1}");
+            return key.IsError ? key.Error : Unit.Value;
         }
 
-        var entry = events.Entry(EventTypes.WorkflowQuestion, payload, key);
+        var payload = PayloadOf(ask);
+        var entry = events.Entry(EventTypes.WorkflowQuestion, payload, key.Value);
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
@@ -78,6 +54,47 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         }
 
         return Unit.Value;
+    }
+
+    private WorkflowQuestionPayload PayloadOf(QuestionAsk ask) =>
+        new(ask.Run, ask.Node, scrubber.Scrub(ask.Question), [.. ask.Choices.Select(scrubber.Scrub)], Scrubbed(ask.Default), ask.TimeoutAt, callers.Current?.Actor ?? "service:workflow")
+        {
+            Launch = ask.Launch,
+            ResultWritten = ask.ResultWritten,
+            FreeText = ask.FreeText,
+            Item = ask.Item,
+            BatchWorkflow = ask.BatchWorkflow,
+            Observed = Scrubbed(ask.Observed),
+            Recommended = Scrubbed(ask.Recommended),
+            Tradeoff = Scrubbed(ask.Tradeoff),
+            Action = Scrubbed(ask.Action),
+            Proof = ask.Proof?.Select(scrubber.Scrub).ToList(),
+        };
+
+    // The key the question is written under; null when this result file already asked it.
+    private async ValueTask<Result<string?>> KeyOf(QuestionAsk ask, CancellationToken cancellationToken)
+    {
+        var first = QuestionAsks.Key(EventTypes.WorkflowQuestion, ask.Run, ask.Node, ask.Item);
+        if (ask.Launch is null)
+        {
+            return first;
+        }
+
+        var latest = await QuestionAsks.Latest(reader, ask.Run, ask.Node, ask.Item, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError || latest.Value.Asked is not { } asked)
+        {
+            return latest.IsError ? latest.Error : first;
+        }
+
+        var seen = events.Payload<WorkflowQuestionPayload>(asked);
+        if (seen.IsError)
+        {
+            return seen.Error;
+        }
+
+        return seen.Value.Launch == ask.Launch && seen.Value.ResultWritten == ask.ResultWritten
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"{first}:q{latest.Value.Round + 1}");
     }
 
     public async ValueTask<Result<Unit>> Close(WorkflowRunId run, NodeId node, int? item, LaunchId launch, CancellationToken cancellationToken)

@@ -15,6 +15,7 @@ namespace Aw.Sindri.Features.ListWorkflowRuns;
 /// </summary>
 /// <param name="workflows">The workflows.</param>
 /// <param name="runs">The runs.</param>
+/// <param name="asks">Which running runs wait on an answer; null reads none as waiting.</param>
 internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflowRunStore runs, QuestionAsks? asks = null) : IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse>
 {
     /// <summary>How many runs a page holds when the call names no limit, and the most it holds when the limit is larger.</summary>

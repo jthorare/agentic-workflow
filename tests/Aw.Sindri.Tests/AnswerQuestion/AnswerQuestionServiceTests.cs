@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.AnswerQuestion;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
@@ -36,7 +37,7 @@ public sealed class AnswerQuestionServiceTests
     public AnswerQuestionServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
-        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default), new ResultFileTerminal(_terminal, _h.Store, _h.Events)), _h.Callers, _v.Views);
+        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), new AnswerRoutes(_answerer, new ResultFileTerminal(_terminal, _h.Store, _h.Events)), _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)), _h.Callers, _v.Views);
     }
 
     private async ValueTask<Kernel.Result<AnswerQuestionResponse>> AsHuman(AnswerQuestionRequest request)

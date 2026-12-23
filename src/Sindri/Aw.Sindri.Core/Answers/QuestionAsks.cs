@@ -67,8 +67,10 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
             return (AskedQuestion?)null;
         }
 
-        var payload = events.Payload<WorkflowQuestionPayload>(asked!);
-        return payload.IsError ? payload.Error : new AskedQuestion(asked!.Sequence, payload.Value) { Round = round };
+        // why: a round above 0 is one Latest found an event for
+        var found = asked!;
+        var payload = events.Payload<WorkflowQuestionPayload>(found);
+        return payload.IsError ? payload.Error : new AskedQuestion(found.Sequence, payload.Value) { Round = round };
     }
 
     /// <summary>The ledger key of a node's question or answer: the plain key for the first, ':q2' and on for those an agent asks after it.</summary>

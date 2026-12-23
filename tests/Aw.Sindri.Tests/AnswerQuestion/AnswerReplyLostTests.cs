@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Boards;
 using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -34,7 +35,7 @@ public sealed class AnswerReplyLostTests
     }
 
     private QuestionDelivery Delivery(IGraphRunAnswerer answerer) =>
-        new(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default));
+        new(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), new AnswerRoutes(answerer, new NoCardReplies()), _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

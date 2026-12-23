@@ -141,6 +141,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             await recorder.OwnerWaiting(watch, new OwnerWaitingRow(reason, text, resultFile, detail, turn), cancellationToken).ConfigureAwait(false);
             if (reason == SkillWaitReason.Question && text is not null)
             {
+                // why: a 'question' decision is read out of the file, so there is one
                 await Ask(watch, id, text, file!.Modified, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -164,12 +165,6 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         }
     }
 
-    /// <summary>The watch's answer: a finished result's outcome and outputs by key, a block-author bug's failure, or the session's end alone.</summary>
-    /// <param name="session">How the session stands.</param>
-    /// <param name="decision">What the result file said.</param>
-    /// <param name="block">The block, whose outputs the result's facts are named after.</param>
-    /// <param name="launch">The launch a report is bound to.</param>
-    /// <returns>The answer.</returns>
     private async Task Close(SkillWatch watch, LaunchId launch, CancellationToken cancellationToken)
     {
         if (questions is null || watch.Asks is not { } at)
@@ -184,6 +179,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         }
     }
 
+    /// <summary>The watch's answer: a finished result's outcome and outputs by key, a block-author bug's failure, or the session's end alone.</summary>
+    /// <param name="session">How the session stands.</param>
+    /// <param name="decision">What the result file said.</param>
+    /// <param name="block">The block, whose outputs the result's facts are named after.</param>
+    /// <param name="launch">The launch a report is bound to.</param>
+    /// <returns>The answer.</returns>
     internal static SkillNodeEnded Ended(AgentSessionState session, SkillResultDecision decision, SkillBlockManifest block, string? launch = null)
     {
         if (decision.Kind == SkillResultKind.StepFailed)
