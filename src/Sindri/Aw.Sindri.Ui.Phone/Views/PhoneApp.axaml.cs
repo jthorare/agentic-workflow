@@ -36,7 +36,7 @@ public sealed class PhoneApp : Application
         {
             // The view models take the current context when they are built, and the link reports on its own threads.
             AvaloniaSynchronizationContext.InstallIfNeeded();
-            _phone = new PhoneViewModel(_ports);
+            _phone = new PhoneViewModel(_ports, PhoneTabs.All);
             lifetime.MainView = new PhoneView { DataContext = _phone };
         }
 

@@ -110,7 +110,7 @@ internal sealed class CallerHeaders
 
             headers.Add(SindriHeaders.Token, token.Value);
         }
-        else if (IsPairMint(request.RequestUri) && await Stored(cancellationToken).ConfigureAwait(false) is { } proof)
+        else if (NeedsProof(request.RequestUri) && await Stored(cancellationToken).ConfigureAwait(false) is { } proof)
         {
             headers.Add(SindriHeaders.Token, proof.Value);   // still a session: the token only shows it can read Sindri's home, which no sandbox can
         }
@@ -130,9 +130,12 @@ internal sealed class CallerHeaders
             : null;
     }
 
-    // why: the one call where a session's CLI sends the token, and only to this machine
-    private static bool IsPairMint(Uri? target) =>
-        target is { IsAbsoluteUri: true, IsLoopback: true } && string.Equals(target.AbsolutePath, "/sindri/remote/pair-codes", StringComparison.Ordinal);
+    // why: the calls that open something or list the devices ('remote pair', 'remote on', 'remote status') are where a session's CLI sends the token, and only to this machine
+    private static bool NeedsProof(Uri? target) =>
+        target is { IsAbsoluteUri: true, IsLoopback: true }
+        && (string.Equals(target.AbsolutePath, "/sindri/remote/pair-codes", StringComparison.Ordinal)
+            || string.Equals(target.AbsolutePath, "/sindri/remote/on", StringComparison.Ordinal)
+            || string.Equals(target.AbsolutePath, "/sindri/remote", StringComparison.Ordinal));
 
     private async ValueTask<HumanToken?> Stored(CancellationToken cancellationToken)
     {

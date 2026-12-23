@@ -271,6 +271,21 @@ public sealed class RemoteAccessServiceTests
         Assert.True(_listener.Listening);
     }
 
+    // why: the owner turns remote access off because something looks wrong; an agent in a sandbox must not open it again
+    [Fact]
+    public async Task A_sandboxed_session_cant_turn_remote_access_back_on()
+    {
+        _ = await _store.SetEnabled(enabled: false, "human:cli", Cancel);
+        var sandboxed = new FixedCallerContextAccessor(A.Caller().Session().Build());
+
+        var refused = await new TurnRemoteOnService(Switch, Reader, sandboxed).Handle(new TurnRemoteOnRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+        Assert.False((await _store.State(Cancel)).Value.Enabled);
+        Assert.False(_listener.Listening);
+        Assert.True((await new TurnRemoteOnService(Switch, Reader, Session).Handle(new TurnRemoteOnRequest(), Cancel)).IsSuccess);
+    }
+
     [Fact]
     public async Task A_session_that_cant_be_told_from_a_sandboxed_one_gets_no_pair_code()
     {
@@ -285,6 +300,29 @@ public sealed class RemoteAccessServiceTests
             Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
             Assert.Contains("sandbox", answer.Error.Message, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task A_second_on_that_cant_be_recorded_leaves_the_open_port_open()
+    {
+        Assert.True((await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).IsSuccess);
+        _store.FailsToWrite = SindriErrors.RemoteOff.With("the ledger is locked");
+
+        var again = await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
+
+        Assert.True(again.IsError);
+        Assert.True(_listener.Listening);
+    }
+
+    [Fact]
+    public async Task A_sandboxed_session_cant_read_remote_status()
+    {
+        var sandboxed = new FixedCallerContextAccessor(A.Caller().Session().Build());
+
+        var refused = await new GetRemoteStatusService(Reader, sandboxed).Handle(new GetRemoteStatusRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+        Assert.True((await new GetRemoteStatusService(Reader, Session).Handle(new GetRemoteStatusRequest(), Cancel)).IsSuccess);
     }
 
     [Fact]
