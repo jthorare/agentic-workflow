@@ -31,21 +31,26 @@ internal sealed class TerminalInput
         TextInputOptions.SetAutoCapitalization(Box, value: false);
         Box.AddHandler(InputElement.TextInputEvent, (_, e) => Typed(e), RoutingStrategies.Tunnel);
         Box.AddHandler(InputElement.KeyDownEvent, (_, e) => Pressed(e, paste), RoutingStrategies.Tunnel);
-        Bar = new UniformGrid
+        // why: star columns, not a UniformGrid: that rounds each column up, and the last key then hangs off the closed phone
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*") };
+        Control[] keys =
+        [
+            Key("Esc", "Esc", () => Send(TerminalSocketMessages.Key("Escape"))),
+            Key("Tab", "Tab", () => Send(TerminalSocketMessages.Key("Tab"))),
+            Dress(_ctrl, "Ctrl"),
+            Key("←", "Left", () => Send(TerminalSocketMessages.Key("Left"))),
+            Key("↑", "Up", () => Send(TerminalSocketMessages.Key("Up"))),
+            Key("↓", "Down", () => Send(TerminalSocketMessages.Key("Down"))),
+            Key("→", "Right", () => Send(TerminalSocketMessages.Key("Right"))),
+            Key("Paste", "Paste", paste),
+        ];
+        for (var i = 0; i < keys.Length; i++)
         {
-            Rows = 1,
-            Children =
-            {
-                Key("Esc", "Esc", () => Send(TerminalSocketMessages.Key("Escape"))),
-                Key("Tab", "Tab", () => Send(TerminalSocketMessages.Key("Tab"))),
-                Dress(_ctrl, "Ctrl"),
-                Key("←", "Left", () => Send(TerminalSocketMessages.Key("Left"))),
-                Key("↑", "Up", () => Send(TerminalSocketMessages.Key("Up"))),
-                Key("↓", "Down", () => Send(TerminalSocketMessages.Key("Down"))),
-                Key("→", "Right", () => Send(TerminalSocketMessages.Key("Right"))),
-                Key("Paste", "Paste", paste),
-            },
-        };
+            Grid.SetColumn(keys[i], i);
+            bar.Children.Add(keys[i]);
+        }
+
+        Bar = bar;
     }
 
     /// <summary>Gets the box that holds the keyboard's focus.</summary>
