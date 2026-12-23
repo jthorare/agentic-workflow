@@ -11,8 +11,8 @@ using ModelContextProtocol.Protocol;
 namespace Aw.Sindri.Host.Mcp;
 
 /// <summary>
-/// The agents_* tools of the one-off start (agents spec §15.8, A7): agents_start and agents_worktree_remove. Each is one call to the service its HTTP route calls. Both are listed, and both are desk actions without
-/// SessionOk, so every MCP caller (an agent session) is refused with SND-AUTH-002 in v1: the owner starts agents from the app or a terminal.
+/// The agents_* tools of the one-off start (agents spec §15.8, A7): agents_start and agents_worktree_remove. Each is one call to the service its HTTP route calls. Both are listed, and both are desk actions,
+/// so an agent session may call both; the services hold the limits (see each description).
 /// </summary>
 internal static class AgentTools
 {
@@ -25,7 +25,7 @@ internal static class AgentTools
     private static Tool StartTool { get; } = new()
     {
         Name = Start,
-        Description = "Start a one-off agent in a tmux session on Sindri's own tmux server. For the person only: an agent session is refused (SND-AUTH-002). Answers the row id, the act id, the state 'starting' and the tmux socket, session and pane.",
+        Description = "Start a one-off agent in a tmux session on Sindri's own tmux server. A person or an agent session may call it, for a repo of the profile only, with the agent installed and signed in and tmux present. Answers the row id, the act id, the state 'starting' and the tmux socket, session and pane.",
         InputSchema = ContextTools.Schema(
             new JsonObject
             {
@@ -42,7 +42,7 @@ internal static class AgentTools
     private static Tool RemoveWorktreeTool { get; } = new()
     {
         Name = RemoveWorktree,
-        Description = "Remove the worktree a one-off start made ('git worktree remove', never --force). For the person only: an agent session is refused (SND-AUTH-002). A tree with changes is SND-AGENT-018.",
+        Description = "Remove the worktree a one-off start made ('git worktree remove', never --force). A person or an agent session may call it, only once that start's tmux session has ended; a tree with changes, a running session or a start with no worktree is SND-AGENT-018.",
         InputSchema = ContextTools.Schema(new JsonObject { ["actId"] = ContextTools.Property("string", "The act id the start used") }, required: ["actId"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = true, IdempotentHint = true, OpenWorldHint = false },
     };
