@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
@@ -9,12 +10,12 @@ internal sealed partial class ShellView
 {
     private IDisposable? _agentsWindowState;
 
-    // The shell is told at once where the window stands, when it has one; a top level that is no window is never minimised.
+    // The shell is told at once where the window stands, when it has one; a top level that is no window counts as minimised while the app is away.
     private void ListenAgents(ShellViewModel shell, bool on)
     {
         if (on)
         {
-            shell.SetWindowMinimised(_host is Window { WindowState: WindowState.Minimized });
+            shell.SetWindowMinimised(_host is Window { WindowState: WindowState.Minimized } || GetValue(AppFront.AwayProperty));
         }
     }
 

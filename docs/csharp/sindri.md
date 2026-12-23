@@ -830,6 +830,8 @@ One place makes, lists and removes the worktrees of a repo, so they stop piling 
 
 A person (CLI, app) may touch any tree. A session works on the repo its `X-Sindri-Repo` names, holds at most 3 trees, releases only the trees its own actor made (`SND-AUTH-002` otherwise), and a workflow Step's session (the call carries an instance address) is refused on all three MCP tools. A repo holds at most 64 tracked trees (`SND-WT-005`). Both limits count only the trees whose folder is still there, so a tree removed with `git worktree remove` takes no room. Its record stays, listed as `missing`, until `sweep --apply` or `remove` drops it. Tracked trees live in `<home>/worktrees/registry.json`. Exit codes: 0 ok, 1 attention (`SND-WT-004`, control plane down), 2 invalid or refused.
 
+A create runs in three steps, like a remove (#5975). Step 1, under the command gate: the caller and the limits are checked, and the folder is claimed. Step 2, outside the gate: `git worktree add` and the checkout, one create at a time in a repo. Meanwhile every other command runs. A second create of the same folder waits for the first and gets its tree. A remove of that folder is `SND-WT-007` "is being created since <time>". A folder git is making counts against both limits. Step 3, under the gate again: the record is written. The claim lives in memory and is given back when the create ends, however it ends. A process that dies leaves no claim. A client that goes away does not stop git: the create goes on and writes the record. `sindri stop` still ends git. A command that held the gate for over 5 s is named in the log when it leaves: `<Command> held the command gate for <n> s`.
+
 The boards read the tracked trees from `view_worktrees`, which three events keep in step with the registry (#5328). `worktree create` records `worktree.tracked`. `worktree remove` and `sweep --apply` record `worktree.released`, which drops the row. An event the ledger refuses never fails the command, and a warning goes to the log. After a refused `create`, the tree and its registry record are there and only the row is missing. After a refused `remove` or `sweep --apply`, the tree and its record are gone and only the old row is left. A tree that `git worktree remove` took away and `create` makes again gets a new time and the branch of the new request, so it does not keep the old tree's PR.
 
 The `board-pr-sweep` service repairs what a command missed on its next run (every 5 minutes):
@@ -918,6 +920,31 @@ While a card is removed:
 A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
 
 `restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
+
+### Cleanup of finished cards
+
+The `board-pr-sweep` service clears finished cards every 5 minutes (`BoardClosedIssueSweep`). A finished column is one named Done, Merged, Shipped or Closed.
+
+1. A card whose GitHub or Linear issue is closed moves to Done. A card you reopen goes back to Done while its issue is closed, unless you turn hands-off on.
+2. A finished card on which nothing happened for 24 hours is archived where it stands (`BoardRestingCards`). It doesn't matter whether a person, a sync or a workflow moved it.
+
+The 24 hours are fixed; there is no setting. They start again with each change of the card, each link, each reply, each end of a run and each state change of a linked session.
+In a last column with another name, only a card with a closed issue is archived.
+
+These cards stay on the board:
+
+- a hands-off card, until `sindri board card hands-off <card> --off` or `remove`;
+- a card with a queued, running or waiting run;
+- a card with a failed run that started after the card entered the finished column, until you mark that run as seen;
+- a card with a session that isn't idle;
+- a card with a PR, until a stored record says that the PR is closed or merged.
+
+Without a session scan from the last minute, no card is archived in that pass.
+
+Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card restore` brings it back.
+
+The same tick marks old failed runs as seen (`BoardDoneRunsSweep`), so they leave Home and Needs you. It marks only runs that started before the card entered its finished column, and only
+after the card stood there for an hour. A run that Done itself started, such as a merge gate, stays there until you mark it as seen.
 
 ### Hands-off
 

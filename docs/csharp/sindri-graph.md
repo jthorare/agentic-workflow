@@ -159,12 +159,26 @@ One node run settles one card whose pull request merged; the page is [`board_set
 
 1. `BoardSettleAuthority` decides whether the run may settle this card (below).
 2. Something must say the card's `primaryPr` merged: the stored record in `IOpenPrIndex`, or the `github.pr.merged` event that started the run (the record learns of a merge at the next sync, issue 5849). A record that says closed without a merge is a refusal, and so is a start by hand with no merged record.
-3. `BoardSettleWorktrees` removes the trees whose tracked row names the card, or names its PR and no other card. It uses `TrackedWorktreeRemoval`, the one sequence `sindri worktree remove` uses too, and never forces.
+3. `BoardSettleWorktrees` removes the trees whose tracked row names the card, or names its PR and no other card. It also removes the trees the card's workflow runs made (issue 5849). No registry holds those, so `CardRunWorktrees` finds them by the run id in the folder name and the branch. Both go through `TrackedWorktreeRemoval`, the one sequence `sindri worktree remove` uses too, and never by force. A tree with changes, unpushed commits, an agent in it or a lock stays, and so does a run's tree with ignored files outside build folders (`IgnoredFiles`). `keptWorktrees` names it with the reason, the card gets an evidence link to it, and the card still moves. An error after the removal carries the removed names, so a second try of the step (`BlockContext.FailureOutput`) still reports them.
 4. `IBoardCards.Move` puts the card in the board's last column, the column `BoardCardRules.ReopenColumn` reads as finished work.
 
 **Trust.** `BoardSettleAuthority` reads the run row, the workflow row and the ledger, never the node's config. The run must be live, its revision the active one, and the workflow's newest `workflow.activated` event must name that revision with a `human:` actor. Sindri records no binding between a workflow and a board yet (issue 5248). Until it does, `BoardSettleTrigger` ties the run to the card by its stored trigger: the `github.pr.merged` event of the card's own PR, or a manual start by the owner that names the card. Every other run is `SND-AUTH-002`.
 
 **Test runs.** `IBoardSettlePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardSettle` records `would have: settle card '<id>'` and calls nothing.
+
+## The `board_card_wake` block (issue 5979)
+
+One node run decides who works on one red pull request; the page is [`board_card_wake`](../workflows/blocks/board_card_wake.md). `BoardCardWakeBlock` (Core) reads `pr` and `headSha` and calls `IBoardWakePort`. The live port is `BoardCardWaker` (`Features/Boards`), behind `ScopedBoardWakePort`, which opens a scope per call.
+
+**Order.** `BoardSettleLookup.FindByPr` finds the card. The rest runs inside `ICardAutomationGate.Automated`, so a hands-off card is refused before any read and a hands-off write waits.
+
+1. `BoardWakeRuns` reads the run rows. An earlier run of the workflow that acted on the same commit, another open run about the pull request, or a run of the card at a `pr-champion` or `pr_wait` node ends in `skip`.
+2. `BoardWakeMessenger` asks `CardReplyTargets` whether an agent of the card runs. If one does, it sends one line through `ReplyToCardService`, the path of `sindri board card reply`. The reply id comes from the run id, so a retried node never sends twice.
+3. With no agent, an open run of the card ends in `skip`. Otherwise the node leaves by `start`.
+
+**Limit.** The lock ends with the node. The agent a `start` branch launches is a run of the event workflow, so a stage run that starts later does not see it. `event-pr-conflict` and `event-pr-review-comment` do not use the block, so they can start an agent beside this one.
+
+**Test runs.** `IBoardWakePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardWake` records `would have: wake the agent` and calls nothing.
 
 ## The `linear_move_state` block (#4917)
 

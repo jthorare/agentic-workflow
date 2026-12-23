@@ -12,6 +12,10 @@
 <p id="device"></p>
 </header>
 <p id="banner" role="status" aria-live="polite">Checking this device…</p>
+<nav id="tabs" aria-label="Pages" hidden>
+<button type="button" id="tabBoards">Boards</button>
+<button type="button" id="tabSessions">Sessions</button>
+</nav>
 <main>
 <form id="pair" hidden>
 <p id="why"></p>
@@ -29,7 +33,19 @@
 <p id="empty"></p>
 <ul id="cards"></ul>
 </div>
+<div id="sessions" hidden>
+<p id="none"></p>
+<ul id="rows"></ul>
+</div>
+<section id="terminal" aria-label="Terminal" hidden>
+<p id="bar"><button type="button" id="back">Back</button> <b id="whose"></b></p>
+<p id="status" role="status"></p>
+<button type="button" id="retry" hidden>Retry</button>
+<pre id="screen" tabindex="0" aria-label="Screen"></pre>
+<div id="keys" role="group" aria-label="Keys"></div>
+</section>
 </main>
+<script src="/app/terminal.js"></script>
 <script src="/app/app.js"></script>
 </body>
 </html>

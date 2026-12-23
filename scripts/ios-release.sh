@@ -68,9 +68,9 @@ done
 # Apple's export compliance question is the owner's to answer. No default, and only release.conf counts: it is outside the repo.
 encryption=$(aw_conf "$CONF" ITSAppUsesNonExemptEncryption)
 case "$encryption" in
-  true | false) ;;
+  true | false | ask) ;;   # ask: the app says nothing, and App Store Connect asks the owner about each build
   "") gaps="$gaps ITSAppUsesNonExemptEncryption is not set in $CONF: answer Apple's encryption question first (docs/ios/testflight.md)." ;;
-  *) failed "ITSAppUsesNonExemptEncryption in $CONF must be true or false" ;;
+  *) failed "ITSAppUsesNonExemptEncryption in $CONF must be true, false or ask" ;;
 esac
 [ -z "$gaps" ] || [ -n "$dry" ] || failed "${gaps# }"
 setting() { # setting KEY PATTERN DEFAULT FILL: the value, checked; FILL stands in for a missing one in a dry run
@@ -210,8 +210,8 @@ under() {
 clean() { under "$PROFILE" "$@"; }
 aw_dotnet() { clean dotnet "$@"; }
 mkdir -p "$NUGET"; write_build_profile "$PROFILE"; write_build_profile "$RESTORE_PROFILE" restore; echo "the build must not read this" >"$HOME_DIR/probe"
-clean /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
 for p in "$PROFILE" "$RESTORE_PROFILE"; do
+  under "$p" /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
   ! under "$p" /bin/cat "$HOME_DIR/probe" >/dev/null 2>&1 || failed "Seatbelt does not keep the build from the signing folder: nothing is built"
   aw_sb_keychains_closed under "$p" || failed "Seatbelt does not keep the build from the keychains: nothing is built"
 done
@@ -268,7 +268,8 @@ with open("%s/Products/Applications/%s/Info.plist" % (archive, app), "rb") as f:
     f.seek(0)
     info = plistlib.load(f)
 # the owner's answer goes into the app, which is not signed yet
-info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
+if encryption != "ask":
+    info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
 with open("%s/Products/Applications/%s/Info.plist" % (archive, app), "wb") as f:
     plistlib.dump(info, f, fmt=plistlib.FMT_BINARY if head == b"bplist00" else plistlib.FMT_XML)
 props = {k: info[k] for k in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")}
@@ -301,3 +302,4 @@ grep "Upload succeeded" "$logs/upload.log" >/dev/null || failed "xcodebuild ende
 put last-published-sha "$sha"; rm -f "$STATE/failures" "$STATE/reason"
 cd / && rm -rf "$SRC"
 say "uploaded $sha as build $build. TestFlight shows it once Apple has processed it."
+[ "$encryption" != ask ] || echo "Now answer Apple's encryption questions about build $build: App Store Connect > the app > TestFlight. Testers get it after that."

@@ -5,7 +5,7 @@
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
   <UserControl.Resources>
-    <!-- The boards and the columns. They scroll with the cards, and stand above both sides when a card shows beside the list. -->
+    <!-- The boards, then the columns with the left-behind pill. They scroll with the cards, and stand above both sides when a card shows beside the list. -->
     <DataTemplate x:Key="Pills" x:DataType="vm:BoardsViewModel">
       <StackPanel Spacing="12">
         <ItemsControl ItemsSource="{Binding Boards}">
@@ -16,7 +16,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <ItemsControl ItemsSource="{Binding Columns}">
+        <ItemsControl ItemsSource="{Binding Pills}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">
@@ -24,6 +24,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Classes="phone-caption" Text="{Binding SourceText}" TextWrapping="Wrap" IsVisible="{Binding SourceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
