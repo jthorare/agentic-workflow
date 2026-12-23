@@ -12,7 +12,7 @@ namespace Aw.Sindri.Tests.Ledger;
 
 public sealed class LedgerFileTests : IDisposable
 {
-    private static readonly string[] _currentTables = ["card_stage_session", "card_stage_turn", "command_gate_receipts", "connection", "events", "lease", "memory", "memory_fact", "outbox_commands", "poll_cursor", "proposal", "proposal_public", "proposal_source", "reply_reservations", "resource", "scheduled_timers", "toolkit", "toolkit_call", "workflow", "workflow_node_run", "workflow_pin", "workflow_revision", "workflow_run", "workflow_schedule_tick", "workflow_seen"];
+    private static readonly string[] _currentTables = ["card_stage_session", "card_stage_turn", "command_gate_receipts", "connection", "events", "lease", "memory", "memory_fact", "mission_card_sessions", "mission_cards", "mission_entries", "mission_revisions", "missions", "outbox_commands", "poll_cursor", "proposal", "proposal_public", "proposal_source", "reply_reservations", "resource", "scheduled_timers", "toolkit", "toolkit_call", "workflow", "workflow_node_run", "workflow_pin", "workflow_revision", "workflow_run", "workflow_schedule_tick", "workflow_seen"];
     private readonly TempHome _home = new();
 
     public void Dispose() => _home.Dispose();

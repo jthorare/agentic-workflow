@@ -51,6 +51,9 @@
     <ProjectReference Include="../../Connectors/Aw.Connectors.Core/Aw.Connectors.Core.csproj" />
     <ProjectReference Include="../../Connectors/Aw.Connectors.Features/Aw.Connectors.Features.csproj" />
     <ProjectReference Include="../../Connectors/Aw.Connectors.Infrastructure/Aw.Connectors.Infrastructure.csproj" />
+    <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
+    <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
     <ProjectReference Include="../../Transcripts/Aw.Transcripts.Core/Aw.Transcripts.Core.csproj" />
     <ProjectReference Include="../../Transcripts/Aw.Transcripts.Infrastructure/Aw.Transcripts.Infrastructure.csproj" />
     <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
@@ -71,5 +74,10 @@
     <!-- the answer and header types live below the root namespace, so Mcp can use them without a cycle back to it (#5757) -->
     <Using Include="Aw.Sindri.Host.Wire" />
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
+  </ItemGroup>
+  <!-- The HTTP calls of the ssh link to another computer's Sindri: one source, compiled by the phone app and by this program. A shared
+       package would point the link library and Sindri at each other (deps.yaml). -->
+  <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
   </ItemGroup>
 </Project>

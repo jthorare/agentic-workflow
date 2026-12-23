@@ -708,6 +708,17 @@ edges:
     kind: compose
     status: current
     note: "Sindri's Host calls AddCodeIndexFeatures and AddCodeIndexInfrastructure (and nothing else from those projects) in Composition (CI-9)"
+  # ---- 'sindri remote connect' (issue 4921) ----
+  - from: Sindri
+    to: RemoteLink
+    kind: project
+    status: current
+    note: "Host only (Aw.Sindri.Features already has 4 project references, the limit): Host/RemoteLink adapts ComputerLink from Aw.RemoteLink.Core as Sindri's own IHostTunnel port; Core and Features never see a link type"
+  - from: Sindri
+    to: RemoteLink
+    kind: compose
+    status: current
+    note: "Sindri's Host calls AddRemoteLinkAnswers and AddRemoteLinkOpenSshInfrastructure (and nothing else from those projects) in Composition"
   # ---- the Sindri-owned index (spec 2026-10-27-sindri-owned-index-design.md §9.2) ----
   - from: Embeddings
     to: Kernel

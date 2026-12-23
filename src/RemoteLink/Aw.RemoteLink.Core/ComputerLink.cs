@@ -68,6 +68,15 @@ public sealed partial class ComputerLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// Connects as <see cref="Connect"/> does and never pairs: for a connect that no person asked for, such as saved computers when the app starts. Without a
+    /// credential it ends as <see cref="LinkFailure.AccessEnded"/>, and a host key that is not pinned ends it without a question.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the call; it ends in idle with nothing left open.</param>
+    /// <returns>The state the call ended in, or the refusal when another call runs.</returns>
+    public ValueTask<Result<LinkState>> ConnectWithoutPairing(CancellationToken cancellationToken) =>
+        Operate(token => KeeperRuns ? Resting() : DialWithKey(pairAgain: false, afterInstall: false, token, mayPair: false), cancellationToken);
+
+    /// <summary>
     /// Tells the link the app leaves the screen. iOS may freeze the app from here on, and a frozen session can die without a word, so a connected link turns into
     /// <see cref="LinkPhase.CheckingLink"/>. Nothing closes. Until <see cref="Resume"/> nothing is probed and nothing ends connected.
     /// </summary>
