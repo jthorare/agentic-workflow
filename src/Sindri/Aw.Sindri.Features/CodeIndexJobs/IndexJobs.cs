@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 
@@ -35,6 +36,9 @@ internal static class IndexJobs
         && result.EnumerateObject().FirstOrDefault(static p => string.Equals(p.Name, "outcome", StringComparison.OrdinalIgnoreCase)) is { Value.ValueKind: JsonValueKind.String } outcome
             ? outcome.Value.GetString()
             : null;
+
+    /// <summary>Whether a restart ended the job (SND-JOB-001). The next build or embed goes on from what it had done, so it is no failed try: it starts no wait and counts toward no alarm (issue 5680).</summary>
+    internal static bool Interrupted(JobRow job) => string.Equals(job.Code, SindriErrors.JobInterrupted.Code, StringComparison.Ordinal);
 
     internal static bool Published(JobRow job) => job.State == JobState.Succeeded && OutcomeOf(job) == "published";
 }
