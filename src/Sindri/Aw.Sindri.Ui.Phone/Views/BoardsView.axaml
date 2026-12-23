@@ -3,29 +3,37 @@
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.phone.choice">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.phone.choice.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Margin="16,0,16,16" Spacing="12">
-      <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-        <ItemsControl ItemsSource="{Binding Boards}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl ItemsSource="{Binding Boards}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PhoneChoice">
-              <Button Classes="phone pill" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-      <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-        <ItemsControl ItemsSource="{Binding Columns}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+      <ItemsControl ItemsSource="{Binding Columns}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PhoneChoice">
-              <Button Classes="phone pill" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-      <Border Classes="phone-card" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      </ItemsControl>
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
           <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
@@ -36,7 +44,7 @@
       <ItemsControl ItemsSource="{Binding Cards}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PhoneBoardCard">
-            <Border Classes="phone-card" Margin="0,0,0,12">
+            <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
               <StackPanel Spacing="6">
                 <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
                 <ItemsControl ItemsSource="{Binding Chips}">
