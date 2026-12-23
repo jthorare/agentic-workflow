@@ -14,12 +14,12 @@ internal static class BoardWorkingSessions
     public static IReadOnlySet<string> Running(SessionSnapshot? snapshot, DateTimeOffset now)
     {
         var running = new HashSet<string>(StringComparer.Ordinal);
-        if (snapshot is null || now - snapshot.ObservedAt > _fresh)
+        if (Fresh(snapshot, now) is not { } scan)
         {
             return running;
         }
 
-        foreach (var session in snapshot.Sessions.Where(static s => s.State == SessionState.Running))
+        foreach (var session in scan.Sessions.Where(static s => s.State == SessionState.Running))
         {
             running.UnionWith(Names(session));
         }
@@ -27,15 +27,15 @@ internal static class BoardWorkingSessions
         return running;
     }
 
-    /// <summary>
-    /// Whether an agent runs or asks on <paramref name="card"/>, linked to it or named after its issue. Without a fresh pass nobody can say, so any link counts.
-    /// </summary>
-    public static bool AtWork(BoardCardRow card, LocalWork local, SessionSnapshot? snapshot, DateTimeOffset now)
+    /// <summary>The snapshot while it is fresh enough to say what the agents do now; else null.</summary>
+    public static SessionSnapshot? Fresh(SessionSnapshot? snapshot, DateTimeOffset now) =>
+        snapshot is not null && now - snapshot.ObservedAt <= _fresh ? snapshot : null;
+
+    /// <summary>The live sessions on <paramref name="card"/>: linked to it, or named after its issue.</summary>
+    public static IEnumerable<ObservedSession> On(BoardCardRow card, LocalWork local, SessionSnapshot scan)
     {
         var linked = local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey).Select(BoardLiveSessionMetadata.BareId).ToHashSet(StringComparer.Ordinal);
-        return snapshot is null || now - snapshot.ObservedAt > _fresh
-            ? linked.Count > 0
-            : snapshot.Sessions.Any(s => s.State is SessionState.Running or SessionState.Asking && (linked.Overlaps(Names(s)) || IsNamedAfter(card, s)));
+        return scan.Sessions.Where(s => linked.Overlaps(Names(s)) || IsNamedAfter(card, s));
     }
 
     /// <summary>How many of <paramref name="sessions"/> are in <paramref name="running"/>.</summary>

@@ -249,11 +249,11 @@ internal sealed partial class BoardCardViewModel
         return $"{wf} · {BoardText.Clean(run.Status)}";
     }
 
-    // a done card has nothing left to fix, so its failed run reads as one that stopped
+    // a run from before the card was done is old news; one that Done itself started still failed
     private string FailedRunText(BoardCardRunSummaryView run, string wf)
     {
         var target = BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step ? step : wf;
-        return IsDoneColumn ? $"○ Stopped {target}" : $"✕ Failed {target}";
+        return IsDoneColumn && run.BeforeDone ? $"○ Stopped {target}" : $"✕ Failed {target}";
     }
 
     private string BuildRunProgressHeader()

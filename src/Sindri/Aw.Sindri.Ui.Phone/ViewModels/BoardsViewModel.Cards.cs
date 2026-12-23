@@ -18,7 +18,7 @@ internal sealed partial class BoardsViewModel
     ];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
-        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), BoardColumnViewModel.IsDoneName(card.Card.Column) ? WithoutRed(StoredChips(card)) : StoredChips(card))
+        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), BoardColumnViewModel.IsDoneName(card.Card.Column) ? Done(StoredChips(card)) : StoredChips(card))
         {
             Stored = card.Card,
             MoveTo = MoveTo(card.Card.Column),
@@ -39,13 +39,13 @@ internal sealed partial class BoardsViewModel
             LiveSession = run.LaunchSession,
         };
 
-    // why: a done card has nothing left to fix, so no red label says otherwise
-    private static List<PhoneChip> WithoutRed(List<PhoneChip> chips) => [.. chips.Where(static c => c.Tone != PhoneTone.Error)];
+    // A done card keeps what its labels say, without the red.
+    private static List<PhoneChip> Done(List<PhoneChip> chips) => [.. chips.Select(static c => c.Tone == PhoneTone.Error ? c with { Tone = PhoneTone.Neutral } : c)];
 
     private static List<PhoneChip> StoredChips(BoardCardView card) =>
     [
         .. Plain(Some(card.Card.IssueKey)),
-        .. Agent(card.LatestRun?.Status),
+        .. Agent(card.LatestRun is { BeforeDone: true } ? "run stopped" : card.LatestRun?.Status),
         .. !Waits(card) ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
         .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
     ];

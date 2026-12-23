@@ -434,7 +434,7 @@
                                             <Border Classes="status-chip" Classes.waiting="{Binding IsWaiting}" Classes.ok="{Binding IsStatusOk}" IsVisible="{Binding HasPrReview}">
                                               <TextBlock Text="{Binding PrReviewLabel}" />
                                             </Border>
-                                            <Border Classes="status-chip" Classes.error="{Binding IsFailed}" Classes.ok="{Binding !IsFailed}" IsVisible="{Binding HasPrCi}">
+                                            <Border Classes="status-chip" Classes.error="{Binding IsFailed}" Classes.ok="{Binding IsPrCiOk}">
                                               <TextBlock Text="{Binding PrCiLabel}" />
                                             </Border>
                                           </StackPanel>
