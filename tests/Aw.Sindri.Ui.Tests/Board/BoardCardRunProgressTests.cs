@@ -111,6 +111,13 @@ public sealed class BoardCardRunProgressTests
         Assert.Equal((true, false, false, "⏳ Needs you · interview · 5m"), (waitingCard.IsRunChipWaiting, waitingCard.IsRunChipStale, waitingCard.IsRunChipRunning, waitingCard.LatestRunText));
         Assert.Equal((true, "Waiting for you: Pick option A or B?"), (waitingCard.IsWaiting, waitingCard.StatusLine));
 
+        // a failing PR doesn't hide the question: the failure stays on its chip
+        var failing = new BoardCardViewModel(
+            BoardSamples.Card("crd_wait", "To Do", "Interview", BoardSamples.Pr(40, ci: "fail")) with { LatestRun = running with { Status = "waiting", WaitingQuestion = "Unblock?" } },
+            ports);
+        Assert.Equal((false, true, "Waiting for you: Unblock?"), (failing.IsFailed, failing.IsWaiting, failing.StatusLine));
+        Assert.Contains(failing.Chips, static c => c.Text.Contains("fail", StringComparison.OrdinalIgnoreCase));
+
         var doneSummary = new BoardCardRunSummaryView(
             "stage-build@2:7", "stage-build", "succeeded", Error: null, StartedAt: t0, EndedAt: t0.AddMinutes(6), CompletedSteps: 3, TotalSteps: 3,
             Steps:

@@ -17,6 +17,7 @@ internal sealed partial class BoardCardViewModel
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
+        _working = card.WorkingSessions;
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -27,6 +28,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Pr.Pr);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
+        _working = card.WorkingSessions;
         Draw(card.Pr, card.Column, card.Pr.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -171,7 +173,7 @@ internal sealed partial class BoardCardViewModel
 
         if (SessionCount > 0)
         {
-            return $"Agent working · {Labels.BoardSessions(SessionCount)}";
+            return IsAtWork ? $"Agent working · {Labels.BoardSessions(SessionCount)}" : Labels.BoardSessions(SessionCount);
         }
 
         return _pr is null ? string.Empty : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";

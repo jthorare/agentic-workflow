@@ -32168,3 +32168,7 @@ override Aw.Sindri.Core.Answers.AskedQuestion.ToString() -> string!
 static Aw.Sindri.Core.Answers.AskedQuestion.operator !=(Aw.Sindri.Core.Answers.AskedQuestion? left, Aw.Sindri.Core.Answers.AskedQuestion? right) -> bool
 static Aw.Sindri.Core.Answers.AskedQuestion.operator ==(Aw.Sindri.Core.Answers.AskedQuestion? left, Aw.Sindri.Core.Answers.AskedQuestion? right) -> bool
 Aw.Sindri.Core.Answers.QuestionAsks.Open(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Answers.AskedQuestion?>!>
+Aw.Sindri.Core.Boards.BoardCardView.WorkingSessions.get -> int
+Aw.Sindri.Core.Boards.BoardCardView.WorkingSessions.init -> void
+Aw.Sindri.Core.Boards.BoardPrOnlyCard.WorkingSessions.get -> int
+Aw.Sindri.Core.Boards.BoardPrOnlyCard.WorkingSessions.init -> void
