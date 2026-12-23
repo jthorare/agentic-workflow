@@ -35,13 +35,20 @@ internal static class MateFixtures
             "new" => [talk with { More = true }, new MateMessagesView("b", "idle", [new(1, "mate", _morning.AddMinutes(9), "I'm new here. What do you need?")])],
             _ => [talk],
         });
-        var tab = new MateTab(
-            new(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target)),
-            new(
+        var mate = new PhoneMateViewModel(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        try
+        {
+            var tab = new MateTab(mate, new MateChat(
                 (_, _, _) => Task.FromResult<Result<MateMessagesView>>(reads.Count > 1 ? reads.Dequeue() : reads.Peek()),
                 static (_, _) => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped")),
                 new StillClock(Is(sample, "none") ? TimeSpan.FromSeconds(30) : default)));
-        return tab;
+            mate = null; // why: the tab disposes it from here on
+            return tab;
+        }
+        finally
+        {
+            mate?.Dispose();
+        }
     }
 
     private static bool Is(string sample, string name) => string.Equals(sample, name, StringComparison.Ordinal);
