@@ -14,7 +14,7 @@ internal static class MateFixtures
     internal static PhoneMateViewModel Running()
     {
         var status = Task.FromResult<Result<MateStatusView>>(new MateStatusView("running", "snd-mate"));
-        return new(_ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        return new(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
     }
 
     private sealed class OneFrame : ITerminalConnector, ITerminalLink
