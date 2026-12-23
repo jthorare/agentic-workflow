@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.RemoteLink.Core;
@@ -6,26 +7,74 @@ using Aw.Sindri.Ui.Phone.Platform;
 namespace Aw.Sindri.Ui.Phone.Storage;
 
 /// <summary>
-/// The bytes a head writes: the computers for a file, one computer's link for the keychain. Bytes it can't read give the safe start: the lock on, or no trusted
-/// host key, so the phone asks about the fingerprint again.
+/// The bytes a head writes: the computers for a file, one computer's link for the keychain. Bytes it can't read are never taken for a new phone or a new computer: the
+/// file is kept aside and the app says so, and a link reads as <see cref="StoredLink.Unreadable"/>.
 /// </summary>
 #pragma warning disable MA0182 // why: only the iPhone head uses it, and that project builds on a Mac
 internal static class PhoneStorage
 #pragma warning restore MA0182
 {
+    private const int Version = 1;
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(StorageJsonContext.Default);
 
     internal static byte[] Write(PhoneData data) => AwJson.Serialize(
-        new PhoneRecord([.. data.Computers.Select(static c => Record(c))], data.LockOn, (int)data.LockAfter.TotalSeconds), _json);
+        new PhoneRecord([.. data.Computers.Select(static c => Record(c))], data.LockOn, (int)data.LockAfter.TotalSeconds, data.SetAside, Version), _json);
 
-    internal static PhoneData ReadPhone(ReadOnlySpan<byte> bytes) => AwJson.Deserialize<PhoneRecord>(bytes, _json).Match(
-        static r => new PhoneData([.. r.Computers.Select(static c => Saved(c)).OfType<SavedComputer>()], r.LockOn, TimeSpan.FromSeconds(Math.Max(0, r.LockAfterSeconds))),
-        static _ => PhoneData.New);
+    // Whole is false when the bytes, or one computer in them, couldn't be read.
+    internal static (PhoneData? Data, bool Whole) ReadPhone(ReadOnlySpan<byte> bytes) => AwJson.Deserialize<PhoneRecord>(bytes, _json).Match(
+        static r => r.Version > Version ? (null, false) : Read(r),
+        static _ => ((PhoneData?)null, false));
 
-    internal static byte[] Write(StoredLink link) => AwJson.Serialize(
-        new LinkRecord(link.Pin?.Type, link.Pin?.Sha256, link.Credential?.Value, link.Paired?.Install.Value, link.Paired?.Device.Value), _json);
+    /// <summary>
+    /// Reads the phone's file. No file is a first start. A file that can't be read whole is moved aside under a dated name and kept, so the next save never
+    /// writes over it, and what could be read takes its place with the kept file's name in it.
+    /// </summary>
+    internal static PhoneData Load(string path, TimeProvider clock)
+    {
+        if (!File.Exists(path))
+        {
+            return PhoneData.New;
+        }
 
-    internal static StoredLink ReadLink(ReadOnlySpan<byte> bytes) => AwJson.Deserialize<LinkRecord>(bytes, _json).Match(static r => Link(r), static _ => StoredLink.Empty);
+        var (read, whole) = ReadPhone(File.ReadAllBytes(path));
+        if (read is not null && whole)
+        {
+            return read;
+        }
+
+        var aside = Aside(path, clock);
+        var data = (read ?? PhoneData.New) with { SetAside = Path.GetFileName(aside) };
+        File.Move(path, aside);
+        File.WriteAllBytes(path, Write(data));
+        return data;
+    }
+
+    internal static byte[] Write(StoredLink link) => link.IsUnreadable
+        ? throw new ArgumentException("what couldn't be read is never written over", nameof(link))
+        : AwJson.Serialize(new LinkRecord(link.Pin?.Type, link.Pin?.Sha256, link.Credential?.Value, link.Paired?.Install.Value, link.Paired?.Device.Value, Version), _json);
+
+    internal static StoredLink ReadLink(ReadOnlySpan<byte> bytes) => AwJson.Deserialize<LinkRecord>(bytes, _json).Match(static r => Link(r), static _ => StoredLink.Unreadable);
+
+    private static (PhoneData? Data, bool Whole) Read(PhoneRecord r)
+    {
+        SavedComputer[] computers = [.. r.Computers.Select(static c => Saved(c)).OfType<SavedComputer>()];
+        var data = new PhoneData(computers, r.LockOn, TimeSpan.FromSeconds(Math.Max(0, r.LockAfterSeconds))) { SetAside = r.SetAside };
+        return (data, computers.Length == r.Computers.Count);
+    }
+
+    private static string Aside(string path, TimeProvider clock)
+    {
+        var stem = Path.Combine(
+            Path.GetDirectoryName(path) ?? string.Empty,
+            string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileNameWithoutExtension(path)}.unreadable-{clock.GetUtcNow():yyyyMMdd-HHmmss}"));
+        var aside = stem + Path.GetExtension(path);
+        for (var n = 2; File.Exists(aside); n++)
+        {
+            aside = string.Create(CultureInfo.InvariantCulture, $"{stem}-{n}{Path.GetExtension(path)}");
+        }
+
+        return aside;
+    }
 
     private static ComputerRecord Record(SavedComputer saved) => new(
         saved.Computer.Id.Value,
@@ -52,8 +101,18 @@ internal static class PhoneStorage
                 PinnedHost = record.PinnedHost,
             }, static _ => null);
 
-    private static StoredLink Link(LinkRecord record) => new(
-        record is { PinType: { } type, PinSha256: { } sha256 } ? new HostKeyPin(type, sha256) : null,
-        record.Credential is { } credential ? new DeviceCredential(credential) : null,
-        record.Device is { } device && InstallId.Create(record.Install) is { IsSuccess: true } install ? new PairedInstall(install.Value, new DeviceId(device)) : null);
+    // Half of a pin or of a pairing is damage, as a newer format is: dropping the half would read as a computer this phone never trusted.
+    private static StoredLink Link(LinkRecord record)
+    {
+        var paired = record.Device is { } device && InstallId.Create(record.Install) is { IsSuccess: true } install ? new PairedInstall(install.Value, new DeviceId(device)) : null;
+        var damaged = record.Version > Version
+            || record.PinType is null != record.PinSha256 is null
+            || (paired is null && (record.Device is not null || record.Install is not null));
+        return damaged
+            ? StoredLink.Unreadable
+            : new(
+                record is { PinType: { } type, PinSha256: { } sha256 } ? new HostKeyPin(type, sha256) : null,
+                record.Credential is { } credential ? new DeviceCredential(credential) : null,
+                paired);
+    }
 }

@@ -11,7 +11,7 @@ internal sealed class PhoneFile : IPhoneStore
         NSSearchPath.GetDirectories(NSSearchPathDirectory.ApplicationSupportDirectory, NSSearchPathDomain.User)[0], "computers.json");
 
     /// <inheritdoc />
-    public PhoneData Load() => File.Exists(_path) ? PhoneStorage.ReadPhone(File.ReadAllBytes(_path)) : PhoneData.New;
+    public PhoneData Load() => PhoneStorage.Load(_path, TimeProvider.System);
 
     /// <inheritdoc />
     public void Save(PhoneData data)
