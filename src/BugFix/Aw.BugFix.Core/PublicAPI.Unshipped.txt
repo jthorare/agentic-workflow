@@ -70,6 +70,7 @@ Aw.BugFix.Core.Model.BugFixState.With(Aw.BugFix.Core.Model.Candidate! candidate)
 Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Active = 1 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.NeedsHuman = 4 -> Aw.BugFix.Core.Model.BugFixStatus
+static Aw.BugFix.Core.Model.Names.Of(Aw.BugFix.Core.Model.BugFixStatus status) -> string!
 Aw.BugFix.Core.Model.BugFixStatus.Partial = 5 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Resolved = 2 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Unresolved = 3 -> Aw.BugFix.Core.Model.BugFixStatus
@@ -98,7 +99,8 @@ Aw.BugFix.Core.Model.Candidate.JudgeInterrupted.get -> bool
 Aw.BugFix.Core.Model.Candidate.Mode.get -> Aw.BugFix.Core.Model.FixMode
 Aw.BugFix.Core.Model.Candidate.Mode.init -> void
 Aw.BugFix.Core.Model.Candidate.Resolves.get -> bool
-Aw.BugFix.Core.Model.Candidate.ResolvesTicket() -> Aw.Kernel.Result<Aw.BugFix.Core.Model.Candidate!>!
+Aw.BugFix.Core.Model.Candidate.IsPartialFix.get -> bool
+Aw.BugFix.Core.Model.Candidate.Reports() -> Aw.Kernel.Result<Aw.BugFix.Core.Model.BugFixStatus>
 Aw.BugFix.Core.Model.Candidate.Run.get -> Aw.BugFix.Core.Model.CandidateRun?
 Aw.BugFix.Core.Model.Candidate.Run.init -> void
 Aw.BugFix.Core.Model.Candidate.Verdict.get -> Aw.BugFix.Core.Model.JudgeVerdict?

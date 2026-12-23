@@ -48,6 +48,11 @@ public static class AttemptRule
             return BugFixErrors.AttemptRefused.With($"candidate {resolving.Id.Value} already resolves the ticket; run advance report --candidate {resolving.Id.Value}");
         }
 
+        if (current.Find(static c => c.EndsAttempts) is { } unprovable)
+        {
+            return BugFixErrors.AttemptRefused.With($"every part {unprovable.Id.Value} leaves unproven needs a deploy, so no attempt can add to it; run advance report --candidate {unprovable.Id.Value}");
+        }
+
         if (current.Find(c => !c.Evaluated && !(abandonJudge && c.JudgeInterrupted) && !(abandonUnrun && c.Run is null)) is { } pending)
         {
             return BugFixErrors.AttemptRefused.With(pending.JudgeInterrupted

@@ -21,6 +21,7 @@ design.
 - `run-test` and `run-ui` print `evidence`, the run record path the skill passes back to `advance reproduce` and
   `record-run`.
 - `resume` prints `next`; `status` prints the state with `baseline.commit`.
+- A `partial` verdict whose reasons all start with `Only provable after deploy:` ends the attempts: `start-attempt` is refused and `next` names the report (issue 5960).
 - `judge` prints `decision`, `reasons` and `status`, and records the reasons with the verdict (`status` shows them; `resume` adds them to "start-attempt with the failure reasons") (an escalation is asked once more, then falls back to `unresolved`; the status stays `active`). A `partial` or `unresolved` answer with no reasons counts as an escalation (code `no-reasons`): it names nothing the implementer can act on.
 
 ## Commands
@@ -37,7 +38,7 @@ design.
 | `record-run <candidate> --evidence <run>` | fix, evaluate → evaluate | Records the frozen check's run against the candidate |
 | `record-run <candidate> --build-failed --log <build.log>` | fix, evaluate → evaluate | Marks a candidate that doesn't build as failed (no check to run), with its non-empty build log, so `start-attempt` can follow |
 | `judge <candidate>` | evaluate | Asks judge resolution-check once and records the verdict |
-| `advance report (--candidate <id> --sweep <file> \| --unresolved)` | → report | Finishes resolved (only with a passing run, a `resolved` verdict and a sweep that passes, see "The sweep gate") or unresolved (no sweep needed) |
+| `advance report (--candidate <id> --sweep <file> \| --unresolved)` | → report | Finishes resolved (only with a passing run, a `resolved` verdict and a sweep that passes, see "The sweep gate"), partial (the same with a `partial` verdict; `--unresolved` is refused while the last attempt has such a candidate) or unresolved (no sweep needed) |
 | `recover --state <new-dir> --from <old-dir> --candidate <id> --baseline-cwd <checkout> [--cwd <checkout>]` | old: fix, evaluate → new: evaluate | Proves a recorded candidate again when the frozen test environment is gone, see "Recovery" |
 | `status` | any | Prints the whole state |
 | `resume` | any | Prints `phase`, `status`, `attempt` and the `next` action |

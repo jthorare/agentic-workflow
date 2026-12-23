@@ -12,15 +12,13 @@ public static class NextStep
     {
         if (state.Finished)
         {
-            return state.Status == BugFixStatus.Resolved
-                ? "done (resolved); write resolution.md if not written"
-                : "done (unresolved); write resolution.md if not written";
+            return $"done ({Names.Of(state.Status)}); write resolution.md if not written";
         }
 
         // A resolving candidate wins over an escalation of another one in the same attempt.
-        if (state.CurrentCandidates.FirstOrDefault(static c => c.Resolves) is { } resolving && state.Phase == Phase.Evaluate)
+        if (state.Phase == Phase.Evaluate && Final(state.CurrentCandidates) is { } final)
         {
-            return $"advance report --candidate {resolving.Id.Value} --sweep <sweep.md>";
+            return ReportOf(final);
         }
 
         return state.Phase switch
@@ -34,14 +32,20 @@ public static class NextStep
         };
     }
 
+    // the candidate that ends the fix: one that resolves the ticket, else one whose unproven part no attempt can prove
+    private static Candidate? Final(IEnumerable<Candidate> current) =>
+        current.FirstOrDefault(static c => c.Resolves) ?? current.FirstOrDefault(static c => c.EndsAttempts);
+
+    private static string ReportOf(Candidate candidate) => $"advance report --candidate {candidate.Id.Value} --sweep <sweep.md>";
+
     // Phase 5 runs in the main checkout detached at the candidate, possibly left that way by an interrupted session,
     // so the step always names the exact commit.
     private static string InAttempt(BugFixState state)
     {
         var current = state.CurrentCandidates.ToList();
-        if (current.Find(static c => c.Resolves) is { } resolving)
+        if (Final(current) is { } final)
         {
-            return $"advance report --candidate {resolving.Id.Value} --sweep <sweep.md>";
+            return ReportOf(final);
         }
 
         if (current.Find(static c => c.Run is null) is { } unrun)
@@ -79,7 +83,7 @@ public static class NextStep
     {
         if (!AttemptRule.CanStart(state, FixMode.A).IsSuccess)
         {
-            return "advance report --unresolved";
+            return current.Find(static c => c.IsPartialFix) is { } partial ? ReportOf(partial) : "advance report --unresolved";
         }
 
         var reasons = current.SelectMany(static c => c.Verdict?.Reasons ?? []).Where(static r => !string.IsNullOrWhiteSpace(r)).ToList();

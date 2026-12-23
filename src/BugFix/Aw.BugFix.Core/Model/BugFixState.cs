@@ -46,7 +46,7 @@ public sealed record BugFixState(
     public IEnumerable<Candidate> CurrentCandidates => Candidates.Where(c => c.Attempt == Attempt);
 
     /// <summary>Gets a value indicating whether the bug fix is finished (resolved or unresolved).</summary>
-    public bool Finished => Status is BugFixStatus.Resolved or BugFixStatus.Unresolved;
+    public bool Finished => Status is BugFixStatus.Resolved or BugFixStatus.Partial or BugFixStatus.Unresolved;
 
     /// <summary>A fresh state at intake.</summary>
     /// <param name="ticket">The ticket.</param>

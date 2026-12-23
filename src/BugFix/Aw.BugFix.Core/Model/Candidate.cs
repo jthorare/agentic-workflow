@@ -58,18 +58,29 @@ public sealed record Candidate(
             : BugFixErrors.JudgeRefused.With($"judge was asked about {Id.Value} {MaxJudgeAsks} times and no answer was recorded; if no judge process is still running, leave it with start-attempt --abandon-judge, or run advance report --unresolved");
     }
 
-    /// <summary>Whether the bug fix may be reported resolved by this candidate: only with a passing run and a resolved verdict.</summary>
-    /// <returns>The candidate, or AW-BUGFIX-019.</returns>
-    public Result<Candidate> ResolvesTicket()
+    /// <summary>The check passes and judge says partial: a real fix with a part nobody proved (issue 5960).</summary>
+    public bool IsPartialFix => Run is { Passed: true } && Verdict?.Decision == JudgeDecision.Partial;
+
+    // nothing another attempt could add: every part left unproven needs a deploy
+    internal bool EndsAttempts => IsPartialFix && Verdict!.OnlyProvableAfterDeploy;
+
+    /// <summary>The status a report of this candidate records.</summary>
+    /// <returns>Resolved or partial; a refusal without a passing run and one of those two decisions.</returns>
+    public Result<BugFixStatus> Reports()
     {
         if (Resolves)
         {
-            return this;
+            return BugFixStatus.Resolved;
+        }
+
+        if (IsPartialFix)
+        {
+            return BugFixStatus.Partial;
         }
 
         var run = Run switch { null => "none", { Passed: true } => "passed", _ => "failed" };
         var verdict = Verdict is null ? "none" : Names.Of(Verdict.Decision);
-        return BugFixErrors.ReportRefused.With($"{Id.Value} needs a passing run and a \"resolved\" judge decision (run: {run}, judge: {verdict})");
+        return BugFixErrors.ReportRefused.With($"{Id.Value} needs a passing run and a \"resolved\" or \"partial\" judge decision (run: {run}, judge: {verdict})");
     }
 
     /// <summary>Gets a value indicating whether the candidate needs nothing more: a failing run, or a passing run with a verdict.</summary>

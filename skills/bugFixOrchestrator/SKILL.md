@@ -16,6 +16,9 @@ decide. "Tests pass" is never enough — a ticket is resolved only when:
 1. the **same** check that failed on the unfixed code passes on the fixed code, and
 2. `judge resolution-check` returns `resolved` for the ticket's brief as reported.
 
+A fix that passes the check but that the judge calls `partial` is not resolved, and it is not thrown away: it ends as
+`partial` with a draft PR that says what is not proven (Phase 6).
+
 Every phase change goes through the `bugfix-state` helper, which owns the state file and **refuses**
 (exit 3, one stderr line starting `refused:`) any step the rules don't allow. Exit 2 is a usage error
 (fix the command), 1 is bad input. On a refusal, report the reason to the user and follow it —
@@ -269,7 +272,8 @@ Every implementer is a **Spawn a subagent** of type `lean-coder`. Its brief cont
 
 - `Goal:` make the frozen check pass by fixing <the confirmed cause / its area / its hypothesis>;
 - `Acceptance criteria:` the check passes, the check file is untouched, the fix is committed on the
-  worktree's branch, the working tree is clean;
+  worktree's branch, the working tree is clean, and no commit message uses a closing keyword (`Fixes`, `Closes`,
+  `Resolves` before an issue id): the outcome is not known yet;
 - `Proof command:` the check command under the lock, spelled out in full because the subagent's
   shell has none of the Setup block (and may be zsh): paste the Setup block's `TK=` line and `locked`
   function definition, then `locked <check command…>` (UI: the implementer runs ui-evidence against its worktree
@@ -299,6 +303,12 @@ the check (or its directory), tests, fixtures, snapshots or test-runner config, 
 (build and lock files need no flag). If the change is needed and does not weaken the check, re-run
 with `--allow-test-changes --reason "<why>"`; the reason is recorded. If it would weaken the check,
 send the implementer back to fix the code instead.
+
+**Push every attempt.** Right after `record-candidate`, whatever the check and the judge say later, run
+`git -C "$REPO" push origin <branch>` (under Sindri `git push origin <branch>:refs/heads/<branch>`). A commit that
+lives only in a local worktree is lost with the run. Skip it only when the person said not to push, or under
+`AW_GIT_MODE=readonly` (print it under `Would run:`). A refused push doesn't stop the run: say so in `resolution.md`
+and in `summary`.
 
 ### Data repair
 
@@ -353,7 +363,11 @@ Outcome:
 - A candidate with a passing run, a `resolved` decision **and** a satisfied prevention check → Phase 6. With two eligible B
   candidates, pick the smaller diff and say why.
 - `partial` / `unresolved` / a failing run → back to Phase 4 with the failure reasons.
-- Attempt cap reached (the helper refuses a 6th) → Phase 6 as unresolved.
+- Every reason of a `partial` verdict starts with `Only provable after deploy:` → no attempt can add to it: Phase 6
+  with that candidate, as partial. The helper refuses another attempt.
+- Attempt cap reached (the helper refuses a 6th) → Phase 6. When the last attempt has a passing run that the judge
+  called `partial`, report that candidate (partial; two in mode B: the smaller diff). Otherwise report unresolved.
+  The helper refuses `--unresolved` while such a candidate is there. The same holds for any other stop after it.
 - Outside a meta lane, remove every worktree except the winning candidate's once it is evaluated
   (`git worktree remove <path>`, then `"$SHARED_DIR/sindri-worktree.sh" forget <path>`: in a profiled repo that drops
   Sindri's record of the tree; elsewhere it does nothing). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
@@ -363,7 +377,7 @@ Outcome:
 
 ## Phase 6 — Report
 
-1. `bugfix-state advance report --state "$STATE" --candidate <id> --sweep "$STATE/sweep.md"` (resolved) or `--unresolved`. A refusal with AW-BUGFIX-024 means the sweep file is missing, empty or has a row without a valid status: finish the sweep (Phase 5 step 5) and run it again.
+1. `bugfix-state advance report --state "$STATE" --candidate <id> --sweep "$STATE/sweep.md"` (resolved or partial: the helper takes the status from the recorded verdict) or `--unresolved`. A refusal with AW-BUGFIX-024 means the sweep file is missing, empty or has a row without a valid status: finish the sweep (Phase 5 step 5) and run it again.
 2. Write `$STATE/resolution.md`: ticket (id, title, link), root cause, the fix branch and commits,
    before/after evidence paths, the judge decision id and reasons, attempts and modes used, and the "Where else we checked" table copied from `$STATE/sweep.md`, the bug and the fix in product words (Phase 2 step 6), the data repair's dry-run count and validator output when it applies, and the three resolution lines from `$SHARED_DIR/prevent-the-class.md` (Original bug, Class prevention, Deferred). For an
    unresolved outcome, list every candidate with why it failed.
@@ -376,19 +390,30 @@ Outcome:
    `AW_META_LANE` set) don't remove it: ship from that worktree, where the branch is checked out; the tree
    goes away through meta's merge and close triggers or a sweep meta runs.
 4a. **Duplicate gate, before any push and before you spawn `shipRelease`.** Run part 2 of `$SHARED_DIR/reuse-gate.md` against the winning branch: set its `REPO` to the winning worktree (or `$REPO` once it is checked out) and its `BASE` to `baseline.commit` from `bugfix-state status`. A blocking or issue logic duplicate goes back to the implementer to collapse into the existing helper, as a new commit that keeps the frozen check passing; or it gets an `intentional` disposition with a reason. Add the gate's state and each disposition to `resolution.md`. An `unavailable` answer is written down, never a pass. Under Sindri this runs before the push in the Push bullet above.
-5. **Ship (default).** A resolved fix ships unless the person said not to. An explicit "do not open a PR" or "stop at the branch" wins over everything here.
+5. **Ship a partial fix as a draft.** For `partial`, do not run `shipRelease`: push the winning branch and open a
+   **draft** PR with `gh pr create --draft --body-file <body.md>` (under Sindri: see below), unless the person said not
+   to. The body follows `$SHARED_DIR/pr-body.md` and adds a `## Not proven` section: every reason of the judge
+   verdict, one bullet each, in the judge's words. Neither the title, the body nor a commit message may close the
+   issue on merge: write `Related to <id>`, never `Fixes`, `Closes` or `Resolves`. Check it before `gh pr create`;
+   any line this prints must be reworded (a commit message needs a new commit history, so say it in the PR and tell
+   the person):
+   ```bash
+   { cat <body.md>; echo "<title>"; git -C "$REPO" log --format=%B <baseline-commit>~1..HEAD; } |
+     grep -nEi '\b(close[sd]?|fix(es|ed)?|resolve[sd]?)\b:?[[:space:]]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?(#[0-9]+|[A-Z][A-Z0-9]*-[0-9]+|https?://)'
+   ```
+6. **Ship (default).** A resolved fix ships unless the person said not to. An explicit "do not open a PR" or "stop at the branch" wins over everything here.
    - **Spawn a subagent** (tier: default) whose brief is **Invoke skill `shipRelease`** with args `--no-deploy --skip-docs` for the winning branch. Outside a meta lane it runs in the main checkout; in one, in the worktree that holds the branch.
    - `shipRelease` opens the PR and runs `/prChampion` on it (one review, then the watch until all four HEAD gates hold). `--no-champion` passes on to it.
    - The subagent answers with the PR link and one line: `merge-ready at <sha>`, `held as draft at <sha>`, or a blocker. Prompt the person once, at that line, with the before and after proof from `resolution.md` and the check counts.
    - Merging stays the person's call. After the merge, offer `/landAndDeploy`.
-6. **After the merge and deploy** (when the person comes back with "deployed", or `/landAndDeploy` finished): re-check the reported URL or entity with the same check or a fresh look and say what you saw. Then, with the person's OK (**Ask the user**), close the tracker issue and file each follow-up row of the sweep to `tickets.followUpTeam` in state `tickets.followUpState` (`bash "$SHARED_DIR/repo-config.sh" get repo tickets --json`; no config: file them where the ticket lives and say where).
+7. **After the merge and deploy** (when the person comes back with "deployed", or `/landAndDeploy` finished): re-check the reported URL or entity with the same check or a fresh look and say what you saw. Then, with the person's OK (**Ask the user**), close the tracker issue and file each follow-up row of the sweep to `tickets.followUpTeam` in state `tickets.followUpState` (`bash "$SHARED_DIR/repo-config.sh" get repo tickets --json`; no config: file them where the ticket lives and say where).
 
 Report to the user:
 
 ```
 Bug fix orchestration complete.
 Ticket: {id} — {title}
-Status: {resolved | unresolved}
+Status: {resolved | partial | unresolved}
 Root cause: {one line}
 Fix: {branch} @ {commit}   (attempts: {n}/5, modes: {A|B|C…})
 Check: {ui-evidence script | test} — failed before, {passed | failed} after
@@ -415,10 +440,10 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=bugFixOrchestrator`; 
 
 - **Prefix.** `PREFIX="${AW_SINDRI_BRANCH%/work}"`. Name the working branch `$PREFIX/fix`, each candidate `$PREFIX/a<attempt>` (mode B: `$PREFIX/a<attempt>-h<hypothesis#>`). Never `bugfix/<ticket-slug>`.
 - **One implementer at a time, in this worktree.** No `git worktree add`: create each candidate with `git checkout -b $PREFIX/a<attempt> <baseline-commit>` and run the implementers one after the other (mode B's two implementers run in sequence, each from the baseline commit). Skip the worktree removals; the Step's worktree goes with the run.
-- **Push.** After Phase 6, with `status` `resolved`: `git push origin <winning branch>:refs/heads/$AW_SINDRI_BRANCH`, open it as a **draft** PR with `gh pr create --draft --body-file <body.md>` and put its URL in `pr`. Write `<body.md>` from the template in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/pr-body.md` (read it): the repo's own PR template wins, and the report in `resolution.md` goes into its Agent Notes, never in place of its headings. When the repo has `scripts/ci/check-pr-description.mjs`, run `node scripts/ci/check-pr-description.mjs --body-file <body.md>` and fix every error before `gh pr create`. Any other status: push and open nothing, leave `pr` out. A Sindri Step never runs the PR champion loop: Sindri's workflow owns the review, address and ready Steps on this PR. Then `git checkout --detach` so the next Step (addressReview) can check the branch out in its own worktree.
+- **Push.** After Phase 6, with `status` `resolved` or `partial` (a partial one follows Phase 6 step 5 for its body): `git push origin <winning branch>:refs/heads/$AW_SINDRI_BRANCH`, open it as a **draft** PR with `gh pr create --draft --body-file <body.md>` and put its URL in `pr`. Write `<body.md>` from the template in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/pr-body.md` (read it): the repo's own PR template wins, and the report in `resolution.md` goes into its Agent Notes, never in place of its headings. When the repo has `scripts/ci/check-pr-description.mjs`, run `node scripts/ci/check-pr-description.mjs --body-file <body.md>` and fix every error before `gh pr create`. With `unresolved`: open nothing, leave `pr` out (the attempts are already pushed). A Sindri Step never runs the PR champion loop: Sindri's workflow owns the review, address and ready Steps on this PR. Then `git checkout --detach` so the next Step (addressReview) can check the branch out in its own worktree.
 - **No Linear offer.** Skip Phase 6 step 3 and say in `summary` that nothing was posted to Linear.
 - **Questions become `waiting`.** The three asks (no clear expected behaviour in Phase 1, the check passed so the bug is not reproduced in Phase 3, the check script is broken after one repair) go in `waiting` as the output contract describes, in place of AskUserQuestion. The dirty-tree preflight in Phase 3 is not an ask here: the Step's tree is clean, and if it is not, stop as `unresolved` and say why in `summary`.
-- **No ship chain**: the push and PR above are the ship step; skip Phase 6 step 5's chain and step 6.
+- **No ship chain**: the push and PR above are the ship step; skip Phase 6 step 6's chain and step 7.
 - **Blocked stack preflight** (Phase 3 and Phase 5): put it in `waiting` as one line, `<failure>. <what the owner does>; resumes at <phase>`, with `status` `unresolved` and the same line in `summary`. The state keeps its phase.
 - **Stop-and-close** (Phase 2 step 5): the question to the person goes in `waiting`; with nothing to post, end with `status` `unresolved` and say "closed as designed" in `summary`.
 - **Scope-drift stop** (Phase 5 step 0): the question goes in `waiting`.
@@ -432,7 +457,7 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=bugFixOrchestrator`; 
 
 ## Next steps
 
-- `/shipRelease` — runs by default after a resolved fix (Phase 6 step 5); use it directly when the person stopped at the branch
+- `/shipRelease` — runs by default after a resolved fix (Phase 6 step 6); use it directly when the person stopped at the branch
 - `/review` — review the fix before shipping
 - `/rootCause` — if unresolved, re-investigate with what the failed attempts ruled out
 
@@ -447,7 +472,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/bugFixOrchestrator-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=bugFixOrchestrator`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`bugFixOrchestrator`), `artifacts` (absolute paths: `<state>/resolution.md` and the fix branch's changed files), `summary` (one line),
-plus `status` (`resolved | partial | unresolved`, the judge's recorded decision); `branch` (fix branch); `commit` (fix commit sha); `judge_decision` (the judge's decision id); `pr` (the draft PR's URL, only under `AW_RESULT_SKILL` and only when `status` is `resolved`; otherwise absent).
+plus `status` (`resolved | partial | unresolved`, the judge's recorded decision); `branch` (fix branch); `commit` (fix commit sha); `judge_decision` (the judge's decision id); `pr` (the draft PR's URL, only under `AW_RESULT_SKILL` and only when `status` is `resolved` or `partial`; otherwise absent). `summary` is shown on the card when the run stops, so for anything but `resolved` it says why.
 
 ```aw-result
 {

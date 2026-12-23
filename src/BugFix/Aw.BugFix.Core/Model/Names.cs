@@ -34,6 +34,19 @@ public static class Names
         _ => throw new ArgumentOutOfRangeException(nameof(decision), decision, "not a decision"),
     };
 
+    /// <summary>A finished bug fix's status, as the state file writes it.</summary>
+    /// <param name="status">The status.</param>
+    /// <returns>The name.</returns>
+    public static string Of(BugFixStatus status) => status switch
+    {
+        BugFixStatus.Active => "active",
+        BugFixStatus.Resolved => "resolved",
+        BugFixStatus.Unresolved => "unresolved",
+        BugFixStatus.NeedsHuman => "needs-human",
+        BugFixStatus.Partial => "partial",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "not a status"),
+    };
+
     /// <summary>A mode's name.</summary>
     /// <param name="mode">The mode.</param>
     /// <returns>A, B or C.</returns>
