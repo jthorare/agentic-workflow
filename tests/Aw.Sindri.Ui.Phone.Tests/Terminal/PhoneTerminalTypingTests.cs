@@ -1,0 +1,291 @@
+using System.Diagnostics;
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Tests.Views;
+using Aw.Sindri.Ui.Tests.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
+
+[Trait("Lane", "unit")]
+public sealed class PhoneTerminalTypingTests
+{
+    private readonly FakeTerminals _terminals = new();
+
+    private static Task OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
+        .Dispatch(
+            async () =>
+            {
+                await body();
+                return true;
+            },
+            TestContext.Current.CancellationToken);
+
+    private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+
+    private static string Screen(int rows) => """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, rows).Select(static i => $"\"line {i}\""))
+        + """],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":80,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
+
+    private static async Task Until(Func<bool> there)
+    {
+        for (var i = 0; !there(); i++)
+        {
+            Assert.True(i < 1000, "never got there");
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(2, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static Window Show(PhoneTerminal terminal, double width = 381, double height = 678)
+    {
+        var window = new Window { Width = width, Height = height, Content = terminal.View };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static T Named<T>(PhoneTerminal terminal, string name)
+        where T : Control =>
+        terminal.View.GetVisualDescendants().OfType<T>().Single(c => string.Equals(AutomationProperties.GetName(c), name, StringComparison.Ordinal));
+
+    private static void Tap(PhoneTerminal terminal, string name)
+    {
+        var button = Named<Button>(terminal, name);
+        if (button is ToggleButton toggle)
+        {
+            toggle.IsChecked = toggle.IsChecked != true;
+        }
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private async Task<(FakeTerminals.FakeLink Link, Window Window)> Live(PhoneTerminal terminal, double width = 381, double height = 678)
+    {
+        var link = (FakeTerminals.FakeLink)_terminals.Next;
+        var window = Show(terminal, width, height);
+        link.Say(Screen(40));
+        await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        Tap(terminal, "Type");
+        return (link, window);
+    }
+
+    private static void Press(Window window, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None) => window.KeyPress(key, modifiers, physical, keySymbol: null);
+
+    [Fact]
+    public Task Typing_is_off_until_the_live_picture_is_there() => OnUi(async () =>
+    {
+        _ = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal);
+
+        Assert.False(Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        Assert.False(Named<TextBox>(terminal, "Terminal input").IsEffectivelyEnabled);
+        await Task.CompletedTask;
+        window.Close();
+    });
+
+    [Fact]
+    public Task Each_key_goes_out_as_it_is_pressed() => OnUi(async () =>
+    {
+        _ = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+
+        window.KeyTextInput("l");
+        Assert.Equal(["""{"t":"key","text":"l"}"""], _terminals.Sent, StringComparer.Ordinal);   // nothing waited for a timer or a second key
+        window.KeyTextInput("s");
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        Press(window, Key.Back, PhysicalKey.Backspace);
+        Tap(terminal, "Esc");
+        Tap(terminal, "Tab");
+        Tap(terminal, "Left");
+        Tap(terminal, "Up");
+        Tap(terminal, "Down");
+        Tap(terminal, "Right");
+
+        Assert.Equal(
+            ["""{"t":"key","text":"s"}""", """{"t":"key","key":"Enter"}""", """{"t":"key","key":"BSpace"}""", """{"t":"key","key":"Escape"}""", """{"t":"key","key":"Tab"}""",
+                """{"t":"key","key":"Left"}""", """{"t":"key","key":"Up"}""", """{"t":"key","key":"Down"}""", """{"t":"key","key":"Right"}"""],
+            _terminals.Sent.Skip(1),
+            StringComparer.Ordinal);
+        Assert.Empty(Named<TextBox>(terminal, "Terminal input").Text ?? string.Empty);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Ctrl_applies_to_the_next_letter_only() => OnUi(async () =>
+    {
+        _ = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+
+        Tap(terminal, "Ctrl");
+        window.KeyTextInput("c");
+        window.KeyTextInput("c");
+
+        Assert.Equal(["""{"t":"key","key":"C-c"}""", """{"t":"key","text":"c"}"""], _terminals.Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Paste_sends_the_clipboard_as_one_paste() => OnUi(async () =>
+    {
+        _ = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+        await window.Clipboard!.SetTextAsync("git status");
+
+        Tap(terminal, "Paste");
+        await Until(() => _terminals.Sent.Count > 0);
+
+        Assert.Equal(["""{"t":"paste","text":"git status"}"""], _terminals.Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Nothing_typed_around_a_drop_reaches_the_next_connection() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var next = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+
+        link.Break();
+        await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        window.KeyTextInput("x");
+        Tap(terminal, "Esc");
+        next.Say(Screen(40));
+        await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+
+        Assert.Empty(_terminals.Sent);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_view_only_terminal_says_so_and_takes_no_keys() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal);
+        link.Say("""{"t":"ready","readOnly":true}""");
+        link.Say(Screen(40));
+
+        await Until(() => terminal.View.GetVisualDescendants().OfType<TextBlock>().Any(static t => t.IsVisible && string.Equals(t.Text, "View only. Type into this one on the computer.", StringComparison.Ordinal)));
+
+        Assert.False(Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_computers_terminal_is_resized_only_by_a_tap_on_Fit_to_phone() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var next = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+        Assert.DoesNotContain(_terminals.Sent, static m => m.Contains("size", StringComparison.Ordinal));
+
+        Tap(terminal, "Fit to phone");
+        var size = Assert.Single(_terminals.Sent);
+        Assert.StartsWith("""{"t":"size",""", size, StringComparison.Ordinal);
+
+        (window.Width, window.Height) = (866, 669);
+        await Until(() => _terminals.Sent.Count == 2);
+        Assert.NotEqual(size, _terminals.Sent[1], StringComparer.Ordinal);
+
+        // why: only closing the socket gives the computer its size back
+        Tap(terminal, "Fit to phone");
+        await Until(() => link.Disposed && _terminals.Opened.Count == 2);
+        next.Say(Screen(40));
+        await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        Assert.Equal(2, _terminals.Sent.Count);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_drop_turns_Fit_to_phone_off_and_sends_no_size_again() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var next = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+        Tap(terminal, "Fit to phone");
+
+        link.Break();
+        await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        next.Say(Screen(40));
+        await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+
+        Assert.False(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
+        Assert.Single(_terminals.Sent);
+        window.Close();
+    });
+
+    [Fact]
+    public Task With_the_keyboard_up_the_key_bar_and_the_cursor_line_stay_on_screen() => OnUi(async () =>
+    {
+        _ = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.Content is Control);
+
+        window.Height = 678 * 0.6;   // the keyboard takes about 40% and PhoneView lifts the page by it
+        await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
+
+        var bar = Named<Button>(terminal, "Esc");
+        var at = bar.TranslatePoint(default, window)!.Value;
+        Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
+        Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
+        foreach (var button in terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) is not null))
+        {
+            var corner = button.TranslatePoint(default, window)!.Value;
+            Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
+        }
+
+        FrameFile.Save(window, "phone-terminal-keyboard");
+        window.Close();
+    });
+
+    // Not a limit: it prints what the phone itself adds between a key and the echo on screen. The network and the computer come on top.
+    [Fact]
+    public Task Key_to_screen_with_the_fake() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var (_, window) = await Live(terminal);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.Content is Control);
+        var times = new List<double>();
+        for (var i = 0; i < 100; i++)
+        {
+            var (before, rows) = (scroll.Extent.Height, 41 + (i % 2));
+            var watch = Stopwatch.StartNew();
+            window.KeyTextInput("a");
+            link.Say(Screen(rows));
+            while (scroll.Extent.Height == before)
+            {
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "no echo on screen");
+                Dispatcher.UIThread.RunJobs();
+                await Task.Yield();
+            }
+
+            times.Add(watch.Elapsed.TotalMilliseconds);
+        }
+
+        times.Sort();
+        TestContext.Current.TestOutputHelper!.WriteLine(string.Create(CultureInfo.InvariantCulture, $"key to screen, fake: p50 {times[50]:0.00} ms, p95 {times[95]:0.00} ms"));
+        window.Close();
+    });
+}
