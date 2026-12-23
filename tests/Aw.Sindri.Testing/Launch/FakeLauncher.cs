@@ -21,6 +21,9 @@ public sealed class FakeLauncher : ILauncher
         new TerminalFacts("print", "Print", Present: true, "detected", ConfigPath: null, Problem: null, Detail: null),
         new HostFacts(HostKind.Tmux, Present: true, "3.4", Problem: null), [], []);
 
+    /// <summary>When set, every Stop answers this and the session stays.</summary>
+    public Error? StopError { get; set; }
+
     /// <summary>The distinct launches started and not stopped.</summary>
     public int SessionCount => _live.Count;
 
@@ -104,6 +107,11 @@ public sealed class FakeLauncher : ILauncher
         lock (_gate)
         {
             _stops.Add(launch);
+        }
+
+        if (StopError is { } refused)
+        {
+            return ValueTask.FromResult<Result<Unit>>(refused);
         }
 
         _ = _live.Remove(launch);

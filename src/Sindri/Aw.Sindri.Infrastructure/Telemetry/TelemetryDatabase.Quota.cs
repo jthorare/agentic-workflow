@@ -147,13 +147,19 @@ internal sealed partial class TelemetryDatabase
         }
     }
 
+    // Database states 0 and 1 hold capacity. State 2 is already used by settled rows.
+    private const int AbortingState = 0;
+
+    public Task<bool> SettleCallAsync(QuotaReservationId id, ProxyCallRecord call, CancellationToken cancellationToken) =>
+        ReleaseAsync(id, call.CostMicroUsd, ((int)QuotaReservationState.Held, 2, call), call.CreatedAt, cancellationToken);
+
     /// <inheritdoc/>
     public Task<bool> SettleAsync(
         QuotaReservationId id,
         long actualMicroUsd,
         DateTimeOffset now,
         CancellationToken cancellationToken = default) =>
-        ReleaseAsync(id, actualMicroUsd, (QuotaReservationState.Held, 2), now, cancellationToken);
+        ReleaseAsync(id, actualMicroUsd, ((int)QuotaReservationState.Held, 2, null), now, cancellationToken);
 
     /// <inheritdoc/>
     public Task<bool> AbortedAsync(
@@ -161,7 +167,7 @@ internal sealed partial class TelemetryDatabase
         long actualMicroUsd,
         DateTimeOffset now,
         CancellationToken cancellationToken = default) =>
-        ReleaseAsync(id, actualMicroUsd, (QuotaReservationState.Aborting, 3), now, cancellationToken);
+        ReleaseAsync(id, actualMicroUsd, (AbortingState, 3, null), now, cancellationToken);
 
     /// <inheritdoc/>
     public async Task<int> ReconcileOnStartupAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
@@ -184,10 +190,8 @@ internal sealed partial class TelemetryDatabase
 
     private async Task<bool> ReleaseAsync(
         QuotaReservationId id,
-        long actualMicroUsd,
-        (QuotaReservationState Expected, int Target) transition,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
+        long actualMicroUsd, (int Expected, int Target, ProxyCallRecord? Call) transition,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -199,22 +203,13 @@ internal sealed partial class TelemetryDatabase
                 var tx = await BeginImmediateAsync(conn, cancellationToken).ConfigureAwait(false);
                 await using (tx.ConfigureAwait(false))
                 {
-                    var cmd = conn.CreateCommand();
-                    await using (cmd.ConfigureAwait(false))
+                    var updated = await UpdateReservationAsync(conn, tx, id, (transition.Expected, transition.Target, actualMicroUsd, now), cancellationToken).ConfigureAwait(false);
+                    if (updated > 0 && transition.Call is { } call)
                     {
-                        cmd.Transaction = tx;
-                        cmd.CommandText =
-                            "UPDATE quota_reservations SET state = @targetState, actual_micro_usd = @actual, updated_at = @now " +
-                            "WHERE id = @id AND state = @expectedState;";
-                        _ = cmd.Parameters.AddWithValue("@id", id.Value);
-                        _ = cmd.Parameters.AddWithValue("@expectedState", (int)transition.Expected);
-                        _ = cmd.Parameters.AddWithValue("@targetState", transition.Target);
-                        _ = cmd.Parameters.AddWithValue("@actual", Math.Max(0L, actualMicroUsd));
-                        _ = cmd.Parameters.AddWithValue("@now", now.ToUnixTimeMilliseconds());
-                        var updated = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-                        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-                        return updated > 0;
+                        await InsertProxyCallAsync(conn, tx, call, cancellationToken).ConfigureAwait(false);
                     }
+                    await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    return updated > 0;
                 }
             }
         }
@@ -225,6 +220,25 @@ internal sealed partial class TelemetryDatabase
         finally
         {
             _ = _gate.Release();
+        }
+    }
+
+    private static async Task<int> UpdateReservationAsync(SqliteConnection conn, SqliteTransaction tx, QuotaReservationId id,
+        (int Expected, int Target, long Actual, DateTimeOffset Now) transition, CancellationToken cancellationToken)
+    {
+        var cmd = conn.CreateCommand();
+        await using (cmd.ConfigureAwait(false))
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText =
+                "UPDATE quota_reservations SET state = @targetState, actual_micro_usd = @actual, updated_at = @now " +
+                "WHERE id = @id AND state = @expectedState;";
+            _ = cmd.Parameters.AddWithValue("@id", id.Value);
+            _ = cmd.Parameters.AddWithValue("@expectedState", transition.Expected);
+            _ = cmd.Parameters.AddWithValue("@targetState", transition.Target);
+            _ = cmd.Parameters.AddWithValue("@actual", Math.Max(0L, transition.Actual));
+            _ = cmd.Parameters.AddWithValue("@now", transition.Now.ToUnixTimeMilliseconds());
+            return await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -239,7 +253,7 @@ internal sealed partial class TelemetryDatabase
                 cmd.Transaction = tx;
                 cmd.CommandText = "UPDATE quota_reservations SET state = @aborting, updated_at = @now WHERE state = @held;";
                 _ = cmd.Parameters.AddWithValue("@held", (int)QuotaReservationState.Held);
-                _ = cmd.Parameters.AddWithValue("@aborting", (int)QuotaReservationState.Aborting);
+                _ = cmd.Parameters.AddWithValue("@aborting", AbortingState);
                 _ = cmd.Parameters.AddWithValue("@now", now.ToUnixTimeMilliseconds());
                 var count = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
