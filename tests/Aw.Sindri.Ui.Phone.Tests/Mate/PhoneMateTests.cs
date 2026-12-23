@@ -151,6 +151,49 @@ public sealed class PhoneMateTests
         Assert.StartsWith("No answer from your computer.", mate.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_start_the_computer_cannot_judge_says_why_and_offers_to_try_again()
+    {
+        const string Reason = "Sindri can't tell right now whether the Mate is running.";
+        _status = Status("stopped");
+        _restarted = new Kernel.Error("SND-MATE-008", Kernel.ErrorKind.Unavailable, Reason);
+        using var mate = Mate();
+        mate.Shown(on: true);
+        await mate.Refresh(Cancel);
+        await mate.Act.Run();
+        await mate.Confirm.Run();
+
+        Assert.Equal((Reason, "Try again", true), (mate.Message, mate.ActionLabel, mate.ShowsAction));
+        await mate.Act.Run();
+        await mate.Confirm.Run();
+        Assert.Equal((2, 0), (_starts, _restarts));
+    }
+
+    // why: a button drawn from a state that couldn't be read would act on a guess
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_read_offers_no_start_only_to_try_again(bool readBefore)
+    {
+        _status = Status("stopped");
+        using var mate = Mate();
+        mate.Shown(on: true);
+        if (readBefore)
+        {
+            await mate.Refresh(Cancel);
+        }
+
+        _status = SindriUiErrors.Unreachable.With("the link dropped");
+        await mate.Refresh(Cancel);
+        Assert.Equal(("Try again", true), (mate.ActionLabel, mate.ShowsAction));
+
+        _status = Status("stopped");
+        await mate.Act.Run();
+
+        Assert.False(mate.IsAsking);
+        Assert.Equal("Start the Mate", mate.ActionLabel);
+    }
+
     // the computer stops the old Mate first, so a failed restart reads "stopped": that must not hide why it failed
     [Theory]
     [InlineData("running")]
