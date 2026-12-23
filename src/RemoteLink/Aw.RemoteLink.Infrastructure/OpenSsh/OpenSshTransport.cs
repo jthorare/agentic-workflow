@@ -9,7 +9,8 @@ namespace Aw.RemoteLink.Infrastructure.OpenSsh;
 /// </summary>
 /// <param name="configFile">An ssh config file to read instead of the person's own, or null for theirs. Every test names one.</param>
 /// <param name="clock">The clock of the waits.</param>
-internal sealed class OpenSshTransport(string? configFile, TimeProvider clock) : ISshTransport
+/// <param name="program">The ssh program. A test names a stand-in.</param>
+internal sealed class OpenSshTransport(string? configFile, TimeProvider clock, string program = "ssh") : ISshTransport
 {
     public async ValueTask<SshOpenResult> Open(SshEndpoint endpoint, SshSignIn signIn, Func<HostKeyOffer, bool> trust, CancellationToken cancellationToken)
     {
@@ -22,7 +23,7 @@ internal sealed class OpenSshTransport(string? configFile, TimeProvider clock) :
             return Failed(refusal);
         }
 
-        var (master, why) = SshMaster.Start(endpoint, configFile, clock);
+        var (master, why) = SshMaster.Start(endpoint, configFile, clock, program);
         if (master is null)
         {
             return Failed(why);

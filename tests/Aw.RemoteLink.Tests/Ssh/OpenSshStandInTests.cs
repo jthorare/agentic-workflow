@@ -1,0 +1,52 @@
+using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Infrastructure.OpenSsh;
+
+namespace Aw.RemoteLink.Tests.Ssh;
+
+/// <summary>What the link does with an ssh program that can't hand over the host key. The program is a shell script of the test's own.</summary>
+[Lane(TestLane.Unit)]
+public sealed class OpenSshStandInTests : IDisposable
+{
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("aw-standin-");
+
+    public void Dispose() => _root.Delete(recursive: true);
+
+    [Fact]
+    public async Task An_ssh_that_is_too_old_is_refused_with_the_version_it_needs_and_the_one_there_is()
+    {
+        var opened = await Open("""
+            if [ "$1" = -V ]; then echo 'OpenSSH_8.4p1, OpenSSL 1.1.1' >&2; exit 0; fi
+            echo 'command-line: line 0: Bad configuration option: knownhostscommand' >&2
+            exit 255
+            """);
+
+        Assert.Null(opened.Session);
+        Assert.Contains("needs OpenSSH 8.5 or later", opened.Failure?.Text, StringComparison.Ordinal);
+        Assert.Contains("OpenSSH_8.4p1", opened.Failure?.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_ssh_that_signs_in_and_hands_over_no_key_gets_no_session()
+    {
+        // It makes the control socket's path, so the connect counts as signed in, and waits for its input to close. It prints a key line on the way.
+        var opened = await Open("""
+            for a in "$@"; do case "$a" in ControlPath=*) : > "${a#ControlPath=}" ;; -O) exit 0 ;; esac; done
+            echo 'debug1: Server host key: ssh-ed25519 SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA' >&2
+            exec cat >/dev/null
+            """);
+
+        Assert.Null(opened.Session);
+        Assert.Contains("handed over no host key", opened.Failure?.Text, StringComparison.Ordinal);
+    }
+
+    private async Task<SshOpenResult> Open(string body)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs a shell");
+        var program = Path.Combine(_root.FullName, "ssh");
+        ExecutableScript.Write(program, body + "\n");
+        using var key = new EnclaveKey();
+        var transport = new OpenSshTransport(configFile: null, TimeProvider.System, program);
+        return await transport.Open(new SshEndpoint("desk", 22, "me"), SshSignIn.WithKey(key), static _ => true, TestContext.Current.CancellationToken);
+    }
+}

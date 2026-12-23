@@ -42,7 +42,7 @@ internal sealed class SshMaster : IAsyncDisposable
 
     /// <summary>Starts ssh.</summary>
     /// <returns>The master, or the reason it can't start.</returns>
-    internal static (SshMaster? Master, string? Why) Start(SshEndpoint endpoint, string? configFile, TimeProvider clock)
+    internal static (SshMaster? Master, string? Why) Start(SshEndpoint endpoint, string? configFile, TimeProvider clock, string program)
     {
         // On Linux and macOS this makes a folder with a new random name and mode 0700.
         var folder = Directory.CreateTempSubdirectory("aw-ssh-");
@@ -58,7 +58,7 @@ internal sealed class SshMaster : IAsyncDisposable
             return (null, "the path of the temp folder has a quote or a backslash in it. Set TMPDIR to another one");
         }
 
-        if (SshChild.Start(SshArguments.Master(endpoint, configFile, SocketIn(folder), KeyIn(folder))) is { } process)
+        if (SshChild.Start(SshArguments.Master(endpoint, configFile, SocketIn(folder), KeyIn(folder)), program) is { } process)
         {
             return (new SshMaster(process, folder, clock), null);
         }
