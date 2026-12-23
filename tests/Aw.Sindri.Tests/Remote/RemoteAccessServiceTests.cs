@@ -1,9 +1,12 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Core.Workflow.Engine.Effects;
 using Aw.Sindri.Features.RemoteAccess;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Remote;
@@ -26,6 +29,8 @@ public sealed class RemoteAccessServiceTests
         _store = new FakePairedDeviceStore(_clock);
     }
 
+    private readonly InMemoryDeskNotices _notices = new();
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private static FixedCallerContextAccessor Owner => new(A.Caller().AtTerminal().Client(ClientLabel.Cli).Build());
@@ -37,6 +42,8 @@ public sealed class RemoteAccessServiceTests
     private static FixedCallerContextAccessor Device(DeviceId? id = null) => new(CallerContext.Remote(id ?? DeviceId.From("dev_" + new string('7', 32)), new SequentialIdGenerator()));
 
     private RemoteSwitch Switch => new(_store, _listener, _connections);
+
+    private PairedNotice Notice => new(_store, _notices);
 
     private readonly FakeSleepPlanner _sleep = new();
 
@@ -169,7 +176,7 @@ public sealed class RemoteAccessServiceTests
         await Serving();
 
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
-        var paired = (await new PairDeviceService(_store, _entropy).Handle(new PairDeviceRequest(minted.Code.ToLowerInvariant(), "  my\u0007 phone  "), Cancel)).Value;
+        var paired = (await new PairDeviceService(_store, _entropy, Notice).Handle(new PairDeviceRequest(minted.Code.ToLowerInvariant(), "  my\u0007 phone  "), Cancel)).Value;
 
         Assert.Equal(KnownInstants.Epoch + TimeSpan.FromMinutes(5), minted.ExpiresAt);
         Assert.Equal("ssh -N -L 7494:127.0.0.1:7494 owner@box", minted.Tunnel);
@@ -196,7 +203,7 @@ public sealed class RemoteAccessServiceTests
     {
         await Serving();
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
-        var service = new PairDeviceService(_store, _entropy);
+        var service = new PairDeviceService(_store, _entropy, Notice);
 
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -211,7 +218,7 @@ public sealed class RemoteAccessServiceTests
     {
         await Serving();
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
-        var service = new PairDeviceService(_store, _entropy);
+        var service = new PairDeviceService(_store, _entropy, Notice);
         var wrong = RemoteSecrets.NewCode(_entropy);
 
         for (var attempt = 0; attempt < 12; attempt++)
@@ -362,6 +369,61 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
+    public async Task Off_finishes_when_a_cancel_callback_throws_and_on_works_afterwards()
+    {
+        var phone = await Pair("phone");
+        using var open = _connections.Register(phone.DeviceId);
+        await using var registration = open.Token.Register(static () => throw new InvalidOperationException("a callback"));
+
+        Assert.True((await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
+
+        Assert.False(_listener.Listening);
+        Assert.True((await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task No_pair_code_is_made_while_the_port_is_closed()
+    {
+        _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        _listener.FailsToOpen = "another program holds 127.0.0.1:7494";
+        _ = await _listener.Open(Cancel);
+
+        var answer = await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.RemoteOff.Code, answer.Error.Code);
+        Assert.Contains("another program holds", answer.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_name_that_was_removed_before_is_said_in_the_notice()
+    {
+        var first = await Pair("phone");
+        _ = await _store.Revoke(first.DeviceId, "human:cli", Cancel);
+
+        _ = await Pair("phone");
+
+        Assert.Equal([false, true], _notices.Sent.Select(static n => n.Text.Contains("removed before", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_notice_that_fails_leaves_the_device_paired()
+    {
+        _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        _ = await _listener.Open(Cancel);
+        var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
+
+        var paired = await new PairDeviceService(_store, _entropy, new PairedNotice(_store, new BrokenNotices())).Handle(new PairDeviceRequest(minted.Code, "phone"), Cancel);
+
+        Assert.True(paired.IsSuccess);
+        Assert.True((await _store.IsLive(paired.Value.DeviceId, Cancel)).Value);
+    }
+
+    private sealed class BrokenNotices : IDeskNotices
+    {
+        public ValueTask<Result<bool>> Send(DeskNotice notice, CancellationToken cancellationToken) => throw new IOException("the disk is full");
+    }
+
+    [Fact]
     public async Task A_sandboxed_session_cant_read_remote_status()
     {
         var sandboxed = new FixedCallerContextAccessor(A.Caller().Session().Build());
@@ -421,6 +483,6 @@ public sealed class RemoteAccessServiceTests
     {
         await Serving();
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
-        return (await new PairDeviceService(_store, _entropy).Handle(new PairDeviceRequest(minted.Code, name), Cancel)).Value;
+        return (await new PairDeviceService(_store, _entropy, Notice).Handle(new PairDeviceRequest(minted.Code, name), Cancel)).Value;
     }
 }

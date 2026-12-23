@@ -79,6 +79,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         ArgumentNullException.ThrowIfNull(host);
         _ = _clients.Remove(host.Name);
         _ = _panes.Remove(host.Name);
+        _ = _ended.Remove(host.Name);   // the next session of this name has a new pane
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 

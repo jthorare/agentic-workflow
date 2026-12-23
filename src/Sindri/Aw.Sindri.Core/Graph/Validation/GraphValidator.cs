@@ -22,6 +22,7 @@ public sealed partial class GraphValidator(GraphValidationContext context)
         Duplicates(spec, found);
         ResourceDeclarations(spec, found);
         Budget(spec, found);
+        MaxRuns(spec, found);
         Edges(spec, structure, found);
         foreach (var node in spec.Nodes)
         {

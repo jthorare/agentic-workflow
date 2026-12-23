@@ -69,6 +69,9 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
     /// <summary>The status line: what the Mate's state is or why it can't be reached.</summary>
     public string StatusText { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Why the running Mate began a new conversation instead of resuming its last one; empty when it resumed.</summary>
+    public string Note { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>The Start button's label: Start before the first run, Restart once it runs.</summary>
     public string StartLabel => IsRunning || _stale ? "Restart" : "Start the Mate";
 
@@ -195,14 +198,14 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
         if (answer.IsError)
         {
             _rexBlock = null;
-            (IsRunning, StatusText) = (false, answer.Error.Message + " (" + answer.Error.Code + ")");
+            (IsRunning, StatusText, Note) = (false, answer.Error.Message + " (" + answer.Error.Code + ")", string.Empty);
         }
         else if (!answer.Value.IsRunning)
         {
             _stale = answer.Value.IsStale;
             _rexBlock = null;
-            (IsRunning, StatusText) = (false, _stale
-                ? "The Mate's session is left from before Sindri restarted and can't reach its tools. Restart it."
+            (IsRunning, Note, StatusText) = (false, string.Empty, _stale
+                ? "The Mate's session is left from before Sindri restarted and can't reach its tools yet. Sindri brings it back by itself; Restart does it now."
                 : "The Mate is not running. Start it to orchestrate boards, PRs, workflows and agents.");
             StopStream();
         }
@@ -210,7 +213,7 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
         {
             _stale = false;
             _rexBlock = answer.Value.RexBlock;
-            (IsRunning, StatusText) = (true, string.Empty);
+            (IsRunning, StatusText, Note) = (true, string.Empty, answer.Value.Note ?? string.Empty);
             Attach(url);
         }
 
