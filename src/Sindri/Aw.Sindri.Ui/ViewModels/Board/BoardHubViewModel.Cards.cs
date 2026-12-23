@@ -1,0 +1,50 @@
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>The cards drawn, one per card served (<see cref="BoardHubViewModel"/>, continued): kept, updated in place, or dropped.</summary>
+internal sealed partial class BoardHubViewModel
+{
+    private void PruneRemovedCards(List<BoardCardViewModel> cards)
+    {
+        foreach (var gone in _cards.Values.Except(cards).ToList())
+        {
+            if (ReferenceEquals(SelectedCard, gone))
+            {
+                CloseDetail();
+            }
+
+            if (ReferenceEquals(PeekCard, gone))
+            {
+                ClosePeek();
+            }
+
+            _ = _cards.Remove((gone.CardKind, gone.Id));
+        }
+    }
+
+    private BoardCardViewModel Card(BoardCardView served) =>
+        Drawn((0, served.Card.Id), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
+
+    private BoardCardViewModel Card(BoardPrOnlyCardView served) =>
+        Drawn((1, served.Pr.Pr), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
+
+    private BoardCardViewModel Card(BoardSessionOnlyCardView served) =>
+        Drawn((2, served.Id), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
+
+    // A card already drawn is updated in place, and only when its own answer changed, so its note, its focus and an open popover stay when something else on the board changes.
+    private BoardCardViewModel Drawn((int Kind, string Id) key, string signature, Func<BoardCardViewModel> make, Action<BoardCardViewModel> update)
+    {
+        if (!_cards.TryGetValue(key, out var card))
+        {
+            _cards[key] = card = make();
+        }
+        else if (!string.Equals(card.DrawnAs, signature, StringComparison.Ordinal))
+        {
+            update(card);
+        }
+
+        card.DrawnAs = signature;
+        return card;
+    }
+}

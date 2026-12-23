@@ -26,7 +26,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private string? _drawn;   // the board whose cards are drawn
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
     private string _layout = UiPreferences.ListLayout;
-    private int _reads;   // counts the reads asked for, so a slow older answer is dropped
+    private int _reads;   // counts the reads asked for
     private CancellationTokenSource? _shownCts;
     private CancellationTokenSource? _followUpCts;
 
@@ -226,7 +226,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     internal Task Connected(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
-        return IsActive ? Refresh(url, cancellationToken) : Task.CompletedTask;
+        return IsActive ? Read(url, cancellationToken) : Task.CompletedTask;
     }
 
     /// <summary>The board was shown or hidden. Becoming shown reads at once; leaving cancels any in-flight read.</summary>
@@ -244,7 +244,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         }
         else if (!shown)
         {
-            _reads++;
+            DropOlderAnswers();
             CancelShown();
             CancelFollowUpRefresh();
             StopWatchingSessions();

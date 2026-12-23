@@ -127,7 +127,20 @@ internal sealed partial class TerminalViewViewModel
             return;
         }
 
+        if (!IsDimmed)
+        {
+            OnChanged(nameof(Rows));   // the screen was live already, so a frame changes nothing else (issue 5997)
+            return;
+        }
+
         IsDimmed = false;
+        Refresh();
+    }
+
+    /// <summary>The pane shows the session's last picture while its socket opens: dimmed until the first live frame.</summary>
+    internal void ShowsLastPicture()
+    {
+        IsDimmed = true;
         Refresh();
     }
 
