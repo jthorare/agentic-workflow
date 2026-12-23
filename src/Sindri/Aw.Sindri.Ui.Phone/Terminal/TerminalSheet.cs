@@ -20,7 +20,7 @@ internal sealed class TerminalSheet(Func<IWallTerminal> open) : ObservableObject
     /// <inheritdoc />
     public void Shown(bool on)
     {
-        if (on == _terminal is not null)
+        if (on == (_terminal is not null))
         {
             return;
         }

@@ -123,21 +123,25 @@ internal sealed class ListDetail : ObservableObject
     /// </summary>
     internal void Update()
     {
-        var showed = ((IsWide && IsSplit) || IsPage) && _id is not null;
         var page = _opened && !IsWide;
-        (IsGone, _at) = Follow(IndexOf(_id), _at, _items.Count, showed && (_items.Count > 0 || page));
-        var picked = Picked;
-        _id = IsGone ? _id : picked?.Id;
-        IsSplit = IsWide && _items.Count > 0;
-        IsPage = page;
+        Place(page);
+        (IsSplit, IsPage) = (IsWide && _items.Count > 0, page);
         foreach (var name in (string[])[nameof(ListSpan), nameof(ShowsRows), nameof(ShowsItem), nameof(ItemColumn)])
         {
             OnChanged(name);
         }
 
         Stacked = IsWide || _pages ? [] : _items;
-        Draw(ShowsItem ? picked : null);
-        List(IsSplit || _pages ? _items : [], IsSplit ? picked : null);
+        Draw(ShowsItem ? Picked : null);
+        List(IsSplit || _pages ? _items : [], IsSplit ? Picked : null);
+    }
+
+    // Finds the picked item again. What showed until now decides whether a person had it in front of them.
+    private void Place(bool page)
+    {
+        var showed = ((IsWide && IsSplit) || IsPage) && _id is not null;
+        (IsGone, _at) = Follow(IndexOf(_id), _at, _items.Count, showed && (_items.Count > 0 || page));
+        _id = IsGone ? _id : Picked?.Id;
     }
 
     // why: new rows are new buttons, and one replaced between a finger's press and its lift loses the tap
@@ -160,14 +164,25 @@ internal sealed class ListDetail : ObservableObject
 
     private void Draw(IListed? picked)
     {
-        var shown = Beside is [var one] ? one : null;
-        if (ReferenceEquals(shown, picked))
+        if (picked is null)
+        {
+            if (Beside.Count == 0)
+            {
+                return;
+            }
+
+            Beside = [];
+        }
+        else if (Beside is not [var shown] || !ReferenceEquals(shown, picked))
+        {
+            Beside = [picked];
+        }
+        else
         {
             // why: the same item keeps its drawing, with the box's focus and cursor
             return;
         }
 
-        Beside = picked is null ? [] : [picked];
         Drawn?.Invoke();
     }
 

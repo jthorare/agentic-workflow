@@ -46,7 +46,7 @@ internal sealed partial class PhoneScreens
     /// <summary>The app is back on the screen.</summary>
     internal void Returned() => _link.Away(away: false);
 
-    private IReadOnlyList<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
+    private List<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
     {
         var context = new PhoneTabContext(
             computer, Sindri(computer.Id), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);

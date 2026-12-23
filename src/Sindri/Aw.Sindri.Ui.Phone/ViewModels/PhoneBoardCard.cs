@@ -10,7 +10,6 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class PhoneBoardCard : ObservableObject, IListed
 {
     private readonly CardTaps _taps;
-    private CardFacts _facts;
     private Uri? _issuePage;
     private string? _waits;
 
@@ -20,7 +19,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <param name="taps">What its buttons do.</param>
     internal PhoneBoardCard(CardFacts facts, CardTalk? talk, CardTaps taps)
     {
-        (_facts, Talk, _taps) = (facts, talk, taps);
+        (Facts, Talk, _taps) = (facts, talk, taps);
         (Moves, Links) = (MovesOf(facts), LinksOf());
         OpenTerminal = new PhoneCommand(() => _taps.Terminal(this));
         AnswerThere = new PhoneCommand(() => _taps.NeedsYou(_waits));
@@ -34,18 +33,18 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     }
 
     /// <inheritdoc />
-    public string Id => _facts.Id;
+    public string Id => Facts.Id;
 
     /// <inheritdoc />
-    public string Title => _facts.Title;
+    public string Title => Facts.Title;
 
     /// <summary>Gets the issue, the pull request, its checks and a run.</summary>
-    public IReadOnlyList<PhoneChip> Chips => _facts.Chips;
+    public IReadOnlyList<PhoneChip> Chips => Facts.Chips;
 
     string IListed.Summary => string.Join(" · ", Chips.Select(static c => c.Text));
 
     /// <summary>Gets where its run stands, or null.</summary>
-    public string? Line => _facts.Line;
+    public string? Line => Facts.Line;
 
     /// <summary>Gets the columns it can move to; none for a card that Sindri only shows.</summary>
     public IReadOnlyList<PhoneChoice> Moves { get; private set; }
@@ -63,7 +62,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     public IReadOnlyList<CardLink> Links { get; private set; }
 
     /// <summary>Gets what its agent waits for an answer to, or null.</summary>
-    public string? Question => Talk?.Question ?? _facts.Question;
+    public string? Question => Talk?.Question ?? Facts.Question;
 
     /// <summary>Gets a value indicating whether Needs You has its question.</summary>
     public bool IsInNeedsYou => _waits is not null || Talk?.Question is not null;
@@ -81,7 +80,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     public PhoneCommand AnswerThere { get; }
 
     /// <summary>Gets what the last read said.</summary>
-    internal CardFacts Facts => _facts;
+    internal CardFacts Facts { get; private set; }
 
     /// <summary>Gets the live session of its agent, or null.</summary>
     internal WallTarget? Session { get; private set; }
@@ -90,8 +89,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <param name="facts">The read.</param>
     internal void Show(CardFacts facts)
     {
-        var old = _facts;
-        _facts = facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts;
+        var old = Facts;
+        Facts = facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts;
         if (!facts.MoveTo.SequenceEqual(old.MoveTo, StringComparer.Ordinal))
         {
             Moves = MovesOf(facts);
@@ -105,7 +104,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
         ShowLinks();
         Tell(nameof(Title), nameof(Line));
-        if (!ReferenceEquals(_facts.Chips, old.Chips))
+        if (!ReferenceEquals(Facts.Chips, old.Chips))
         {
             Tell(nameof(Chips));
         }
@@ -155,8 +154,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
     private List<CardLink> LinksOf() =>
     [
-        .. (_issuePage ?? CardRefs.GitHubIssue(_facts.Issue)) is { } issue ? (CardLink[])[new("Open issue", issue)] : [],
-        .. _facts.PullRequest is { } pr ? (CardLink[])[new("Open pull request", pr)] : [],
+        .. (_issuePage ?? CardRefs.GitHubIssue(Facts.Issue)) is { } issue ? (CardLink[])[new("Open issue", issue)] : [],
+        .. Facts.PullRequest is { } pr ? (CardLink[])[new("Open pull request", pr)] : [],
     ];
 
     private void Tell(params ReadOnlySpan<string> names)

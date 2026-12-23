@@ -21,31 +21,41 @@ internal sealed partial class BoardsViewModel
     private static List<CardFacts> Named(List<CardFacts> cards) =>
         [.. cards.GroupBy(static c => c.Id, StringComparer.Ordinal).SelectMany(static same => same.Select(static (c, at) => at == 0 ? c : c with { Id = string.Create(CultureInfo.InvariantCulture, $"{c.Id}\n{at}") }))];
 
-    private CardFacts Stored(BoardCardView card) => new(
-        card.Card.Id,
-        BoardText.Clean(card.Card.Title),
-        [
-            .. Plain(Some(card.Card.IssueKey)),
-            .. Agent(card.LatestRun?.Status),
-            .. !Waits(card) ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
-            .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
-        ])
-    {
-        Stored = card.Card,
-        MoveTo = [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))],
-        Line = RunLine(card.LatestRun),
-        Issue = card.Card.IssueKey,
-        PullRequest = CardRefs.PullRequest(card.Pr?.Url, card.Pr?.Pr ?? card.Card.PrimaryPr),
-        Question = BoardText.Clean(card.LatestRun?.WaitingQuestion) is { Length: > 0 } asked ? asked : null,
-        Run = card.LatestRun?.RunId,
-        Decisions = card.Decisions ?? [],
-        LiveSession = card.LatestRun?.LaunchSession,
-        Sessions = card.Sessions ?? [],
-    };
+    private CardFacts Stored(BoardCardView card) => WithRun(
+        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), StoredChips(card))
+        {
+            Stored = card.Card,
+            MoveTo = MoveTo(card.Card.Column),
+            Issue = card.Card.IssueKey,
+            PullRequest = CardRefs.PullRequest(card.Pr?.Url, card.Pr?.Pr ?? card.Card.PrimaryPr),
+            Decisions = card.Decisions ?? [],
+            Sessions = card.Sessions ?? [],
+        },
+        card.LatestRun);
+
+    private static CardFacts WithRun(CardFacts card, BoardCardRunSummaryView? run) => run is null
+        ? card
+        : card with
+        {
+            Line = RunLine(run),
+            Question = BoardText.Clean(run.WaitingQuestion) is { Length: > 0 } asked ? asked : null,
+            Run = run.RunId,
+            LiveSession = run.LaunchSession,
+        };
+
+    private static List<PhoneChip> StoredChips(BoardCardView card) =>
+    [
+        .. Plain(Some(card.Card.IssueKey)),
+        .. Agent(card.LatestRun?.Status),
+        .. !Waits(card) ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
+        .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
+    ];
+
+    private List<string> MoveTo(string column) => [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, column, StringComparison.Ordinal))];
 
     // why: an agent can stop without a question, and then it waits for a line in its terminal
     private static bool Waits(BoardCardView card) =>
-        card.LatestRun is { WaitingQuestion: not null } or { Status: "waiting" } || card.Decisions is { Count: > 0 };
+        card.Decisions is { Count: > 0 } || (card.LatestRun is { } run && (run.WaitingQuestion is not null || string.Equals(run.Status, "waiting", StringComparison.Ordinal)));
 
     // Which step the run is at, or why it stopped.
     private static string? RunLine(BoardCardRunSummaryView? run) => run switch

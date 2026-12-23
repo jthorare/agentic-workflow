@@ -101,7 +101,6 @@ internal sealed partial class BoardsViewModel
         }
     }
 
-    // Only Linear knows the address of its issue. A page that was found stays known. Any other is asked for again when the card is opened again.
     private async Task FindIssue(PhoneBoardCard card)
     {
         if (card.Facts.Issue is not { } key || key.Contains('#', StringComparison.Ordinal))
@@ -109,27 +108,29 @@ internal sealed partial class BoardsViewModel
             return;
         }
 
-        if (!_pages.TryGetValue(key, out var page))
-        {
-            if (string.Equals(_askedPage, key, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _askedPage = key;
-            var issue = await _api.LinearIssue(_address(), key, CancellationToken.None).ConfigureAwait(true);
-            if (issue.IsError && issue.Error.Kind != ErrorKind.NotFound)
-            {
-                _askedPage = CardTalk.IsLost(issue.Error) ? null : _askedPage;
-                return;
-            }
-
-            _pages[key] = page = issue.IsError ? null : BoardText.HttpsLink(issue.Value.Url);
-        }
-
+        var page = _pages.TryGetValue(key, out var known) ? known : await AskPage(key).ConfigureAwait(true);
         if (page is not null && string.Equals(card.Facts.Issue, key, StringComparison.Ordinal))
         {
             card.ShowIssue(page);
         }
+    }
+
+    // Only Linear knows the address of its issue. A page that was found stays known. Any other is asked for again when the card is opened again.
+    private async Task<Uri?> AskPage(string key)
+    {
+        if (string.Equals(_askedPage, key, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        _askedPage = key;
+        var issue = await _api.LinearIssue(_address(), key, CancellationToken.None).ConfigureAwait(true);
+        if (issue.IsError && issue.Error.Kind != ErrorKind.NotFound)
+        {
+            _askedPage = CardTalk.IsLost(issue.Error) ? null : _askedPage;
+            return null;
+        }
+
+        return _pages[key] = issue.IsError ? null : BoardText.HttpsLink(issue.Value.Url);
     }
 }

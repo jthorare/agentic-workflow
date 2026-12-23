@@ -5,7 +5,6 @@
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
   <UserControl.Resources>
-    <DataTemplate x:Key="Card" x:DataType="vm:PhoneBoardCard"><v:CardView /></DataTemplate>
     <!-- The boards and the columns. They scroll with the cards, and stand above both sides when a card shows beside the list. -->
     <DataTemplate x:Key="Pills" x:DataType="vm:BoardsViewModel">
       <StackPanel Spacing="12">
@@ -71,7 +70,7 @@
     <ScrollViewer x:Name="Side">
       <StackPanel Margin="{Binding Panes.IsPage, Converter={x:Static v:BoardsView.Edges}}">
         <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
-        <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+        <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

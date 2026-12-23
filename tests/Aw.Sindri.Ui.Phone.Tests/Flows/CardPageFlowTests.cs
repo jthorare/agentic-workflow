@@ -40,7 +40,7 @@ public sealed class CardPageFlowTests : IDisposable
     [Fact]
     public async Task Nothing_of_a_card_is_read_before_it_is_opened()
     {
-        await Open(card: "\"issueKey\":\"AW-1\"", open: false);
+        _ = await Open(card: "\"issueKey\":\"AW-1\"", open: false);
         Assert.DoesNotContain(Detail, _sindri.Calls);
 
         _tab.Panes.Pick("card_1");
