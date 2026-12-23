@@ -12,4 +12,7 @@ public sealed record SessionQuery(DateTimeOffset Since)
 
     /// <summary>Whether subagent sessions are listed too.</summary>
     public bool IncludeSubagents { get; init; } = true;
+
+    /// <summary>Only the files of this agent session id (their names end with it), or every file when null.</summary>
+    public string? AgentSession { get; init; }
 }

@@ -38,6 +38,12 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when there is history to show.</summary>
     public bool HasReplyHistory => _replyDetail?.Replies is { Count: > 0 };
 
+    /// <summary>The agent's whole last message, which the terminal pane may cut off.</summary>
+    public string LastMessageText => BoardText.Clean(_replyDetail?.Reply?.LastMessage);
+
+    /// <summary>True when there is a last message to show.</summary>
+    public bool HasLastMessage => LastMessageText.Length > 0;
+
     /// <summary>Where the reply goes, or why it cannot.</summary>
     public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
     {
@@ -148,5 +154,5 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
     }
 
-    private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply));
+    private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply), nameof(LastMessageText), nameof(HasLastMessage));
 }

@@ -13,6 +13,16 @@ public sealed class FileCorpusTests : IDisposable
     private readonly TempRoots _roots = new();
 
     [Fact]
+    public async Task An_agent_session_id_lists_only_that_sessions_file()
+    {
+        var refOf = StandardFiles.Write(_roots);
+
+        var listed = (await _roots.Corpus().ListSessions(new SessionQuery(DateTimeOffset.MinValue) { AgentSession = "fork" }, CancellationToken.None)).Value;
+
+        Assert.Equal(refOf("fork"), Assert.Single(listed).Ref);
+    }
+
+    [Fact]
     public async Task Antigravity_reads_humans_replies_and_tool_names_and_skips_malformed_steps()
     {
         var path = Path.Combine(_roots.Root, "11111111-2222-3333-4444-555555555555.db");

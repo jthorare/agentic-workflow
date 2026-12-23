@@ -26,7 +26,8 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         var all = TranscriptFileFinder.Find(settings.Roots).Where(f => query.Provider is not { } p || f.Provider == p).ToList();
         var dedupe = new SessionDedupe(reader, all);
         List<TranscriptSession> sessions = [];
-        foreach (var file in all.Where(f => f.ModifiedAt >= query.Since && (query.IncludeSubagents || !f.IsSubagentByPlace)))
+        foreach (var file in all.Where(f => f.ModifiedAt >= query.Since && (query.IncludeSubagents || !f.IsSubagentByPlace)
+            && (query.AgentSession is not { } id || Path.GetFileNameWithoutExtension(f.Path).EndsWith(id, StringComparison.OrdinalIgnoreCase))))
         {
             // An unreadable file (deleted or locked mid-scan) is left out of the list, not an error for the rest.
             if (await dedupe.Turns(file, withTurns: false, cancellationToken).ConfigureAwait(false) is { IsSuccess: true } read)
