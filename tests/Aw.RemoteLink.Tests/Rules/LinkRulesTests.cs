@@ -29,7 +29,11 @@ public sealed class LinkRulesTests
     [InlineData(1, true)]
     [InlineData(4, true)]
     [InlineData(5, false)]
-    public void A_sindri_that_is_not_running_gets_the_tries_a_restart_needs(int attempt, bool retries) => Assert.Equal(retries, LinkRules.Retries(LinkFailure.SindriNotRunning, attempt));
+    public void A_sindri_that_is_not_running_and_a_refused_forward_get_the_tries_a_restart_needs(int attempt, bool retries)
+    {
+        Assert.Equal(retries, LinkRules.Retries(LinkFailure.SindriNotRunning, attempt));
+        Assert.Equal(retries, LinkRules.Retries(LinkFailure.ForwardingRefused, attempt));
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void Clean_drops_control_characters_and_escape_sequences_and_folds_whitespace() =>

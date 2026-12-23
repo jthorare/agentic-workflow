@@ -2,7 +2,7 @@
 name: rootCause
 description: Use BEFORE fixing any bug — a failing or flaky test, a bug report or customer complaint, an error, crash or stack trace, a regression, or anything described as broken, wrong or not working, even when the fix looks small. Finds and proves the root cause first with scope frozen to the module boundary. Not for new features, refactors, or explaining how code works.
 argument-hint: "[--depth N] [--investigate-only] [--linear <ID>] [error-message-or-issue-description | canary incident JSON]"
-allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash *repo-config.sh*), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
+allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash *repo-config.sh*), Bash(bash *prior-work.sh*), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Root Cause Analysis
@@ -41,6 +41,14 @@ Extract the starting point for the investigation from the argument:
 ## Phase 1: Investigate
 
 Reproduce the error and collect evidence.
+
+**Earlier work on the ticket.** When the argument names an issue or a tracker key, look for work already started on it:
+
+```bash
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prior-work.sh" <ticket>
+```
+
+Read what it lists (`gh pr view`, `git log origin/<branch>`, the issue's comments for a handover) and name each one in the report under `Prior work`, with what it already proves and fixes. `none` goes in the report too. Exit 1 means nobody knows: write that, not `none`.
 
 1. **Run the failing command or test.** If the argument contains a runnable command (e.g., `npm test`, a file path with a stack trace hint), execute it to reproduce the failure. Capture the full output including stack traces.
 2. **If no runnable command** (production/UI symptom), search files for the error message in the codebase, and write down concrete **repro steps** (navigate/click/fill sequence) from the symptom — these become the verify-app journey used for verification in Phase 4.

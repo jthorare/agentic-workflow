@@ -58,4 +58,11 @@ public sealed class NodeRunNamespacePlanTests
         Assert.False(Planned(ns, out var code));
         Assert.Equal(SindriErrors.LaunchUnconfinable.Code, code);
     }
+
+    [Fact]
+    public void A_very_long_name_that_fails_at_its_last_character_is_refused_with_a_code()
+    {
+        Assert.False(Planned("wf/" + new string('a', 100_000) + "/" + new string('b', 100_000) + ".", out var code));
+        Assert.Equal(SindriErrors.LaunchUnconfinable.Code, code);
+    }
 }
