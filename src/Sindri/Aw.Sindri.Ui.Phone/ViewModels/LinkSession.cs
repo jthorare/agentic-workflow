@@ -93,6 +93,8 @@ internal sealed partial class LinkSession
         }
     }
 
+    internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();
+
     /// <summary>Starts Sindri on the computer, then connects.</summary>
     /// <returns>Ends when the link rests.</returns>
     internal Task StartSindri() => Call(static (link, token) => link.StartSindri(token));

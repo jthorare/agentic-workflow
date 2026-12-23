@@ -68,6 +68,18 @@ public sealed partial class ComputerLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// Tells the link that a call through it was refused, so the next probe starts at once. The probe decides what it means: only its own refused check ends the
+    /// link with <see cref="LinkFailure.AccessEnded"/>. A probe that finds nothing counts as one miss, as on the timer. With no link up it does nothing.
+    /// </summary>
+    public void CheckNow()
+    {
+        lock (_lock)
+        {
+            _keeper?.Wake();
+        }
+    }
+
+    /// <summary>
     /// Tells the link the app leaves the screen. iOS may freeze the app from here on, and a frozen session can die without a word, so a connected link turns into
     /// <see cref="LinkPhase.CheckingLink"/>. Nothing closes. Until <see cref="Resume"/> nothing is probed and nothing ends connected.
     /// </summary>

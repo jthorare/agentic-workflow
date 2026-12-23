@@ -58,6 +58,7 @@ Aw.RemoteLink.Core.ComputerLink
 Aw.RemoteLink.Core.ComputerLink.Computer.get -> Aw.RemoteLink.Core.Computer!
 Aw.RemoteLink.Core.ComputerLink.ComputerLink(Aw.RemoteLink.Core.Computer! computer, Aw.RemoteLink.Core.LinkPorts! ports, Aw.RemoteLink.Core.LinkEnvironment! environment) -> void
 Aw.RemoteLink.Core.ComputerLink.Connect(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.CheckNow() -> void
 Aw.RemoteLink.Core.ComputerLink.Disconnect() -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLink.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Aw.RemoteLink.Core.ComputerLink.InstallKey(Aw.RemoteLink.Core.LinkPassword! password, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>

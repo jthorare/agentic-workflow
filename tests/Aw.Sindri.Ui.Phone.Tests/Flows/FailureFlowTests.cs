@@ -13,23 +13,43 @@ public sealed class FailureFlowTests
     private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true));
 
     [Fact]
-    public void A_refused_read_says_access_ended_without_waiting_for_the_probe() => _rig.Run(async () =>
+    public void A_refused_read_says_access_ended_without_waiting_for_the_probe() => Reading(async sindri =>
     {
-        using var sindri = new CannedSindri();
-        using var http = new HttpClient(sindri);
-        sindri.On("GET /sindri/events", string.Empty);
-        _rig.Sindri = http;
-        await _rig.Known(PhoneRig.Studio);
-        await _rig.Tap();
-        _ = await _rig.Until<HomeViewModel>();
-        await _rig.Until(() => sindri.Calls.Contains("GET /sindri/events", StringComparer.Ordinal));
-
         _rig.Http.RevokeAll();
         sindri.Refuses = true;
         _rig.Clock.Advance(LiveReads.Again);
 
         _ = await _rig.Until<FailureViewModel>();
     });
+
+    [Fact]
+    public void A_refused_read_keeps_a_phone_the_computer_still_knows() => Reading(async sindri =>
+    {
+        var probes = _rig.Http.CredentialsSeen.Count;
+
+        sindri.Refuses = true;
+        _rig.Clock.Advance(LiveReads.Again);
+        await _rig.Until(() => _rig.Http.CredentialsSeen.Count > probes);
+
+        _ = Assert.IsType<HomeViewModel>(_rig.App.Screen);
+        Assert.Equal(LinkPhase.Connected, _rig.LinkPhaseOf(0));
+    });
+
+    // Connected, with Sindri's answers canned and the live reads waiting for their next round. The app takes the answers when it is first used.
+    private void Reading(Func<CannedSindri, Task> flow)
+    {
+        using var sindri = new CannedSindri();
+        sindri.On("GET /sindri/events", string.Empty);
+        _rig.Sindri = sindri;
+        _rig.Run(async () =>
+        {
+            await _rig.Known(PhoneRig.Studio);
+            await _rig.Tap();
+            _ = await _rig.Until<HomeViewModel>();
+            await _rig.Until(() => sindri.Calls.Contains("GET /sindri/events", StringComparer.Ordinal));
+            await flow(sindri);
+        });
+    }
 
     [Fact]
     public void A_tap_connects_with_the_key_and_asks_nothing() => Flow(async () =>

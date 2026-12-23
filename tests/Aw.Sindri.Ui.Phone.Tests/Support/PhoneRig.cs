@@ -45,13 +45,13 @@ internal sealed class PhoneRig
     internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
 
     /// <summary>Sindri's answers for the screens, when a test sets them. Set before the app is first used.</summary>
-    internal HttpClient? Sindri { get; set; }
+    internal HttpMessageHandler? Sindri { get; set; }
 
     internal PhoneViewModel App => field ??= new PhoneViewModel(new PhonePorts(
         _link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
     {
         Sindri = Sindri,
-    }, Aw.Sindri.Ui.Phone.Views.PhoneTabs.All);
+    }, Phone.Views.PhoneTabs.All);
 
     internal T On<T>()
         where T : class => Assert.IsType<T>(App.Screen);

@@ -81,6 +81,38 @@ public sealed class ReconnectTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_check_asked_for_ends_a_revoked_phone_without_waiting_for_the_timer()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Http.RevokeAll();
+
+        f.Link.CheckNow();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.AccessEnded, f.Link.State.Failure);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_check_asked_for_that_finds_nothing_counts_as_one_miss_and_keeps_the_link()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var calls = f.Http.Calls.Count;
+        f.Http.Up = false;
+
+        f.Link.CheckNow();
+        await f.Until(() => f.Http.Calls.Count > calls);
+        f.Http.Up = true;
+        await f.Clock.Step(LinkRules.ProbeEvery);
+        await f.Until(() => f.Http.Calls.Count > calls + 1);
+
+        Assert.Equal(LinkPhase.Connected, f.Link.State.Phase);
+        Assert.Equal(1, f.Transport.SessionsOpened);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_probe_that_finds_another_install_stops_with_ComputerChanged_without_sending_the_credential()
     {
         var f = new LinkFixture();
