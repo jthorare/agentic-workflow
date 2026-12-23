@@ -35,6 +35,12 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
             return SindriErrors.AgentPaneGone.With("no live session has that ref");
         }
 
+        return Discovered(found);
+    }
+
+    // A session this Sindri did not start: its tmux facts, else its Rex block, else it has no pane.
+    private Result<TerminalTarget> Discovered(ObservedSession found)
+    {
         if (found.Host.Tmux is not { Socket: { Length: > 0 } socket, Session: { Length: > 0 } name, Pane: { Length: > 0 } pane })
         {
             if (found.Host.RexBlock is { Length: > 0 } block && RexBlockId.IsValid(block))

@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
@@ -8,6 +9,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Mate;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -186,6 +188,42 @@ public sealed class MateResumeTests : IDisposable
 
         Assert.False(started.IsError);
         _ = Assert.Single(_host.Started);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_watch_after_a_resume_ends_at_the_first_question_rex_does_not_answer()
+    {
+        var rex = new QuietRex(presence: null);
+
+        _ = await Resume(new MateSeat(_host, new ResumeEnds(_host), rex), new FakeTimeProvider());
+
+        Assert.Equal(1, rex.Presences);
+        _ = Assert.Single(_host.Started);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_watch_after_a_resume_is_timed_by_the_clock_not_by_its_steps()
+    {
+        var clock = new FakeTimeProvider();
+        var rex = new QuietRex(presence: false) { OnFind = () => clock.Advance(TimeSpan.FromSeconds(10)) };
+
+        _ = await Resume(new MateSeat(_host, _host, rex), clock);
+
+        Assert.Equal(2, rex.Finds);   // one look in the watch, one after it
+    }
+
+    // A resume with the real settle time, on a clock the test moves.
+    private async Task<Result<MateStatus>> Resume(MateSeat seat, FakeTimeProvider clock)
+    {
+        var runner = new MateRunner(seat, new FakeMateForwarder(port: 4242), Starter(), _records, clock, new MateStarts());
+        var started = runner.Replace(Ran("claude-code"), Token).AsTask();
+        while (!started.IsCompleted)
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(500));
+            await Task.Yield();
+        }
+
+        return await started;
     }
 
     [Fact, Trait("Lane", "unit")]

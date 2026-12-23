@@ -21,7 +21,7 @@ public sealed class MateKeeperTests : IDisposable
 {
     private const string Last = "0a1b2c3d-0000-4000-8000-00000000000a";
     private const string Seen = "0a1b2c3d-0000-4000-8000-00000000000b";
-    private static readonly HostRef _session = new(HostKind.Tmux, "snd-mate");
+    private static readonly HostRef _session = new(Core.Launch.HostKind.Tmux, "snd-mate");
 
     private static readonly AgentEntry _claude = new(AgentId.From("claude-code"), Label: "Claude Code", Bin: "claude", ProcessName: "claude", Transcripts: null, Resume: ["{bin}", "--resume", "{sessionId}"]);
 

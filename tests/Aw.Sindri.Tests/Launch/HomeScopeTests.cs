@@ -24,8 +24,8 @@ public sealed class HomeScopeTests
         var other = HomeScope.Suffix("/tmp/sindri-proof/home2", Default);
 
         Assert.Matches("^-[0-9a-f]{8}$", first);
-        Assert.Equal(first, again);
-        Assert.NotEqual(first, other);
+        Assert.Equal(first, again, StringComparer.Ordinal);
+        Assert.NotEqual(first, other, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
