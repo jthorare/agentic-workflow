@@ -23,7 +23,7 @@ internal static class PhoneStorage
     // Whole is false when the bytes, or one computer in them, couldn't be read.
     internal static (PhoneData? Data, bool Whole) ReadPhone(ReadOnlySpan<byte> bytes) => AwJson.Deserialize<PhoneRecord>(bytes, _json).Match(
         static r => r.Version > Version ? (null, false) : Read(r),
-        static _ => ((PhoneData?)null, false));
+        static _ => (null, false));
 
     /// <summary>
     /// Reads the phone's file. No file is a first start. A file that can't be read whole is moved aside under a dated name and kept, so the next save never
@@ -106,7 +106,7 @@ internal static class PhoneStorage
     {
         var paired = record.Device is { } device && InstallId.Create(record.Install) is { IsSuccess: true } install ? new PairedInstall(install.Value, new DeviceId(device)) : null;
         var damaged = record.Version > Version
-            || record.PinType is null != record.PinSha256 is null
+            || (record.PinType is null) != (record.PinSha256 is null)
             || (paired is null && (record.Device is not null || record.Install is not null));
         return damaged
             ? StoredLink.Unreadable
