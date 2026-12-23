@@ -100,7 +100,7 @@ public sealed class McpGatewayBridgeTests
         var tools = "[]";
         var server = new FakeSindri { Reply = r => Json(r.Method == "initialize" ? """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""" : """{"jsonrpc":"2.0","id":"x","result":{"tools":""" + tools + "}}") };
         var input = new ChannelReader();
-        var output = new StringWriter();
+        using var output = new SharedWriter();
         var bridge = Bridge(server);
         var run = bridge.Run(input, output, Token);
 
@@ -235,7 +235,38 @@ public sealed class McpGatewayBridgeTests
         Assert.True(done(), "the bridge did not reach the expected output in 4 s");
     }
 
-    private sealed class SharedWriter : StringWriter;
+    // The bridge writes from its own threads while a test reads, which a StringWriter can't take. TextWriter's other writes all end in these two.
+    private sealed class SharedWriter : TextWriter
+    {
+        private readonly Lock _lock = new();
+        private readonly StringBuilder _text = new();
+
+        public override Encoding Encoding => Encoding.Unicode;
+
+        public override void Write(char value)
+        {
+            lock (_lock)
+            {
+                _ = _text.Append(value);
+            }
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            lock (_lock)
+            {
+                _ = _text.Append(buffer, index, count);
+            }
+        }
+
+        public override string ToString()
+        {
+            lock (_lock)
+            {
+                return _text.ToString();
+            }
+        }
+    }
 
     private sealed record Seen(string Path, string? Repo, string Method);
 
