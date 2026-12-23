@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.ViewModels.Board;
 
@@ -14,6 +15,7 @@ internal sealed partial class BoardsViewModel
     private readonly TimeProvider _clock;
     private readonly CardTaps _taps;
     private readonly Dictionary<string, Uri?> _pages = new(StringComparer.Ordinal);
+    private string? _askedPage;
     private int _watch;
 
     /// <summary>Gets the last read of the shown card, for a test to await.</summary>
@@ -35,6 +37,7 @@ internal sealed partial class BoardsViewModel
     private void OnDrawn()
     {
         Gone = Shown is null ? Gone : CardLabels.Gone;
+        _askedPage = null;
         ReadShown();
     }
 
@@ -98,7 +101,7 @@ internal sealed partial class BoardsViewModel
         }
     }
 
-    // Only Linear knows the address of its issue. Each issue is asked for once, unless the computer didn't answer.
+    // Only Linear knows the address of its issue. A page that was found stays known. Any other is asked for again when the card is opened again.
     private async Task FindIssue(PhoneBoardCard card)
     {
         if (card.Facts.Issue is not { } key || key.Contains('#', StringComparison.Ordinal))
@@ -108,8 +111,14 @@ internal sealed partial class BoardsViewModel
 
         if (!_pages.TryGetValue(key, out var page))
         {
+            if (string.Equals(_askedPage, key, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _askedPage = key;
             var issue = await _api.LinearIssue(_address(), key, CancellationToken.None).ConfigureAwait(true);
-            if (issue.IsError && CardTalk.IsLost(issue.Error))
+            if (issue.IsError && issue.Error.Kind != ErrorKind.NotFound)
             {
                 return;
             }

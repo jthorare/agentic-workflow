@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
@@ -20,7 +19,8 @@ internal sealed class CardTalk : ObservableObject
     private readonly string _card;
     private readonly TimeProvider _clock;
     private CardReplyDetailView? _read;
-    private (string Id, string Text)? _tried;
+    private readonly CardReplyTry _try = new();
+    private string? _typedFor;
     private string? _askedRelease;
     private string _said = string.Empty;
     private int _generation;
@@ -52,6 +52,7 @@ internal sealed class CardTalk : ObservableObject
         set
         {
             Set(ref field, value ?? string.Empty);
+            _typedFor = Draft.Length == 0 ? null : _typedFor ?? Destination;
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
@@ -123,6 +124,11 @@ internal sealed class CardTalk : ObservableObject
 
     private bool TakesText => IsReady && !Is(State?.Route, "question");
 
+    // Where a typed text goes now, or null while it can't go anywhere.
+    private string? Destination => TakesText ? State?.Target : null;
+
+    private bool IsForAnother => _typedFor is { } meant && Destination is { } now && !Is(meant, now);
+
     /// <summary>Reads the replies and where the next one goes. A failed read keeps what shows.</summary>
     /// <returns>The task.</returns>
     internal async Task Read()
@@ -141,14 +147,16 @@ internal sealed class CardTalk : ObservableObject
         }
 
         _read = read.Value;
-        Settled();
+        if (_try.Arrived(read.Value) is { } arrived)
+        {
+            Arrived(arrived, CardLabels.Delivered);
+        }
+
+        _typedFor = Draft.Length == 0 ? null : _typedFor ?? Destination;
         Show();
     }
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);
-
-    // why: Clean folds every line break into a space, so it runs on each line and the text keeps its lines
-    private static string Clean(string? text) => string.Join('\n', (text ?? string.Empty).Split('\n').Select(BoardText.Clean)).Trim();
 
     private void Show()
     {
@@ -160,10 +168,10 @@ internal sealed class CardTalk : ObservableObject
 
         Question = IsReady && Is(State?.Route, "question") && BoardText.Clean(State?.Question) is { Length: > 0 } asked ? asked : null;
         ShowsBox = Draft.Length > 0 || (!Is(State?.Route, "question") && !Is(State?.Availability, "unavailable"));
-        Status = Words();
+        Status = CardLabels.Status(State, ShowsBox, IsForAnother);
         ShowHistory();
         // why: Sindri sends no message while a reply is under way, and that is when a person needs it
-        if (!Is(State?.Availability, "busy") && !Is(State?.Availability, "uncertain") && Clean(State?.LastMessage) is var said && !Is(said, _said))
+        if (!Is(State?.Availability, "busy") && !Is(State?.Availability, "uncertain") && CardReplyLine.Clean(State?.LastMessage) is var said && !Is(said, _said))
         {
             (_said, _whole) = (said, false);
             ShowSaid();
@@ -182,7 +190,7 @@ internal sealed class CardTalk : ObservableObject
     // why: the same replies keep their drawing, so a read every few seconds moves nothing
     private void ShowHistory()
     {
-        List<CardReplyLine> lines = [.. (_read?.Replies ?? []).Reverse().Select(r => new CardReplyLine(Head(r), Clean(r.Text)))];
+        var lines = CardReplyLine.Of(_read?.Replies ?? [], _clock);
         if (!lines.SequenceEqual(History))
         {
             History = lines;
@@ -190,37 +198,32 @@ internal sealed class CardTalk : ObservableObject
         }
     }
 
-    private string Head(CardReplyRowView reply)
-    {
-        var at = TimeZoneInfo.ConvertTime(reply.At, _clock.LocalTimeZone);
-        var when = at.ToString(at.Date == _clock.GetLocalNow().Date ? "HH:mm" : "d MMM, HH:mm", CultureInfo.InvariantCulture);
-        return $"{(reply.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(reply.Caller))} · {when}";
-    }
-
-    private string Words() => State switch
-    {
-        null => CardLabels.Checking,
-        { Availability: "ready", Route: "question" } => ShowsBox ? CardLabels.AsksNow : string.Empty,
-        { Availability: "ready" } => CardLabels.ToTerminal,
-        { Availability: "busy" } => CardLabels.Busy,
-        { Availability: "uncertain" } => CardLabels.Uncertain,
-        var state => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
-    };
-
     private async Task Deliver()
     {
-        if (!CanSend || _read is not { Card: { } version, Reply.Target: { } target })
+        if (!CanSend || _read?.Card is not { } card || Destination is not { } target)
         {
             return;
         }
 
+        if (IsForAnother)
+        {
+            // why: the text was typed for the agent before this one, so one tap only takes the new one
+            (_typedFor, Note) = (target, CardLabels.TapAgain);
+            Status = CardLabels.Status(State, ShowsBox, IsForAnother);
+            return;
+        }
+
         var text = Draft;
-        var tried = _tried is { } earlier && Is(earlier.Text, text) ? earlier : (Id: Guid.NewGuid().ToString("D"), Text: text);
-        (_tried, Note, IsSending) = (tried, null, true);
+        var id = _try.For(text, target);
+        (Note, IsSending) = (null, true);
         try
         {
-            var sent = await _api.ReplyToCard(_address(), _card, new CardReplyBody(tried.Id, text, version.Version, target), CancellationToken.None).ConfigureAwait(true);
-            Settle(sent, text);
+            var sent = await _api.ReplyToCard(_address(), _card, new CardReplyBody(id, text, card.Version, target), CancellationToken.None).ConfigureAwait(true);
+            if (_try.Holds(id))
+            {
+                Settle(sent, id, text);
+            }
+
             await Read().ConfigureAwait(true);
             if (!sent.IsError && Is(sent.Value.Outcome, "uncertain") && !CanRelease)
             {
@@ -233,40 +236,39 @@ internal sealed class CardTalk : ObservableObject
         }
     }
 
-    private void Settle(Result<CardReplyResult> sent, string text)
+    // A read may have found the reply while its answer was on the way. Then this isn't asked.
+    private void Settle(Result<CardReplyResult> sent, string id, string text)
     {
-        if (sent.IsError)
+        if (sent.IsError && IsLost(sent.Error))
         {
-            // The server's own refusal means that nothing was sent under this id. Without its answer nobody knows, so the text keeps its id.
-            Note = IsLost(sent.Error) ? CardLabels.NoAnswer : BoardText.Clean(sent.Error.Message);
-            _tried = IsLost(sent.Error) ? _tried : null;
+            _try.Lost();
+            Note = CardLabels.NoAnswer;
+        }
+        else if (sent.IsError)
+        {
+            _try.Refused();
+            Note = CardLabels.NotSent(BoardText.Clean(sent.Error.Message));
         }
         else if (Is(sent.Value.Outcome, "delivered") || Is(sent.Value.Outcome, "sent"))
         {
+            _try.Settle(id);
             Arrived(text, Is(sent.Value.Outcome, "sent") ? CardLabels.Sent : CardLabels.Delivered);
         }
-    }
-
-    // A reply whose answer got lost shows up in the history once it arrived.
-    private void Settled()
-    {
-        if (_tried is { } tried && (_read?.Replies ?? []).Any(r => Is(r.ReplyId, tried.Id)))
+        else
         {
-            Arrived(tried.Text, CardLabels.Delivered);
+            _try.Lost();
         }
     }
 
     // What was typed since is another reply, and stays.
     private void Arrived(string text, string note)
     {
-        (_tried, Note) = (null, note);
+        Note = note;
         Draft = Is(Draft, text) ? string.Empty : Draft;
     }
 
-    /// <summary>Whether a call ended without Sindri's own answer, so nobody knows what became of it.</summary>
-    /// <param name="error">The error.</param>
-    /// <returns>True when it did.</returns>
-    internal static bool IsLost(Error error) => error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
+    // Without Sindri's own answer nobody knows what became of the call.
+    private static bool IsLost(Error error) => error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
 
     private void Ask(string? reply) => (_askedRelease, AsksRelease) = (reply, reply is not null);
 
@@ -286,7 +288,8 @@ internal sealed class CardTalk : ObservableObject
         else
         {
             // Sindri takes a released text only under a new id.
-            (_tried, Note) = (_tried is { } tried && !Is(tried.Id, reply) ? tried : null, CardLabels.Released);
+            _try.Settle(reply);
+            Note = CardLabels.Released;
         }
 
         await Read().ConfigureAwait(true);

@@ -1,3 +1,6 @@
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.ViewModels.Board;
+
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The words of a card's page.</summary>
@@ -26,6 +29,37 @@ internal static class CardLabels
     internal const string LinkFailed = "This phone couldn't open the page.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
+
+    internal const string AnotherAgent = "Another agent works on this card now. Check your text before you send it.";
+
+    internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";
+
+    /// <summary>Where a reply goes, or why none can be sent.</summary>
+    /// <param name="state">What Sindri says, or null before the first read.</param>
+    /// <param name="typed">Whether the box shows.</param>
+    /// <param name="another">Whether the text was typed for the agent before this one.</param>
+    /// <returns>A sentence.</returns>
+    internal static string Status(CardReplyStateView? state, bool typed, bool another) => state switch
+    {
+        null => Checking,
+        { Availability: "ready", Route: "question" } => typed ? AsksNow : string.Empty,
+        { Availability: "ready" } => another ? AnotherAgent : ToTerminal,
+        { Availability: "busy" } => Busy,
+        { Availability: "uncertain" } => Uncertain,
+        _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
+    };
+
+    /// <summary>Why a reply wasn't sent. Sindri says some reasons only as a code.</summary>
+    /// <param name="why">Sindri's words.</param>
+    /// <returns>A sentence.</returns>
+    internal static string NotSent(string why) => why.Split(':')[0] switch
+    {
+        "stale_target" => "Nothing was sent, because another agent or question took over on this card. Check your text and send it again.",
+        "stale_card" => "Nothing was sent, because the card changed in the meantime. Send it again.",
+        "target_busy" => "Nothing was sent, because another reply is on its way to the agent. Send yours after it.",
+        "reply_conflict" => "Nothing was sent, because Sindri knows this reply with another text. Look at the agent's terminal before you send it again.",
+        _ => why,
+    };
 
     internal static string Moved(string column) => $"Moved to {column}. Pick another from the list.";
 
