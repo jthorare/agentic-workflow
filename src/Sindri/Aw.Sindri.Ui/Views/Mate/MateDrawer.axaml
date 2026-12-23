@@ -21,6 +21,8 @@
         <StackPanel Grid.Column="0" Spacing="2">
           <TextBlock x:Name="MateTitle" Text="{Binding Title}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding KeyHint, StringFormat='Orchestrator · {0} closes'}" Foreground="{DynamicResource Brush.InkMuted}" FontSize="{StaticResource Type.Caption.Size}" />
+          <TextBlock x:Name="MateNote" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"
+                     Foreground="{DynamicResource Brush.InkMuted}" FontSize="{StaticResource Type.Caption.Size}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
         <Button x:Name="MateOpenInRex" Grid.Column="1" Content="Open in Rex" IsVisible="{Binding CanOpenInRex}" Click="OnOpenInRex" Margin="0,0,8,0" />
         <Button x:Name="MateRestart" Grid.Column="2" Content="Restart" IsVisible="{Binding IsRunning}" IsEnabled="{Binding !IsBusy}" Click="OnStart" Margin="0,0,8,0" />
