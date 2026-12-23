@@ -69,7 +69,7 @@ internal sealed class OpenSshTransport(string? configFile, TimeProvider clock, s
             if (!await master.Up(ends.Token).ConfigureAwait(false))
             {
                 var failure = master.Failure(host);
-                return SshTalk.TooOld(failure.Text)
+                return SshTalk.TooOld(failure.Text ?? string.Empty)
                     ? Failed(await Outdated(ends.Token).ConfigureAwait(false))
                     : SshOpenResult.Refused(failure);
             }
