@@ -26,6 +26,7 @@ using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Ui.Phone.Http;
 using Aw.Transcripts.Infrastructure;
 
 namespace Aw.Sindri.Host;
@@ -58,7 +59,7 @@ internal static class Composition
             .AddContextInfrastructure(ContextEnvironment(environment))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
             .AddCodeIndexFeatures()
             .AddRemoteLinkAnswers()
-            .AddSingleton<Aw.RemoteLink.Core.ILinkHttp>(static sp => new Aw.Sindri.Ui.Phone.Http.ForwardedHttp(sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<Aw.RemoteLink.Core.ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<TimeProvider>()))
             .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment))   // 'sindri remote connect' (compose edge)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
             .AddTranscriptsInfrastructure(environment)   // the local agent transcripts (compose edge): ~/.claude, ~/.codex, ~/.cursor and the agent homes, read-only
