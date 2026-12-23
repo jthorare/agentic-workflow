@@ -132,7 +132,9 @@ internal sealed class CallerHeaders
 
     // why: the two calls that open something ('remote pair', 'remote on') are where a session's CLI sends the token, and only to this machine
     private static bool NeedsProof(Uri? target) =>
-        target is { IsAbsoluteUri: true, IsLoopback: true } && target.AbsolutePath is "/sindri/remote/pair-codes" or "/sindri/remote/on";
+        target is { IsAbsoluteUri: true, IsLoopback: true }
+        && (string.Equals(target.AbsolutePath, "/sindri/remote/pair-codes", StringComparison.Ordinal)
+            || string.Equals(target.AbsolutePath, "/sindri/remote/on", StringComparison.Ordinal));
 
     private async ValueTask<HumanToken?> Stored(CancellationToken cancellationToken)
     {
