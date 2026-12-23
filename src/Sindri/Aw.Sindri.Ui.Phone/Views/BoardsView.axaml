@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
   <UserControl.Resources>
@@ -10,51 +11,7 @@
     <Thickness x:Key="ExpanderHeaderPadding">0,0,8,0</Thickness>
     <Thickness x:Key="ExpanderChevronMargin">12,0,0,0</Thickness>
     <x:Double x:Key="ExpanderMinHeight">44</x:Double>
-  </UserControl.Resources>
-  <UserControl.Styles>
-    <Style Selector="Button.phone.choice">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
-      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
-      <Setter Property="Margin" Value="0,0,6,6" />
-    </Style>
-    <Style Selector="Button.phone.choice.on">
-      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
-    </Style>
-  </UserControl.Styles>
-  <ScrollViewer>
-    <StackPanel Margin="16,0,16,16" Spacing="12">
-      <ItemsControl ItemsSource="{Binding Boards}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PhoneChoice">
-              <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <ItemsControl ItemsSource="{Binding Columns}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PhoneChoice">
-              <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
-          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
-        </StackPanel>
-      </Border>
-      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
-      <StackPanel Margin="8,96,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
-        <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </StackPanel>
-      <ItemsControl ItemsSource="{Binding Cards}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:PhoneBoardCard">
+          <DataTemplate x:Key="Card" x:DataType="vm:PhoneBoardCard">
             <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
               <StackPanel Spacing="6">
                 <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
@@ -80,8 +37,73 @@
               </StackPanel>
             </Border>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+    <!-- The boards and the columns. They scroll with the cards, and stand above both sides when a card shows beside the list. -->
+    <DataTemplate x:Key="Pills" x:DataType="vm:BoardsViewModel">
+      <StackPanel Spacing="12">
+        <ItemsControl ItemsSource="{Binding Boards}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Columns}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="ContentControl.alone">
+      <Setter Property="MinHeight" Value="120" />
+    </Style>
+    <Style Selector="Button.phone.choice">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.phone.choice.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+  <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
+  <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
+  <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}">
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
+      <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Border Classes="glyph" Opacity="0" />
+        <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
+        <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+      <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" IsVisible="{Binding IsSplit}" />
+      <ItemsControl ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
+  <ScrollViewer x:Name="Side" Grid.Row="1" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
+    <StackPanel Margin="0,0,16,16">
+      <TextBlock Classes="phone-text" Margin="12" Text="This card left the column. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+      <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+    </StackPanel>
+  </ScrollViewer>
+  </Grid>
+  </DockPanel>
 </UserControl>

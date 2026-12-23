@@ -5,8 +5,13 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Line">Why it waits.</param>
 /// <param name="Question">What is asked, or null when it can't be answered from the phone.</param>
 /// <param name="Choices">The answers, the ones that change nothing first.</param>
-internal sealed record NeedsYouCard(string Title, string Line, string? Question, IReadOnlyList<NeedsYouChoice> Choices)
+internal sealed record NeedsYouCard(string Title, string Line, string? Question, IReadOnlyList<NeedsYouChoice> Choices) : IListed
 {
+    /// <summary>Gets which row of Sindri's it is. It stays the same when the card's words change.</summary>
+    public required string Id { get; init; }
+
+    string IListed.Summary => Line;
+
     /// <summary>Gets everything it shows and does, as one text: a read that gives the same leaves the card on the screen alone.</summary>
     internal required string Key { get; init; }
 

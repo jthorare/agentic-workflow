@@ -80,7 +80,7 @@ internal sealed class PhoneViewModel : ObservableObject
     private async Task Unlock(UnlockMethod method)
     {
         var turn = _gate.Turn;
-        var passed = await _ports.Lock.Unlock(method, CancellationToken.None).ConfigureAwait(true);
+        var passed = await _ports.Lock.Unlock(method, PhoneLabels.OpenSindri, CancellationToken.None).ConfigureAwait(true);
         if (_gate.Answer(passed, turn))
         {
             // The links close while the question is up; they come back only after that ended.
@@ -103,7 +103,7 @@ internal sealed class PhoneViewModel : ObservableObject
         if (LockOn && (!on || after > _book.Data.LockAfter))
         {
             var turn = _gate.Turn;
-            if (!await _ports.Lock.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true) || turn != _gate.Turn)
+            if (!await _ports.Lock.Unlock(UnlockMethod.Biometrics, PhoneLabels.ChangeLock, CancellationToken.None).ConfigureAwait(true) || turn != _gate.Turn)
             {
                 return PhoneLabels.LockUnchanged;
             }

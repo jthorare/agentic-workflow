@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -8,5 +9,6 @@ internal sealed partial class BoardsView : UserControl
     public BoardsView()
     {
         InitializeComponent();
+        PickList.Follow(this, Side, Beside, () => (DataContext as BoardsViewModel)?.Panes);
     }
 }

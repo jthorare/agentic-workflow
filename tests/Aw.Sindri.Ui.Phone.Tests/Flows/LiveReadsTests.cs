@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
@@ -37,35 +36,67 @@ public sealed class LiveReadsTests
         Assert.Equal(2, reads);
     }
 
-    /// <summary>The computer ends the stream of a phone it has just removed: the next read says so, and nobody should wait seconds for it.</summary>
-    [Theory]
-    [InlineData(60, 200)]
-    [InlineData(5, 200)]
-    [InlineData(0, 5000)]
-    [InlineData(4, 5000)]
-    public void A_stream_that_ends_is_followed_by_a_read_at_once_unless_it_ended_as_soon_as_it_began(int lived, int pause) => UiPump.Run(async () =>
+    [Fact]
+    public void A_first_read_that_fails_is_made_again_waiting_longer_each_time_until_one_works() => UiPump.Run(async () =>
+    {
+        using var sindri = new CannedSindri();
+        using var http = new HttpClient(sindri);
+        sindri.On("GET /sindri/events", string.Empty);
+        _ = sindri.Hold("GET /sindri/events");
+        var clock = new PauseClock();
+        var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
+        var works = false;
+        var live = new LiveReads(api, static () => RemoteSindri.Address(5000), clock, () => Task.FromResult(works ? 1 : LiveReads.NotRead));
+
+        live.Start();
+        foreach (var pause in (int[])[200, 400, 800, 1600, 3200, 5000, 5000])
+        {
+            await Until(() => !clock.Pauses.IsEmpty);
+            Assert.Equal(TimeSpan.FromMilliseconds(pause), Assert.Single(clock.Pauses));
+            Assert.Empty(sindri.Calls);
+            works = clock.GetUtcNow() - KnownInstants.Epoch > TimeSpan.FromSeconds(11);
+            clock.Pauses.Clear();
+            clock.Advance(TimeSpan.FromMilliseconds(pause));
+        }
+
+        await Until(() => sindri.Calls.Count == 1);
+        live.Stop();
+        await live.Run;
+    });
+
+    /// <summary>
+    /// The computer ends the stream of a phone it has just removed, and the next read says so: nobody should wait seconds for it, however young the stream was.
+    /// Streams that keep ending early wait longer each time, so nothing spins.
+    /// </summary>
+    [Fact]
+    public void The_pause_before_listening_again_grows_while_streams_end_early_and_starts_over_after_one_that_held() => UiPump.Run(async () =>
     {
         using var sindri = new CannedSindri();
         using var http = new HttpClient(sindri);
         sindri.On("GET /sindri/events", string.Empty);
         var stream = sindri.Hold("GET /sindri/events");
-        var read = 0;
         var clock = new PauseClock();
         var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
+        var read = 0;
         var live = new LiveReads(api, static () => RemoteSindri.Address(5000), clock, () => Task.FromResult((long)++read));
 
         live.Start();
-        await Until(() => sindri.Calls.Contains("GET /sindri/events", StringComparer.Ordinal));
-        clock.Advance(TimeSpan.FromSeconds(lived));
-        clock.Pauses.Clear();
-        stream.SetResult();
-        await Until(() => !clock.Pauses.IsEmpty);
+        var streams = 0;
+        foreach (var (lived, pause) in ((int, int)[])[(0, 200), (0, 400), (4, 800), (0, 1600), (0, 3200), (0, 5000), (0, 5000), (5, 200), (0, 400), (60, 200)])
+        {
+            streams++;
+            await Until(() => sindri.Calls.Count == streams);
+            clock.Advance(TimeSpan.FromSeconds(lived));
+            clock.Pauses.Clear();
+            var ended = stream;
+            stream = sindri.Hold("GET /sindri/events");
+            ended.SetResult();
+            await Until(() => !clock.Pauses.IsEmpty);
 
-        Assert.Equal(TimeSpan.FromMilliseconds(pause), Assert.Single(clock.Pauses));
-        Assert.Equal(1, read);
+            Assert.Equal((streams, TimeSpan.FromMilliseconds(pause)), (read, Assert.Single(clock.Pauses)));
+            clock.Advance(TimeSpan.FromMilliseconds(pause));
+        }
 
-        clock.Advance(TimeSpan.FromMilliseconds(pause));
-        await Until(() => read == 2);
         live.Stop();
         await live.Run;
     });
@@ -77,19 +108,6 @@ public sealed class LiveReadsTests
         {
             Assert.True(i < 2000, "it never came");
             await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, TestContext.Current.CancellationToken);
-        }
-    }
-
-    /// <summary>Records how long each pause is when the code begins it.</summary>
-    private sealed class PauseClock() : FakeTimeProvider(KnownInstants.Epoch)
-    {
-        internal ConcurrentQueue<TimeSpan> Pauses { get; } = new();
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            var timer = base.CreateTimer(callback, state, dueTime, period);
-            Pauses.Enqueue(dueTime);
-            return timer;
         }
     }
 }

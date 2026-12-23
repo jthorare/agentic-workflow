@@ -11,8 +11,12 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider clock, Func<Task<long>> readAll)
 #pragma warning restore CA1001
 {
+    /// <summary>What the read of the tabs gives while nothing was read whole yet.</summary>
+    internal const long NotRead = -1;
+
     internal static readonly TimeSpan Again = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _soon = TimeSpan.FromMilliseconds(200);
+    private readonly ReadPace _pace = new(clock);
     private CancellationTokenSource? _running;
 
     /// <summary>Gets the task of the last start, for a test to await after <see cref="Stop"/>.</summary>
@@ -41,21 +45,32 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
     {
         try
         {
+            var pause = _soon;
             while (!stop.IsCancellationRequested)
             {
-                // What the read holds: an event up to there is already on the screen.
-                var seen = await readAll().ConfigureAwait(true);
+                // What the read holds: an event up to there is already on the screen. Before any read worked, the stream would start with Sindri's whole history.
+                var seen = await CatchUp(0, stop).ConfigureAwait(true);
                 var from = clock.GetTimestamp();
                 await foreach (var next in api.Events(address(), seen, stop).ConfigureAwait(true))
                 {
                     if (next.Sequence > seen)
                     {
+                        // Events that come during the wait or the read are in the stream still: the next read holds them all.
+                        await _pace.Wait(stop).ConfigureAwait(true);
                         seen = await CatchUp(next.Sequence, stop).ConfigureAwait(true);
+                        _pace.Mark();
                     }
                 }
 
-                // A stream that held and then ends says something: the computer may have removed this phone, and the next read tells. One that ends at once waits.
-                await Task.Delay(clock.GetElapsedTime(from) < Again ? Again : _soon, clock, stop).ConfigureAwait(true);
+                // An ended stream may mean that the computer removed this phone, and the next read tells: the first one is soon. Streams that keep ending early
+                // wait longer each time.
+                if (clock.GetElapsedTime(from) >= Again)
+                {
+                    pause = _soon;
+                }
+
+                await Task.Delay(pause, clock, stop).ConfigureAwait(true);
+                pause = Longer(pause);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -63,6 +78,8 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
             // The app left, or the link went.
         }
     }
+
+    private static TimeSpan Longer(TimeSpan wait) => wait + wait < Again ? wait + wait : Again;
 
     // Reads until what was read reaches the event, waiting longer each time it doesn't.
     private async Task<long> CatchUp(long to, CancellationToken stop)
@@ -77,7 +94,7 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
             }
 
             await Task.Delay(wait, clock, stop).ConfigureAwait(true);
-            wait = wait + wait < Again ? wait + wait : Again;
+            wait = Longer(wait);
         }
     }
 }
