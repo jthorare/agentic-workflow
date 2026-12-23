@@ -58,7 +58,7 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
         {
             await Look(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)   // only serve's own stop goes up
         {
             LogFailed(log, e);
             End();   // 'remote status' then says nothing holds it awake
