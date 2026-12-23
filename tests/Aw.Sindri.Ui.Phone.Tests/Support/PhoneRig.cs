@@ -17,6 +17,10 @@ internal sealed class PhoneRig
     {
         _link = new LinkRig(Clock);
         Store.Data = PhoneData.New with { Computers = saved };
+
+        // Nothing waits and there is no board: the reads work, so the event stream opens.
+        Waits.Decisions(Sindri, risky: false);
+        Sindri.On("GET /sindri/boards", """{"boards":[]}""");
     }
 
     internal static Computer Studio { get; } = A.Computer().WithId("studio").WithName("studio-mac").WithHost("studio-mac.local").Build();
