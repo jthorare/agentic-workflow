@@ -98,7 +98,8 @@ public sealed class BoardCardQuickActionTests
         string workflowSlug,
         string expectedLabel)
     {
-        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", column, "Build quick actions"), new BoardCardPorts((_, _) => Task.FromResult<Error?>(null), _launcher.OpenUri));
+        var pr = string.Equals(column, "Done", StringComparison.Ordinal) ? BoardSamples.Pr(12) : null;   // Merge needs an open PR (#5951)
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", column, "Build quick actions", pr), new BoardCardPorts((_, _) => Task.FromResult<Error?>(null), _launcher.OpenUri));
         var ctx = new BoardCardQuickActionContext(_sixColumns, [EnterBinding(column, workflowSlug)], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         card.SetQuickActionContext(ctx);
