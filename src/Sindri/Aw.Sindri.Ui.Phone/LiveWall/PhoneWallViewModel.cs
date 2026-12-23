@@ -16,6 +16,8 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 {
     internal const double TwoPaneWidth = 700;
 
+    internal static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
+
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
@@ -35,7 +37,8 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <summary>A wall over one computer's sessions.</summary>
     /// <param name="list">Reads the live sessions.</param>
     /// <param name="open">Opens a terminal of one session.</param>
-    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open)
+    /// <param name="clock">Times the reads while the tab is up.</param>
+    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null)
     {
         (_list, _open) = (list, open);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));

@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -52,6 +54,50 @@ public sealed class PhoneWallViewTests
             return true;
         },
         TestContext.Current.CancellationToken);
+
+    [Theory]
+    [InlineData(0, "b")]     // already at the right end of the text: the drag turns the page
+    [InlineData(300, "a")]   // text is left to pan to: the drag pans, the session stays
+    public Task A_sideways_drag_changes_session_only_when_there_is_nothing_left_to_pan(int hidden, string shows) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
+        async () =>
+        {
+            SessionRowView[] sessions = [Session("a", "running"), Session("b", "running")];
+            var opened = new List<string>();
+            using var wall = new PhoneWallViewModel(
+                _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                target =>
+                {
+                    opened.Add(target.Id);
+                    return new WideTerminal(381 + hidden);
+                });
+            var window = new Window { Width = 381, Height = 678, Content = new PhoneWallView { DataContext = wall } };
+            window.Show();
+            wall.Show();
+            await wall.Refresh(TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+
+            window.MouseDown(new Point(300, 400), MouseButton.Left);
+            window.MouseUp(new Point(100, 400), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(shows, opened[^1]);
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    private sealed class WideTerminal(double width) : IWallTerminal
+    {
+        public Control View { get; } = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = new Border { Width = width, Height = 200 },
+        };
+
+        public void Dispose()
+        {
+        }
+    }
 
     private static SessionRowView Session(string id, string state) => new(
         "claude-code/" + id, "claude-code", "Claude", id, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
