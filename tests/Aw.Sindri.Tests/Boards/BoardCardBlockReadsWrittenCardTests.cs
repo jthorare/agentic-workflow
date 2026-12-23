@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Tests.Graph.Blocks;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -42,7 +43,7 @@ public sealed class BoardCardBlockReadsWrittenCardTests
         var h = await BoardCardsHarness.Start();
         var written = (await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Linear(BoardCardsHarness.Issue, "acme")!, "Login times out", "AW-12"), Token)).Value;
         await h.Boards.CatchUp();
-        var details = (IBoardCardDetails)h.Cards();
+        var details = h.Cards();
 
         var first = (await details.SetDetails(new BoardCardDetailing(written.Card.Id, Notes: "already scoped", Priority: "High", Due: "Friday", Labels: "auth"), Token)).Value;
         await h.Boards.CatchUp();
