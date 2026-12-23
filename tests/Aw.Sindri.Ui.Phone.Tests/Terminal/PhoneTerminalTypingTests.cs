@@ -300,7 +300,7 @@ public sealed class PhoneTerminalTypingTests
         link.Say(Screen(80));
         await Until(() => scroll.Offset.Y > 100);
         var middle = scroll.TranslatePoint(new Point(scroll.Bounds.Width / 2, scroll.Bounds.Height / 2), window)!.Value;
-        _ = window.FocusManager!.Focus(null);
+        _ = window.FocusManager!.Focus(element: null);
 
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
