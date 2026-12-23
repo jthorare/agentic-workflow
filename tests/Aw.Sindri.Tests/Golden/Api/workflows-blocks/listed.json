@@ -417,6 +417,10 @@
             "title": "string",
             "version": "number",
             "handsOff": "boolean",
+            "notes": "string?",
+            "priority": "string?",
+            "due": "string?",
+            "labels": "string?",
             "issueKey": "string?",
             "primaryPr": "string?",
             "column": "string",
@@ -2604,6 +2608,13 @@
               "type": "text list",
               "required": false,
               "caption": "Answers to offer",
+              "advanced": false
+            },
+            {
+              "name": "freeText",
+              "type": "boolean",
+              "required": false,
+              "caption": "Also take a typed answer",
               "advanced": false
             },
             {
