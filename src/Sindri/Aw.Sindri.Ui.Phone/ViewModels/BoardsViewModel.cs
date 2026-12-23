@@ -144,9 +144,12 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     // Every column's PRs with a radar reason. A card the owner took out of automation stays out, as in the served count.
     private List<PhoneBoardCard> Left() =>
     [
-        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(Card),
-        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
+        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(c => In(c.Card.Column, Card(c))),
+        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(static c => In(c.Column, new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), []))),
     ];
+
+    // The list mixes every column, so each card says which one it is in.
+    private static PhoneBoardCard In(string column, PhoneBoardCard card) => card with { Chips = [new(column, PhoneTone.Neutral), .. card.Chips] };
 
     private void ToggleRadar()
     {
