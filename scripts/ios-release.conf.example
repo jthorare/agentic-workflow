@@ -1,0 +1,32 @@
+# ~/.aw-ios-release/release.conf: KEY=value lines, read as text, never run. Mode 600, in a folder of mode 700, next to
+# AuthKey.p8. Keep your copy out of every repo. What each value is and where to find it: docs/ios/testflight.md.
+APPLE_TEAM_ID=
+ASC_KEY_ID=
+ASC_ISSUER_ID=
+BUNDLE_ID=
+
+# Your answer to Apple's export compliance question: true or false. The release writes it into the app. Nothing is published
+# while it is empty. docs/ios/testflight.md says what the question is.
+ITSAppUsesNonExemptEncryption=
+
+# The repo, and the GitHub checks that must be green on a commit before it is published ("|" between names).
+REPO=jthorare/agentic-workflow
+REQUIRED_CHECKS=CI result
+
+# 1: the build can go to your own team's testers only, never to outside testers or the App Store.
+INTERNAL_ONLY=1
+
+# The hourly release refuses to install in a macOS user that runs the Mac box: a pull request's app there can read the
+# signing key. Use separate users. 1 allows it anyway.
+LET_PR_APPS_READ_MY_RELEASE_KEY=0
+
+# Tries of one commit before it waits for the next one.
+MAX_FAILURES=3
+
+# Folders whose change makes a new build worth it, with spaces. Empty: the phone project, every project it refers to and the
+# shared build files, read from the commit itself.
+# APP_PATHS=
+
+# Another Xcode than xcode-select's, or another iOS project than the one in scripts/mac/common.sh.
+# DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+# IOS_PROJECT=path/to/Phone.csproj

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.NeedsYouView"
              x:DataType="vm:NeedsYouViewModel">
   <ScrollViewer>
@@ -12,7 +13,8 @@
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
-      <StackPanel Spacing="6" IsVisible="{Binding IsEmpty}">
+      <StackPanel Margin="8,96,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
+        <Border Classes="glyph ok"><Path Data="M 0,6 L 5,11 L 15,0" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
         <TextBlock Classes="phone-heading" Text="Nothing needs you" />
         <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
       </StackPanel>
@@ -29,10 +31,10 @@
                   <TextBox Text="{Binding Reply}" PlaceholderText="Your answer" TextWrapping="Wrap" />
                   <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Send answer" Command="{Binding SendReply}" />
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding Choices}">
+                <ItemsControl ItemsSource="{Binding Choices}" ItemsPanel="{x:Static v:NeedsYouView.Answers}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:NeedsYouChoice">
-                      <Button Classes="phone small" Classes.primary="{Binding IsYes}" Margin="0,0,0,6" HorizontalAlignment="Stretch" Content="{Binding Label}" Command="{Binding Send}" />
+                      <Button Classes="phone small" Classes.primary="{Binding IsYes}" HorizontalAlignment="Stretch" Content="{Binding Label}" Command="{Binding Send}" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

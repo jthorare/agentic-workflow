@@ -15,6 +15,7 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
+    private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
 
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner)
@@ -88,7 +89,9 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         WasRead = true;
         Head = rows.Value.AsOf.Cursor;
         Problem = null;
-        Cards = [.. rows.Value.Rows.Select(row => Question(row) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))];
+        var previous = _questions;
+        _questions = new(StringComparer.Ordinal);
+        Cards = [.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))];
         OnChanged(nameof(IsEmpty));
     }
 
@@ -99,7 +102,7 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, row.HighRisk != false))]);
 
     // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. An answer in words can be a yes, so it asks too.
-    private NeedsYouCard? Question(NeedsYouRowView row)
+    private NeedsYouCard? Question(NeedsYouRowView row, Dictionary<string, NeedsYouCard> previous)
     {
         if (!string.Equals(row.AnswerKind, "text", StringComparison.Ordinal) || row.Id.Split(':') is not ["question", var at, var occurrence, var node, .. var rest])
         {
@@ -111,8 +114,10 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         // why: the command runs only after this statement has set card
         card = new NeedsYouCard(row.Title, row.Reason, Question: null, [])
         {
+            Reply = previous.GetValueOrDefault(row.Id)?.Reply ?? string.Empty,
             SendReply = new PhoneCommand(() => Reply($"{at}:{occurrence}", node, item, card!.Reply)),
         };
+        _questions[row.Id] = card;
         return card;
     }
 

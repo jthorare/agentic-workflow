@@ -8,6 +8,10 @@ internal sealed class CannedSindri : HttpMessageHandler
 {
     private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _answers = new(StringComparer.Ordinal);
 
+    internal string? PausedRoute { get; set; }
+
+    internal TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     internal List<string> Calls { get; } = [];
 
     internal List<string> Tokens { get; } = [];
@@ -16,13 +20,18 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal void Drop(string route) => _ = _answers.Remove(route);
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var route = request.Method.Method + " " + request.RequestUri!.AbsolutePath;
         Calls.Add(route);
         Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
+        if (string.Equals(route, PausedRoute, StringComparison.Ordinal))
+        {
+            await Resume.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return _answers.TryGetValue(route, out var answer)
-            ? Task.FromResult(new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body, Encoding.UTF8, "application/json") })
+            ? new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body, Encoding.UTF8, "application/json") }
             : throw new HttpRequestException("the connection dropped");
     }
 }
