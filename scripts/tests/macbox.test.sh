@@ -226,4 +226,23 @@ check "a moved key folder is in the agent's environment, links resolved" python3
 AW_IOS_RELEASE_HOME=$T/nowhere box start; expect "and start refuses one that is not there" 1 "AW_IOS_RELEASE_HOME"
 box uninstall; expect "uninstall" 0 "removed"; check_not "no plist" test -e "$PL"; check_not "no agent" test -e "$F/loaded"
 check "its simulator is gone" called xcrun "simctl delete"; check "the results stay" test -f "$B/config"
+echo "== one macOS user with the release, or with logins"
+R=$H/.aw-ios-release; RP=$H/Library/LaunchAgents/dev.agentic-workflow.ios-release.plist; L=LET_PR_APPS_READ_MY_RELEASE_KEY
+mkdir -p "$R" "$H/Library/LaunchAgents"; fresh; issue 1 "[validate] #7 $SHA" owner
+box start; expect "an empty signing folder is no release" 0 "started"
+for f in "$R/AuthKey.p8" "$R/release.conf" "$RP"; do
+  : >"$f"; calls_reset
+  box start; expect "start refuses next to ${f##*/}" 1 "holds the TestFlight release" "$L=1"; check_not "and loads nothing" grep -q bootstrap "$MAC/calls/launchctl"
+  box once; check_not "nor does a pass build" built; check "the request stays open" test "$(labels 1)" = "OPEN for:mac"
+  box status; expect "status says why" 0 "holds the TestFlight release"; box selftest; expect "and selftest" 1 "holds the TestFlight release"
+  rm "$f"
+done
+: >"$R/AuthKey.p8"; conf "$L" 1; box start; expect "the owner may allow it" 0 "started"; box status; expect "and it stays said" 0 "WARNING" "$L=1"; box once; check "a pass runs" built; conf "$L" 0; rm "$R/AuthKey.p8"
+box selftest; lacks "no warning in a clean user" "WARNING"
+mkdir -p "$H/.ssh"; printf -- '-----BEGIN OPENSSH %s KEY-----\n' PRIVATE >"$H/.ssh/aw_test"
+box selftest; expect "a private ssh key is only a warning" 0 "WARNING" "~/.ssh"; box status; expect "status too" 0 "WARNING" "~/.ssh"; box start; expect "it still starts" 0 "started"; rm "$H/.ssh/aw_test"
+echo x >"$H/.git-credentials"; box selftest; expect "a git credentials file is only a warning" 0 "WARNING" "git credentials"; rm "$H/.git-credentials"
+echo '{"login":"owner"}' >"$F/gh/user.json"; box selftest; expect "gh signed in as an allowed author is a warning" 0 "WARNING" "ALLOWED_AUTHORS"
+echo '{"login":"box-bot"}' >"$F/gh/user.json"; box selftest; lacks "another account is not" "WARNING"; rm "$F/gh/user.json"
+
 finish

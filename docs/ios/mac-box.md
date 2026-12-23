@@ -68,23 +68,23 @@ The box asks GitHub when it reads the queue, and again right before it writes th
 
 ## What a job can reach
 
-A job runs the code of the PR. These things hold it back:
+A job runs the code of the PR. These things hold back the build and the tests. They don't hold back the app: the simulator starts it outside the profile, so it can read what your macOS user can read.
 
 - It gets a fresh copy of the files without `.git`, so it can't change what the box fetches or runs.
 - In `~/.aw-macbox` it can write only that copy and its test results. It can't change the box's scripts, its sandbox profile, its report or the Claude session's settings.
 - The box's own `git` reads no config of yours. A job that changes your `~/.gitconfig` can't send the box's fetch somewhere else.
-- Its environment has no token, no ssh agent and nothing that names the folder of the signing key.
+- Their environment has no token, no ssh agent and nothing that names the folder of the signing key.
 - A Seatbelt profile denies it the signing folder, `~/.ssh`, the login of `gh`, your keychain, `~/.claude.json` and the folders in `DENY_READ`. It also denies writing your git config and launchd agents, and connecting to tmux. The box tries the profile on a test file before each job and runs nothing if the read works. It also runs nothing if Xcode or .NET can't work under the profile. `SANDBOX=0` in the config turns the profile off; `status` then shows a warning every time.
-- It can't push. A push needs a login, and the job gets none: no token, no `~/.ssh`, no ssh agent, no keychain, and no `~/.git-credentials` or `~/.netrc`. A login you keep elsewhere is not covered: name its folder in `DENY_READ`.
+- The build and the tests get no login to push with: no token, no `~/.ssh`, no ssh agent, no keychain, and no `~/.git-credentials` or `~/.netrc`. A login you keep elsewhere is not covered: name its folder in `DENY_READ`. This says nothing about the app.
 - It uses its own simulator, `aw-macbox`, erased before each job.
 
 If you moved the signing folder with `AW_IOS_RELEASE_HOME`, set the same variable when you run `macbox.sh start`. The box puts it in its launchd agent, and refuses to start when it names no folder.
 
-**What this does not stop.** The profile limits accidents. It is no barrier against hostile code. It allows everything it does not name, so a job can ask macOS services to start a process for it, and a process can outlive its job. The app runs outside the profile: the simulator starts it, and it can read what you can read. A job can also write most of your home folder, and other folders your user owns, such as Homebrew's. That includes your shell profile, `~/.dotnet` and the NuGet cache. Later runs use these. Seatbelt is also a tool Apple calls deprecated. So the real protection is the list in "Who can start a job": run only code of people you trust.
+**What this does not stop.** The profile limits accidents. It is no barrier against hostile code. It allows everything it does not name, so a job can ask macOS services to start a process for it, and a process can outlive its job. The app runs outside the profile, so none of the rules above hold it. It can read your user's files, logins included. A job can also write most of your home folder, and other folders your user owns, such as Homebrew's. That includes your shell profile, `~/.dotnet` and the NuGet cache. Later runs use these. Seatbelt is also a tool Apple calls deprecated. So the real protection is the list in "Who can start a job": run only code of people you trust.
 
 The test suite checks the profile's text. Only a Mac can show that Seatbelt keeps each rule, the keychain and tmux rules first of all.
 
-**Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps.
+**Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps. The box refuses to start in an account that holds the TestFlight release. `LET_PR_APPS_READ_MY_RELEASE_KEY=1` in the config allows it anyway. `selftest` warns about ssh keys, a git credentials file and a `gh` account in `ALLOWED_AUTHORS`.
 
 ## Off by default
 
