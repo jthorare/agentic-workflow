@@ -13,6 +13,7 @@ using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
@@ -53,7 +54,9 @@ public sealed class PhoneWallViewTests
             Assert.Equal(panes, window.GetVisualDescendants().OfType<TerminalPaneControl>().Count(static p => p.IsEffectivelyVisible));
             // every state has a dot somebody can see, the shown panes' pills stand out, and each pane says whose it is
             Assert.All(window.GetVisualDescendants().OfType<Ellipse>(), static dot => Assert.NotNull(dot.Fill));
-            var pills = window.GetVisualDescendants().OfType<Button>().Select(static b => ((ISolidColorBrush)b.GetVisualDescendants().OfType<ContentPresenter>().First().Background!).Color).ToList();
+            var pills = window.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("pill"))
+                .Select(static b => ((ISolidColorBrush)b.GetVisualDescendants().OfType<ContentPresenter>().First().Background!).Color).ToList();
+            Assert.Equal(sessions.Length, pills.Count);
             Assert.Equal(panes, pills.Count(c => c == pills[0]));
             Assert.NotEqual(pills[0], pills[^1]);
             var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text).ToList();

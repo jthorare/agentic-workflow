@@ -23,9 +23,10 @@ namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 [Trait("Lane", "unit")]
 public sealed class PhoneTerminalTypingTests
 {
+    private static readonly string[] _actions = ["Type", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
     private readonly FakeTerminals _terminals = new();
 
-    private static Task OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
+    private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
         .Dispatch(
             async () =>
             {
@@ -36,7 +37,7 @@ public sealed class PhoneTerminalTypingTests
 
     private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
-    private static string Screen(int rows) => """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, rows).Select(static i => $"\"line {i}\""))
+    private static string Screen(int rows) => """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, rows).Select(static i => $"\"line {i.ToString(CultureInfo.InvariantCulture)}\""))
         + """],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":80,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
 
     private static async Task Until(Func<bool> there)
@@ -230,7 +231,7 @@ public sealed class PhoneTerminalTypingTests
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
 
         Assert.False(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
-        Assert.Single(_terminals.Sent);
+        _ = Assert.Single(_terminals.Sent);
         window.Close();
     });
 
@@ -243,32 +244,42 @@ public sealed class PhoneTerminalTypingTests
     {
         // why: the session's app is PhoneApp, set by TestAppBuilder
         PhoneTextScale.Apply(Application.Current!.Resources, text);
-        var link = _terminals.Add();
-        using var terminal = Open();
-        var window = await Live(terminal, link);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
-
-        (window.Width, window.Height) = (width, height * 0.6);   // the keyboard takes about 40% and PhoneView lifts the page by it
-        Dispatcher.UIThread.RunJobs();   // the wait below can already be true on the old layout
-        await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
-
-        var bar = Named<Button>(terminal, "Esc");
-        var at = bar.TranslatePoint(default, window)!.Value;
-        Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
-        Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
-        foreach (var button in terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null))
+        try
         {
-            var corner = button.TranslatePoint(default, window)!.Value;
-            foreach (var face in button.GetVisualDescendants().OfType<TextBlock>())
-            {
-                Assert.True(face.TextLayout.Width <= face.Bounds.Width + 0.5, $"'{face.Text}' is cut");
-            }
-            Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
-        }
+            var link = _terminals.Add();
+            using var terminal = Open();
+            var window = await Live(terminal, link);
+            var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
 
-        FrameFile.Save(window, "phone-terminal-keyboard-" + name);
-        window.Close();
-        PhoneTextScale.Apply(Application.Current!.Resources, 1);
+            (window.Width, window.Height) = (width, height * 0.6);   // the keyboard takes about 40% and PhoneView lifts the page by it
+            Dispatcher.UIThread.RunJobs();   // the wait below can already be true on the old layout
+            await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
+
+            var box = Named<TextBox>(terminal, "Terminal input");
+                Assert.InRange(box.TranslatePoint(default, window)!.Value.Y + box.Bounds.Height, 0, window.Height);   // what PhoneView keeps above the keyboard
+                var bar = Named<Button>(terminal, "Esc");
+            var at = bar.TranslatePoint(default, window)!.Value;
+            Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
+            Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
+            foreach (var button in terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null))
+            {
+                var button = Named<Button>(terminal, name);
+                Assert.True(button.IsEffectivelyVisible);
+                var corner = button.TranslatePoint(default, window)!.Value;
+                foreach (var face in button.GetVisualDescendants().OfType<TextBlock>())
+                {
+                    Assert.True(face.TextLayout.Width <= face.Bounds.Width + 0.5, $"'{face.Text}' is cut");
+                }
+                Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
+            }
+
+            FrameFile.Save(window, "phone-terminal-keyboard-" + name);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, 1);
+        }
     });
 
     // Not a limit: it prints what the phone itself adds between a key and the echo on screen. The network and the computer come on top.

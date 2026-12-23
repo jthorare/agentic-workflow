@@ -73,7 +73,8 @@ public sealed class PhoneTerminalTests
         scroll.Offset = new Vector(0, 10);
         Dispatcher.UIThread.RunJobs();
         link.Say(Screen(80, "newer"));
-        await Until(() => scroll.Extent.Height > 1100);
+        var pane = Assert.IsType<TerminalPaneControl>(scroll.Content);
+        await Until(() => scroll.Extent.Height == 80 * pane.CellSize.Height);
 
         Assert.Equal(new Vector(0, 10), scroll.Offset);
         window.Close();
