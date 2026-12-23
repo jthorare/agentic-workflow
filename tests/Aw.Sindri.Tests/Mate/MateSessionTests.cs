@@ -225,6 +225,20 @@ public sealed class MateSessionTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_start_that_may_not_replace_starts_a_mate_whose_agent_ended()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var forwarder = new FakeMateForwarder(port: 4242);
+        _ = await Restart(forwarder).Handle(new RestartMateRequest(), ct);
+        _host.End("snd-mate");
+
+        var started = await Restart(forwarder).Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+
+        Assert.Equal("running", started.Value.State);
+        Assert.Equal(2, _host.Started.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_mate_whose_pane_cannot_be_asked_keeps_reading_running()
     {
         var ct = TestContext.Current.CancellationToken;
