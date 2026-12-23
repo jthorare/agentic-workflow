@@ -258,11 +258,14 @@ public sealed class OpenDuoTests : IDisposable
         var (window, _) = await NeedsYou(Closed, [.. Enumerable.Range(1, 20).Select(static n => Asked(n))]);
         Shown<TextBox>(window)[17].BringIntoView();
         Dispatcher.UIThread.RunJobs();
+        var top = TopCard(window);
+        Assert.NotSame(Shown<TextBox>(window)[0].DataContext, top);
 
         Resize(window, Open);
 
+        Assert.Same(top, Assert.Single(Shown<TextBox>(window)).DataContext);
         var row = Assert.Single(RowButtons(window), static b => b.Classes.Contains("on"));
-        Assert.InRange(RowButtons(window).IndexOf(row), 14, 18);
+        Assert.Equal(top.Title, Assert.IsType<ListRow>(row.DataContext).Title);
         Assert.InRange(row.TranslatePoint(default, window)!.Value.Y, 0, 669 - row.Bounds.Height);
         window.Close();
     });
@@ -301,6 +304,8 @@ public sealed class OpenDuoTests : IDisposable
         _sindri.On("GET /sindri/decisions", $$"""{"decisions":[{{Waits.Decision("DEC-9")}}],"empty":null,"asOf":{{AsOf}}}""");
         var (window, _) = await NeedsYou(Closed, Asked(1, _long), Asked(2, _long), Waits.Row("DEC-9", risky: false), Asked(3, _long));
         var approve = Approve(window);
+        var command = approve.Command; // why: read before opening; a button that left the screen has no command any more
+        Assert.NotNull(command);
         var list = approve.FindAncestorOfType<ScrollViewer>()!;
         list.Offset += new Vector(0, Top("Title of DEC-9", window) - 20);
         Dispatcher.UIThread.RunJobs();
@@ -308,7 +313,8 @@ public sealed class OpenDuoTests : IDisposable
         for (var time = 0; time < 2; time++)
         {
             Resize(window, Open);
-            Assert.Same(approve.Command, Approve(window).Command);
+            Assert.Same(command, Approve(window).Command);
+            Assert.Contains("Title of DEC-9", Texts(window), StringComparer.Ordinal);
             Resize(window, Closed);
         }
 
@@ -440,6 +446,10 @@ public sealed class OpenDuoTests : IDisposable
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
 
     private static Button Approve(Window window) => Assert.Single(AnswerButtons.Named(window, "Approve"));
+
+    // The first card, from the top, of which a finger's width (44 points, its gap included) is on the screen.
+    private static NeedsYouCard TopCard(Window window) => Assert.IsType<NeedsYouCard>(Shown<Border>(window)
+        .First(b => b.Classes.Contains("phone-card") && b.DataContext is NeedsYouCard && b.TranslatePoint(default, window)!.Value.Y + b.Bounds.Height + b.Margin.Bottom >= 44).DataContext);
 
     private static double Top(string text, Window window) => Shown<TextBlock>(window).Single(t => string.Equals(t.Text, text, StringComparison.Ordinal)).TranslatePoint(default, window)!.Value.Y;
 
