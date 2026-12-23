@@ -259,19 +259,30 @@ public sealed class TerminalHistoryTests
         window.Close();
     });
 
-    [Fact]
-    public Task A_full_screen_program_is_sent_nothing() => OnUi(async () =>
+    // why: a wheel would type arrow keys into a program that takes no mouse, and a picture doesn't say whether it does. A Rex block never has older lines
+    [Theory]
+    [InlineData(true, "This program fills the screen. Scroll it on the computer.")]
+    [InlineData(false, "No older lines here.")]
+    public Task Where_there_are_no_older_lines_a_swipe_says_so_and_sends_nothing(bool alt, string words) => OnUi(async () =>
     {
         var link = _terminals.Add();
         using var terminal = Open();
         var window = Show(terminal);
-        _ = await Showing(terminal, Screen(20, back: 0, hist: 0, alt: true), link);
+        _ = await Showing(terminal, Screen(20, back: 0, hist: 0, alt: alt), link);
+        Assert.DoesNotContain(words, Words(terminal), StringComparer.Ordinal);
 
         Swipe(window, _start, right: 0, down: 200);
 
+        Assert.Contains(words, Words(terminal), StringComparer.Ordinal);
+        Assert.Null(Latest(terminal));
         Assert.Empty(_terminals.Sent);
+
+        link.Say(Screen(20, back: 0, hist: 5));
+        await Until(() => !Words(terminal).Contains(words, StringComparer.Ordinal));
         window.Close();
     });
+
+    private static IEnumerable<string?> Words(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsVisible).Select(static t => t.Text);
 
     [Fact]
     public Task A_sideways_swipe_only_pans() => OnUi(async () =>
