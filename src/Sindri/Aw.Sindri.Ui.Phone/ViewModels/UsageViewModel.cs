@@ -80,15 +80,16 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     // why: the rows come from one source; only a current read of it can say that nobody is out
     private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
     {
-        var state = lanes?.State;
         Stops = stops;
-        Old = state is "stale" ? Since(lanes?.LastGoodRead) : null;
+        Old = Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
         Unseen = Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
-        (IsLoading, IsEmpty, Problem) = (false, state is "ok" && !partial && stops.Count == 0, null);
+        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
     }
 
-    private static string? Unseeable(HomeSourceHealthView? lanes) => lanes?.State is "ok" or "stale" ? null : CantSee(lanes?.Reason);
+    private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
+
+    private static string? Unseeable(HomeSourceHealthView? lanes) => Is(lanes, "ok") || Is(lanes, "stale") ? null : CantSee(lanes?.Reason);
 
     private static string CantSee(string? reason) =>
         reason is null ? "Sindri can't see agent usage on this computer" : "Sindri can't see agent usage on this computer: " + reason;
