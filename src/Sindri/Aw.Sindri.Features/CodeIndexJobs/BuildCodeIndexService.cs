@@ -47,16 +47,17 @@ internal sealed class BuildCodeIndexService(CodeIndexJobScopes scopes, ICodeInde
         return appended.IsError ? appended.Error : Result(built.Value);
     }
 
-    // Not yet: the test of the tip is red first. The heads are read and the commit the start named is still the one indexed.
+    // The commit to index now. A tip git can't read, or a repo outside the scope, keeps the commit the start named: the build then answers for it as before.
     private async ValueTask<CommitSha> Tip(CodeIndexScope scope, RepoName repo, CommitSha asked, IProgress<string> progress, CancellationToken cancellationToken)
     {
         var read = await heads.Heads([.. scope.Repos.Where(r => r.Name == repo)], cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
+        if (read.IsError || read.Value.Count == 0 || IndexJobs.BuildCommit(read.Value[0]) is not { } tip || tip == asked)
         {
-            progress.Report("the default branch's tip could not be read");
+            return asked;
         }
 
-        return asked;
+        progress.Report($"main moved while this build waited: indexing {tip.Value[..7]}, not {asked.Value[..7]}");
+        return tip;
     }
 
     // A published index is announced just before the runner appends 'job.finished'; a skipped build changed nothing.
