@@ -256,11 +256,32 @@
 
       <!-- Reply box, on both tabs: history, where the reply goes, and Send -->
       <StackPanel x:Name="DetailReplySection" Grid.Row="2" Spacing="6" IsVisible="{Binding ShowReply}">
+        <StackPanel x:Name="DetailReplyQuestion" Spacing="6" IsVisible="{Binding HasReplyQuestion}">
+          <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="4">
+              <SelectableTextBlock x:Name="DetailReplyQuestionText" Text="{Binding ReplyQuestionText}" TextWrapping="Wrap" AutomationProperties.Name="Question" />
+              <SelectableTextBlock x:Name="DetailReplyObserved" Classes="caption subtle" Text="{Binding ReplyObservedText}" IsVisible="{Binding HasReplyObserved}" TextWrapping="Wrap" />
+            </StackPanel>
+          </ScrollViewer>
+          <ItemsControl x:Name="DetailReplyChoices" ItemsSource="{Binding ReplyChoices}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="board:CardReplyChoice">
+                <Button Classes.board-btn-primary="{Binding Recommended}" Content="{Binding Label}" Click="OnChooseReply" IsEnabled="{Binding CanChoose}"
+                        Margin="0,0,6,6" AutomationProperties.Name="{Binding Label}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
         <ScrollViewer MaxHeight="140" IsVisible="{Binding HasReplyHistory}" HorizontalScrollBarVisibility="Disabled">
           <SelectableTextBlock x:Name="DetailReplyHistory" Classes="caption" Text="{Binding ReplyHistoryText}" TextWrapping="Wrap" AutomationProperties.Name="Replies" />
         </ScrollViewer>
         <TextBlock x:Name="DetailReplyStatus" Classes="caption subtle" Text="{Binding ReplyStatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding ShowReplyInput}">
           <TextBox x:Name="DetailReplyBox" Text="{Binding ReplyDraft, Mode=TwoWay}" PlaceholderText="Reply to the agent…" MaxLength="4000" KeyDown="OnReplyKeyDown" AutomationProperties.Name="Reply" />
           <Button x:Name="DetailReplySend" Grid.Column="1" Classes="board-btn-primary" Content="Send" Click="OnSendReply" IsEnabled="{Binding CanSendReply}" AutomationProperties.Name="Send reply" />
           <Button x:Name="DetailReplyRelease" Grid.Column="2" Content="Release after checking" Click="OnReleaseReply" IsVisible="{Binding CanReleaseReply}"

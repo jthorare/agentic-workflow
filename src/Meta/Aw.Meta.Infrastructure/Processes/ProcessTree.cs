@@ -3,36 +3,31 @@ using System.Globalization;
 
 namespace Aw.Meta.Infrastructure.Processes;
 
-/// <summary>The descendants of a process this runner started, read from /proc (Linux), and a polite stop for them.</summary>
+/// <summary>The descendants of a process this runner started, read from /proc (Linux) or ps (macOS), and a polite stop for them.</summary>
 internal static class ProcessTree
 {
     /// <summary>The process and everything below it now.</summary>
     /// <param name="root">The process id.</param>
-    /// <returns>The pids, the root first; empty when /proc can't be read (not Linux).</returns>
+    /// <returns>The pids, the root first; empty when the process table can't be read.</returns>
     internal static IReadOnlyList<int> Of(int root) => [.. Snapshot(root).Select(p => p.Pid)];
 
-    /// <summary>The process and everything below it now, each with its /proc start time so a later signal can tell it from a reused pid.</summary>
+    /// <summary>The process and everything below it now, each with its start time so a later signal can tell it from a reused pid.</summary>
     /// <param name="root">The process id.</param>
-    /// <returns>The processes, the root first; empty when /proc can't be read (not Linux).</returns>
+    /// <returns>The processes, the root first; empty when the process table can't be read.</returns>
     internal static IReadOnlyList<ProcessRef> Snapshot(int root)
     {
         var parents = new Dictionary<int, List<ProcessRef>>();
-        try
+        foreach (var (pid, stat) in Table())
         {
-            foreach (var directory in Directory.EnumerateDirectories("/proc"))
+            if (!parents.TryGetValue(stat.Parent, out var children))
             {
-                if (int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && Read(directory) is { } stat)
-                {
-                    if (!parents.TryGetValue(stat.Parent, out var children))
-                    {
-                        parents[stat.Parent] = children = [];
-                    }
-
-                    children.Add(new ProcessRef(pid, stat.Start));
-                }
+                parents[stat.Parent] = children = [];
             }
+
+            children.Add(new ProcessRef(pid, stat.Start));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+
+        if (parents.Count == 0)
         {
             return [];
         }
@@ -53,12 +48,12 @@ internal static class ProcessTree
     /// <param name="process">The recorded process.</param>
     /// <returns>True when it is the same live process.</returns>
     internal static bool IsAlive(ProcessRef process) =>
-        Read(Path.Combine("/proc", process.Pid.ToString(CultureInfo.InvariantCulture))) is { } stat && stat.Start == process.Start && stat.State != 'Z';
+        Read(process.Pid) is { } stat && stat.Start == process.Start && stat.State != 'Z';
 
-    /// <summary>Whether a pid exists in /proc (any state).</summary>
+    /// <summary>Whether a pid exists (any state).</summary>
     /// <param name="pid">The pid.</param>
-    /// <returns>True when /proc has it.</returns>
-    internal static bool Exists(int pid) => Directory.Exists("/proc/" + pid.ToString(CultureInfo.InvariantCulture));
+    /// <returns>True when the process table has it.</returns>
+    internal static bool Exists(int pid) => Read(pid) is not null;
 
     /// <summary>Sends SIGTERM to each pid.</summary>
     /// <param name="pids">The pids this runner started.</param>
@@ -102,10 +97,67 @@ internal static class ProcessTree
         }
     }
 
-    private static string? Start(int pid) => Read(Path.Combine("/proc", pid.ToString(CultureInfo.InvariantCulture)))?.Start;
+    private static string? Start(int pid) => Read(pid)?.Start;
+
+    private static StatLine? Read(int pid) => OperatingSystem.IsMacOS()
+        ? Ps(["-p", pid.ToString(CultureInfo.InvariantCulture)]).Select(static row => (StatLine?)row.Stat).FirstOrDefault()
+        : ReadProc(Path.Combine("/proc", pid.ToString(CultureInfo.InvariantCulture)));
+
+    private static IEnumerable<(int Pid, StatLine Stat)> Table()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            return Ps(["-ax"]);
+        }
+
+        var table = new List<(int, StatLine)>();
+        try
+        {
+            foreach (var directory in Directory.EnumerateDirectories("/proc"))
+            {
+                if (int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && ReadProc(directory) is { } stat)
+                {
+                    table.Add((pid, stat));
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        return table;
+    }
+
+    // macOS has no /proc. lstart goes last because it holds spaces.
+    private static List<(int Pid, StatLine Stat)> Ps(string[] which)
+    {
+        var info = new ProcessStartInfo("/bin/ps", [.. which, "-o", "pid=,ppid=,stat=,lstart="]) { UseShellExecute = false, RedirectStandardOutput = true };
+        var rows = new List<(int, StatLine)>();
+        try
+        {
+            using var ps = Process.Start(info);
+            var output = ps?.StandardOutput.ReadToEnd() ?? string.Empty;
+            ps?.WaitForExit();
+            foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var fields = line.Split(' ', 4, StringSplitOptions.RemoveEmptyEntries);
+                if (fields.Length == 4 && int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var parent))
+                {
+                    rows.Add((pid, new StatLine(fields[2][0], parent, fields[3].Trim())));
+                }
+            }
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return [];
+        }
+
+        return rows;
+    }
 
     // State, parent pid and start time are the fields after the command name, which is in parentheses and may itself contain spaces and parentheses.
-    private static StatLine? Read(string directory)
+    private static StatLine? ReadProc(string directory)
     {
         try
         {

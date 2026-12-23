@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Host.Statuses;
 
-namespace Aw.Sindri.Host;
+namespace Aw.Sindri.Host.Wire;
 
 /// <summary>Maps a returned Result to TypedResults (a value) or ProblemDetails (an error, by its kind).</summary>
 internal static class HttpResults

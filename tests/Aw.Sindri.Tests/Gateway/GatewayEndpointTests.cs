@@ -1,7 +1,6 @@
 using System.Net;
 using Aw.Sindri.Core.Gateway;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Microsoft.Extensions.DependencyInjection;
