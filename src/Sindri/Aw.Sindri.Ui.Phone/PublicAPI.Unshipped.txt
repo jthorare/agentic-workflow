@@ -113,5 +113,5 @@ static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator !=(Aw.Sindri.Ui.Phone.
 static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator ==(Aw.Sindri.Ui.Phone.Platform.SavedComputer? left, Aw.Sindri.Ui.Phone.Platform.SavedComputer? right) -> bool
 Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.get -> string?
 Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.init -> void
-Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.get -> System.Net.Http.HttpClient?
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.get -> System.Net.Http.HttpMessageHandler?
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.init -> void
