@@ -65,6 +65,11 @@ public static class MissionRules
                 return stage.Error;
             }
 
+            if (stages.Any(s => s.Id == stage.Value.Id))
+            {
+                return Refused($"plan/tasks.json is wrong: two tasks share the id {stage.Value.Id.Value}.");
+            }
+
             stages.Add(stage.Value);
         }
 
