@@ -132,7 +132,10 @@
             <ItemsControl x:Name="NeedsYouRows" ItemsSource="{Binding NeedsYou.Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="nyvm:NeedsYouRowViewModel">
-                  <nyv:NeedsYouRow />
+                  <StackPanel>
+                    <TextBlock Classes="caption subtle" Text="{Binding GroupHeading}" IsVisible="{Binding HasGroupHeading}" Margin="24,8,24,0" />
+                    <nyv:NeedsYouRow />
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -151,6 +154,42 @@
             <Button x:Name="NeedsYouShowAll" HorizontalAlignment="Left" Classes="copy" Click="OnShowAllNeedsYou" IsVisible="{Binding NeedsYou.HasOverflow}"
                     AutomationProperties.Name="{Binding NeedsYou.OverflowText}" Margin="16,8">
               <TextBlock Classes="caption" Text="{Binding NeedsYou.OverflowText}" />
+            </Button>
+          </StackPanel>
+        </Border>
+
+        <!-- Plain notices (issue 5814): nothing to answer, so they sit under Needs you, are not counted, and go together. -->
+        <Border x:Name="NoticesPanel" Classes="panel" ClipToBounds="True" IsVisible="{Binding Notices.HasAny}" AutomationProperties.Name="{Binding Notices.Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+          <StackPanel>
+            <Border Classes="phead">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="NoticesHeading" Classes="section-title" Text="{Binding Notices.Heading}" VerticalAlignment="Center" />
+                <Button x:Name="ClearAllNotices" Grid.Column="1" Classes="copy" Click="OnClearAllNotices" IsEnabled="{Binding Notices.CanClear}" AutomationProperties.Name="{Binding Notices.ClearAllText}">
+                  <TextBlock Classes="caption" Text="{Binding Notices.ClearAllText}" />
+                </Button>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="NoticesProblem" Classes="caption" Text="{Binding Notices.Problem}" IsVisible="{Binding Notices.HasProblem}" TextWrapping="Wrap" Margin="24,8" />
+            <ItemsControl x:Name="NoticeRows" ItemsSource="{Binding Notices.Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="nyvm:NoticeRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" Margin="24,6">
+                    <StackPanel Spacing="2">
+                      <Button Classes="row-title" Click="OnOpenNotice" AutomationProperties.Name="{Binding Title}">
+                        <TextBlock Classes="body" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                      </Button>
+                      <TextBlock Classes="caption subtle" Text="{Binding Reason}" IsVisible="{Binding HasReason}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding Age}" VerticalAlignment="Center" Margin="8,0" />
+                    <Button Grid.Column="2" Classes="copy" Click="OnDismissNotice" VerticalAlignment="Center" AutomationProperties.Name="{Binding DismissName}">
+                      <TextBlock Classes="caption" Text="{Binding $parent[ItemsControl].((shell:ShellViewModel)DataContext).Notices.DismissText}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="NoticesShowAll" HorizontalAlignment="Left" Classes="copy" Click="OnShowAllNotices" IsVisible="{Binding Notices.HasOverflow}" AutomationProperties.Name="{Binding Notices.OverflowText}" Margin="16,8">
+              <TextBlock Classes="caption" Text="{Binding Notices.OverflowText}" />
             </Button>
           </StackPanel>
         </Border>

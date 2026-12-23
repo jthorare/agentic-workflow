@@ -249,6 +249,18 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<WorkflowRunSeen>(api, WorkflowRoutes.Seen(runId), MarkWorkflowRunSeenAnswer));
     }
 
+    internal List<IReadOnlyList<Aw.Sindri.Ui.Api.Notices.ShownNotice>> ClearedNotices { get; } = [];
+
+    public Task<Result<Aw.Sindri.Ui.Api.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Aw.Sindri.Ui.Api.Notices.ShownNotice> notices, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            ClearedNotices.Add(notices);
+        }
+
+        return Task.FromResult<Result<Aw.Sindri.Ui.Api.Notices.NoticesCleared>>(new Aw.Sindri.Ui.Api.Notices.NoticesCleared(notices.Count));
+    }
+
     internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
 
     public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
