@@ -163,7 +163,7 @@ internal sealed class SetupFixture
     // What the served page says when the profile file is there and unreadable.
     internal const string UnreadableFix = "The profile file is there but can't be read; check its permissions.";
 
-    internal static System.Text.Json.Nodes.JsonNode UnreadableProfile()
+    internal static JsonNode UnreadableProfile()
     {
         var list = Golden("first-run");
         foreach (var (step, why) in (ReadOnlySpan<(string, string)>)[

@@ -55,7 +55,7 @@ internal sealed class ReviewPageFixture
     // The full golden with one open group of `fileTotal` added files, `linesPerFile` lines each.
     internal static string BigDiff(int fileTotal, int linesPerFile)
     {
-        var json = ReviewPageFixture.Golden("full");
+        var json = Golden("full");
         var files = new JsonArray();
         for (var f = 0; f < fileTotal; f++)
         {
