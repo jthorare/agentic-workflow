@@ -71,7 +71,7 @@ public sealed class LinearSessionFencingTests
         using var project = JsonDocument.Parse(read.Body);
         var value = project.RootElement.GetProperty(field).GetRawText();
 
-        var answer = await host.Http.Ask(Post(Route + "/change", $$"""{"opened":{"{{field}}":{{value}}},"set":{"{{field}}":{{value}}}}""", ItemScenarios.Session("demo")));
+        var answer = await host.Http.Ask(Post(Route + "/change", $$$"""{"opened":{"{{{field}}}":{{{value}}}},"set":{"{{{field}}}":{{{value}}}}}""", ItemScenarios.Session("demo")));
 
         Assert.Equal(HttpStatusCode.OK, answer.Status);
         var after = await host.Http.Ask(Get(Route, ItemScenarios.Human(host)));
