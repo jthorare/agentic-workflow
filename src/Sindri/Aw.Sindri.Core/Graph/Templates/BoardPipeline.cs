@@ -47,7 +47,7 @@ internal static partial class BoardPipeline
         {
             Step("decision", "ask_owner", "Review the plan", Approval());
             Step("continue_plan", "condition", "Continue after the decision?", new JsonObject { ["when"] = "decision.answer != \"stop\"" }, "answered");
-            Step("human", "code", "Require a person’s answer", Code(Human, "{{decision.answeredBy}}"), "true");
+            Step("human", "code", "Require a person’s answer", Code(_human, "{{decision.answeredBy}}"), "true");
             Step("approved", "condition", "Approved for local implementation?", new JsonObject { ["when"] = "decision.answer == \"build\"" });
             Step("fresh", "board_card", "Re-read after approval", Card(), "true");
             Step("verify", "code", "Reject a changed or paused card", Code(Verify, """{"before":{{card.snapshot}},"after":{{fresh.snapshot}}}"""));

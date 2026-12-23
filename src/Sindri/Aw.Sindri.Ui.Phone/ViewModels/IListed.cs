@@ -9,4 +9,7 @@ internal interface IListed
     public string Title { get; }
 
     public string Summary { get; }
+
+    /// <summary>Gets why the last answer to it didn't count, or null for an item that takes no answer.</summary>
+    public TapNote? Why => null;
 }

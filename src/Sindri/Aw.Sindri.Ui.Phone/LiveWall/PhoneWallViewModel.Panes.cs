@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.LiveWall;

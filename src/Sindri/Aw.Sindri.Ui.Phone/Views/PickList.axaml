@@ -18,13 +18,14 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
   </UserControl.Styles>
-  <ItemsControl ItemsSource="{Binding Rows}">
+  <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="vm:ListRow">
         <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
           <StackPanel Spacing="2">
             <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
             <TextBlock Classes="phone-caption" Text="{Binding Summary}" TextWrapping="Wrap" />
+            <TextBlock Classes="phone-problem" Margin="0" Text="{x:Static vm:ListRow.NotSentText}" TextWrapping="Wrap" IsVisible="{Binding IsNotSent}" />
           </StackPanel>
         </Button>
       </DataTemplate>

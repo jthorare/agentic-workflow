@@ -17,6 +17,8 @@ internal static partial class CommandTable
         {
             case ["serve"]:
                 return await ServeCommand.Run(environment, clock, Console.Error).ConfigureAwait(false);   // in the foreground; the lease keeps a second one out
+            case ["serve", "install-daemon", .. var daemon]:
+                return await ServeDaemonVerb.Run(daemon, environment, ServeDaemonVerb.Real(), (Console.Out, Console.Error), CancellationToken.None).ConfigureAwait(false);
             case ["sandbox", "explain", .. var explain]:
                 return await SandboxExplainVerb.Run(explain, environment, Console.Out, Console.Error, CancellationToken.None).ConfigureAwait(false);
             case ["sandbox", "show", .. var show]:

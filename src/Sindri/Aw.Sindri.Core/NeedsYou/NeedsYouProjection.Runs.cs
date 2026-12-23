@@ -18,7 +18,7 @@ internal sealed partial class NeedsYouProjection
         var finished = events.Payload<WorkflowRunFinishedPayload>(recorded);
         return finished.IsError
             ? finished.Error
-            : await DeleteOfRun(rows, QuestionKind, finished.Value.RunId, long.MaxValue, cancellationToken).ConfigureAwait(false);
+            : await DeleteOfRun(rows, QuestionKind, finished.Value.RunId, clear: null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A cancelled run takes its notes and its questions with it.</summary>
@@ -30,10 +30,10 @@ internal sealed partial class NeedsYouProjection
             return cancelled.Error;
         }
 
-        var notes = await DeleteOfRun(rows, NoteKind, cancelled.Value.RunId, long.MaxValue, cancellationToken).ConfigureAwait(false);
+        var notes = await DeleteOfRun(rows, NoteKind, cancelled.Value.RunId, clear: null, cancellationToken).ConfigureAwait(false);
         return notes.IsError
             ? notes
-            : await DeleteOfRun(rows, QuestionKind, cancelled.Value.RunId, long.MaxValue, cancellationToken).ConfigureAwait(false);
+            : await DeleteOfRun(rows, QuestionKind, cancelled.Value.RunId, clear: null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The owner opened the run or dismissed its notes: the notes they could see go, one posted after that stays.</summary>
@@ -42,15 +42,18 @@ internal sealed partial class NeedsYouProjection
         var cleared = events.Payload<WorkflowNotesClearedPayload>(recorded);
         return cleared.IsError
             ? cleared.Error
-            : await DeleteOfRun(rows, NoteKind, cleared.Value.Run, cleared.Value.Through, cancellationToken).ConfigureAwait(false);
+            : await DeleteOfRun(rows, NoteKind, cleared.Value.Run, cleared.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Deletes one run's rows of a kind that were recorded at or before a ledger sequence; other runs' rows stay.</summary>
-    private static async ValueTask<Result<Unit>> DeleteOfRun(IViewRows rows, string kind, WorkflowRunId run, long through, CancellationToken cancellationToken)
+    /// <summary>Deletes one run's rows of a kind, restricted to the notes the owner selected when clearing.</summary>
+    private static async ValueTask<Result<Unit>> DeleteOfRun(IViewRows rows, string kind, WorkflowRunId run, WorkflowNotesClearedPayload? clear, CancellationToken cancellationToken)
     {
+        var through = clear?.Through ?? long.MaxValue;
+        var sequences = clear?.Sequences?.ToHashSet();
+        var subject = NeedsYouRows.RunSubject(run);
         var held = await rows.Where<NeedsYouRowRecord>(ViewNames.NeedsYou, ViewColumn.Kind, kind, cancellationToken).ConfigureAwait(false);
         return held.IsError
             ? held.Error
-            : await DeleteAll(rows, held.Value.Where(r => r.Row.Subject.Id == NeedsYouRows.RunSubject(run) && r.Sequence <= through), cancellationToken).ConfigureAwait(false);
+            : await DeleteAll(rows, held.Value.Where(r => r.Row.Subject.Id == subject && r.Sequence <= through && (sequences is null || sequences.Contains(r.Sequence))), cancellationToken).ConfigureAwait(false);
     }
 }
