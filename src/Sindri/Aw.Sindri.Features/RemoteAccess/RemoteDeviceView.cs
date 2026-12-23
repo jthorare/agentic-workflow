@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.RemoteAccess;
@@ -11,5 +12,10 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="RevokedAt">When it was revoked, or null.</param>
 internal sealed record RemoteDeviceView(DeviceId Id, string Name, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt)
 {
-    internal static RemoteDeviceView From(PairedDevice device) => new(device.Id, device.Name, device.PairedAt, device.LastSeenAt, device.ExpiresAt, device.RevokedAt);
+    /// <summary>Gets the actor that made the pair code this device used: who let it in.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PairedBy { get; init; }
+
+    internal static RemoteDeviceView From(PairedDevice device) =>
+        new(device.Id, device.Name, device.PairedAt, device.LastSeenAt, device.ExpiresAt, device.RevokedAt) { PairedBy = device.PairedBy };
 }

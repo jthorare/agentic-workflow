@@ -85,6 +85,22 @@ internal sealed class CallerHeaders
         var headers = request.Headers;
         headers.Add(SindriHeaders.Caller, reason is null ? "human" : "session");
         headers.Add(SindriHeaders.Client, reason is null && session.Prover ? "prover" : "cli");
+        await AddToken(request, session, cancellationToken).ConfigureAwait(false);
+
+        if (session.Launch is { } launch)
+        {
+            headers.Add(SindriHeaders.Launch, launch);
+        }
+
+        if (_withRepo && await Repo(cancellationToken).ConfigureAwait(false) is { } repo)
+        {
+            headers.Add(SindriHeaders.Repo, repo.Value);
+        }
+    }
+
+    private async ValueTask AddToken(HttpRequestMessage request, AgentSession session, CancellationToken cancellationToken)
+    {
+        var headers = request.Headers;
         if (_token is { } token)
         {
             if (session.Terminal)
@@ -97,16 +113,6 @@ internal sealed class CallerHeaders
         else if (IsPairMint(request.RequestUri) && await Stored(cancellationToken).ConfigureAwait(false) is { } proof)
         {
             headers.Add(SindriHeaders.Token, proof.Value);   // still a session: the token only shows it can read Sindri's home, which no sandbox can
-        }
-
-        if (session.Launch is { } launch)
-        {
-            headers.Add(SindriHeaders.Launch, launch);
-        }
-
-        if (_withRepo && await Repo(cancellationToken).ConfigureAwait(false) is { } repo)
-        {
-            headers.Add(SindriHeaders.Repo, repo.Value);
         }
     }
 
