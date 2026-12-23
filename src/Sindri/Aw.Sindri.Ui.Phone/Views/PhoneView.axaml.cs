@@ -34,6 +34,15 @@ internal sealed partial class PhoneView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
+    /// <inheritdoc />
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+
+        // why: folding the phone changes the height that the keyboard's place is measured against
+        Fit();
+    }
+
     private void OnEdges(object? sender, SafeAreaChangedArgs e) => Fit();
 
     private void OnKeyboard(object? sender, InputPaneStateEventArgs e) => Fit();
@@ -41,8 +50,9 @@ internal sealed partial class PhoneView : UserControl
     /// <summary>How much of the bottom edge the keyboard covers.</summary>
     /// <param name="state">Whether it is up.</param>
     /// <param name="occluded">Where the phone says it is. iOS gives its size also as it goes away, so the size alone says nothing.</param>
+    /// <param name="height">The app's height. A keyboard that iOS puts below it covers nothing, though iOS calls it open.</param>
     /// <returns>The height, or 0.</returns>
-    internal static double Covered(InputPaneState? state, Rect occluded) => state == InputPaneState.Open ? occluded.Height : 0;
+    internal static double Covered(InputPaneState? state, Rect occluded, double height) => state == InputPaneState.Open ? Math.Clamp(height - occluded.Y, 0, occluded.Height) : 0;
 
     /// <summary>Keeps the screen clear of the phone's edges and its keyboard, with the box being typed in on the screen.</summary>
     /// <param name="edges">The phone's safe area.</param>
@@ -60,5 +70,5 @@ internal sealed partial class PhoneView : UserControl
         }
     }
 
-    private void Fit() => Fit(_insets?.SafeAreaPadding ?? default, Covered(_keyboard?.State, _keyboard?.OccludedRect ?? default));
+    private void Fit() => Fit(_insets?.SafeAreaPadding ?? default, Covered(_keyboard?.State, _keyboard?.OccludedRect ?? default, Bounds.Height));
 }
