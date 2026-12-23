@@ -62,6 +62,21 @@ public sealed class NeedsYouFlowTests : IDisposable
         Assert.DoesNotContain("POST /sindri/decisions/DEC-1", _sindri.Calls, StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData(""","highRisk":null""", 1)]
+    [InlineData(""","highRisk":true""", 1)]
+    [InlineData(""","highRisk":false""", 0)]
+    public async Task A_yes_asks_for_the_owner_unless_the_row_is_said_to_be_low_risk(string risk, int asked)
+    {
+        _sindri.On("GET /sindri/needs-you", Rows.Replace("\"recordedOnly\":false", "\"recordedOnly\":false" + risk, StringComparison.Ordinal));
+        await _tab.Load();
+
+        await _tab.Cards[0].Choices[1].Send.Run();
+
+        Assert.Equal(asked, _owner.Asked.Count);
+    }
+
     [Fact]
     public async Task A_connection_that_drops_on_the_answer_sends_it_once_and_reads_again()
     {

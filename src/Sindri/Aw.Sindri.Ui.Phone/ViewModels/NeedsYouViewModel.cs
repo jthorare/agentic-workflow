@@ -89,7 +89,7 @@ internal sealed class NeedsYouViewModel : ObservableObject
         row.Title,
         row.Reason,
         decision?.Question,
-        decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o))]);
+        decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, row.HighRisk != false))]);
 
     // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. An answer in words can be a yes, so it asks too.
     private NeedsYouCard? Question(NeedsYouRowView row)
@@ -113,14 +113,15 @@ internal sealed class NeedsYouViewModel : ObservableObject
             ? Task.CompletedTask
             : Send(asksOwner: true, async () => await _api.AnswerQuestion(_address(), run, node, new AnswerQuestionBodyView(text, item), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
 
-    private NeedsYouChoice Choice(string decision, DecisionOptionView option) =>
-        new(option.Label, !option.RejectLike, new PhoneCommand(() => Answer(decision, option)));
+    private NeedsYouChoice Choice(string decision, DecisionOptionView option, bool highRisk) =>
+        new(option.Label, !option.RejectLike, new PhoneCommand(() => Answer(decision, option, highRisk)));
 
-    private Task Answer(string decision, DecisionOptionView option) => Send(
-        !option.RejectLike,
+    // A yes asks for the phone's owner unless Sindri says the row is not high risk. No risk sent counts as high.
+    private Task Answer(string decision, DecisionOptionView option, bool highRisk) => Send(
+        highRisk && !option.RejectLike,
         async () => await _api.Decide(_address(), decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
 
-    // One send at a time, never again by itself. Sindri sends no risk for a row, so every yes asks for the phone's owner.
+    // One send at a time, never again by itself. Sindri sends no risk for a workflow's question, so each answer to one asks for the phone's owner.
     private async Task Send(bool asksOwner, Func<Task<Error?>> call)
     {
         if (_answering)
