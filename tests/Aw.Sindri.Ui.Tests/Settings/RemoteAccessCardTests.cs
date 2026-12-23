@@ -250,10 +250,10 @@ public sealed class RemoteAccessCardTests
             await Task.Delay(5, Ct);
         }
 
-        Assert.Single(card.Devices);
+        _ = Assert.Single(card.Devices);
         shown = false;
         _clock.Advance(TimeSpan.FromSeconds(5));
-        await watch.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await watch.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Ct);
     }
 
     [Fact]
