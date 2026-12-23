@@ -22,7 +22,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
     private const string Restart = "/sindri/mate/restart";
 
     private readonly GatedStarter _starter = new();
-    private readonly FakeSessionHost _sessions = new();
+    private readonly FakeSessionHost _sessions = new() { AnswersPresence = true };
     private readonly RemoteHost _host;
 
     public RemoteMateTests()
@@ -257,6 +257,8 @@ public sealed class RemoteMateTests : IAsyncLifetime
     private sealed class NoRex : IMateRexHost
     {
         public ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken) => ValueTask.FromResult<MateRexBlock?>(null);
+
+        public ValueTask<bool?> Presence(CancellationToken cancellationToken) => ValueTask.FromResult<bool?>(false);
 
         public ValueTask<Result<MateRexBlock?>> Start(string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<MateRexBlock?>>((MateRexBlock?)null);

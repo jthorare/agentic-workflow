@@ -31655,6 +31655,7 @@ const Aw.Sindri.Core.Mate.MateSession.Name = "snd-mate" -> string!
 const Aw.Sindri.Core.Mate.MateSession.RexLabel = "sindri-mate" -> string!
 Aw.Sindri.Core.Mate.IMateRexHost
 Aw.Sindri.Core.Mate.IMateRexHost.Find(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateRexBlock?>
+Aw.Sindri.Core.Mate.IMateRexHost.Presence(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
 Aw.Sindri.Core.Mate.IMateRexHost.Start(string! workDir, System.Collections.Generic.IReadOnlyList<string!>! argv, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! env, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRexBlock?>!>
 Aw.Sindri.Core.Mate.IMateRexHost.Stop(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Mate.MateRexBlock
@@ -32341,6 +32342,7 @@ Aw.Sindri.Core.Mate.IMateCursorStore.Save(Aw.Sindri.Core.Mate.MateProgress! prog
 static readonly Aw.Sindri.Core.SindriErrors.MateWatchBusy -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateCursorRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateStandingUnknown -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.get -> bool
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.init -> void
 Aw.Sindri.Core.Remote.PairedDevice.PairedBy.get -> string?

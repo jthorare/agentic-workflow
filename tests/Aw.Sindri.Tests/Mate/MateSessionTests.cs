@@ -20,7 +20,7 @@ public sealed class MateSessionTests : IDisposable
 {
     private static readonly AgentEntry _claude = new(AgentId.From("claude-code"), Label: "Claude Code", Bin: "claude", ProcessName: "claude", Transcripts: null, Resume: null);
     private readonly string _home = Directory.CreateTempSubdirectory("aw-mate-").FullName;
-    private readonly FakeSessionHost _host = new();
+    private readonly FakeSessionHost _host = new() { AnswersPresence = true };
     private readonly FakeEnvironment _environment = new();
     private readonly MateLaunchRegistry _launch;
 
@@ -237,7 +237,7 @@ public sealed class MateSessionTests : IDisposable
         private int _inside;
     }
 
-    private sealed class NeverStops : ICommandGate
+    internal sealed class NeverStops : ICommandGate
     {
         public ValueTask<IDisposable?> Enter(CancellationToken cancellationToken) => ValueTask.FromResult<IDisposable?>(null);
     }
@@ -249,6 +249,8 @@ public sealed class MateSessionTests : IDisposable
         public IReadOnlyDictionary<string, string>? LastEnv { get; private set; }
 
         public ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken) => ValueTask.FromResult(_current);
+
+        public ValueTask<bool?> Presence(CancellationToken cancellationToken) => ValueTask.FromResult<bool?>(_current is not null);
 
         public ValueTask<Result<MateRexBlock?>> Start(string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env, CancellationToken cancellationToken)
         {

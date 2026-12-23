@@ -28,6 +28,9 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
     }
 
     /// <inheritdoc/>
+    public ValueTask<bool?> Presence(CancellationToken cancellationToken) => ValueTask.FromResult<bool?>(false);
+
+    /// <inheritdoc/>
     public async ValueTask<Result<MateRexBlock?>> Start(
         string workDir,
         IReadOnlyList<string> argv,
