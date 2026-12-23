@@ -122,10 +122,11 @@ public sealed class PhoneMateTests
         await mate.Act.Run();
         await mate.Confirm.Run();
 
+        Assert.Contains("not running", mate.Message, StringComparison.Ordinal);
+
         await mate.Refresh(Cancel);
 
         Assert.Equal(1, _restarts);
-        Assert.Contains("not running", mate.Message, StringComparison.Ordinal);
     }
 
     [Fact]
