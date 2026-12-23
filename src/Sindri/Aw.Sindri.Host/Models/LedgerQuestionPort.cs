@@ -31,6 +31,7 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         var by = callers.Current?.Actor ?? "service:workflow";
         var payload = new WorkflowQuestionPayload(ask.Run, ask.Node, scrubber.Scrub(ask.Question), [.. ask.Choices.Select(scrubber.Scrub)], Scrubbed(ask.Default), ask.TimeoutAt, by)
         {
+            FreeText = ask.FreeText,
             Item = ask.Item,
             BatchWorkflow = ask.BatchWorkflow,
             Observed = Scrubbed(ask.Observed),

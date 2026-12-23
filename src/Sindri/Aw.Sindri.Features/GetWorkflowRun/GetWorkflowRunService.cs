@@ -80,7 +80,7 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
             if (asked.Value is { } open)
             {
                 var payload = open.Payload;
-                found[(row.NodeId, row.ItemIndex)] = new StepQuestion(payload.Question, payload.Choices, payload.Observed, payload.Recommended, open.Sequence);
+                found[(row.NodeId, row.ItemIndex)] = new StepQuestion(payload.Question, payload.Choices, payload.Observed, payload.Recommended, open.Sequence, payload.FreeText);
             }
         }
 

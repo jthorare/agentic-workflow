@@ -77,6 +77,38 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_send_whose_screen_cannot_be_read_needs_no_release_and_is_not_called_delivered()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Unchecked;
+
+        var first = await w.Reply(First);
+        var repeated = await w.Reply(First);
+        var next = await w.Reply(Second);
+
+        Assert.Equal("sent", first.Value.Outcome);
+        Assert.Equal("sent", repeated.Value.Outcome);
+        Assert.Equal("sent", next.Value.Outcome);
+        Assert.Equal(2, w.Terminal.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_reply_to_an_agent_that_asks_to_pick_is_refused_and_says_so()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Asking;
+
+        var refused = await w.Reply(First);
+        w.Terminal.Next = CardReplySend.Sent;
+        var next = await w.Reply(Second);
+
+        Assert.Contains("pick an option", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("delivered", next.Value.Outcome);
+    }
+
+    [Fact]
     public async Task A_release_by_a_launched_session_names_that_launch()
     {
         var w = await World.Start(_home.Path);

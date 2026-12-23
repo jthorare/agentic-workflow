@@ -14,6 +14,9 @@ public sealed record CardReplyState(string Availability, string? Route = null, s
     /// <summary>The answers the question takes; empty when it takes any text.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];
 
+    /// <summary>True when a question with choices also takes a typed answer.</summary>
+    public bool FreeText { get; init; }
+
     /// <summary>What was seen that led to the question, or null.</summary>
     public string? Observed { get; init; }
 

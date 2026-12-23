@@ -227,7 +227,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
             Block(asked.Question),
             OptionalBlock(asked.Observed),
             options,
-            TakesText: options.Count == 0,
+            TakesText: options.Count == 0 || asked.FreeText,
             OptionalLine(asked.Recommended),
             OptionalBlock(asked.Tradeoff),
             proof,

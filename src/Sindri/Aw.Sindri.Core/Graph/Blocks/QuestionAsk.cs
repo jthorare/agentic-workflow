@@ -17,6 +17,9 @@ public sealed record QuestionAsk(WorkflowRunId Run, NodeId Node, string Question
     /// <summary>The id of the workflow that waits for the answer when it is not the run's own (the batch's child workflow of a loop item); null for the run's own.</summary>
     public string? BatchWorkflow { get; init; }
 
+    /// <summary>True when a question with choices also takes a typed answer.</summary>
+    public bool FreeText { get; init; }
+
     /// <summary>The behaviour that was seen and led to the question (issue 5251), or null.</summary>
     public string? Observed { get; init; }
 
