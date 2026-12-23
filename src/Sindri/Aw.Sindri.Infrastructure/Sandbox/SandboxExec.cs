@@ -76,7 +76,11 @@ internal sealed class SandboxExec(ISandbox sandbox, ISessionCap cap, EgressServi
         }
         finally
         {
-            if (running is not null)
+            if (platform.Loopback is { } registry)
+            {
+                _ = await registry.Release(plan.Launch).ConfigureAwait(false);   // releases the listeners it holds for this exec
+            }
+            else if (running is not null)
             {
                 await running.DisposeAsync().ConfigureAwait(false);
             }
@@ -103,7 +107,9 @@ internal sealed class SandboxExec(ISandbox sandbox, ISessionCap cap, EgressServi
     private async Task<Result<Started>> Start(SandboxPlan plan, IReadOnlyList<string> command, ScopeLimits limits, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var listeners = egress.Start(plan.Network, EgressCaps.Default);
+        var listeners = platform.Loopback is { } registry
+            ? await registry.Start(plan.Launch, plan.Network, denials: null).ConfigureAwait(false)
+            : egress.Start(plan.Network, EgressCaps.Default);
         if (listeners.IsError)
         {
             return listeners.Error;

@@ -41,6 +41,9 @@ internal sealed partial class TmuxTerminalPaneSource
 
         internal TmuxControlLease? Control { get; private set; }
 
+        // why: a paused pane stays paused, whatever the tick
+        private TimeSpan UntilNext(TerminalPollStep step) => step.Wait is { } rate ? tick ?? rate : Timeout.InfiniteTimeSpan;
+
         internal void Join(TmuxControlHub hub)
         {
             if (!_mayAttach)

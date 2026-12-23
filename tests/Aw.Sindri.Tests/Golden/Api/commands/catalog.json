@@ -1034,6 +1034,25 @@
       "confirm": null
     },
     {
+      "action": "ImportMission",
+      "class": "request",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session",
+        "service"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions",
+      "cli": "sindri mission import <dir>",
+      "ui": "pending:Missions",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ImportTodoNote",
       "class": "request",
       "allowedCallers": [
@@ -2670,6 +2689,24 @@
       "method": "POST",
       "route": "/sindri/boards/{board}/bindings/{binding}/state",
       "cli": "sindri board binding state <board> <binding> [--paused] [--disabled]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetBoardCardDetails",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/details",
+      "cli": "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

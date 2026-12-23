@@ -22,7 +22,7 @@ public sealed class WorktreeVerbsTests : IDisposable
     /// <summary>The answer of a control plane that predates --base: the tree is made, and no baseCommit says where.</summary>
     private const string OldBuildCreated = """{"worktreeId":"wt_0123456789ab","path":"/wt/demo/bugfix-eng-1-a1","repo":"demo","branch":"bugfix/eng-1-a1","strategy":"git_worktree","reclaimable":false,"tracked":true,"dirty":false,"merged":false,"missing":false,"owner":"human:cli"}""";
 
-    [Fact]
+    [Fact, Trait("Lane", "unit")]
     public void A_tree_git_is_deleting_is_printed_as_being_removed_with_the_time_its_remove_began()
     {
         var removing = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/big", "demo", "feat/big", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human:cli",

@@ -17,9 +17,13 @@ internal static class SindriHostServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddSindriHost(this IServiceCollection services) => services
         .AddSingleton<ProcessShutdown>()
+        .AddSingleton<RemoteLink.TunnelWatcherSwitch>().AddSingleton<Core.Tunnel.ITunnelWatcher>(static sp => sp.GetRequiredService<RemoteLink.TunnelWatcherSwitch>())   // 'sindri remote connect' prints the tunnel's changes (Ph11)
+        .AddScoped(static sp => new RemoteLink.LinkPieces(sp.GetRequiredService<Aw.RemoteLink.Core.ISshTransport>(), sp.GetRequiredService<Aw.RemoteLink.Core.ILinkHttp>(), sp.GetRequiredService<Aw.RemoteLink.Core.ILinkKeys>(), sp.GetRequiredService<Aw.RemoteLink.Core.ISindriAnswers>()))
+        .AddScoped<Core.Tunnel.IHostTunnel, RemoteLink.LinkTunnel>()
         .AddSingleton<IShutdown>(static sp => sp.GetRequiredService<ProcessShutdown>())
         .AddSingleton<IExitCode, ProcessExitCode>()
         .AddSingleton<ICommandCatalog, CommandCatalog>()
+        .AddSingleton<Core.Missions.IMissionPlanReader, Missions.MissionPlanReader>()   // the packet rules live in Aw.Packets.Core; Features is at its project limit
         .AddSingleton<Projector>()
         .AddSingleton<Endpoints.IProjectFencing, Mcp.ProjectFencing>()   // a session's Projects answer is fenced like sindri_projects' (the fence is in Mcp; Endpoints cannot name it)
         .AddSingleton<Endpoints.IMemoryFencing, Mcp.MemoryFencing>()   // a session memory read is fenced like the memory tools answers

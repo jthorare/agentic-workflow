@@ -164,6 +164,7 @@ public static class EventCatalog
         new(EventTypes.BoardCardAdded, Public: true, typeof(BoardEventPublic), "board.card.added:<card>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardMoved, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardPrBound, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardDetailsSet, Public: true, typeof(BoardEventPublic), "board.card.details.set:<card>:<commandId>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardFlagsSet, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardReplyRequested, Public: true, typeof(BoardEventPublic), "board.card.reply.requested:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardReplied, Public: true, typeof(BoardEventPublic), "board.card.replied:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },

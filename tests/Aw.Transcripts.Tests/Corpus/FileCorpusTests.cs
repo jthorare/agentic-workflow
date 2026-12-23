@@ -13,6 +13,25 @@ public sealed class FileCorpusTests : IDisposable
     private readonly TempRoots _roots = new();
 
     [Fact]
+    public async Task The_last_reply_of_a_session_is_found_by_its_id()
+    {
+        _ = StandardFiles.Write(_roots);
+
+        Assert.Equal("Shipped.", await _roots.Corpus().Of("fork", CancellationToken.None));
+        Assert.Null(await _roots.Corpus().Of("no-such-session", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_file_longer_than_the_tail_still_gives_its_last_reply()
+    {
+        var filler = ClaudeLines.ToolResult(_t, new string('x', 1024 * 1024));
+        _ = _roots.Write("claude/projects/-work-long/long.jsonl", _t,
+            [filler, filler, filler, filler, filler, ClaudeLines.Assistant(_t, "Which one do you want?")]);
+
+        Assert.Equal("Which one do you want?", await _roots.Corpus().Of("long", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Antigravity_reads_humans_replies_and_tool_names_and_skips_malformed_steps()
     {
         var path = Path.Combine(_roots.Root, "11111111-2222-3333-4444-555555555555.db");

@@ -336,13 +336,28 @@ internal sealed partial class FakeSindriApi
         return (list, removed);
     }
 
+    internal List<LinkBoardCardBody> LinkedCards { get; } = [];
+
+    public Task<Result<BoardCardChangedResult>> LinkBoardCard(Uri api, LinkBoardCardBody body, CancellationToken cancellationToken)
+    {
+        LinkedCards.Add(body);
+        return Task.FromResult<Result<BoardCardChangedResult>>(BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
+    }
+
     internal CardReplyDetailView CardReplies { get; set; } = new();
 
     public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
         Task.FromResult<Result<CardReplyDetailView>>(CardReplies);
 
-    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "delivered"));
+    internal List<CardReplyBody> SentReplies { get; } = [];
+
+    internal string ReplyOutcome { get; set; } = "delivered";
+
+    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken)
+    {
+        SentReplies.Add(body);
+        return Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, ReplyOutcome));
+    }
 
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
         Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
@@ -402,6 +417,23 @@ internal sealed partial class FakeSindriApi
         return BoardWriteError is { } refused
             ? Held<BoardCardChangedResult>(call, refused)
             : Held<BoardCardChangedResult>(call, new BoardCardChangedResult());
+    }
+
+    /// <summary>The detail saves received.</summary>
+    public List<SetBoardCardDetailsBody> DetailSaves { get; } = [];
+
+    public Task<Result<BoardCardChangedResult>> SetBoardCardDetails(Uri api, SetBoardCardDetailsBody body, CancellationToken cancellationToken)
+    {
+        var call = $"details {body.Card}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+            DetailSaves.Add(body);
+        }
+
+        return BoardWriteError is { } refused
+            ? Held<BoardCardChangedResult>(call, refused)
+            : Held<BoardCardChangedResult>(call, new BoardCardChangedResult(new BoardCardRowView(body.Card, "Todo", "saved")));
     }
 
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken)

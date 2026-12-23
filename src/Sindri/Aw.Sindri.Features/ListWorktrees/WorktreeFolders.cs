@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Worktrees;
@@ -36,6 +37,9 @@ internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree t
     /// <param name="view">The row.</param>
     /// <returns>The time, or null when no remove of it runs or nobody tracks it.</returns>
     internal DateTimeOffset? RemovingSince(WorktreeView view) => view.WorktreeId is { } id ? removals.Since(id) : null;
+
+    /// <summary>The same for a tracked record, before its row is built.</summary>
+    internal DateTimeOffset? RemovingSince(ManagedWorktree worktree) => removals.Since(WorktreeId.From(worktree.Ref));
 
     private string Real(string path)
     {

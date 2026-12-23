@@ -14,4 +14,7 @@ public enum CheckKind
 
     /// <summary>Anything else, a 403 or a 503 included. It does not end the phone's access.</summary>
     Other,
+
+    /// <summary>The computer's Sindri said it can't read its own data (503, 'SND-REMOTE-009'). It says nothing about the credential.</summary>
+    DataUnreadable,
 }

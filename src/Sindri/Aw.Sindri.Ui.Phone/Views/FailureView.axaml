@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.FailureView"
+             x:DataType="vm:FailureViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Computers" Command="{Binding Back}" />
+      <TextBlock Classes="phone-title" Text="{Binding Name}" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Classes="centered">
+        <Border Classes="glyph" Classes.primary="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Primary}}" Classes.warning="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Warning}}" Classes.error="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Error}}"><TextBlock Text="{Binding Mark}" /></Border>
+        <TextBlock Classes="phone-heading" Text="{Binding Title}" />
+        <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String"><TextBlock Classes="phone-text" Margin="0,0,0,8" Text="{Binding}" /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="phone-code" IsVisible="{Binding Code, Converter={x:Static ObjectConverters.IsNotNull}}"><SelectableTextBlock Classes="phone-mono" Text="{Binding Code}" /></Border>
+        <ItemsControl ItemsSource="{Binding Buttons}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FailureChoice">
+              <Button Classes="phone" Classes.primary="{Binding IsPrimary}" Classes.quiet="{Binding IsQuiet}" Margin="0,4,0,8" Content="{Binding Label}" Command="{Binding Tap}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

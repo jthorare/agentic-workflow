@@ -31,6 +31,8 @@ internal sealed class ScratchSshd : IDisposable
 
     internal string AuthorizedKeys => Path.Combine(Home, ".ssh", "authorized_keys");
 
+    internal string HostKey => Path.Combine(_root.FullName, "host_key");
+
     internal string Log => File.ReadAllText(Path.Combine(_root.FullName, "sshd.log"));
 
     /// <summary>Starts a server that lets <paramref name="key"/> in, or skips the test on a box with no sshd program.</summary>
@@ -101,7 +103,7 @@ internal sealed class ScratchSshd : IDisposable
         [
             string.Create(CultureInfo.InvariantCulture, $"Port {Port}"),
             "ListenAddress 127.0.0.1",
-            "HostKey " + Keygen(At("host_key")),
+            "HostKey " + Keygen(HostKey),
             "PidFile none",
             "AuthorizedKeysFile " + AuthorizedKeys,
             "UsePAM no",

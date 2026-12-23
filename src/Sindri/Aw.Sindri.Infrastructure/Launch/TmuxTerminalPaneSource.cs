@@ -10,12 +10,12 @@ using Aw.Sindri.Core.Sessions;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// The tmux <see cref="ITerminalPaneSource"/> (agents spec §15.7, way C): polls 'capture-pane -e -p' on one pane id only while the stream is open, at the rate
-/// <see cref="TerminalPoll"/> gives for the pane's attention, and on a control client's word that the pane wrote (no faster, but for a moment after a key), and types with 'send-keys' and 'paste-buffer -p' through the
-/// a buffer of each paste's own (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
-/// its environment. While a session is viewed a control client is attached to it (<see cref="TmuxControlHub"/>); it never enters copy-mode or resizes a foreign window. It logs no frame or key.
+/// Polls one visible tmux pane at the rate set by <see cref="TerminalPoll"/>. Control client output wakes the poll, with faster captures after a key.
+/// Each paste uses its own <see cref="TmuxPasteBuffer"/>. Calls pass <see cref="TmuxAllowlist"/> and drop TMUX from the environment.
+/// <see cref="TmuxControlHub"/> attaches while the session is viewed. It never enters copy-mode or resizes a foreign window. No frames or keys are logged.
+/// Tests can set a long tick to isolate wake events (issue 5921).
 /// </summary>
-internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator, Action<string>? warn = null, TimeProvider? time = null, int clients = 32) : ITerminalPaneSource, IDisposable
+internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator, Action<string>? warn = null, TimeProvider? time = null, int clients = 32, TimeSpan? tick = null) : ITerminalPaneSource, IDisposable
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
@@ -31,7 +31,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
 
 #pragma warning disable CA2000 // disposed in the finally below on every failure path; on success it is handed to the caller
-        PaneStream? stream = new(options, found.Value);
+        PaneStream? stream = new(options, found.Value, tick);
 #pragma warning restore CA2000
         try
         {
@@ -55,7 +55,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
     }
 
-    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target) : IOpenTerminalPane
+    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target, TimeSpan? tick) : IOpenTerminalPane
     {
         private readonly SemaphoreSlim _kick = new(0, 1);
         private readonly Lock _view = new();   // guards _back, _hist, _alt and _seenBack: the pump reads them, the receive loop sets them
@@ -120,7 +120,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
                 // A visible program may not have drawn the echo yet. Retry once if the wake saw no change.
                 var retry = kicked && !step.Emit && step.Wait is not null;
-                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : step.Wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : UntilNext(step), cancellationToken).ConfigureAwait(false);
             }
         }
 

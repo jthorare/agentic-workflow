@@ -53,6 +53,23 @@ public sealed class PrTriggerEligibilityTests
     }
 
     [Theory]
+    [InlineData("open", true)]
+    [InlineData("", true)]   // the read failed: unknown is not closed
+    [InlineData("closed", false)]
+    public void A_comment_on_a_closed_pull_request_starts_no_run(string state, bool wanted)
+    {
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["repo"] = "jthorare/agentic-workflow",
+            ["author"] = "jthorare",
+            ["prState"] = state,
+        };
+        var polled = new PolledEvent("github:27571", new EventKind("github.pr.comment"), DateTimeOffset.UnixEpoch, fields);
+
+        Assert.Equal(wanted, TriggerMatch.Wants(Filter("event-pr-review-comment", "comment"), ConnectionSamples.Name("github", "personal"), polled));
+    }
+
+    [Theory]
     [InlineData("success")]
     [InlineData("pending")]
     public void Checks_must_fail_before_the_fix_runs(string conclusion)

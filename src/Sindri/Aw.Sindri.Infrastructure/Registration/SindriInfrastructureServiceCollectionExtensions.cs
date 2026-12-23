@@ -186,7 +186,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
         return services
             .AddSingleton<IIdGenerator, GuidV7Ids>().AddSingleton<IProcessProbe, PosixProcessProbe>()
             .AddSingleton<LedgerDatabase>().AddSingleton<IStoreCheckpoints>(static sp => new SqliteStoreCheckpoints([sp.GetRequiredService<SindriSettings>().LedgerPath, sp.GetRequiredService<SindriSettings>().ViewsPath]))   // #2221: the tick that truncates both logs
-            .AddSingleton<SqliteLedger>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
+            .AddSingleton<SqliteLedger>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
             .AddSingleton<IMirroredSequences, SqliteMirroredSequences>()   // API P13: which ledger row mirrors a Temporal event
             .AddSingleton<ILease, SqliteLease>()
             .AddSingleton<ViewsDatabase>()
@@ -210,7 +210,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IChallenges, ProcessChallenges>()
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
-            .AddToolkitInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
+            .AddToolkitInfrastructure(environment).AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
             .AddSingleton<IHarnessVersions, CommandHarnessVersions>()
             .AddSingleton<IOsNotifier, OsascriptNotifier>()          // engine P6 unit (c): the only OS notifier (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
