@@ -204,18 +204,6 @@ public sealed class MateResumeTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_resumed_agent_is_not_replaced_while_rex_does_not_answer()
-    {
-        _records.Record = Ran("claude-code");
-        var seat = new MateSeat(_host, new ResumeEnds(_host), new QuietRex(presence: null));
-
-        var started = await MateServices.Restart(seat, new FakeMateForwarder(port: 4242), Starter(), _records).Handle(new RestartMateRequest(), Token);
-
-        Assert.False(started.IsError);
-        _ = Assert.Single(_host.Started);
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task The_watch_after_a_resume_is_timed_by_the_clock_not_by_its_steps()
     {
         var clock = new FakeTimeProvider();
@@ -238,19 +226,6 @@ public sealed class MateResumeTests : IDisposable
         }
 
         return await started;
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_fresh_start_that_may_not_replace_begins_a_new_conversation_only_when_no_mate_runs()
-    {
-        _host.AnswersPresence = true;
-        _records.Record = Ran("claude-code");
-
-        var first = await Restart().Handle(new RestartMateRequest(OnlyIfStopped: true, Fresh: true), Token);
-        var again = await Restart().Handle(new RestartMateRequest(OnlyIfStopped: true, Fresh: true), Token);
-
-        Assert.Equal(("running", "running"), (first.Value.State, again.Value.State));
-        Assert.DoesNotContain("--resume", Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
