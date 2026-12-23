@@ -83,7 +83,7 @@ internal sealed partial class GraphAgentLoop
         }
     }
 
-    private async Task<TimerResumed> Resume(AgentWait wait, AgentNodeRef reference, string timer, string ended)
+    private static async Task<TimerResumed> Resume(AgentWait wait, AgentNodeRef reference, string timer, string ended)
     {
         TimerResumed resumed;
         do
