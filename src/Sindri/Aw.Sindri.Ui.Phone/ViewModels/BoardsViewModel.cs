@@ -29,9 +29,10 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Reload = new PhoneCommand(Load);
     }
 
-    /// <summary>Gets the boards to pick from, empty with one board.</summary>
+    /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
     public ListDetail Panes { get; }
 
+    /// <summary>Gets the boards to pick from, empty with one board.</summary>
     public IReadOnlyList<PhoneChoice> Boards { get; private set => Set(ref field, value); } = [];
 
     /// <summary>Gets the columns of the board.</summary>
@@ -183,6 +184,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private Task Pick(string board)
     {
         _boardId = board;
+        Panes.Forget();
         return Load();
     }
 

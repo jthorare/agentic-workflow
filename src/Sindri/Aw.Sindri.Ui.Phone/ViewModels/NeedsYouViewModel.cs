@@ -30,6 +30,7 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what waits.</summary>
     public IReadOnlyList<NeedsYouCard> Cards => _cards;
 
+    /// <summary>Gets what waits as a list with the picked one beside it.</summary>
     public ListDetail Panes { get; }
 
     /// <inheritdoc />

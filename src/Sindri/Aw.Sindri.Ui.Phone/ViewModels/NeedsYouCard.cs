@@ -7,11 +7,12 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Choices">The answers, the ones that change nothing first.</param>
 internal sealed record NeedsYouCard(string Title, string Line, string? Question, IReadOnlyList<NeedsYouChoice> Choices) : IListed
 {
-    /// <summary>Gets everything it shows and does, as one text: a read that gives the same leaves the card on the screen alone.</summary>
+    /// <summary>Gets which card it is. It stays the same while its texts change.</summary>
     public required string Id { get; init; }
 
     string IListed.Summary => Line;
 
+    /// <summary>Gets everything it shows and does, as one text: a read that gives the same leaves the card on the screen alone.</summary>
     internal required string Key { get; init; }
 
     /// <summary>Gets a value indicating whether it can't be answered here.</summary>

@@ -37,24 +37,9 @@
               </StackPanel>
             </Border>
           </DataTemplate>
-  </UserControl.Resources>
-  <UserControl.Styles>
-    <Style Selector="Button.phone.choice">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
-      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
-      <Setter Property="Margin" Value="0,0,6,6" />
-    </Style>
-    <Style Selector="Button.phone.choice.on">
-      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
-    </Style>
-  </UserControl.Styles>
-  <Grid ColumnDefinitions="2*,3*">
-  <ScrollViewer Grid.ColumnSpan="{Binding Panes.ListSpan}">
-    <StackPanel Margin="16,0,16,16" Spacing="12">
-      <!-- The same room above the empty screen on both tabs, so switching tabs does not move it. -->
-      <StackPanel Spacing="12" MinHeight="120">
+    <!-- The boards and the columns. They scroll with the cards, and stand above both sides when a card shows beside the list. -->
+    <DataTemplate x:Key="Pills" x:DataType="vm:BoardsViewModel">
+      <StackPanel Spacing="12">
         <ItemsControl ItemsSource="{Binding Boards}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -72,6 +57,26 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Button.phone.choice">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.phone.choice.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
+  <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}">
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <!-- The same room above the empty screen on both tabs, so switching tabs does not move it. -->
+      <ContentControl MinHeight="120" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
       <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
@@ -88,8 +93,11 @@
       <ItemsControl ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
-  <ScrollViewer Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
-    <ItemsControl Margin="0,0,16,16" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+  <ScrollViewer Grid.Row="1" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
+    <StackPanel Margin="0,0,16,16">
+      <TextBlock Classes="phone-text" Margin="12" Text="This card left the column. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+      <ItemsControl ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+    </StackPanel>
   </ScrollViewer>
   </Grid>
 </UserControl>

@@ -40,10 +40,13 @@ internal sealed class ListDetail : ObservableObject
     /// <summary>Gets a value indicating whether the picked item shows beside the list.</summary>
     public bool IsSplit { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets a value indicating whether the item that showed beside the list went away. Nothing takes its place until a tap.</summary>
+    public bool IsGone { get; private set => Set(ref field, value); }
+
     /// <summary>Gets how many of the two columns the list's side takes.</summary>
     public int ListSpan => IsSplit ? 1 : 2;
 
-    internal IListed? Picked => _at >= 0 && _at < _items.Count ? _items[_at] : null;
+    internal IListed? Picked => !IsGone && _at >= 0 && _at < _items.Count ? _items[_at] : null;
 
     internal void Pick(IListed item)
     {
@@ -54,14 +57,22 @@ internal sealed class ListDetail : ObservableObject
     /// <summary>Forgets the choice, so the first item is picked.</summary>
     internal void Forget() => (_id, _at) = (null, 0);
 
-    /// <summary>Follows the items after they changed. The picked one stays picked; when it went, its place's neighbour is.</summary>
+    /// <summary>
+    /// Follows the items after they changed. The picked one stays picked. When it went while it showed beside the list, nothing is picked until a tap,
+    /// so no other item's buttons slide under a finger. When it didn't show, its neighbour is picked.
+    /// </summary>
     internal void Update()
     {
         var found = IndexOf(_id);
-        _at = found >= 0 ? found : Math.Clamp(_at, 0, Math.Max(_items.Count - 1, 0));
+        IsGone = found < 0 && _id is not null && IsWide && IsSplit && _items.Count > 0;
+        if (!IsGone)
+        {
+            _at = found >= 0 ? found : Math.Clamp(_at, 0, Math.Max(_items.Count - 1, 0));
+            _id = Picked?.Id;
+        }
+
         var picked = Picked;
-        _id = picked?.Id;
-        IsSplit = IsWide && picked is not null;
+        IsSplit = IsWide && _items.Count > 0;
         OnChanged(nameof(ListSpan));
         Stacked = IsWide ? [] : _items;
         Draw(IsSplit ? picked : null);

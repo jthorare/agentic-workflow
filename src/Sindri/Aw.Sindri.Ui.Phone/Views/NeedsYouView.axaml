@@ -48,7 +48,10 @@
     </StackPanel>
   </ScrollViewer>
   <ScrollViewer Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
-    <ItemsControl Margin="0,0,16,16" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+    <StackPanel Margin="0,0,16,16">
+      <TextBlock Classes="phone-text" Margin="12" Text="This one no longer waits. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+      <ItemsControl ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+    </StackPanel>
   </ScrollViewer>
   </Grid>
 </UserControl>
