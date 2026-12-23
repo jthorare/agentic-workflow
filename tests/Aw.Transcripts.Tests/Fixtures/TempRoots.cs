@@ -34,6 +34,16 @@ internal sealed class TempRoots : IDisposable
     public FileTranscriptCorpus Corpus(IReadOnlyList<WorktreeRoot>? worktreeRoots = null) =>
         new(new TranscriptsSettings(Roots) { WorktreeRoots = worktreeRoots ?? [] }, new TranscriptFileReader(Redactor.Default));
 
+    /// <summary>The reader that follows one session's messages.</summary>
+    public FileSessionMessages Messages(TimeProvider? clock = null)
+    {
+        _ = (Roots, clock ?? TimeProvider.System);
+        return new FileSessionMessages();
+    }
+
+    /// <summary>Adds text to the end of a file under the root, as the agent does.</summary>
+    public void Append(string relative, string text) => File.AppendAllText(Path.Combine(Root, relative), text);
+
     /// <summary>Writes a file under the root (directories made) and sets its write time.</summary>
     public string Write(string relative, DateTimeOffset writtenAt, params string[] lines)
     {
