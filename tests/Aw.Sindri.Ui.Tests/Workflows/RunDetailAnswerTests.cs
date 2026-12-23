@@ -17,15 +17,22 @@ public sealed class RunDetailAnswerTests
 
     private async Task<(WorkflowsPageViewModel Page, NodeRunViewModel Node)> Opened(bool freeText = false)
     {
-        var run = JsonNode.Parse(RouteAnswer.Api("workflow-runs-run", "finished").Body)!;
-        var row = run["nodes"]!.AsArray().First(n => string.Equals(n!["node"]!.GetValue<string>(), "agent", StringComparison.Ordinal))!;
-        row["status"] = "running";
-        row["question"] = new JsonObject { ["question"] = "Ship?", ["choices"] = new JsonArray("yes", "no"), ["observed"] = "Green.", ["recommended"] = "yes", ["ask"] = 7, ["freeText"] = freeText };
-        _f.ServeRun(run);
+        Serve(ask: 7, freeText);
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
         await page.OpenRun(RunId, Token);
-        return (page, page.Run.Groups.Single(g => string.Equals(g.Node, "agent", StringComparison.Ordinal)).Runs[0]);
+        return (page, Row(page));
+    }
+
+    private static NodeRunViewModel Row(WorkflowsPageViewModel page) => page.Run.Groups.Single(g => string.Equals(g.Node, "agent", StringComparison.Ordinal)).Runs[0];
+
+    private void Serve(int ask, bool freeText = false)
+    {
+        var run = JsonNode.Parse(RouteAnswer.Api("workflow-runs-run", "finished").Body)!;
+        var row = run["nodes"]!.AsArray().First(n => string.Equals(n!["node"]!.GetValue<string>(), "agent", StringComparison.Ordinal))!;
+        row["status"] = "running";
+        row["question"] = new JsonObject { ["question"] = "Ship?", ["choices"] = new JsonArray("yes", "no"), ["observed"] = "Green.", ["recommended"] = "yes", ["ask"] = ask, ["freeText"] = freeText };
+        _f.ServeRun(run);
     }
 
     [Fact]
@@ -61,5 +68,21 @@ public sealed class RunDetailAnswerTests
         await node.Answer("no", Token);
 
         Assert.Equal([(RunId, "agent", new AnswerStepBody(Choice: "no", Ask: 7))], _f.Server.AnsweredSteps);
+    }
+
+    [Theory]
+    [InlineData(7, "half typed")]
+    [InlineData(8, "")]
+    public async Task A_typed_answer_survives_a_read_of_the_run_until_the_step_asks_anew(int ask, string kept)
+    {
+        var (page, node) = await Opened();
+        node.AnswerDraft = "half typed";
+        Serve(ask);
+
+        await page.OpenRun(RunId, Token);
+
+        var row = Row(page);
+        Assert.NotSame(node, row);
+        Assert.Equal(kept, row.AnswerDraft);
     }
 }
