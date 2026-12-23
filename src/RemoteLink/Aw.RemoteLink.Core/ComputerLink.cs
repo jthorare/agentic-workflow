@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.Kernel;
 
 namespace Aw.RemoteLink.Core;
@@ -184,6 +185,13 @@ public sealed partial class ComputerLink : IAsyncDisposable
             finished = true;
             _pending = PendingCall.None;
             return Rest(cts.IsCancellationRequested ? LinkState.Idle : LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"));
+        }
+        catch (CryptographicException refused)
+        {
+            // The phone's keychain refused a read or a write. The person sees why and can try again; nothing above this catches it.
+            finished = true;
+            _pending = PendingCall.None;
+            return Rest(LinkState.Failed(LinkFailure.Other, $"This device couldn't use its saved key: {refused.Message}."));
         }
         finally
         {

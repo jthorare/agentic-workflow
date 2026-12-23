@@ -16,6 +16,7 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
 
     internal static readonly TimeSpan Again = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _soon = TimeSpan.FromMilliseconds(200);
+    private readonly ReadPace _pace = new(clock);
     private CancellationTokenSource? _running;
 
     /// <summary>Gets the task of the last start, for a test to await after <see cref="Stop"/>.</summary>
@@ -47,14 +48,17 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
             var pause = _soon;
             while (!stop.IsCancellationRequested)
             {
-                // What the read holds: an event up to there is already on the screen.
-                var seen = await readAll().ConfigureAwait(true);
+                // What the read holds: an event up to there is already on the screen. Before any read worked, the stream would start with Sindri's whole history.
+                var seen = await CatchUp(0, stop).ConfigureAwait(true);
                 var from = clock.GetTimestamp();
                 await foreach (var next in api.Events(address(), seen, stop).ConfigureAwait(true))
                 {
                     if (next.Sequence > seen)
                     {
+                        // Events that come during the wait or the read are in the stream still: the next read holds them all.
+                        await _pace.Wait(stop).ConfigureAwait(true);
                         seen = await CatchUp(next.Sequence, stop).ConfigureAwait(true);
+                        _pace.Mark();
                     }
                 }
 

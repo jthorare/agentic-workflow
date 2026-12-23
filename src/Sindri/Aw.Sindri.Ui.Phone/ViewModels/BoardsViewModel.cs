@@ -46,7 +46,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what an empty column says under its line, or null.</summary>
     public string? EmptyHint { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    /// <summary>Gets why the last read failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
 
     /// <summary>Gets why the last move didn't count.</summary>
@@ -197,14 +197,12 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         }
 
         _moving = true;
+        Refused.Text = null;
         try
         {
             var moved = await _api.MoveBoardCard(_address(), card.Id, column, card.Version, CancellationToken.None).ConfigureAwait(true);
+            Refused.Text = moved.IsError ? moved.Error.Message : null;
             await Load().ConfigureAwait(true);
-            if (moved.IsError)
-            {
-                Problem = moved.Error.Message;
-            }
         }
         finally
         {

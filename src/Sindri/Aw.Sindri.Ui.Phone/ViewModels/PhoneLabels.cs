@@ -39,10 +39,26 @@ internal static class PhoneLabels
 
     internal const string OpenSindri = "Open Sindri";
 
+    internal const string SendAnswer = "Send your answer";
+
+    internal const string ListMoved = "The list moved just as you tapped, so your answer wasn't sent. Tap again.";
+
+    internal const string CardGone = "This one was answered or changed meanwhile, so your answer wasn't sent.";
+
+    internal const string NoPasscode = "This phone has no passcode, so it can't confirm a yes. Answer on the computer.";
+
     internal const string ChangeLock = "Change when Sindri locks";
 
     /// <summary>What the owner check says a yes is for.</summary>
-    internal static string Confirm(string choice, string title) => $"{choice}: {title}";
+    internal static string Confirm(string choice, string title) => $"{OneLine(choice, 40)}: {OneLine(title, 120)}";
+
+    // An agent wrote these words: no line break or hidden character may change how the question reads.
+    private static string OneLine(string text, int most)
+    {
+        var seen = string.Concat(text.Select(static c => char.IsWhiteSpace(c) ? " " : char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format ? string.Empty : c.ToString()));
+        var line = string.Join(' ', seen.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return line.Length <= most ? line : line[..(char.IsHighSurrogate(line[most - 1]) ? most - 1 : most)] + "…";
+    }
 
     internal static string Reached(string host) => $"Reached {host}";
 
@@ -66,6 +82,12 @@ internal static class PhoneLabels
     {
         ArgumentNullException.ThrowIfNull(computer);
         return $"This phone couldn't make sure that its key is gone from {computer.Name}, so {computer.Name} stays in the list. {why}";
+    }
+
+    internal static string NotForgotten(Computer computer, string why)
+    {
+        ArgumentNullException.ThrowIfNull(computer);
+        return $"This phone couldn't delete what it saved for {computer.Name}, so {computer.Name} stays in the list. Try again. The phone said: {why}.";
     }
 
     internal static string KeyPlace(Computer computer)
