@@ -9,7 +9,7 @@ internal sealed partial class HealthViewModel
     /// <summary>How many review, connection, profile or repo events the stream has carried.</summary>
     internal long ReviewEvents => Interlocked.Read(ref _reviewEvents);
 
-    /// <summary>How many context or map events the stream has carried.</summary>
+    /// <summary>How many map, code index or profile events the stream has carried.</summary>
     internal long MapEvents => Interlocked.Read(ref _mapEvents);
 
     private void CountViewEvents(string type)
@@ -22,9 +22,10 @@ internal sealed partial class HealthViewModel
             _ = Interlocked.Increment(ref _reviewEvents);
         }
 
-        if (type.StartsWith("context.", StringComparison.Ordinal)
+        // why: "context.model.called" and "context.sources.synced" come by the hundred and never change how the map was published (#5996)
+        if (type.StartsWith("context.map.", StringComparison.Ordinal)
             || type.StartsWith("map.", StringComparison.Ordinal)
-            || type.StartsWith("code-index.", StringComparison.Ordinal)
+            || type.StartsWith("codeindex.", StringComparison.Ordinal)
             || type.StartsWith("profile.", StringComparison.Ordinal))
         {
             _ = Interlocked.Increment(ref _mapEvents);
