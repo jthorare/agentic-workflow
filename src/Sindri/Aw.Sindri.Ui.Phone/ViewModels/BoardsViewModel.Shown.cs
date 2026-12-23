@@ -36,7 +36,7 @@ internal sealed partial class BoardsViewModel
     // Another card shows, or none.
     private void OnDrawn()
     {
-        Gone = Shown is null ? Gone : CardLabels.Gone;
+        Gone = Shown is null ? Gone : GoneNow;
         _askedPage = null;
         ReadShown();
     }

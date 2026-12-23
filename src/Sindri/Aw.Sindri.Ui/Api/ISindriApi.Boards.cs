@@ -39,6 +39,12 @@ internal partial interface ISindriApi
     /// <returns>The Mate's state, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/mate/restart?onlyIfStopped=true: starts the Centralized Mate; one that is there is left alone and answered as it stands. Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/mate/restart: starts the Centralized Mate, or replaces the one that runs. Sent once.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
