@@ -98,7 +98,8 @@ drv wait-for --type TextBlock --text "Note, sent with your choice" --state visib
 last="$(nodes --type Button --name "Accept $DEC" | jq -r '(.matches | length) - 1')"
 [ "$last" -ge 0 ] 2>/dev/null || setup_fail "no Accept $DEC button"
 bash "$FIXTURE" decide "$DEC" decline >/dev/null 2>&1 || setup_fail "sindri-ui-fixture decide $DEC decline"
-drv click --type Button --name "Accept $DEC" --index "$last" >/dev/null 2>&1 || echo "ux-b2: the sheet had disabled itself before the press" >&2
+case_ran="the late press landed and was refused"
+drv click --type Button --name "Accept $DEC" --index "$last" >/dev/null 2>&1 || case_ran="the sheet had disabled itself before the press, so no refusal happened"
 
 # 3. Let the refusal and the cleared line draw, then read what the sheet says about this decision.
 sleep 4
@@ -117,4 +118,4 @@ if [ "${#reasons[@]}" -gt 0 ]; then
   fail "the stale-decision refusal reads \"$lines\": ${reasons[*]} (screenshot in $OUT)"
 fi
 
-echo "PASS: the stale-decision refusal is one calm line: \"$lines\" (screenshot in $OUT)"
+echo "PASS: $case_ran; the sheet reads one calm line: \"$lines\" (screenshot in $OUT)"

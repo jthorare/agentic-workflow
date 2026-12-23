@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/ui-checks/accept-all.sh — proof check for Accept all suggested (#1724, P2b-2b) in the real app: on a concept's Pages tab the
 # Pages and actions section's "Accept all suggested (2)" opens a sheet with one ticked row per suggested page; a row opens into its name and
-# concept ticks (mockup B); "Save all and approve" writes both pages and approves them, so the section lists them as the owner's pages
-# ("Edit page: ...") with nothing waiting and no suggested page left. Two clicks from the drill (Accept all suggested, Save all and approve).
+# concept ticks (mockup B); "Save all" writes both pages, so the section lists them as the owner's pages
+# ("Edit page: ...") with nothing waiting and no suggested page left. Two clicks from the drill (Accept all suggested, Save all).
 # Then "Pages in no concept" has its own Accept all suggested: each row with actions gets a concept picker, the page whose name matches a
 # concept (Billing overview -> Billing) is pre-picked and ticked, the others stay unticked, and the page with no actions says why it is not added.
 # Expected: step 1 the button reads "Accept all suggested (2)" and the sheet shows 2 ticked rows; step 2 a row opens into a "Page name" box;
@@ -82,7 +82,7 @@ click_card "Self scheduling" || fail "step 1: could not click the Self schedulin
 open_pages_tab || fail "step 1: no Pages tab with pages inside the concept"
 poll_vis Button "Accept all suggested (2)" || fail "step 1: the Pages tab shows no 'Accept all suggested (2)' button"
 d click --type Button --name "Accept all suggested (2)" >/dev/null 2>&1 || fail "step 1: could not click 'Accept all suggested (2)'"
-poll_vis Button "Save all and approve" || fail "step 1: the sheet shows no 'Save all and approve' button"
+poll_vis Button "Save all" || fail "step 1: the sheet shows no 'Save all' button"
 mapfile -t ticks < <(ids_of CheckBox "Add ")
 [ "${#ticks[@]}" -eq 2 ] || fail "step 1: the sheet lists ${#ticks[@]} rows, want 2"
 [ "$(count_checked "${ticks[@]}")" -eq 2 ] || fail "step 1: not every row starts ticked"
@@ -96,13 +96,13 @@ d click --node-id "${opens[0]}" >/dev/null 2>&1 || fail "step 2: could not open 
 poll_vis TextBox "Page name" || fail "step 2: the open row shows no 'Page name' box"
 d screenshot --out "$OUT/accept-all-row-open.png" >/dev/null 2>&1 || true
 
-# Step 3 (click 2): Save all and approve writes and approves both pages; the section then lists them as the owner's and offers nothing to accept.
-d click --type Button --name "Save all and approve" >/dev/null 2>&1 || fail "step 3: could not click 'Save all and approve'"
-poll_gone Button "Save all and approve" || fail "step 3: the sheet is still open after Save all and approve"
+# Step 3 (click 2): Save all writes both pages; the section then lists them as the owner's and offers nothing to accept.
+d click --type Button --name "Save all" >/dev/null 2>&1 || fail "step 3: could not click 'Save all'"
+poll_gone Button "Save all" || fail "step 3: the sheet is still open after Save all"
 poll_gone Button "Accept all suggested (2)" || fail "step 3: the section still offers the pages it just accepted"
 mapfile -t edits < <(ids_of Button "Edit page:")
 [ "${#edits[@]}" -ge 2 ] || fail "step 3: the section lists ${#edits[@]} 'Edit page' rows after the save, want at least 2"
-text_vis "Waiting for approval" && fail "step 3: a row reads 'Waiting for approval' after Save all and approve (the approve did not land)"
+text_vis "Waiting for approval" && fail "step 3: a row reads 'Waiting for approval' after Save all (the approve did not land)"
 d screenshot --out "$OUT/accept-all-saved.png" >/dev/null 2>&1 || true
 
 # Step 4: back to the concept list, then Pages in no concept: its Accept all has a picker per row that has actions.
@@ -115,7 +115,7 @@ done
 click_card "Pages in no concept" || fail "step 4: could not click the 'Pages in no concept' link"
 poll_vis Button "Accept all suggested (3)" || fail "step 4: Pages in no concept shows no 'Accept all suggested (3)' button"
 d click --type Button --name "Accept all suggested (3)" >/dev/null 2>&1 || fail "step 4: could not click 'Accept all suggested (3)'"
-poll_vis Button "Save all and approve" || fail "step 4: the no-concept sheet shows no 'Save all and approve' button"
+poll_vis Button "Save all" || fail "step 4: the no-concept sheet shows no 'Save all' button"
 mapfile -t picks < <(ids_of ComboBox "Concept for ")
 [ "${#picks[@]}" -eq 2 ] || fail "step 4: the sheet has ${#picks[@]} concept pickers, want 2 (the page with no actions has none)"
 mapfile -t rows < <(ids_of CheckBox "Add ")
@@ -125,4 +125,4 @@ mapfile -t billing < <(ids_of CheckBox "Add " "Billing")
 [ "${#billing[@]}" -eq 1 ] && checked "${billing[0]}" || fail "step 4: the Billing overview row is not ticked"
 text_vis "Not added: this page has no actions to link a concept to" || fail "step 4: the page with no actions does not say why it is not added"
 d screenshot --out "$OUT/accept-all-no-concept.png" >/dev/null 2>&1 || true
-echo "PASS: Pages tab -> Accept all suggested -> Save all and approve (2 clicks) wrote and approved both pages; Pages in no concept -> Accept all suggested shows a picker per row, Billing overview pre-picked ($OUT)"
+echo "PASS: Pages tab -> Accept all suggested -> Save all (2 clicks) wrote and approved both pages; Pages in no concept -> Accept all suggested shows a picker per row, Billing overview pre-picked ($OUT)"

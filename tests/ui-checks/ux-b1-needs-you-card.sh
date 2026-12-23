@@ -122,7 +122,7 @@ shot after-decide
 
 # 4. What the user sees: the count equals the rows (plus the overflow the "all N" link names), and the card still ends below its last row.
 nodes "$OUT/rows.json" --type NeedsYouRow
-nodes "$OUT/panel.json" --type Border --name "NEEDS YOU"
+nodes "$OUT/panel.json" --type Border --name "Needs you"
 n="$(summary_n)"
 r="$(visible_n "$OUT/rows.json")"
 [ "$(visible_n "$OUT/panel.json")" -ge 1 ] || setup_fail "no visible NEEDS YOU card in the tree"

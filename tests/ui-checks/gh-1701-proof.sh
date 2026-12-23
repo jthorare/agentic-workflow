@@ -33,7 +33,7 @@ wait_visible() {
   return 1
 }
 # The whole map's version from the page header ("Context · the whole map · v2"), empty when the header is not shown.
-map_version() { texts | sed -n 's/^Context · the whole map · v\([0-9][0-9]*\)$/\1/p' | head -n 1; }
+map_version() { texts | sed -n 's/^\(Context · \)\{0,1\}the whole map · v\([0-9][0-9]*\)$/\2/p' | head -n 1; }
 texts() { d search --type TextBlock --limit 600 2>/dev/null | jq -r '.matches[] | select(.visible) | .text // empty'; }
 card_id() { d search --type Button --limit 80 2>/dev/null | jq -r --arg w "$1" 'first(.matches[] | select(.visible and (((.name // "") + " " + (.text // "")) | contains($w))) | .id) // empty'; }
 click_card() {
@@ -68,7 +68,7 @@ d wait-for --type TextBlock --contains "Self scheduling" --state visible --wait-
   || setup_fail "the Context page did not open on the concept list (no 'Self scheduling' card)"
 frame 0-concepts
 
-# Step 2: Self scheduling's Pages tab -> New page "Week schedule", action "Submit a schedule" relating to both concepts -> Save and approve.
+# Step 2: Self scheduling's Pages tab -> New page "Week schedule", action "Submit a schedule" relating to both concepts -> Save.
 open_pages "Self scheduling" || { frame 2-no-drill; fail "step 2: Self scheduling's Pages tab shows no New page (texts in $OUT/2-no-drill-texts.txt)"; }
 frame 2-drill
 d click --type Button --name "New page" >/dev/null 2>&1 || fail "step 2: could not click New page"
@@ -90,8 +90,8 @@ box="$(d search --type CheckBox --name "Relates to Billing" --limit 5 2>/dev/nul
 d props --node-id "$box" 2>/dev/null | grep -Eq 'IsChecked[^A-Za-z0-9]+True' || d click --node-id "$box" >/dev/null 2>&1
 d props --node-id "$box" 2>/dev/null | grep -Eq 'IsChecked[^A-Za-z0-9]+True' || { frame 2-billing-unticked; fail "step 2: 'Relates to Billing' stays unticked (texts in $OUT/2-billing-unticked-texts.txt)"; }
 frame 2-page-sheet
-d click --type Button --name "Save and approve" >/dev/null 2>&1 || fail "step 2: could not click Save and approve"
-wait_visible 60 --type Button --name "Edit page: Week schedule" || { frame 2-not-saved; fail "step 2: no 'Edit page: Week schedule' row after Save and approve (texts in $OUT/2-not-saved-texts.txt)"; }
+d click --type Button --name "Save" >/dev/null 2>&1 || fail "step 2: could not click Save"
+wait_visible 60 --type Button --name "Edit page: Week schedule" || { frame 2-not-saved; fail "step 2: no 'Edit page: Week schedule' row after Save (texts in $OUT/2-not-saved-texts.txt)"; }
 sleep 1
 frame 2-saved
 grep -q "Week schedule" "$AW_SINDRI_HOME/profile/profile.yaml" || fail "step 2: the live profile has no Week schedule page"
