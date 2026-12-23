@@ -4,6 +4,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
@@ -12,6 +13,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Forge;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -41,13 +43,16 @@ internal sealed class BoardWakeRig : IDisposable
 
     internal OneTerminal Terminal { get; } = new();
 
+    /// <summary>The forge; it doesn't know the pull request until <see cref="OnForge"/>.</summary>
+    internal FakePullRequests Forge { get; } = new(["github.com"]);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     internal static async Task<BoardWakeRig> Start()
     {
         var rig = new BoardWakeRig(await CardGateRig.Start());
         await rig.Workflow(_events, _eventSlug, Node("checks", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
-        await rig.Workflow(_stages, _stageSlug, Skill("build", "spec-to-proven-pr"), Skill("champion", "pr-champion"), Node("wait_ci", PrWaitBlock.TypeName));
+        await rig.Workflow(_stages, _stageSlug, Skill("build", "spec-to-proven-pr"), Skill("review", "review"), Skill("diagnose", "root-cause"), Skill("champion", "pr-champion"), Node("wait_ci", PrWaitBlock.TypeName));
         return rig;
     }
 
@@ -57,6 +62,7 @@ internal sealed class BoardWakeRig : IDisposable
         var views = Cards.H.Boards.Views.Views;
         return new BoardCardWaker(
             Cards.Gate,
+            Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
             new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal), Replies, slice.Callers));
@@ -76,6 +82,12 @@ internal sealed class BoardWakeRig : IDisposable
         return card;
     }
 
+    /// <summary>What the forge says about the pull request now.</summary>
+    internal FakePull OnForge(string sha = Sha) => Forge.Add(new PullRepo("github.com", "acme", "api"), 42, "topic", sha);
+
+    /// <summary>Ends a stage run.</summary>
+    internal async Task EndStage(WorkflowRunId run) => _ = (await Cards.Runs.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value;
+
     internal async Task HandsOff(BoardCardId card) => _ = (await Cards.H.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token)).Value;
 
     /// <summary>A running run a red event of the pull request started.</summary>
@@ -85,12 +97,18 @@ internal sealed class BoardWakeRig : IDisposable
     /// <summary>Ends an event run whose wake node left by <paramref name="branch"/>.</summary>
     internal async Task End(WorkflowRunId run, BoardWakeBranch branch)
     {
-        var output = new JsonObject { [BoardCardWakeBlock.OutcomeField] = BoardCardWakeBlock.Name(branch) }.ToJsonString();
-        _ = (await Cards.Runs.RecordNodeRun(new NodeRun(run, _wake, 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+        await Left(run, branch);
         _ = (await Cards.Runs.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value;
     }
 
-    /// <summary>A running stage run of the card, at one of its steps: 'build', 'champion' or 'wait_ci'.</summary>
+    /// <summary>The wake node left by <paramref name="branch"/> and the run goes on.</summary>
+    internal async Task Left(WorkflowRunId run, BoardWakeBranch branch)
+    {
+        var output = new JsonObject { [BoardCardWakeBlock.OutcomeField] = BoardCardWakeBlock.Name(branch) }.ToJsonString();
+        _ = (await Cards.Runs.RecordNodeRun(new NodeRun(run, _wake, 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+    }
+
+    /// <summary>A running stage run of the card, at one of its steps: 'build', 'review', 'diagnose', 'champion' or 'wait_ci'.</summary>
     internal async Task<WorkflowRunId> StageRun(BoardCardId card, string step)
     {
         var trigger = new JsonObject { ["kind"] = "board_binding", ["payload"] = new JsonObject { ["cardId"] = card.Value } };

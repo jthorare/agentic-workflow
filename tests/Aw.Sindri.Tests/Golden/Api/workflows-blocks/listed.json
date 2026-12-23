@@ -3593,7 +3593,8 @@
           "outputs": {
             "outcome": "string",
             "cardId": "string",
-            "reason": "string"
+            "reason": "string",
+            "askAgain": "boolean"
           },
           "branches": [
             "start",

@@ -97,10 +97,39 @@ public sealed class GitHubPullStatePollTests
         Assert.Empty(await AfterBaseline(("lint", "completed", "success", "2026-11-08T10:01:00Z"), ("build", "completed", "cancelled", "2026-11-08T10:05:00Z")));
     }
 
-    // What the second poll fires when the checks were still running at the first one.
-    private static async Task<IReadOnlyList<PolledEvent>> AfterBaseline(params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs)
+    [Fact]
+    public async Task A_job_that_ran_past_its_time_limit_is_red_although_GitHub_calls_it_cancelled()
     {
         var provider = new FakeProvider();
+        provider.SetGitHubAnnotations(7002, "The job has exceeded the maximum execution time of 45m0s", "The operation was canceled.");
+
+        var fired = Assert.Single(await AfterBaseline(provider, ("lint", "completed", "success", "2026-11-08T10:01:00Z"), ("build", "completed", "cancelled", "2026-11-08T10:05:00Z")));
+
+        Assert.Equal("red", fired.Fields["conclusion"]);
+        Assert.Equal("[\"build\"]", fired.Fields["failing"]);
+    }
+
+    [Fact]
+    public async Task A_job_somebody_cancelled_is_not_red_and_its_annotations_are_read_once()
+    {
+        var provider = new FakeProvider();
+        provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull(Repo, 42, "abc123", "2020-11-08T10:00:00Z"));
+        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "completed", "cancelled", "2020-11-08T10:05:00Z")));
+        provider.SetGitHubAnnotations(7001, "The operation was canceled.");
+        using var h = PollerHarness.For("github", provider);
+
+        var first = await h.Poller.Poll(h.Connection, _checks, cursor: null, Token);
+        var second = await h.Poller.Poll(h.Connection, _checks, first.Value.NextCursor, Token);
+
+        Assert.Empty(second.Value.Events);
+        _ = Assert.Single(provider.Requests, static r => r.Uri.AbsolutePath.EndsWith("/annotations", StringComparison.Ordinal));
+    }
+
+    // What the second poll fires when the checks were still running at the first one.
+    private static Task<IReadOnlyList<PolledEvent>> AfterBaseline(params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs) => AfterBaseline(new FakeProvider(), runs);
+
+    private static async Task<IReadOnlyList<PolledEvent>> AfterBaseline(FakeProvider provider, params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs)
+    {
         provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull(Repo, 42, "abc123", "2026-11-08T10:00:00Z"));
         provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "in_progress", null, null)));
         using var h = PollerHarness.For("github", provider);
