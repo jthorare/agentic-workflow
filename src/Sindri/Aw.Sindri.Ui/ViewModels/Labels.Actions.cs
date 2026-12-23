@@ -38,6 +38,8 @@ internal static partial class Labels
         ["ArchiveBoardCard:remove"] = "Remove board card",
         ["ArchiveBoardCard:restore"] = "Restore board card",
         ["SetBoardCardHandsOff"] = "Set card hands-off",
+        ["ReplyToCard"] = "Reply to the agent",
+        ["ReleaseCardReply"] = "Release the reply",
         ["ActOnDecision"] = "Settle decision",
         ["UpsertBoardCard"] = "Add or update board card",
         ["LinkBoardCard"] = "Link board card",
