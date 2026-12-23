@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -34,17 +33,6 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
         Reload = new PhoneCommand(Load);
-    }
-
-    /// <summary>The boards of the connected computer.</summary>
-    /// <param name="context">What a tab of that computer gets.</param>
-    /// <returns>The tab.</returns>
-    internal static BoardsViewModel For(PhoneTabContext context)
-    {
-        Func<WallTarget, IWallTerminal>? open = null;
-        void Terminal(string title, WallTarget target) => context.Show(new PhonePage(
-            title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new Views.TerminalSheetView()));
-        return new(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
     }
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
