@@ -104,7 +104,10 @@ sshd_start() {
   bwrap --die-with-parent --dev-bind / / --ro-bind "$E2E_SCRATCH/passwd" /etc/passwd -- "$SSHD" -D -f "$box/sshd/config" -E "$OUT/sshd-${box##*/}.log" &
   STARTED=$!
   e2e_record "$STARTED" "scratch sshd ${box##*/}"
-  wait_until 10 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port" 2> /dev/null
+  wait_until 10 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port" 2> /dev/null || return 1
+  # A port that answers can be somebody else's: an sshd that lost the bind has exited by now.
+  sleep 1
+  kill -0 "$STARTED" 2> /dev/null
 }
 # Only processes below the server this run started, by parent pid.
 descendants() { local c; for c in $(ps -o pid= --ppid "$1" 2> /dev/null); do echo "$c"; descendants "$c"; done; }
@@ -292,7 +295,21 @@ step_second_screens() {
   AW_SINDRI_HOME="$HOME2" prove_post /sindri/workflows "$spec" > "$OUT/wf-laptop.json"
   on_second cli wf activate laptop-ask > "$OUT/wf-laptop-run.log" 2>&1
   on_second cli wf run laptop-ask --json >> "$OUT/wf-laptop-run.log" 2>&1
-  tap "Needs You" && see "Which branch should the laptop build?" 30000 && snap 26-second-needs-you || return 1
+  local began
+  tap "Needs You" || return 1
+  began="$(now_ms)"
+  if ! see "Which branch should the laptop build?" 30000; then
+    snap 26-second-after-30s
+    # Still a failure. These two lines say which side is late: the computer's own list, or the phone's read of it.
+    echo "after 30 s the second computer lists $(AW_SINDRI_HOME="$HOME2" prove_get /sindri/needs-you | jq '.rows | length') rows waiting" | tee -a "$E2E_RESULTS"
+    if d wait-for --contains "Which branch should the laptop build?" --wait-ms 120000 > /dev/null 2>&1; then
+      echo "the phone showed the question $(($(now_ms) - began)) ms after its tab opened" | tee -a "$E2E_RESULTS"
+    else
+      echo "the phone still didn't show the question $(($(now_ms) - began)) ms after its tab opened" | tee -a "$E2E_RESULTS"
+    fi
+    return 1
+  fi
+  snap 26-second-needs-you || return 1
   if d search --contains "Ship the release?" 2> /dev/null | jq -e '[.matches[] | select(.visible)] | length > 0' > /dev/null; then
     miss "the first computer's question shows on the second computer's tab"
     return 1
@@ -307,7 +324,8 @@ step_switch() {
   rm -f -- "${BOX:?}/slow" "${BOX2:?}/slow"
   for i in $(seq 1 "$n"); do
     if [ $((i % 2)) = 1 ]; then name=studio; else name=laptop; fi
-    d search --text "Add computer" 2> /dev/null | jq -e '[.matches[] | select(.visible)] | length > 0' > /dev/null || tap "Computers" > /dev/null 2>&1 || true
+    # An earlier step that failed can leave either computer's tabs on the screen.
+    if connected studio 200; then to_computers studio || return 1; elif connected laptop 200; then to_computers laptop || return 1; fi
     began="$(now_ms)"
     tap_row "$name" || return 1
     if connected "$name" 30000; then
@@ -322,7 +340,6 @@ step_switch() {
       continue
     fi
     [ "$i" = 1 ] && snap 29-switched-back
-    [ "$i" = "$n" ] || to_computers "$name" || return 1
   done
   echo "switches: $n, stuck: $stuck, ms to tabs:$times" | tee -a "$E2E_RESULTS"
   [ "$stuck" = 0 ] || { miss "$stuck of $n switches never showed the tabs"; return 1; }
