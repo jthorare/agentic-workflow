@@ -147,10 +147,15 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         return note;
     }
 
-    // Says why a sent answer didn't count: on the card of its row, or at the bottom when the row is gone.
-    private void Say(string row, string why)
+    // Says why a sent answer didn't count: a question Sindri itself refused on its card while that waits, everything else at the bottom.
+    private void Say(string row, Error failed)
     {
-        if (!_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)))
+        var why = failed.Message;
+
+        // why: a dropped connection or an unreadable key is about no card, and a decision Sindri refused goes at the next read with its card
+        var onCard = row.StartsWith("question:", StringComparison.Ordinal)
+            && failed.Code.StartsWith("SND-", StringComparison.Ordinal) && !failed.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
+        if (!onCard || !_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)))
         {
             Refused.Text = why;
             return;
@@ -226,7 +231,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             await Load().ConfigureAwait(true);
             if (failed is not null)
             {
-                Say(tap.Row, failed.Message);
+                Say(tap.Row, failed);
             }
         }
         finally

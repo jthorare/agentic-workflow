@@ -190,7 +190,7 @@ public sealed class QuestionAnswerTests : IDisposable
     public async Task A_sent_answer_leaves_no_text_for_the_next_question()
     {
         Waiting(Asked("first", ""","ask":1"""));
-        _sindri.On(Answer("first"), "{}");
+        _sindri.On(Answer("first"), """{"run":"nightly@3:12","node":"first","answer":"yes","answeredBy":"owner"}""");
         await _tab.Load();
         _tab.Cards[0].Reply = "yes";
         var sending = _sindri.Hold(Answer("first"));
@@ -201,6 +201,28 @@ public sealed class QuestionAnswerTests : IDisposable
 
         var card = Assert.Single(_tab.Cards);
         Assert.Equal((string.Empty, false), (card.Reply, card.Draft.Changed));
+    }
+
+    [Theory]
+    [InlineData("""{"title":"SND-UI-003","detail":"nothing to read"}""")]
+    [InlineData(null)]
+    public async Task A_failure_that_is_not_Sindris_refusal_is_said_at_the_bottom(string? body)
+    {
+        Waiting(Asked("first"));
+        if (body is not null)
+        {
+            _sindri.On(Answer("first"), body, HttpStatusCode.Conflict);
+        }
+
+        await _tab.Load();
+        _tab.Cards[0].Reply = "Use 7411";
+
+        await _tab.Cards[0].SendReply!.Run();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal((null, "Use 7411"), (card.Why.Text, card.Reply));
+        Assert.NotNull(_tab.Refused.Text);
+        _ = Assert.Single(_sindri.Calls, static c => c.StartsWith("POST ", StringComparison.Ordinal));
     }
 
     private static string Answer(string node) => $"POST /sindri/workflow-runs/nightly%403%3A12/nodes/{node}/answer";
