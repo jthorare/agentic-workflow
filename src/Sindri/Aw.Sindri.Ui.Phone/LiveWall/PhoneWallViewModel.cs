@@ -24,8 +24,9 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
     private readonly Func<WallTarget, IWallTerminal> _open;
     private readonly List<(string Ref, IWallTerminal Terminal)> _terminals = [];
-    private IReadOnlyList<SessionRowView> _sessions = [];
+    private List<SessionRowView> _sessions = [];
     private string? _selected;
+    private string? _first;   // the leftmost shown session: a row that leaves before it doesn't move the panes
     private readonly TimeProvider _clock;
     private CancellationTokenSource? _reading;
     private string _pilled = string.Empty;
@@ -78,6 +79,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     internal void SetWidth(double width)
     {
         _columns = width >= TwoPaneWidth ? 2 : 1;
+        _first = null;
         Sync();
     }
 
@@ -101,6 +103,14 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
         _reading?.Cancel();
         _reading?.Dispose();
         _reading = null;
+
+        // nobody sees an ended session's last screen any more, and Show must not open a terminal for it
+        _ = _sessions.RemoveAll(static s => string.Equals(s.State, Ended, StringComparison.Ordinal));
+        if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
+        {
+            _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;
+        }
+
         Sync();
     }
 
@@ -134,7 +144,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
         Sync();
 
         // an ended session nobody looks at any more leaves the row at once
-        _sessions = [.. _sessions.Where(s => !string.Equals(s.State, Ended, StringComparison.Ordinal) || _terminals.Exists(t => string.Equals(t.Ref, s.Ref, StringComparison.Ordinal)))];
+        _ = _sessions.RemoveAll(s => string.Equals(s.State, Ended, StringComparison.Ordinal) && !_terminals.Exists(t => string.Equals(t.Ref, s.Ref, StringComparison.Ordinal)));
         Sync();
     }
 
@@ -142,19 +152,30 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="by">+1 or -1.</param>
     internal void Step(int by)
     {
-        var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected ?? string.Empty);
+        var at = IndexOf(_selected);
         if (at < 0)
         {
             return;
         }
 
-        // why: panes show in whole pages, so a step of one inside a page would change nothing on the screen
-        var page = at - (at % _columns);
-        var next = Math.Clamp(page + (by * _columns), 0, (_sessions.Count - 1) / _columns * _columns);
-        if (next != page)
+        // why: panes show a screenful at a time, so a step of one inside it would change nothing on the screen
+        var from = FirstShown(at);
+        var next = Math.Max(0, from + (by * _columns));
+        if (next != from && next < _sessions.Count)
         {
-            Select(_sessions[next].Ref);
+            var session = _sessions[next].Ref;
+            _first = session;
+            Select(session);
         }
+    }
+
+    private int IndexOf(string? session) => _sessions.FindIndex(s => string.Equals(s.Ref, session, StringComparison.Ordinal));
+
+    // the screenful stays where it is while the picked session is on it; otherwise it is the picked one's page
+    private int FirstShown(int at)
+    {
+        var first = IndexOf(_first);
+        return first >= 0 && at >= first && at < first + _columns ? first : at - (at % _columns);
     }
 
     public void Dispose() => Hide();
@@ -259,11 +280,18 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 
     private static string NameOf(SessionRowView s) => s.Title is { Length: > 0 } title ? title : s.ProviderLabel;
 
-    // why: whole pages of panes, so picking the neighbor that already shows moves nothing
+    // why: picking the neighbor that already shows moves nothing
     private List<SessionRowView> Wanted()
     {
-        var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected ?? string.Empty);
-        return !_shown || at < 0 ? [] : [.. _sessions.Skip(at - (at % _columns)).Take(_columns)];
+        var at = IndexOf(_selected);
+        if (!_shown || at < 0)
+        {
+            return [];
+        }
+
+        var first = FirstShown(at);
+        _first = _sessions[first].Ref;
+        return [.. _sessions.Skip(first).Take(_columns)];
     }
 
     private static PhoneTone ToneOf(string state) => state switch
