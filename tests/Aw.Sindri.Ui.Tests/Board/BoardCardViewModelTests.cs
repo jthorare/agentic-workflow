@@ -353,6 +353,57 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
+    public void A_done_card_never_draws_as_failed()
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, ci: "fail", conflict: true)) with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "failed", "SND-LAUNCH-016: fs-deny", BoardSamples.Noon, BoardSamples.Noon),
+            },
+            Ports);
+
+        Assert.Equal((false, false, false, false), (card.IsFailed, card.IsRunChipFailed, card.IsStatusFailed, card.IsWaiting));
+        Assert.Equal("Merged", card.DetailAgentStatus);
+        Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
+        Assert.Equal(card.RunChipLabel, card.LatestRunText);
+        Assert.Equal((true, false), (card.HasStopReason, card.HasCardStopReason));
+    }
+
+    [Fact]
+    public void A_done_card_still_shows_a_question_its_live_session_asks()
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build") with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "waiting", Error: null, BoardSamples.Noon)
+                {
+                    LaunchSession = "claude-code/sess-1",
+                    WaitingQuestion = "Ship it?",
+                },
+            },
+            Ports);
+
+        Assert.Equal((true, true, false), (card.IsWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
+        Assert.Equal("Waiting for you: Ship it?", card.StatusLine);
+    }
+
+    [Theory]
+    [InlineData("waiting", "succeeded")]
+    [InlineData("changes_requested", "succeeded")]
+    [InlineData("approved", "waiting")]
+    public void A_done_card_is_never_amber_for_its_PR_or_run(string review, string runStatus)
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, review: review)) with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", runStatus, Error: null, BoardSamples.Noon),
+            },
+            Ports);
+
+        Assert.Equal((false, false, false, false), (card.IsWaiting, card.IsStatusWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
+    }
+
+    [Fact]
     public void Latest_workflow_run_status_renders_running_needs_you_failed_and_succeeded_states_and_changes_board_signature()
     {
         var running = new BoardCardViewModel(
