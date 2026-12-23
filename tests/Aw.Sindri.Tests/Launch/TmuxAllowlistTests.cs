@@ -99,7 +99,7 @@ public sealed class TmuxAllowlistTests
         Args("if-shell", "-F", "-t", "%3", "#(id)", "", "send-keys -t %3 Up"),
     ];
 
-    [Theory]
+    [Theory, Trait("Lane", "unit")]
     [MemberData(nameof(LiveScreenAccepts))]
     public void Both_lists_take_the_calls_about_a_scrolled_up_pane(string[] args)
     {
@@ -107,7 +107,7 @@ public sealed class TmuxAllowlistTests
         Assert.True(TmuxAllowlist.Check(TmuxList.Launch, args).IsSuccess);
     }
 
-    [Theory]
+    [Theory, Trait("Lane", "unit")]
     [MemberData(nameof(LiveScreenRefuses))]
     public void Neither_list_takes_any_other_form_of_them(string[] args)
     {
