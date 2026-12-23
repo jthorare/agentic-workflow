@@ -124,7 +124,7 @@ public sealed class ArchiveBoardCardTests
         var card = await rig.Card("synced", pr: Pr);
         _ = await rig.Set(card.Id, archived: true);
 
-        var automated = await rig.Gate.Automated(card.Id, (_, _) => ValueTask.FromResult(Results.Success(true)), Token);
+        var automated = await rig.Gate.Automated(card.Id, (_, _) => ValueTask.FromResult(Results.Success(value: true)), Token);
         var moved = await rig.H.Cards(rig.Gate).Move(new BoardCardMoving(card.Id, "Done"), Token);
         var reopened = await rig.H.Cards(rig.Gate).Reopen(new BoardCardReopening(card.Id, "again"), Token);
         var reverted = await rig.H.Cards(rig.Gate).ReopenReverted(Pr, "jthorare/agentic-workflow#8", Token);

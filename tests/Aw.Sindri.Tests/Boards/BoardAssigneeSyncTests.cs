@@ -49,7 +49,7 @@ public sealed class BoardAssigneeSyncTests
         var board = (await w.Create.Handle(new CreateBoardRequest("Mine", AssignedToMe: true), Token)).Value.Board;
 
         Assert.Empty(await w.Shown(board.Id));
-        Assert.NotNull((await w.Row(board.Id)).SyncedAt);
+        _ = Assert.NotNull((await w.Row(board.Id)).SyncedAt);
     }
 
     [Fact]
