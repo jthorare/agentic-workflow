@@ -7,5 +7,5 @@ public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
     public void Version_is_55() =>
-        Assert.Equal(55, ViewSchema.Version);   // the needs-you row's highRisk field (issue 5561)
+        Assert.Equal(55, ViewSchema.Version);   // the needs-you row's highRisk field (issue 5561); the card row carries notes, priority, due date and labels (#5808)
 }

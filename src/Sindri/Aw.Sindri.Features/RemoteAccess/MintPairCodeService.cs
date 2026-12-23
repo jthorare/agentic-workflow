@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.RemoteAccess;
 
-/// <summary>Mints a 128-bit pair code and stores its hash. A person may, and an agent session that holds this start's token, so not a sandboxed one (owner, 2026-12-22); a paired device can't pair another one.</summary>
+/// <summary>Mints a 128-bit pair code and stores its hash. A person may, and an agent session that holds this start's token, so not a sandboxed one (the owner's decision, 2026-12-22: an agent may pair a phone); a paired device can't pair another one.</summary>
 /// <param name="store">Where the code's hash goes.</param>
 /// <param name="entropy">The randomness port.</param>
 /// <param name="listener">The remote port, for the tunnel lines.</param>
@@ -21,8 +21,7 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
             return refused;
         }
 
-        // why: a sandboxed session can leave every launch header off, so headers can't decide; only a caller proven to read Sindri's home gets a code, and a sandbox can't
-        if (callers.Current is not { Class: CallerClass.Human } and not { HoldsHomeToken: true })
+        if (!UnsandboxedCaller.Proven(callers) || callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With(
                 "Sindri can't tell that this caller runs outside a sandbox, so it makes no pair code: a sandboxed session could pair itself and get out (fix: run 'sindri remote pair' in your own terminal, or in an agent session that isn't sandboxed)");
@@ -39,8 +38,14 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
             return SindriErrors.RemoteOff.With("Remote access is off, so a code couldn't be used (fix: sindri remote on)");
         }
 
+        if (!listener.Listening)
+        {
+            // why: the tunnel lines name the port; while it is closed, whatever holds it would get the code
+            return SindriErrors.RemoteOff.With(listener.ClosedReason ?? "the remote port is still opening, so no pair code is made yet (fix: run this again)");
+        }
+
         var code = RemoteSecrets.NewCode(entropy);
-        var minted = await store.Mint(RemoteSecrets.Hash(RemoteSecrets.NormalizeCode(code) ?? code), RemoteSecrets.CodeLife, callers.Current.Actor, cancellationToken).ConfigureAwait(false);
+        var minted = await store.Mint(RemoteSecrets.Hash(RemoteSecrets.NormalizeCode(code) ?? code), RemoteSecrets.CodeLife, caller.Actor, cancellationToken).ConfigureAwait(false);
         return minted.IsError
             ? minted.Error
             : new MintPairCodeResponse(code, minted.Value.ExpiresAt, RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port));

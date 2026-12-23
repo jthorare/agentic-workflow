@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -9,6 +10,7 @@ internal sealed class LinkScreens
     private readonly LinkSession _session;
     private readonly LinkTaps _taps;
     private LinkState? _drawn;
+    private bool _drawnUp;
     private HomeViewModel? _home;
     private bool _comparing;
 
@@ -26,6 +28,10 @@ internal sealed class LinkScreens
     /// <summary>A call starts: what an earlier one showed is over.</summary>
     internal void Restart() => (_drawn, Screen, _comparing) = (null, null, false);
 
+    /// <summary>Stops or restarts the reads behind the tabs.</summary>
+    /// <param name="away">True while the app is not on the screen.</param>
+    internal void Away(bool away) => _home?.Away(away);
+
     /// <summary>The person asked to see the old and the new fingerprint.</summary>
     internal void Compare() => (_drawn, _comparing) = (null, true);
 
@@ -33,12 +39,20 @@ internal sealed class LinkScreens
     internal void Follow()
     {
         var state = _session.State;
-        if (_session.Current is not { } computer || ReferenceEquals(state, _drawn))
+        // A state can be drawn before the session heard of it: the same state is drawn again once the session counts the computer as connected.
+        if (_session.Current is not { } computer || (ReferenceEquals(state, _drawn) && _session.WasConnected == _drawnUp))
         {
             return;
         }
 
-        _drawn = state;
+        (_drawn, _drawnUp) = (state, _session.WasConnected);
+        // This phone was removed: what it had read is gone too, so pairing again starts from nothing.
+        if (state is { Phase: LinkPhase.Failed, Failure: LinkFailure.AccessEnded })
+        {
+            _home?.Drop();
+            _home = null;
+        }
+
         Screen = ShowsTabs(state) ? Home(computer, state) : state switch
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
@@ -59,7 +73,10 @@ internal sealed class LinkScreens
     {
         if (_home?.Computer != computer)
         {
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers);
+            _home?.Drop();
+            // The port is read at each call: a reconnect may forward another one.
+            Uri Forward() => RemoteSindri.Address(_session.State.LocalPort ?? 0);
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll));
         }
 
         _home.Follow(state);

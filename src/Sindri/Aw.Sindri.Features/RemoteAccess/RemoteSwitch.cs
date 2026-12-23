@@ -41,7 +41,7 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
         }
     }
 
-    /// <summary>Opens the port, then records on. When the record can't be written, the port is closed again.</summary>
+    /// <summary>Opens the port, then records on. When the record can't be written, a port this call opened is closed again.</summary>
     /// <param name="actor">Who asked.</param>
     /// <param name="cancellationToken">Ends the wait for its turn, and nothing after that.</param>
     /// <returns>Success, or why it isn't on.</returns>
@@ -50,6 +50,7 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var wasListening = listener.Listening;
             var opened = await Open(CancellationToken.None).ConfigureAwait(false);
             if (opened.IsError)
             {
@@ -59,7 +60,12 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
             var written = await store.SetEnabled(enabled: true, actor, CancellationToken.None).ConfigureAwait(false);
             if (written.IsError)
             {
-                _ = await listener.Close(CancellationToken.None).ConfigureAwait(false);
+                // why: a port that was open before this call has connected devices and is still recorded as on
+                if (!wasListening)
+                {
+                    _ = await listener.Close(CancellationToken.None).ConfigureAwait(false);
+                }
+
                 return written.Error;
             }
 
@@ -82,14 +88,17 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
     internal async ValueTask<Result<Unit>> Off(string actor)
     {
         connections.OffBegins();
-        if (!await _turn.WaitAsync(TimeSpan.Zero, CancellationToken.None).ConfigureAwait(false))
-        {
-            _ = await Shut().ConfigureAwait(false);
-            await _turn.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-        }
-
+        var held = false;
         try
         {
+            held = await _turn.WaitAsync(TimeSpan.Zero, CancellationToken.None).ConfigureAwait(false);
+            if (!held)
+            {
+                _ = await Shut().ConfigureAwait(false);
+                await _turn.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                held = true;
+            }
+
             var closed = await Shut().ConfigureAwait(false);
             var written = await store.SetEnabled(enabled: false, actor, CancellationToken.None).ConfigureAwait(false);
             return (closed.IsError, written.IsError) switch
@@ -102,7 +111,10 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
         finally
         {
             connections.OffEnds();   // before the turn goes on, so the next 'on' isn't refused for an off that is over
-            _ = _turn.Release();
+            if (held)
+            {
+                _ = _turn.Release();
+            }
         }
     }
 

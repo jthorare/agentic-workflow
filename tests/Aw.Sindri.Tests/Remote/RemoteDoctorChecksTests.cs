@@ -11,11 +11,12 @@ namespace Aw.Sindri.Tests.Remote;
 [Lane(TestLane.Unit)]
 public sealed class RemoteDoctorChecksTests
 {
-    private readonly FakePairedDeviceStore _store = new(new FakeTimeProvider(KnownInstants.Epoch));
+    private static readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+    private readonly FakePairedDeviceStore _store = new(_clock);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private RemoteDoctorChecks Checks(bool answers, string? daemon = null) => new(_store, 7494, (_, _) => ValueTask.FromResult(answers), daemon);
+    private RemoteDoctorChecks Checks(bool answers, string? daemon = null) => new(_store, 7494, (_, _) => ValueTask.FromResult(answers), daemon, _clock);
 
     [Fact]
     public async Task Off_is_one_ok_row_and_the_port_is_not_probed()
@@ -25,7 +26,7 @@ public sealed class RemoteDoctorChecksTests
         {
             probed = true;
             return ValueTask.FromResult(true);
-        }, daemon: "/nowhere/dev.sindri.serve.plist");
+        }, daemon: "/nowhere/dev.sindri.serve.plist", _clock);
 
         _ = await _store.SetEnabled(enabled: false, "human:cli", Ct);
 

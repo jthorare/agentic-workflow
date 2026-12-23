@@ -61,6 +61,11 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         lock (_gate)
         {
             _state = new RemoteState(enabled, clock.GetUtcNow(), actor);
+            if (!enabled)
+            {
+                BurnCodes();
+            }
+
             return Done(_state);
         }
     }
@@ -71,11 +76,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         lock (_gate)
         {
             var now = clock.GetUtcNow();
-            foreach (var code in _codes.Where(static c => c.Open))
-            {
-                code.BurnedAt = now;
-            }
-
+            BurnCodes();
             _codes.Add(new Code(codeHash, now + life) { MintedBy = mintedBy });
             return Done(new PairCodeMinted(now + life));
         }
@@ -161,6 +162,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
 
             if (device.RevokedAt is null)
             {
+                BurnCodes();
                 device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor };
                 _byHash[hash] = device;
             }
@@ -184,6 +186,14 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     }
 
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
+
+    private void BurnCodes()
+    {
+        foreach (var code in _codes.Where(static c => c.Open))
+        {
+            code.BurnedAt = clock.GetUtcNow();
+        }
+    }
 
     private sealed class Code(string hash, DateTimeOffset expiresAt)
     {
