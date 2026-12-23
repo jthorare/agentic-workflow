@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -19,9 +20,9 @@ internal sealed class PhoneTerminal : IWallTerminal
 {
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
-    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), IsVisible = false };
-    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
-    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
+    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
+    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
+    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
     private (int Cols, int Rows) _fitted;
@@ -43,7 +44,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         AutomationProperties.SetName(_type, "Type");
         _type.Click += (_, _) => _typing.Input.Box.Focus();
         _fit.Click += (_, _) => FitTapped();
-        var bar = new DockPanel();
+        var bar = new DockPanel { Margin = new(0, 8, 0, 0) };   // as far from the top as a pane's session name
         foreach (var button in new Control[] { _fit, _type, _retry })
         {
             DockPanel.SetDock(button, Dock.Right);
@@ -92,7 +93,7 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     private async Task Stream()
     {
-        (_retry.IsVisible, _pane.Dimmed) = (false, true);
+        (_retry.IsVisible, _type.IsVisible, _fit.IsVisible, _pane.Dimmed) = (false, true, true, true);
         Off();
         Say("Connecting…");
         using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
@@ -102,15 +103,25 @@ internal sealed class PhoneTerminal : IWallTerminal
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
             var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
             var end = await LiveStream.Run(_connector, open, new LiveEvents(Draw, Live, Stale, _clock), stream.Token).ConfigureAwait(true);
-            _hangUp = static () => { };   // its source is disposed when this method returns
-            Off();
-            Say(Words(end));
-            _retry.IsVisible = end != LiveEnd.AccessEnded;
+            Ended(Words(end), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)
         {
             // the view was closed
         }
+        catch (CryptographicException e)
+        {
+            Ended("This phone couldn't read its key: " + e.Message, retry: true);
+        }
+    }
+
+    private void Ended(string words, bool retry)
+    {
+        _hangUp = static () => { };   // the stream's source is disposed when the stream returns
+        Off();
+        Say(words);
+        _retry.IsVisible = retry;
+        _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now, and the message needs the width
     }
 
     private void Draw(TerminalGrid grid)
