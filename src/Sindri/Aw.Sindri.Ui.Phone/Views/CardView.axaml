@@ -17,6 +17,16 @@
     <Border Classes="phone-card" Padding="12">
       <StackPanel Spacing="6">
         <TextBlock Classes="phone-strong" Text="{Binding Title}" />
+        <!-- Right under the title, so a move needs no scrolling on the closed phone. -->
+        <Expander Header="Move to" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
+          <ItemsControl ItemsSource="{Binding Moves}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone small" Margin="0,0,0,6" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Expander>
         <ItemsControl ItemsSource="{Binding Chips}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -76,15 +86,6 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock x:Name="LinkFailed" Classes="phone-problem" IsVisible="False" AutomationProperties.LiveSetting="Assertive" />
-        <Expander Header="Move to" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
-          <ItemsControl ItemsSource="{Binding Moves}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:PhoneChoice">
-                <Button Classes="phone small" Margin="0,0,0,6" Content="{Binding Label}" Command="{Binding Open}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Expander>
       </StackPanel>
     </Border>
 

@@ -71,8 +71,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets a value indicating whether an agent works on it now, with a terminal to open.</summary>
     public bool HasTerminal => Session is not null;
 
-    /// <summary>Gets a value indicating whether there is anything to open or to move.</summary>
-    public bool HasActions => HasTerminal || CanMove || Links.Count > 0;
+    /// <summary>Gets a value indicating whether there is anything to open.</summary>
+    public bool HasActions => HasTerminal || Links.Count > 0;
 
     /// <summary>Gets what shows that terminal.</summary>
     public PhoneCommand OpenTerminal { get; }
@@ -95,7 +95,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         if (!facts.MoveTo.SequenceEqual(old.MoveTo, StringComparer.Ordinal))
         {
             Moves = MovesOf(facts);
-            Tell(nameof(Moves), nameof(CanMove), nameof(HasActions));
+            Tell(nameof(Moves), nameof(CanMove));
         }
 
         if (!string.Equals(facts.Issue, old.Issue, StringComparison.Ordinal))

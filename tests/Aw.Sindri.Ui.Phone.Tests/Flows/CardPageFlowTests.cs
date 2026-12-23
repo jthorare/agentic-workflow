@@ -126,8 +126,35 @@ public sealed class CardPageFlowTests : IDisposable
         Assert.Null(home.Sheet);
     }
 
+    [Theory]
+    [InlineData("ask")]
+    [InlineData("implement:2")]
+    public async Task A_question_of_the_run_or_of_its_agent_opens_at_its_row(string node)
+    {
+        _sindri.On(Waits.Rows, Waits.Question("b@1:1:" + node));
+        _sindri.On("GET /sindri/decisions", Waits.NoDecisions);
+        _door.Tab = new NeedsYouViewModel(_api, Address, new FakeAppLock(), _clock);
+        await _door.Tab.Load();
+        _door.Tab.Panes.IsWide = true;
+
+        var shown = await Open(more: """ "latestRun":{"runId":"b@1:1","workflow":"b","status":"waiting","waitingQuestion":"Push it?"}""");
+        Assert.True(shown.IsInNeedsYou);
+        await shown.AnswerThere.Run();
+
+        Assert.Equal("question:b@1:1:" + node, _door.Tab.Panes.Picked?.Id);
+    }
+
     [Fact]
-    public async Task An_agent_that_asks_in_its_terminal_shows_the_question_without_a_way_to_Needs_You()
+    public async Task An_agent_that_stopped_without_a_question_still_reads_as_waiting()
+    {
+        var shown = await Open(more: """ "latestRun":{"runId":"b@1:1","workflow":"b","status":"waiting"}""");
+
+        Assert.Contains(shown.Chips, static c => string.Equals(c.Text, "needs you", StringComparison.Ordinal));
+        Assert.Null(shown.Question);
+    }
+
+    [Fact]
+    public async Task A_question_that_Needs_You_does_not_have_yet_shows_without_a_way_there()
     {
         var shown = await Open(more: """ "latestRun":{"runId":"b@1:1","workflow":"b","status":"waiting","waitingQuestion":"Push it?"}""");
 

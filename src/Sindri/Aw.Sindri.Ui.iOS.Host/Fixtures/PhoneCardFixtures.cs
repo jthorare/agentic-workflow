@@ -24,6 +24,9 @@ internal static class PhoneCardFixtures
     /// <summary>A card with a title of several lines.</summary>
     internal const string LongCard = """{"card":{"id":"card_3","column":"In Progress","title":"Move every reader of the customer table to the new address column, then drop the old one without stopping the nightly importer","issueKey":"acme/warehouse-reports#1204","primaryPr":"acme/warehouse-reports#1210","version":1},"latestRun":{"runId":"build@1:2","workflow":"build","status":"running","launchSession":"claude-code/snd-2","currentStepTitle":"Move the readers and check each report against last night's numbers","completedSteps":2,"totalSteps":5}}""";
 
+    /// <summary>A card with a title as long as Linear takes: 255 characters.</summary>
+    internal const string LongestTitle = """{"card":{"id":"card_4","column":"In Progress","title":"Check every report that reads the old address column against last night's numbers, write down each difference with its cause, and ask the team that owns the view before anything in it changes, because the invoice mail and the support page read it every mo","version":1}}""";
+
     /// <summary>The first card has an agent.</summary>
     /// <param name="card">The card.</param>
     /// <returns>Its run as a part of the card's JSON, or nothing.</returns>

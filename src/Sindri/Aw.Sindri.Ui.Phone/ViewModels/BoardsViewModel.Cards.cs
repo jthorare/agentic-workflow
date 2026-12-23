@@ -27,7 +27,7 @@ internal sealed partial class BoardsViewModel
         [
             .. Plain(Some(card.Card.IssueKey)),
             .. Agent(card.LatestRun?.Status),
-            .. card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
+            .. !Waits(card) ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
             .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
         ])
     {
@@ -42,6 +42,10 @@ internal sealed partial class BoardsViewModel
         LiveSession = card.LatestRun?.LaunchSession,
         Sessions = card.Sessions ?? [],
     };
+
+    // why: an agent can stop without a question, and then it waits for a line in its terminal
+    private static bool Waits(BoardCardView card) =>
+        card.LatestRun is { WaitingQuestion: not null } or { Status: "waiting" } || card.Decisions is { Count: > 0 };
 
     // Which step the run is at, or why it stopped.
     private static string? RunLine(BoardCardRunSummaryView? run) => run switch

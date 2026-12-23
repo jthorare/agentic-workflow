@@ -72,6 +72,28 @@ public sealed class ScreenTests
     });
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task Move_to_needs_no_scrolling_on_the_closed_phone_under_the_longest_title(double text) => OnUi(() =>
+    {
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            var window = Open("6j-card-longest-title");
+            var move = Assert.Single(window.GetVisualDescendants().OfType<Expander>(), static e => e.IsEffectivelyVisible);
+            var side = move.FindAncestorOfType<ScrollViewer>()!;
+            Assert.InRange(move.TranslatePoint(default, side)!.Value.Y + move.Bounds.Height, 44, side.Bounds.Height);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    [Theory]
     [InlineData("3-fingerprint", "It matches: trust this computer")]
     [InlineData("3b-fingerprint-changed", "Doesn't match: stop")]
     public Task The_safe_answer_is_the_filled_button_and_comes_first(string name, string first) => OnUi(() =>
