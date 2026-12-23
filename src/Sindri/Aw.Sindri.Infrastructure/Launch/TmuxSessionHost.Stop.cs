@@ -38,6 +38,25 @@ internal sealed partial class TmuxSessionHost
         }
     }
 
+    /// <inheritdoc/>
+    public async ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        try
+        {
+            var asked = await Run(["has-session", "-t", Target(host)], cancellationToken, _callBudget).ConfigureAwait(false);
+            return asked.ExitCode == 0 ? true : IsGone(asked.Error) ? false : null;
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     private static bool IsGone(string error) =>
         error.Contains("can't find session", StringComparison.Ordinal)
         || error.Contains("no server running", StringComparison.Ordinal)

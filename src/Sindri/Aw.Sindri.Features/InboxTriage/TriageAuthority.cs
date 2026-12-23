@@ -52,7 +52,7 @@ internal sealed class TriageAuthority(IWorkflowRunStore runs, IWorkflowStore wor
             return activated.Error;
         }
 
-        return activated.Value is { } newest && newest.Revision == found.Value.Revision && newest.By.StartsWith("human:", StringComparison.Ordinal)
+        return activated.Value is { } newest && newest.Revision == found.Value.Revision && (newest.By.StartsWith("human:", StringComparison.Ordinal) || newest.By.StartsWith("session:", StringComparison.Ordinal))
             ? null
             : Refused(string.Create(CultureInfo.InvariantCulture, $"no record says the owner activated revision {found.Value.Revision} of '{WorkflowSlug}'"));
     }

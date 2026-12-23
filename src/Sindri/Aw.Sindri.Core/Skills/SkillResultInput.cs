@@ -11,4 +11,7 @@ public sealed record SkillResultInput(SkillResultFile? File, string Skill, Skill
 {
     /// <summary>When the launch's last prompt was submitted (the UserPromptSubmit that cleared the turn-end marker); null when none came. A file not newer than it raises no row: the turn can end while a background subagent still runs.</summary>
     public DateTimeOffset? LastPrompt { get; init; }
+
+    /// <summary>The node's 'reportVersion'; null reads the result as before and ignores any 'report'.</summary>
+    public int? ReportVersion { get; init; }
 }

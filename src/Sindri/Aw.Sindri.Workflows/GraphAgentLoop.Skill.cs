@@ -1,8 +1,6 @@
-using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Temporalio.Exceptions;
 using Temporalio.Workflows;
 
@@ -42,7 +40,7 @@ internal sealed partial class GraphAgentLoop
     {
         var reference = new AgentNodeRef(_run, node.Id, itemIndex);
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
-        var launch = address.Launch().Value;
+        var launch = new LaunchBox(address.Launch().Value);
         var events = Recorder(address);
         try
         {
@@ -67,11 +65,11 @@ internal sealed partial class GraphAgentLoop
                 return Failed(started.Started.Input, started.Started.Launched.Failure?.Text ?? "the skill session started without a result watch");
             }
 
-            return await SuperviseSkill(new AgentWait(node.Id, itemIndex, launch), started with { Watch = watch }, address, reference, events).ConfigureAwait(true);
+            return await SuperviseSkill(launch, started with { Watch = watch }, address, reference, events).ConfigureAwait(true);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
-            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
+            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch.Value, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
             await events.RecordCancelled().ConfigureAwait(true);
             throw;
         }
@@ -139,7 +137,47 @@ internal sealed partial class GraphAgentLoop
         }
     }
 
-    private async Task<GraphBlockOutcome> SuperviseSkill(AgentWait wait, SkillNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    private async Task<GraphBlockOutcome> SuperviseSkill(LaunchBox launch, SkillNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    {
+        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+        var startHead = started.Started.Launched.StartHead;
+        var (ending, outcome, closed) = await WatchSkillSession(wait, started, reference, events).ConfigureAwait(true);
+        var spent = 0;
+        if (MayContinue(wait, ending, reference) && Workflow.Patched("multi-sub-turn-skill-1"))
+        {
+            spent = closed.Tokens;
+            await Announce(wait: null).ConfigureAwait(true);
+            reference = reference with { Pivot = true, From = started.Started.Launched.Agent, After = wait.Launch };
+            launch.Value = address.PivotLaunch().Value;
+            events.Launched(address.PivotLaunch(), address.WorkBranch);
+            var stopped = $"switch: {reference.From} was stopped ({ending.Failure}) and the continuation did not start";
+            try
+            {
+                started = await LaunchSkill(reference, events).ConfigureAwait(true);
+            }
+            catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
+            {
+                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+                return Failed(input: null, $"{stopped}: {e.InnerException?.Message ?? e.Message}") with { Tokens = spent };
+            }
+
+            if (started.Watch is null)
+            {
+                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+                return Failed(started.Started.Input, $"{stopped}: {started.Started.Launched.Failure?.Text ?? "no result watch"}") with { Tokens = spent };
+            }
+
+            wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+            // why: the node's start commit, so the publication check counts what the first session committed
+            started = started with { Started = started.Started with { Timeout = ending.Left, Launched = started.Started.Launched with { StartHead = startHead } } };
+            (ending, outcome, closed) = await WatchSkillSession(wait, started, reference, events, startHead).ConfigureAwait(true);
+        }
+
+        return await Conclude(started, (ending, outcome), closed with { Tokens = spent + closed.Tokens }, address, events).ConfigureAwait(true);
+    }
+
+    // Waits on one skill session and closes it.
+    private async Task<(AgentNodeEnding Ending, string? Outcome, AgentNodeClosed Closed)> WatchSkillSession(AgentWait wait, SkillNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events, string? startHead = null)
     {
         await Announce(wait).ConfigureAwait(true);
         events.DeadlineAt(new DateTimeOffset(Workflow.UtcNow) + started.Started.Timeout);
@@ -168,94 +206,19 @@ internal sealed partial class GraphAgentLoop
             await Hold(wait, held: false).ConfigureAwait(true);
         }
 
-        var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        if (ending.Failure is not null || outcome is null)
-        {
-            return Failed(started.Started.Input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
-        }
-
-        var succeeded = Succeeded(started.Started.Input, ending.Outputs, address, closed);
-        return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
+        var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, startHead ?? started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
+        return (ending, outcome, closed);
     }
 
-    // The outputs gain the outcome, and the node leaves by 'out' and by the outcome, so an edge on 'pass' runs only when the skill said pass. A block output wins over a standard field of its name.
-    private static GraphBlockOutcome SkillOutcome(GraphBlockOutcome succeeded, string outcome, string? declared)
+    // The node's outcome once the session is closed: an address-review node first waits for its fix to reach the PR.
+    private async Task<GraphBlockOutcome> Conclude(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
     {
-        var output = succeeded.Output is { } text && JsonNode.Parse(text) is JsonObject parsed ? parsed : [];
-        foreach (var (name, value) in declared is not null && JsonNode.Parse(declared) is JsonObject outputs ? outputs : [])
-        {
-            output[name] = value?.DeepClone();
-        }
-
-        output["outcome"] = outcome;
-        var fitted = StoredJson.Fit(output.ToJsonString());
-        return succeeded with { Output = fitted.Text, Truncated = fitted.Cut, Taken = string.Equals(outcome, "out", StringComparison.Ordinal) ? ["out"] : ["out", outcome] };
+        var (ending, outcome) = ended;
+        var work = started.Started.Branch ?? address.WorkBranch;
+        var published = started.Publication is { } publication && ending.Failure is null && outcome is not null
+            ? await Published(publication, started.Started, closed, work, events).ConfigureAwait(true)
+            : new PublicationEnd();
+        await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? published.Failure)).ConfigureAwait(true);
+        return Leave(started, ended, published, closed, address);
     }
-
-    // Waits for the result, the session's end or the timeout, whichever comes first; a takeover stops the clock and a handback starts it again with what was left, as for a 'run_agent' node.
-    private static async Task<(AgentNodeEnding Ending, string? Outcome)> WaitForSkill(AgentWait wait, Task<SkillNodeEnded> watch, TimeSpan timeout, Session session)
-    {
-        var remaining = timeout;
-        while (true)
-        {
-            var held = wait.TakenOver;
-            if (!held && remaining <= TimeSpan.Zero)
-            {
-                return (TimedOut(timeout), null);
-            }
-
-            await (session.Poll?.Sync(wait, held) ?? Task.CompletedTask).ConfigureAwait(true);
-            var began = Workflow.UtcNow;
-            var met = await Round(wait, watch, held, remaining, session.Poll).ConfigureAwait(true);
-            if (!held)
-            {
-                remaining -= Workflow.UtcNow - began;
-            }
-
-            if (watch.IsCompleted)
-            {
-                return await SkillEnded(watch).ConfigureAwait(true);
-            }
-
-            if (!met)
-            {
-                return (TimedOut(timeout), null);
-            }
-
-            await Settle(wait, held, remaining, session).ConfigureAwait(true);
-        }
-    }
-
-    private static async Task<(AgentNodeEnding Ending, string? Outcome)> SkillEnded(Task<SkillNodeEnded> watch)
-    {
-        SkillNodeEnded ended;
-        try
-        {
-            ended = await watch.ConfigureAwait(true);
-        }
-        catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
-        {
-            return (new AgentNodeEnding(Outputs: null, $"lost: the watch of the session failed: {e.InnerException?.Message ?? e.Message}"), null);
-        }
-
-        if (ended.Failure is { } failure)
-        {
-            return (new AgentNodeEnding(Outputs: null, "exit: " + failure), null);
-        }
-
-        if (ended.Outcome is { } outcome)
-        {
-            return (new AgentNodeEnding(ended.Outputs ?? "{}", Failure: null), outcome);
-        }
-
-        return (new AgentNodeEnding(Outputs: null, Unrecoverable(ended.Session) ?? NoResult(ended.Session)), null);
-    }
-
-    private static string NoResult(AgentSessionState state) => state.EndedAs switch
-    {
-        AgentSessionEnd.Lost => "lost: the session stopped heartbeating before the skill wrote a finished result",
-        AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no finished result",
-        AgentSessionEnd.Exit or AgentSessionEnd.Limit or null or _ => "exit: the agent exited without a finished result in its result file",
-    };
 }
