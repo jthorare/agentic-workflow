@@ -6,4 +6,5 @@ namespace Aw.Sindri.Features.GetWorkflowRun;
 /// <param name="Observed">What was seen that led to it, or null.</param>
 /// <param name="Recommended">The choice the asker recommends, or null.</param>
 /// <param name="Ask">The version an answer names.</param>
-internal sealed record StepQuestion(string Question, IReadOnlyList<string> Choices, string? Observed, string? Recommended, long Ask);
+/// <param name="FreeText">True when a question with choices also takes a typed answer.</param>
+internal sealed record StepQuestion(string Question, IReadOnlyList<string> Choices, string? Observed, string? Recommended, long Ask, bool FreeText);

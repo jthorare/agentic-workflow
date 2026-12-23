@@ -25,6 +25,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
         + " | board card link <card> (--pr <owner/name#n> | --run <id> | --session <id> | --branch <owner/name:branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>] [--json] [--no-start]"
         + " | board card reopen <card> --reason <text> [--revert-pr <owner/name#n>] [--version <n>] [--json] [--no-start]"
+        + " | board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>] [--json] [--no-start]"
         + " | board card hands-off <card> (--on | --off) [--version <n>] [--json] [--no-start]"
         + " | board card move <card> --column <column> [--version <n>] [--json] [--no-start]"
         + " | board card remove <card> [--version <n>] [--json] [--no-start]"
@@ -57,6 +58,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
                 parsed.Value("--workspace"), parsed.Value("--local-key"), parsed.Value("--column")), parsed, ct).ConfigureAwait(false),
             "link" => await Write("/sindri/board-cards/link", Link(parsed), parsed, ct).ConfigureAwait(false),
             "reopen" => await Write("/sindri/board-cards/reopen", new ReopenBoardCardRequest(parsed.Words[0], parsed.Value("--reason") ?? string.Empty, parsed.Value("--revert-pr"), Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "details" => await Write("/sindri/board-cards/details", new SetBoardCardDetailsRequest(parsed.Words[0], parsed.Value("--notes"), parsed.Value("--priority"), parsed.Value("--due"), parsed.Value("--labels")), parsed, ct).ConfigureAwait(false),
             "hands-off" => await HandsOff(parsed, ct).ConfigureAwait(false),
             "move" => await Write("/sindri/board-cards/move", new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
             "remove" or "restore" => await Write("/sindri/board-cards/archive", new ArchiveBoardCardRequest(parsed.Words[0], string.Equals(verb, "remove", StringComparison.Ordinal), Version(parsed)), parsed, ct).ConfigureAwait(false),
@@ -71,6 +73,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         "add" => parsed.Only("--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--json", "--no-start") && parsed.Value("--title") is not null,
         "link" => LinkShaped(parsed),
         "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
+        "details" => parsed.Only("--notes", "--priority", "--due", "--labels", "--json", "--no-start"),
         "hands-off" => HandsOffShaped(parsed),
         "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
         "remove" or "restore" => parsed.Only("--version", "--json", "--no-start") && VersionOk(parsed),
