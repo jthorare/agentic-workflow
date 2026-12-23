@@ -28,8 +28,11 @@ public sealed class TmuxCopyModeTests : IDisposable
     public void Dispose()
     {
         _source?.Dispose();
-        _tmux.Dispose();
+        // first the person, and their open prompt with them: a server killed around it stayed behind, with the client
+        _person?.Kill();
+        _person?.WaitForExit();
         _person?.Dispose();
+        _tmux.Dispose();
     }
 
     // With no control client (a cap of 0 attaches none) the keys are spawned: the same must hold there.
