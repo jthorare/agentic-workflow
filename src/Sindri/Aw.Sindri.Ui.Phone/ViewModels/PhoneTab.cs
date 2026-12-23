@@ -8,4 +8,7 @@ internal enum PhoneTab
 
     /// <summary>The decisions that wait.</summary>
     NeedsYou,
+
+    /// <summary>The live sessions' terminals.</summary>
+    LiveWall,
 }
