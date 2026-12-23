@@ -1,0 +1,108 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>The drawn chat with the Mate (issue 5668): it follows new messages only from the end, and folding the phone loses nothing.</summary>
+[Trait("Lane", "integration")]
+public sealed class MateChatViewTests
+{
+    private const double Closed = 381;
+    private const double Open = 866;
+
+    [Theory]
+    [InlineData(Closed, 312)]
+    [InlineData(Open, 600)]
+    public Task A_bubble_leaves_room_at_the_side(double width, double most) => OnUi(() =>
+    {
+        var (window, _) = Show(width, Long(1));
+
+        Assert.All(Bubbles(window), b => Assert.True(b.Bounds.Width <= most, $"{b.Bounds.Width}"));
+        window.Close();
+    });
+
+    [Fact]
+    public Task New_messages_scroll_only_from_the_end() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 12).SelectMany(Long)]);
+        var scroll = Scroll(window);
+        Assert.True(AtEnd(scroll));
+
+        Add(chat, 13);
+        Assert.True(AtEnd(scroll));
+        Assert.False(chat.HasNew);
+
+        scroll.Offset = new Vector(0, 100);
+        Dispatcher.UIThread.RunJobs();
+        Add(chat, 14);
+
+        Assert.Equal((100, true), (scroll.Offset.Y, chat.HasNew));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Folding_keeps_the_text_and_the_box() => OnUi(() =>
+    {
+        var (window, chat) = Show(Open, Long(1));
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single();
+        Assert.True(box.Focus());
+        box.Text = "not yet";
+
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(box, window.GetVisualDescendants().OfType<TextBox>().Single());
+        Assert.Equal(("not yet", "not yet", true), (box.Text, chat.Draft, box.IsFocused));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Pasted_lines_show_as_the_one_line_that_is_sent() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, Long(1));
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single();
+
+        box.Text = "one\ntwo";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(("one two", "one two"), (box.Text, chat.Draft));
+        window.Close();
+    });
+
+    private static MateMessageView[] Long(int seq) => [new(seq, seq % 2 == 0 ? "you" : "mate", DateTimeOffset.UnixEpoch, string.Join(' ', Enumerable.Repeat("The checks pass and the change is small.", 8)))];
+
+    private static (Window Window, MateChat Chat) Show(double width, MateMessageView[] messages)
+    {
+        var chat = new MateChat(
+            (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", messages)),
+            static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
+            new StillClock());
+        chat.Shown(on: true);
+        var window = new Window { Width = width, Height = 600, Content = new MateChatView { DataContext = chat } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, chat);
+    }
+
+    private static void Add(MateChat chat, int seq)
+    {
+        chat.Lines.Add(new MateBubble(Long(seq)[0], new StillClock()));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static ScrollViewer Scroll(Window window) => window.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
+
+    private static bool AtEnd(ScrollViewer scroll) => scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 1 && scroll.Offset.Y > 0;
+
+    private static IEnumerable<Border> Bubbles(Window window) => window.GetVisualDescendants().OfType<Border>().Where(static b => b.Classes.Contains("bubble"));
+
+    private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MateChatViewTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
+}

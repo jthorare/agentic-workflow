@@ -55,7 +55,18 @@ internal static class PhoneFixtures
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["9-mate"] = () => Home(LinkState.Connected(7415), "Mate"),
-        ["9b-mate-restart"] = MateAsking,
+        ["9b-mate-restart"] = () => Mate("talk", static tab => tab.Mate.Act),
+        ["9c-mate-terminal"] = () => Mate("talk", static tab => tab.OpenTerminal),
+        ["9d-mate-working"] = () => Mate("working"),
+        ["9e-mate-asks"] = () => Mate("asking"),
+        ["9f-mate-not-arrived"] = () => Mate("lost", static tab =>
+        {
+            tab.Chat.Draft = "and close the old branch";
+            return tab.Chat.Send;
+        }),
+        ["9g-mate-new-conversation"] = () => Mate("new"),
+        ["9h-mate-stopped"] = () => Mate("stopped"),
+        ["9i-mate-no-chat"] = () => Mate("none"),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
         ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", empty: true),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
@@ -117,10 +128,12 @@ internal static class PhoneFixtures
         return view;
     }
 
-    private static HomeViewModel MateAsking()
+    // The Mate tab with one sample chat, after a tap.
+    private static HomeViewModel Mate(string sample, Func<Phone.Mate.MateTab, PhoneCommand>? tap = null)
     {
-        var home = Home(LinkState.Connected(7415), "Mate");
-        ((Phone.Mate.PhoneMateViewModel)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Act.Execute(parameter: null);
+        var home = Home(LinkState.Connected(7415), "Mate", mate: sample);
+        var tab = (Phone.Mate.MateTab)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model;
+        tap?.Invoke(tab).Execute(parameter: null);
         return home;
     }
 
@@ -138,13 +151,13 @@ internal static class PhoneFixtures
         return home;
     }
 
-    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false, string replies = "{}")
+    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false, string replies = "{}", string mate = "talk")
     {
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new Canned(empty, replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context) ?? k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, mate) ?? k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -156,10 +169,10 @@ internal static class PhoneFixtures
     }
 
     // The tabs that would reach the computer draw made-up data instead.
-    private static IPhoneTab? SampleTab(string label, PhoneTabContext context) => label switch
+    private static IPhoneTab? SampleTab(string label, PhoneTabContext context, string mate) => label switch
     {
         "Wall" => CannedWall(context),
-        "Mate" => MateFixtures.Running(),
+        "Mate" => MateFixtures.Tab(mate),
         _ => null,
     };
 

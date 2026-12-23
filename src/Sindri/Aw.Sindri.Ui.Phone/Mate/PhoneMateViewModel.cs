@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -9,16 +8,13 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.Mate;
 
 /// <summary>
-/// The phone's Mate tab: the Mate's terminal while it runs, and Start or Restart. Both ask "are you sure" first. The terminal
-/// streams only while the tab shows; what was last drawn stays on screen, under the dimming of a lost link.
+/// Where the Mate stands: its terminal while it runs, and Start or Restart. Both ask "are you sure" first. The terminal
+/// streams only while the tab shows and wants it; what was last drawn stays on screen, under the dimming of a lost link.
 /// </summary>
 internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
 {
-    private const string Stopped = "The Mate isn't running.";
-    private const string NoAnswer = "No answer from your computer. This is what runs now.";
     // the server's code for "Rex or tmux didn't answer, so nothing was started"
     private const string CantTell = "SND-MATE-008";
-    private const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools. Restart it.";
     // why: the terminal route finds the Mate by its session name, whatever agent it runs, so this segment is fixed, as in the desktop app
     private const string RouteProvider = "claude-code";
 
@@ -81,6 +77,20 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
     /// <summary>Gets the no button's words.</summary>
     public string NoLabel => IsStopped ? "Not now" : "Keep it";
+
+    /// <summary>Gets a value indicating whether the Mate runs and reaches its tools.</summary>
+    public bool IsRunning => _status is not null && Is(_status, "running");
+
+    /// <summary>Gets or sets a value indicating whether the terminal is open.</summary>
+    internal bool WantsTerminal
+    {
+        get;
+        set
+        {
+            field = value;
+            (value ? (Action)Attach : Detach)();
+        }
+    } = true;
 
     private bool IsStopped => _status is not null && Is(_status, "stopped");
 
@@ -208,7 +218,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
             if (answer.IsError)
             {
                 _cantTell = string.Equals(answer.Error.Code, CantTell, StringComparison.Ordinal);
-                _failed = Message = Said(answer.Error);
+                _failed = Message = MateWords.NotStarted(answer.Error, _cantTell);
             }
             else
             {
@@ -230,20 +240,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         await Refresh(CancellationToken.None).ConfigureAwait(true);
     }
 
-    private string Said(Error error)
-    {
-        // why: a lost answer doesn't say the computer did nothing
-        if (string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
-        {
-            return NoAnswer;
-        }
-
-        return _cantTell ? error.Message : "Couldn't start the Mate: " + error.Message;
-    }
-
     private void Relabel()
     {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel)])
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning)])
         {
             OnChanged(name);
         }
@@ -264,8 +263,8 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         Message = _failed ?? status.State switch
         {
             "running" => string.Empty,
-            "stale" => Stale,
-            _ => Stopped,
+            "stale" => MateWords.Stale,
+            _ => MateWords.Stopped,
         };
         if (replaced)
         {
@@ -280,7 +279,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
     private void Attach()
     {
-        if (!_shown || IsStarting || _terminal is not null || _status is not { } status || !Is(status, "running"))
+        if (!_shown || !WantsTerminal || IsStarting || _terminal is not null || _status is not { } status || !Is(status, "running"))
         {
             return;
         }

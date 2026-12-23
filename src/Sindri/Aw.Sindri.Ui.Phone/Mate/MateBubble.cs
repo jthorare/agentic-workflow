@@ -34,6 +34,8 @@ internal sealed class MateBubble : ObservableObject
 
     public IReadOnlyList<CardLink> Links { get; }
 
+    public bool HasLinks => Links.Count > 0;
+
     /// <summary>Gets when it was said, and what became of it.</summary>
     public string Caption
     {
@@ -50,8 +52,8 @@ internal sealed class MateBubble : ObservableObject
     /// <summary>Gets what sends it again.</summary>
     public PhoneCommand Retry { get; private init; }
 
-    /// <summary>Gets the id it is sent under; null for a message of the transcript.</summary>
-    internal string? Id { get; private set; }
+    /// <summary>Gets the id it is sent under; null for a message of the transcript, and for one that Sindri refused.</summary>
+    internal string? Id { get; set; }
 
     /// <summary>A message of yours that is on its way.</summary>
     /// <param name="id">Its id.</param>

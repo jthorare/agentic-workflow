@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
@@ -6,16 +7,44 @@ using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
-/// <summary>The Mate tab with a made-up session: the real terminal view over one made-up frame. Nothing is dialled.</summary>
+/// <summary>The Mate tab with a made-up session: sample chats, and the real terminal view over one made-up frame. Nothing is dialled.</summary>
 internal static class MateFixtures
 {
     private const string Frame = """{"t":"frame","seq":1,"rows":["> what is blocked right now?","","Two things wait on you:","  1. the push approval for acme/shop","  2. Claude usage (3 sessions)","",">"],"cursor":{"x":2,"y":6},"w":40,"h":7,"inMode":0,"alt":0,"dead":0}""";
 
-    internal static PhoneMateViewModel Running()
+    private static readonly DateTimeOffset _morning = new(2026, 1, 1, 9, 12, 0, TimeSpan.Zero);
+
+    private static readonly MateMessageView[] _talk =
+    [
+        new(1, "you", _morning, "what is blocked right now?"),
+        new(2, "mate", _morning.AddMinutes(1), "Two things wait on you:\n\n1. the push approval for acme/shop\n2. Claude usage (3 sessions)\n\nThe pull request is https://example.com/acme/shop/pull/88."),
+        new(3, "you", _morning.AddMinutes(4), "approve the push once the checks pass, and tell me when it is out"),
+        new(4, "mate", _morning.AddMinutes(5), "Will do. I'm watching the checks."),
+    ];
+
+    /// <summary>The tab with one of the sample chats.</summary>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'stopped' or 'none'.</param>
+    /// <returns>The tab.</returns>
+    internal static MateTab Tab(string sample)
     {
-        var status = Task.FromResult<Result<MateStatusView>>(new MateStatusView("running", "snd-mate"));
-        return new(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        var status = Task.FromResult<Result<MateStatusView>>(new MateStatusView(Is(sample, "stopped") ? "stopped" : "running", "snd-mate"));
+        var talk = new MateMessagesView("a", Is(sample, "working") || Is(sample, "asking") ? sample : "idle", _talk);
+        var reads = new Queue<MateMessagesView>(sample switch
+        {
+            "none" => [new MateMessagesView(Conversation: null, "unknown", [])],
+            "new" => [talk with { More = true }, new MateMessagesView("b", "idle", [new(1, "mate", _morning.AddMinutes(9), "I'm new here. What do you need?")])],
+            _ => [talk],
+        });
+        var tab = new MateTab(
+            new(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target)),
+            new(
+                (_, _, _) => Task.FromResult<Result<MateMessagesView>>(reads.Count > 1 ? reads.Dequeue() : reads.Peek()),
+                static (_, _) => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped")),
+                new StillClock(Is(sample, "none") ? TimeSpan.FromSeconds(30) : default)));
+        return tab;
     }
+
+    private static bool Is(string sample, string name) => string.Equals(sample, name, StringComparison.Ordinal);
 
     private sealed class OneFrame : ITerminalConnector, ITerminalLink
     {
