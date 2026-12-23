@@ -58,4 +58,8 @@ public sealed record NeedsYouRow(
 
     /// <summary>The decision a 'decision' row asks, joined at read time from the pending decisions (issue #2789); null on every other row and in the stored view.</summary>
     public NeedsYouDecision? Decision { get; init; }
+
+    /// <summary>On a workflow's question row, the answers it offers, in the node's order; null (omitted) when any text is an answer and on every other row.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Choices { get; init; }
 }

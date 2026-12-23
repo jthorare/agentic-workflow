@@ -19,6 +19,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="Cli">The one command to copy.</param>
 /// <param name="Chip">The served chip (U3'-API-9); null until the API serves one.</param>
 /// <param name="Open">The one place the owner acts on the row (q65); the API always serves it, null only for a body from before it.</param>
+/// <param name="Choices">The answers a workflow's question offers, in order; null when any text is an answer and on every other row.</param>
 internal sealed record NeedsYouRowView(
     string Id,
     string Kind,
@@ -37,4 +38,5 @@ internal sealed record NeedsYouRowView(
     IReadOnlyList<string> Actions,
     string Cli,
     StateChip? Chip = null,
-    NeedsYouOpenView? Open = null);
+    NeedsYouOpenView? Open = null,
+    IReadOnlyList<string>? Choices = null);
