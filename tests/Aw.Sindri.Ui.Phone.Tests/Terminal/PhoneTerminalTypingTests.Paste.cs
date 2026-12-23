@@ -3,9 +3,11 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -36,7 +38,7 @@ public sealed partial class PhoneTerminalTypingTests
         await window.Clipboard!.SetTextAsync("one\ntwo\nthree\n");
 
         Tap(terminal, "Paste");
-        await Until(() => Asks(terminal, "Paste 3 lines?"));
+        await Until(() => Asks(terminal, "Paste 3 lines? It starts with \"one\"."));
         Assert.Empty(_terminals.Sent);
         Tap(terminal, "Paste the lines");
         await Until(() => _terminals.Sent.Count == 1);
@@ -58,7 +60,7 @@ public sealed partial class PhoneTerminalTypingTests
         window.KeyTextInput("cd /tmp\nls\n");
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(Asks(terminal, "Paste 2 lines?"));
+        Assert.True(Asks(terminal, "Paste 2 lines? It starts with \"cd /tmp\"."));
         FrameFile.Save(window, "phone-terminal-paste-question");
         Assert.Empty(_terminals.Sent);
         Tap(terminal, "Paste the lines");
@@ -99,7 +101,7 @@ public sealed partial class PhoneTerminalTypingTests
     });
 
     [Fact]
-    public Task Lines_that_are_no_longer_on_the_clipboard_are_not_pasted() => OnUi(async () =>
+    public Task What_goes_out_is_the_text_that_was_shown_even_after_a_new_frame_and_a_new_clipboard() => OnUi(async () =>
     {
         var link = _terminals.Add();
         using var terminal = Open();
@@ -107,11 +109,31 @@ public sealed partial class PhoneTerminalTypingTests
         await AskAbout(terminal, window, "one\ntwo");
 
         await window.Clipboard!.SetTextAsync("three\nfour");
+        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+        var before = pane.Height;
+        link.Say(Screen(80));
+        await Until(() => pane.Height > before);
+        Assert.True(Asks(terminal, "Paste 2 lines? It starts with \"one\"."));
         Tap(terminal, "Paste the lines");
-        await Until(() => Asks(terminal, "The clipboard changed, so nothing was pasted."));
 
-        FrameFile.Save(window, "phone-terminal-clipboard-changed");
-        Assert.False(Asks(terminal, "Paste 2 lines?"));
+        Assert.Equal(["""{"t":"paste","text":"one\ntwo"}"""], _terminals.Sent, StringComparer.Ordinal);
+        Assert.False(Named<Button>(terminal, "Paste the lines").IsEffectivelyVisible);
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_question_shows_only_the_start_of_a_long_first_line() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+
+        window.KeyTextInput("\n" + new string('x', 60) + "\nlast");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(Asks(terminal, "Paste 3 lines? It starts with \"" + new string('x', 40) + "\u2026\"."));
+        FrameFile.Save(window, "phone-terminal-paste-long");
+        Tap(terminal, "Cancel the paste");
         Assert.Empty(_terminals.Sent);
         window.Close();
     });
@@ -210,7 +232,7 @@ public sealed partial class PhoneTerminalTypingTests
         window.Close();
     });
 
-    private static bool Asks(PhoneTerminal terminal, string words) => Words(terminal).Contains(words, StringComparer.Ordinal);
+    private static bool Asks(PhoneTerminal terminal, string words) => Words(terminal).Any(w => w?.StartsWith(words, StringComparison.Ordinal) == true);
 
     private static async Task AskAbout(PhoneTerminal terminal, Window window, string lines)
     {
