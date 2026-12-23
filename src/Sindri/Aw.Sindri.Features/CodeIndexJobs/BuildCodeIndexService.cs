@@ -1,5 +1,6 @@
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
 using Aw.Kernel.Services;
@@ -11,13 +12,15 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 
 /// <summary>
 /// The work of a code index build job (code index spec §8): resolves the repo in the caller's scope, runs the facade's build with the job's progress, and, for a published index,
-/// appends 'codeindex.built' just before the runner appends 'job.finished'.
+/// appends 'codeindex.built' just before the runner appends 'job.finished'. One costly job runs at a time, so a build's turn can come long after its start: it then indexes main's tip of that
+/// moment, not the commit the start named, and the merges that landed while it waited share this one build (#5896).
 /// </summary>
 /// <param name="scopes">The profile's scope and the caller.</param>
 /// <param name="index">The code index.</param>
 /// <param name="events">Appends 'codeindex.built' under the held lease.</param>
 /// <param name="jobs">The running job: its progress takes the step lines and its id keys the event.</param>
-internal sealed class BuildCodeIndexService(CodeIndexJobScopes scopes, ICodeIndex index, CodeIndexEventSource events, IJobContextAccessor jobs) : IService<BuildCodeIndexRequest, BuildCodeIndexResult>
+/// <param name="heads">The repo's default branch tip when the build's turn comes.</param>
+internal sealed class BuildCodeIndexService(CodeIndexJobScopes scopes, ICodeIndex index, CodeIndexEventSource events, IJobContextAccessor jobs, IRepoHeads heads) : IService<BuildCodeIndexRequest, BuildCodeIndexResult>
 {
     public async ValueTask<Result<BuildCodeIndexResult>> Handle(BuildCodeIndexRequest request, CancellationToken cancellationToken)
     {
@@ -33,7 +36,8 @@ internal sealed class BuildCodeIndexService(CodeIndexJobScopes scopes, ICodeInde
             return scope.Error;
         }
 
-        var built = await index.Build(scope.Value, repo, commit, jobs.Current?.Progress ?? new Progress<string>(), cancellationToken).ConfigureAwait(false);
+        var progress = jobs.Current?.Progress ?? new Progress<string>();
+        var built = await index.Build(scope.Value, repo, await Tip(scope.Value, repo, commit, progress, cancellationToken).ConfigureAwait(false), progress, cancellationToken).ConfigureAwait(false);
         if (built.IsError)
         {
             return built.Error;
@@ -41,6 +45,18 @@ internal sealed class BuildCodeIndexService(CodeIndexJobScopes scopes, ICodeInde
 
         var appended = await Record(built.Value, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Result(built.Value);
+    }
+
+    // Not yet: the test of the tip is red first. The heads are read and the commit the start named is still the one indexed.
+    private async ValueTask<CommitSha> Tip(CodeIndexScope scope, RepoName repo, CommitSha asked, IProgress<string> progress, CancellationToken cancellationToken)
+    {
+        var read = await heads.Heads([.. scope.Repos.Where(r => r.Name == repo)], cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            progress.Report("the default branch's tip could not be read");
+        }
+
+        return asked;
     }
 
     // A published index is announced just before the runner appends 'job.finished'; a skipped build changed nothing.
