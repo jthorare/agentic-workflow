@@ -80,10 +80,11 @@ public static partial class HandoffParser
             return null;
         }
 
-        HypothesisResult? result = cells[4] switch
+        // why: the writer may explain the result after the word ("confirmed, four mismatches"); the word alone decides (issue 5815)
+        HypothesisResult? result = LeadingWord.Match(cells[4]).Value switch
         {
             "confirmed" => HypothesisResult.Confirmed,
-            "ruled-out" => HypothesisResult.RuledOut,
+            "ruled-out" or "ruled out" => HypothesisResult.RuledOut,
             "untested" => HypothesisResult.Untested,
             _ => null,
         };
@@ -109,6 +110,9 @@ public static partial class HandoffParser
         var body = lines.Skip(start + 1).TakeWhile(static l => !l.StartsWith("## ", StringComparison.Ordinal));
         return string.Join('\n', body).Trim();
     }
+
+    [GeneratedRegex(@"^(confirmed|ruled[- ]out|untested)(?![\w-])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex LeadingWord { get; }
 
     [GeneratedRegex("`(?<file>[^`]+)`", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Ticked { get; }
