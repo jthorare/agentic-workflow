@@ -40,9 +40,10 @@
         "commandId": "000000c0-0000-0000-0000-000000000001",
         "job": "JOB-00000000000000000000000000000001",
         "round": 1,
-        "line": "echo 1",
+        "line": "<untrusted source=\"sindri:ledger\">echo 1</untrusted>",
         "item": null,
-        "repo": "demo"
+        "repo": "demo",
+        "trust": "untrusted"
       }
     },
     {
@@ -62,11 +63,12 @@
         "commandId": "000000c0-0000-0000-0000-000000000001",
         "job": "JOB-00000000000000000000000000000001",
         "outcome": "succeeded",
-        "summary": "echoed 1",
+        "summary": "<untrusted source=\"sindri:ledger\">echoed 1</untrusted>",
         "code": null,
         "result": null,
         "item": null,
-        "repo": "demo"
+        "repo": "demo",
+        "trust": "untrusted"
       }
     },
     {

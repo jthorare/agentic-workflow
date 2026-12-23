@@ -36,11 +36,12 @@
       "payload": {
         "commandId": "00000000-0000-0000-0000-000000000004",
         "item": "ITM-00000000000000000000000000000006",
-        "title": "In demo",
+        "title": "<untrusted source=\"sindri:ledger\">In demo</untrusted>",
         "repo": "demo",
         "link": null,
         "body": null,
-        "owner": null
+        "owner": null,
+        "trust": "untrusted"
       }
     },
     {
@@ -81,11 +82,12 @@
       "payload": {
         "commandId": "00000000-0000-0000-0000-000000000009",
         "item": "ITM-0000000000000000000000000000000b",
-        "title": "In other",
+        "title": "<untrusted source=\"sindri:ledger\">In other</untrusted>",
         "repo": "other",
         "link": null,
         "body": null,
-        "owner": null
+        "owner": null,
+        "trust": "untrusted"
       }
     },
     {
