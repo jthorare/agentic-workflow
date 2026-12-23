@@ -31,6 +31,12 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets a value indicating whether Sindri was read and nobody is out.</summary>
     public bool IsEmpty { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the line for a computer whose agent usage Sindri can't see, or null.</summary>
+    public string? Unseen { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets the line that says from when the rows are, or null when they are current.</summary>
+    public string? Old { get; private set => Set(ref field, value); }
+
     /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
 
