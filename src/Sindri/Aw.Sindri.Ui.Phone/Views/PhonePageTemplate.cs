@@ -1,6 +1,6 @@
-using Aw.Sindri.Ui.Phone.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 

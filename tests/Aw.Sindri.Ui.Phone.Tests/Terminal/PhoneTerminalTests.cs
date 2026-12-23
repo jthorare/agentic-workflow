@@ -71,8 +71,10 @@ public sealed class PhoneTerminalTests
         await Until(() => AtBottom(scroll));
         scroll.Offset = new Vector(0, 10);
         Dispatcher.UIThread.RunJobs();
+        // The font determines the cell height. Wait for all 80 rows at the same height as the first 60.
+        var cellHeight = scroll.Extent.Height / 60;
         link.Say(Screen(80, "newer"));
-        await Until(() => scroll.Extent.Height > 1100);
+        await Until(() => scroll.Extent.Height == 80 * cellHeight);
 
         Assert.Equal(new Vector(0, 10), scroll.Offset);
         window.Close();

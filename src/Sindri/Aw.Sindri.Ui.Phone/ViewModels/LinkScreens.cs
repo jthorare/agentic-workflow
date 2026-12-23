@@ -46,6 +46,13 @@ internal sealed class LinkScreens
         }
 
         (_drawn, _drawnUp) = (state, _session.WasConnected);
+        // This phone was removed: what it had read is gone too, so pairing again starts from nothing.
+        if (state is { Phase: LinkPhase.Failed, Failure: LinkFailure.AccessEnded })
+        {
+            _home?.Drop();
+            _home = null;
+        }
+
         Screen = ShowsTabs(state) ? Home(computer, state) : state switch
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
