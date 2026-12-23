@@ -15,7 +15,7 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="environment">Reads an environment variable (PATH).</param>
 /// <param name="systemFolders">The folders after the inherited PATH; null: <see cref="RexCli.SystemFolders"/> (a test passes none).</param>
 /// <param name="activateApp">Optional hook to bring the Rex desktop app to the foreground (defaults to `open -a Rex` on macOS).</param>
-internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, Action? activateApp = null) : IRexSessions
+internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, Action? activateApp = null, TimeProvider? clock = null, Action<TimeSpan>? pause = null) : IRexSessions
 {
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 

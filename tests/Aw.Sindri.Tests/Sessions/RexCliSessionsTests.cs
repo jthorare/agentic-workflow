@@ -1,5 +1,6 @@
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Sessions;
 
@@ -8,9 +9,11 @@ public sealed class RexCliSessionsTests : IDisposable
 {
     private readonly string _bin = Directory.CreateTempSubdirectory("aw-rex-bin").FullName;
     private readonly ScriptedRunner _runner = new();
+    private readonly FakeTimeProvider _clock = new();   // a wait for Rex passes on this clock, never on the wall's
 
     public RexCliSessionsTests()
     {
+        _runner.Clock = _clock;
         File.WriteAllText(Path.Combine(_bin, "rex"), string.Empty);
     }
 
@@ -19,7 +22,7 @@ public sealed class RexCliSessionsTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private RexCliSessions Rex(string? path = null, Action? activateApp = null) => new(_runner, name => name == "PATH" ? path ?? _bin : null, systemFolders: [], activateApp: activateApp);   // no system folder, so a rex installed on this box can't answer
+    private RexCliSessions Rex(string? path = null, Action? activateApp = null) => new(_runner, name => name == "PATH" ? path ?? _bin : null, systemFolders: [], activateApp: activateApp, clock: _clock, pause: _clock.Advance);   // no system folder, so a rex installed on this box can't answer
 
     public void Dispose() => Directory.Delete(_bin, recursive: true);
 
@@ -194,7 +197,9 @@ public sealed class RexCliSessionsTests : IDisposable
     }
 
     [Theory, Trait("Lane", "integration")]
-    [InlineData("!Error: the person said no (status=403 code=refused)", "Rex answered: Error: the person said no", "Settings > General > Client Info")]
+    [InlineData("!Error: the person said no (status=403 code=refused)", "Rex answered: Error: the person said no", "look at Rex, then press Open in Rex again")]
+    [InlineData("!Error: remote control is off (status=403 code=refused)", "remote control is off", "Settings > General > Client Info")]
+    [InlineData("!Error: the app could not do it\n(status=501 code=not_supported)", "does not offer that action", "update Rex")]
     [InlineData("!Error: no such action (code=not_supported)", "does not offer that action", "update Rex")]
     [InlineData("!Error: reconnecting (code=client_unavailable)", "busy or had just disconnected", "press Open in Rex again")]
     [InlineData("!timeout", "did not answer in time", "look at Rex before you press again")]
@@ -244,6 +249,42 @@ public sealed class RexCliSessionsTests : IDisposable
         Assert.Contains("no Rex window", result.Error.Message, StringComparison.Ordinal);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_press_stops_waiting_for_a_hanging_rex_after_fifteen_seconds()
+    {
+        _runner.Hang = true;
+        var started = _clock.GetTimestamp();
+
+        var result = await Rex(activateApp: () => { }).Focus("blk_1", Token);
+
+        Assert.True(result.IsError);
+        Assert.InRange(_clock.GetElapsedTime(started), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_press_stops_waiting_for_an_app_that_never_connects_after_fifteen_seconds()
+    {
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, .. Enumerable.Repeat(NoClients, 200)];
+        var started = _clock.GetTimestamp();
+
+        var result = await Rex(activateApp: () => { }).Focus("blk_1", Token);
+
+        Assert.Contains("no Rex window is connected", result.Error.Message, StringComparison.Ordinal);
+        Assert.InRange(_clock.GetElapsedTime(started), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_key_in_rexs_answer_is_not_shown()
+    {
+        var key = "ghp_" + new string('a', 36);
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, AppClient, "!Error: bad header " + key];
+
+        var result = await Rex().Focus("blk_1", Token);
+
+        Assert.DoesNotContain(key, result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("Rex answered: Error: bad header", result.Error.Message, StringComparison.Ordinal);
+    }
+
     private sealed class ScriptedRunner : IToolRunner
     {
         private int _next;
@@ -252,11 +293,22 @@ public sealed class RexCliSessionsTests : IDisposable
 
         public bool Fail { get; set; }
 
+        public FakeTimeProvider? Clock { get; set; }
+
+        /// <summary>Every call hangs until it is killed at the limit it was given.</summary>
+        public bool Hang { get; set; }
+
         public List<(string File, IReadOnlyList<string> Arguments, ToolRunOptions? Options)> Calls { get; } = [];
 
         public ToolRun Run(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, ToolRunOptions? options = null, CancellationToken cancellationToken = default)
         {
             Calls.Add((fileName, arguments, options));
+            if (Hang)
+            {
+                Clock?.Advance(timeout);
+                return ToolRun.TimedOut;
+            }
+
             if (Fail || _next >= Answers.Length)
             {
                 return new ToolRun(ToolOutcome.Exited, ExitCode: 1, Output: string.Empty);

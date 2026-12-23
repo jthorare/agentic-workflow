@@ -186,6 +186,34 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
         Assert.DoesNotContain("\x1B", cardVm.Title, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_second_press_on_a_wall_pane_while_rex_opens_asks_once()
+    {
+        var answer = new TaskCompletionSource<string?>();
+        var asked = 0;
+        var pane = new WallPaneCardViewModel(
+            Session("claude-code", "s1", "one", pane: null, rexBlock: "block:1"),
+            1,
+            new FakeTimeProvider(A.Noon),
+            isMac: true,
+            connector: null,
+            (_, _) =>
+            {
+                asked++;
+                return answer.Task;
+            });
+
+        var first = pane.OpenInRex(Token);
+        Assert.Equal("Opening Rex...", pane.RexNote);
+        var second = pane.OpenInRex(Token);
+        answer.SetResult(null);
+
+        Assert.True(await first);
+        Assert.False(await second);
+        Assert.Equal(1, asked);
+        Assert.Empty(pane.RexNote);
+    }
+
     private sealed class CountingTerminalConnector : ITerminalConnector
     {
         internal int Opens { get; private set; }

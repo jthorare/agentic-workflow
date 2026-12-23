@@ -210,4 +210,24 @@ public sealed class MateDrawerTests : IDisposable
 
         Assert.Contains("Remote Control", drawer.RexNote, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_second_press_while_rex_opens_asks_once_and_the_first_says_it_is_opening()
+    {
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "rex", "rex focus", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+        var drawer = Drawer();
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall("focus block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", answer.Task);
+
+        var first = drawer.OpenInRex();
+        Assert.Equal("Opening Rex...", drawer.RexNote);
+        var second = drawer.OpenInRex();
+        answer.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Single(_server.BoardCallLog, static call => call.StartsWith("focus ", StringComparison.Ordinal));
+        Assert.Empty(drawer.RexNote);
+    }
 }
