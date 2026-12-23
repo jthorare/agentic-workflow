@@ -139,16 +139,18 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         if (!_why.TryGetValue(row, out var note))
         {
             _why[row] = note = new TapNote();
+
+            // why: beside the list a card that isn't picked isn't drawn, so its row says that it has a reason
+            note.PropertyChanged += (_, _) => Panes.Update();
         }
 
         return note;
     }
 
-    // Says why a sent answer didn't count: on the card of its row, or at the bottom when that card is gone or not on the screen.
+    // Says why a sent answer didn't count: on the card of its row, or at the bottom when the row is gone.
     private void Say(string row, string why)
     {
-        // why: beside the list only the picked card is drawn, and a reason on another one would be nowhere on the screen
-        if (!_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)) || (Panes.IsSplit && !string.Equals(Panes.Picked?.Id, row, StringComparison.Ordinal)))
+        if (!_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)))
         {
             Refused.Text = why;
             return;
