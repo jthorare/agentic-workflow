@@ -12,7 +12,8 @@
       </Grid>
     </Border>
     <Border DockPanel.Dock="Bottom" Classes="tab-bar" IsVisible="{Binding !HasSheet}">
-      <ItemsControl ItemsSource="{Binding Tabs}">
+      <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
+      <ItemsControl ItemsSource="{Binding Tabs}" UseLayoutRounding="False">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TabItem">

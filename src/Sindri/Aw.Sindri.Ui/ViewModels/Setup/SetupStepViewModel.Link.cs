@@ -32,6 +32,5 @@ internal sealed partial class SetupStepViewModel
         return text.Remove(found.Index, found.Length).TrimEnd();
     }
 
-    [GeneratedRegex(@"\s*:?\s*(?<url>https?://[^\s]*[^\s.,;:!?)])", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
-    private static partial Regex UrlInText { get; }
+    private static Regex UrlInText { get; } = new(@"\s*:?\s*(?<url>https?://[^\s]*[^\s.,;:!?)])", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }

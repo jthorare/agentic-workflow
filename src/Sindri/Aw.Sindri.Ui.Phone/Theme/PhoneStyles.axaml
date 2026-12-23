@@ -54,6 +54,10 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
+  <!-- A form or a list of buttons stays a readable column on the iPhone Duo's inner screen (951 wide). Home has no cap: its tabs use the width. -->
+  <Style Selector=":is(UserControl).column">
+    <Setter Property="MaxWidth" Value="600" />
+  </Style>
   <Style Selector=":is(Panel).nav">
     <Setter Property="MinHeight" Value="44" />
     <Setter Property="Margin" Value="8,0" />

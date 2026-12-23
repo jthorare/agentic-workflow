@@ -63,6 +63,32 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.Equal([agent, checks, reviewed], coloured, StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_late_refresh_cannot_replace_the_board_picked_since(bool failed)
+    {
+        var other = Row.Replace("brd_1", "brd_2", StringComparison.Ordinal).Replace("Sprint", "Later", StringComparison.Ordinal);
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}},{{other}}]}""");
+        _sindri.On("GET /sindri/boards/brd_2", Board.Replace(Row, other, StringComparison.Ordinal).Replace("Fix the thing", "Later task", StringComparison.Ordinal));
+        await _tab.Load();
+        const string First = "GET /sindri/boards/brd_1";
+        _sindri.PausedRoute = First;
+        if (failed)
+        {
+            _sindri.Drop(First);
+        }
+
+        var refresh = _tab.Load();
+        await _tab.Boards[1].Open.Run();
+        _sindri.Resume.SetResult();
+        await refresh;
+
+        Assert.True(_tab.Boards[1].IsOn);
+        Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
+        Assert.Null(_tab.Problem);
+    }
+
     [Fact]
     public async Task A_move_whose_connection_drops_is_sent_once()
     {
