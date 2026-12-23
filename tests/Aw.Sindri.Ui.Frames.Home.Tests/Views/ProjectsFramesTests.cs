@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
 
-namespace Aw.Sindri.Ui.Tests.Projects;
+namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
 /// <summary>Key frames (UI spec §18.2: one per state, integration lane) for the Projects page, against the in-memory API serving the project goldens. Saved under frames/ as projects-*.png.</summary>
 [Lane(TestLane.Integration)]

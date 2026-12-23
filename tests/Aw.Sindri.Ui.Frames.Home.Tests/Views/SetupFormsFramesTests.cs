@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Setup;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Settings;
@@ -15,7 +16,7 @@ using Aw.Sindri.Ui.Views;
 using Aw.Sindri.Ui.Views.Setup;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.Setup;
+namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
 /// <summary>Key frames of the setup rows that take input (setup spec §2.4, §5): the repo form and the agents list, at 1440 and 900, with the catalog letting the app do the work.</summary>
 [Lane(TestLane.Integration)]
@@ -105,7 +106,7 @@ public sealed class SetupFormsFramesTests : FrameHost
     [Fact]
     public Task No_open_step_of_an_unreadable_profile_has_an_empty_body() => OnUi(async () =>
     {
-        var (window, shell) = await OnSettings(SetupViewModelTests.UnreadableProfile(), 1280);
+        var (window, shell) = await OnSettings(SetupFixture.UnreadableProfile(), 1280);
 
         var open = shell.Setup.Steps.Where(s => s.IsOpen).ToList();
         Assert.NotEmpty(open);
@@ -119,7 +120,7 @@ public sealed class SetupFormsFramesTests : FrameHost
     [Fact]
     public Task The_status_chips_of_all_steps_share_one_right_edge_and_a_step_with_no_body_is_not_a_tab_stop() => OnUi(async () =>
     {
-        var (window, shell) = await OnSettings(SetupViewModelTests.UnreadableProfile(), 1280);
+        var (window, shell) = await OnSettings(SetupFixture.UnreadableProfile(), 1280);
 
         var edges = shell.Setup.Steps.Select(s => Named<Control>(Row(window, s.Id), "SetupStepChip")).Select(c => (c.TranslatePoint(default, window) ?? default).X + c.Bounds.Width).ToList();
         Assert.All(edges, e => Assert.InRange(e, edges[0] - 0.5, edges[0] + 0.5));   // #3616: the hidden chevron keeps its slot
