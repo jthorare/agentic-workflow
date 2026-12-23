@@ -36,7 +36,7 @@ public sealed class AnswerQuestionServiceTests
     public AnswerQuestionServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
-        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default), _terminal), _h.Callers, _v.Views);
+        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default), new ResultFileTerminal(_terminal, _h.Store, _h.Events)), _h.Callers, _v.Views);
     }
 
     private async ValueTask<Kernel.Result<AnswerQuestionResponse>> AsHuman(AnswerQuestionRequest request)
@@ -71,6 +71,8 @@ public sealed class AnswerQuestionServiceTests
         var grant = await _h.HoldLease();
         var run = await Insert(11, WorkflowRunStatus.Running);
         var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        var waiting = new LaunchOwnerWaiting(launch, ItemId.From("ITM-" + new string('a', 32)), "question", "Rerun?", "/home/nodes/one/.sindri-out/result-one.json");
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.LaunchOwnerWaiting, waiting, $"launch.owner-waiting:{launch.Value}:1"), grant, Token);
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask"), grant, Token);
 
         var first = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes, rerun", Choice: null, "owner"));
@@ -78,7 +80,8 @@ public sealed class AnswerQuestionServiceTests
         var second = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "no", Choice: null, "owner"));
 
         Assert.True(first.IsSuccess && second.IsSuccess);
-        Assert.Equal([(launch, "yes, rerun"), (launch, "no")], _terminal.Sent);
+        const string Overwrite = " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key.";
+        Assert.Equal([(launch, "yes, rerun" + Overwrite), (launch, "no" + Overwrite)], _terminal.Sent);
         Assert.Empty(_answerer.Answers);
         Assert.Equal([$"workflow.answered:{run.Id.Value}:ask", $"workflow.answered:{run.Id.Value}:ask:q2"],
             _h.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal)).Select(static e => e.IdempotencyKey), StringComparer.Ordinal);

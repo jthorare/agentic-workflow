@@ -50,6 +50,22 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reply_to_a_waiting_skill_session_ends_by_naming_its_result_file()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var typed = new Terminal();
+        var terminal = new ResultFileTerminal(typed, new SqliteLedgerReader(new LedgerDatabase(new SindriSettings(_home.Path, Path.Combine(_home.Path, "profile.yaml")), w.Slice.Clock)), w.Slice.Events);
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        var waiting = new LaunchOwnerWaiting(launch, ItemId.From("ITM-" + new string('a', 32)), "noResult", Text: null, "/home/nodes/one/.sindri-out/result-one.json");
+        _ = (await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchOwnerWaiting, waiting, $"launch.owner-waiting:{launch.Value}:1"), w.Slice.Held.Current!, Token)).Value;
+
+        _ = await terminal.Send(launch, Line, Token);
+
+        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key."], typed.Sent);
+    }
+
+    [Fact]
     public async Task An_uncertain_send_keeps_the_destination_until_it_is_released()
     {
         var w = await World.Start(_home.Path);

@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Events;
 
@@ -22,7 +23,7 @@ public sealed record WorkflowQuestionPayload(WorkflowRunId Run, NodeId Node, str
 
     /// <summary>The agent session that asked (a 'run_skill' step's 'waiting'); the answer is typed into it, not sent to the workflow (issue 5895). Null for an 'ask_owner' question.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public Ids.LaunchId? Launch { get; init; }
+    public LaunchId? Launch { get; init; }
 
     /// <summary>The turn end the session asked at, in Unix milliseconds, so one turn is asked once; null with no <see cref="Launch"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

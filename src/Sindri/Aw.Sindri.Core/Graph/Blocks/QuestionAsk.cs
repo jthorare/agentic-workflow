@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
@@ -18,7 +19,7 @@ public sealed record QuestionAsk(WorkflowRunId Run, NodeId Node, string Question
     public string? BatchWorkflow { get; init; }
 
     /// <summary>The agent session that asks, or null for an 'ask_owner' node.</summary>
-    public Ids.LaunchId? Launch { get; init; }
+    public LaunchId? Launch { get; init; }
 
     /// <summary>The turn end the session asked at, in Unix milliseconds; null with no <see cref="Launch"/>.</summary>
     public long? TurnEnded { get; init; }

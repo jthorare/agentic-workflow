@@ -140,6 +140,8 @@ does: a `workflow.question` event, so the run page, Needs you, Home and `sindri 
 is typed into the session, not sent to the workflow. A session may ask again after an answer. The inbox triage never
 answers these.
 
+Every line Sindri types into such a session, the answer or a card reply, ends by naming the session's result file and telling the agent to overwrite it with the final result, without a `waiting` key. Sindri reads that file at the next turn end.
+
 ## Known gaps
 
 - A recipe skill Step that is `waiting` on you is still ended by the 120 s idle sweep like any idle Step; a `run_skill` node's session is not (it marks its launch `<id>.owner-waiting`, #4915).
