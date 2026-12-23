@@ -102,6 +102,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
         using var opacity = context.PushOpacity(Dimmed ? 0.5 : 1);
         var painter = new TerminalPainter(context, CellSize, Typeface(), TerminalFontSize, Brush("Brush.Ink"), Brush("Brush.Canvas"), _brushes);
         painter.Paint(grid, ScrollOffset, HasPaneFocus);
+        TerminalLatency.Shared.Painted(grid);
     }
 
     /// <inheritdoc/>

@@ -1,0 +1,27 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Terminal;
+
+namespace Aw.Sindri.Ui.Tests.Agents;
+
+/// <summary>The key-to-paint probe of the app's terminals.</summary>
+[Lane(TestLane.Unit)]
+public sealed class TerminalLatencyTests
+{
+    [Fact]
+    public void The_render_of_the_frame_after_a_key_writes_one_sample()
+    {
+        List<string> lines = [];
+        var probe = new TerminalLatency(TimeProvider.System, lines.Add);
+        var grid = TerminalFrameParser.Parse("a", string.Empty);
+
+        probe.Painted(grid);
+        probe.Framed(grid, probe.Stamp() ?? 0);
+        probe.Painted(grid);
+        probe.Painted(grid);
+
+        _ = Assert.Single(lines);
+    }
+
+    [Fact]
+    public void A_probe_with_no_file_takes_no_stamp() => Assert.Null(new TerminalLatency(TimeProvider.System, write: null).Stamp());
+}

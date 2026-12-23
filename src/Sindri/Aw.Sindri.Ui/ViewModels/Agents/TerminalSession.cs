@@ -13,6 +13,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
     private bool _ready;
     private (int Cols, int Rows)? _sent;
     private (int Cols, int Rows)? _wanted;
+    private long? _keyAt;   // the latency probe's stamp of the oldest key no frame has answered
 
     // The sizes the server accepts: a `size` outside them is refused. Mirrors TmuxTerminalPaneSource.Resize (src/Sindri/Aw.Sindri.Infrastructure/Launch/),
     // which the Ui must not reference. A fit outside them is clamped to the nearest accepted size, so tmux stays at the floor and the pane clips.
@@ -65,6 +66,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
         finally
         {
             _link = null;
+            _keyAt = null;
             await link.DisposeAsync().ConfigureAwait(true);
         }
 
@@ -130,10 +132,22 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
 
         if (fate == TerminalKeyFate.Sent && _link is { } link)
         {
+            _keyAt ??= TerminalLatency.Shared.Stamp();
             return await link.Send(message, cancellationToken).ConfigureAwait(true) ? TerminalKeyFate.Sent : TerminalKeyFate.Dropped;
         }
 
         return fate == TerminalKeyFate.Sent ? TerminalKeyFate.Dropped : fate;
+    }
+
+    private TerminalGrid Echoed(TerminalGrid grid)
+    {
+        if (_keyAt is { } sent)
+        {
+            TerminalLatency.Shared.Framed(grid, sent);
+            _keyAt = null;
+        }
+
+        return grid;
     }
 
     /// <summary>Sends pasted text as one paste message (spec 15.8: literal text, at most 256 KiB); nothing for an empty paste.</summary>
@@ -239,7 +253,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
                     (_height, _hist, _alt) = (message.Status.Height ?? message.Rows.Count, message.Status.Hist, message.Status.Alternate);
                     SetBack(message.Status.Back);   // the frame's own offset: one drawn for an older scroll may land after a key
                     view.FrameReceived(message.Rows, message.Status.Dead);
-                    draw(TerminalFrameParser.Parse(message.Rows, message.Status));
+                    draw(Echoed(TerminalFrameParser.Parse(message.Rows, message.Status)));
                     break;
                 case TerminalServerKind.Ping:
                     _ = await link.Send(TerminalSocketMessages.Pong(), cancellationToken).ConfigureAwait(true);
