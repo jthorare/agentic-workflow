@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Terminal;

@@ -136,7 +136,7 @@ internal sealed class SshNetSession : ISshSession
         await probe.ConnectAsync(IPAddress.Loopback, forward.LocalPort, cancellationToken).ConfigureAwait(false);
         await forward.Asked.WaitAsync(SshNetLimits.ForwardCheck, _clock, cancellationToken).ConfigureAwait(false);
         var where = await Run(WhereSshListens, SshNetLimits.ForwardCheck, cancellationToken).ConfigureAwait(false);
-        if (await Ends(probe, SshNetLimits.ForwardClose, cancellationToken).ConfigureAwait(false) != Ending.Closed)
+        if (await FirstRead.Of(probe, SshNetLimits.ForwardClose, _clock, cancellationToken).ConfigureAwait(false) != Ending.Closed)
         {
             return false;
         }
@@ -154,27 +154,7 @@ internal sealed class SshNetSession : ISshSession
             greeted.Start();
             using var caller = new TcpClient(AddressFamily.InterNetwork);
             await caller.ConnectAsync(IPAddress.Loopback, greeted.LocalPort, cancellationToken).ConfigureAwait(false);
-            return await Ends(caller, SshNetLimits.ForwardCheck, cancellationToken).ConfigureAwait(false) == Ending.Closed;
-        }
-    }
-
-    // What the first read of a connection gives within the limit.
-    private async ValueTask<Ending> Ends(TcpClient connection, TimeSpan limit, CancellationToken cancellationToken)
-    {
-        using var late = new CancellationTokenSource(limit, _clock);
-        using var ends = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, late.Token);
-        try
-        {
-            return await connection.GetStream().ReadAsync(new byte[1], ends.Token).ConfigureAwait(false) == 0 ? Ending.Closed : Ending.Spoke;
-        }
-        catch (IOException)
-        {
-            return Ending.Closed;
-        }
-        catch (OperationCanceledException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Ending.Open;
+            return await FirstRead.Of(caller, SshNetLimits.ForwardCheck, _clock, cancellationToken).ConfigureAwait(false) == Ending.Closed;
         }
     }
 

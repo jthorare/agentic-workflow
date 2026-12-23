@@ -12,7 +12,7 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     public string Label { get; } = label;
 
     /// <summary>Gets the tab bar's drawing.</summary>
-    public string Icon { get; init; } = Views.PhoneIcons.Other;
+    public string Icon { get; init; } = PhoneIcons.Other;
 
     /// <summary>Gets the view model.</summary>
     public IPhoneTab Model { get; } = model;

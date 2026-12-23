@@ -68,6 +68,15 @@ public sealed partial class ComputerLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// Connects as <see cref="Connect"/> does and never pairs: for a connect that no person asked for, such as saved computers when the app starts. Without a
+    /// credential it ends as <see cref="LinkFailure.AccessEnded"/>, and a host key that is not pinned ends it without a question.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the call; it ends in idle with nothing left open.</param>
+    /// <returns>The state the call ended in, or the refusal when another call runs.</returns>
+    public ValueTask<Result<LinkState>> ConnectWithoutPairing(CancellationToken cancellationToken) =>
+        Operate(token => KeeperRuns ? Resting() : DialWithKey(pairAgain: false, afterInstall: false, token, mayPair: false), cancellationToken);
+
+    /// <summary>
     /// Tells the link the app leaves the screen. iOS may freeze the app from here on, and a frozen session can die without a word, so a connected link turns into
     /// <see cref="LinkPhase.CheckingLink"/>. Nothing closes. Until <see cref="Resume"/> nothing is probed and nothing ends connected.
     /// </summary>
@@ -76,6 +85,21 @@ public sealed partial class ComputerLink : IAsyncDisposable
     {
         _box.Suspend();
         return _box.Current;
+    }
+
+    /// <summary>
+    /// Tells the link that a call through it was refused, so the next probe starts at once. The probe decides what it means: only its own refused check ends the
+    /// link with <see cref="LinkFailure.AccessEnded"/>. A probe that finds nothing counts as one miss, as on the timer. With no link up it does nothing.
+    /// </summary>
+    public void CheckNow()
+    {
+        LinkKeeper? keeper;
+        lock (_lock)
+        {
+            keeper = _keeper;
+        }
+
+        keeper?.Wake();
     }
 
     /// <summary>
@@ -89,13 +113,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
     public LinkState Resume()
     {
         _box.Resume();
-        LinkKeeper? keeper;
-        lock (_lock)
-        {
-            keeper = _keeper;
-        }
-
-        keeper?.Wake();
+        CheckNow();
         if (_box.Current is { Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost })
         {
             StartConnectAgain();

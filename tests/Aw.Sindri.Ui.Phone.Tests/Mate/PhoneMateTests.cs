@@ -2,8 +2,8 @@ using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
 

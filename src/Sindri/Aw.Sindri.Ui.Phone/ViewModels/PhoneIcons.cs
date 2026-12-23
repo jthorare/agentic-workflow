@@ -1,14 +1,8 @@
-using Avalonia.Data.Converters;
-using Avalonia.Media;
-
-namespace Aw.Sindri.Ui.Phone.Views;
+namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The tab bar's icons: our own line drawings on a 22 by 22 square, as path data.</summary>
 internal static class PhoneIcons
 {
-    /// <summary>Gets what turns path data into the drawing. The view models hold text, so they need no renderer.</summary>
-    public static FuncValueConverter<string?, Geometry?> Drawing { get; } = new(static data => data is null ? null : StreamGeometry.Parse(data));
-
     /// <summary>Three columns of different heights.</summary>
     internal const string Boards = "M 1,2 H 6 V 20 H 1 Z M 8.5,2 H 13.5 V 14 H 8.5 Z M 16,2 H 21 V 17 H 16 Z";
 
