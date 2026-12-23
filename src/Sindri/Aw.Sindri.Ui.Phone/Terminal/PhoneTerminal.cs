@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -22,7 +23,10 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly ITerminalConnector _connector;
     private readonly Func<Uri> _address;
     private readonly WallTarget _target;
+    private readonly ScrollViewer _scroll;
     private TerminalGrid? _grid;
+    private bool _followPosted;
+    private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target)
     {
@@ -34,7 +38,9 @@ internal sealed class PhoneTerminal : IWallTerminal
         DockPanel.SetDock(bar, Dock.Top);
         var layout = new DockPanel();
         layout.Children.Add(bar);
-        layout.Children.Add(new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
+        _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        _scroll.ScrollChanged += (_, e) => Scrolled(e);
+        layout.Children.Add(_scroll);
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
         _retry.Click += (_, _) => Streaming = Stream();
@@ -66,8 +72,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         Say("Connecting…");
         try
         {
-            // why: the size of a hello resizes nothing; no `size` message is ever sent
-            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 80, Rows: 24);
+            // why: no `size` message is ever sent, so this resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
+            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
             var end = await LiveStream.Run(_connector, open, Draw, Stale, _closed.Token).ConfigureAwait(true);
             Say(Words(end));
             _retry.IsVisible = end != LiveEnd.AccessEnded;
@@ -83,6 +89,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         (_grid, _pane.Dimmed) = (grid, false);
         Say(words: null);
         Fit();
+        Follow();
     }
 
     private void Stale()
@@ -100,6 +107,51 @@ internal sealed class PhoneTerminal : IWallTerminal
         {
             (_pane.Width, _pane.Height) = (grid.Width * _pane.CellSize.Width, grid.Rows * _pane.CellSize.Height);
         }
+    }
+
+    private void Scrolled(ScrollChangedEventArgs e)
+    {
+        if (e.ViewportDelta != default)
+        {
+            Follow();
+        }
+        else if (e.OffsetDelta.Y != 0 && e.ExtentDelta == default)
+        {
+            _follow = CursorOffset() == _scroll.Offset.Y;
+        }
+    }
+
+    // why: posted, never done here: this is called while a layout pass reports a scroll, and laying out again from there never returns
+    private void Follow()
+    {
+        if (_followPosted)
+        {
+            return;
+        }
+
+        _followPosted = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _followPosted = false;
+                if (_follow)
+                {
+                    _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
+                }
+            },
+            DispatcherPriority.Background);   // after the layout the new size or picture asked for
+    }
+
+    // The offset nearest to the present one that shows the whole cursor line.
+    private double CursorOffset()
+    {
+        if (_grid is not { } grid)
+        {
+            return _scroll.Offset.Y;
+        }
+
+        var bottom = (grid.History + grid.CursorY + 1) * _pane.CellSize.Height;
+        return Math.Max(0, Math.Max(Math.Min(_scroll.Offset.Y, bottom - _pane.CellSize.Height), bottom - _scroll.Viewport.Height));   // Math.Clamp throws while the view has no height yet
     }
 
     private static string Words(LiveEnd end) => end switch
