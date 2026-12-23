@@ -365,6 +365,23 @@ public sealed class BoardCardViewModelTests
         Assert.Equal((false, false, false, false), (card.IsFailed, card.IsRunChipFailed, card.IsStatusFailed, card.IsWaiting));
         Assert.Equal("Merged", card.DetailAgentStatus);
         Assert.Equal(card.RunChipLabel, card.LatestRunText);
+        Assert.Equal((true, false), (card.HasStopReason, card.HasCardStopReason));
+    }
+
+    [Theory]
+    [InlineData("waiting", "succeeded")]
+    [InlineData("changes_requested", "succeeded")]
+    [InlineData("approved", "waiting")]
+    public void A_done_card_is_never_amber_for_its_PR_or_run(string review, string runStatus)
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, review: review)) with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", runStatus, Error: null, BoardSamples.Noon),
+            },
+            Ports);
+
+        Assert.Equal((false, false, false, false), (card.IsWaiting, card.IsStatusWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
     }
 
     [Fact]

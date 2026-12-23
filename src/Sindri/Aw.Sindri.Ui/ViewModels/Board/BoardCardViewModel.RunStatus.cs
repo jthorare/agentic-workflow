@@ -11,7 +11,7 @@ internal sealed partial class BoardCardViewModel
         nameof(HasActiveRun), nameof(IsRunChipRunning), nameof(IsRunChipStale), nameof(IsRunChipWaiting),
         nameof(LatestRunId), nameof(CanOpenWorkflowRun), nameof(OpenWorkflowRunTip), nameof(OpenWorkflowRunName),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
-        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(StopDetail), nameof(HasStopDetail),
+        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
     ];
@@ -54,10 +54,10 @@ internal sealed partial class BoardCardViewModel
     public bool IsRunChipRunning => IsRunRunning && !IsRunWaiting && !IsRunChipStale;
 
     /// <summary>True when the inline run chip draws in amber (Needs you).</summary>
-    public bool IsRunChipWaiting => IsRunWaiting;
+    public bool IsRunChipWaiting => IsRunWaiting && !IsDoneColumn;
 
     /// <summary>True when the inline run chip warns in amber because the live session has gone quiet past the heartbeat threshold.</summary>
-    public bool IsRunChipStale => IsActivityStale;
+    public bool IsRunChipStale => IsActivityStale && !IsDoneColumn;
 
     /// <summary>True when the inline run chip draws in red (failed).</summary>
     public bool IsRunChipFailed => IsRunFailed && !IsDoneColumn;

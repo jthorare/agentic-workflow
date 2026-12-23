@@ -362,8 +362,8 @@
 
                                 <!-- Why the run stopped, and what to do next -->
                                 <TextBlock Classes="board-card-status" Classes.failed="{Binding IsRunChipFailed}" Classes.waiting="{Binding IsRunChipWaiting}"
-                                           Text="{Binding StopReasonText}" IsVisible="{Binding HasStopReason}" TextWrapping="Wrap" />
-                                <TextBlock Classes="board-card-status" Text="{Binding StopNextStep}" IsVisible="{Binding HasStopReason}" TextWrapping="Wrap" />
+                                           Text="{Binding StopReasonText}" IsVisible="{Binding HasCardStopReason}" TextWrapping="Wrap" />
+                                <TextBlock Classes="board-card-status" Text="{Binding StopNextStep}" IsVisible="{Binding HasCardStopReason}" TextWrapping="Wrap" />
 
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
