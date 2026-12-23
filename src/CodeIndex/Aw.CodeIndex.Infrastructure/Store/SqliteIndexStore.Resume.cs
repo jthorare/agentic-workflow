@@ -11,7 +11,7 @@ internal sealed partial class SqliteIndexStore
     public ValueTask<Result<IIndexBuild>> ResumeOrBegin(RepoName repo, string stamp, CancellationToken cancellationToken)
         => Locked(repo, async hold => await Resume(repo, stamp, hold, cancellationToken).ConfigureAwait(false) ?? await StartInterruptible(repo, stamp, hold, cancellationToken).ConfigureAwait(false), cancellationToken);
 
-    /// <summary>The interrupted build, or null when there is none to go on with; one that can't be gone on with is deleted.</summary>
+    /// <summary>The interrupted build, or null when there is none to go on with; one that can't be gone on with is deleted. One that can't be opened now fails this build and stays for the next.</summary>
     private async Task<Result<SqliteIndexBuild>?> Resume(RepoName repo, string stamp, IAsyncDisposable hold, CancellationToken cancellationToken)
     {
         if (_files.InterruptedBuild(repo) is not { } ulid)
@@ -19,41 +19,45 @@ internal sealed partial class SqliteIndexStore
             return null;
         }
 
-        var path = _files.DbPath(repo, ulid);
-        if (await OpenInterrupted(repo, path, stamp, cancellationToken).ConfigureAwait(false) is { } connection)
+        var opened = await OpenInterrupted(repo, _files.DbPath(repo, ulid), stamp, cancellationToken).ConfigureAwait(false);
+        if (opened.IsError)
+        {
+            return opened.Error;
+        }
+
+        if (opened.Value is { } connection)
         {
             _files.RecordBuild(repo, ulid);
             return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold), connection, previous: null, resumed: true);
         }
 
-        IndexFiles.DeleteWithSidecars(path);
-        _files.ClearInterruptible(repo, ulid);
+        _files.DropInterrupted(repo, ulid);
         return null;
     }
 
-    private async Task<SqliteConnection?> OpenInterrupted(RepoName repo, string path, string stamp, CancellationToken cancellationToken)
+    private async Task<Result<SqliteConnection?>> OpenInterrupted(RepoName repo, string path, string stamp, CancellationToken cancellationToken)
     {
         var file = new FileInfo(path);
-        if (!file.Exists || file.LinkTarget is not null)
+        if (!file.Exists || file.LinkTarget is not null || IndexFiles.Expired(path, time.GetUtcNow()))
         {
-            return null;
+            return (SqliteConnection?)null;
         }
 
         var opened = await new SqliteConnectionFactory(new SqliteOptions(path)).Open(cancellationToken).ConfigureAwait(false);
         if (opened.IsError)
         {
-            return null;
+            return SqliteFailure.Passes(opened.Error) ? opened.Error : (SqliteConnection?)null;
         }
 
         var resumes = false;
         try
         {
             resumes = await SqliteIndexBuild.CanResume(opened.Value, stamp, _files.LiveUlid(repo), cancellationToken).ConfigureAwait(false);
-            return resumes ? opened.Value : null;
+            return resumes ? opened.Value : (SqliteConnection?)null;
         }
-        catch (SqliteException)
+        catch (SqliteException exception) when (SqliteFailure.Map(exception, "Reading the interrupted build") is not { } error || !SqliteFailure.Passes(error))
         {
-            return null;   // damaged, or not an index: the build starts over
+            return (SqliteConnection?)null;   // damaged, or not an index: the build starts over
         }
         finally
         {

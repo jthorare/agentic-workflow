@@ -13,6 +13,8 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 internal sealed class IndexFiles(string directory)
 {
     private static readonly TimeSpan _leftoverAge = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _interruptedAge = TimeSpan.FromDays(7);
+    private const string InterruptedSuffix = ".interrupted";
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode PrivateDirectory = PrivateFile | UnixFileMode.UserExecute;
 
@@ -24,7 +26,7 @@ internal sealed class IndexFiles(string directory)
 
     internal string BuildingPath(RepoName repo) => Path.Combine(Root, $"{repo.Value}.building");
 
-    internal string InterruptedPath(RepoName repo) => Path.Combine(Root, $"{repo.Value}.interrupted");
+    internal string InterruptedPath(RepoName repo) => Path.Combine(Root, repo.Value + InterruptedSuffix);
 
     /// <summary>Reads the pointer without following a symlink and without creating anything.</summary>
     /// <returns>The live ULID, null when there is no pointer, or SND-CODEIDX-010 when the pointer is a link or not a ULID.</returns>
@@ -100,7 +102,7 @@ internal sealed class IndexFiles(string directory)
         File.Delete(path + "-shm");
     }
 
-    /// <summary>Deletes index files of the repo (exactly the index file pattern) that no pointer names, that are not the running or the interrupted build's file and that are older than 10 minutes.</summary>
+    /// <summary>Deletes index files of the repo (exactly the index file pattern) that no pointer names, that are not the running or the interrupted build's file and that are older than 10 minutes. An interrupted build of any repo goes after 7 days: its repo may have left the profile.</summary>
     internal void Sweep(RepoName repo, DateTimeOffset now)
     {
         if (!Directory.Exists(Root))
@@ -108,6 +110,7 @@ internal sealed class IndexFiles(string directory)
             return;
         }
 
+        DropExpired(now);
         var pattern = IndexFilePattern(repo);
         var keep = new HashSet<string>(StringComparer.Ordinal);
         if (LiveUlid(repo) is { } live)
@@ -146,6 +149,30 @@ internal sealed class IndexFiles(string directory)
     /// <summary>The ULID of the build file to go on with, or null. A record that names the live index is one left by a death between the publish and its removal.</summary>
     internal string? InterruptedBuild(RepoName repo)
         => Recorded(InterruptedPath(repo)) is { } ulid && !string.Equals(ulid, LiveUlid(repo), StringComparison.Ordinal) ? ulid : null;
+
+    internal void DropInterrupted(RepoName repo, string ulid)
+    {
+        DeleteWithSidecars(DbPath(repo, ulid));
+        ClearInterruptible(repo, ulid);
+    }
+
+    /// <summary>Whether nothing was written to the build file for 7 days. A missing file is that old.</summary>
+    internal static bool Expired(string path, DateTimeOffset now)
+        => Age(path, now) > _interruptedAge && Age(path + "-wal", now) > _interruptedAge;
+
+    private static TimeSpan Age(string path, DateTimeOffset now) => now - new DateTimeOffset(File.GetLastWriteTimeUtc(path));
+
+    // A build never goes on with an expired file (SqliteIndexStore.OpenInterrupted), so this never deletes one that a running build uses.
+    private void DropExpired(DateTimeOffset now)
+    {
+        foreach (var record in new DirectoryInfo(Root).EnumerateFiles("*" + InterruptedSuffix))
+        {
+            if (RepoName.TryFrom(record.Name[..^InterruptedSuffix.Length], out var repo) && InterruptedBuild(repo) is { } ulid && Expired(DbPath(repo, ulid), now))
+            {
+                DropInterrupted(repo, ulid);
+            }
+        }
+    }
 
     /// <summary>The live ULID, or null when there is none or the pointer is unusable.</summary>
     internal string? LiveUlid(RepoName repo) => ReadPointer(repo) is { IsSuccess: true } pointer ? pointer.Value : null;

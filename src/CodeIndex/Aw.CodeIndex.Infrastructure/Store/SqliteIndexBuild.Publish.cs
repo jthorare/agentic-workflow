@@ -26,9 +26,8 @@ internal sealed partial class SqliteIndexBuild
             return sealedFile.Error;
         }
 
-        // The swap is the only step a reader can see; a cancel before it leaves the live index alone.
-        cancellationToken.ThrowIfCancellationRequested();
-        await target.Files.SwapPointer(target.Repo, target.Ulid, cancellationToken).ConfigureAwait(false);
+        // The swap is the only step a reader can see.
+        await target.Files.SwapPointer(target.Repo, target.Ulid, CancellationToken.None).ConfigureAwait(false);
         _published = true;
         target.Files.ClearBuild(target.Repo, target.Ulid);
         target.Files.ClearInterruptible(target.Repo, target.Ulid);
@@ -41,7 +40,8 @@ internal sealed partial class SqliteIndexBuild
             (int)await Sql.Count(connection, "SELECT COUNT(*) FROM symbols", cancellationToken).ConfigureAwait(false),
             (int)await Sql.Count(connection, "SELECT COUNT(*) FROM edges", cancellationToken).ConfigureAwait(false));
 
-    // Checks the file, leaves WAL mode and closes it, so the published file is immutable and has no sidecars.
+    // Checks the file, leaves WAL mode and closes it, so the published file is immutable and has no sidecars. The check of a large file takes a while, so a stop ends it. After it the build is
+    // finished: a stop no longer loses it, and the marks go last, so a step that fails before them leaves a build to go on with (issue 5680).
     private async Task<Result<Unit>> Seal(CancellationToken cancellationToken)
     {
         if (!string.Equals(await Sql.Scalar(connection, "PRAGMA quick_check(1)", cancellationToken).ConfigureAwait(false) as string, "ok", StringComparison.Ordinal))
@@ -49,14 +49,13 @@ internal sealed partial class SqliteIndexBuild
             return CodeIndexErrors.IndexDamaged.With("The build file failed its integrity check; nothing was published.");
         }
 
-        // the check of a large file takes a while: a stop during it still leaves a build to go on with
-        _ = await Sql.Run(connection, DeleteMarks, cancellationToken).ConfigureAwait(false);
-        _ = await Sql.Scalar(connection, "PRAGMA wal_checkpoint(TRUNCATE)", cancellationToken).ConfigureAwait(false);
-        if (!string.Equals(await Sql.Scalar(connection, "PRAGMA journal_mode = DELETE", cancellationToken).ConfigureAwait(false) as string, "delete", StringComparison.OrdinalIgnoreCase))
+        _ = await Sql.Scalar(connection, "PRAGMA wal_checkpoint(TRUNCATE)", CancellationToken.None).ConfigureAwait(false);
+        if (!string.Equals(await Sql.Scalar(connection, "PRAGMA journal_mode = DELETE", CancellationToken.None).ConfigureAwait(false) as string, "delete", StringComparison.OrdinalIgnoreCase))
         {
             return CodeIndexErrors.IndexDamaged.With("The build file could not leave WAL mode; nothing was published.");
         }
 
+        _ = await Sql.Run(connection, DeleteMarks, CancellationToken.None).ConfigureAwait(false);
         await connection.DisposeAsync().ConfigureAwait(false);
         _closed = true;
         IndexFiles.DeleteSidecars(target.Files.DbPath(target.Repo, target.Ulid));

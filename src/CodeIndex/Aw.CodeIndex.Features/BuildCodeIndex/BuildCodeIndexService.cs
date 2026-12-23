@@ -12,7 +12,7 @@ namespace Aw.CodeIndex.Features.BuildCodeIndex;
 /// <summary>
 /// The build slice (spec §5.7): the snapshot, the incremental plan, the structure write in batches, the syntax
 /// edges and the publish. The graph layer (graphify) runs after the syntax edges and never fails the build; the clones rows are written with the structure; the embeddings layer is only recorded here (bodies stay stored and vectors of unchanged files are carried, graph files included: the graph layer writes only the graph files whose blob or planned symbols changed; the embed slice embeds the rest outside the heavy slot); the deps layer plugs in later; until then it is recorded as unavailable
-/// with its reason, so a reader never mistakes a layer that was not built for one that is empty. A build that is stopped keeps its file, and the next one reads only the files it had not read (issue 5680); one that fails does not.
+/// with its reason, so a reader never mistakes a layer that was not built for one that is empty. A build that is stopped, or that fails while its file is good, keeps the file, and the next one reads only the files it had not read (issue 5680).
 /// </summary>
 /// <param name="heads">Whether a commit is still on the default branch.</param>
 /// <param name="snapshot">The repo's tree at a commit.</param>
@@ -64,17 +64,26 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
 
         await using (begun.Value.ConfigureAwait(false))
         {
+            var keeps = false;
             try
             {
-                return await Build(new BuildContext(begun.Value, request, inventory.Value, onMain.Value.DefaultBranch, stamp, started), cancellationToken).ConfigureAwait(false);
+                var report = await Build(new BuildContext(begun.Value, request, inventory.Value, onMain.Value.DefaultBranch, stamp, started), cancellationToken).ConfigureAwait(false);
+                keeps = report.IsError && FileHolds(report.Error);
+                return report;
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            finally
             {
-                begun.Value.Keep();
-                throw;
+                // a stop can end the git child first, so the build may end with any error or exception
+                if (keeps || cancellationToken.IsCancellationRequested)
+                {
+                    begun.Value.Keep();
+                }
             }
         }
     }
+
+    // Whether the files read before the failure are still good: not when the build file is damaged or a row broke a constraint. An exception is a bug, and that build starts over too.
+    private static bool FileHolds(Error error) => error.Kind != ErrorKind.Conflict && !string.Equals(error.Code, CodeIndexErrors.IndexDamaged.Code, StringComparison.Ordinal);
 
     private async Task<Result<BuildReport>> Build(BuildContext context, CancellationToken cancellationToken)
     {

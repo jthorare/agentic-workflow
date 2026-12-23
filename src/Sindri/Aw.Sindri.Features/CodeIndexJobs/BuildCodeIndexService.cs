@@ -39,7 +39,8 @@ internal sealed class BuildCodeIndexService(CodeIndexJobScopes scopes, ICodeInde
             return built.Error;
         }
 
-        var appended = await Record(built.Value, cancellationToken).ConfigureAwait(false);
+        // a stop no longer ends a publish once its file is checked (issue 5680), so the published index is announced in a stop too
+        var appended = await Record(built.Value, CancellationToken.None).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Result(built.Value);
     }
 
