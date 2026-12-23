@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core;
 
-namespace Aw.Sindri.Host;
+namespace Aw.Sindri.Host.Wire;
 
 /// <summary>
 /// Gives the API's own failures a ProblemDetails body with a catalogue code, so the CLI never reads one as 'not running':
