@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.RemoteAccess;
 
-/// <summary>Mints a 128-bit pair code and stores its hash. Only the owner at the keyboard: a paired device can't pair another one, and neither can an agent session.</summary>
+/// <summary>Mints a 128-bit pair code and stores its hash. A person or an agent session may (owner, 2026-12-22); a paired device can't pair another one.</summary>
 /// <param name="store">Where the code's hash goes.</param>
 /// <param name="entropy">The randomness port.</param>
 /// <param name="listener">The remote port, for the tunnel lines.</param>
@@ -16,7 +16,7 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
     public async ValueTask<Result<MintPairCodeResponse>> Handle(MintPairCodeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.RefusalUnlessKeyboard(callers, "Minting a pair code") is { } refused)
+        if (OwnerCaller.Refusal(callers, "Minting a pair code") is { } refused)
         {
             return refused;
         }

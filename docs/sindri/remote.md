@@ -52,7 +52,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. A session Sindri launched may read it.
 
-`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login. An agent session gets `SND-AUTH-002` for `pair` and `on`, the Mate too, because they open this computer to another device. It may run `off` and `revoke`, which only close it. This stops a session that calls as itself. It is no barrier against an agent that runs outside the sandbox (`sandbox.mode: off`, or one you start in your own terminal): it reads the same token file as you, so Sindri counts it as you.
+`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. You and an agent session may both run it, and `on` too (your decision, 2026-12-22). A paired device may not. The ledger's `command.handled` row of `MintPairCode` names who ran it, a session included. It does not record which device that code then paired.
 
 `GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host before it sends a credential.
 
@@ -67,10 +67,11 @@ The remote port can't be Sindri's port, 80 or 443. Sindri's port and its rules a
 
 On Linux a sandboxed agent can't reach the remote port. Its network namespace forwards two ports only: Sindri's and the egress proxy's. The proxy dials ports 80 and 443 only. On macOS the Seatbelt profile allows the same two ports, for every agent but one.
 
-**On macOS, a sandboxed Antigravity session can connect to the remote port.** Antigravity runs a language server on a localhost port, so its profile opens all of localhost. The sandbox is not the barrier there. Pairing is:
+**On macOS, a sandboxed Antigravity session can connect to the remote port.** Antigravity runs a language server on a localhost port, so its profile opens all of localhost. The sandbox is not the barrier there, and since a session can make a pair code, pairing is not one either. The port's own rules are:
 
 - A caller that isn't paired gets the page's files, the readiness answer and the pairing exchange. `tests/Aw.Sindri.Tests/Golden/Remote/unpaired-routes.txt` lists those routes. Every other route answers 401.
-- A session Sindri launched can't make a pair code or read one, through HTTP, MCP, the CLI, the events, the ledger or the logs.
+- An agent session can make a pair code. A sandboxed one can't reach the remote port to use it, the macOS Antigravity case above aside. An agent outside the sandbox can use it, and then holds a paired device's rights.
+- The code is only in the answer to whoever asked for it. It is not in the events, the ledger or the logs. An agent's own transcript does hold the code its command printed.
 - A code has 128 random bits, lives 5 minutes and pairs one device.
 
 ## What the remote port checks

@@ -13,7 +13,7 @@ internal static partial class RemoteScenarios
     private const string PairSlug = "remote-pair-codes";
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Slug, "on-by-default"), (Slug, "session-refused"), (PairSlug, "minted"), (PairSlug, "session-refused")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Slug, "on-by-default"), (PairSlug, "minted")];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -32,19 +32,8 @@ internal static partial class RemoteScenarios
         return (slug, scenario) switch
         {
             (Slug, "on-by-default") => Fixed((await host.Http.Ask(Get("/sindri/remote", Human(host.Token.Value)))).Body),
-            (PairSlug, "minted") => Fixed((await host.Http.Ask(Post("/sindri/remote/pair-codes", json: null, Human(host.Token.Value)))).Body),
-            (Slug, _) => await AsSessionBody(host, () => Get("/sindri/remote", Human(host.Token.Value))),
-            _ => await AsSessionBody(host, () => Post("/sindri/remote/pair-codes", json: null, Human(host.Token.Value))),
+            _ => Fixed((await host.Http.Ask(Post("/sindri/remote/pair-codes", json: null, Human(host.Token.Value)))).Body),
         };
-    }
-
-    // The request is built inside the scope: Human() answers a session's headers only there.
-    private static async Task<string> AsSessionBody(GoldenHost host, Func<HttpRequestMessage> request)
-    {
-        using (AsSession())
-        {
-            return (await host.Http.Ask(request())).Body;
-        }
     }
 
     private static string Fixed(string body) => Code.Replace(Target.Replace(Install.Replace(body, "\"installId\":\"INSTALL\""), "127.0.0.1:${port} USER@HOST\""), "\"code\":\"CODE\"");

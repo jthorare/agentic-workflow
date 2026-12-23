@@ -5,8 +5,8 @@ using Aw.Sindri.Features.RemoteAccess;
 namespace Aw.Sindri.Host.Catalog;
 
 /// <summary>
-/// Remote access (boards PR 13): on, off, mint a pair code and revoke a device are desk commands, none of them open to a paired device. 'on' and 'pair' open this
-/// machine to a device, so their services refuse an agent session too (<see cref="OwnerCaller.RefusalUnlessKeyboard"/>); 'off' and 'revoke' only close. PairDevice is the device's own one-time exchange on the remote port (an issue: it
+/// Remote access (boards PR 13): on, off, mint a pair code and revoke a device are desk commands, none of them open to a paired device. A person or an agent
+/// session runs each of them (owner, 2026-12-22). PairDevice is the device's own one-time exchange on the remote port (an issue: it
 /// answers a credential once and appends no event). The reads (status, session, the page) are queries and have no row.
 /// </summary>
 internal static class RemoteRows

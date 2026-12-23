@@ -28,17 +28,4 @@ public static class OwnerCaller
         callers.Current is { Class: CallerClass.RemoteHuman }
             ? null
             : Refusal(callers, what);   // the same words: a caller reads one refusal whichever check it met
-
-    /// <summary>
-    /// SND-AUTH-002 unless the caller is the person at the keyboard. For what opens this machine to another device (minting a pair code, remote on; REQ-13): an agent session and the Mate are refused,
-    /// though <see cref="Refusal"/> lets them run other commands, the ones that close it (remote off, revoke) included. It reads the caller's class, so it stops a session that calls as itself; it is no barrier against a
-    /// session that runs outside the sandbox and reads the person's token.
-    /// </summary>
-    /// <param name="callers">The caller of the code running now.</param>
-    /// <param name="what">The command, in words ("minting a pair code").</param>
-    /// <returns>The refusal, or null for the person at the keyboard.</returns>
-    public static Error? RefusalUnlessKeyboard(ICallerContextAccessor callers, string what) =>
-        callers.Current is { Class: CallerClass.Human, IsMate: false }
-            ? null
-            : SindriErrors.AuthRefused.With($"{what} is for the person at the keyboard (fix: run it from your own terminal or the app)");
 }
