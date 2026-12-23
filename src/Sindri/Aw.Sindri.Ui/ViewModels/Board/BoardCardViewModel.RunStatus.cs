@@ -155,6 +155,11 @@ internal sealed partial class BoardCardViewModel
     internal void RefreshRunProgress()
     {
         var next = BoardRunFormatting.BuildSteps(_latestRun, RunClockNow, IsRunChipStale);
+        if (IsDoneColumn)
+        {
+            next = next.ConvertAll(static step => step with { IsFailed = false });
+        }
+
         if (!next.SequenceEqual(RunSteps))
         {
             RunSteps = next;
@@ -227,9 +232,7 @@ internal sealed partial class BoardCardViewModel
 
         if (IsRunFailed)
         {
-            var step = BoardRunFormatting.ActiveStepLabel(run);
-            var target = step.Length > 0 ? step : wf;
-            return $"✕ Failed {target}";
+            return FailedRunText(run, wf);
         }
 
         if (IsRunSucceeded)
@@ -244,6 +247,13 @@ internal sealed partial class BoardCardViewModel
         }
 
         return $"{wf} · {BoardText.Clean(run.Status)}";
+    }
+
+    // a done card has nothing left to fix, so its failed run reads as one that stopped
+    private string FailedRunText(BoardCardRunSummaryView run, string wf)
+    {
+        var target = BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step ? step : wf;
+        return IsDoneColumn ? $"○ Stopped {target}" : $"✕ Failed {target}";
     }
 
     private string BuildRunProgressHeader()

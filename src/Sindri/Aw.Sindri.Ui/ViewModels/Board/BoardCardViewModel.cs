@@ -12,7 +12,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 {
     private static readonly string[] _computed =
     [
-        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
+        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(HasPrCi),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
@@ -137,14 +137,17 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when there is a review status to display.</summary>
     public bool HasPrReview => PrReviewLabel.Length > 0;
 
-    /// <summary>Plain-word CI status for the PR popover and detail drawer.</summary>
-    public string PrCiLabel => _pr is null ? string.Empty : Labels.BoardCi(_pr.Ci);
+    /// <summary>Plain-word CI status for the PR popover and detail drawer; a done card leaves a failing one out.</summary>
+    public string PrCiLabel => _pr is null || (IsDoneColumn && string.Equals(_pr.Ci, "fail", StringComparison.Ordinal)) ? string.Empty : Labels.BoardCi(_pr.Ci);
+
+    /// <summary>True when there is a CI status to display.</summary>
+    public bool HasPrCi => PrCiLabel.Length > 0;
 
     /// <summary>The PR's radar bucket, or null when it isn't left behind.</summary>
     public BoardBucket? Bucket { get; private set => Set(ref field, value); }
 
-    /// <summary>True when the radar counts the card: it has a bucket and the owner didn't take it out of automation.</summary>
-    public bool IsLeftBehind => Bucket is not null && !IsHandsOff;
+    /// <summary>True when the radar counts the card: it has a bucket, it isn't done and the owner didn't take it out of automation.</summary>
+    public bool IsLeftBehind => Bucket is not null && !IsHandsOff && !IsDoneColumn;
 
     /// <summary>The card's chips: PR only, Hands-off, Draft, Priority, Labels, Due, radar bucket, review state, CI and Conflicts.</summary>
     public IReadOnlyList<BoardChip> Chips { get; private set => Set(ref field, value); } = [];

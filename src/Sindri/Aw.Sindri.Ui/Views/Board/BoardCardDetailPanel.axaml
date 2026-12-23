@@ -249,7 +249,7 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <TextBlock Classes="caption subtle" Text="{Binding PrReviewLabel}" IsVisible="{Binding HasPrReview}" />
-                          <TextBlock Classes="caption subtle" Text="{Binding PrCiLabel}" />
+                          <TextBlock Classes="caption subtle" Text="{Binding PrCiLabel}" IsVisible="{Binding HasPrCi}" />
                           <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
                         </StackPanel>
                       </StackPanel>
