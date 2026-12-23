@@ -1,5 +1,5 @@
-# .github/labels.yml — the label scheme (readiness spec §5 Level 3, §6 W6): four families, type:, area:,
-# size: and ring:. This file is the source of truth; applying it to the repo (`gh label create … --force`
+# .github/labels.yml — the label scheme (readiness spec §5 Level 3, §6 W6): type:, area:, size: and ring:, and
+# for: and mac: for the Mac and Linux handoff (docs/ios/mac-handoff.md). This file is the source of truth; applying it to the repo (`gh label create … --force`
 # per entry, or a sync job) is a repo-settings change the owner makes. No workflow here applies it. Until it is
 # applied, the labels the issue forms set don't exist, and GitHub drops them from new issues without a warning.
 # Checked by scripts/tests/repo-templates.test.sh: "family:value" names, 6-hex colors, a description each.
@@ -108,3 +108,17 @@
 - name: "ring:2"
   color: bfd4f2
   description: The private product repo (starts after ring 1 holds)
+
+# ---- for: who an issue waits for, and mac: the Mac's verdict (docs/ios/mac-handoff.md) ----
+- name: "for:mac"
+  color: 5319e7
+  description: Waits for the Mac session
+- name: "for:dev"
+  color: 1d76db
+  description: Waits for the Linux side
+- name: "mac:pass"
+  color: 0e8a16
+  description: The check on the Mac passed
+- name: "mac:fail"
+  color: d73a4a
+  description: The check on the Mac failed

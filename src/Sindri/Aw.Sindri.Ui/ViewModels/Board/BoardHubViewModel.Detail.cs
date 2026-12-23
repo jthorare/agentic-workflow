@@ -155,6 +155,11 @@ internal sealed partial class BoardHubViewModel
         }
 
         _showDetailProperties = false;
+        if (SelectedCard is { } leaving)
+        {
+            _ = SaveDetails(leaving, CancellationToken.None);
+        }
+
         SelectedCard?.IsSelected = false;
         SelectedCard = card;
         SelectedCard?.IsSelected = true;

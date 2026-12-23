@@ -17,6 +17,12 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     /// <summary>Gets or sets a value indicating whether anything answers through the forward.</summary>
     public bool Up { get; set; } = true;
 
+    /// <summary>Gets or sets the process id the computer's Sindri answers with.</summary>
+    public long Pid { get; set; } = 4242;
+
+    /// <summary>Gets or sets the start epoch it answers with; another one means that it restarted.</summary>
+    public long Epoch { get; set; } = 7;
+
     /// <summary>Gets or sets a value indicating whether the pair call is refused.</summary>
     public bool RefusePair { get; set; }
 
@@ -141,7 +147,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
                 return new CheckAnswer(CheckKind.Other);
             }
 
-            return _valid.Contains(credential.Value) ? new CheckAnswer(CheckKind.Ok, 4242, 7) : new CheckAnswer(CheckKind.Lost);
+            return _valid.Contains(credential.Value) ? new CheckAnswer(CheckKind.Ok, Pid, Epoch) : new CheckAnswer(CheckKind.Lost);
         }
     }
 

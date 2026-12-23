@@ -18,6 +18,9 @@ public static partial class EventTypes
     /// <summary>A card's flags changed (hands off).</summary>
     public const string BoardCardFlagsSet = "board.card.flags.set";
 
+    /// <summary>A card's notes, priority, due date or labels changed (issue 5808).</summary>
+    public const string BoardCardDetailsSet = "board.card.details.set";
+
     /// <summary>A card's title or issue key changed (issue 5247).</summary>
     public const string BoardCardUpdated = "board.card.updated";
 

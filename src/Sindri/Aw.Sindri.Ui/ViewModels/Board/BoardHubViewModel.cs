@@ -235,6 +235,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         var was = IsActive;
         IsActive = shown;
+        WatchSessions(shown && !was);
         if (shown && !was && _url is { } url)
         {
             CancelShown();
@@ -246,6 +247,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             _reads++;
             CancelShown();
             CancelFollowUpRefresh();
+            StopWatchingSessions();
         }
     }
 
@@ -254,6 +256,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         CancelShown();
         CancelFollowUpRefresh();
+        StopWatchingSessions();
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;

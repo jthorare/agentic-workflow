@@ -1,8 +1,8 @@
 # RemoteLink
 
-`RemoteLink` is the ssh link from the phone app to the Sindri on the person's computer. It signs in, pins the host key, pairs the phone, opens a port forward to Sindri and reconnects when the link drops.
+`RemoteLink` is the ssh link to the Sindri on another computer. The phone app uses it, and so does `sindri remote connect` ([remote-connect.md](../sindri/remote-connect.md)). It signs in, pins the host key, pairs this device, opens a port forward to Sindri and reconnects when the link drops.
 
-iOS has no ssh program, so the link runs an ssh client inside the app: SSH.NET, behind a port. The package is Core, Features and Infrastructure like any full package. The app around it is the Avalonia phone app.
+iOS has no ssh program, so the phone runs an ssh client inside the app: SSH.NET, behind a port. A computer has one, so there the same port runs the person's own `ssh`. The package is Core, Features and Infrastructure like any full package. The app around it is the Avalonia phone app.
 
 ## What it is made of
 
@@ -10,12 +10,14 @@ iOS has no ssh program, so the link runs an ssh client inside the app: SSH.NET, 
 |------|-------|
 | `Aw.RemoteLink.Core` | Pure rules, the ports, and the link state machine (`ComputerLink`, `ComputerLinks`, `LinkDialer`, `LinkKeeper`). No I/O. |
 | `Aw.RemoteLink.Features` | One slice per call a view model makes. Each slice is a thin wrapper over `ComputerLinks`. Also the parser for the two JSON answers. |
-| `Aw.RemoteLink.Infrastructure` | The ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1). The HTTP calls through the forward are a port (`ILinkHttp`) that the app fills. |
+| `Aw.RemoteLink.Infrastructure` | The phone's ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1) and the computer's (`OpenSsh/OpenSshTransport`, the `ssh` program). The HTTP calls through the forward are a port (`ILinkHttp`) that the app fills. |
 | `Aw.RemoteLink.Testing` | Fakes (`FakeSshTransport`, `FakeLinkHttp`, `InMemoryLinkSecrets`, `FakeLinkKeys`), `LinkRig`, and the abstract `SshTransportContract`. |
 
 ## The port for the head
 
 The head calls `AddRemoteLinkInfrastructure()` and `AddRemoteLinkFeatures()`. It registers `ILinkSecrets`, `ILinkKeys` and a `LinkEnvironment` itself. `AddRemoteLinkInfrastructure()` gives `ISshTransport` and `ILinkHttp`.
+
+A computer calls `AddRemoteLinkOpenSshInfrastructure(configFile)` in its place. That gives `ISshTransport` over the ssh program, `ILinkHttp` and an `ILinkKeys` with no key, because ssh signs in with the person's own. With no key to write, `InstallKey` and `RemoveKeyFromComputer` fail before anything runs on the other computer. `sindri` keeps one `ComputerLink` itself and needs only `AddRemoteLinkAnswers()` of the features.
 
 | Port | Job |
 |------|-----|
@@ -36,6 +38,7 @@ A dispose of a session or forward must return within a short limit even after th
 | Call | Does |
 |------|------|
 | `Connect` | Reaches the computer, signs in with the key, checks Sindri, opens the forward, pairs if the phone has no credential, and keeps the link. |
+| `ConnectWithoutPairing` | Connects as `Connect` does and never asks the person anything: it never pairs, and a host key with no pin ends as `HostKeyChanged`. It is for a connect that no person asked for. |
 | `TrustHostKey` | Pins the key that was shown and carries on with the call that waited. |
 | `InstallKey(password)` | Signs in once with the password and adds the phone's key to `authorized_keys`. Reachable only after the host key is pinned. |
 | `StartSindri` | Starts Sindri over ssh and connects when its remote port is open. It ends early when the start fails, remote access is off or the port is closed for a reason. |
@@ -70,6 +73,7 @@ An app that closes the link when it locks calls `Disconnect` at the lock, waits 
 | `RemoteOff` | A person ran `sindri remote off`. | No |
 | `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | For the first 5 tries, like `SindriNotRunning` |
 | `HostKeyChanged` | The computer shows another host key than the pin. | No |
+| `KnownHostsRefused` | This computer's own ssh doesn't trust the host key: it is new to `known_hosts`, or it changed. It never happens on a phone. | No |
 | `ComputerChanged` | Another Sindri answers than the one the phone paired with. | No |
 | `AccessEnded` | The computer no longer knows this phone. The credential stays until the person pairs again. | No |
 | `Cancelled` | The person cancelled. The link itself ends idle on a cancel and never sets this one. | No |
@@ -109,6 +113,20 @@ A password goes out as `password`, and as the answer to a `keyboard-interactive`
 
 The phone app's adapter (`src/Sindri/Aw.Sindri.Ui.Phone/Http/ForwardedHttp`) calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
 
+## The ssh program
+
+`OpenSshTransport` starts one long-running ssh for each connection, with the person's config, keys, agent and `known_hosts`. Each command and each forward is a short ssh that talks to the first one through its control socket. Its rules:
+
+1. ssh's own host key check stays on: `StrictHostKeyChecking=yes`, whatever the config says. Nobody is asked anything (`BatchMode=yes`). The `trust` callback gets the key that ssh accepted, which ssh hands over through `KnownHostsCommand` (OpenSSH 8.7 or later), before any command runs. It never comes from ssh's output: a server's login banner is printed there. A `KnownHostsCommand` of the person's own config doesn't run on this connection, so a host key that only that command knows is refused: add it to `known_hosts`. An ssh older than 8.7 is refused with its version.
+2. Arguments go as a list, never through a shell string here. A host or user that starts with `-` is refused before ssh starts, and `--` stands before the host.
+3. No password and no pair code is ever on a command line or in the environment.
+4. The control socket lives in a new 0700 folder under the temp folder. Its path must fit the 104 bytes macOS allows, or the open fails and says so.
+5. The short ssh reads no config file, so no `LocalForward` line rides along. It has a proxy command that always fails. Without that, an ssh that finds no first ssh would sign in on a connection of its own.
+6. A close stops only the ssh that this link started, through the process object it holds. Nothing is looked up by name.
+7. The long-running ssh runs `cat >/dev/null` on the computer and reads a pipe that this process holds. When this process ends, also after `kill -9`, the pipe closes and ssh ends by itself. One limit: ssh waits for a forwarded connection that another program still holds open, and ends when that closes.
+
+Both transports pass the same `SshTransportContract`. `ControlMaster` needs a Unix socket, so this transport is for Linux and macOS. It is tried on Linux only.
+
 ## Real ssh tests
 
 `tests/Aw.RemoteLink.Tests/Ssh` starts an sshd of its own: the current user, a free loopback port, a throwaway host key and key file. Each command runs with HOME in a temp folder. The tests are in the heavy lane and skip a box without an sshd program:
@@ -133,6 +151,10 @@ The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `S
 - Start: a stub `sindri` records its path, its arguments and its session id. `uname` and `launchctl` are stubs.
 
 Not simulated: macOS itself (`stat` and `readlink` are stubbed), a file owner other than the current user (needs root), a file ACL (a remove drops it), and a real full disk (stubs that fail stand in). One known byte change: a kept last line that had no final newline gains one, because `grep -v` writes it.
+
+## Not tried
+
+- The ssh program on macOS, through a jump host (`ProxyJump`), with a key that wants a touch, and with a key whose password no agent holds.
 
 ## Not built
 

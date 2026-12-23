@@ -79,11 +79,32 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <summary>Reads what a CI gate needs of a pull request: its head, base branch, review decision and merge state.</summary>
     /// <param name="repo">The repo directory.</param>
     /// <param name="pr">The pull request number.</param>
+    /// <param name="reviews">Whether to read the reviews too (a gate that needs no approval looks for requested changes); an answer without them is then an error.</param>
     /// <returns>The state, or an error.</returns>
-    public async ValueTask<Result<PrCiState>> CiView(string repo, int pr)
+    public async ValueTask<Result<PrCiState>> CiView(string repo, int pr, bool reviews = false)
     {
-        var json = await Gh(repo, "pr", "view", Number(pr), "--json", "headRefOid,baseRefName,reviewDecision,mergeStateStatus").ConfigureAwait(false);
-        return json.IsError ? json.Error : GhJson.CiView(json.Value) is { } view ? view : Unexpected("gh pr view");
+        var fields = "headRefOid,baseRefName,reviewDecision,mergeStateStatus" + (reviews ? ",reviews" : string.Empty);
+        var json = await Gh(repo, "pr", "view", Number(pr), "--json", fields).ConfigureAwait(false);
+        return json.IsError ? json.Error : GhJson.CiView(json.Value) is { } view && (!reviews || view.ChangesRequestedBy is not null) ? view : Unexpected("gh pr view");
+    }
+
+    /// <summary>Reads every check on a pull request's head, and the head commit's Actions runs that are not finished and green: a job that waits for another has no check yet, but its run is still open.</summary>
+    /// <param name="repo">The repo directory.</param>
+    /// <param name="pr">The pull request number.</param>
+    /// <param name="head">The head commit.</param>
+    /// <returns>The checks then the open runs (empty when there are none), or an error.</returns>
+    public async ValueTask<Result<IReadOnlyList<RequiredCheck>>> AllChecks(string repo, int pr, string head)
+    {
+        var checks = await ReadChecks(repo, pr, required: false).ConfigureAwait(false);
+        if (checks.IsError)
+        {
+            return checks.Error;
+        }
+
+        var json = await Gh(repo, "api", "repos/{owner}/{repo}/actions/runs?head_sha=" + head + "&per_page=100").ConfigureAwait(false);
+        return json.IsError ? json.Error
+            : GhJson.OpenWorkflowRuns(json.Value) is { } open ? Results.Success<IReadOnlyList<RequiredCheck>>([.. checks.Value, .. open])
+            : Unexpected("gh api actions/runs");
     }
 
     /// <summary>Reads whether the base branch has a merge queue, where a pull request stands in it and whether it is part of a stack. gh 2.45 has no JSON field for it, so this asks GraphQL; gh fills the owner and repo from the repo in the directory. A host that answers "Field 'stack' doesn't exist" is asked again without that field and reads as not stacked.</summary>
@@ -105,21 +126,24 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <param name="repo">The repo directory.</param>
     /// <param name="pr">The pull request number.</param>
     /// <returns>The checks (empty when there are none), or an error.</returns>
-    public async ValueTask<Result<IReadOnlyList<RequiredCheck>>> RequiredChecks(string repo, int pr)
+    public ValueTask<Result<IReadOnlyList<RequiredCheck>>> RequiredChecks(string repo, int pr) => ReadChecks(repo, pr, required: true);
+
+    private async ValueTask<Result<IReadOnlyList<RequiredCheck>>> ReadChecks(string repo, int pr, bool required)
     {
-        var json = await Checks(repo, pr, "--json", "name,state,bucket").ConfigureAwait(false);
+        var json = await Checks(repo, pr, required, "--json", "name,state,bucket").ConfigureAwait(false);
         if (json.IsError || !json.Value.Text.Contains("unknown flag: --json", StringComparison.Ordinal))
         {
             return json.IsError ? json.Error : Read(json.Value.Text, json.Value.Out, GhJson.Checks);
         }
 
-        var plain = await Checks(repo, pr).ConfigureAwait(false);
+        var plain = await Checks(repo, pr, required).ConfigureAwait(false);
         return plain.IsError ? plain.Error : Read(plain.Value.Text, plain.Value.Out, GhJson.ChecksFromText);
     }
 
-    private async ValueTask<Result<(string Out, string Text)>> Checks(string repo, int pr, params string[] extra)
+    private async ValueTask<Result<(string Out, string Text)>> Checks(string repo, int pr, bool required, params string[] extra)
     {
-        string[] argv = [paths.Gh, "pr", "checks", Number(pr), "--required", .. extra];
+        string[] only = required ? ["--required"] : [];
+        string[] argv = [paths.Gh, "pr", "checks", Number(pr), .. only, .. extra];
         var ran = await Call(Whole(repo, argv)).ConfigureAwait(false);
         if (ran.IsError)
         {
@@ -134,7 +158,7 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
 
     private static Result<IReadOnlyList<RequiredCheck>> Read(string text, string stdout, Func<string, IReadOnlyList<RequiredCheck>?> parse) =>
         string.IsNullOrWhiteSpace(stdout)
-            ? text.Contains("no required checks", StringComparison.OrdinalIgnoreCase) ? Results.Success<IReadOnlyList<RequiredCheck>>([]) : Unexpected("gh pr checks")
+            ? text.Contains("no required checks", StringComparison.OrdinalIgnoreCase) || text.Contains("no checks reported", StringComparison.OrdinalIgnoreCase) ? Results.Success<IReadOnlyList<RequiredCheck>>([]) : Unexpected("gh pr checks")
             : parse(stdout) is { } checks ? Results.Success(checks) : Unexpected("gh pr checks");
 
     /// <summary>Lists the open and recently merged pull requests.</summary>

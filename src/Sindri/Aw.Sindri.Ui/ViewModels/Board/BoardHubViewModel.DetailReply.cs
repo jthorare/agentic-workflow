@@ -125,7 +125,7 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
     }
 
-    // what to say about one send; a delivered draft is cleared unless it changed meanwhile
+    // what to say about one send; a sent draft is cleared unless it changed meanwhile
     private string Settle(Result<CardReplyResult> sent, string card, string text)
     {
         if (sent.IsError)
@@ -133,9 +133,10 @@ internal sealed partial class BoardHubViewModel
             return BoardText.Clean(sent.Error.Message);
         }
 
-        if (!string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal))
+        var delivered = string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal);
+        if (!delivered && !string.Equals(sent.Value.Outcome, "sent", StringComparison.Ordinal))
         {
-            return "Delivery unknown. Check the agent's conversation.";
+            return "Reply may not have been submitted. Check the agent's terminal.";
         }
 
         if (string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
@@ -143,7 +144,7 @@ internal sealed partial class BoardHubViewModel
             _replyDrafts[card] = string.Empty;
         }
 
-        return "Reply delivered.";
+        return delivered ? "Reply delivered." : "Reply sent. Check the agent's conversation to see that it arrived.";
     }
 
     /// <summary>Frees an uncertain send after the person checked the conversation. Nothing is sent.</summary>

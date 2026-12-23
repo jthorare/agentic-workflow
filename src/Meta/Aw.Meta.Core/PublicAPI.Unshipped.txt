@@ -2591,7 +2591,14 @@ static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOn
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
-Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local") -> void
+Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local", string! checks = "required", bool requireApproval = true) -> void
+Aw.Meta.Core.Config.GateConfig.Checks.get -> string!
+Aw.Meta.Core.Config.GateConfig.Checks.init -> void
+Aw.Meta.Core.Config.GateConfig.RequireApproval.get -> bool
+Aw.Meta.Core.Config.GateConfig.RequireApproval.init -> void
+Aw.Meta.Core.Config.GateConfig.UsesAllChecks.get -> bool
+const Aw.Meta.Core.Config.GateConfig.AllHeadChecks = "all" -> string!
+const Aw.Meta.Core.Config.GateConfig.RequiredChecksOnly = "required" -> string!
 Aw.Meta.Core.Config.GateConfig.IsCi.get -> bool
 Aw.Meta.Core.Config.GateConfig.Mode.get -> string!
 Aw.Meta.Core.Config.GateConfig.Mode.init -> void
@@ -2606,7 +2613,7 @@ Aw.Meta.Core.Merge.MergeFacts.LiveReviewDecision.init -> void
 const Aw.Meta.Core.Config.GateConfig.CiMode = "ci" -> string!
 const Aw.Meta.Core.Config.GateConfig.CiScope = "ci" -> string!
 const Aw.Meta.Core.Config.GateConfig.LocalMode = "local" -> string!
-Aw.Meta.Core.Coordination.RepoCommands.CiView(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Github.PrCiState!>!>
+Aw.Meta.Core.Coordination.RepoCommands.CiView(string! repo, int pr, bool reviews = false) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Github.PrCiState!>!>
 Aw.Meta.Core.Coordination.RepoCommands.RequiredChecks(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>!>
 Aw.Meta.Core.Gate.CiGate
 Aw.Meta.Core.Github.PrCiState
@@ -2643,7 +2650,7 @@ override Aw.Meta.Core.Github.RequiredCheck.GetHashCode() -> int
 override Aw.Meta.Core.Github.RequiredCheck.ToString() -> string!
 static Aw.Meta.Core.Gate.CiGate.IsCiRecord(Aw.Meta.Core.Gate.GateRecord! gate) -> bool
 static Aw.Meta.Core.Gate.CiGate.Overall(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>! steps) -> Aw.Meta.Core.Gate.GateVerdict
-static Aw.Meta.Core.Gate.CiGate.Steps(Aw.Meta.Core.Github.PrCiState! pull, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
+static Aw.Meta.Core.Gate.CiGate.Steps(Aw.Meta.Core.Github.PrCiState! pull, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, Aw.Meta.Core.Config.GateConfig? rules = null) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
 static Aw.Meta.Core.Github.GhJson.Checks(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
 static Aw.Meta.Core.Github.GhJson.ChecksFromText(string! text) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
 static Aw.Meta.Core.Github.GhJson.CiView(string! json) -> Aw.Meta.Core.Github.PrCiState?
@@ -3557,3 +3564,20 @@ static Aw.Meta.Core.Watch.PrComments.operator !=(Aw.Meta.Core.Watch.PrComments? 
 static Aw.Meta.Core.Watch.PrComments.operator ==(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
 Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
 Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, string! typed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
+Aw.Meta.Core.Coordination.RepoCommands.AllChecks(string! repo, int pr, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>!>
+const Aw.Meta.Core.Gate.CiGate.ChecksStep = "checks" -> string!
+static Aw.Meta.Core.Gate.CiGate.CheckSteps(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, bool all) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
+static Aw.Meta.Core.Gate.CiGate.Review(string! decision, System.Collections.Generic.IReadOnlyList<string!>? changesRequestedBy, bool requireApproval) -> (bool Ok, string! Detail)
+static Aw.Meta.Core.Github.GhJson.OpenWorkflowRuns(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
+Aw.Meta.Core.Github.PrCiState.ChangesRequestedBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Github.PrCiState.ChangesRequestedBy.init -> void
+Aw.Meta.Core.Merge.MergeFacts.RequireApproval.get -> bool
+Aw.Meta.Core.Merge.MergeFacts.RequireApproval.init -> void
+Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.init -> void
+Aw.Meta.Core.Merge.MergeFacts.LiveChecks.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>?
+Aw.Meta.Core.Merge.MergeFacts.LiveChecks.init -> void
+Aw.Meta.Core.Coordination.CiGateReader
+Aw.Meta.Core.Coordination.CiGateReader.CiGateReader(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IGateStore! gates, System.TimeProvider! clock) -> void
+Aw.Meta.Core.Coordination.CiGateReader.Read(Aw.Meta.Core.Config.TeamConfig! team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Gate.GateRecord!>!>
+Aw.Meta.Core.Coordination.CiGateReader.ReadIfStale(int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>

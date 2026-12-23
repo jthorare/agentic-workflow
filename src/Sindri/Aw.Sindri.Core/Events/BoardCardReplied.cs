@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Events;
@@ -11,4 +12,9 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Target">Target.</param>
 /// <param name="RequestSequence">RequestSequence.</param>
 /// <param name="Text">Text.</param>
-public sealed record BoardCardReplied(BoardCardId Card, BoardReplyId ReplyId, string Caller, string Launch, string Route, string Target, long RequestSequence, string Text);
+public sealed record BoardCardReplied(BoardCardId Card, BoardReplyId ReplyId, string Caller, string Launch, string Route, string Target, long RequestSequence, string Text)
+{
+    /// <summary>True when the line was typed and entered, and the screen could not show that the agent took it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Unconfirmed { get; init; }
+}

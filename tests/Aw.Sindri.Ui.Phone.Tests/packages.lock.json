@@ -279,7 +279,8 @@
         "dependencies": {
           "Aw.Kernel.Testing": "[1.0.0, )",
           "Aw.RemoteLink.Core": "[1.0.0, )",
-          "Aw.RemoteLink.Features": "[1.0.0, )"
+          "Aw.RemoteLink.Features": "[1.0.0, )",
+          "Microsoft.Extensions.TimeProvider.Testing": "[10.10.0, 10.10.0]"
         }
       },
       "aw.sindri.ui": {

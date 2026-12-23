@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -15,7 +16,7 @@ internal sealed class CardReplySender(QuestionDelivery questions, ICardReplyTerm
         if (target.Answer is not { } answer)
         {
             return target.Terminal is { } launch
-                ? (await terminal.Send(launch, text, CancellationToken.None).ConfigureAwait(false), SindriErrors.InvalidInput.With("The agent's terminal took no input."))
+                ? await Type(launch, text).ConfigureAwait(false)
                 : (CardReplySend.Refused, SindriErrors.InvalidInput.With("The reply has no destination."));
         }
 
@@ -27,6 +28,14 @@ internal sealed class CardReplySender(QuestionDelivery questions, ICardReplyTerm
         }
 
         return _refusals.Contains(delivered.Error.Code) ? (CardReplySend.Refused, delivered.Error) : (CardReplySend.Unknown, delivered.Error);
+    }
+
+    private async ValueTask<(CardReplySend Sent, Error? Why)> Type(LaunchId launch, string text)
+    {
+        var typed = await terminal.Send(launch, text, CancellationToken.None).ConfigureAwait(false);
+        return typed == CardReplySend.Asking
+            ? (CardReplySend.Refused, SindriErrors.InvalidInput.With("The agent is asking you to pick an option. Open its terminal to answer."))
+            : (typed, SindriErrors.InvalidInput.With("The agent's terminal took no input."));
     }
 
     // the errors that prove the workflow took nothing

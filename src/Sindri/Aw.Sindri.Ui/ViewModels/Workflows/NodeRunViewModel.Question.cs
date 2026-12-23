@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
-/// <summary>The question a waiting step asks (<see cref="NodeRunViewModel"/>, continued): one button per choice, or a text box when it takes any text (issue 5813).</summary>
+/// <summary>The question a waiting step asks (<see cref="NodeRunViewModel"/>, continued): one button per choice, a text box when it takes any text, or both (issue 5813).</summary>
 internal sealed partial class NodeRunViewModel
 {
     private readonly Func<NodeRunViewModel, string, CancellationToken, Task>? _answer;
@@ -28,8 +28,8 @@ internal sealed partial class NodeRunViewModel
         ? [.. choices.Select(c => new CardReplyChoice(c, BoardText.Clean(c), string.Equals(c, question.Recommended, StringComparison.Ordinal), !IsAnswering))]
         : [];
 
-    /// <summary>True when the answer is typed: the question names no choices.</summary>
-    public bool TakesText => HasQuestion && Question?.Choices is not { Count: > 0 };
+    /// <summary>True when the answer may be typed: the question names no choices, or takes a typed answer beside them.</summary>
+    public bool TakesText => Question is { } question && (question.FreeText || question.Choices is not { Count: > 0 });
 
     /// <summary>The typed answer.</summary>
     public string AnswerDraft { get; set { Set(ref field, value); OnChanged(nameof(CanSendAnswer)); } } = string.Empty;

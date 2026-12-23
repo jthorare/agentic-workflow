@@ -33,6 +33,7 @@ internal sealed partial class GraphIterationWorkflow
     private readonly Dictionary<(string Node, int Item), GraphAnswerInput> _answers = [];
     private (string Node, int Item)? _asking;
     private IReadOnlyList<string> _choices = [];
+    private bool _freeText;
 
     /// <summary>Runs the batch.</summary>
     /// <param name="input">The batch.</param>
@@ -257,7 +258,7 @@ internal sealed partial class GraphIterationWorkflow
             throw NotWaiting(input);
         }
 
-        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice) is { } problem)
+        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice, _freeText) is { } problem)
         {
             throw new ApplicationFailureException(problem, errorType: AnswerRefusal.BadAnswer, nonRetryable: true);
         }
@@ -269,6 +270,7 @@ internal sealed partial class GraphIterationWorkflow
         var key = (node.Id.Value, _item);
         _asking = key;
         _choices = AskOwnerBlock.ChoicesOf(config);
+        _freeText = AskOwnerBlock.FreeTextOf(config);
         try
         {
             if (AskOwnerBlock.TimeoutOf(config) is { } limit)

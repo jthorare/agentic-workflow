@@ -58,6 +58,7 @@ Aw.RemoteLink.Core.ComputerLink
 Aw.RemoteLink.Core.ComputerLink.Computer.get -> Aw.RemoteLink.Core.Computer!
 Aw.RemoteLink.Core.ComputerLink.ComputerLink(Aw.RemoteLink.Core.Computer! computer, Aw.RemoteLink.Core.LinkPorts! ports, Aw.RemoteLink.Core.LinkEnvironment! environment) -> void
 Aw.RemoteLink.Core.ComputerLink.Connect(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.ConnectWithoutPairing(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLink.Disconnect() -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLink.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Aw.RemoteLink.Core.ComputerLink.InstallKey(Aw.RemoteLink.Core.LinkPassword! password, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
@@ -195,6 +196,7 @@ Aw.RemoteLink.Core.LinkFailure.ForwardingRefused = 13 -> Aw.RemoteLink.Core.Link
 Aw.RemoteLink.Core.LinkFailure.HostKeyChanged = 9 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.KeyRejected = 2 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.KeyRejectedAfterInstall = 3 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.KnownHostsRefused = 16 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.Other = 15 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.PasswordsNotAllowed = 1 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.RemoteOff = 8 -> Aw.RemoteLink.Core.LinkFailure
@@ -331,6 +333,7 @@ Aw.RemoteLink.Core.SshOpenFailure.Text.init -> void
 Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.HostKeyRejected = 4 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.KeyRejected = 7 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.KnownHostsRefused = 9 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.NameNotFound = 3 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.Other = 8 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.PasswordsNotAllowed = 6 -> Aw.RemoteLink.Core.SshOpenFailureKind
@@ -509,7 +512,7 @@ static Aw.RemoteLink.Core.LinkState.InstallingKey.get -> Aw.RemoteLink.Core.Link
 static Aw.RemoteLink.Core.LinkState.OpeningPort.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.Pairing.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.Reaching.get -> Aw.RemoteLink.Core.LinkState!
-static Aw.RemoteLink.Core.LinkState.Reconnecting(int attempt) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Reconnecting(int attempt, string? detail = null) -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.SigningIn.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.operator !=(Aw.RemoteLink.Core.LinkState? left, Aw.RemoteLink.Core.LinkState? right) -> bool
 static Aw.RemoteLink.Core.LinkState.operator ==(Aw.RemoteLink.Core.LinkState? left, Aw.RemoteLink.Core.LinkState? right) -> bool
@@ -564,10 +567,11 @@ static readonly Aw.RemoteLink.Core.RemoteLinkErrors.PairRefused -> Aw.Kernel.Err
 static readonly Aw.RemoteLink.Core.RemoteLinkErrors.UnknownComputer -> Aw.Kernel.ErrorDefinition!
 ~override Aw.RemoteLink.Core.ComputerId.Equals(object obj) -> bool
 ~override Aw.RemoteLink.Core.InstallId.Equals(object obj) -> bool
+Aw.RemoteLink.Core.LinkFailure.SavedIdentityUnreadable = 17 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.ComputerLink.CheckFingerprintAgain(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
-Aw.RemoteLink.Core.LinkFailure.SavedIdentityUnreadable = 16 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.StoredLink.IsUnreadable.get -> bool
 Aw.RemoteLink.Core.StoredLink.IsUnreadable.init -> void
 static Aw.RemoteLink.Core.StoredLink.Unreadable.get -> Aw.RemoteLink.Core.StoredLink!
 Aw.RemoteLink.Core.CheckKind.DataUnreadable = 4 -> Aw.RemoteLink.Core.CheckKind
-Aw.RemoteLink.Core.LinkFailure.SindriDataUnreadable = 17 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.ComputerLink.CheckNow() -> void
+Aw.RemoteLink.Core.LinkFailure.SindriDataUnreadable = 18 -> Aw.RemoteLink.Core.LinkFailure

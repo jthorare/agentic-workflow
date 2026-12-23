@@ -70,7 +70,7 @@ check "docs say it is for humans and never the agent sandbox" \
   "grep -qi 'never the agent sandbox' docs/devcontainer.md"
 
 echo "issue forms"
-for kind in bug feature skill-change idea-card; do
+for kind in bug feature skill-change idea-card validate fix; do
   f=".github/ISSUE_TEMPLATE/$kind.yml"
   check "$kind form exists and parses" "[ -f $f ] && yaml_ok $f"
   check "$kind form has name, description, labels and a body" \
@@ -93,9 +93,9 @@ echo "labels"
 LB=.github/labels.yml
 check "labels.yml parses" "yaml_ok $LB"
 check "every label is family:value with a 6-hex color and a description" \
-  "yaml_json $LB | node -e 'const L=JSON.parse(require(\"fs\").readFileSync(0,\"utf8\")); process.exit(L.every(l=>/^(type|area|size|ring):[a-z0-9-]+\$/.test(l.name) && /^[0-9a-f]{6}\$/.test(String(l.color)) && String(l.description??\"\").length>0 && l.description.length<=100)?0:1)'"
+  "yaml_json $LB | node -e 'const L=JSON.parse(require(\"fs\").readFileSync(0,\"utf8\")); process.exit(L.every(l=>/^(type|area|size|ring|for|mac):[a-z0-9-]+\$/.test(l.name) && /^[0-9a-f]{6}\$/.test(String(l.color)) && String(l.description??\"\").length>0 && l.description.length<=100)?0:1)'"
 check "no duplicate label names" "yaml_json $LB | node -e 'const n=JSON.parse(require(\"fs\").readFileSync(0,\"utf8\")).map(l=>l.name); process.exit(new Set(n).size===n.length?0:1)'"
-for fam in type area size ring; do
+for fam in type area size ring for mac; do
   check "the $fam: family is present" "grep -qE '^- name: \"?$fam:' $LB"
 done
 check "size: covers the size classes XS S M L XL" \

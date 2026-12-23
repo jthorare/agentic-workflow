@@ -35,7 +35,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                     return;
                 }
 
-                var next = await Reconnect(stop).ConfigureAwait(false);
+                var next = await Reconnect(end.Detail, stop).ConfigureAwait(false);
                 if (next is null)
                 {
                     ended = true;
@@ -87,13 +87,14 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             }
 
             var round = box.Round;
+            var returned = box.WantsProof;
             var probe = await Probe(live, stop).ConfigureAwait(false);
             if (probe == ProbeResult.Good)
             {
                 box.Prove(live.LocalPort, round);
             }
 
-            if (Judge(probe, woke == Woke.Kicked, ref failures) is { } end)
+            if (Judge(probe, woke == Woke.Kicked && returned, ref failures) is { } end)
             {
                 return end;
             }
@@ -142,7 +143,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
 
     // A good probe starts the failure count and the backoff over. A probe that finds nothing ends the link on the second miss in a row, or at once
     // when the app just came back (a phone that slept keeps a dead session for a while).
-    private WatchEnd? Judge(ProbeResult probe, bool kicked, ref int failures)
+    private WatchEnd? Judge(ProbeResult probe, bool returned, ref int failures)
     {
         if (probe == ProbeResult.Good)
         {
@@ -160,7 +161,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             return new WatchEnd(LinkFailure.AccessEnded, "the computer no longer knows this phone");
         }
 
-        return kicked || ++failures >= LinkRules.ProbeFailures ? new WatchEnd(Final: null, "nothing answered through the link") : null;
+        return returned || ++failures >= LinkRules.ProbeFailures ? new WatchEnd(Final: null, "nothing answered through the link") : null;
     }
 
     // Who answers on the local port must still be the install this link was made for, before the credential is sent: the name may point elsewhere now.
@@ -189,12 +190,12 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
         };
     }
 
-    private async ValueTask<LiveLink?> Reconnect(CancellationToken stop)
+    private async ValueTask<LiveLink?> Reconnect(string? why, CancellationToken stop)
     {
         while (true)
         {
             _attempt++;
-            box.Set(LinkState.Reconnecting(_attempt));
+            box.Set(LinkState.Reconnecting(_attempt, why));
             await Task.Delay(LinkRules.Backoff(_attempt), environment.Clock, stop).ConfigureAwait(false);
             var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
             var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
@@ -218,6 +219,8 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                 box.Set(LinkState.Failed(LinkFailure.ConnectionLost, outcome.Detail));
                 return null;
             }
+
+            why = outcome.Detail;
         }
     }
 }

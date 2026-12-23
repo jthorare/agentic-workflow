@@ -417,6 +417,23 @@ internal sealed partial class FakeSindriApi
             : Held<BoardCardChangedResult>(call, new BoardCardChangedResult());
     }
 
+    /// <summary>The detail saves received.</summary>
+    public List<SetBoardCardDetailsBody> DetailSaves { get; } = [];
+
+    public Task<Result<BoardCardChangedResult>> SetBoardCardDetails(Uri api, SetBoardCardDetailsBody body, CancellationToken cancellationToken)
+    {
+        var call = $"details {body.Card}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+            DetailSaves.Add(body);
+        }
+
+        return BoardWriteError is { } refused
+            ? Held<BoardCardChangedResult>(call, refused)
+            : Held<BoardCardChangedResult>(call, new BoardCardChangedResult(new BoardCardRowView(body.Card, "Todo", "saved")));
+    }
+
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken)
     {
         var call = $"hands-off {card}|{(on ? "on" : "off")}";

@@ -29,8 +29,10 @@ sha=$(git -C "$CLONE" rev-parse refs/heads/main) || fail "$repo has no main"
 tool=$HOME_DIR/tool-$sha
 if [ ! -d "$tool" ]; then
   rm -rf "$tool.new"; mkdir -p "$tool.new"
-  git -C "$CLONE" archive --format=tar "$sha" scripts/mac/common.sh scripts/ios-release.sh scripts/ios-asc.mjs scripts/ios-ship-paths.mjs 2>/dev/null \
-    | tar -xf - -C "$tool.new" 2>/dev/null || { rm -rf "$tool.new"; fail "main has no scripts/ios-release.sh"; }
+  # through a file: through a pipe, tar can stop reading before git has written the padding, and git dies of SIGPIPE (macOS)
+  m=$( { git -C "$CLONE" archive --format=tar -o "$tool.new.tar" "$sha" scripts/mac/common.sh scripts/ios-release.sh scripts/ios-asc.mjs scripts/ios-ship-paths.mjs \
+    && tar -xf "$tool.new.tar" -C "$tool.new"; } 2>&1 ) || { rm -rf "$tool.new" "$tool.new.tar"; fail "could not take scripts/ios-release.sh from main: $(printf '%s' "$m" | tail -n 1)"; }
+  rm -f "$tool.new.tar"
   mv "$tool.new" "$tool"
 fi
 touch "$tool"; find "$HOME_DIR" -maxdepth 1 -name 'tool-*' -mtime +3 -exec rm -rf {} + 2>/dev/null

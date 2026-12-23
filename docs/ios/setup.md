@@ -69,7 +69,7 @@ git clone https://github.com/jthorare/agentic-workflow.git && cd agentic-workflo
 
 ```bash
 curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install-box.sh && bash /tmp/dotnet-install-box.sh --jsonfile global.json
-dotnet workload install ios
+dotnet workload install ios --version 10.0.403   # the version in global.json
 ```
 
 10. **Box user:** sign in to GitHub with the token of step 5, not with a browser sign-in: that one can push.

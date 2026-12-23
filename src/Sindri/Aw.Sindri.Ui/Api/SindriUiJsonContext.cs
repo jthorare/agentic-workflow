@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 namespace Aw.Sindri.Ui.Api;
 
 /// <summary>The app's source-generated JSON context: the API records it reads, through the AwJson profile.</summary>
+[JsonSerializable(typeof(AnswerQuestionBodyView))]
+[JsonSerializable(typeof(QuestionAnsweredView))]
 [JsonSerializable(typeof(ControlRecord))]
 [JsonSerializable(typeof(PingView))]
 [JsonSerializable(typeof(StatusView))]
@@ -96,6 +98,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.MoveBoardCardBody))]
 [JsonSerializable(typeof(Boards.LinkBoardCardBody))]
 [JsonSerializable(typeof(Boards.SetBoardCardHandsOffBody))]
+[JsonSerializable(typeof(Boards.SetBoardCardDetailsBody))]
 [JsonSerializable(typeof(Boards.SetBoardCardArchivedBody))]
 [JsonSerializable(typeof(Boards.BoardCardChangedResult))]
 [JsonSerializable(typeof(Boards.CardReplyDetailView))]
@@ -130,6 +133,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Workflows.WorkflowRerunStarted))]
 [JsonSerializable(typeof(Workflows.AgentNodeControlled))]
 [JsonSerializable(typeof(Workflows.AgentNodeBody))]
+[JsonSerializable(typeof(Workflows.AnswerStepBody))]
+[JsonSerializable(typeof(Workflows.StepAnswered))]
 [JsonSerializable(typeof(Workflows.WorkflowCreated))]
 [JsonSerializable(typeof(Workflows.CreateWorkflowBody))]
 [JsonSerializable(typeof(Workflows.WorkflowPaused))]
