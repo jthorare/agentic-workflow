@@ -282,9 +282,36 @@ public sealed class OpenDuoTests : IDisposable
             Dispatcher.UIThread.RunJobs();
         }
 
-        Resize(window, Open);
+        var question = Assert.IsType<NeedsYouCard>(box.DataContext);
+        for (var time = 0; time < 2; time++)
+        {
+            Resize(window, Open);
+            Assert.Equal(3, RowButtons(window).FindIndex(static b => b.Classes.Contains("on")));
+            Assert.Same(question, Assert.Single(Shown<TextBox>(window)).DataContext);
+            Assert.Same(question.SendReply, Assert.Single(Shown<Button>(window), static b => string.Equals(b.Content as string, "Send answer", StringComparison.Ordinal)).Command);
+            Resize(window, Closed);
+        }
 
-        Assert.Equal(3, RowButtons(window).FindIndex(static b => b.Classes.Contains("on")));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Approve_belongs_to_the_question_that_was_at_the_top_before_the_phone_opened() => OnUi(async () =>
+    {
+        _sindri.On("GET /sindri/decisions", $$"""{"decisions":[{{Waits.Decision("DEC-9")}}],"empty":null,"asOf":{{AsOf}}}""");
+        var (window, _) = await NeedsYou(Closed, Asked(1, _long), Asked(2, _long), Waits.Row("DEC-9", risky: false), Asked(3, _long));
+        var approve = Approve(window);
+        var list = approve.FindAncestorOfType<ScrollViewer>()!;
+        list.Offset += new Vector(0, Top("Title of DEC-9", window) - 20);
+        Dispatcher.UIThread.RunJobs();
+
+        for (var time = 0; time < 2; time++)
+        {
+            Resize(window, Open);
+            Assert.Same(approve.Command, Approve(window).Command);
+            Resize(window, Closed);
+        }
+
         window.Close();
     });
 
@@ -371,6 +398,8 @@ public sealed class OpenDuoTests : IDisposable
     private static List<string?> Texts(Window window) => [.. Shown<TextBlock>(window).Where(static t => t.FindAncestorOfType<Button>() is null).Select(static t => t.Text)];
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
+
+    private static Button Approve(Window window) => Assert.Single(Shown<Button>(window), static b => string.Equals(b.Content as string, "Approve", StringComparison.Ordinal));
 
     private static double Top(string text, Window window) => Shown<TextBlock>(window).Single(t => string.Equals(t.Text, text, StringComparison.Ordinal)).TranslatePoint(default, window)!.Value.Y;
 

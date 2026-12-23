@@ -13,6 +13,9 @@ internal sealed partial class PickList : UserControl
     // The width from which a list and the picked item sit side by side (.agents/rules/iphone-duo.md).
     private const double Wide = 700;
 
+    // The height of a button.
+    private const double Tap = 44;
+
     public PickList()
     {
         InitializeComponent();
@@ -84,13 +87,13 @@ internal sealed partial class PickList : UserControl
         Dispatcher.UIThread.Post(() => Place(view, panes)?.BringIntoView(), DispatcherPriority.Background);
     }
 
-    // The card a person scrolled to, or null while the picked one is still in view.
+    // The card at the top of what a person scrolled to, or null while the picked one is still in view. A sliver too small to tap is not in view.
     private static string? InFront(Control view, ItemsControl stacked, ListDetail panes)
     {
         var cards = stacked.GetRealizedContainers()
             .SelectMany<Control, (IListed Item, double Height)>(c => c.DataContext is IListed item ? [(item, InView(c, view))] : [])
-            .Where(static c => c.Height > 0).ToList();
-        return cards.Count == 0 || cards.Exists(c => ReferenceEquals(c.Item, panes.Picked)) ? null : cards.MaxBy(static c => c.Height).Item.Id;
+            .Where(static c => c.Height >= Tap).ToList();
+        return cards.Count == 0 || cards.Exists(c => ReferenceEquals(c.Item, panes.Picked)) ? null : cards[0].Item.Id;
     }
 
     private static bool IsTyping(Control view) =>
