@@ -7124,6 +7124,3 @@ Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.ListUsageLimitsRespon
 Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Providers.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.ProviderUsageLimit!>!
 Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Providers.init -> void
 Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.ProviderUsageLimit!>! Providers) -> void
-Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsService
-Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsService.ListUsageLimitsService(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Usage.IUsageLimitReader!>! readers) -> void
-Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsService.Handle(Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse!>>!
