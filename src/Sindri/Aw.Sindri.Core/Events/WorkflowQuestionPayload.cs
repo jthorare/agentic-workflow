@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Events;
 
@@ -19,6 +20,14 @@ public sealed record WorkflowQuestionPayload(WorkflowRunId Run, NodeId Node, str
     /// <summary>The id of the workflow that waits for the answer when it is not the run's own (a loop batch's child); null otherwise.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? BatchWorkflow { get; init; }
+
+    /// <summary>The agent session that asked (a 'run_skill' step's 'waiting'); the answer is typed into it, not sent to the workflow (issue 5895). Null for an 'ask_owner' question.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? Launch { get; init; }
+
+    /// <summary>When the result file that asked was written, in Unix milliseconds: the same file never asks twice; null with no <see cref="Launch"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? ResultWritten { get; init; }
 
     /// <summary>True when a question with choices also takes a typed answer.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
