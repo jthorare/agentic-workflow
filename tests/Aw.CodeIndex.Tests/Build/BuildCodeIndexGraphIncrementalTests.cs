@@ -41,7 +41,7 @@ public sealed class BuildCodeIndexGraphIncrementalTests
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task A_graph_file_with_the_same_blob_but_new_planned_symbols_is_written_again()
+    public async Task A_graph_file_with_the_same_blob_but_new_planned_symbols_from_a_new_tool_is_written_again()
     {
         const string withExtra = FileA + "export function extraStep() {\n  return 7;\n}\n";
         using var git = A.GitRepo().WithFile("src/a.ts", withExtra).WithFile("src/b.ts", FileB).Build();
@@ -53,6 +53,7 @@ public sealed class BuildCodeIndexGraphIncrementalTests
         _ = (await index.Embed.Handle(new EmbedCodeIndexRequest(repo, new Progress<string>()), Token)).Value;
         var before = embedder.Batches.Count;
         runner.Graph = new GraphSnapshot([.. _graph.Nodes, new GraphNode("src_a_extra", "src/a.ts", "extraStep", 5, 0)], _graph.Edges);
+        runner.Pin = "fake-2";   // the same files give another graph only under another tool, and a new pin is what runs it again (#5896)
         var second = git.Commit("no file change");
 
         _ = (await index.Service.Handle(new BuildCodeIndexRequest(repo, second, new Progress<string>()), Token)).Value;
@@ -82,5 +83,31 @@ public sealed class BuildCodeIndexGraphIncrementalTests
 
         Assert.Equal((2, 2), (embedded.Embedded, embedded.Embeddable));
         Assert.Contains(embedder.Batches.SelectMany(b => b), t => t.Contains("return 42;", StringComparison.Ordinal));
+    }
+
+    // #5896: graphify reads every code file of the repo, about 83% of a build's work and gigabytes of memory. Its input is the code files alone, so a merge that changes
+    // none of them (docs, CI, scripts) keeps the stored graph. The count is the tool's runs; the proof of the same result is a full build of the same commit beside it.
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_merge_that_changes_no_code_file_does_not_run_the_tool_and_the_index_equals_a_full_build_of_that_commit()
+    {
+        using var git = A.GitRepo().WithFile("src/a.ts", FileA).WithFile("src/b.ts", FileB).Build();
+        var runner = new FakeGraphRunner { Graph = _graph };
+        using var index = new RealIndex(graph: runner);
+        var repo = git.AsRepo("web");
+        _ = (await index.Service.Handle(new BuildCodeIndexRequest(repo, git.Head, new Progress<string>()), Token)).Value;
+        git.WriteFile("README.md", "# web\n");
+        var second = git.Commit("docs only");
+
+        var kept = (await index.Service.Handle(new BuildCodeIndexRequest(repo, second, new Progress<string>()), Token)).Value;
+
+        using var full = new RealIndex(graph: new FakeGraphRunner { Graph = _graph });
+        var fresh = (await full.Service.Handle(new BuildCodeIndexRequest(repo, second, new Progress<string>()), Token)).Value;
+        Assert.Equal(1, runner.Runs);
+        var (keptLayer, freshLayer) = (kept.Layers.Single(l => l.Layer == LayerName.Graph), fresh.Layers.Single(l => l.Layer == LayerName.Graph));
+        Assert.Equal((freshLayer.State, freshLayer.Detail), (keptLayer.State, keptLayer.Detail));
+        Assert.Equal(fresh.Counts, kept.Counts);
+        Assert.Contains(await index.Edges(repo.Name), e => e.Contains(" graphify ", StringComparison.Ordinal));
+        Assert.Equal(await full.Edges(repo.Name), await index.Edges(repo.Name));
+        Assert.Equal((await full.CountRows(repo.Name, "graph_nodes"), await full.CountRows(repo.Name, "graph_edges")), (await index.CountRows(repo.Name, "graph_nodes"), await index.CountRows(repo.Name, "graph_edges")));
     }
 }

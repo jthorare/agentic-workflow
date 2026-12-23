@@ -12,6 +12,9 @@ internal enum NeedsYouGroupKind
     /// <summary>Something failed (a service).</summary>
     Failures,
 
+    /// <summary>A workflow's runs failed: one group per workflow.</summary>
+    FailedRuns,
+
     /// <summary>A row of a kind the app does not know, headed by the served kind.</summary>
     Other,
 }

@@ -127,6 +127,7 @@ public sealed class BoardCardDetailPanelTests
 
         Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Packing checklist", StringComparison.Ordinal));
         Assert.Contains("add-card brd_trailhead|To Do|Packing checklist", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.True(_server.AddedCards[^1].TitleMayNameIssue, "the add box lets the server read a pasted issue (#5952)");
 
         // Bare HTTP 404 (SindriUiErrors.BadStatus "... answered 404") when server predates #5465/#5466 falls back optimistically
         _server.BoardWriteError = SindriUiErrors.BadStatus.With("/sindri/board-cards answered 404");
