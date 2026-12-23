@@ -135,6 +135,10 @@ internal sealed partial class RemoteAccessViewModel(Func<Uri?> url, ISindriApi a
 
     internal Task CopyTunnel(CancellationToken cancellationToken) => Copy.Run(TunnelText, cancellationToken);
 
+    internal void Leave()
+    {
+    }
+
     internal void AskRemove(string device)
     {
         _asked = device;

@@ -252,8 +252,28 @@ public sealed class RemoteAccessCardTests
 
         _ = Assert.Single(card.Devices);
         shown = false;
-        _clock.Advance(TimeSpan.FromSeconds(5));
+        for (var i = 0; i < 200 && !watch.IsCompleted; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(5));   // one advance can come before the next delay is set
+            await Task.Delay(5, Ct);
+        }
+
         await watch.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Ct);
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_clears_the_question_and_what_was_said_about_the_last_click()
+    {
+        var card = await Read(Status(devices: Device("dev_1", "Phone")));
+        _server.RemoteWriteAnswer = RouteAnswer.Refused("Only the owner may do this.");
+        await card.Toggle(Ct);
+        card.AskRemove("dev_1");
+
+        card.Leave();
+
+        Assert.Empty(card.RemoveQuestion);
+        Assert.Empty(card.ErrorText);
+        Assert.Empty(card.RemovedText);
     }
 
     [Fact]

@@ -69,8 +69,12 @@ public sealed class RemoteAccessViewTests : FrameHost
         Frame(window, "remote-access-no-device", "remote-");
 
         Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, """{"enabled":false,"running":true,"listening":false,"closedReason":null,"remotePort":7411,"tunnel":"ssh -N -L 7411:127.0.0.1:7411 you@studio-mac.local","sleep":null,"devices":[]}""");
-        Named<Button>(window, "RemoteToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Until(window, () => !shell.RemoteAccess.IsOn, "the switch never answered");
+        var toggle = Named<Button>(window, "RemoteToggle");
+        _ = toggle.Focus();
+        toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.RemoteAccess is { IsOn: false, IsBusy: false }, "the switch never answered");
+        Settle(window);
+        Assert.True(toggle.IsFocused, "the switch lost the keyboard");
 
         Assert.False(Visible(window, "RemoteHowTo"));
         Frame(window, "remote-access-off", "remote-");
@@ -89,8 +93,12 @@ public sealed class RemoteAccessViewTests : FrameHost
 
         Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served[..Served.IndexOf("\"devices\"", StringComparison.Ordinal)] + "\"devices\":[]}");
         Settle(window);
-        Named<Button>(window, "RemoteRemoveConfirm").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Until(window, () => shell.RemoteAccess.HasNoDevices, "the removal never answered");
+        var confirm = Named<Button>(window, "RemoteRemoveConfirm");
+        _ = confirm.Focus();
+        confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.RemoteAccess is { HasNoDevices: true, IsBusy: false }, "the removal never answered");
+        Settle(window);
+        Assert.True(Named<Button>(window, "RemoteToggle").IsFocused, "a removal left the keyboard nowhere");
 
         Assert.True(Visible(window, "RemoteRemovedText"));
         Frame(window, "remote-access-removed", "remote-");
@@ -139,8 +147,12 @@ public sealed class RemoteAccessViewTests : FrameHost
         Frame(window, "remote-access-refused", "remote-");
 
         Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served);
-        Named<Button>(window, "RemoteRetry").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var retry = Named<Button>(window, "RemoteRetry");
+        _ = retry.Focus();
+        retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Until(window, () => shell.RemoteAccess.HasStatus, "Try again never read");
+        Settle(window);
+        Assert.True(Named<Button>(window, "RemoteToggle").IsFocused, "Try again left the keyboard nowhere");
         Assert.False(Visible(window, "RemoteRetry"));
     });
 
