@@ -101,7 +101,7 @@
 
   function notPaired() { return moved ? 'A different computer answers at this address now, and this device is not paired with it.' : 'This device is not paired.'; }
 
-  function failed(error) {
+  function failed(error, began) {
     if (error && error.foreign) {
       old('Something other than Sindri answers at this address.');
     } else if (error && error.code === 'SND-REMOTE-004') {
@@ -110,7 +110,8 @@
       old('The computer answered with an error. Trying again.');
     } else {
       old('Not connected to the computer. Is the ssh tunnel up?');
-      terminal.cut();
+      // why: a read that ran out of time may only be slow. A terminal that heard something since the read began is still connected
+      terminal.cut(error && (error.name === 'TimeoutError' || error.name === 'AbortError') ? began : undefined);
     }
   }
 
@@ -127,6 +128,7 @@
   async function read() {
     var mine = ++turn;
     var credential = null;
+    var began = Date.now();
     busy = mine;
     try {
       var answers = await whoAnswers();
@@ -153,9 +155,9 @@
     } catch (error) {
       if (mine !== turn) { return; }
       if (error && error.status === 401 && credential) {
-        await refused(mine, credential).catch(function (again) { if (mine === turn) { failed(again); } });
+        await refused(mine, credential).catch(function (again) { if (mine === turn) { failed(again, began); } });
       } else {
-        failed(error);
+        failed(error, began);
       }
     } finally {
       if (busy === mine) { busy = 0; }
@@ -357,7 +359,7 @@
     if (send.disabled) { return; }
     var form = byId('pair');
     send.disabled = true;
-    pair(form.elements.code.value, form.elements.name.value).catch(failed).finally(function () { send.disabled = false; });
+    pair(form.elements.code.value, form.elements.name.value).catch(function (error) { failed(error); }).finally(function () { send.disabled = false; });
   });
 
   // why: a page that was in the background shows what it read before as old until the next read answers

@@ -126,6 +126,7 @@
     var redial = null;
     var waiting = false;   // a dial that waits until someone looks at the page
     var watchdog = null;
+    var heardAt = 0;
     var drawn = [];
     var history = { back: 0, hist: 0 };
     var fills = false;   // a program that fills the screen (vim, less) keeps no older lines
@@ -170,7 +171,7 @@
 
     function listen(within) {
       clearTimeout(watchdog);
-      watchdog = setTimeout(cut, within);
+      watchdog = setTimeout(function () { cut(); }, within);
     }
 
     function draw(frame) {
@@ -233,7 +234,8 @@
       }, Math.min(longestWait, 1000 * Math.pow(2, tries++)));
     }
 
-    function cut() { if (socket) { again(); } }
+    // `since`: leave a socket alone that has said something after that time.
+    function cut(since) { if (socket && !(heardAt >= since)) { again(); } }
 
     // why: a browser says nothing about a refusal before the socket opened, but the same address answers a plain read with the reason
     async function whyRefused(path) {
@@ -279,6 +281,7 @@
         var message;
         try { message = JSON.parse(event.data); } catch (error) { return; }
         if (!message) { return; }
+        heardAt = Date.now();
         if (isLive || message.t === 'frame') { listen(silence); }
         heard(message);
       };
@@ -311,15 +314,21 @@
       dial();
     }
 
+    // why: the next tap counts from here, not from the last picture, so two quick taps go twice as far
+    function scroll(back) {
+      history.back = back;
+      send({ t: 'scroll', back: back });
+    }
+
     function typing() { return !readOnly; }
     byId('keys').append.apply(byId('keys'), keyNames.map(function (key) {
       return button(key[0], key[2], typing, function () { send({ t: 'key', key: key[1] }); });
     }).concat([
       button('Older', 'Older lines', function () { return fills || history.back < history.hist; }, function () {
         if (fills) { told = true; say(fillsText); return; }
-        send({ t: 'scroll', back: Math.min(history.hist, history.back + historyStep) });
+        scroll(Math.min(history.hist, history.back + historyStep));
       }),
-      button('Newer', 'Newer lines', function () { return history.back > 0; }, function () { send({ t: 'scroll', back: Math.max(0, history.back - historyStep) }); })
+      button('Newer', 'Newer lines', function () { return history.back > 0; }, function () { scroll(Math.max(0, history.back - historyStep)); })
     ]));
     byId('retry').addEventListener('click', function () { if (target) { tries = 0; dial(); } });
 
