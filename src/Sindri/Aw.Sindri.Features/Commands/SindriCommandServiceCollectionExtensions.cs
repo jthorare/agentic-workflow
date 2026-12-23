@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Commands;
 
@@ -137,7 +138,7 @@ public static class SindriCommandServiceCollectionExtensions
     private static CommandGate<TRequest, TResponse> Chain<TRequest, TResponse, TService>(IServiceProvider sp, bool perLaunch = false)
         where TRequest : notnull
         where TService : class, IService<TRequest, TResponse>
-        => new(Audited(sp, Awaiting<TRequest, TResponse, TService>(sp)), sp.GetRequiredService<CommandGateLock>(), sp.GetRequiredService<TimeProvider>(), perLaunch);
+        => new(Audited(sp, Awaiting<TRequest, TResponse, TService>(sp)), sp.GetRequiredService<CommandGateLock>(), sp.GetRequiredService<TimeProvider>(), perLaunch, sp.GetService<ILogger<CommandGateLock>>());
 
     /// <summary>The chain inside the gate around <paramref name="inner"/>: audit, authorization, validation.</summary>
     private static AuditingService<TRequest, TResponse> Audited<TRequest, TResponse>(IServiceProvider sp, IService<TRequest, TResponse> inner)

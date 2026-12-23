@@ -27192,7 +27192,7 @@ Aw.Sindri.Core.Worktrees.WorktreeView.RemovingSince.init -> void
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
-Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.IWorktreeTracking! tracking, Aw.Sindri.Core.Commands.ICommandGate! gate, Aw.Sindri.Core.Worktrees.WorktreeRemovals! removals) -> void
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.IWorktreeTracking! tracking, Aw.Sindri.Core.Commands.ICommandGate! gate, Aw.Sindri.Core.Worktrees.WorktreeRemovals! removals, Aw.Sindri.Core.Worktrees.WorktreeCreations! creations) -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.TypeName = "board_settle" -> string!
 override Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Blocks.BoardSettled.GetHashCode() -> int
@@ -32649,3 +32649,12 @@ static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeCreations
+Aw.Sindri.Core.Worktrees.WorktreeCreations.WorktreeCreations(System.TimeProvider! clock) -> void
+Aw.Sindri.Core.Worktrees.WorktreeCreations.TryBegin(Aw.Sindri.Core.Ids.WorktreeId worktreeId, string! repo, string! owner, string! path) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeCreations.End(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> void
+Aw.Sindri.Core.Worktrees.WorktreeCreations.Since(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> System.DateTimeOffset?
+Aw.Sindri.Core.Worktrees.WorktreeCreations.Ended(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> System.Threading.Tasks.Task!
+Aw.Sindri.Core.Worktrees.WorktreeCreations.PathsIn(string! repo) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Worktrees.WorktreeCreations.PathsOf(string! owner) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Worktrees.WorktreeCreations.Busy(Aw.Sindri.Core.Ids.WorktreeId worktreeId, System.DateTimeOffset since) -> Aw.Kernel.Error!

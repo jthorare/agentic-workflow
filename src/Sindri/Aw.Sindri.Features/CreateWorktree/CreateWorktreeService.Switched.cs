@@ -36,13 +36,11 @@ internal sealed partial class CreateWorktreeService
             return other;
         }
 
-        var added = await registry.Add(moved, cancellationToken).ConfigureAwait(false);
-        if (added.IsError)
+        if (await claims.Track(moved).ConfigureAwait(false) is { } untracked)
         {
-            return added.Error;
+            return untracked;
         }
 
-        await tracking.Track(moved, cancellationToken).ConfigureAwait(false);
         return WorktreeAccess.View(moved, await inspector.Inspect(moved, cancellationToken).ConfigureAwait(false));
     }
 }

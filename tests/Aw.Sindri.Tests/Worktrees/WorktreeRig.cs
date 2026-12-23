@@ -67,7 +67,7 @@ internal sealed class WorktreeRig : IDisposable
     internal IWorktreeRegistry Registry => _registry;
 
     /// <summary>The one removal 'sindri worktree remove' and 'board_settle' share, over the rig's git repos.</summary>
-    internal TrackedWorktreeRemoval Removal => new(new HookedWorktrees(this), _registry, Inspector, Tracking, Gate, Removals);
+    internal TrackedWorktreeRemoval Removal => new(new HookedWorktrees(this), _registry, Inspector, Tracking, Gate, Removals, Creations);
 
     /// <summary>The process-wide command gate, as the composed app has one.</summary>
     internal Features.Commands.CommandGateLock GateLock { get; }
@@ -77,6 +77,9 @@ internal sealed class WorktreeRig : IDisposable
 
     /// <summary>The trees a remove is deleting; one per rig, as the app has one per process.</summary>
     internal WorktreeRemovals Removals { get; } = new(TimeProvider.System);
+
+    /// <summary>The folders a create is making (issue 5975); one per rig, as the app has one per process.</summary>
+    internal WorktreeCreations Creations { get; } = new(TimeProvider.System);
 
     /// <summary>Runs where 'git worktree remove' would start, with the folder and the token the remove gave git (issue 5497): a test waits here to hold a remove in its git step.</summary>
     internal Func<string, CancellationToken, Task>? BeforeGitRemove { get; set; }
@@ -144,7 +147,10 @@ internal sealed class WorktreeRig : IDisposable
     internal ILaunchWorktrees Launch => Decorate?.Invoke(_worktrees) ?? _worktrees;
 
     internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null, bool reuseClean = false) =>
-        new CreateWorktreeService(Access(caller), Launch, _registry, DecorateInspector?.Invoke(Inspector) ?? Inspector, Clock, Tracking, Removals).Handle(new CreateWorktreeRequest(branch, repo, issue, from, reuseClean), TestContext.Current.CancellationToken);
+        CreateService(caller, DecorateInspector?.Invoke(Inspector) ?? Inspector).Handle(new CreateWorktreeRequest(branch, repo, issue, from, reuseClean), TestContext.Current.CancellationToken);
+
+    private CreateWorktreeService CreateService(CallerContext caller, IWorktreeInspector inspector) =>
+        new(Access(caller), Launch, inspector, Clock, new WorktreeCreateClaims(_registry, Tracking, inspector, Gate, Creations, Removals));
 
     /// <summary>Commits an empty commit on the repo's checked-out branch and answers its sha.</summary>
     internal async Task<string> CommitOnMain(string message)

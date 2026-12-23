@@ -11,9 +11,10 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// in use). Git switches first and the record changes after, so a failed or cancelled switch leaves the registry as it was and there is nothing to put back. At most <see cref="MaxScanned"/> candidates are inspected, oldest first.
 /// A tree already on the branch is answered as it is, under the same base rule as a normal create. Null when none qualifies, the start can't be resolved or git refuses: the caller then makes a new tree as it always did.
 /// A tree a remove is deleting (issue 5497) is never taken, and asking for its branch again is SND-WT-007: the remove runs outside the command gate.
+/// It runs outside the command gate (issue 5975): the tree it takes is claimed for the switch, so a remove of it is refused meanwhile, and the record is written under the gate.
 /// The session bound to a tree is not read here: only a process working in its folder ('HeldBy', Linux only) keeps it.
 /// </summary>
-internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking, WorktreeRemovals removals)
+internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeInspector inspector, TimeProvider clock, WorktreeCreateClaims claims)
 {
     /// <summary>The most candidates one claim inspects: each costs several git calls, and the scan holds the lock.</summary>
     internal const int MaxScanned = 8;
@@ -32,7 +33,7 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
         await _claim.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var loaded = await registry.ReadForWrite(cancellationToken).ConfigureAwait(false);
+            var loaded = await claims.Tracked(cancellationToken).ConfigureAwait(false);
             if (loaded.IsError)
             {
                 return null;
@@ -46,7 +47,7 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
                 if (string.Equals(await inspector.CurrentBranch(same.Path, cancellationToken).ConfigureAwait(false), want.Branch, StringComparison.Ordinal))
                 {
                     var id = WorktreeId.From(same.Ref);
-                    return removals.Since(id) is { } since ? WorktreeRemovals.Busy(id, since) : await Again(same, want, start, cancellationToken).ConfigureAwait(false);
+                    return claims.Removing(id) is { } since ? WorktreeRemovals.Busy(id, since) : await Again(same, want, start, cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -61,7 +62,7 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
     private async ValueTask<Result<WorktreeView>?> Idle(List<ManagedWorktree> mine, Want want, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
     {
         var strategy = await worktrees.Strategy(cancellationToken).ConfigureAwait(false);
-        foreach (var idle in mine.Where(w => string.Equals(w.Strategy, strategy, StringComparison.Ordinal) && !string.Equals(w.Branch, want.Branch, StringComparison.Ordinal) && removals.Since(WorktreeId.From(w.Ref)) is null).Take(MaxScanned))
+        foreach (var idle in mine.Where(w => string.Equals(w.Strategy, strategy, StringComparison.Ordinal) && !string.Equals(w.Branch, want.Branch, StringComparison.Ordinal) && claims.Removing(WorktreeId.From(w.Ref)) is null).Take(MaxScanned))
         {
             if ((await inspector.Inspect(idle, cancellationToken).ConfigureAwait(false)).Reclaimable && await inspector.HeldBy(idle.Path, cancellationToken).ConfigureAwait(false) is null)
             {
@@ -95,20 +96,30 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
 
     private async ValueTask<Result<WorktreeView>?> Take(ManagedWorktree idle, string branch, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
     {
-        var from = await start(cancellationToken).ConfigureAwait(false);
-        if (from.IsError || (await worktrees.Reuse(idle.Path, branch, from.Value, cancellationToken).ConfigureAwait(false)).IsError)
+        if (!claims.TryTake(idle))
         {
-            return null;   // why: nothing was recorded yet, so there is nothing to put back
+            return null;   // why: another create or a remove works on it; the caller makes a new tree
         }
 
-        var claimed = idle with { Branch = branch, BaseCommit = from.Value, CreatedAt = clock.GetUtcNow() };   // why: a new time makes a new worktree.tracked key, so the boards drop the old branch's PR (issue 5328)
-        var added = await registry.Add(claimed, cancellationToken).ConfigureAwait(false);
-        if (added.IsError)
+        try
         {
-            return added.Error;
-        }
+            var from = await start(cancellationToken).ConfigureAwait(false);
+            if (from.IsError || (await worktrees.Reuse(idle.Path, branch, from.Value, cancellationToken).ConfigureAwait(false)).IsError)
+            {
+                return null;   // why: nothing was recorded yet, so there is nothing to put back
+            }
 
-        await tracking.Track(claimed, cancellationToken).ConfigureAwait(false);
-        return WorktreeAccess.View(claimed, new WorktreeState(Exists: true, Dirty: false, Merged: false));
+            var claimed = idle with { Branch = branch, BaseCommit = from.Value, CreatedAt = clock.GetUtcNow() };   // why: a new time makes a new worktree.tracked key, so the boards drop the old branch's PR (issue 5328)
+            if (await claims.Track(claimed).ConfigureAwait(false) is { } untracked)
+            {
+                return untracked;
+            }
+
+            return WorktreeAccess.View(claimed, new WorktreeState(Exists: true, Dirty: false, Merged: false));
+        }
+        finally
+        {
+            claims.Release(idle.Ref);
+        }
     }
 }

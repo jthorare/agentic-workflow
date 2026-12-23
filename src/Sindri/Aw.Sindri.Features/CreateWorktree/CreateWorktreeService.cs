@@ -12,15 +12,15 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 64, counting only the trees whose folder is still there; asking again for a worktree the caller already made returns it, whatever was
 /// committed in it since, unless the request names a base that is neither the one it was made from nor its head now (SND-WT-002). Asking for the branch a person switched that tree to
 /// ('git switch' in its folder) returns it too, and moves the record to that branch.
+/// The command does not hold the command gate while git works (issue 5975): <see cref="WorktreeCreateClaims"/> takes it around the folder's claim and around the record's write. A second create of the
+/// same folder waits for the first and gets its tree; creates of other branches of the repo make their trees one after the other.
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="worktrees">Makes the worktree through the profile's strategy.</param>
-/// <param name="registry">Tracks it.</param>
-/// <param name="inspector">The git ref check, the containment check, the folder check of the quota and the state of a tree asked for again.</param>
+/// <param name="inspector">The git ref check, the containment check and the state of a tree asked for again.</param>
 /// <param name="clock">The time of the record.</param>
-/// <param name="tracking">Tells the boards; it never fails the call.</param>
-/// <param name="removals">The trees a remove is deleting: a create in such a folder is refused.</param>
-internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking, WorktreeRemovals removals)
+/// <param name="claims">The two steps under the command gate: the claim of the folder (with the caller and quota checks) and the record's write. Everything else here runs outside the gate (issue 5975).</param>
+internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeInspector inspector, TimeProvider clock, WorktreeCreateClaims claims)
     : IService<CreateWorktreeRequest, WorktreeView>
 {
     private static readonly string[] _bases = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master", "HEAD"];   // why: full refs, so a local branch named 'origin/main' never stands in for the remote one
@@ -36,7 +36,20 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
             return caller.Error;
         }
 
-        var repo = await access.Repo(request.Repo, caller.Value, cancellationToken).ConfigureAwait(false);
+        using var running = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, claims.Stopping);   // a stop ends the git work, as it did when the gate held the command
+        try
+        {
+            return await Run(request, caller.Value, running.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (claims.Stopping.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return SindriErrors.CommandBusy.With("the process is stopping, so the create was cancelled; run it again after the next start");
+        }
+    }
+
+    private async ValueTask<Result<WorktreeView>> Run(CreateWorktreeRequest request, CallerContext caller, CancellationToken cancellationToken)
+    {
+        var repo = await access.Repo(request.Repo, caller, cancellationToken).ConfigureAwait(false);
         if (repo.IsError)
         {
             return repo.Error;
@@ -48,22 +61,26 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
             return spot.Error;
         }
 
-        var loaded = await registry.ReadForWrite(cancellationToken).ConfigureAwait(false);
-        if (loaded.IsError)
+        var admitted = await claims.Admit(new WorktreeCreateClaims.Ask(spot.Value.Repo, spot.Value.Path, spot.Value.Ref, caller, request.ReuseClean), cancellationToken).ConfigureAwait(false);
+        if (admitted.IsError)
         {
-            return loaded.Error;
+            return admitted.Error;
         }
 
-        return await Admit(request, spot.Value, (caller.Value, loaded.Value), cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Build(request, spot.Value, (caller, admitted.Value), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            claims.Release(spot.Value.Ref);
+        }
     }
 
-    private async ValueTask<Result<WorktreeView>> Admit(CreateWorktreeRequest request, Spot spot, (CallerContext Caller, IReadOnlyList<ManagedWorktree> Tracked) now, CancellationToken cancellationToken)
+    // outside the gate, with the folder claimed: only this folder is busy while git works
+    private async ValueTask<Result<WorktreeView>> Build(CreateWorktreeRequest request, Spot spot, (CallerContext Caller, WorktreeCreateClaims.Admitted Found) now, CancellationToken cancellationToken)
     {
-        var held = now.Tracked.FirstOrDefault(w => string.Equals(w.Ref, spot.Ref, StringComparison.Ordinal));
-        if (held is not null && Ownership(held, now.Caller) is { } notYours)
-        {
-            return notYours;
-        }
+        var held = now.Found.Held;
 
         // A reuse adds no tree, so it comes before the quota.
         if (held is null && request.ReuseClean && await Reuse(request, spot, now.Caller, cancellationToken).ConfigureAwait(false) is { } reused)
@@ -71,14 +88,27 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
             return reused;
         }
 
-        if (Quota(now.Tracked, held, spot.Repo, now.Caller) is { } refused)
+        if (now.Found.OverQuota is { } refused)
         {
             return refused;
         }
 
-        return await Again(request, spot, held, cancellationToken).ConfigureAwait(false)
-            ?? await Switched(request, spot, held, cancellationToken).ConfigureAwait(false)
-            ?? await Make(request, spot, (now.Caller, held), cancellationToken).ConfigureAwait(false);
+        if (await Again(request, spot, held, cancellationToken).ConfigureAwait(false) is { } same)
+        {
+            return same;
+        }
+
+        var turn = WorktreeCreateClaims.Turn(spot.RepoRoot);
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Switched(request, spot, held, cancellationToken).ConfigureAwait(false)
+                ?? await Make(request, spot, (now.Caller, held), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = turn.Release();
+        }
     }
 
     private static bool SameSpot(ManagedWorktree held, Spot spot) =>
@@ -129,7 +159,7 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
 
     /// <summary>Re-points an idle tree of the caller's to the request's branch (reuse-clean); null when none qualifies. The start is resolved only once a tree qualifies.</summary>
     private ValueTask<Result<WorktreeView>?> Reuse(CreateWorktreeRequest request, Spot spot, CallerContext caller, CancellationToken cancellationToken) =>
-        new IdleWorktreeClaim(worktrees, registry, inspector, clock, tracking, removals).Claim(
+        new IdleWorktreeClaim(worktrees, inspector, clock, claims).Claim(
             new IdleWorktreeClaim.Want(spot.Repo, request.Branch, caller.Actor, request.Base is not null),
             ct => request.Base is { } named ? Named(spot.RepoRoot, named, ct) : BaseOf(spot.RepoRoot, ct),
             cancellationToken);
@@ -181,19 +211,17 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
         var record = who.Held is { } held
             ? Renewed(held with { BaseCommit = start }, request.Branch, gone)
             : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
-        var added = await registry.Add(record, cancellationToken).ConfigureAwait(false);
-        if (added.IsError)
+        if (await claims.Track(record).ConfigureAwait(false) is { } untracked)
         {
-            return added.Error;
+            return untracked;
         }
 
-        await tracking.Track(record, cancellationToken).ConfigureAwait(false);
         return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
     }
 
     // a folder git is deleting right now (SND-WT-007), or what a cut-off remove left of one (SND-WT-004): no tree is made in either (issue 5497)
     private Error? Unusable(Spot spot) =>
-        removals.Since(Core.Ids.WorktreeId.From(spot.Ref)) is { } since ? WorktreeRemovals.Busy(Core.Ids.WorktreeId.From(spot.Ref), since)
+        claims.Removing(Core.Ids.WorktreeId.From(spot.Ref)) is { } since ? WorktreeRemovals.Busy(Core.Ids.WorktreeId.From(spot.Ref), since)
         : inspector.IsLeftover(spot.Path) ? SindriErrors.WorktreeDirty.With($"{spot.Path} is what a remove that was cut off part-way left: files, and no '.git'. Nothing can check what is in it, so no worktree is made over it (fix: look at what is left, delete the folder yourself, then create again)")
         : null;
 
@@ -239,31 +267,5 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
         }
 
         return SindriErrors.WorktreeBaseUnknown.With($"{named} is not a commit of {repoRoot} as it is now; nothing is fetched (fix: git fetch it first, or name a commit sha, a branch or origin/<branch>)");
-    }
-
-    private static Error? Ownership(ManagedWorktree held, CallerContext caller) =>
-        caller.Class == CallerClass.Session && !string.Equals(held.Owner, caller.Actor, StringComparison.Ordinal)
-            ? SindriErrors.AuthRefused.With($"{held.Ref} was made by {held.Owner}")
-            : null;
-
-    /// <summary>
-    /// Why one more tree is too many, or null. Only a record whose folder is there counts: a tree that 'git worktree remove' took away keeps its record until a sweep or a remove. So a tree the caller already
-    /// holds needs no room while its folder is there, and needs it again once the folder is gone.
-    /// </summary>
-    private Error? Quota(IReadOnlyList<ManagedWorktree> tracked, ManagedWorktree? held, string repo, CallerContext caller)
-    {
-        if (held is not null && inspector.FolderExists(held.Path))
-        {
-            return null;
-        }
-
-        if (tracked.Where(w => string.Equals(w.Repo, repo, StringComparison.Ordinal) && inspector.FolderExists(w.Path)).Skip(WorktreeNames.PerRepoCap - 1).Any())
-        {
-            return SindriErrors.WorktreeQuota.With($"{repo} already holds {WorktreeNames.PerRepoCap} tracked worktrees (fix: sindri worktree sweep, or remove one)");
-        }
-
-        return caller.Class == CallerClass.Session && tracked.Where(w => string.Equals(w.Owner, caller.Actor, StringComparison.Ordinal) && inspector.FolderExists(w.Path)).Skip(WorktreeNames.PerSessionCap - 1).Any()
-            ? SindriErrors.WorktreeQuota.With($"this session already holds {WorktreeNames.PerSessionCap} worktrees (fix: worktree_release one)")
-            : null;
     }
 }
