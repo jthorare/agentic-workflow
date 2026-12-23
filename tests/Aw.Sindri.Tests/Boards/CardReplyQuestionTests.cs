@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure;
@@ -46,6 +47,19 @@ public sealed class CardReplyQuestionTests : IDisposable
         Assert.Equal("approve-build", target.Recommended);
     }
 
+    // why: an answer to a skill session's question is typed into that session, so the panel's terminal is where it goes (issue 5956)
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("LCH-00000000000000000000000000000001", true)]
+    public async Task A_question_says_whether_an_agent_session_asked_it(string? launch, bool inTerminal)
+    {
+        var w = await World.Start(_home.Path, launch is null ? null : LaunchId.From(launch));
+
+        var target = (await w.Targets.Resolve(w.Detail, Token)).Value;
+
+        Assert.Equal(inTerminal, target.AskedInTerminal);
+    }
+
     [Fact]
     public async Task A_choice_sent_from_the_card_answers_the_run()
     {
@@ -62,7 +76,7 @@ public sealed class CardReplyQuestionTests : IDisposable
 
     private sealed record World(SliceHarness Slice, CardReplyTargets Targets, ReplyToCardService Replies, FakeGraphRunAnswerer Answerer, BoardCardDetail Detail)
     {
-        public static async Task<World> Start(string home)
+        public static async Task<World> Start(string home, LaunchId? asker = null)
         {
             var slice = new SliceHarness();
             var probe = new FakeProcessProbe();
@@ -76,6 +90,7 @@ public sealed class CardReplyQuestionTests : IDisposable
             {
                 Observed = "Review passed.",
                 Recommended = "approve-build",
+                Launch = asker,
             };
             _ = (await ledger.Append(slice.Events.Entry(EventTypes.WorkflowQuestion, asked, QuestionAsks.Key(EventTypes.WorkflowQuestion, _run, _ask)), grant, Token)).Value;
 

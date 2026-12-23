@@ -56,6 +56,19 @@ public sealed class RemoteVerbsTests
             + "  ends " + At(KnownInstants.Epoch.AddDays(30)) + " unless used\n", text);
     }
 
+    [Theory]
+    [InlineData("kept-awake", "sleep: kept from idle sleep")]
+    [InlineData("switched-off", "sindri profile set remote.stayAwake true")]
+    [InlineData("on-battery", "because it is on battery")]
+    [InlineData("not-held", "nothing is holding it awake")]
+    [InlineData("no-tool", "no caffeinate or systemd-inhibit")]
+    public void Status_says_what_the_computers_sleep_does(string sleep, string says)
+    {
+        var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []) { Sleep = sleep };
+
+        Assert.Contains(says, RemoteVerbs.StatusText(status, fence: false), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Status_while_off_says_how_to_turn_it_on_and_prints_no_tunnel()
     {
@@ -126,7 +139,7 @@ public sealed class RemoteVerbsTests
         var text = RemoteVerbs.RevokedText(new RevokeDeviceResponse(new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, LastSeenAt: null, KnownInstants.Epoch.AddDays(30), KnownInstants.Epoch.AddHours(1)), Closed: 2), fence: false);
 
         Assert.Equal(_id.Value + " phone revoked; 2 open connection(s) ended\n"
-            + "a computer that can still ssh into this account can pair again: for a lost one, also remove its key from ~/.ssh/authorized_keys\n", text);
+            + "it can still sign in to this computer over ssh and pair again. If it's lost, also take its key out of ~/.ssh/authorized_keys on this computer (a phone's line ends in sindri-phone:), or change your password if it signed in with one.\n", text);
     }
 
     [Fact]
