@@ -9,13 +9,13 @@ internal static class GateRunCommand
 {
     internal static CommandEntry Entry { get; } = new(
         "gate-run",
-        new CommandSpec("gate-run <pr> [scope...] [--json]", [], [], [], Positionals: 1, AnyMore: true),
+        new CommandSpec("gate-run <pr> [scope...] [--local] [--json]", [], [], ["local"], Positionals: 1, AnyMore: true),
         NeedsConfig: true,
         Run);
 
     private static Task<int> Run(CommandContext context) =>
         PrArgument.TryParse(context.Line.Positional(0), out var pr)
-            ? CommandOutput.Call<GateRunRequest, GateRunResponse>(context, new GateRunRequest(pr, [.. context.Line.Positionals.Skip(1)]), Text, static r => r.Gate.Verdict != GateVerdict.Pass)
+            ? CommandOutput.Call<GateRunRequest, GateRunResponse>(context, new GateRunRequest(pr, [.. context.Line.Positionals.Skip(1)], context.Line.Has("local")), Text, static r => r.Gate.Verdict != GateVerdict.Pass)
             : Task.FromResult(PrArgument.Usage(context, Entry));
 
     private static string Text(GateRunResponse response) =>

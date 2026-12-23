@@ -18,7 +18,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
   </UserControl.Styles>
-  <ItemsControl ItemsSource="{Binding Rows}">
+  <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="vm:ListRow">
         <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">

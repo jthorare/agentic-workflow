@@ -19,6 +19,9 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal List<string> Bodies { get; } = [];
 
+    /// <summary>What each POST carried.</summary>
+    internal List<string> Sent { get; } = [];
+
     /// <summary>A route whose answer is never finished, as an event stream that stays open after what it has said.</summary>
     internal HashSet<string> Open { get; } = new(StringComparer.Ordinal);
 
@@ -33,12 +36,17 @@ internal sealed class CannedSindri : HttpMessageHandler
     {
         var route = request.Method.Method + " " + request.RequestUri!.AbsolutePath;
         Calls.Add(route);
+        Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
         if (request.Content is { } content)
         {
-            Bodies.Add(await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+            var body = await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            Bodies.Add(body);
+            if (request.Method == HttpMethod.Post)
+            {
+                Sent.Add(body);
+            }
         }
 
-        Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
         // A held call answers what was there when it was made.
         var there = _answers.TryGetValue(route, out var answer);
         if (_holds.Remove(route, out var hold))
