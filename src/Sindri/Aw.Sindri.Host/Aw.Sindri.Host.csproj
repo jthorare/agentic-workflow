@@ -79,4 +79,9 @@
   <ItemGroup>
     <Compile Include="../Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The paired phone's browser page (Remote/BuiltInRemoteApp) -->
+    <EmbeddedResource Include="Remote/App/*" LogicalName="remote-app/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

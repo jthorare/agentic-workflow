@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sindri</title>
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header>
+<h1 id="title">Sindri</h1>
+<p id="device"></p>
+</header>
+<p id="banner" role="status" aria-live="polite">Checking this device…</p>
+<main>
+<form id="pair" hidden>
+<p id="why"></p>
+<label for="code">Pair code</label>
+<input id="code" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required aria-describedby="hint">
+<p id="hint">On the computer, run <code>sindri remote pair</code> and type the code it prints.</p>
+<label for="name">Device name</label>
+<input id="name" name="name" maxlength="64" autocomplete="off">
+<button type="submit">Pair this device</button>
+</form>
+<div id="board" hidden>
+<nav id="boards" aria-label="Boards"></nav>
+<nav id="columns" aria-label="Columns"></nav>
+<p id="empty"></p>
+<ul id="cards"></ul>
+</div>
+</main>
+<script src="/app/app.js"></script>
+</body>
+</html>

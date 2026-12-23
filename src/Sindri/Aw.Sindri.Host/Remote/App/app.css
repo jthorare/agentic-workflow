@@ -1,0 +1,29 @@
+:root { color-scheme: dark; --canvas: #08090a; --s1: #141517; --s3: #222326; --hair: #34343a; --ink: #f7f8f8; --muted: #d0d6e0; --subtle: #8a8f98;
+  --primary: #5e6ad2; --prisoft: #202442; --ok: #2eb75b; --oksoft: #0d2115; --warn: #f2994a; --warnsoft: #291d13; --err: #eb5757; --errsoft: #281415; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+header, main { max-width: 37.5rem; margin: 0 auto; padding: 0 1rem; }
+header { text-align: center; }
+h1 { font-size: 1.1rem; margin: .75rem 0 0; }
+#device { color: var(--subtle); font-size: .8rem; margin: 0 0 .75rem; min-height: 1.2em; }
+#banner { margin: 0 auto .75rem; max-width: 37.5rem; box-sizing: border-box; padding: .7rem 1rem; background: var(--warnsoft); color: var(--warn); font-size: .9rem; }
+#banner:empty { display: none; }
+[hidden] { display: none !important; }
+.stale { opacity: .4; }
+label { display: block; margin-top: 1rem; font-weight: 600; }
+input { width: 100%; box-sizing: border-box; padding: .7rem; font: inherit; color: var(--ink); background: var(--s1); border: 1px solid var(--hair); border-radius: 8px; }
+button { font: inherit; min-height: 44px; border: 1px solid var(--hair); background: var(--s1); color: var(--ink); border-radius: 9999px; padding: 0 .9rem; }
+#pair button { width: 100%; margin-top: 1.25rem; border-radius: 8px; background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+#hint, #why { color: var(--muted); font-size: .9rem; }
+nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+nav button[aria-pressed="true"] { background: var(--prisoft); border-color: var(--primary); }
+#empty { color: var(--muted); text-align: center; margin: 4rem 0; }
+#empty:empty { display: none; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { background: var(--s1); border: 1px solid var(--hair); border-radius: 8px; padding: .75rem; margin-bottom: .5rem; overflow-wrap: anywhere; }
+li b { display: block; font-weight: 550; margin-bottom: .4rem; }
+.tag { display: inline-block; font-size: .75rem; border-radius: 4px; padding: .15rem .4rem; margin: 0 .35rem .25rem 0; background: var(--s3); color: var(--muted); }
+.tag.ok { background: var(--oksoft); color: var(--ok); }
+.tag.warn { background: var(--warnsoft); color: var(--warn); }
+.tag.err { background: var(--errsoft); color: var(--err); }
+a.tag { text-decoration: underline; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
