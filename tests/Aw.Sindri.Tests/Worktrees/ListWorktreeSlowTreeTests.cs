@@ -147,6 +147,38 @@ public sealed class ListWorktreeSlowTreeTests
         Assert.Equal((stuck, true), (unread.Path, unread.NotRead));
     }
 
+    [Fact]
+    public async Task A_quick_read_that_is_slow_to_return_is_still_listed_as_read()
+    {
+        using var rig = await WorktreeRig.Create();
+        rig.Clock = new FakeTimeProvider();
+        await rig.SeedTrackedWorktrees(3);
+        var stuck = Path.Combine(rig.Root, "feat-seed-2");
+        var stall = new Stall();
+        var others = new Reads(2);
+        rig.ListInspector = new SlowInspector(
+            rig.Inspector,
+            async (path, token) =>
+            {
+                if (string.Equals(path, stuck, StringComparison.Ordinal))
+                {
+                    await stall.Never(token);
+                }
+
+                await others.Answer();
+                await Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, TestContext.Current.CancellationToken);   // a loaded box: the read has been called and has not returned
+            },
+            ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
+        rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromSeconds(3), Whole: TimeSpan.FromHours(1), Parallel: 4);
+
+        var listing = rig.List(WorktreeRig.Human()).AsTask();
+
+        await others.Done();
+        var listed = await stall.LetTheLimitPass(rig, listing, rig.Limits.PerTree, stuckReads: 1);
+
+        Assert.Equal(stuck, Assert.Single(listed.Value.Worktrees, static w => w.NotRead).Path);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
