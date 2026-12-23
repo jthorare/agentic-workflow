@@ -14,6 +14,7 @@ using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
 
@@ -233,15 +234,21 @@ public sealed class PhoneTerminalTypingTests
         window.Close();
     });
 
-    [Fact]
-    public Task With_the_keyboard_up_the_key_bar_and_the_cursor_line_stay_on_screen() => OnUi(async () =>
+    [Theory]
+    [InlineData("closed", 381, 678, 1.0)]
+    [InlineData("open", 866, 669, 1.0)]
+    [InlineData("closed-large", 381, 678, 1.5)]
+    [InlineData("open-large", 866, 669, 1.5)]
+    public Task With_the_keyboard_up_the_key_bar_and_the_cursor_line_stay_on_screen(string name, int width, int height, double text) => OnUi(async () =>
     {
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        PhoneTextScale.Apply(Application.Current!.Resources, text);
         var link = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
 
-        window.Height = 678 * 0.6;   // the keyboard takes about 40% and PhoneView lifts the page by it
+        (window.Width, window.Height) = (width, height * 0.6);   // the keyboard takes about 40% and PhoneView lifts the page by it
         Dispatcher.UIThread.RunJobs();   // the wait below can already be true on the old layout
         await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
 
@@ -249,14 +256,19 @@ public sealed class PhoneTerminalTypingTests
         var at = bar.TranslatePoint(default, window)!.Value;
         Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
         Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
-        foreach (var button in terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) is not null))
+        foreach (var button in terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null))
         {
             var corner = button.TranslatePoint(default, window)!.Value;
+            foreach (var face in button.GetVisualDescendants().OfType<TextBlock>())
+            {
+                Assert.True(face.TextLayout.Width <= face.Bounds.Width + 0.5, $"'{face.Text}' is cut");
+            }
             Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
         }
 
-        FrameFile.Save(window, "phone-terminal-keyboard");
+        FrameFile.Save(window, "phone-terminal-keyboard-" + name);
         window.Close();
+        PhoneTextScale.Apply(Application.Current!.Resources, 1);
     });
 
     // Not a limit: it prints what the phone itself adds between a key and the echo on screen. The network and the computer come on top.
