@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
@@ -8,7 +9,6 @@ using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -51,7 +51,7 @@ public sealed class PhoneTerminalBarTests
             Dispatcher.UIThread.RunJobs();
 
             var problem = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Text is { } text && text.Contains("keychain is locked", StringComparison.Ordinal));
-            Assert.True(problem.Bounds.Width >= Closed * 2 / 3, $"the message is {problem.Bounds.Width} wide");
+            Assert.True(problem.Bounds.Width >= Closed * 2 / 3, string.Create(CultureInfo.InvariantCulture, $"the message is {problem.Bounds.Width} wide"));
             Assert.True(problem.TranslatePoint(default, window)!.Value.Y >= 8, "the message touches the top edge");
             window.Close();
             return true;
