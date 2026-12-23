@@ -62,7 +62,7 @@ public sealed class CardsStayTests : IDisposable
         Assert.Equal((true, "not yet", 3), (box.IsFocused, box.Text, box.CaretIndex));
         // The new question waits at the end, so the box being typed in doesn't move. It takes its own place once the typing ends.
         Assert.Equal(["not yet", ""], tab.Cards.Select(static c => c.Reply), StringComparer.Ordinal);
-        _ = window.FocusManager!.Focus(element: null);
+        _ = window.FocusManager.Focus(element: null);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(["", "not yet"], tab.Cards.Select(static c => c.Reply), StringComparer.Ordinal);
         window.Close();
