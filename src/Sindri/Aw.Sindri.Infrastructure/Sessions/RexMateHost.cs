@@ -31,6 +31,17 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
     }
 
     /// <inheritdoc/>
+    public async ValueTask<bool?> Presence(CancellationToken cancellationToken)
+    {
+        if (_cli.Locate() is not { } rex)
+        {
+            return false;
+        }
+
+        return await Task.Run(() => PresenceSync(rex, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     public async ValueTask<Result<MateRexBlock?>> Start(
         string workDir,
         IReadOnlyList<string> argv,
@@ -54,6 +65,19 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
         }
 
         await Task.Run(() => StopSync(rex, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    // A hung server ends as TimedOut: the runner's clock starts before rex's own --timeout. A rex that exits with an error has no server to hold a Mate.
+    private bool? PresenceSync(RexBinary rex, CancellationToken cancellationToken)
+    {
+        var run = _cli.Ask(rex, [.. _common, "ls", "--json"], cancellationToken);
+        return run.Outcome switch
+        {
+            ToolOutcome.Exited => run.ExitCode == 0 && ParseSessionIds(run.Output, _label).Count > 0,
+            ToolOutcome.Missing => false,
+            ToolOutcome.TimedOut or ToolOutcome.Cancelled => null,
+            _ => throw new InvalidOperationException("unknown tool outcome"),
+        };
     }
 
     private MateRexBlock? FindSync(RexBinary rex, CancellationToken cancellationToken)

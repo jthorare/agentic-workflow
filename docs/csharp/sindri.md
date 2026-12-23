@@ -1047,7 +1047,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 
 | Code | When |
 |---|---|
-| `SND-TRIAGE-001` | A session or service answered a high-risk question (push, merge, deploy, delete, extra usage, or an `action` the triage doesn't know as harmless), or one whose risk the views can't confirm yet: it stays for the owner. Any caller may answer a low-risk question. The owner's reopen of a high-risk row gets the same code: only the owner answers it |
+| `SND-TRIAGE-001` | A session or service answered a high-risk question (push, merge, deploy, delete, extra usage, or an `action` the triage doesn't know as harmless), or one whose risk the views can't confirm yet: it stays for the owner. A paired device counts as the owner. Any caller may answer a low-risk question. The owner's reopen of a high-risk row gets the same code: only the owner answers it |
 | `SND-TRIAGE-002` | Reopen of an inbox-triage row that is already settled |
 | `SND-TRIAGE-003` | Reopen of an inbox-triage row that is not held |
 | `SND-TRIAGE-004` | No inbox-triage row for that question key, or the views haven't folded it yet (the dispatcher waits and tries again) |
@@ -1064,6 +1064,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-001` | The Centralized Mate is not running, so there is no session to attach to (404; fix: `sindri mate restart`) |
 | `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
 | `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
+| `SND-MATE-008` | A start with `onlyIfStopped`, or the recovery after a control plane restart: Rex or tmux did not say in time whether the Mate runs, so nothing was started or stopped (503; try again) |
 | `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
 | `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
 | `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
@@ -1290,7 +1291,7 @@ Each start saves `<home>/mate/state.json`: `wanted`, the `agent`, its `conversat
 - **By itself.** After serve starts and holds the lease, `MateHost` waits for the collector's first pass (20 seconds at most). A Mate with `wanted: true` whose agent still runs, or whose tmux session is gone with the computer's restart, is then replaced by a start that resumes its conversation, with a new forwarder port and secret. A live session is replaced, not kept: its MCP config names the old port.
 - **Stays stopped.** A Mate whose agent ended is recorded as `wanted: false` and is not started. A home from before `state.json` starts only a Mate that still runs.
 - **Can't resume.** A start that can't resume (another agent in the profile, no id, an id that fails the catalog's pattern) begins a new conversation. A resumed agent that ends within 3 seconds is followed by one new conversation, never by a second resume. Both put the reason in `note` of the status; the drawer shows it under the title.
-- **Failure.** Nothing is stopped while the forwarder can't listen (`SND-MATE-003`, tried 5 times, 2 seconds apart). Any other failure is one warning in serve's log: run `sindri mate restart`.
+- **Failure.** Nothing is stopped or started while the forwarder can't listen (`SND-MATE-003`) or Rex or tmux don't answer (`SND-MATE-008`), tried 5 times, 2 seconds apart. Any other failure is one warning in serve's log: run `sindri mate restart`.
 
 Not yet proven on real providers: the argument order `codex -c … resume <id>` and `agy --conversation <id> --prompt-interactive <task>`.
 
@@ -1345,6 +1346,33 @@ A failure that names an expected policy refusal gets no draft: the list is `Self
 - `unreadable` is true when the folder is there and Sindri can't list it. `count` is then 0 and means "not known".
 
 The status leaves `selfHeal` out while there is no draft and the folder can be read, or is not there yet. A draft is not a health problem: `health.word` does not change. The System page shows the field as one line and a toast (`docs/csharp/sindri-ui.md`, "What the Health page shows").
+
+## Remote access (issue 5561)
+
+Whenever Sindri runs, it opens a second port on `127.0.0.1` (default 7411, `AW_SINDRI_REMOTE_PORT`), unless someone ran `sindri remote off`. Another machine reaches it through `ssh -N -L 7411:127.0.0.1:7411 <user>@<host>`. The full rules are in `docs/sindri/remote.md`.
+
+| Command | What it does | Exit |
+|---|---|---|
+| `sindri remote status [--json]` | Prints on or off, why a port is closed, the ssh tunnel command, the address and each paired device. `GET /sindri/remote`. Never starts serve. Works over `ssh <host> sindri remote status --json`. | 0 on and listening, 1 off or not running, 2 refused |
+| `sindri remote on [--json]` | Opens the port again after an `off` and records it. `POST /sindri/remote/on`. | 0 ok, 1 not running, 2 refused |
+| `sindri remote off [--json]` | Ends every open remote connection and closes the port. The pairings stay. The choice holds over restarts and upgrades. `POST /sindri/remote/off`. | 0 ok, 1 not running, 2 refused |
+| `sindri remote pair [--json]` | Prints a pair code that lives 5 minutes. `POST /sindri/remote/pair-codes`. | 0 ok, 1 not running, 2 refused (`SND-REMOTE-004` when off) |
+| `sindri remote revoke <device> [--json]` | Revokes the device and ends its open connections. `POST /sindri/remote/devices/{id}/revoke`. | 0 ok, 1 not running, 2 refused or `SND-REMOTE-007` |
+| `sindri serve install-daemon [--remove] [--dry-run]` | macOS: installs or removes the launchd job that runs `sindri serve` at login. In process. | 0 ok, 1 `launchctl` failed, 2 usage or not macOS (`SND-REMOTE-006`) |
+
+`off` and `revoke` are open to a person and to every agent session. `status`, `on` and `pair` are open to a person and to a session that sends this start's token, so not to a sandboxed one (`SND-AUTH-002`). A paired device gets `SND-AUTH-002` for all five.
+
+The remote port serves these routes of its own. A paired device also reaches the API routes on the allow list in `RemoteScope`.
+
+| Route | Credential | What it answers |
+|---|---|---|
+| `GET /app`, `GET /app/{path}` | none | The page files. They hold no data. |
+| `GET /app/ready` | none | `{"service":"sindri-remote","installId":"..."}` |
+| `POST /app/pair` | the pair code | `{deviceId, name, token}`. The client keeps the token and sends it in a header. |
+| `POST /app/ticket` | the device | `{ticket, expiresAt}`: one WebSocket on the named path within 30 seconds. |
+| `GET /app/session` | the device | `{deviceId, name}` of the calling device. |
+
+Ledger table `paired_devices` (migration 0033) holds each device's id, name, credential hash and times. A device unused for 30 days has to pair again. `pair_codes` holds each code's hash, its expiry and whether it was used or burned. `remote_state` holds on or off. `remote_install` holds the install id.
 
 ## Outcome cohort contract (issue 5262, PR 1)
 

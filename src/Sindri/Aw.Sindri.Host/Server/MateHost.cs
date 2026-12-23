@@ -7,8 +7,8 @@ namespace Aw.Sindri.Host.Server;
 
 /// <summary>
 /// Brings the Centralized Mate back after a control plane restart and keeps its record current (issue 5966). Once the process holds the lease and the
-/// session collector has made its first pass (or 20 s went by), it asks <see cref="MateKeeper.Recover"/> once; a forwarder that can't listen yet is asked
-/// again a few times, and any other failure is logged and left for 'sindri mate restart'. After that it looks every 30 s (<see cref="MateKeeper.Observe"/>).
+/// session collector has made its first pass (or 20 s went by), it asks <see cref="MateKeeper.Recover"/> once; a forwarder that can't listen yet, or a Rex or tmux that
+/// does not answer, is asked again a few times, and any other failure is logged and left for 'sindri mate restart'. After that it looks every 30 s (<see cref="MateKeeper.Observe"/>).
 /// It never starts a Mate that was not running: a Mate the owner ended stays ended.
 /// </summary>
 internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease held, ISessionSnapshot snapshot, TimeProvider clock, ILogger<MateHost> log) : BackgroundService
@@ -74,7 +74,7 @@ internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease he
                         return;
                     }
 
-                    if (!string.Equals(recovered.Error.Code, SindriErrors.MateForwarderDown.Code, StringComparison.Ordinal) || attempt == RecoverTries)
+                    if (!TriesAgain(recovered.Error.Code) || attempt == RecoverTries)
                     {
                         LogFailed(log, recovered.Error.Code, recovered.Error.Message);
                         return;
@@ -90,6 +90,12 @@ internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease he
             await Task.Delay(_retry, clock, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Whether a recovery that ended with <paramref name="code"/> is tried again: the forwarder can't listen yet, or Rex or tmux did not answer.</summary>
+    /// <param name="code">The error code.</param>
+    /// <returns>True for those two.</returns>
+    internal static bool TriesAgain(string code) =>
+        string.Equals(code, SindriErrors.MateForwarderDown.Code, StringComparison.Ordinal) || string.Equals(code, SindriErrors.MateStandingUnknown.Code, StringComparison.Ordinal);
 
     private async Task Look(CancellationToken ct)
     {

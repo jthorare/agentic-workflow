@@ -44,8 +44,8 @@ internal static class MateEndpoints
     internal static RouteGroupBuilder MapMateWrites(this RouteGroupBuilder group)
     {
         // 'fresh=true' begins a new conversation; without it the Mate resumes its last one when it can (issue 5966)
-        _ = group.MapPost("/mate/restart", static async (IService<RestartMateRequest, MateStatus> service, bool? fresh, CancellationToken ct) =>
-            (await service.Handle(new RestartMateRequest(fresh == true), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/mate/restart", static async (bool? onlyIfStopped, bool? fresh, IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
+            (await service.Handle(new RestartMateRequest(OnlyIfStopped: onlyIfStopped ?? false, Fresh: fresh ?? false), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 }

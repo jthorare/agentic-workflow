@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
@@ -18,7 +19,7 @@ public sealed class MateSessionTests : IDisposable
 {
     private static readonly AgentEntry _claude = new(AgentId.From("claude-code"), Label: "Claude Code", Bin: "claude", ProcessName: "claude", Transcripts: null, Resume: null);
     private readonly string _home = Directory.CreateTempSubdirectory("aw-mate-").FullName;
-    private readonly FakeSessionHost _host = new();
+    private readonly FakeSessionHost _host = new() { AnswersPresence = true };
     private readonly FakeEnvironment _environment = new();
     private readonly InMemoryMateRecordStore _records = new();
     private readonly MateLaunchRegistry _launch;
@@ -35,7 +36,7 @@ public sealed class MateSessionTests : IDisposable
     private MateStarter Starter() => new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host);
 
     private RestartMateService Restart(IMateForwarder forwarder) =>
-        new(new MateRunner(new MateSeat(_host, _host), forwarder, Starter(), _records, TimeProvider.System) { Settle = TimeSpan.Zero }, new FixedCallerContextAccessor(A.Caller().Human().Build()));
+        MateServices.Restart(new MateSeat(_host, _host), forwarder, Starter(), _records);
 
     private GetMateService Read(IMateForwarder forwarder, MateSeat? seat = null) =>
         new(seat ?? new MateSeat(_host, _host), forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build()), _records);
@@ -75,7 +76,7 @@ public sealed class MateSessionTests : IDisposable
         var forwarder = new FakeMateForwarder(port: 4242);
         var starter = new MateStarter(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host, rex);
         var seat = new MateSeat(_host, _host, rex);
-        var restart = new RestartMateService(new MateRunner(seat, forwarder, starter, _records, TimeProvider.System) { Settle = TimeSpan.Zero }, new FixedCallerContextAccessor(A.Caller().Human().Build()));
+        var restart = MateServices.Restart(seat, forwarder, starter, _records);
 
         var started = await restart.Handle(new RestartMateRequest(), ct);
 
@@ -90,6 +91,20 @@ public sealed class MateSessionTests : IDisposable
         var status = await Read(forwarder, seat).Handle(new GetMateRequest(), ct);
         Assert.Equal("rex", status.Value.Socket);
         Assert.Equal("block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", status.Value.RexBlock);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_only_starts_a_mate_that_is_stopped()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var restart = Restart(new FakeMateForwarder(port: 4242));
+
+        var first = await restart.Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+        var again = await restart.Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+
+        Assert.Equal("running", first.Value.State);
+        Assert.Equal("running", again.Value.State);
+        _ = Assert.Single(_host.Started);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -210,6 +225,20 @@ public sealed class MateSessionTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_start_that_may_not_replace_starts_a_mate_whose_agent_ended()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var forwarder = new FakeMateForwarder(port: 4242);
+        _ = await Restart(forwarder).Handle(new RestartMateRequest(), ct);
+        _host.End("snd-mate");
+
+        var started = await Restart(forwarder).Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+
+        Assert.Equal("running", started.Value.State);
+        Assert.Equal(2, _host.Started.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_mate_whose_pane_cannot_be_asked_keeps_reading_running()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -251,25 +280,8 @@ public sealed class MateSessionTests : IDisposable
         private int _inside;
     }
 
-    private sealed class FakeMateRexHost : IMateRexHost
+    internal sealed class NeverStops : ICommandGate
     {
-        private MateRexBlock? _current;
-
-        public IReadOnlyDictionary<string, string>? LastEnv { get; private set; }
-
-        public ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken) => ValueTask.FromResult(_current);
-
-        public ValueTask<Result<MateRexBlock?>> Start(string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env, CancellationToken cancellationToken)
-        {
-            LastEnv = env;
-            _current = new MateRexBlock("session:01a2951f-49fe-7887-b000-c1ea7b801a23", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
-            return ValueTask.FromResult(Results.Success<MateRexBlock?>(_current));
-        }
-
-        public ValueTask Stop(CancellationToken cancellationToken)
-        {
-            _current = null;
-            return ValueTask.CompletedTask;
-        }
+        public ValueTask<IDisposable?> Enter(CancellationToken cancellationToken) => ValueTask.FromResult<IDisposable?>(null);
     }
 }

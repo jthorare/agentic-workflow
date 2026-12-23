@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,9 +13,6 @@ internal sealed partial class NeedsYouView : UserControl
 {
     /// <summary>Gets what lays out one question's answers.</summary>
     public static FuncTemplate<Panel?> Answers { get; } = new(static () => new AnswerRow());
-
-    /// <summary>Gets what tells whether a typed answer says anything.</summary>
-    public static IValueConverter SaysSomething { get; } = new FuncValueConverter<string?, bool>(static text => !string.IsNullOrWhiteSpace(text));
 
     public NeedsYouView()
     {

@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.Mate;
 /// A resume whose agent exits at once is followed by one start on a new conversation, never by a second resume. The record of what now runs is saved.
 /// The caller holds <see cref="MateStartGate"/>.
 /// </summary>
-internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, TimeProvider clock)
+internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, TimeProvider clock, MateStarts starts)
 {
     private const string ResumeEnded = "This is a new conversation: the last one could not be resumed, its agent ended at once.";
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(500);
@@ -39,9 +39,10 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
             return started.Error;
         }
 
+        starts.Last = clock.GetUtcNow();
         var record = started.Value;
         var resumed = resume is not null && record.Note is null;
-        var at = resumed ? await Settled(cancellationToken).ConfigureAwait(false) : await seat.Find(cancellationToken).ConfigureAwait(false);
+        var at = resumed ? await Settled(cancellationToken).ConfigureAwait(false) : await Started(cancellationToken).ConfigureAwait(false);
         if (resumed && !at.Alive)
         {
             await seat.Stop(cancellationToken).ConfigureAwait(false);
@@ -51,8 +52,9 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
                 return started.Error;
             }
 
+            starts.Last = clock.GetUtcNow();
             record = started.Value with { Note = ResumeEnded };
-            at = await seat.Find(cancellationToken).ConfigureAwait(false);
+            at = await Started(cancellationToken).ConfigureAwait(false);
         }
 
         _ = records.Save(record with { Wanted = at.Alive });   // an agent that is already gone is not brought back at the next restart
@@ -65,12 +67,16 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
         for (var waited = TimeSpan.Zero; waited < Settle; waited += _step)
         {
             await Task.Delay(_step, clock, cancellationToken).ConfigureAwait(false);
-            if (await seat.Find(cancellationToken).ConfigureAwait(false) is { Alive: false } ended)
+            if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: false } ended)
             {
                 return ended;
             }
         }
 
-        return await seat.Find(cancellationToken).ConfigureAwait(false);
+        return await Started(cancellationToken).ConfigureAwait(false);
     }
+
+    // Right after a start: a host that does not answer is no sign that the new agent ended, so it counts as up and no second one is started.
+    private async ValueTask<MateSeatState> Started(CancellationToken cancellationToken) =>
+        await seat.Confirm(cancellationToken).ConfigureAwait(false) ?? new MateSeatState(Exists: true, Alive: true);
 }

@@ -10,13 +10,13 @@ namespace Aw.Sindri.Features.Mate;
 /// comes back on its last conversation with a new forwarder and secret, and one the owner ended, or whose agent ended, stays as it is.
 /// <see cref="Observe"/> runs on a slow tick: it records the agent's own conversation id as the session collector sees it, and that the Mate ended.
 /// </summary>
-internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, ISessionSnapshot snapshot, ISindriHome home)
+internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, ISessionSnapshot snapshot, ISindriHome home, MateStarts starts)
 {
     private readonly string _folder = home.Path.TrimEnd('/') + "/" + MateSession.FolderName;
 
     /// <summary>Brings a wanted Mate back after the control plane started.</summary>
     /// <param name="cancellationToken">Cancels the start.</param>
-    /// <returns>The started Mate's status; null when nothing was to do; SND-MATE-003 while the forwarder can't listen yet (nothing was stopped), or why the start failed.</returns>
+    /// <returns>The started Mate's status; null when nothing was to do; SND-MATE-003 while the forwarder can't listen yet and SND-MATE-008 while Rex or tmux don't answer (nothing was stopped or started), or why the start failed.</returns>
     internal async ValueTask<Result<MateStatus?>> Recover(CancellationToken cancellationToken)
     {
         await MateStartGate.One.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -28,7 +28,11 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
                 return Results.Success<MateStatus?>(value: null);
             }
 
-            var at = await seat.Find(cancellationToken).ConfigureAwait(false);
+            if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is not { } at)
+            {
+                return SindriErrors.MateStandingUnknown.With("Sindri can't tell whether the Mate is running, so it started none");   // the record stays wanted
+            }
+
             if (!Returns(record, at))
             {
                 _ = records.Save(record with { Wanted = false });
@@ -65,7 +69,7 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
                     _ = records.Save(record with { Agent = seen.Provider, Conversation = seen.Id });
                 }
             }
-            else if (await seat.Find(cancellationToken).ConfigureAwait(false) is { Alive: false })
+            else if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: false })
             {
                 _ = records.Save(record with { Wanted = false });   // the owner ended it, or its agent ended: it stays stopped
             }
@@ -81,7 +85,8 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
     private static bool Returns(MateRecord record, MateSeatState at) => at.Exists ? at.Alive : record.Agent is not null;
 
     // The Mate's agent as the session collector sees it: the newest session whose working directory is the Mate's folder and whose id is the agent's own.
-    private SessionRef? Seen() => snapshot.Current?.Sessions
+    // A pass from before the last start may still list the session that start replaced: its conversation must not be saved again.
+    private SessionRef? Seen() => snapshot.Current is not { } pass || pass.ObservedAt < starts.Last ? null : pass.Sessions
         .Where(s => s.IdKnown && string.Equals(s.Cwd?.TrimEnd('/'), _folder, StringComparison.Ordinal))
         .OrderByDescending(static s => s.StartedAt ?? s.Since)
         .FirstOrDefault()?.Ref;

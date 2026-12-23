@@ -12,13 +12,14 @@ internal sealed class GetMateService(MateSeat seat, IMateForwarder forwarder, IC
     public async ValueTask<Result<MateStatus>> Handle(GetMateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("the Mate's status needs a caller");
         }
 
         var status = seat.Status(await seat.Find(cancellationToken).ConfigureAwait(false), forwarder.Port);
         var running = string.Equals(status.State, "running", StringComparison.Ordinal);
-        return running && records.Load() is { IsSuccess: true, Value.Note: { } note } ? status with { Note = note } : status;
+        var noted = running && records.Load() is { IsSuccess: true, Value.Note: { } note } ? status with { Note = note } : status;
+        return noted.SeenBy(caller);
     }
 }

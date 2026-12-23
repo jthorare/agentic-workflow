@@ -31,6 +31,25 @@ internal sealed class MateSeat(ISessionHost host, ISessionPanes panes, IMateRexH
         return new MateSeatState(Exists: true, Alive: !ended);
     }
 
+    /// <summary>
+    /// <see cref="Find"/> for a step that may start a Mate: "no agent runs" counts only when Rex and tmux both say so, so that a host that does not
+    /// answer never gets a second Mate beside the first (issue 5668). A Rex session with the Mate's label counts as there even before its block is placed.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>What exists and whether its agent runs; null when that can't be told.</returns>
+    internal async ValueTask<MateSeatState?> Confirm(CancellationToken cancellationToken)
+    {
+        var at = await Find(cancellationToken).ConfigureAwait(false);
+        if (at.Alive)
+        {
+            return at;
+        }
+
+        var sure = (rexHost is null || await rexHost.Presence(cancellationToken).ConfigureAwait(false) is false)
+            && (at.Exists || await host.PresenceOrNoHost(_session, cancellationToken).ConfigureAwait(false) is false);
+        return sure ? at : null;
+    }
+
     /// <summary>Stops the Rex session and the tmux session, whichever exist.</summary>
     /// <param name="cancellationToken">Cancels the stop.</param>
     /// <returns>When both were asked.</returns>
