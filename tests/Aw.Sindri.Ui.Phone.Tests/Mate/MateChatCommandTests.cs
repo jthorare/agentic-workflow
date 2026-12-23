@@ -13,6 +13,7 @@ public sealed class MateChatCommandTests
 {
     private readonly List<MateMessageBody> _sent = [];
     private readonly MateChat _chat;
+    private Result<MateMessageResult>? _refusal;
 
     public MateChatCommandTests()
     {
@@ -21,7 +22,7 @@ public sealed class MateChatCommandTests
             (body, _) =>
             {
                 _sent.Add(body);
-                return Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered"));
+                return Task.FromResult(_refusal ?? new MateMessageResult(body.Id, "delivered"));
             },
             new FakeTimeProvider(KnownInstants.Epoch));
     }
@@ -52,6 +53,21 @@ public sealed class MateChatCommandTests
         await Say(text);
 
         Assert.Equal((text, null, false), (Assert.Single(_sent).Text, _chat.Note, _chat.NeedsTerminal));
+        _chat.Shown(on: false);
+    });
+
+    // why: only Sindri knows which agent the Mate is, so the phone hears of it by the refusal
+    [Fact]
+    public void A_question_mark_that_sindri_refuses_points_to_the_terminal_too() => UiPump.Run(async () =>
+    {
+        _refusal = new Error("SND-CLI-003", ErrorKind.Invalid, "a ? at the start opens the agent's help; nothing was typed");
+        await Say("? what is blocked");
+
+        Assert.Equal(("? what is blocked", "A message that starts with ? only works in the terminal.", true), (_chat.Draft, _chat.Note, _chat.NeedsTerminal));
+
+        await Say("what is blocked?");
+        Assert.StartsWith("Not sent: ", _chat.Note, StringComparison.Ordinal);
+        Assert.False(_chat.NeedsTerminal);
         _chat.Shown(on: false);
     });
 
