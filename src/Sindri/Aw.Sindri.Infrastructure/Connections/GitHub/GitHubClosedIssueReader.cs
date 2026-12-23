@@ -8,15 +8,18 @@ using Aw.Sindri.Core.Connections;
 namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 
 /// <summary>
-/// <see cref="IGitHubIssueStateReader"/> over GitHub REST API using the Connections page's connected GitHub token:
+/// <see cref="IGitHubIssueStateReader"/> and <see cref="IGitHubIssueTitleReader"/> over GitHub REST API using the Connections page's connected GitHub token:
 /// checks <c lang="text">GET https://api.github.com/repos/{owner}/{name}/issues/{number}</c> over https with no redirects,
 /// returning only keys whose JSON payload explicitly reports <c lang="text">"state": "closed"</c>. Unauthenticated, unreachable,
-/// or non-200 responses are treated as unknown (fail-open: never archives a card on doubt).
+/// or non-200 responses, and one that takes longer than <see cref="AnswerLimit"/>, are treated as unknown (fail-open: never archives a card on doubt).
 /// </summary>
-internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials) : IGitHubIssueStateReader
+internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock) : IGitHubIssueStateReader, IGitHubIssueTitleReader
 {
     private const string Preset = "github";
     private const int MaxConcurrency = 4;
+
+    /// <summary>How long one issue's answer may take: a person waits for it in the add box, and a restore holds the card's lock (issue 5952).</summary>
+    internal static TimeSpan AnswerLimit { get; } = TimeSpan.FromSeconds(3);
 
     public async ValueTask<Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken)
     {
@@ -37,8 +40,7 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
         var options = new ParallelOptions { MaxDegreeOfParallelism = MaxConcurrency, CancellationToken = cancellationToken };
         await Parallel.ForEachAsync(parsed, options, async (target, ct) =>
         {
-            var uri = new Uri(string.Create(CultureInfo.InvariantCulture, $"https://api.github.com/repos/{Uri.EscapeDataString(target.Owner)}/{Uri.EscapeDataString(target.Repo)}/issues/{target.Number}"));
-            if (await IsClosedAsync(uri, token, ct).ConfigureAwait(false))
+            if (await IsClosedAsync(IssueUri(target.Owner, target.Repo, target.Number), token, ct).ConfigureAwait(false))
             {
                 closed[target.Key] = 0;
             }
@@ -47,32 +49,50 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
         return new HashSet<string>(closed.Keys, StringComparer.OrdinalIgnoreCase);
     }
 
-    private async Task<bool> IsClosedAsync(Uri uri, string token, CancellationToken cancellationToken)
+    public async ValueTask<string?> Title(BoardIssueRef issue, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(issue);
+        if (!TryParse(issue, out var owner, out var repo, out var number) || await ResolveToken(cancellationToken).ConfigureAwait(false) is not { } token)
+        {
+            return null;
+        }
+
+        return await Field(IssueUri(owner, repo, number), token, "title", cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<bool> IsClosedAsync(Uri uri, string token, CancellationToken cancellationToken) =>
+        string.Equals(await Field(uri, token, "state", cancellationToken).ConfigureAwait(false), "closed", StringComparison.OrdinalIgnoreCase);
+
+    private static Uri IssueUri(string owner, string repo, int number) =>
+        new(string.Create(CultureInfo.InvariantCulture, $"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/issues/{number}"));
+
+    // One text field of the issue's JSON, or null on anything but a 200 that holds it.
+    private async Task<string?> Field(Uri uri, string token, string name, CancellationToken cancellationToken)
+    {
+        using var limit = new CancellationTokenSource(AnswerLimit, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.UserAgent.ParseAdd("sindri");
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                return false;
+                return null;
             }
 
-            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            var stream = await response.Content.ReadAsStreamAsync(either.Token).ConfigureAwait(false);
             await using (stream.ConfigureAwait(false))
             {
-                using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-                return doc.RootElement.TryGetProperty("state", out var state)
-                    && state.ValueKind == JsonValueKind.String
-                    && string.Equals(state.GetString(), "closed", StringComparison.OrdinalIgnoreCase);
+                using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: either.Token).ConfigureAwait(false);
+                return doc.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return false;
+            return null;
         }
     }
 

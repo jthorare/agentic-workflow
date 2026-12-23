@@ -66,6 +66,14 @@ public static class LaunchFiles
     /// <returns>'&lt;id&gt;.prompted'.</returns>
     public static string PromptedName(LaunchId launch) => launch.Value + PromptedSuffix;
 
+    /// <summary>The end of the name of the file a skill launch's prompt hook touches when the owner's own prompt starts a turn: not a background task's notice, nor another session's message (issue 5956).</summary>
+    public const string OwnerPromptedSuffix = ".owner-prompted";
+
+    /// <summary>The file the prompt hook touches for <paramref name="launch"/> on the owner's own prompt.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.owner-prompted'.</returns>
+    public static string OwnerPromptedName(LaunchId launch) => launch.Value + OwnerPromptedSuffix;
+
     /// <summary>The end of the name of the file the engine touches while a person holds a graph node's session (PR 7), so the idle sweep leaves it alone.</summary>
     public const string TakenOverSuffix = ".taken-over";
 

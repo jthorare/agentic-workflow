@@ -64,7 +64,17 @@ public abstract class BoardSettlePortContract
     /// <summary>REQ-10: never forced.</summary>
     /// <returns>The test.</returns>
     [Fact]
-    public Task A_dirty_worktree_is_snd_wt_004() => Refused(new BoardSettleCase(Dirty: true), SindriErrors.WorktreeDirty.Code);
+    public async Task A_dirty_worktree_stays_and_is_named_and_the_card_moves()
+    {
+        var f = await Create(new BoardSettleCase(Dirty: true));
+
+        var settled = await f.Port.Settle(f.Run, f.Card, Token);
+
+        Expect.True(settled.IsSuccess);
+        Expect.Equal(f.LastColumn, settled.Value.Column);
+        Expect.Equal(0, settled.Value.Removed.Count);
+        _ = Expect.Only(settled.Value.Kept);
+    }
 
     /// <summary>A card nobody recorded.</summary>
     /// <returns>The test.</returns>

@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -91,6 +92,18 @@ public sealed class ScreenTests
         {
             PhoneTextScale.Apply(resources, 1);
         }
+    });
+
+    [Fact]
+    public Task Move_to_looks_like_a_button() => OnUi(() =>
+    {
+        var window = Open("6c-card");
+        var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible).ToList();
+        var move = Assert.Single(buttons.OfType<ToggleButton>());
+        var other = Assert.Single(buttons, static b => string.Equals(b.Content as string, "Open terminal", StringComparison.Ordinal));
+
+        Assert.Equal((Colour(other.Background), Colour(other.BorderBrush)), (Colour(move.Background), Colour(move.BorderBrush)));
+        window.Close();
     });
 
     [Theory]
@@ -184,6 +197,8 @@ public sealed class ScreenTests
         window.Close();
     });
 
+    private static Color? Colour(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
+
     private static (Window Window, PhoneView View) OpenForm(double width, double height)
     {
         var view = new PhoneView();
@@ -236,6 +251,11 @@ public sealed class ScreenTests
         foreach (var text in shown.OfType<TextBlock>().Where(static t => t.TextTrimming == TextTrimming.None))
         {
             Assert.True(text.TextLayout.Width <= text.Bounds.Width + 0.5 && text.TextLayout.Height <= text.Bounds.Height + 0.5, $"'{text.Text}' is cut: it needs {text.TextLayout.Width.ToString(CultureInfo.InvariantCulture)} and has {text.Bounds}");
+        }
+
+        foreach (var card in shown.OfType<Border>().Where(static b => b.Classes.Contains("phone-card")))
+        {
+            Assert.True(card.GetVisualDescendants().OfType<TextBlock>().Any(static t => t is { IsEffectivelyVisible: true, Text.Length: > 0 }), $"an empty card shows at {card.TranslatePoint(default, window)}");
         }
 
         foreach (var control in shown.Where(static c => c is Button or TextBox or ToggleSwitch && c.TemplatedParent is null))

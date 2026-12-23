@@ -14,10 +14,12 @@ namespace Aw.Sindri.Host.Remote;
 /// <param name="answers">Whether something accepts a connection on a loopback port.</param>
 /// <param name="daemon">The LaunchAgent's plist path on macOS; null on any other system.</param>
 /// <param name="clock">What time it is, for a device whose 30 days ran out.</param>
-internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Func<int, CancellationToken, ValueTask<bool>> answers, string? daemon, TimeProvider clock) : IDoctorChecks
+/// <param name="sleep">What the computer's sleep does while the port is open.</param>
+internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Func<int, CancellationToken, ValueTask<bool>> answers, string? daemon, TimeProvider clock, ISleepPlanner sleep) : IDoctorChecks
 {
     private const string Row = "remote";
     private const string DaemonRow = "remote:daemon";
+    private const string SleepRow = "remote:sleep";
 
     public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
     {
@@ -41,6 +43,12 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
                 : new DoctorCheck(Row, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"remote access is on, but 127.0.0.1:{port} doesn't answer as Sindri: serve isn't running, or another program holds the port"),
                     "start Sindri (open the app, or sindri --headless); when it runs, sindri remote status says why the port is closed"),
         };
+        // why no row when it is kept awake: nothing to act on
+        if (Sleeping(await sleep.Plan(cancellationToken).ConfigureAwait(false)) is { } may)
+        {
+            rows.Add(may);
+        }
+
         if (daemon is not null)
         {
             rows.Add(File.Exists(daemon)
@@ -50,4 +58,13 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
 
         return rows;
     }
+
+    private static DoctorCheck? Sleeping(SleepPlan plan) => plan switch
+    {
+        SleepPlan.KeptAwake => null,
+        SleepPlan.SwitchedOff => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle: 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)", Fix: null),
+        SleepPlan.OnBattery => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle, because it is on battery (or the power source can't be read)", Fix: null),
+        SleepPlan.NoTool => new DoctorCheck(SleepRow, CheckState.Warn, "this system has no caffeinate or systemd-inhibit, so it may sleep while remote access is on", "install systemd-inhibit, or turn automatic suspend off in the system's power settings"),
+        _ => throw new ArgumentOutOfRangeException(nameof(plan), plan, message: null),
+    };
 }

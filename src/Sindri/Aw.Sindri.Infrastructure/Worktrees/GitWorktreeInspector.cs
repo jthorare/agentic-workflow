@@ -256,6 +256,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         }
     }
 
+    public ValueTask<IReadOnlyList<string>?> Ignored(string path, CancellationToken cancellationToken) => WorktreeIgnored.List(path, cancellationToken);
+
     public async ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken)
     {
         var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);

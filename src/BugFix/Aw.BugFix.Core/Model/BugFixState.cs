@@ -16,7 +16,7 @@ namespace Aw.BugFix.Core.Model;
 /// <param name="Baseline">The failing baseline run, from advance reproduce on.</param>
 /// <param name="Candidates">Every candidate, in recording order.</param>
 /// <param name="Runs">Every run record run-test and run-ui wrote.</param>
-/// <param name="ResolvedBy">The candidate that resolved the ticket.</param>
+/// <param name="ResolvedBy">The candidate the report settled on: the one that resolved the ticket, or the partial fix.</param>
 /// <param name="History">Every step, oldest first.</param>
 public sealed record BugFixState(
     int SchemaVersion,
@@ -45,8 +45,8 @@ public sealed record BugFixState(
     /// <summary>Gets the candidates of the current attempt.</summary>
     public IEnumerable<Candidate> CurrentCandidates => Candidates.Where(c => c.Attempt == Attempt);
 
-    /// <summary>Gets a value indicating whether the bug fix is finished (resolved or unresolved).</summary>
-    public bool Finished => Status is BugFixStatus.Resolved or BugFixStatus.Unresolved;
+    /// <summary>Gets a value indicating whether the bug fix is finished (resolved, partial or unresolved).</summary>
+    public bool Finished => Status is BugFixStatus.Resolved or BugFixStatus.Partial or BugFixStatus.Unresolved;
 
     /// <summary>A fresh state at intake.</summary>
     /// <param name="ticket">The ticket.</param>
