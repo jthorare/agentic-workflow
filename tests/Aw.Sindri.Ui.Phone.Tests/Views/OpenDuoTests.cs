@@ -133,6 +133,26 @@ public sealed class OpenDuoTests : IDisposable
     });
 
     [Fact]
+    public Task A_question_that_goes_during_a_touch_shows_as_gone_when_the_finger_lifts() => OnUi(async () =>
+    {
+        var (window, tab) = await NeedsYou(Open, Asked(1), Asked(2));
+        var row = RowButtons(window)[1];
+
+        tab.Hold(on: true);
+        Waiting(Asked(2));
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+        _ = Assert.Single(Shown<TextBox>(window));
+        Assert.Same(row, RowButtons(window)[1]);
+
+        tab.Hold(on: false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(Shown<TextBox>(window));
+        Assert.Contains("This one no longer waits. Pick another from the list.", Texts(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
     public Task When_the_shown_card_leaves_the_column_its_side_waits_for_a_tap() => OnUi(async () =>
     {
         var (window, tab) = await Boards(Open, Card("card_1", "First"), Card("card_2", "Second"));

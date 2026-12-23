@@ -71,7 +71,16 @@ internal sealed class ListDetail : ObservableObject
         OnChanged(nameof(ListSpan));
         Stacked = IsWide ? [] : _items;
         Draw(IsSplit ? picked : null);
-        Rows = IsSplit ? [.. _items.Select(item => new ListRow(item.Title, item.Summary, ReferenceEquals(item, picked), new PhoneCommand(() => Pick(item))))] : [];
+        List(IsSplit ? _items : [], picked);
+    }
+
+    // why: new rows are new buttons, and one replaced between a finger's press and its lift loses the tap
+    private void List(IReadOnlyList<IListed> items, IListed? picked)
+    {
+        if (!Rows.Select(static r => (r.Item, r.IsOn)).SequenceEqual(items.Select(i => (i, ReferenceEquals(i, picked)))))
+        {
+            Rows = [.. items.Select(i => new ListRow(i, ReferenceEquals(i, picked), new PhoneCommand(() => Pick(i))))];
+        }
     }
 
     // Where the picked item is now, or that it went while a person had it in front of them.
