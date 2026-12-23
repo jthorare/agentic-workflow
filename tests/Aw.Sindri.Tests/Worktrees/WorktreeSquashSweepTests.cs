@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Worktrees;
 
 namespace Aw.Sindri.Tests.Worktrees;
@@ -32,6 +33,47 @@ public sealed class WorktreeSquashSweepTests
         Assert.Empty(applied.Value.Skipped);
         Assert.False(Directory.Exists(made.Path));
         Assert.Empty(await rig.Tracked());
+    }
+
+    [Fact]
+    public async Task A_tree_somebody_else_removed_between_the_sweeps_read_and_its_remove_is_done_and_not_skipped()
+    {
+        using var rig = await WorktreeRig.Create();
+        var (made, head) = await SquashMerged(rig, "feat/squashed-elsewhere");
+        // why: the manager gives every tree it makes an id
+        rig.MergedHeads[made.WorktreeId!.Value.Value] = head;
+        var record = Assert.Single(await rig.Tracked());
+        var gate = rig.Gate;
+        rig.Gate = new GateWithHook(gate, async () =>
+        {
+            rig.Gate = gate;   // the sweep found the tree reclaimable and now asks for the gate: a person removes the tree first
+            Assert.True((await rig.Removal.Remove(record, head, Token)).IsSuccess);
+        });
+
+        var applied = (await rig.Sweep(WorktreeRig.Human(), apply: true)).Value;
+
+        Assert.Same(gate, rig.Gate);   // the hook ran
+        Assert.Empty(applied.Reclaimed);
+        Assert.Empty(applied.Skipped);
+        Assert.Empty(await rig.Tracked());
+    }
+
+    // runs the hook before the first wait for the gate
+    private sealed class GateWithHook(ICommandGate inner, Func<Task> before) : ICommandGate
+    {
+        private Func<Task>? _before = before;
+
+        public CancellationToken Stopping => inner.Stopping;
+
+        public async ValueTask<IDisposable?> Enter(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Exchange(ref _before, value: null) is { } hook)
+            {
+                await hook().ConfigureAwait(false);
+            }
+
+            return await inner.Enter(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     [Fact]

@@ -25,16 +25,17 @@ internal sealed class LinearQueries(LinearStore store)
     // the viewer's own connection: the issues whose assignee is the viewer, paged and filtered like 'issues'
     private JsonNode? Viewer(GraphQlField field)
     {
-        var node = LinearRender.Member(store.Viewer);
-        if (field.Selections?.FirstOrDefault(static f => f.Name == "assignedIssues") is { } assigned)
+        var assigned = field.Selections?.Where(static f => f.Name == "assignedIssues").ToList() ?? [];
+        // why: the connection has its own arguments and is already cut to its selection, so the member's shaping must not read it again
+        var member = field with { Selections = field.Selections is null ? null : [.. field.Selections.Except(assigned)] };
+        var shaped = LinearShape.Select(LinearRender.Member(store.Viewer), member, field.Name);
+        foreach (var connection in assigned)
         {
-            var mine = Issues(assigned).Where(n => (string?)n["assignee"]?["id"] == store.Viewer.Id).ToList();
-            node["assignedIssues"] = Select(assigned, mine, newestFirst: true);
+            var mine = Issues(connection).Where(n => (string?)n["assignee"]?["id"] == store.Viewer.Id).ToList();
+            shaped![connection.ResponseKey] = Select(connection, mine, newestFirst: true);
         }
 
-        // the connection is paged above with its arguments; the shaping pass must not apply them a second time
-        var shaped = field with { Selections = field.Selections is { } all ? [.. all.Select(static f => f.Name == "assignedIssues" ? f with { Arguments = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) } : f)] : null };
-        return LinearShape.Select(node, shaped, field.Name);
+        return shaped;
     }
 
     private static JsonNode? Introspect(GraphQlField field)
