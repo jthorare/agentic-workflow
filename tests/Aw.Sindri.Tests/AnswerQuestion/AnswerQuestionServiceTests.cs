@@ -88,6 +88,21 @@ public sealed class AnswerQuestionServiceTests
             _h.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal)).Select(static e => e.IdempotencyKey), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task An_answer_to_an_agents_earlier_question_is_refused_and_never_typed()
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(13, WorkflowRunStatus.Running);
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        var shown = (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask"), grant, Token)).Value.Sequence;
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Delete it?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask:q2"), grant, Token);
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: shown));
+
+        Assert.Equal(SindriErrors.HomeAskSuperseded.Code, result.Error.Code);
+        Assert.Empty(_terminal.Sent);
+    }
+
     [Theory]
     [InlineData(CardReplySend.Unchecked, true)]
     [InlineData(CardReplySend.Unknown, false)]
