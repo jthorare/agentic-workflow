@@ -72,6 +72,10 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets whether a person is busy with the cards, as the view sees it.</summary>
     internal HandsOn Hands { get; } = new();
 
+    /// <summary>A finger landed on the cards.</summary>
+    /// <param name="finger">Which one.</param>
+    internal void Landed(int finger) => Hands.Down(finger, _list.JustMoved);
+
     /// <inheritdoc />
     void IPhoneTab.Shown(bool on)
     {
@@ -210,7 +214,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
                 _list.Answered(tap.Row, tap.Card);
             }
 
-            Hold(on: false);
+            Hold(Hands.Any);
             await Load().ConfigureAwait(true);
             if (failed is not null)
             {
@@ -219,7 +223,8 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         }
         finally
         {
-            Hold(on: false);
+            // Not simply let go: the person may still be typing.
+            Hold(Hands.Any);
             _answering = false;
         }
     }
@@ -227,7 +232,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     // A tap counts for the card it was shown on, as it was shown. The owner check names that card; without the check, a list that just moved makes the tap doubtful.
     private async Task<bool> Counts(NeedsYouTap tap)
     {
-        if (!tap.AsksOwner && _list.JustMoved)
+        if (!tap.AsksOwner && (Hands.Doubtful || _list.JustMoved))
         {
             Refused.Text = PhoneLabels.ListMoved;
             return false;
