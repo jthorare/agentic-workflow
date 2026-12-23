@@ -14,6 +14,7 @@ internal static class RerunTrigger
     /// <param name="request">The re-run: its source run, the step it starts from and who asked.</param>
     /// <param name="source">The source run.</param>
     /// <param name="input">What the caller passed, or null.</param>
+    /// <param name="continued">The earlier run and error the new run continues from, or null.</param>
     /// <returns>The trigger object.</returns>
     internal static JsonObject Build(RerunWorkflowRunRequest request, WorkflowRun source, JsonObject? input, JsonObject? continued = null)
     {
