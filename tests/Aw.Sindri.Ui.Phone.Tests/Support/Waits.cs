@@ -19,6 +19,14 @@ internal static class Waits
         }
     }
 
+    internal const string NoDecisions = $$"""{"decisions":[],"empty":null,"asOf":{{AsOf}}}""";
+
+    /// <summary>One question that takes typed words, by its run and node.</summary>
+    internal static string Question(string at) => $$"""
+        {"rows":[{"id":"question:{{at}}","kind":"question","label":"workflow","subject":null,"item":null,"title":"Push it?","reason":"a run asks","repo":null,"urgency":"colour",
+        "since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
+        """;
+
     internal static string Answer(string id) => "POST /sindri/decisions/" + id;
 
     internal static string Row(string id, bool risky) => $$"""
