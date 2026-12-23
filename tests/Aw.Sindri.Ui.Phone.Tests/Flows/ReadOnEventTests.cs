@@ -157,6 +157,37 @@ public sealed class ReadOnEventTests : IDisposable
     });
 
     [Fact]
+    public void A_board_that_keeps_failing_is_read_again_alone_and_holds_up_no_event() => UiPump.Run(async () =>
+    {
+        var (home, needsYou, boards) = Home();
+        var stream = Stream(8);
+        _ = _sindri.Open.Add(Events);
+        _sindri.Drop(Board);
+        home.Tab = "Boards";
+        await Start(home);
+        Assert.NotNull(boards.Problem);
+        var (rows, board) = (Count(Rows), Count(Board));
+
+        for (var i = 0; i < 10; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Settle();
+        }
+
+        Assert.Equal(rows, Count(Rows));
+        Assert.InRange(Count(Board) - board, 3, 7);
+
+        _sindri.On(Rows, Waiting(8, question: true));
+        stream.SetResult();
+        await Until(() => needsYou.Badge is not null);
+
+        _sindri.On(Board, Cards("New card"));
+        _clock.Advance(LiveReads.Again);
+        await Until(() => boards.Cards is [{ Title: "New card" }]);
+        Assert.Null(boards.Problem);
+    });
+
+    [Fact]
     public void A_tap_while_a_call_runs_still_does_nothing() => UiPump.Run(async () =>
     {
         var runs = 0;

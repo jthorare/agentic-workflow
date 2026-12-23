@@ -14,9 +14,20 @@ internal sealed class HandsOn
     /// <summary>Gets a value indicating whether the list must stay as it is.</summary>
     internal bool Any => _fingers.Count > 0 || Scrolls || Types;
 
+    /// <summary>Gets a value indicating whether the finger landed right after the list moved, so it may have been meant for what was there before.</summary>
+    internal bool Doubtful { get; private set; }
+
     /// <summary>A finger came down.</summary>
     /// <param name="finger">Which one.</param>
-    internal void Down(int finger) => _ = _fingers.Add(finger);
+    /// <param name="moved">Whether the list moved a moment ago.</param>
+    internal void Down(int finger, bool moved)
+    {
+        _ = _fingers.Add(finger);
+        Doubtful = moved;
+    }
+
+    /// <summary>What a finger that lifted has tapped is done.</summary>
+    internal void Tapped() => Doubtful = Doubtful && _fingers.Count > 0;
 
     /// <summary>A finger lifted, or its touch was taken away.</summary>
     /// <param name="finger">Which one.</param>
@@ -26,6 +37,7 @@ internal sealed class HandsOn
     internal void Left()
     {
         _fingers.Clear();
+        Doubtful = false;
         Scrolls = false;
     }
 }
