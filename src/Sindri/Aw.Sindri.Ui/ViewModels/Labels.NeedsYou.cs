@@ -23,8 +23,8 @@ internal static partial class Labels
     /// <summary>The notices panel's heading.</summary>
     internal static string NoticesHeading(int count) => string.Create(CultureInfo.InvariantCulture, $"Notices · {count}");
 
-    /// <summary>The notices panel's button that clears every notice listed.</summary>
-    internal const string ClearAllNotices = "Clear all";
+    /// <summary>The notices panel's button that clears every notice listed, with how many that is: the panel may draw fewer.</summary>
+    internal static string ClearAllNotices(int count) => string.Create(CultureInfo.InvariantCulture, $"Clear all {count}");
 
     /// <summary>A workflow's group of failed runs on the Needs-you page.</summary>
     internal static string FailedRunsOf(string workflow) => $"{workflow} · failed runs";

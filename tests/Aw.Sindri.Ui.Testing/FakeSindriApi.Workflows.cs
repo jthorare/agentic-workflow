@@ -251,6 +251,9 @@ internal sealed partial class FakeSindriApi
 
     internal List<IReadOnlyList<Aw.Sindri.Ui.Api.Notices.ShownNotice>> ClearedNotices { get; } = [];
 
+    /// <summary>When set, POST /sindri/needs-you/notices/clear answers this refusal.</summary>
+    internal RouteAnswer? ClearNoticesRefusal { get; set; }
+
     public Task<Result<Aw.Sindri.Ui.Api.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Aw.Sindri.Ui.Api.Notices.ShownNotice> notices, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -258,7 +261,9 @@ internal sealed partial class FakeSindriApi
             ClearedNotices.Add(notices);
         }
 
-        return Task.FromResult<Result<Aw.Sindri.Ui.Api.Notices.NoticesCleared>>(new Aw.Sindri.Ui.Api.Notices.NoticesCleared(notices.Count));
+        return Task.FromResult(ClearNoticesRefusal is { } refusal
+            ? Answer<Aw.Sindri.Ui.Api.Notices.NoticesCleared>(api, "/sindri/needs-you/notices/clear", refusal)
+            : new Aw.Sindri.Ui.Api.Notices.NoticesCleared(notices.Count));
     }
 
     internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];

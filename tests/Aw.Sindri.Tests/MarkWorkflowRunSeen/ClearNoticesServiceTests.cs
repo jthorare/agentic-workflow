@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.NeedsYou;
@@ -71,6 +72,23 @@ public sealed class ClearNoticesServiceTests
             ["workflow-notify:watch@1:1:tell", "workflow-notify:watch@1:2:later", "workflow-notify:watch@1:3:notify"],
             (await Rows()).Select(static r => r.Id.Value).Order(StringComparer.Ordinal),
             StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_failed_append_is_reported_and_leaves_that_runs_notes()
+    {
+        _ = await _h.HoldLease();
+        await Note(Run(1));
+        await Note(Run(2));
+        var appends = 0;
+        _h.Store.FailAppend = _ => ++appends > 1 ? SindriErrors.NotRunning.With("the ledger is closed") : null;
+
+        var result = await Service.Handle(new ClearNoticesRequest(Shown(await Rows())), Token);
+        await Project();
+
+        Assert.True(result.IsError);
+        _ = Assert.Single(_h.Store.Events);
+        _ = Assert.Single(await Rows());
     }
 
     [Fact]

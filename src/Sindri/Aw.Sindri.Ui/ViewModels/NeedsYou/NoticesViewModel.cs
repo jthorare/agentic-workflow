@@ -29,10 +29,10 @@ internal sealed class NoticesViewModel(TimeProvider clock, Func<IReadOnlyList<Sh
     /// <summary>"Notices · 3".</summary>
     public string Heading => Labels.NoticesHeading(Count);
 
-#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
-    /// <summary>The button's words.</summary>
-    public string ClearAllText => Labels.ClearAllNotices;
+    /// <summary>The button's words and its accessible name: "Clear all 389".</summary>
+    public string ClearAllText => Labels.ClearAllNotices(Count);
 
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The Dismiss buttons' words.</summary>
     public string DismissText => Labels.DismissNote;
 #pragma warning restore CA1822, MA0041
@@ -112,7 +112,7 @@ internal sealed class NoticesViewModel(TimeProvider clock, Func<IReadOnlyList<Sh
             return old.TryGetValue(row.Id, out var kept) && kept == row ? kept : row;   // an unchanged row keeps its controls, and focus
         })];
         Patch.To(Rows, next);
-        foreach (var name in (string[])[nameof(Count), nameof(HasAny), nameof(Heading), nameof(HasOverflow), nameof(OverflowText)])
+        foreach (var name in (string[])[nameof(Count), nameof(HasAny), nameof(Heading), nameof(ClearAllText), nameof(HasOverflow), nameof(OverflowText)])
         {
             OnChanged(name);
         }
