@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -8,15 +9,15 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// </summary>
 internal static class LiveStream
 {
+    /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
+    private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
+
     /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke.</summary>
     /// <param name="connector">Opens the socket.</param>
     /// <param name="open">Which session.</param>
     /// <param name="events">What is told as it goes.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
-    private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
-
     internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
     {
         while (true)
@@ -41,15 +42,10 @@ internal static class LiveStream
 
         await using (link.ConfigureAwait(true))
         {
-            // why: a network that hangs leaves the socket open, the picture looking live and the keys piling up
-            using var silent = new CancellationTokenSource(Timeout.InfiniteTimeSpan, events.Clock);
-            using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, silent.Token);
-            silent.CancelAfter(_silence);
             try
             {
-                await foreach (var message in link.Read(either.Token).ConfigureAwait(true))
+                await foreach (var message in Heard(link, events.Clock, cancellationToken).ConfigureAwait(true))
                 {
-                    silent.CancelAfter(_silence);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (message.Kind == TerminalServerKind.Ready)
                     {
@@ -75,6 +71,19 @@ internal static class LiveStream
             }
 
             return (Ended(link.CloseCode), drawn);
+        }
+    }
+
+    // why: a network that hangs leaves the socket open, the picture looking live and the keys piling up
+    private static async IAsyncEnumerable<TerminalServerMessage> Heard(ITerminalLink link, TimeProvider clock, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var silent = new CancellationTokenSource(Timeout.InfiniteTimeSpan, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, silent.Token);
+        silent.CancelAfter(_silence);
+        await foreach (var message in link.Read(either.Token).ConfigureAwait(true))
+        {
+            silent.CancelAfter(_silence);
+            yield return message;
         }
     }
 

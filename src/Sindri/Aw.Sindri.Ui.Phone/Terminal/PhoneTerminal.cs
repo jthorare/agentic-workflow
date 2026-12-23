@@ -1,7 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -24,11 +23,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
     private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
     private readonly CancellationTokenSource _closed = new();
-    private readonly TerminalInput _input;
-    private readonly CancellationToken _whileOpen;
     private Action _hangUp = static () => { };
-    private ITerminalLink? _link;
-    private Task _sending = Task.CompletedTask;
     private (int Cols, int Rows) _fitted;
     private readonly ITerminalConnector _connector;
     private readonly Func<Uri> _address;
@@ -37,18 +32,16 @@ internal sealed class PhoneTerminal : IWallTerminal
     private TerminalGrid? _grid;
     private bool _followPosted;
     private readonly TimeProvider _clock;
-    private readonly TextBlock _question = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 8, 0) };
-    private readonly DockPanel _ask = new() { IsVisible = false, Margin = new(0, 0, 0, 4) };
-    private (ITerminalLink Link, string Text)? _asked;
+    private readonly TerminalTyping _typing;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
     {
-        (_connector, _address, _target, _whileOpen, _clock) = (connector, address, target, _closed.Token, clock ?? TimeProvider.System);
-        _input = new TerminalInput(Send, () => _ = Paste()) { Enabled = false };
+        (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
+        _typing = new TerminalTyping(Say, _closed.Token);
         AutomationProperties.SetName(_fit, "Fit to phone");
         AutomationProperties.SetName(_type, "Type");
-        _type.Click += (_, _) => _input.Box.Focus();
+        _type.Click += (_, _) => _typing.Input.Box.Focus();
         _fit.Click += (_, _) => FitTapped();
         var bar = new DockPanel();
         foreach (var button in new Control[] { _fit, _type, _retry })
@@ -59,19 +52,18 @@ internal sealed class PhoneTerminal : IWallTerminal
 
         bar.Children.Add(_status);
         DockPanel.SetDock(bar, Dock.Top);
-        _input.Box.GotFocus += (_, _) => Marked(on: true);
-        _input.Box.LostFocus += (_, _) => Marked(on: false);
-        BuildQuestion();
+        _typing.Input.Box.GotFocus += (_, _) => Marked(on: true);
+        _typing.Input.Box.LostFocus += (_, _) => Marked(on: false);
         var layout = new DockPanel();
         layout.Children.Add(bar);
-        DockPanel.SetDock(_input.Bar, Dock.Bottom);
-        layout.Children.Add(_input.Bar);
-        DockPanel.SetDock(_ask, Dock.Bottom);
-        layout.Children.Add(_ask);
+        DockPanel.SetDock(_typing.Input.Bar, Dock.Bottom);
+        layout.Children.Add(_typing.Input.Bar);
+        DockPanel.SetDock(_typing.Question, Dock.Bottom);
+        layout.Children.Add(_typing.Question);
         _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
-        layout.Children.Add(new Panel { Children = { _input.Box, _scroll } });
-        _scroll.Tapped += (_, _) => _input.Box.Focus();
+        layout.Children.Add(new Panel { Children = { _typing.Input.Box, _scroll } });
+        _scroll.Tapped += (_, _) => _typing.Input.Box.Focus();
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
         _retry.Click += (_, _) => Streaming = Stream();
@@ -129,112 +121,21 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     private void Live(ITerminalLink? link)
     {
-        if (link is not null && ReferenceEquals(link, _link))
+        if (link is not null && ReferenceEquals(link, _typing.Link))
         {
             return;   // another picture of the same link: what is said stays
         }
 
-        _link = link;
-        _input.Enabled = _type.IsEnabled = _fit.IsEnabled = link is not null;
+        _typing.Use(link);
+        _type.IsEnabled = _fit.IsEnabled = link is not null;
         Say(link is null ? "View only. Type into this one on the computer." : null);
     }
 
     private void Off()
     {
-        (_link, _fitted) = (null, default);
-        _input.Enabled = _type.IsEnabled = _fit.IsEnabled = false;
-        _fit.IsChecked = false;
-        Ask(null);
-    }
-
-    // why: a link that drops takes its keys with it, so what is typed here can't reach the next one
-    private void Send(string message)
-    {
-        if (_link is { } link)
-        {
-            Say(words: null);   // what was said about the last key or paste is over
-            _sending = After(_sending, link, message);
-        }
-    }
-
-    private async Task After(Task before, ITerminalLink link, string message)
-    {
-        // why: one send that failed must not stop every key after it
-        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        try
-        {
-            _ = await link.Send(message, _whileOpen).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            // the view was closed
-        }
-    }
-
-    private async Task Paste()
-    {
-        var link = _link;
-        if (link is null || TopLevel.GetTopLevel(View)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        var text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
-
-        // why: iOS may ask first, and the link can drop meanwhile
-        if (text is not { Length: > 0 } || !ReferenceEquals(link, _link))
-        {
-            return;
-        }
-
-        if (System.Text.Encoding.UTF8.GetByteCount(text) > TerminalSocketMessages.MaxPasteBytes)
-        {
-            Say("That is too long to paste.");
-            return;
-        }
-
-        // why: the key shows nothing of what it sends, and a shell without bracketed paste runs every line. A lone line goes in without its end
-        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Length;
-        if (lines == 1)
-        {
-            Send(TerminalSocketMessages.Paste(text.TrimEnd('\r', '\n')));
-            return;
-        }
-
-        _asked = (link, text);
-        Ask(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Paste {lines} lines?"));
-    }
-
-    private void BuildQuestion()
-    {
-        var yes = new Button { Content = "Paste", MinHeight = 44, Margin = new(0, 0, 8, 0) };
-        var no = new Button { Content = "Cancel", MinHeight = 44, Margin = new(0, 0, 16, 0) };
-        AutomationProperties.SetName(yes, "Paste the lines");
-        AutomationProperties.SetName(no, "Cancel the paste");
-        (yes.Focusable, no.Focusable) = (false, false);
-        yes.Click += (_, _) =>
-        {
-            if (_asked is { } asked && ReferenceEquals(asked.Link, _link))
-            {
-                Send(TerminalSocketMessages.Paste(asked.Text));
-            }
-
-            Ask(null);
-        };
-        no.Click += (_, _) => Ask(null);
-        foreach (var button in new[] { no, yes })
-        {
-            DockPanel.SetDock(button, Dock.Right);
-            _ask.Children.Add(button);
-        }
-
-        _ask.Children.Add(_question);
-    }
-
-    private void Ask(string? question)
-    {
-        (_question.Text, _ask.IsVisible) = (question, question is not null);
-        _asked = question is null ? null : _asked;
+        _typing.Use(link: null);
+        _fitted = default;
+        _fit.IsChecked = _type.IsEnabled = _fit.IsEnabled = false;
     }
 
     private void Marked(bool on)
@@ -271,7 +172,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         if (size.Cols != _fitted.Cols || size.Rows > _fitted.Rows)
         {
             _fitted = size;
-            Send(TerminalSocketMessages.Size(size.Cols, size.Rows));
+            _typing.Send(TerminalSocketMessages.Size(size.Cols, size.Rows));
         }
     }
 
