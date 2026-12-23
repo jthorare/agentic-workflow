@@ -70,6 +70,92 @@ public sealed class LockedReconnectTests
         _ = await f.Link.Disconnect();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_key_refused_five_times_with_the_app_open_is_said_and_a_later_return_dials_again(bool secrets)
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        Refuse(f, secrets, on: true);
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting);
+        var dropped = f.Rig.Observer.Times[^1];
+
+        await f.UntilPhase(LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.ConnectionLost, f.Link.State.Failure);
+        Assert.Contains("its saved key", f.Link.State.Detail, StringComparison.Ordinal);
+        Assert.Equal(TimeSpan.FromSeconds(30), f.Rig.Observer.Times[^1] - dropped);
+
+        Refuse(f, secrets, on: false);
+        _ = f.Link.Resume();
+        await Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+    }
+
+    // why: the limit is for a phone that is open. Were tries behind the lock counted, a locked phone would give up again
+    [Fact]
+    public async Task A_lock_starts_the_count_of_refused_tries_over()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Rig.Secrets.Refuses = true;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 5);   // four tries were refused with the app open
+        _ = f.Link.Suspend();
+        await f.Clock.Step(LinkRules.Backoff(5));
+        await Settle();
+        f.Clock.Advance(TimeSpan.FromHours(8));
+        await Settle();
+        Assert.Equal(LinkPhase.Reconnecting, f.Link.State.Phase);
+
+        _ = f.Link.Resume();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 9);   // the try at the return and three more were refused, and it still tries
+        Assert.Equal(LinkPhase.Reconnecting, f.Link.State.Phase);
+        f.Rig.Secrets.Refuses = false;
+
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_phone_that_locks_again_right_after_a_return_connects_at_the_next_one(bool secrets)
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        _ = await f.Link.Disconnect();
+        Refuse(f, secrets, on: true);
+        _ = f.Link.Resume();
+        _ = f.Link.Suspend();
+        await Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Refuse(f, secrets, on: false);
+        await Settle();
+        _ = f.Link.Resume();
+
+        await Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact]
+    public async Task A_phone_revoked_while_it_was_locked_is_told_so_at_the_return_and_tries_no_more()
+    {
+        var f = await Locked(secrets: true);
+        f.Http.RevokeAll();
+        f.Rig.Secrets.Refuses = false;
+
+        _ = f.Link.Resume();
+        await Until(() => f.Link.State.Phase == LinkPhase.Failed);
+        var opened = f.Transport.SessionsOpened;
+        f.Clock.Advance(TimeSpan.FromHours(1));
+        await Settle();
+
+        Assert.Equal((LinkFailure.AccessEnded, opened), (f.Link.State.Failure, f.Transport.SessionsOpened));
+    }
+
     // The link dropped, the app left the screen, and the try that came then got no key.
     private static async Task<LinkFixture> Locked(bool secrets)
     {
