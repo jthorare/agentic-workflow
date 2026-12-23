@@ -184,7 +184,21 @@ public sealed partial class SindriApp : Application, IDisposable
         view.SettingsSlot.Content = new SettingsView { DataContext = settings };
         SettingsTheme.Follow(view, settings);
         single.MainView = view;
+        if (this.TryGetFeature<IActivatableLifetime>() is { } lifetime)
+        {
+            lifetime.Deactivated += (_, e) => Activation(view, e.Kind, away: true);
+            lifetime.Activated += (_, e) => Activation(view, e.Kind, away: false);
+        }
         await shell.Run(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    // Only the background: a link or a file that opens the app says nothing about whether it was away.
+    private static void Activation(Control view, ActivationKind kind, bool away)
+    {
+        if (kind == ActivationKind.Background)
+        {
+            AppFront.SetAway(view, away);
+        }
     }
 
     private static void Fail(ISingleViewApplicationLifetime single, SindriPlatform platform, AggregateException? failure)
