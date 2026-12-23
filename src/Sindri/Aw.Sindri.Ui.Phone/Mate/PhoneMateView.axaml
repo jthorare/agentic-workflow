@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             x:Class="Aw.Sindri.Ui.Phone.Mate.PhoneMateView"
+             x:DataType="m:PhoneMateViewModel">
+  <!-- The Mate tab (mobile mockup 9): what the Mate is doing, then the Mate itself. -->
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="16,0,16,8" Spacing="8">
+      <TextBlock Classes="phone-caption" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Button Classes="phone small" HorizontalAlignment="Right" Content="{Binding ActionLabel}" Command="{Binding Act}" IsVisible="{Binding ShowsAction}" />
+      <Border Classes="phone-card" IsVisible="{Binding IsAsking}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-strong" Text="Restart the Mate?" />
+          <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="Its session on your computer is replaced, and what it is doing stops." />
+          <Button Classes="phone small danger" HorizontalAlignment="Stretch" Content="Restart" Command="{Binding Confirm}" />
+          <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Keep it" Command="{Binding Keep}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <ContentControl Content="{Binding Pane}" />
+  </DockPanel>
+</UserControl>

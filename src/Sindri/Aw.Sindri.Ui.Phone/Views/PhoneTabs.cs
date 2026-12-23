@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -9,5 +10,6 @@ internal static class PhoneTabs
     [
         new("Boards", static c => new BoardsViewModel(c.Api, c.Address), static () => new BoardsView()),
         new("Needs You", static c => new NeedsYouViewModel(c.Api, c.Address, c.Owner), static () => new NeedsYouView()),
+        new("Mate", PhoneMateViewModel.For, static () => new PhoneMateView()),
     ];
 }

@@ -1,0 +1,221 @@
+using Avalonia.Controls;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Mate;
+
+/// <summary>
+/// The phone's Mate tab: the Mate's terminal while it runs, and Start or Restart. A restart replaces the Mate's session, so it asks first. The terminal
+/// streams only while the tab shows; what was last drawn stays on screen, under the dimming of a lost link.
+/// </summary>
+/// <param name="read">Reads where the Mate stands.</param>
+/// <param name="restart">Starts the Mate, or replaces it. Sent once.</param>
+/// <param name="open">Opens a terminal of one session.</param>
+internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
+{
+    private const string Stopped = "The Mate isn't running.";
+    private const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools. Restart it.";
+    private const string DefaultProvider = "claude-code";
+
+    private readonly Func<CancellationToken, Task<Result<MateStatusView>>> _read;
+    private readonly Func<CancellationToken, Task<Result<MateStatusView>>> _restart;
+    private readonly Func<WallTarget, IWallTerminal> _open;
+
+    private IWallTerminal? _terminal;
+    private MateStatusView? _status;
+    private bool _shown;
+    private int _answers;
+
+    internal PhoneMateViewModel(
+        Func<CancellationToken, Task<Result<MateStatusView>>> read,
+        Func<CancellationToken, Task<Result<MateStatusView>>> restart,
+        Func<WallTarget, IWallTerminal> open)
+    {
+        (_read, _restart, _open) = (read, restart, open);
+        Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
+        Act = new PhoneCommand(Ask);
+        Confirm = new PhoneCommand(() => IsAsking ? Restart() : Task.CompletedTask);
+        Keep = new PhoneCommand(() => IsAsking = false);
+    }
+
+    /// <summary>The tab of one computer.</summary>
+    /// <param name="context">What it is made from.</param>
+    /// <returns>The view model.</returns>
+    internal static PhoneMateViewModel For(PhoneTabContext context) => new(
+        cancellationToken => context.Api.GetMate(context.Address(), cancellationToken),
+        cancellationToken => context.Api.RestartMate(context.Address(), cancellationToken),
+        PhoneTerminal.For(context));
+
+    /// <summary>Gets the terminal's screen, or null before there was one.</summary>
+    public Control? Pane { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets the line that says why there is no live terminal; empty otherwise.</summary>
+    public string Message { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Gets the button's words.</summary>
+    public string ActionLabel => _status is null || Is(_status, "stopped") ? "Start the Mate" : "Restart";
+
+    /// <summary>Gets a value indicating whether the button shows: the Mate's state is known and no start runs.</summary>
+    public bool ShowsAction => _status is not null && !IsStarting && !IsAsking;
+
+    /// <summary>Gets a value indicating whether "are you sure" shows.</summary>
+    public bool IsAsking
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsAction));
+        }
+    }
+
+    /// <summary>Gets a value indicating whether a start is on its way.</summary>
+    public bool IsStarting
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsAction));
+        }
+    }
+
+    /// <inheritdoc />
+    public PhoneCommand Reload { get; }
+
+    /// <summary>Gets the Start or Restart tap.</summary>
+    public PhoneCommand Act { get; }
+
+    /// <summary>Gets the yes to "are you sure".</summary>
+    public PhoneCommand Confirm { get; }
+
+    /// <summary>Gets the no to "are you sure".</summary>
+    public PhoneCommand Keep { get; }
+
+    /// <summary>
+    /// Whether the tab is on screen with the link up and the app in front. Off ends the stream and withdraws an open question.
+    /// </summary>
+    /// <param name="on">True while it is.</param>
+    public void Shown(bool on)
+    {
+        _shown = on;
+        if (on)
+        {
+            Attach();
+            return;
+        }
+
+        IsAsking = false;
+        Detach();
+    }
+
+    /// <summary>Reads where the Mate stands. A failed read keeps what shows.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>When the answer is in.</returns>
+    internal async Task Refresh(CancellationToken cancellationToken)
+    {
+        if (IsStarting)
+        {
+            return;
+        }
+
+        var asked = _answers;
+        var answer = await _read(cancellationToken).ConfigureAwait(true);
+        // why: a read that started before a restart would put the old session's state back
+        if (asked != _answers || IsStarting)
+        {
+            return;
+        }
+
+        if (answer.IsError)
+        {
+            Message = "Couldn't read the Mate: " + answer.Error.Message;
+            return;
+        }
+
+        Take(answer.Value);
+    }
+
+    public void Dispose() => Shown(on: false);
+
+    private static bool Is(MateStatusView status, string state) => string.Equals(status.State, state, StringComparison.Ordinal);
+
+    private Task Ask()
+    {
+        if (_status is not null && Is(_status, "stopped"))
+        {
+            return Restart();
+        }
+
+        IsAsking = _shown && _status is not null;
+        return Task.CompletedTask;
+    }
+
+    private async Task Restart()
+    {
+        IsAsking = false;
+        IsStarting = true;
+        Detach();
+        Message = "Starting the Mate…";
+        try
+        {
+            var answer = await _restart(CancellationToken.None).ConfigureAwait(true);
+            _answers++;
+            if (answer.IsError)
+            {
+                Message = "Couldn't start the Mate: " + answer.Error.Message;
+                return;
+            }
+
+            Take(answer.Value);
+        }
+        finally
+        {
+            IsStarting = false;
+        }
+
+        Attach();
+    }
+
+    private void Take(MateStatusView status)
+    {
+        var replaced = _status is null || !Is(_status, status.State);
+        _status = status;
+        Message = status.State switch
+        {
+            "running" => string.Empty,
+            "stale" => Stale,
+            _ => Stopped,
+        };
+        if (replaced)
+        {
+            Detach();
+            Pane = Is(status, "running") ? Pane : null;
+        }
+
+        OnChanged(nameof(ActionLabel));
+        OnChanged(nameof(ShowsAction));
+        Attach();
+    }
+
+    private void Attach()
+    {
+        if (!_shown || IsStarting || _terminal is not null || _status is not { } status || !Is(status, "running"))
+        {
+            return;
+        }
+
+        _terminal = _open(new WallTarget(status.Provider ?? DefaultProvider, status.Session));
+        Pane = _terminal.View;
+    }
+
+    private void Detach()
+    {
+        _terminal?.Dispose();
+        _terminal = null;
+    }
+}
