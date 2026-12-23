@@ -39,7 +39,7 @@ public sealed class RerunContinueTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private ValueTask<Result<RerunWorkflowRunResponse>> Continue(IContinuationGuard? guard) =>
-        new RerunWorkflowRunService(_workflows, _runs, _starter, guard: guard, sessions: new EndedLaunches())
+        new RerunWorkflowRunService(_workflows, _runs, _starter, continuation: new RerunContinuation(_runs, guard, new EndedLaunches()))
             .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "session:s1", Continue: true), Token);
 
     [Fact]
