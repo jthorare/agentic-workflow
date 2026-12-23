@@ -49,6 +49,23 @@ public sealed class RemoteConnectionsTests
         Assert.True(first.Token.IsCancellationRequested && second.Token.IsCancellationRequested);
     }
 
+    // why: a revoke or an off must end every connection, also when what one of them runs on cancel throws
+    [Fact]
+    public void A_callback_that_throws_doesnt_keep_the_other_connections_open()
+    {
+        var connections = new RemoteConnections();
+        using var first = connections.Register(_phone);
+        using var second = connections.Register(_phone);
+        using var third = connections.Register(_phone);
+        using var one = first.Token.Register(static () => throw new InvalidOperationException("a callback"));
+        using var two = second.Token.Register(static () => throw new InvalidOperationException("a callback"));
+        using var three = third.Token.Register(static () => throw new InvalidOperationException("a callback"));
+
+        _ = connections.Cancel(_phone);
+
+        Assert.True(first.Token.IsCancellationRequested && second.Token.IsCancellationRequested && third.Token.IsCancellationRequested);
+    }
+
     [Fact]
     public void An_on_takes_requests_again_only_when_no_off_is_waiting()
     {

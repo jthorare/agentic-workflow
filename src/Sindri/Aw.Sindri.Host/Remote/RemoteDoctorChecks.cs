@@ -13,8 +13,9 @@ namespace Aw.Sindri.Host.Remote;
 /// <param name="port">The remote port.</param>
 /// <param name="answers">Whether something accepts a connection on a loopback port.</param>
 /// <param name="daemon">The LaunchAgent's plist path on macOS; null on any other system.</param>
+/// <param name="clock">What time it is, for a device whose 30 days ran out.</param>
 /// <param name="sleep">What the computer's sleep does while the port is open.</param>
-internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Func<int, CancellationToken, ValueTask<bool>> answers, string? daemon, ISleepPlanner sleep) : IDoctorChecks
+internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Func<int, CancellationToken, ValueTask<bool>> answers, string? daemon, TimeProvider clock, ISleepPlanner sleep) : IDoctorChecks
 {
     private const string Row = "remote";
     private const string DaemonRow = "remote:daemon";
@@ -34,7 +35,7 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
         }
 
         var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
-        var live = devices.IsSuccess ? devices.Value.Count(static d => d.RevokedAt is null) : 0;
+        var live = devices.IsSuccess ? devices.Value.Count(d => d.LiveAt(clock.GetUtcNow())) : 0;
         var rows = new List<DoctorCheck>
         {
             await answers(port, cancellationToken).ConfigureAwait(false)

@@ -93,6 +93,16 @@ public sealed class RemoteScopeTests
     }
 
     [Fact]
+    public void A_caller_that_is_pairing_may_pair_and_run_nothing_else()
+    {
+        var pairing = CallerContext.Remote(device: null, new SequentialIdGenerator());
+
+        var open = _catalog.Rows.Where(r => Authorization.Decide(r.Class, pairing, r).Refusal is null).Select(static r => r.Action.Value);
+
+        Assert.Equal("PairDevice", Assert.Single(open));
+    }
+
+    [Fact]
     public void The_actor_of_a_device_names_it_and_a_pairing_attempt_names_none()
     {
         var pairing = CallerContext.Remote(device: null, new SequentialIdGenerator());

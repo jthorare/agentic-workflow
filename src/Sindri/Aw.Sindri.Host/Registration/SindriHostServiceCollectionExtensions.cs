@@ -68,7 +68,7 @@ internal static class SindriHostServiceCollectionExtensions
             .AddSingleton<Remote.SleepHoldState>()
             .AddSingleton<Core.Remote.ISleepPlanner, Remote.SleepPlanner>()
             .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
-                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null, sp.GetRequiredService<Core.Remote.ISleepPlanner>()));   // the 'remote' rows
+                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Core.Remote.ISleepPlanner>()));   // the 'remote' rows
     }
 
     /// <summary>

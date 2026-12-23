@@ -11,13 +11,14 @@ namespace Aw.Sindri.Tests.Remote;
 [Lane(TestLane.Unit)]
 public sealed class RemoteDoctorChecksTests
 {
-    private readonly FakePairedDeviceStore _store = new(new FakeTimeProvider(KnownInstants.Epoch));
+    private static readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+    private readonly FakePairedDeviceStore _store = new(_clock);
 
     private readonly FakeSleepPlanner _sleep = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private RemoteDoctorChecks Checks(bool answers, string? daemon = null) => new(_store, 7494, (_, _) => ValueTask.FromResult(answers), daemon, _sleep);
+    private RemoteDoctorChecks Checks(bool answers, string? daemon = null) => new(_store, 7494, (_, _) => ValueTask.FromResult(answers), daemon, _clock, _sleep);
 
     [Theory]
     [InlineData(SleepPlan.SwitchedOff, CheckState.Ok)]
@@ -41,7 +42,7 @@ public sealed class RemoteDoctorChecksTests
         {
             probed = true;
             return ValueTask.FromResult(true);
-        }, daemon: "/nowhere/dev.sindri.serve.plist", _sleep);
+        }, daemon: "/nowhere/dev.sindri.serve.plist", _clock, _sleep);
 
         _ = await _store.SetEnabled(enabled: false, "human:cli", Ct);
 

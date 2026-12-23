@@ -23,11 +23,12 @@ public static class BoardAutoChain
     }
 
     /// <summary>Whether a person is behind <paramref name="actor"/>.</summary>
-    /// <param name="actor">The recorded actor ('human:ui', 'session:mcp', 'service:host').</param>
-    /// <returns>True for a human.</returns>
+    /// <param name="actor">The recorded actor ('human:ui', 'remote:dev_...', 'session:mcp', 'service:host').</param>
+    /// <returns>True for a human, at the computer or on a paired device.</returns>
     public static bool IsPerson(string actor)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return actor.StartsWith(CallerContext.HumanPrefix, StringComparison.Ordinal);
+        return actor.StartsWith(CallerContext.HumanPrefix, StringComparison.Ordinal)
+            || actor.StartsWith(CallerContext.RemoteDevicePrefix, StringComparison.Ordinal);   // the owner on a paired phone
     }
 }

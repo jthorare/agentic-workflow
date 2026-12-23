@@ -1,5 +1,7 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -10,6 +12,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// </summary>
 internal sealed partial class PhoneScreens
 {
+    private readonly IReadOnlyList<PhoneTabKind> _tabs;
     private readonly PhonePorts _ports;
     private readonly PhoneBook _book;
     private readonly LinkSession _session;
@@ -22,13 +25,32 @@ internal sealed partial class PhoneScreens
     /// <param name="book">The saved computers.</param>
     /// <param name="session">The link.</param>
     /// <param name="openLock">Opens the lock's settings.</param>
-    internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock)
+    /// <param name="tabs">The tabs of a connected computer.</param>
+    internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock, IReadOnlyList<PhoneTabKind> tabs)
     {
-        (_ports, _book, _session) = (ports, book, session);
-        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent));
+        (_ports, _book, _session, _tabs) = (ports, book, session, tabs);
+        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent, Pages, Live));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
+    }
+
+    private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
+        new(Sindri(computer.Id), address, _ports.Clock, readAll);
+
+#pragma warning disable CA2000 // why: nothing under this client needs disposing, see RemoteSindri.Watched
+    private SindriApiClient Sindri(ComputerId computer) => RemoteSindri.Client(
+        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer)), _ports.Link.Secrets, computer, _ports.Clock);
+#pragma warning restore CA2000
+
+    /// <summary>The app is back on the screen.</summary>
+    internal void Returned() => _link.Away(away: false);
+
+    private IReadOnlyList<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
+    {
+        var context = new PhoneTabContext(
+            computer, Sindri(computer.Id), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
+        return [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon })];
     }
 
     /// <summary>Gets or sets who is told that another screen shows.</summary>
@@ -57,6 +79,7 @@ internal sealed partial class PhoneScreens
     /// <returns>Ends when the sign-in stopped.</returns>
     internal async Task Leave()
     {
+        _link.Away(away: true);
         _session.Password.Clear();
         if (_session is { IsSigningInWithPassword: true, Current: { } computer })
         {

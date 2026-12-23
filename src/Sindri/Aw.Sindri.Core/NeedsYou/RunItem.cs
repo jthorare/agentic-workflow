@@ -2,10 +2,10 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Views;
 
-namespace Aw.Sindri.Features.HomeDecisions;
+namespace Aw.Sindri.Core.NeedsYou;
 
 /// <summary>The work item a workflow run works for.</summary>
-internal static class RunItem
+public static class RunItem
 {
     /// <summary>The item of <paramref name="run"/>; null when the run works for none or it can't be read: the question shows all the same, without its item.</summary>
     /// <param name="runs">The runs.</param>
@@ -13,7 +13,7 @@ internal static class RunItem
     /// <param name="run">The run's id.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The item's row, or null.</returns>
-    internal static async ValueTask<ItemRow?> Of(IWorkflowRunStore runs, IViewReader views, WorkflowRunId run, CancellationToken cancellationToken)
+    public static async ValueTask<ItemRow?> Of(IWorkflowRunStore runs, IViewReader views, WorkflowRunId run, CancellationToken cancellationToken)
     {
         var found = await runs.Get(run, cancellationToken).ConfigureAwait(false);
         if (found.IsError || found.Value.ItemId is not { } item)

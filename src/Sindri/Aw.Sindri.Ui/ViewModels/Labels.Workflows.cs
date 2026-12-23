@@ -192,6 +192,11 @@ internal static partial class Labels
     /// <summary>The title of a collect step's own row (its result), above its item rows.</summary>
     internal const string WfCollectResultTitle = "Result";
 
+    /// <summary>Over a waiting step's question at the top of its run.</summary>
+    /// <param name="step">The step, and its item inside a loop.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfQuestionHeading(string step) => $"Waiting for your answer: {step}";
+
     /// <summary>A node run's accessible name.</summary>
     /// <param name="title">The node or item.</param>
     /// <param name="word">The status word in lower case.</param>
