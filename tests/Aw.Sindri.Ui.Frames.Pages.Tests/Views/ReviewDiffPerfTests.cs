@@ -56,7 +56,7 @@ public sealed class ReviewDiffPerfTests : FrameHost
     [Fact]
     public Task A_200_file_20000_line_diff_opens_folded_past_the_budget_and_scrolls_a_screenful_at_a_time() => OnUi(async () =>
     {
-        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewDiffFixture.BigDiff(Files, LinesPerFile));
+        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewPageFixture.BigDiff(Files, LinesPerFile));
         var (window, shell) = await Connected(width: 1440, height: 900);
         var timer = Stopwatch.StartNew();
 
@@ -78,7 +78,7 @@ public sealed class ReviewDiffPerfTests : FrameHost
     [Fact]
     public Task Unfolding_every_file_of_the_same_diff_still_builds_only_the_rows_in_view() => OnUi(async () =>
     {
-        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewDiffFixture.BigDiff(Files, LinesPerFile));
+        Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewPageFixture.BigDiff(Files, LinesPerFile));
         var (window, shell) = await Connected(width: 1440, height: 900);
         shell.Navigate(DeepLink.ForReview("acme/api", 2071));
         await Until(window, () => shell.IsReviewPageShown && shell.ReviewPage.State == ReviewPageState.Ready && Visible(window, "ReviewDiffLine"), "the review page never showed its diff");
