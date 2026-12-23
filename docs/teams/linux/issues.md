@@ -1,6 +1,6 @@
 # Issues the linux team owns
 
-One line for each wave. `../ownership.tsv` has all 404 issues with size, open PR and reason. An issue of wave 4 is named here only when this design covers it.
+One line for each wave. `../ownership.tsv` has all 405 issues with size, open PR and reason. An issue of wave 4 is named here only when this design covers it.
 
 ## Wave 1
 
@@ -8,7 +8,7 @@ Owns: #6030, #6026, #6025, #6009, #6005, #6004, #6000, #5997, #5996, #5994, #599
 
 ## Wave 2
 
-Owns: #6016, #6012, #5702, #5701, #5677, #5669, #5662, #5650, #5640, #5193, #5130, #3703, #3688, #3672, #3663, #3645, #3644, #3183, #3055, #3052, #3051
+Owns: #6040, #6016, #6012, #5702, #5701, #5677, #5669, #5662, #5650, #5640, #5193, #5130, #3703, #3688, #3672, #3663, #3645, #3644, #3183, #3055, #3052, #3051
 
 ## Wave 3
 

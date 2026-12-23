@@ -13,9 +13,7 @@ We bring the real board here as one shared board with settings per repo. Each ca
 
 **Open decisions**
 
-- [Does dragging a card to Done still mean "merge it"?](#questions-for-the-owner)
-- [May the Mate answer in review threads of its own pull request without asking?](#questions-for-the-owner)
-- [Picture 08, setup](mockups)
+None. The owner still reads the first cleaned board before it is pushed.
 
 ## We build this repo with our own board, and that is the return
 
@@ -158,7 +156,7 @@ A card moves by itself from To Do on. It stops at two places for a person: the d
 | In Review | watching checks, conflicts and comments | it is merged, by a yes or by permission |
 | Done | the clean-up, then the wait for Shipped | it leaves the board one day after Shipped |
 
-**Shipped** means more than merged. For this repo a card is shipped when a good version holds its commit. A good version is a commit of main that passed the full test run of the linux team. A failed check after the merge puts the card back in In Progress with the reason. (decided by the lead)
+**Shipped** means more than merged. For this repo a card is shipped when a good version holds its commit. A good version is a commit of main that passed the full test run of the linux team, marked with a plain git tag. A failed check after the merge puts the card back in In Progress with the reason. (decided by the lead)
 
 Each stage hands its result to the next one as named values, such as the design, who approved it and the branch. Today the build stage reads an approval out of the text of a link.
 
@@ -193,9 +191,9 @@ While a step runs, the panel is the terminal of its agent. At any other time the
 | reads the card, its runs and its pull request | to merge, unless allowed | changes its own rights or the settings |
 | repairs tests, conflicts and review comments on the card's branch | to deploy or delete | touches another card |
 | runs a lost or failed step again | to go over the budget | approves for the owner |
-| answers in the review threads of its own pull request | to write to people anywhere else | switches Hands-off |
+| answers in the review threads of its own pull request, about any change in it | to write to people anywhere else | switches Hands-off |
 
-A typed answer moves a waiting run on. The Mate may pass on the owner's words, and the server checks three things: the question is open, the choice exists, and the owner typed after the question came. A question back, such as "why?", leaves the run waiting. Approving a design, a merge or a deploy always needs the button.
+A typed answer moves a waiting run on. The Mate may pass on the owner's words, and the server checks three things: the question is open, the choice exists, and the owner typed after the question came. A question back, such as "why?", leaves the run waiting. Approving a design or a deploy always needs the button. A merge needs the button or the owner's own drag to Done.
 
 ![The run asks, the owner types to the Mate, Sindri checks and passes the answer on](diagrams/answer.svg)
 
@@ -218,6 +216,8 @@ A board says Ask me, which is the default, or Merge alone. One card can differ. 
 *Approved by the owner. Made-up data.*
 
 One server step merges, whoever asks. It looks first whether the pull request already merged. Then it checks the permission, the exact version, the review, open questions and Hands-off. It builds the branch together with the newest main. If anything changed in between, it starts over.
+
+A drag to Done by the owner is the yes, and no question follows. The checks still apply. Example: you drag a card whose tests are red. Nothing merges, the card stays in In Review and says "The tests are red". It does not merge later by itself, so you drag again. A move by an agent never counts as a yes. (owner decision, answer 10)
 
 If a merge breaks main, the board falls back to Ask me until the owner switches it on again. (agent default)
 
@@ -354,7 +354,7 @@ after linux L4
 
 ### Next · Setup without reading a page
 
-wave 2; the picture waits for the owner's yes
+wave 2; the picture is approved
 
 - [Setup finds the repos and has a button for each open step](prs/pr-16.md): The app lists the repos on the computer, has one sign-in button per account, and no step that only shows a command Rollback: revert the one commit; setup by command stays
 
@@ -401,7 +401,8 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 - While no step agent runs, Sindri shall send typed text to the card's own Mate.
 - When the owner answers a waiting question through the Mate, Sindri shall move the run on with that choice.
 - If the owner did not type after the question came, Sindri shall refuse an answer from the Mate.
-- Where a board says Ask me, Sindri shall merge only after the owner pressed Merge for that exact version.
+- Where a board says Ask me, Sindri shall merge only after the owner pressed Merge or dragged the card to Done, for that exact version.
+- If the review or the tests are not done when the owner drags a card to Done, Sindri shall not merge and shall name the reason on the card.
 - When a stage starts, Sindri shall give it the result of the stage before.
 - When a merged commit is in a good version, the card shall say Shipped.
 - The board, the panel, the sidebar and the phone shall show the same word for one card.
@@ -417,27 +418,9 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 | The Mate takes a sentence for an answer | the choice must exist, approvals need the button, and the card keeps the sentence |
 | A merge alone breaks main | the exact version is built with the newest main; after a break the board asks again |
 
-## Questions for the owner
+## No open question for the owner
 
-### Question 1: Does dragging a card to Done still mean "merge it"?
-
-Today a drag to Done starts the merge workflow on the real board.
-
-Example: a card with red checks is dragged by mistake.
-
-1. Done holds only merged cards. A drag there asks the same question as the Merge button. (suggested)
-2. The drag is the yes, and nothing more is asked.
-
-### Question 2: May the Mate answer in review threads of its own pull request without asking?
-
-It must ask before it writes to people outside.
-
-Example: a reviewer asks for a test. The Mate adds it and answers "Added in the last commit".
-
-1. Yes, only in threads of its own pull request and only about what it changed. (suggested)
-2. No, it writes a draft and asks.
-
-Work goes on with the suggestion until an answer comes. Picture 08 (setup) needs a yes before W16 is built.
+The owner answered all questions on 2026-12-23. One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
 
 ## Decisions of the owner that we build on
 
@@ -459,13 +442,19 @@ Answer 5 The owner reads the first cleaned board before it is pushed.
 
 Answer 6 A newer shared board waits for a click.
 
-Pictures 01 to 07 are approved. W5, W10 and W11 may be built as drawn.
+Answer 10 A drag to Done merges the pull request without another question. The usual checks still apply. If the review or the tests are not done, it does not merge and says why.
+
+Answer 11 A card's Mate may answer review comments on its own pull request, about any change in it.
+
+No keys A good version is a plain git tag of linux. Nobody signs anything.
+
+Pictures 01 to 08 are approved and may be built as drawn.
 
 Lead Shipped, for this repo, means that a good version of linux holds the commit. The lead decided this, not the owner.
 
 Rule one Every team uses the app to build the app.
 
-D1 to D9 are shortened from the confirmed plan, the answers from the owner's yes of 2026-12-23. Everything else on this page is an agent default.
+D1 to D9 are shortened from the confirmed plan, the answers from the owner's two replies of 2026-12-23. Everything else on this page is an agent default.
 
 ## How this packet grows
 

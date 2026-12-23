@@ -1,6 +1,6 @@
 # Issues the mac team owns
 
-One line for each wave. `../ownership.tsv` has all 16 issues with size, open PR and reason. An issue of wave 4 is named here only when this design covers it.
+One line for each wave. `../ownership.tsv` has all 17 issues with size, open PR and reason. An issue of wave 4 is named here only when this design covers it.
 
 ## Wave 1
 

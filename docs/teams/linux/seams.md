@@ -12,7 +12,7 @@ Everything here is an agent default unless it says "owner decision".
 | 3 | The card's Mate: who fills in what | linux gives the seat, work gives the Mate | work |
 | 4 | What a step shows after a restart | linux L2 | work (card), mac (phone), linux (run page) |
 | 5 | A step that must not run twice | linux L3 | work (blocks in templates) |
-| 6 | The mark of a good version | linux L6 | mac (`scripts/ios-release.sh`), linux (automatic updates) |
+| 6 | A good version of main | linux L6 | linux (automatic updates), work (the "Shipped" setting of a board) |
 | 7 | The Mate drawer's server routes, and who started a terminal's session | linux L5, L16 | mac |
 | 8 | Shared files | rule table | all |
 | 9 | The five numbers of each week | work gives the command, linux an event | all |
@@ -182,6 +182,8 @@ Default for a block without the field: `once`. A shell command (`command_gate`) 
 
 Every block in the code and every step that needs it in a shipped template gets its `effect` in L3, the same PR that adds the field. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
 
+A node may set `effect` too, beside `type` and `config`, not inside `config`. Before L3 no workflow file may hold the field: a node with an unknown field is refused today (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So `work` may merge its W2 before L3 and names each effect in the PR text. A small second PR adds the field right after L3. A build from before L3 can't read such a workflow, so going back past L3 needs the field taken out first.
+
 How many steps would still ask, if they are cut in the middle? Counted by reading the 14 templates on main, 107 steps:
 
 | | Steps that ask |
@@ -191,40 +193,17 @@ How many steps would still ask, if they are cut in the middle? Counted by readin
 
 The 7 board templates have none of the two. The other 57 steps are triggers, questions, conditions, loops and agent steps, which seam 4 covers. `terraform plan` is a command that sets `effect: read`. `notify` is `keyed`, with the run and node as its key. Not counted: the owner's own board workflows, because they are not in the repo yet. `work` counts them when it brings them in.
 
-## 6. The mark of a good version
+## 6. A good version of main
 
-A good version is a commit of `main` that passed the full run on the Linux box. The mark is a signed git tag. It needs no GitHub check and no GitHub API.
+A good version is a commit of `main` that passed the full run on the Linux box. `linux` pushes a plain git tag on it: `good/<yyyymmdd>T<hhmm>Z`, for example `good/20261224T1140Z`. The time is UTC.
 
-- Name: `good/<yyyymmdd>T<hhmm>Z-<first 12 hex of the commit>`. It is an annotated tag on that commit.
-- Signature: SSH, with a key that is only on the Linux box. Principal `good-version`, namespace `git`.
-- Message, one field per line, in this order: `good-version: 1`, `commit: <40 hex>`, `finished: <UTC time>`, `passed: <n>`, `skipped: <n>`, `failed: 0`, `suites: <comma list>`.
-- Taking it back: a tag `bad/<same rest>` with `bad-version: 1`, `commit:`, `reason:`, signed the same way. A commit with a valid `bad/` tag is never used, whatever `good/` says.
+- **Newest good version:** the last name in `git ls-remote --tags origin 'good/*'`. Always ask the remote, because a tag can be deleted.
+- **Does a good version hold my merge?** `git fetch --prune origin '+refs/tags/good/*:refs/tags/good/*'`, then `git tag --list 'good/*' --contains <merge commit>`. No output means not yet.
+- **A version turns out bad:** `linux` deletes the tag and says so on State of main. A Sindri that already runs it stays there until the next good version. An update never goes to an older one.
+- **On State of main**, `linux` writes `good` with the full sha and the counts (passed, skipped, failed). That is for people. No program reads it.
 
-A push to this repo proves nothing, because all machines share one GitHub login. The signature does. The reader's list of trusted keys (`allowed-signers`) is a file outside the repo, put there once by hand: `$AW_STATE_DIR/good-version/allowed-signers`, the same path on all three computers. It holds public keys only. The work computer needs it too, for `newest --after <merge commit>`.
-
-The owner said yes to the key on 2026-12-23, only for good-version marks. The first TestFlight build does not wait for it. `linux` writes the `good` comment of the protocol on State of main, in this fixed form:
-
-```
-good
-commit: <40 hex>
-passed: <n>
-skipped: <n>
-failed: 0
-```
-
-The names and the order stay as in the tag's message, one field per line. Free text may follow after an empty line. The comment is for people and for `mac`'s first PR. The hourly release reads only the tag. The owner then names that commit in a terminal on the Mac (`ios-release.sh --commit`, the first PR of `mac`).
-
-`scripts/good-version.sh` (linux owns it; bash 3.2; needs git 2.34 or newer and `ssh-keygen`):
-
-| Call | Prints | Exit |
-|---|---|---|
-| `newest --repo <bare clone> --signers <file> [--after <sha>]` | the commit and the tag | 0 found, 1 none, 2 can't tell |
-| `check <sha> --repo <clone> --signers <file>` | the tag, or why not | 0 good, 1 not marked or taken back, 2 can't tell |
-| `mark`, `revoke` | - | Linux box only |
-
-`newest` takes only commits on the first-parent line of `refs/heads/main`. It checks the signature, that `commit:` is the commit the tag points at, and `failed: 0`. It never trusts a tag's name or date. Exit 2 must stop a release.
-The `mac` team owns `scripts/ios-release.sh`: it fetches `refs/tags/good/*` and `refs/tags/bad/*`, and calls `newest` in place of `ci_state`. Its own iPhone build and tests still run: this mark says nothing about iOS.
-How often: up to 4 times a day. If the newest mark is older than 24 hours, the Linux team opens an issue `[main] no good version for <n> h`.
+The desktop app's automatic update (L10) takes the newest tag. The TestFlight release does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests (owner decision).
+How often: up to 4 times a day. After 24 hours without a new tag, `linux` opens an issue `[main] no good version for <n> h`.
 
 ## 7. The Mate drawer's server routes, and the terminal's first message
 
@@ -264,6 +243,7 @@ The same table is in all three packets. This is the original.
 | `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
 | `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
 | `Features/PhonePush/**`, `Infrastructure/PhonePush/**` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
+| `BoardSignature.cs` | work | From #6013 on, a new card field must be added here, with a test. A field that is missing here stays old on the screen. |
 | `docs/ios/**`, `Ui.Phone/**`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
 | `Ui/**/Mate/**`, `Ui/**/Terminal/**`, `Workflows/**`, `Features/Launching/**`, `Infrastructure/Launch/**` | linux | - |
 | `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |

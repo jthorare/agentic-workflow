@@ -2,7 +2,7 @@
 
 Today each install ends every agent, and the owner continues the cards by hand. Main has no version anyone knows is good: 33 of 43,270 tests fail behind a format error.
 
-Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and signs what passes. Then Sindri can update itself.
+Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and tags what passes. Then Sindri can update itself.
 
 - **64** issues of waves 1 and 2 are ours
 - **17** new PRs, after the open ones
@@ -24,7 +24,7 @@ The bet: when a restart stops nothing, the linux team does its own work through 
 | Take the next issue, build it, open the PR | our live board for this repo, on the Linux box | day 1 for small fixes; all work after L2 | steps die at a restart (L1, L2); [#5975](https://github.com/jthorare/agentic-workflow/issues/5975), [#5977](https://github.com/jthorare/agentic-workflow/issues/5977), [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) |
 | Ask what waits, start work, answer agents | the Mate drawer | day 1, after #6001 | it forgets at each install [#5966](https://github.com/jthorare/agentic-workflow/issues/5966); typing lag [#5742](https://github.com/jthorare/agentic-workflow/issues/5742) |
 | Second review before a merge | Reviews | day 1 | a PR opens in up to 43 s [#6004](https://github.com/jthorare/agentic-workflow/issues/6004) |
-| State of main, memory, last update | System, Health | after L6 | no good version is marked anywhere (L6) |
+| State of main, memory, last update | System, Health | after L6 | no version is tagged as good (L6) |
 | Change our own workflow | the workflow editor | after L15 | named exits can't be connected [#5843](https://github.com/jthorare/agentic-workflow/issues/5843) |
 | Remove finished trees | Worktrees | day 1 | the list takes 27 s [#6005](https://github.com/jthorare/agentic-workflow/issues/6005) |
 
@@ -168,9 +168,9 @@ One thing is left. That PR replaces a live Mate at each start, because its tool 
 
 *L5: both states of the drawer.*
 
-## A version of main is good when the Linux box says so, with a signature
+## A version of main is good when the Linux box says so
 
-![From a merge through the full run to a signed tag, or to an issue and a repair](diagrams/good-version.svg)
+![From a merge through the full run to a git tag, or to an issue and a repair](diagrams/good-version.svg)
 
 A merge builds and runs the tests it touches, nothing more. (owner decision 5) The Linux box then runs everything on the newest main, up to four times a day. It starts a run when main moved and the last run ended, so runs never pile up. (agent default)
 
@@ -181,11 +181,11 @@ A merge builds and runs the tests it touches, nothing more. (owner decision 5) T
 | a run is red | find the first bad commit, three looks for eight commits | linux |
 | the cause is known | repair within 60 minutes, else revert; at once when main does not build or loses data (agent default) | the team that merged it; linux if it is silent for 60 minutes |
 
-The mark is a signed git tag. All machines share one GitHub login, so a push proves nothing. Only the key on the Linux box makes a valid mark, and the Mac has the public half in a file outside the repo. No GitHub check is asked. If a marked version turns out bad, a signed `bad/` tag beats the mark.
+A good version is a plain git tag on the commit. No GitHub check is asked. If a tagged version turns out bad, linux deletes the tag and writes it on State of main. The iPhone app does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests. (owner decisions 5 and 10)
 
 How long does a full run take? On GitHub the jobs add up to about 135 machine minutes, with 9 to 10 for the build and 41 to 51 for the .NET job. On the Linux box it is not measured. L6 measures it first. The target is 60 minutes. (agent default)
 
-Three ways to cut it, in this order: build once and share it with every suite; run suites side by side as far as the box's build slots allow; look at the five slowest suites. Skipping tests of untouched projects is for merges, never for a mark.
+Three ways to cut it, in this order: build once and share it with every suite; run suites side by side as far as the box's build slots allow; look at the five slowest suites. Skipping tests of untouched projects is for merges, never for a good version.
 
 ![Health with the good version, main, memory, typing and restarts](mockups/health.png)
 
@@ -193,9 +193,9 @@ Three ways to cut it, in this order: build once and share it with every suite; r
 
 ## Updates come last, because each one is a restart
 
-An update every few hours is only bearable when a restart stops nothing. So L10 waits for L1, L2, L3, L6, L7, L8 and L9. [#5130](https://github.com/jthorare/agentic-workflow/issues/5130) plans a GitHub release. We replace that part: each Sindri builds the marked source on its own box. (agent default, from owner decision 5)
+An update every few hours is only bearable when a restart stops nothing. So L10 waits for L1, L2, L3, L6, L7, L8 and L9. [#5130](https://github.com/jthorare/agentic-workflow/issues/5130) plans a GitHub release. We replace that part: each Sindri builds the tagged source on its own box. (agent default, from owner decision 5)
 
-The steps: look for a newer mark, build beside the running version, wait for a moment without a merge or publish step, switch, look whether it answers. No answer in 60 seconds means back to the version before, and the bad one is skipped. (agent default) A build someone made by hand is never replaced.
+The steps: look for a newer tag, build beside the running version, wait for a moment without a merge or publish step, switch, look whether it answers. No answer in 60 seconds means back to the version before, and the bad one is skipped. (agent default) A build someone made by hand is never replaced.
 
 ![Settings with the Updates card, and a failed update](mockups/updates.png)
 
@@ -243,8 +243,8 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 
 | Issue | What | Stops daily use | Where it is done |
 |---|---|---|---|
-| [#6030](https://github.com/jthorare/agentic-workflow/issues/6030) | one call that reaches a card's agent; #5979, #6003 wait | yes | MISSING |
-| [#6025](https://github.com/jthorare/agentic-workflow/issues/6025) | steps continue by themselves after a restart | yes | MISSING |
+| [#6030](https://github.com/jthorare/agentic-workflow/issues/6030) | one call that reaches a card's agent; #5979, #6003 wait | yes | L4 |
+| [#6025](https://github.com/jthorare/agentic-workflow/issues/6025) | steps continue by themselves after a restart | yes | L1 |
 | [#6005](https://github.com/jthorare/agentic-workflow/issues/6005) | Worktrees list takes 27 s | yes | L13 |
 | [#6004](https://github.com/jthorare/agentic-workflow/issues/6004) | opening a PR in Reviews takes up to 43 s | yes | L13 |
 | [#6000](https://github.com/jthorare/agentic-workflow/issues/6000) | board read takes 1.2 s; work reviews (board files) | yes | first: #6019 |
@@ -265,7 +265,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5769](https://github.com/jthorare/agentic-workflow/issues/5769) | Open in Rex must show the session; mac checks real Rex | yes | first: #5788 |
 | [#5742](https://github.com/jthorare/agentic-workflow/issues/5742) | typing lag in terminals (Wall, Mate) | yes | L16 |
 | [#5680](https://github.com/jthorare/agentic-workflow/issues/5680) | install stops a running index build | yes | first: #5995 |
-| [#6026](https://github.com/jthorare/agentic-workflow/issues/6026) | all tests on main, passing versions get a signed mark |  | MISSING |
+| [#6026](https://github.com/jthorare/agentic-workflow/issues/6026) | all tests on main; versions that pass get a git tag |  | L6 |
 | [#6009](https://github.com/jthorare/agentic-workflow/issues/6009) | plain rerun starts two agents; do it with "no step runs twice" |  | L3 |
 | [#5991](https://github.com/jthorare/agentic-workflow/issues/5991) | map step reads failed after a restart; needs #5680 |  | L11 |
 | [#5929](https://github.com/jthorare/agentic-workflow/issues/5929) | 879 MB per view rebuild; part of #5852 |  | L12 |
@@ -275,7 +275,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5664](https://github.com/jthorare/agentic-workflow/issues/5664) | full JSON context file blocks every team's new route |  | L0 |
 | [#5615](https://github.com/jthorare/agentic-workflow/issues/5615) | flaky board test, fixed in the same PR |  | first: #5569 |
 | [#5593](https://github.com/jthorare/agentic-workflow/issues/5593) | validate passes graphs that fail when run |  | L15 |
-| [#5576](https://github.com/jthorare/agentic-workflow/issues/5576) | 33 tests fail on main; needed for marked versions |  | first: #5569 |
+| [#5576](https://github.com/jthorare/agentic-workflow/issues/5576) | 33 tests fail on main; needed for tagged versions |  | first: #5569 |
 | [#5561](https://github.com/jthorare/agentic-workflow/issues/5561) | team 5 handoff; its open PRs pass to linux |  | first: all of team 5 |
 | [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) | skill step may be refused its own commands |  | first: small fix |
 | [#4363](https://github.com/jthorare/agentic-workflow/issues/4363) | fix merged (#4433); needs the big-map check on work's Mac |  | first: check only |
@@ -295,13 +295,13 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#6012](https://github.com/jthorare/agentic-workflow/issues/6012) | three installs in one index build raise an alarm; follow-up to 5995 |  | L11 |
 | [#5702](https://github.com/jthorare/agentic-workflow/issues/5702) | Linux parity tracker; install and smoke test first |  | L14 |
 | [#5701](https://github.com/jthorare/agentic-workflow/issues/5701) | install and start test on Linux |  | L14 |
-| [#5677](https://github.com/jthorare/agentic-workflow/issues/5677) | 31 of 58 UI checks red; needed for marked versions |  | L14 |
+| [#5677](https://github.com/jthorare/agentic-workflow/issues/5677) | 31 of 58 UI checks red; needed for tagged versions |  | L14 |
 | [#5669](https://github.com/jthorare/agentic-workflow/issues/5669) | UI checks can spend a paid Jev call |  | L14 |
 | [#5662](https://github.com/jthorare/agentic-workflow/issues/5662) | stale UI check, part of #5677; test repair |  | L14 |
 | [#5650](https://github.com/jthorare/agentic-workflow/issues/5650) | UI checks can spend real model calls |  | first: #5655 |
 | [#5640](https://github.com/jthorare/agentic-workflow/issues/5640) | 18 sandbox tests never run in the full test run |  | L14 |
 | [#5193](https://github.com/jthorare/agentic-workflow/issues/5193) | Mac bash suites red; mac runs the proof |  | L14 |
-| [#5130](https://github.com/jthorare/agentic-workflow/issues/5130) | the automatic updates themselves; needs resume first |  | L6 |
+| [#5130](https://github.com/jthorare/agentic-workflow/issues/5130) | the automatic updates themselves; needs resume first |  | L10 |
 | [#3703](https://github.com/jthorare/agentic-workflow/issues/3703) | System card says Not running while starting |  | L9 |
 | [#3688](https://github.com/jthorare/agentic-workflow/issues/3688) | Home tab loses its selected look after an outage |  | L9 |
 | [#3672](https://github.com/jthorare/agentic-workflow/issues/3672) | starting Sindri reads as Not running; seen at each update |  | L9 |
@@ -336,9 +336,9 @@ Wave 4: 330 issues with the label `team:linux` and no wave label. We take one on
 
 | Group | PRs and branches | Closes | Watch out |
 |---|---|---|---|
-| First, so that main can be green | #5569 (format and 33 tests), #5933, #5888, #5655, #5806 | [#5576](https://github.com/jthorare/agentic-workflow/issues/5576), [#5615](https://github.com/jthorare/agentic-workflow/issues/5615), [#5650](https://github.com/jthorare/agentic-workflow/issues/5650) | without #5569 no version can be marked |
+| First, so that main can be green | #5569 (format and 33 tests), #5933, #5888, #5655, #5806 | [#5576](https://github.com/jthorare/agentic-workflow/issues/5576), [#5615](https://github.com/jthorare/agentic-workflow/issues/5615), [#5650](https://github.com/jthorare/agentic-workflow/issues/5650) | without #5569 no version can be tagged |
 | Daily stops | #5874 then #6001; #5987, #6002, #5992, #5995, #5788 | see the table above | #6001 has its rework and a second reading at 4819d01a92, but was never built. [#5387](https://github.com/jthorare/agentic-workflow/issues/5387) is fixed on main already: close it, merge no branch |
-| Speed | #5988, #6019, #6015, #6014, #6013 | [#5896](https://github.com/jthorare/agentic-workflow/issues/5896), [#6000](https://github.com/jthorare/agentic-workflow/issues/6000), [#5996](https://github.com/jthorare/agentic-workflow/issues/5996), [#2775](https://github.com/jthorare/agentic-workflow/issues/2775), [#5997](https://github.com/jthorare/agentic-workflow/issues/5997) | their commits say untested. #6013 and #6019 change board files, so work reads them. For [#5981](https://github.com/jthorare/agentic-workflow/issues/5981) see the warning under Speed |
+| Speed | #5988, #6015, #6014; then #6019; then #6013 | [#5896](https://github.com/jthorare/agentic-workflow/issues/5896), [#6000](https://github.com/jthorare/agentic-workflow/issues/6000), [#5996](https://github.com/jthorare/agentic-workflow/issues/5996), [#2775](https://github.com/jthorare/agentic-workflow/issues/2775), [#5997](https://github.com/jthorare/agentic-workflow/issues/5997) | their commits say untested. Work has read #6019 and #6013. #6019 holds the commits of #5985, #5986, #5998 and `fix/pr-ci-failed-filter`: merge those four first, then #6019. #6013 comes after them and after #5989, and keeps `run.BeforeDone` in the signature. For [#5981](https://github.com/jthorare/agentic-workflow/issues/5981) see the warning under Speed |
 | Phone and remote of team 5 | #5870, #5885, #5891, #5902, #5920; then the branches team5/phone-design-findings, team5/mate-chat-routes and team5/phone-mate-chat-next | linux finishes them, the files are mac's after that | #5937 and #5873 are on main, with #5980 inside #5937. mac checks on main, after the merge. The two chat branches come after #6001 |
 | Two small fixes without a card | [#5770](https://github.com/jthorare/agentic-workflow/issues/5770) (cleanup deletes untracked files), [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) (a skill step is refused its own commands) | themselves | #5770 loses data, so it is the first fix |
 
@@ -368,7 +368,7 @@ L0
 
 L6
 
-- [L6 · Main has a version we know is good](prs/pr-06.md): The Linux box runs all tests on the newest main up to four times a day and signs a tag on each commit that passes (seam 6). Rollback: stop the timer; readers then use the last mark
+- [L6 · Main has a version we know is good](prs/pr-06.md): The Linux box runs all tests on the newest main up to four times a day and pushes a git tag on each commit that passes (seam 6). Rollback: stop the timer; the last tag stays
 - [L7 · Old runs survive a new engine](prs/pr-07.md): A run that started on an old build goes on under the new one. Rollback: the build stays on the old engine: the check runs before the switch
 - [L14 · The full run tests what we ship, in an hour](prs/pr-14.md): The full run covers the parts nobody runs today: the 58 UI checks, the 18 tests with a real sandbox, install and first start on Linux. Rollback: a suite can be marked 'reported, not counted' with an issue number and an end date
 
@@ -420,9 +420,8 @@ Each number is an agent default.
 - While a question waits, Sindri shall start no agent for that step.
 - Where the owner stopped the Mate, Sindri shall leave it stopped after every start.
 - When two callers wake one card at once, Sindri shall have at most one agent on that card.
-- When a commit of main passes the full run, the Linux box shall sign a mark for it.
-- If a mark is not signed by a trusted key, the reader shall ignore it.
-- When a new good version is marked, Sindri shall install it by itself and return to the version before if it does not start.
+- When a commit of main passes the full run, the Linux box shall push a good-version tag on it.
+- When a new good version is tagged, Sindri shall install it by itself and return to the version before if it does not start.
 
 ## What can go wrong
 
@@ -430,7 +429,7 @@ Each number is an agent default.
 |---|---|
 | An agent program refuses to open an old conversation | a new agent with a note; shown on the card; the table above names the program |
 | A big old change comes in with the open branches | they are merged one by one, each read by a second agent, none in a bundle |
-| The Linux box is off | no new mark; readers use the last one, and Health shows its age |
+| The Linux box is off | no new tag; the last one stays, and Health shows its age |
 | The full run eats the box while agents build | it waits for a build slot like everything else, and it stops at 8 GB of free memory |
 | Two teams change one file | the table in seams.md; the second to merge does the work |
 | A schema change can't go back | an update keeps a copy of the ledger before a new migration; going back uses the copy only if nothing was written since |
@@ -445,7 +444,7 @@ D3 The Mate the same way. A Mate the owner stopped stays stopped.
 
 D4 A card's place for typing goes to the step's agent, else to the card's own Mate.
 
-D5 Merge fast, repair after. The linux team tests main, repairs it and marks good versions. Plan as if GitHub's checks don't exist.
+D5 Merge fast, repair after. The linux team tests main, repairs it and tags good versions. Plan as if GitHub's checks don't exist.
 
 D6 The board workflows come into this repo, cleaned. (work)
 
@@ -455,7 +454,7 @@ D8 Linux and work each keep a live board for this repo.
 
 D9 The owner is asked about money, keys, sign-ins, deleting, security rules and product choices, and sees each screen before it is built.
 
-D10 The Linux box gets its own signing key, only for marks of good versions.
+D10 A good version is a plain git tag, with no signing key. The Mac publishes the iPhone app without waiting for it.
 
 D11 Agents may work on for 30 minutes while Sindri is away.
 

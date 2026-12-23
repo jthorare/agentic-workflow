@@ -1,13 +1,13 @@
 # Who owns which issue
 
-Every open issue has one row in `ownership.tsv`: 665 issues, read on 2026-12-23. `python3 -I check-ownership.py` compares it with the open issues on GitHub. A new issue needs a row, or the check fails.
+Every open issue has one row in `ownership.tsv`: 667 issues, read on 2026-12-23. `python3 -I check-ownership.py` compares it with the open issues on GitHub. A new issue needs a row, or the check fails.
 
 ## Counts
 
 | Team | Wave 1, daily annoyances | Wave 2, updates and their base | Wave 3, roadmap | Wave 4, later | All |
 |---|---|---|---|---|---|
-| linux | 43 | 21 | 10 | 330 | 404 |
-| mac | 11 | 1 | 0 | 4 | 16 |
+| linux | 43 | 22 | 10 | 330 | 405 |
+| mac | 11 | 1 | 0 | 5 | 17 |
 | work | 34 | 6 | 7 | 161 | 208 |
 | parked (Messages) | | | | 31 | 31 |
 | close | 4 | 1 | | 1 | 6 |
@@ -87,8 +87,8 @@ Fixed in code but still open, because a check is missing: #4363 (open the big ma
 | Issue | Team | Needs |
 |---|---|---|
 | #6025: a workflow step continues by itself after a restart | linux | nothing |
-| #6026: all tests on main a few times a day, passing versions marked | linux | PR #5569, a signing key from the owner |
-| #6027: TestFlight takes the newest marked version | mac | #6026 |
+| #6026: all tests on main a few times a day, a git tag on versions that pass | linux | PR #5569 |
+| #6027: TestFlight publishes the newest main that builds on the Mac | mac | nothing |
 | #6028: the real board in this repo, settings per repo | work | nothing |
 | #6029: the card's own Mate, and the setting that lets it merge | work | #6030 |
 | #6030: one call that reaches the agent of a card; #5979 and #6003 wait for it | linux | #6025 for old conversations |

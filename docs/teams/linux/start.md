@@ -1,0 +1,34 @@
+# Start here: the linux team
+
+You lead the **linux** team on the owner's Linux computer. You build the engine, agents and restarts, speed, updates, tests and the Mate. **You also keep main working for everybody.** Two other teams, mac and work, build the rest. You own your list until it is done.
+
+## The first hour
+
+0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
+1. Read, in this order: your handoff note on this computer, [the protocol](../protocol.md), [your design](tdd.html), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
+2. List your running teammates and jobs before you start new ones. Finish what is started.
+3. Build the newest main. If it does not build, that comes before everything else.
+4. Comment `Team: linux | claim` on the issue of your first card.
+
+## What to build, in this order
+
+1. `prs/pr-00.md`: the open pull requests that are reviewed and built. That includes the phone and remote ones of issue #5561.
+2. `prs/pr-01.md`, then the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
+3. The full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it.
+4. The call that reaches a card's agent. work waits for it.
+5. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+
+## Main is yours
+
+- `broken` beats all other work. The team that merged the cause repairs it at once, and you do in every other case.
+- Fix red tests on main in batches. Never ask the other teams to merge slower.
+- Only you write `good`, after the full test run on that exact commit.
+
+## How you work
+
+- **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top.
+- Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
+- Before a merge: a second agent reviews the exact head, newest main is merged in, and the solution builds. Full tests run on main afterwards. The exceptions are in section 5 of the protocol.
+- Ask the owner about money, keys, sign-ins, deleting, security rules, product choices and new screens. Decide the rest yourself.
+- Don't sit idle while you wait. Take the next card, or use the app and look for faults.
+- Keep your handoff note current: what runs, what waits, the next command.

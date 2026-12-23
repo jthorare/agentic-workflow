@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linux team: Sindri keeps working, engineering</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head><body><div class="doc"><nav class="toc" aria-label="Sections"><span class="eyebrow">On this page</span><a href="#summary">Summary</a><a href="#roi">Every day</a><a href="#restart">Restart</a><a href="#resume">Lost agents</a><a href="#twice">Nothing twice</a><a href="#engine">New engine</a><a href="#wake">Wake</a><a href="#mate">Mate</a><a href="#main">Good main</a><a href="#updates">Updates</a><a href="#setup">First start, editor</a><a href="#perf">Speed</a><a href="#own">Issues</a><a href="#prs">PRs</a><a href="#qa">Checks</a><a href="#accept">Accepted when</a><a href="#risks">What can go wrong</a><a href="#decisions">Decisions</a><a href="#grow">Growing</a></nav>
+<main class="wrap"><header id="summary" class="exec"><span class="eyebrow">Linux team · engineering</span><h1>Sindri keeps working through every restart, and main always has a good version</h1>
+<p class="problem">Today each install ends every agent, and the owner continues the cards by hand. Main has no version anyone knows is good: 33 of 43,270 tests fail behind a format error.</p>
+<p class="thesis">Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and tags what passes. Then Sindri can update itself.</p>
+<div class="stats" role="list"><div class="stat" role="listitem"><b>64</b><span>issues of waves 1 and 2 are ours</span></div><div class="stat" role="listitem"><b>17</b><span>new PRs, after the open ones</span></div><div class="stat" role="listitem"><b>6.9 GB</b><span>held by Sindri after some hours</span></div><div class="stat goal" role="listitem"><b>0</b><span>cards red because of a restart</span></div></div>
+<figure class="shot diagram"><img src="diagrams/overview.svg" alt="An agent under its supervisor; after a restart Sindri goes on watching it or continues it"></figure>
+<div class="open-decisions"><b>Open decisions</b><p>None. The owner answered all four on 23 December: see <a href="#decisions">D10 to D13</a>.</p></div></header>
+<section id="roi"><h2>We use Sindri every day, and that is the return</h2>
+<p>The bet: when a restart stops nothing, the linux team does its own work through Sindri, and rescues by hand go to zero. The first section is the daily use, because it decides the order of everything below. (owner decision, rule one)</p><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Our real work</th><th>Screen</th><th>From</th><th>What stops it today</th></tr></thead><tbody><tr><td>Take the next issue, build it, open the PR</td><td>our live board for this repo, on the Linux box</td><td>day 1 for small fixes; all work after L2</td><td>steps die at a restart (L1, L2); <a href="https://github.com/jthorare/agentic-workflow/issues/5975">#5975</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/5977">#5977</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/5403">#5403</a></td></tr><tr><td>Ask what waits, start work, answer agents</td><td>the Mate drawer</td><td>day 1, after #6001</td><td>it forgets at each install <a href="https://github.com/jthorare/agentic-workflow/issues/5966">#5966</a>; typing lag <a href="https://github.com/jthorare/agentic-workflow/issues/5742">#5742</a></td></tr><tr><td>Second review before a merge</td><td>Reviews</td><td>day 1</td><td>a PR opens in up to 43 s <a href="https://github.com/jthorare/agentic-workflow/issues/6004">#6004</a></td></tr><tr><td>State of main, memory, last update</td><td>System, Health</td><td>after L6</td><td>no version is tagged as good (L6)</td></tr><tr><td>Change our own workflow</td><td>the workflow editor</td><td>after L15</td><td>named exits can't be connected <a href="https://github.com/jthorare/agentic-workflow/issues/5843">#5843</a></td></tr><tr><td>Remove finished trees</td><td>Worktrees</td><td>day 1</td><td>the list takes 27 s <a href="https://github.com/jthorare/agentic-workflow/issues/6005">#6005</a></td></tr></tbody></table></div><p>The team drives the desktop app on a virtual screen on the Linux box, never on the owner's screen. This Sindri has its own home, its own port and its own folder for terminal sockets (<code>AW_SINDRI_HOME</code>, <code>AW_SINDRI_PORT</code>, <code>TMUX_TMPDIR</code>). So it never touches the owner's agents, and no test touches it.</p><p>Until L6 it runs a build of the newest main made that morning. After L6 it runs the newest good version, and after L10 it updates itself. (agent default)</p>
+<h3>The five numbers, each week</h3><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Number</th><th>How it is counted</th><th>Today</th><th>Target (agent default)</th></tr></thead><tbody><tr><td>Work items through Sindri, and outside</td><td>merged PRs of the team whose card has a workflow run, against those without; from the ledger and <code>gh pr list</code></td><td>measure first</td><td>80% through Sindri in week 3</td></tr><tr><td>Rescues by hand</td><td>a run a person continued, a serve restarted by hand, a fix made outside; the first two are ledger events, the third is written on the issue</td><td>measure first</td><td>under 1 per 10 cards after L2</td></tr><tr><td>Faults found by use</td><td>issues whose text starts with <code>[fault]</code> and the team's line</td><td>measure first</td><td>no target: more is better at first</td></tr><tr><td>How many of those are fixed</td><td>closed among them, 14 days later</td><td>measure first</td><td>80%</td></tr><tr><td>Time from found to fixed</td><td>median of closed minus opened</td><td>measure first</td><td>2 days for a daily annoyance</td></tr></tbody></table></div><p>Sources: the ledger of the linux board, and GitHub issues. Shape: one line per week and number, split by team, for the last eight weeks. The session that picks the team's next work writes the values each Monday in the <code>week</code> comment on the Main issue. From work's PR 15 on, <code>sindri board numbers</code> counts them. Raw readings stay on the box.</p>
+<details class="deep-ref"><summary>Queries for later <span class="hint">read-only, run by the team, not run yet</span></summary><div class="body"><pre>sindri wf runs &lt;slug&gt; --since 7d --json
+sindri ledger --type workflow.run.continued --json     # new event of L2
+gh issue list --label team:linux --search "[fault] in:title created:&gt;=&lt;monday&gt;" --json number,createdAt,closedAt</pre></div></details></section><section id="restart"><h2>Today a restart kills every agent; after this it kills none</h2>
+<p>Today <code>sindri stop</code> ends each agent session on purpose. The rule is one line in <code>ILaunchShutdown</code>: no session outlives the process that supervises it. A crash is kinder than a stop: the sessions stay, and the next start already adopts them. So the first PR mostly removes something.</p><p>Example. An agent writes code for 23 minutes, and an update installs at 14:02. The agent does not notice. Sindri is back after some seconds, finds the session and goes on watching. The card says "Reconnecting to the agent" for a moment. No try is used, and no code is written twice.</p>
+<h3>Why the old rule existed, and how each reason is still met</h3>
+<p>The commit that added the rule (22 Oct) gives no reason beyond the fault it fixed: sessions left behind after a stop. The three reasons below are ours. They come from what the supervisor and the sandbox do in the code.</p><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Reason</th><th>What keeps it</th></tr></thead><tbody><tr><td>No agent without supervision</td><td>Each session already has a small supervisor beside it. It gets a lease: 30 minutes without an answer from Sindri, and it ends the agent and writes down why. (agent default)</td></tr><tr><td>The sandbox stays closed</td><td>The time and memory limits are already enforced without Sindri. The network goes through Sindri, so it is shut while Sindri is away. L8 opens it again with the same rules.</td></tr><tr><td>The budget holds</td><td>Usage is read from the transcript when Sindri is back. The lease bounds what can be spent unseen to 30 minutes per agent.</td></tr><tr><td>Removing Sindri leaves nothing behind</td><td><code>sindri stop --agents</code> and the uninstall still end every session.</td></tr></tbody></table></div></section><section id="resume"><h2>A lost agent is continued twice before anything turns red</h2><figure class="shot diagram"><img src="diagrams/step-resume.svg" alt="States of a step: working, reconnecting, continuing, asking, done, failed"></figure><p>A <strong>try</strong> is one continuation that did not start, or that ended again without a result. (agent default) Red comes only after two failed tries. (owner decision 2) An end that Sindri caused itself is never a try. A step gets at most ten continuations in all, so a loop can't run for ever. (agent default)</p><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>What was going on</th><th>What Sindri does</th><th>A try?</th><th>What the owner sees</th></tr></thead><tbody><tr><td>The agent still runs</td><td>adopts it</td><td>no</td><td>"Reconnecting", then nothing</td></tr><tr><td>The agent is gone</td><td>same branch and folder, old conversation; else a new agent with a note</td><td>if it fails</td><td>"Continuing where it stopped"</td></tr><tr><td>The agent had asked a question</td><td>starts nothing until the answer; the answer opens the conversation again</td><td>no</td><td>the question, as before</td></tr><tr><td>The start was asked for but not done</td><td>checks that no session has this id, then starts with a new id</td><td>no</td><td>nothing</td></tr><tr><td>A job, such as an index build</td><td>jobs that are safe to repeat start again; the others get one button</td><td>no</td><td>"Going on after the restart"</td></tr><tr><td>A command or a merge step</td><td>looks first, or asks; see the next section</td><td>no</td><td>nothing, or one question</td></tr></tbody></table></div><p>The old folder is used only when no process works in it any more. Today's manual Continue already checks this, and the same guard is used here. A hands-off card is never continued.</p>
+<h3>Which agent can open its old conversation</h3><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Program</th><th>Command in the catalog</th><th>Where the id comes from</th><th>Open point</th></tr></thead><tbody><tr><td>Claude Code</td><td><code>claude --resume</code></td><td>Sindri chooses it at the start</td><td>none known</td></tr><tr><td>Codex</td><td><code>codex resume</code></td><td>a hook, or the newest session file</td><td>order of the arguments</td></tr><tr><td>Cursor</td><td><code>agent --resume=</code></td><td>only a hook</td><td>no id if the hook never ran</td></tr><tr><td>Antigravity</td><td><code>agy --conversation</code></td><td>its lock file</td><td>order of the arguments</td></tr></tbody></table></div><p>All four commands exist in Sindri's catalog. None is proven on the real program without a person at the terminal. L2 proves each one once and writes the result in the table. A program that fails gets the new-agent path, and the screen says so.</p>
+<h3>This is a race, so it gets a proof</h3>
+<p>The stop, the supervisor's lease, the watcher and the owner's answer can all act at the same moment. L2 and L4 need the repo's TLA+ check (skill <code>formal-verify</code>) before their review. TLA+ is a language to write down states, and its checker tries every order of events.</p>
+<details class="deep-ref"><summary>States and invariants for the spec <span class="hint">specs/tla/StepResume and specs/tla/CardSeat</span></summary><div class="body"><pre>Variables
+  step      in {requested, working, asking, reconnecting, continuing, needs_check, done, failed}
+  session   in {none, starting, alive, dead}       (what tmux says)
+  serve     in {up, down}      lease in 0..Max     tries in 0..2      generation in Nat
+  effect    in {none, started, happened}            receipt in {none, started, done}
+Actions
+  Stop, Crash, Start, Adopt, LeaseEnds, AgentEnds, AgentAsks, Answer, Continue, ContinueFails, OwnerStops, Wake, Update
+Invariants
+  OneAgent        at most one session in {starting, alive} per step, and per card
+  RedAfterTwo     step = failed  =>  tries = 2 or the cap was reached
+  OwnStopIsFree   Stop, Crash and Update never raise tries
+  NoSilentRepeat  effect = happened  =>  the effect starts again only after a look that said "no"
+  QuestionKept    asked and not answered  =>  the question is open
+  StoppedStays    OwnerStops  =>  no start without an act of the owner
+  MessageOnce     each wake text is typed at most once; one of unknown fate is shown
+Liveness (with Sindri up in the end)
+  every cut step ends in working, asking, needs_check, done or failed
+Gap configs: no guard on the folder; try counted on own stop; wake without the unique index; look skipped</pre></div></details><figure class="shot"><img src="mockups/run.png" alt="A run page with one line that continues, and its other four states"><figcaption class="muted">L2: the line of a step after a restart.</figcaption></figure></section><section id="twice"><h2>Publishing, merging and spending never happen twice blindly</h2><figure class="shot diagram"><img src="diagrams/no-twice.svg" alt="After a cut Sindri repeats a harmless step, looks first for a merge or push, or asks"></figure><p>Sindri already writes a receipt before and after a shell command. A cut command is therefore known and is not run again. L3 gives every other step the same, with one word per block: does nothing outside, safe with a key, can be looked up, or nobody can tell. A block without the word asks the owner. (agent default)</p>
+<p>Example. A merge step is cut at 14:02. Sindri asks GitHub: the PR was merged at 14:01:58 with the expected commit. The step ends green. Nothing is merged twice, and nobody is asked.</p>
+<p>Today a step that a crash cut may look alive for up to an hour, because it has no sign of life. That is read in <code>GraphActivityOptions</code>, not measured. L3 adds a sign of life each 20 seconds and a limit of 60. (agent default)</p><figure class="shot"><img src="mockups/needs-check.png" alt="Home asks whether a cut step happened"><figcaption class="muted">L3: the one question that is left.</figcaption></figure></section><section id="engine"><h2>An update may change the engine while runs are open</h2>
+<p>Temporal is the engine that remembers each run. After a start it plays the old events through the new code, and the two must agree. Our code uses markers for that, but no test checks them.</p>
+<p>L7 records real histories and plays them in a test. At a start it plays the open runs first. A run that does not agree is closed as "engine changed" and goes on as a new run from the same step. Steps before it are not repeated. A new Temporal version gets a copy of its database first, and two copies are kept. (agent default)</p></section><section id="wake"><h2>One call reaches the agent of a card</h2><figure class="shot diagram"><img src="diagrams/wake.svg" alt="Text for a card goes to the live agent, waits for a continued one, or wakes the card's Mate"></figure><p>A red check, a comment, the phone and the card's panel all want the same: tell the agent of this card. Today a red PR starts a new agent beside the card's own, and two agents push to one branch (<a href="https://github.com/jthorare/agentic-workflow/issues/5979">#5979</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/6003">#6003</a>, both owned by work).</p>
+<p>The exact contract is in <a href="seams.md">seams.md</a>: fields, answers and refusals with codes. One card has one seat, and the database refuses a second agent on it. The same request twice gives the same answer. The same event wakes once, also after a restart.</p>
+<p>The tables for this exist since migration 0030 and are not wired in yet. L4 adds one column and two unique indexes, and no new table. The wake block is already built on <code>fix/pr-ci-failed-filter</code>. The work team merges that branch first, and L4 extends the block.</p></section><section id="mate"><h2>The Mate stays alive over a restart, and stays stopped when told</h2>
+<p>The PR #6001 is already there. It brings the Mate back with its conversation, and it gives each Sindri home its own Mate. We review, build and merge it; its author built and ran nothing.</p>
+<p>One thing is left. That PR replaces a live Mate at each start, because its tool connection gets a new port and a new secret. L5 keeps both, so a live Mate simply goes on. It also adds Stop. A Mate the owner stopped is never started by Sindri. (owner decision 3)</p><figure class="shot"><img src="mockups/mate.png" alt="The Mate drawer after a restart and when stopped"><figcaption class="muted">L5: both states of the drawer.</figcaption></figure></section><section id="main"><h2>A version of main is good when the Linux box says so</h2><figure class="shot diagram"><img src="diagrams/good-version.svg" alt="From a merge through the full run to a git tag, or to an issue and a repair"></figure><p>A merge builds and runs the tests it touches, nothing more. (owner decision 5) The Linux box then runs everything on the newest main, up to four times a day. It starts a run when main moved and the last run ended, so runs never pile up. (agent default)</p><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>When</th><th>What runs</th><th>Who acts</th></tr></thead><tbody><tr><td>each merge</td><td>whole build, tests of touched projects, format of touched files, a second reviewer</td><td>the author</td></tr><tr><td>up to 4 times a day</td><td>all C# lanes, all bash suites, the engine replay, the sandbox tests, UI checks (L14)</td><td>linux, by itself</td></tr><tr><td>a run is red</td><td>find the first bad commit, three looks for eight commits</td><td>linux</td></tr><tr><td>the cause is known</td><td>repair within 60 minutes, else revert; at once when main does not build or loses data (agent default)</td><td>the team that merged it; linux if it is silent for 60 minutes</td></tr></tbody></table></div><p>A good version is a plain git tag on the commit. No GitHub check is asked. If a tagged version turns out bad, linux deletes the tag and writes it on State of main. The iPhone app does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests. (owner decisions 5 and 10)</p>
+<p>How long does a full run take? On GitHub the jobs add up to about 135 machine minutes, with 9 to 10 for the build and 41 to 51 for the .NET job. On the Linux box it is not measured. L6 measures it first. The target is 60 minutes. (agent default)</p>
+<p>Three ways to cut it, in this order: build once and share it with every suite; run suites side by side as far as the box's build slots allow; look at the five slowest suites. Skipping tests of untouched projects is for merges, never for a good version.</p><figure class="shot"><img src="mockups/health.png" alt="Health with the good version, main, memory, typing and restarts"><figcaption class="muted">L6 and L12: what we read each morning.</figcaption></figure></section><section id="updates"><h2>Updates come last, because each one is a restart</h2>
+<p>An update every few hours is only bearable when a restart stops nothing. So L10 waits for L1, L2, L3, L6, L7, L8 and L9. <a href="https://github.com/jthorare/agentic-workflow/issues/5130">#5130</a> plans a GitHub release. We replace that part: each Sindri builds the tagged source on its own box. (agent default, from owner decision 5)</p>
+<p>The steps: look for a newer tag, build beside the running version, wait for a moment without a merge or publish step, switch, look whether it answers. No answer in 60 seconds means back to the version before, and the bad one is skipped. (agent default) A build someone made by hand is never replaced.</p><figure class="shot"><img src="mockups/updates.png" alt="Settings with the Updates card, and a failed update"><figcaption class="muted">L10: the switch, the history and the way back.</figcaption></figure><figure class="shot"><img src="mockups/starting.png" alt="Three states: starting, not running, newer build installed"><figcaption class="muted">L9: one button each, no command to copy.</figcaption></figure></section><section id="setup"><h2>The first start tells the truth, and the editor shows every exit</h2>
+<p>The setup screens are owned by work. We give them honest states: a first index build that a restart cut reads "going on", and normal first work shows no warning (L11). The workflow editor is ours. A step's named exits can't be connected today, and work needs that for its board workflows, so L15 goes early.</p><figure class="shot"><img src="mockups/editor.png" alt="The workflow editor with named exits and a changeable start"><figcaption class="muted">L15: the editor can say what the engine can do.</figcaption></figure></section><section id="perf"><h2>Performance: the numbers to reach</h2><p>"Today" comes from the issue named in the row, measured on a live install, mostly under load. Targets are agent defaults, except typing, which the issue sets.</p><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>What</th><th>Today</th><th>Target</th><th>Where</th></tr></thead><tbody><tr><td>A key shows on screen, 95 of 100</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5742">#5742</a>: feels unusable; not measured in the app</td><td>under 50 ms, none lost or swapped</td><td>L16</td></tr><tr><td>Memory of serve after a day</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5852">#5852</a>: 6.9 GB after some hours</td><td>under 1 GB and flat</td><td>L12</td></tr><tr><td>Memory asked for by one view rebuild</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5929">#5929</a>: 879 MB</td><td>under 100 MB</td><td>L12</td></tr><tr><td>Open a board</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/6000">#6000</a>: 1,181 ms median; <a href="https://github.com/jthorare/agentic-workflow/issues/5997">#5997</a>: 95 of 100 within 5.9 s</td><td>under 100 ms on the server</td><td>L13, #6013</td></tr><tr><td>Open Reviews</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5996">#5996</a>: 5.3 s median, 95 of 100 within 19.4 s</td><td>under 200 ms</td><td>#6015</td></tr><tr><td>Open one PR</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/6004">#6004</a>: 43 s</td><td>at once if seen before; 2 s if not</td><td>L13</td></tr><tr><td>Worktrees list</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/6005">#6005</a>: 27 s median</td><td>under 200 ms, with its age</td><td>L13</td></tr><tr><td>Index after a merge of 15 files</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5981">#5981</a>: 7 min 53 s; <a href="https://github.com/jthorare/agentic-workflow/issues/5896">#5896</a>: up to 130 min</td><td>under 3 min; none when no code changed</td><td>#5988, then a second look</td></tr><tr><td>Sindri back after a restart</td><td>measure first</td><td>under 10 s, agents at work</td><td>L1, L9</td></tr></tbody></table></div><p>The typing lag has a likely cause. Keys already go to the terminal program over one open connection. Each picture of the screen still starts two programs, one for the size and one for the text. L16 reads both over the open connection. The draft #5750 cut six pictures to one, but its own trace shows the first echo getting slower (252 to 328 ms), so we take its tests and measure again.</p><p>The index is a special case. The owner decided that graphify, the tool that draws the code graph, keeps reading every file. <strong>Do not merge the last two commits of <code>perf/5981-graph-scope</code></strong> (8092baa4be, d8134ed452): they do the opposite. The build must get faster in another way: a build that changes no code file skips it, and copying files out of git gets cheaper.</p></section><section id="own"><h2>Issues we own: 404</h2><p>From the shared list, where each open issue has one team. Wave 1 is what annoys every day (43), wave 2 is updates and their base (21), wave 3 the roadmap (10), wave 4 later (330).</p><p>22 of them stop or badly slow daily use, by the list's judgment. Those come first.</p><h3>Wave 1</h3><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Issue</th><th>What</th><th>Stops daily use</th><th>Where it is done</th></tr></thead><tbody><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6030">#6030</a></td><td>one call that reaches a card's agent; #5979, #6003 wait</td><td>yes</td><td>L4</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6025">#6025</a></td><td>steps continue by themselves after a restart</td><td>yes</td><td>L1</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6005">#6005</a></td><td>Worktrees list takes 27 s</td><td>yes</td><td>L13</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6004">#6004</a></td><td>opening a PR in Reviews takes up to 43 s</td><td>yes</td><td>L13</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6000">#6000</a></td><td>board read takes 1.2 s; work reviews (board files)</td><td>yes</td><td>first: #6019</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5997">#5997</a></td><td>slow board, card and terminal opening; work reviews (board files)</td><td>yes</td><td>first: #6013</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5996">#5996</a></td><td>three slow reads hold back every page</td><td>yes</td><td>first: #6015</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5994">#5994</a></td><td>as #5955 but for a Rex Mate; #6001 leaves it open</td><td>yes</td><td>L5</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5981">#5981</a></td><td>graphify reads the whole repo each build</td><td>yes</td><td>first: #5988, then a second look</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5978">#5978</a></td><td>poller calls a passing PR red after a cancelled check</td><td>yes</td><td>first: work merges the branch (its PR 0)</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5977">#5977</a></td><td>step fails when views lag one event</td><td>yes</td><td>first: #5987</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5975">#5975</a></td><td>worktree create blocks every command for over a minute</td><td>yes</td><td>first: #6002</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5966">#5966</a></td><td>Mate loses conversation and tools at every restart</td><td>yes</td><td>first: #6001, after #5874</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5960">#5960</a></td><td>bug-fix engine drops a working fix when judge says partial</td><td>yes</td><td>first: #5992</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5955">#5955</a></td><td>Mate reads running after its agent ended</td><td>yes</td><td>first: #6001</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5954">#5954</a></td><td>two Sindris take one Rex Mate</td><td>yes</td><td>first: #6001</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5896">#5896</a></td><td>index build runs 16 to 130 minutes per merge</td><td>yes</td><td>first: #5988</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5852">#5852</a></td><td>serve grows to 6.9 GB; memory</td><td>yes</td><td>L12</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5792">#5792</a></td><td>two Sindris share one tmux server; one stops the other's Mate</td><td>yes</td><td>first: #6001</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5769">#5769</a></td><td>Open in Rex must show the session; mac checks real Rex</td><td>yes</td><td>first: #5788</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5742">#5742</a></td><td>typing lag in terminals (Wall, Mate)</td><td>yes</td><td>L16</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5680">#5680</a></td><td>install stops a running index build</td><td>yes</td><td>first: #5995</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6026">#6026</a></td><td>all tests on main; versions that pass get a git tag</td><td></td><td>L6</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6009">#6009</a></td><td>plain rerun starts two agents; do it with "no step runs twice"</td><td></td><td>L3</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5991">#5991</a></td><td>map step reads failed after a restart; needs #5680</td><td></td><td>L11</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5929">#5929</a></td><td>879 MB per view rebuild; part of #5852</td><td></td><td>L12</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5843">#5843</a></td><td>editor can't connect named exits; work's board definitions need it</td><td></td><td>L15</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5770">#5770</a></td><td>cleanup deletes untracked files; data loss, small fix</td><td></td><td>first: small fix</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5666">#5666</a></td><td>map build holds every file's text in memory</td><td></td><td>L12</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5664">#5664</a></td><td>full JSON context file blocks every team's new route</td><td></td><td>L0</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5615">#5615</a></td><td>flaky board test, fixed in the same PR</td><td></td><td>first: #5569</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5593">#5593</a></td><td>validate passes graphs that fail when run</td><td></td><td>L15</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5576">#5576</a></td><td>33 tests fail on main; needed for tagged versions</td><td></td><td>first: #5569</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5561">#5561</a></td><td>team 5 handoff; its open PRs pass to linux</td><td></td><td>first: all of team 5</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5403">#5403</a></td><td>skill step may be refused its own commands</td><td></td><td>first: small fix</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/4363">#4363</a></td><td>fix merged (#4433); needs the big-map check on work's Mac</td><td></td><td>first: check only</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/4050">#4050</a></td><td>shared PublicAPI files make every team's PRs conflict</td><td></td><td>L0</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3802">#3802</a></td><td>Reviews page parses every patch on the UI thread</td><td></td><td>L13</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3080">#3080</a></td><td>ended run still shows Running</td><td></td><td>L15</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3075">#3075</a></td><td>editor can't change a trigger</td><td></td><td>L15</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/2862">#2862</a></td><td>queue is downloaded whole at every refresh</td><td></td><td>L13</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/2776">#2776</a></td><td>long lists build every row; partly done (#3929)</td><td></td><td>L13</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/2775">#2775</a></td><td>each event re-reads about 10 views; parent of #5996</td><td></td><td>L13</td></tr></tbody></table></div><h3>Wave 2</h3><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Issue</th><th>What</th><th>Stops daily use</th><th>Where it is done</th></tr></thead><tbody><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6016">#6016</a></td><td>a stop kills git mid-create; a broken tree is handed out</td><td></td><td>L1</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/6012">#6012</a></td><td>three installs in one index build raise an alarm; follow-up to 5995</td><td></td><td>L11</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5702">#5702</a></td><td>Linux parity tracker; install and smoke test first</td><td></td><td>L14</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5701">#5701</a></td><td>install and start test on Linux</td><td></td><td>L14</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5677">#5677</a></td><td>31 of 58 UI checks red; needed for tagged versions</td><td></td><td>L14</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5669">#5669</a></td><td>UI checks can spend a paid Jev call</td><td></td><td>L14</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5662">#5662</a></td><td>stale UI check, part of #5677; test repair</td><td></td><td>L14</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5650">#5650</a></td><td>UI checks can spend real model calls</td><td></td><td>first: #5655</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5640">#5640</a></td><td>18 sandbox tests never run in the full test run</td><td></td><td>L14</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5193">#5193</a></td><td>Mac bash suites red; mac runs the proof</td><td></td><td>L14</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5130">#5130</a></td><td>the automatic updates themselves; needs resume first</td><td></td><td>L10</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3703">#3703</a></td><td>System card says Not running while starting</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3688">#3688</a></td><td>Home tab loses its selected look after an outage</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3672">#3672</a></td><td>starting Sindri reads as Not running; seen at each update</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3663">#3663</a></td><td>show the wait while Sindri starts; same card as #3672</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3645">#3645</a></td><td>no test runs the real process starter; with #3644</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3644">#3644</a></td><td>serve started by the app can die without perl</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3183">#3183</a></td><td>fresh install shows a warning for normal first work</td><td></td><td>L11</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3055">#3055</a></td><td>Start button exists; Unreadable and Not responding still lack one</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3052">#3052</a></td><td>running build older than installed: one-click restart</td><td></td><td>L9</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/3051">#3051</a></td><td>first-run time measured; the record is left</td><td></td><td>L11</td></tr></tbody></table></div><h3>Wave 3, by epic</h3><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Epic</th><th>What</th></tr></thead><tbody><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5696">#5696</a></td><td>any step on any subscription; phase 2 branch open</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5511">#5511</a></td><td>control plane hardening; rest of the packet</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5510">#5510</a></td><td>executor tool layer; merged but off by default</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5266">#5266</a></td><td>instruction sources and retirement: context and memory</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5265">#5265</a></td><td>plans to graphs and preview: engine; card view: needs work</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5263">#5263</a></td><td>verification engine; can start, #5247 is closed</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5262">#5262</a></td><td>counting in the engine; card view: needs work</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5261">#5261</a></td><td>roadmap umbrella; projects split between linux and work</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5222">#5222</a></td><td>PR readiness and self-evolution; owner questions open</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/4920">#4920</a></td><td>usage limits, proxy, shared memory; live wall</td></tr></tbody></table></div><p>Wave 4: 330 issues with the label <code>team:linux</code> and no wave label. We take one only when it is hit in daily use, or when a PR touches its file anyway.</p></section><section id="prs"><h2>The open PRs first, then 17 new ones</h2><p>"Review, build, merge" for work that exists. The list is of 23 December, 12:00; it changes by the hour, so look again before you start.</p><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Group</th><th>PRs and branches</th><th>Closes</th><th>Watch out</th></tr></thead><tbody><tr><td>First, so that main can be green</td><td>#5569 (format and 33 tests), #5933, #5888, #5655, #5806</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5576">#5576</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/5615">#5615</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/5650">#5650</a></td><td>without #5569 no version can be tagged</td></tr><tr><td>Daily stops</td><td>#5874 then #6001; #5987, #6002, #5992, #5995, #5788</td><td>see the table above</td><td>#6001 has its rework and a second reading at 4819d01a92, but was never built. <a href="https://github.com/jthorare/agentic-workflow/issues/5387">#5387</a> is fixed on main already: close it, merge no branch</td></tr><tr><td>Speed</td><td>#5988, #6015, #6014; then #6019; then #6013</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5896">#5896</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/6000">#6000</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/5996">#5996</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/2775">#2775</a>, <a href="https://github.com/jthorare/agentic-workflow/issues/5997">#5997</a></td><td>their commits say untested. Work has read #6019 and #6013. #6019 holds the commits of #5985, #5986, #5998 and <code>fix/pr-ci-failed-filter</code>: merge those four first, then #6019. #6013 comes after them and after #5989, and keeps <code>run.BeforeDone</code> in the signature. For <a href="https://github.com/jthorare/agentic-workflow/issues/5981">#5981</a> see the warning under Speed</td></tr><tr><td>Phone and remote of team 5</td><td>#5870, #5885, #5891, #5902, #5920; then the branches team5/phone-design-findings, team5/mate-chat-routes and team5/phone-mate-chat-next</td><td>linux finishes them, the files are mac's after that</td><td>#5937 and #5873 are on main, with #5980 inside #5937. mac checks on main, after the merge. The two chat branches come after #6001</td></tr><tr><td>Two small fixes without a card</td><td><a href="https://github.com/jthorare/agentic-workflow/issues/5770">#5770</a> (cleanup deletes untracked files), <a href="https://github.com/jthorare/agentic-workflow/issues/5403">#5403</a> (a skill step is refused its own commands)</td><td>themselves</td><td>#5770 loses data, so it is the very first fix</td></tr></tbody></table></div><h3>Order of the new ones</h3><figure class="shot diagram"><img src="diagrams/pr-dag.svg" alt="Order of the pull requests from the open ones to automatic updates"><figcaption class="muted">L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them.</figcaption></figure><!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>A · Use it daily</h3><span class="tag">L0</span></div><div class="prs">
+<div class="pr" data-pr="0" tabindex="0" role="button" aria-label="Open PR 0 deep dive"><span class="k">0</span><div class="t"><b>L0 · Two files stop blocking every PR</b><span>Gives each team its own JSON context and its own public API file per area.</span></div><div class="rb"><b>Rollback</b>revert the commit; no data changes</div></div>
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>L1 · Agents keep running when Sindri restarts</b><span>Stop, restart and install no longer end the agent sessions.</span></div><div class="rb"><b>Rollback</b>the profile key <code>launch.keepOnStop: false</code> brings today's stop back</div></div>
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>L2 · A lost step continues by itself</b><span>When a step's session is gone, Sindri starts the agent again in the same folder and branch with its old conversation.</span></div><div class="rb"><b>Rollback</b>the patch marker keeps old runs on the old path; the profile key <code>workflows.resume: off</code> stops new recoveries</div></div>
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>L3 · No step does its work twice</b><span>Each block says what happens when it runs twice (seam 5).</span></div><div class="rb"><b>Rollback</b>the patch marker; a block without the field asks the owner, the safe side</div></div>
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>L4 · Wake the agent of a card</b><span>One call reaches the agent that belongs to a card: the live one, the one being continued, or the card's Mate.</span></div><div class="rb"><b>Rollback</b>the route is new; the block's old form stays</div></div>
+<div class="pr" data-pr="5" tabindex="0" role="button" aria-label="Open PR 5 deep dive"><span class="k">5</span><div class="t"><b>L5 · The Mate stays, and stays stopped when told</b><span>The open PR brings the Mate back with its conversation, but it replaces a live one at each start.</span></div><div class="rb"><b>Rollback</b>delete the saved port file; the Mate is replaced at start as before</div></div>
+<div class="pr" data-pr="8" tabindex="0" role="button" aria-label="Open PR 8 deep dive"><span class="k">8</span><div class="t"><b>L8 · A sandboxed agent keeps its network over a restart</b><span>A sandboxed session reaches the network through a proxy inside Sindri.</span></div><div class="rb"><b>Rollback</b>the key of L1, <code>launch.keepOnStop</code>, set to <code>unsandboxed</code></div></div>
+<div class="pr" data-pr="12" tabindex="0" role="button" aria-label="Open PR 12 deep dive"><span class="k">12</span><div class="t"><b>L12 · Serve stays small</b><span>Finds what holds 6.9 GB and removes it.</span></div><div class="rb"><b>Rollback</b>three commits, one per cause</div></div>
+<div class="pr" data-pr="13" tabindex="0" role="button" aria-label="Open PR 13 deep dive"><span class="k">13</span><div class="t"><b>L13 · Pages answer from what Sindri already knows</b><span>No page waits for git, GitHub or a model.</span></div><div class="rb"><b>Rollback</b>one commit per page</div></div>
+<div class="pr" data-pr="15" tabindex="0" role="button" aria-label="Open PR 15 deep dive"><span class="k">15</span><div class="t"><b>L15 · The workflow editor can say what the engine can do</b><span>In the editor a step's named exits can be connected and a trigger can be changed.</span></div><div class="rb"><b>Rollback</b>one commit per issue</div></div>
+<div class="pr" data-pr="16" tabindex="0" role="button" aria-label="Open PR 16 deep dive"><span class="k">16</span><div class="t"><b>L16 · A key shows on screen at once</b><span>Typing in an embedded terminal feels like a real one: 95 of 100 keys show within 50 ms.</span></div><div class="rb"><b>Rollback</b>the old way stays as the fallback when the connection is lost</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>B · Main stays good</h3><span class="tag">L6</span></div><div class="prs">
+<div class="pr" data-pr="6" tabindex="0" role="button" aria-label="Open PR 6 deep dive"><span class="k">6</span><div class="t"><b>L6 · Main has a version we know is good</b><span>The Linux box runs all tests on the newest main up to four times a day and pushes a git tag on each commit that passes (seam 6).</span></div><div class="rb"><b>Rollback</b>stop the timer; the last tag stays</div></div>
+<div class="pr" data-pr="7" tabindex="0" role="button" aria-label="Open PR 7 deep dive"><span class="k">7</span><div class="t"><b>L7 · Old runs survive a new engine</b><span>A run that started on an old build goes on under the new one.</span></div><div class="rb"><b>Rollback</b>the build stays on the old engine: the check runs before the switch</div></div>
+<div class="pr" data-pr="14" tabindex="0" role="button" aria-label="Open PR 14 deep dive"><span class="k">14</span><div class="t"><b>L14 · The full run tests what we ship, in an hour</b><span>The full run covers the parts nobody runs today: the 58 UI checks, the 18 tests with a real sandbox, install and first start on Linux.</span></div><div class="rb"><b>Rollback</b>a suite can be marked 'reported, not counted' with an issue number and an end date</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>C · Updates by themselves</h3><span class="tag">L9</span></div><div class="prs">
+<div class="pr" data-pr="9" tabindex="0" role="button" aria-label="Open PR 9 deep dive"><span class="k">9</span><div class="t"><b>L9 · Sindri says it is starting, and has a button</b><span>While Sindri starts, the app says 'Starting' with the step, never 'Not running'.</span></div><div class="rb"><b>Rollback</b>each screen change is its own commit</div></div>
+<div class="pr" data-pr="10" tabindex="0" role="button" aria-label="Open PR 10 deep dive"><span class="k">10</span><div class="t"><b>L10 · Sindri updates itself</b><span>Each Sindri looks for a newer good version every 30 minutes, builds it in the background and switches when no step is in its last seconds.</span></div><div class="rb"><b>Rollback</b>the switch in Settings; the build before stays on disk</div></div>
+<div class="pr" data-pr="11" tabindex="0" role="button" aria-label="Open PR 11 deep dive"><span class="k">11</span><div class="t"><b>L11 · The first start tells the truth</b><span>A first index build that a restart cut reads as 'going on', not as 'failed'.</span></div><div class="rb"><b>Rollback</b>each issue is its own commit</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END --><h3>Then the roadmap, one line per PR</h3><p>From <a href="https://github.com/jthorare/agentic-workflow/issues/5261">#5261</a>. The design of each is in <code>docs/sindri/outcomes</code>. #5264 and #5267 are owned by work.</p><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Epic</th><th>PRs in order</th><th>What another team does</th></tr></thead><tbody><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5262">#5262</a> Observability</td><td>count eligible outcomes (PR 2); trace decisions and retries to the first case (PR 3)</td><td>the card view: work</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5263">#5263</a> Verification</td><td>bind a result to one requirement; verify it against the tested change; show which input changed it</td><td>the card view: work</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5265">#5265</a> Composition</td><td>typed plans to graphs; check contracts between workflows; preview before activation</td><td>the preview's place on the board: work</td></tr><tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5266">#5266</a> Knowledge</td><td>track the source of guidance; when to retire it; review a deletion</td><td>nothing</td></tr></tbody></table></div><p>Several of these need 20 to 30 real cases before they count as done. Our own board gives them, so counting starts with the first card.</p><h3>Two sweeps close the work</h3><p>After the last PR comes the performance sweep: every screen of this packet is measured in the real app against the table above. Then the bug sweep: every screen is walked with empty data, bad input, a slow network and a narrow window. The work is done when both checks pass.</p></section><section id="qa"><h2>Tests and checks, with numbers</h2><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Check</th><th>Number to reach</th><th>How</th></tr></thead><tbody><tr><td>Survives a restart</td><td>20 of 20 restarts with 5 agents at work, no card red</td><td>a script on the linux board, each night in the first two weeks</td></tr><tr><td>Survives a crash</td><td>10 of 10 with the process killed</td><td>the same script</td></tr><tr><td>No double effect</td><td>0 in 200 cuts at random moments</td><td>stub GitHub, the merge, push and PR steps</td></tr><tr><td>One agent per card</td><td>0 doubles in 10,000 parallel wakes</td><td>real SQLite file, stub agent</td></tr><tr><td>Full run</td><td>60 min, and 0 suites that nobody counts</td><td>L14</td></tr><tr><td>Flaky tests</td><td>each has an issue; none is retried in silence</td><td>the full run lists a test that is red once and green once</td></tr><tr><td>Used for real</td><td>each card has its line, done before "done"</td><td>the row "Used for real" in every card</td></tr></tbody></table></div><p>Each number is an agent default.</p></section><section id="accept"><h2>Accepted when</h2><ul>
+<li>When the owner installs a new build while agents work, Sindri shall go on watching every live agent without ending it.</li>
+<li>If an agent session is gone after a start, Sindri shall continue its step on the same branch, with the old conversation where the program can open it.</li>
+<li>If two continuations of a step failed, Sindri shall turn the step red and ask the owner.</li>
+<li>When a step was cut that merges, publishes or spends, Sindri shall look whether it happened before it repeats it.</li>
+<li>While a question waits, Sindri shall start no agent for that step.</li>
+<li>Where the owner stopped the Mate, Sindri shall leave it stopped after every start.</li>
+<li>When two callers wake one card at once, Sindri shall have at most one agent on that card.</li>
+<li>When a commit of main passes the full run, the Linux box shall push a good-version tag on it.</li>
+<li>When a new good version is tagged, Sindri shall install it by itself and return to the version before if it does not start.</li>
+</ul></section><section id="risks"><h2>What can go wrong</h2><div class="plate scroll"><table style="min-width:620px"><thead><tr><th>Risk</th><th>What we do</th></tr></thead><tbody><tr><td>An agent program refuses to open an old conversation</td><td>a new agent with a note; shown on the card; the table above names the program</td></tr><tr><td>A big old change comes in with the open branches</td><td>they are merged one by one, each read by a second agent, none in a bundle</td></tr><tr><td>The Linux box is off</td><td>no new tag; the last one stays, and Health shows its age</td></tr><tr><td>The full run eats the box while agents build</td><td>it waits for a build slot like everything else, and it stops at 8 GB of free memory</td></tr><tr><td>Two teams change one file</td><td>the table in seams.md; the second to merge does the work</td></tr><tr><td>A schema change can't go back</td><td>an update keeps a copy of the ledger before a new migration; going back uses the copy only if nothing was written since</td></tr></tbody></table></div></section><section id="decisions"><h2>Decisions</h2><div class="dd"><span class="id">D1</span>Three teams by area. A fault in another area becomes an issue for that team.</div><div class="dd"><span class="id">D2</span>After a restart: reconnect to live agents, else continue on the saved branch with the old conversation. Red after two failed tries. Publish, merge and spend are never repeated unchecked.</div><div class="dd"><span class="id">D3</span>The Mate the same way. A Mate the owner stopped stays stopped.</div><div class="dd"><span class="id">D4</span>A card's place for typing goes to the step's agent, else to the card's own Mate.</div><div class="dd"><span class="id">D5</span>Merge fast, repair after. The linux team tests main, repairs it and tags good versions. Plan as if GitHub's checks don't exist.</div><div class="dd"><span class="id">D6</span>The board workflows come into this repo, cleaned. (work)</div><div class="dd"><span class="id">D7</span>Order: daily annoyances, automatic updates, roadmap.</div><div class="dd"><span class="id">D8</span>Linux and work each keep a live board for this repo.</div><div class="dd"><span class="id">D9</span>The owner is asked about money, keys, sign-ins, deleting, security rules and product choices, and sees each screen before it is built.</div><div class="dd"><span class="id">D10</span>A good version is a plain git tag, with no signing key. The Mac publishes the iPhone app without waiting for it.</div><div class="dd"><span class="id">D11</span>Agents may work on for 30 minutes while Sindri is away.</div><div class="dd"><span class="id">D12</span>Automatic updates are on by default only after one quiet week on our own board.</div><div class="dd"><span class="id">D13</span>The seven pictures on the product page are approved.</div><p class="muted">All thirteen are the owner's, shortened. D1 to D9 come from the confirmed plan, D10 to D13 from the answers of 23 December. Everything else on this page is an agent default.</p></section><section id="grow"><h2>How this packet grows</h2><ol>
+<li><strong>A new issue</strong> gets one team label. If it stops daily use it goes in wave 1 and to the top. Otherwise it waits in wave 4.</li>
+<li><strong>A new PR</strong> takes the next free key, L17 on. Add <code>prs/pr-NN.md</code> with the same rows as the others, then build the pages again.</li>
+<li><strong>A seam</strong> changes only in <code>seams.md</code>, in a PR that the teams named there have answered.</li>
+<li><strong>A done card</strong> keeps its file. The line "Used for real" gets a link to the comment that shows it.</li>
+<li><strong>Each Monday</strong> the team reads its five numbers and moves what hurts most to the top.</li></ol>
+<p>Shared files: one table for all three teams, in <a href="seams.md">seams.md</a>, section 8.</p></section>
+</main></div><!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-0" data-title="PR 0 · L0 · Two files stop blocking every PR"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L0.</b> Issues: #5664, #4050.</p>
+<p>Gives each team its own JSON context and its own public API file per area. A new route no longer meets the 300-line limit or a merge conflict. No behaviour changes.</p>
+<p>Rollback: revert the commit; no data changes.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Host/SindriJsonContext.cs</td><td>closed for new rows; the rows of one area move out</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/SindriJsonContext.Engine.cs, .Boards.cs, .Remote.cs (new)</td><td>three separate context classes, not partial files of one class: the generator refuses those</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Composition.cs:45,91 and LoopbackBinding.cs:72,74</td><td>chain the new contexts into the options</td></tr><tr><td>*/PublicAPI.Unshipped.txt</td><td>keep the union merge; sort on build so that a merge leaves no duplicate line</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Every route's request and response type goes through these options. Readers: the HTTP host, the CLI client and the event stream.</p>
+<h2>Tests</h2>
+<ul><li>JsonContexts_cover_every_route_type: each request and response type is found in one of the contexts</li><li>JsonContexts_have_no_type_twice: two contexts never describe one type</li><li>API goldens: no answer changes by a byte</li></ul>
+<h2>Needs from other PRs</h2>
+<p>Nothing.</p>
+<h2>Used for real</h2>
+<p>The author adds one real route after it and touches no shared file. <code>work</code> adds its next board route.</p>
+<h2>What can go wrong</h2>
+<p>A type falls out of the options and a route answers 500. The first test names it.</p></template>
+<template id="pr-1" data-title="PR 1 · L1 · Agents keep running when Sindri restarts"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L1.</b> Issues: #6025, #6016; part of #5130's base; the reason behind #5561's restart faults.</p>
+<p>Stop, restart and install no longer end the agent sessions. The next start finds each session and goes on watching it. <code>sindri stop --agents</code> still ends them, on purpose. This PR covers sessions without a sandbox; L8 adds the sandbox's network. Until L8, a sandboxed session is ended as today, and L2 continues it.</p>
+<p>Rollback: the profile key <code>launch.keepOnStop: false</code> brings today's stop back.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Features/StopProcess/ServeWork.cs</td><td>EndSessions runs only for <code>--agents</code>, for sandboxed launches until L8, and when the owner removes Sindri</td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Launch/Launcher.Stop.cs</td><td>StopAll takes the set of launches to end</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Launch/ILaunchShutdown.cs</td><td>the contract text changes: a session may outlive the process for 30 minutes, under its wrap</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/Launching/LaunchRecovery.cs</td><td>asks tmux at once whether an adopted session exists; gone means lost now, not after 120 s</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Commands/SessionWrap/**</td><td>the wrap holds a lease: no answered heartbeat for 30 min ends the agent and writes the end to a file in the launch folder</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/CreateWorktree/CreateWorktreeService.cs</td><td>a stop lets a running git finish, as a removal does; a half-made tree is not handed out (#6016)</td></tr><tr><td>scripts/install-cs.sh</td><td>keeps every build that a live wrap runs from</td></tr><tr><td>scripts/lib/sindri-open-runs.sh</td><td>says 'agents keep running' and no longer asks</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Callers of StopAll: ServeWork.EndSessions and ServeCommand. The Temporal watch activity already retries without an end, so a live session needs no workflow change.</p>
+<h2>Tests</h2>
+<ul><li>Stop_leaves_an_unsandboxed_session_running: the tmux session has the same pid after the stop</li><li>Recover_adopts_a_live_session_and_the_run_goes_on: a real tmux, a stub agent, two serve starts</li><li>Recover_ends_a_gone_session_at_once: no 120 s wait</li><li>Wrap_ends_the_agent_after_the_lease: a fake clock at 30 min; the end file says <code>unsupervised</code></li><li>Stop_lets_a_worktree_create_finish: the next create of the branch gets a whole tree (#6016)</li><li>Install_keeps_a_build_a_live_wrap_uses: bash suite of install-cs</li><li>Step_time_does_not_count_while_serve_was_down: the step's own limit moves by the gap</li></ul>
+<h2>Needs from other PRs</h2>
+<p>Nothing. <code>mac</code>: runs the proof on macOS.</p>
+<h2>Used for real</h2>
+<p>The author installs a new build while an agent of the linux board writes code, and the same terminal goes on. <code>work</code> does the same on its board.</p>
+<h2>What can go wrong</h2>
+<p>A session nobody watches spends usage for up to 30 minutes. The lease bounds it. The usage is read from the transcript at the next start.</p></template>
+<template id="pr-2" data-title="PR 2 · L2 · A lost step continues by itself"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L2.</b> Issues: #6025; decision 2 of the owner.</p>
+<p>When a step's session is gone, Sindri starts the agent again in the same folder and branch with its old conversation. If the program can't open the old conversation, a new agent starts with a note of what is done. The step turns red only after two failed tries. A question that waits stays open, and no agent starts until it is answered.</p>
+<p>Rollback: the patch marker keeps old runs on the old path; the profile key <code>workflows.resume: off</code> stops new recoveries.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Workflows/GraphAgentLoop.*.cs</td><td>after <code>lost</code> or <code>exit without a result</code>: recover, behind <code>Workflow.Patched("agent-step-recover-1")</code></td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/AgentNodeLaunching.cs</td><td>Resume works for run_skill too, not only run_agent</td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/AgentTimerActivities.cs</td><td>the resume code of the timers moves to one shared activity</td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/ContinuedStep.cs</td><td>writes the note for a new conversation</td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/GraphRunRecovery.cs</td><td>a run Temporal doesn't know is continued as a new run, not failed</td></tr><tr><td>specs/tla/StepResume/ (new)</td><td>the state machine and its invariants</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/Views/Workflows/**</td><td>the node's line with the words of seam 4</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Uses IContinuationGuard (session gone and no process in the folder), CardAutomationGate and NodeRunAddress for the launch id. Readers of the node state: run page, board card, phone.</p>
+<h2>Tests</h2>
+<ul><li>Lost_session_resumes_the_same_conversation: for each of the four agent programs, with a stub that checks the arguments</li><li>Unknown_conversation_starts_new_with_a_note: the note names branch, last commit and last step output</li><li>Two_failed_tries_turn_the_step_red: and one failed try does not</li><li>Sindris_own_stop_is_not_a_try: ten restarts in a row leave try at 0</li><li>Waiting_question_starts_no_agent: the answer after a restart resumes the conversation</li><li>Requested_launch_starts_again_with_a_new_id: SND-LAUNCH-007 no longer ends the step</li><li>Handsoff_card_is_not_continued: the card's rule wins</li><li>TLC: StepResume and its gap configs: at most one live agent per step; red only after two counted tries; no question lost</li></ul>
+<h2>Needs from other PRs</h2>
+<p>L1 for the live case. Tells <code>work</code> and <code>mac</code> when the <code>recovery</code> field is on main.</p>
+<h2>Used for real</h2>
+<p>The author kills the session of a step on the linux board, then restarts the box, and the card finishes without a click. <code>work</code> tries it with Codex.</p>
+<h2>What can go wrong</h2>
+<p>Resume by id is not proven on the real programs without a person at the terminal. One run per program with a paid call is part of the proof, inside the usage we have.</p></template>
+<template id="pr-3" data-title="PR 3 · L3 · No step does its work twice"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L3.</b> Issues: #6025, #6009.</p>
+<p>Each block says what happens when it runs twice (seam 5). After a cut, Sindri repeats the harmless ones and looks first for merge, push, PR and comment. It asks the owner when nobody can tell. A plain rerun of a run that still has a live agent no longer starts a second one (#6009). A cut block is noticed within a minute, not after an hour.</p>
+<p>Rollback: the patch marker; a block without the field asks the owner, the safe side.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Blocks/IGraphBlock.cs</td><td>new member <code>Effect</code> with the default <code>Once</code></td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/GraphNode.cs</td><td>an optional <code>effect</code> on a node; today the reader refuses the unknown field</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Blocks/**</td><td>one line per block; a table in the docs lists all</td></tr><tr><td>templates/workflows/**</td><td>the two command steps get <code>effect</code>: the plan <code>read</code>, the apply <code>once</code>. <code>work</code> sees this part</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Timers/ICommandReceipts.cs</td><td>receipts for every block that is not <code>read</code>, not only <code>command_gate</code></td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/GraphActivityOptions.cs</td><td>a heartbeat limit of 60 s for blocks; still one attempt by Temporal</td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/ReceiptedCommandGate.cs</td><td>becomes the one gate for receipts</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/**/NeedsCheck</td><td>the question with what Sindri found, and the answers 'It happened' and 'Run it again'</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Migration 0031 already holds command receipts. A column <code>effect</code> and a column <code>found</code> go on that table; no new table.</p>
+<h2>Tests</h2>
+<ul><li>Rerun_with_a_live_agent_is_refused: with the link to that agent (#6009)</li><li>Every_block_declares_its_effect: an architecture test over the registry</li><li>A_shipped_command_step_without_effect_fails: reads every file in templates/workflows</li><li>Cut_merge_looks_before_it_merges: merged already: the step ends green and merges nothing</li><li>Cut_push_compares_the_remote_sha: same sha: done</li><li>Cut_shell_command_asks_the_owner: and runs nothing</li><li>Cut_block_is_seen_within_a_minute: fake clock</li><li>TLC: no effect done twice without a look: second invariant set of StepResume</li></ul>
+<h2>Needs from other PRs</h2>
+<p>Nothing. <code>work</code> W2 sets <code>effect</code> in the board workflows it brings in. Of the 107 steps shipped today, 2 would still ask after a cut.</p>
+<h2>Used for real</h2>
+<p>The author pulls the plug during a real merge step of a linux card and reads what the card says. <code>work</code> checks its Linear steps.</p>
+<h2>What can go wrong</h2>
+<p>A wrong <code>read</code> on a block with effects. The registry test needs a written reason for each <code>read</code>.</p></template>
+<template id="pr-4" data-title="PR 4 · L4 · Wake the agent of a card"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L4.</b> Issues: #6030; server half of #5979 and #6003 (both owned by work).</p>
+<p>One call reaches the agent that belongs to a card: the live one, the one being continued, or the card's Mate. It never starts a second agent. The exact contract is seam 1 and 2. One block does it in workflows, <code>board_card_wake</code>. No second one is built, and #6003 uses this one too.</p>
+<p>Rollback: the route is new; the block's old form stays.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Features/WakeCardAgent/ (new)</td><td>request, response, service</td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Launch/CardStageLaunches.cs</td><td>is wired in; takes later turns, paused to live, and the stage <code>@mate</code></td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Launch/LauncherServiceCollectionExtensions.cs:50</td><td>registers it</td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/00NN_card_seat.sql</td><td>a partial unique index on card_id for starting, live and stopping; a column event_key with a unique index per card</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/Boards/BoardCardWaker.cs</td><td><code>event</code>, <code>eventKey</code>, <code>whenNone</code></td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Boards/ICardMateBrief.cs (new)</td><td>the port that <code>work</code> fills; a plain default ships here</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Remote/RemoteScope.cs</td><td>the phone may call both routes</td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Launch/** (prompt hook)</td><td><code>.owner-prompted</code> with an id and a time, for the card's Mate too</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Builds on card_stage_session and card_stage_turn (migration 0030), CardAutomationGate, CardReplyTargets and ReplyToCardService. The work team merges <code>fix/pr-ci-failed-filter</code> first (its PR 0).</p>
+<h2>Tests</h2>
+<ul><li>Two_wakes_at_once_start_one_agent: 100 pairs in parallel against a real SQLite file</li><li>Same_request_id_answers_the_same: and sends nothing</li><li>Same_event_key_wakes_once_across_a_restart: two workflows, one event</li><li>Live_agent_gets_the_text_at_the_end_of_its_turn: delivered or queued</li><li>Step_start_asks_the_card_Mate_to_leave: the step starts only after the Mate's end is proven</li><li>Open_question_without_an_agent_routes_to_wake: and the seat carries the question and its choices</li><li>Handsoff_refuses_with_SND_BOARD_003: and the block leaves by skip</li><li>TLC: CardSeat: one live agent per card; no message lost or sent twice</li></ul>
+<h2>Needs from other PRs</h2>
+<p><code>work</code> PR 0 (the wake block). Then <code>work</code> W8, W9, W10 and <code>mac</code> M6 build on this.</p>
+<h2>Used for real</h2>
+<p>A red check on a linux PR wakes the agent of its card. <code>work</code> builds the card's Mate on it, <code>mac</code> answers from the phone.</p>
+<h2>What can go wrong</h2>
+<p>Two Sindri homes watch one repo and both wake an agent. The event key is per home. The packet names one home per repo and board.</p></template>
+<template id="pr-5" data-title="PR 5 · L5 · The Mate stays, and stays stopped when told"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L5.</b> Issues: #5994; closes the rest of #5966 after its PR.</p>
+<p>The open PR brings the Mate back with its conversation, but it replaces a live one at each start. After this PR a live Mate just goes on, because its tool connection keeps its port and its secret. A Stop button ends it, and a stopped Mate stays stopped. A Mate shown in Rex whose agent ended reads stopped.</p>
+<p>Rollback: delete the saved port file; the Mate is replaced at start as before.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Mate/**</td><td>the forwarder's port and secret in <code>&lt;home&gt;/mate/</code>, mode 600; a taken port falls back to replace and resume</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/Mate/MateKeeper.cs</td><td>adopts a live Mate; <code>wanted: false</code> starts nothing</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Endpoints/Mate*</td><td>POST /sindri/mate/stop</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/Views/Mate/MateDrawer.axaml</td><td>Stop, Start, New conversation, and one line of note</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>MateKeeper, FileMateRecordStore and MateRunner come from <code>fix/5966-mate-survives</code>.</p>
+<h2>Tests</h2>
+<ul><li>Live_Mate_is_adopted_not_replaced: same pid after a restart, and a tool call works</li><li>Stopped_Mate_stays_stopped: over three starts</li><li>Taken_port_replaces_and_resumes: same conversation id</li><li>Ended_Rex_Mate_reads_stopped: #5994</li><li>Old_secret_is_refused_after_New_conversation: the secret changes</li></ul>
+<h2>Needs from other PRs</h2>
+<p>#5874, then #6001, are merged. #6001 stands at 4819d01a92: the rework that #5873 asked for is in it and was read. It is not built yet, so build it on main first.</p>
+<h2>Used for real</h2>
+<p>The author asks the Mate something, installs a build, and asks a follow-up question that needs the first answer. <code>mac</code> does it from the phone.</p>
+<h2>What can go wrong</h2>
+<p>A secret on disk can be read by a program of the same user. The same user can already read the Mate's terminal. The file has mode 600 and the secret opens only the Mate's tools.</p></template>
+<template id="pr-6" data-title="PR 6 · L6 · Main has a version we know is good"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L6.</b> Issues: #6026; needed by #5130.</p>
+<p>The Linux box runs all tests on the newest main up to four times a day and pushes a git tag on each commit that passes (seam 6). A red run names the commit that broke main, opens one issue and tells the team that merged it.</p>
+<p>Rollback: stop the timer; the last tag stays.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>scripts/main-watch.sh (new)</td><td>fetch, build once, run the suites; push the tag, or look for the cause</td></tr><tr><td>scripts/ci/full-run.json (new)</td><td>the list of suites with their measured time, the phone app's and the remote link's tests too</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/RunDoctor/**</td><td>a row: newest good version and its age</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Reuses scripts/heavy.sh for the box's build slots and scripts/ci/bash-tests.sh. Reads no GitHub check.</p>
+<h2>Tests</h2>
+<ul><li>main-watch: a red run pushes no tag: and a green one pushes exactly one</li><li>main-watch: finds the bad commit since the last tag: in a scratch repo with 8 commits, 3 looks at most</li><li>main-watch: one issue per break: a second red run adds a comment</li></ul>
+<h2>Needs from other PRs</h2>
+<p>#5569 merged, else no run passes.</p>
+<h2>Used for real</h2>
+<p>The linux team installs only tagged versions on its own board.</p>
+<h2>What can go wrong</h2>
+<p>A tagged version is bad anyway. linux deletes the tag and says so on State of main; the next good one repairs every board.</p></template>
+<template id="pr-7" data-title="PR 7 · L7 · Old runs survive a new engine"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L7.</b> Issues: #6025; needed by #5130.</p>
+<p>A run that started on an old build goes on under the new one. Before the new build takes work, it replays the history of each open run. A run that does not fit is closed as 'engine changed' and continued as a new run from the same step.</p>
+<p>Rollback: the build stays on the old engine: the check runs before the switch.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>tests/Aw.Sindri.Engine.Tests/Replay/ (new)</td><td>recorded histories of real run shapes and a replay test</td></tr><tr><td>scripts/record-history.sh (new)</td><td>adds a history when a workflow changes</td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/GraphRunRecovery.cs</td><td>replays open runs at start, 30 s at most for all</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/RerunWorkflowRun/**</td><td>continue from the step that was open</td></tr><tr><td>scripts/binaries-lock.sh</td><td>copies temporal.db before a new Temporal version, keeps two copies</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Every <code>Workflow.Patched</code> marker in GraphWorkflow and GraphAgentLoop. Today no replay test exists.</p>
+<h2>Tests</h2>
+<ul><li>Recorded_histories_replay: fails when a workflow changes without a marker</li><li>Unfit_run_continues_as_a_new_run: same step, same branch, steps before it not repeated</li><li>Start_with_50_open_runs_takes_under_30_s: measured in the heavy lane</li></ul>
+<h2>Needs from other PRs</h2>
+<p>L2 and L3.</p>
+<h2>Used for real</h2>
+<p>The author updates the linux board's Sindri with five runs open. <code>work</code> does it on its board.</p>
+<h2>What can go wrong</h2>
+<p>A copy of temporal.db holds run data. It stays in the home with the same rights.</p></template>
+<template id="pr-8" data-title="PR 8 · L8 · A sandboxed agent keeps its network over a restart"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L8.</b> Issues: #6025; part of #5130's base.</p>
+<p>A sandboxed session reaches the network through a proxy inside Sindri. After a restart the new process opens that proxy again at the same place with the same rules. The session waits a few seconds, not for ever.</p>
+<p>Rollback: the key of L1, <code>launch.keepOnStop</code>, set to <code>unsandboxed</code>.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Sandbox/EgressService.cs</td><td>writes its rules to the launch folder; opens the same sockets (Linux) or port (macOS) at start</td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Sandbox/Launch/AgentTokenRenewal.cs</td><td>takes adopted launches in; the token lives 60 min, renewal is each 45</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/StopProcess/ServeWork.cs</td><td>no longer ends sandboxed launches</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>The network folder is mounted as a folder, so a new socket at the same path is seen inside (read in code, to prove by the first test).</p>
+<h2>Tests</h2>
+<ul><li>Sandboxed_session_reaches_the_net_after_a_restart: a real bubblewrap; one request before, one after</li><li>Rules_are_the_same_after_a_restart: a refused host is still refused</li><li>Taken_port_ends_the_session_and_L2_continues_it: macOS</li><li>Token_is_renewed_after_adoption: fake clock</li></ul>
+<h2>Needs from other PRs</h2>
+<p>L1. <code>mac</code>: the macOS half of the proof.</p>
+<h2>Used for real</h2>
+<p>A sandboxed agent on the linux board pushes after a restart. <code>work</code> tries it on macOS.</p>
+<h2>What can go wrong</h2>
+<p>Between stop and start the agent sees refused connections. Agent programs try again for some time; the longest gap they stand is to be measured first.</p></template>
+<template id="pr-9" data-title="PR 9 · L9 · Sindri says it is starting, and has a button"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L9.</b> Issues: #3672, #3663, #3703, #3688, #3055, #3052, #3644, #3645.</p>
+<p>While Sindri starts, the app says 'Starting' with the step, never 'Not running'. When it is not running, one button starts it. When a newer build is installed, one button restarts into it. The start no longer needs perl.</p>
+<p>Rollback: each screen change is its own commit.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellWindow.axaml, ViewModels/Shell/**</td><td>the states Starting, Not running, Newer build, each with one button</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui.Desktop/**</td><td>starts the <code>sindri</code> beside the app, behind the single-serve lock</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Endpoints/Restart*</td><td>POST /sindri/restart, as the first-run spec has it</td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Process*/**</td><td>a starter without perl, and a test on the real one</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>The first-run spec (2026-11-12, row A4) holds the restart design. <code>SND-SETUP-009</code> and <code>-012</code> exist.</p>
+<h2>Tests</h2>
+<ul><li>Starting_is_never_shown_as_not_running: poll at each 100 ms of a slow start</li><li>Start_button_starts_one_serve: two clicks, one process</li><li>Home_tab_keeps_its_look_after_an_outage: #3688</li><li>Real_starter_leaves_a_serve_that_outlives_the_app: no perl on the path</li></ul>
+<h2>Needs from other PRs</h2>
+<p>L1, so that a restart is harmless. The pictures are approved (D13).</p>
+<h2>Used for real</h2>
+<p>The author stops and starts Sindri only from the app for a week. <code>work</code> updates its Mac with the button.</p>
+<h2>What can go wrong</h2>
+<p>Two copies of the app start two serves. The lock decides, and the second app connects.</p></template>
+<template id="pr-10" data-title="PR 10 · L10 · Sindri updates itself"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L10.</b> Issues: #5130.</p>
+<p>Each Sindri looks for a newer good version every 30 minutes, builds it in the background and switches when no step is in its last seconds. A failed start goes back to the build before. A home that runs a build made by hand is never touched.</p>
+<p>Rollback: the switch in Settings; the build before stays on disk.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>scripts/self-update.sh (new)</td><td>newest <code>good/</code> tag, clone, install-cs --publish, link, restart, look, go back</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/SelfUpdate/ (new)</td><td>service, state file <code>&lt;home&gt;/update.json</code>, routes GET /sindri/update, POST /sindri/update/apply and /hold</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Remote/**</td><td><code>sindri remote status --json</code> reads <code>updating</code> and <code>since</code> from that file, also while serve is down (for <code>mac</code>)</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/Views/SettingsView.axaml</td><td>the Updates card</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/Views/Shell/TopBar.axaml</td><td>one quiet pill: 'Updated 14:05' or 'Update failed'</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>The original issue plans a GitHub release job. The owner's rule 'plan as if GitHub's checks don't exist' replaces it: each box builds the tagged source itself.</p>
+<h2>Tests</h2>
+<ul><li>Update_takes_only_a_tagged_version: a newer main without a tag is ignored</li><li>Deleted_tag_never_goes_back: the running version stays until a newer tag</li><li>Failed_start_goes_back_and_says_so: and the bad build is not tried again</li><li>Remote_status_says_updating_while_serve_is_down: and an entry older than 15 minutes does not count</li><li>Hand_made_build_is_never_replaced: a build with local changes, or of a commit without a tag</li><li>Power_loss_at_each_step_leaves_a_working_link: the script is killed after each line</li><li>Open_agents_go_on_over_an_update: L1 and L8 in one test</li></ul>
+<h2>Needs from other PRs</h2>
+<p>L1, L2, L3, L6, L7, L8, L9. On by default only after one quiet week on the linux board (D12).</p>
+<h2>Used for real</h2>
+<p>The linux board runs a week on self-updates. Then <code>work</code> turns it on.</p>
+<h2>What can go wrong</h2>
+<p>A build takes the box's memory while agents work. It takes a build slot like any other and waits for a free one.</p></template>
+<template id="pr-11" data-title="PR 11 · L11 · The first start tells the truth"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L11.</b> Issues: #3051, #3183, #5991, #6012.</p>
+<p>A first index build that a restart cut reads as 'going on', not as 'failed'. A stop that someone asked for no longer counts as a failed build (#6012). Normal first work shows no warning. The time of a first run is written down each time. The setup screens themselves are owned by <code>work</code>.</p>
+<p>Rollback: each issue is its own commit.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Features/SetupSources/MapSetupReader.cs</td><td>uses the three-tries rule of the index jobs, moved to a place both may use</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/Jobs/JobRecovery.cs</td><td>a new end code after a requested stop; SND-JOB-001 stays for a crash (#6012)</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/RunDoctor/**</td><td>no warning in the first hour for work that is on its way</td></tr><tr><td>scripts/context-first-run.sh</td><td>writes its times to a file that Health can read</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p><code>IndexJobs.Tries</code> (#5680) holds the rule today. The build rule AW1003 forbids SetupSources to call it, so it moves to Core.</p>
+<h2>Tests</h2>
+<ul><li>Cut_first_build_reads_as_going_on: twice; the third reads failed (#5991)</li><li>Three_requested_stops_raise_no_alarm: and one crash still counts (#6012)</li><li>Fresh_home_has_no_warning: #3183</li><li>First_run_time_is_written: #3051</li></ul>
+<h2>Needs from other PRs</h2>
+<p>#5995 merged. Gives <code>work</code> W16 the state 'going on' for its setup screens.</p>
+<h2>Used for real</h2>
+<p>The author sets up a new home on the Linux box from the app. <code>work</code> does it on a second Mac account.</p>
+<h2>What can go wrong</h2>
+<p>A build that really fails is hidden for two tries. The job itself still shows each failure.</p></template>
+<template id="pr-12" data-title="PR 12 · L12 · Serve stays small"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L12.</b> Issues: #5852, #5929, #5666.</p>
+<p>Finds what holds 6.9 GB and removes it. The view rebuild reads map changes in pages and no longer all at once. A map build keeps file text only while it reads that file. Health shows the memory of serve and warns before it is a problem.</p>
+<p>Rollback: three commits, one per cause.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Views/**</td><td>rebuild in pages of 5,000 rows (#5929)</td></tr><tr><td>src/Context/**</td><td>map build drops the text of a file after use, with a limit per file (#5666)</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/RunDoctor/**</td><td>row 'memory of serve': now, highest today</td></tr><tr><td>docs/csharp/sindri-memory.md (new)</td><td>how it was measured</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>The cause of most of the 6.9 GB is not known: 6,884 MB had no name in the first look. The first commit is the measurement.</p>
+<h2>Tests</h2>
+<ul><li>Rebuild_of_278k_changes_allocates_under_100_MB: 879 MB today</li><li>Map_build_memory_does_not_grow_with_the_repo: two repo sizes, same peak within 20%</li><li>Serve_is_flat_over_8_hours: a recorded load played in the heavy lane</li></ul>
+<h2>Needs from other PRs</h2>
+<p>Nothing.</p>
+<h2>Used for real</h2>
+<p>The linux board's own serve runs 24 h under real work, with the number at the start and end on the issue. <code>work</code> reads its number after a day.</p>
+<h2>What can go wrong</h2>
+<p>Don't merge commits 8092baa4be and d8134ed452 of <code>perf/5981-graph-scope</code>: they make the graph read fewer files, against the owner's decision. The memory may sit in a library. Then the fix is a limit, and the issue says so.</p></template>
+<template id="pr-13" data-title="PR 13 · L13 · Pages answer from what Sindri already knows"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L13.</b> Issues: #6005, #6004, #6000, #2775, #2776, #2862, #3802.</p>
+<p>No page waits for git, GitHub or a model. A page draws the last known answer at once, says how old it is and changes when the new one is there. Long lists build only the rows on screen.</p>
+<p>Rollback: one commit per page.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Features/ListWorktrees/WorktreeReads.cs</td><td>last read of each tree from memory; git runs behind it (#6005)</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/GetReviewPage/GetReviewPageService.cs</td><td>the cached page of the head first; the guide later (#6004)</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/Boards/<b>, Infrastructure/Views/</b></td><td>runs per card and open PRs by index (#6000); <code>work</code> reads this part</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/**</td><td>patches parsed off the UI thread (#3802)</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/Views/**</td><td>virtual lists where a list has over 50 rows (#2776)</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Endpoints/GetQueueEndpoint.cs</td><td>If-None-Match on the queue (#2862)</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Follows the open PRs #6015 (#5996), #6014 (#2775) and #6013 (#5997).</p>
+<h2>Tests</h2>
+<ul><li>Worktrees_list_starts_no_git: the test counts processes</li><li>Seen_PR_opens_with_no_forge_call: zero calls before the first answer</li><li>Board_read_with_2260_runs_is_under_100_ms: 1,181 ms at the median today</li><li>Unchanged_queue_answers_304: #2862</li><li>A_300_row_list_builds_only_visible_rows: #2776</li></ul>
+<h2>Needs from other PRs</h2>
+<p>Those three PRs. <code>work</code> has an eye on the board files.</p>
+<h2>Used for real</h2>
+<p>The author reviews three real PRs in Reviews and cleans up trees in Worktrees. <code>work</code> switches boards all day.</p>
+<h2>What can go wrong</h2>
+<p>Old data looks new. Every such page has the age, and a write reads fresh first.</p></template>
+<template id="pr-14" data-title="PR 14 · L14 · The full run tests what we ship, in an hour"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L14.</b> Issues: #5677, #5662, #5669, #5640, #5701, #5702, #5193.</p>
+<p>The full run covers the parts nobody runs today: the 58 UI checks, the 18 tests with a real sandbox, install and first start on Linux. It ends within 60 minutes on the Linux box.</p>
+<p>Rollback: a suite can be marked 'reported, not counted' with an issue number and an end date.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>scripts/ci/full-run.json</td><td>UI checks, sandbox tests, install and start test</td></tr><tr><td>tests/ui-checks/**</td><td>the rest of the stale checks after #5806</td></tr><tr><td>scripts/sindri-ui-fixture.sh</td><td>no path to a paid call (#5669, after #5655)</td></tr><tr><td>scripts/tests/install-linux.test.sh (new)</td><td>#5701</td></tr><tr><td>skills/review/scripts/<b>, config/hooks/</b></td><td>bash 3.2 repairs (#5193)</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Uses the lane budgets in scripts/ci/lane-budgets.mjs.</p>
+<h2>Tests</h2>
+<ul><li>full-run: every test project is in the list: a new project without a row fails</li><li>full-run: a skipped sandbox test fails the run on Linux: #5640</li><li>install-linux: install, start, draw the first page, stop: in an empty home</li><li>fixture: a call to a real agent program fails: #5669</li></ul>
+<h2>Needs from other PRs</h2>
+<p>L6; #5569, #5806, #5933, #5888, #5655 merged. <code>mac</code> runs the macOS bash suites (#5193).</p>
+<h2>Used for real</h2>
+<p>The linux team reads the run's result in Sindri's Health page each morning. </p>
+<h2>What can go wrong</h2>
+<p>The UI checks need a screen. They run on a virtual one, never the owner's.</p></template>
+<template id="pr-15" data-title="PR 15 · L15 · The workflow editor can say what the engine can do"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L15.</b> Issues: #5843, #5593, #3075, #3080.</p>
+<p>In the editor a step's named exits can be connected and a trigger can be changed. The check refuses what the engine would refuse later. An ended run shows ended.</p>
+<p>Rollback: one commit per issue.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Ui/Views/Workflows/**</td><td>exits with names on the node; the trigger opens like any node</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Validation/**</td><td>run the example of #5593 first: the docs call its error retired. Then the check refuses what still fails</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/WorkflowRuns/**</td><td>an ended run never reads Running (#3080)</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p><code>IGraphBlock.OutputsFor</code> already gives the names of the exits.</p>
+<h2>Tests</h2>
+<ul><li>Named_exit_can_be_connected: noChange, true, false; saved and read back</li><li>Validate_and_engine_agree: each graph the check passes also starts; the example of #5593 is one of them</li><li>Trigger_change_keeps_the_rest_of_the_graph: #3075</li><li>Ended_run_is_not_running: #3080</li></ul>
+<h2>Needs from other PRs</h2>
+<p>Nothing. <code>work</code> needs #5843 for its board definitions, so it goes first. The picture is approved (D13).</p>
+<h2>Used for real</h2>
+<p>The author builds the linux board's own workflow in the editor, not in a file. <code>work</code> edits a stage workflow.</p>
+<h2>What can go wrong</h2>
+<p><code>work</code> edits a definition by file while the editor has it open. The revision check refuses the older one.</p></template>
+<template id="pr-16" data-title="PR 16 · L16 · A key shows on screen at once"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p><b>Key L16.</b> Issues: #5742.</p>
+<p>Typing in an embedded terminal feels like a real one: 95 of 100 keys show within 50 ms. Keys already go to tmux over one open connection. The screen does not: each picture starts two tmux programs. This PR reads the picture over the same connection.</p>
+<p>Rollback: the old way stays as the fallback when the connection is lost.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Launch/TmuxTerminalPaneSource.cs:147, .Tmux.cs:25</td><td>capture-pane and display-message go through TmuxControlClient.Run, in one batch</td></tr><tr><td>src/Sindri/Aw.Sindri.Infrastructure/Launch/TmuxControlHub.cs</td><td>tells the pane as soon as tmux says it wrote; a picture at most each 16 ms while typing</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/<b>/Terminal/</b></td><td>only changed rows are drawn again (with #5997)</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/**/Terminal*</td><td>the first message of the terminal stream gets <code>startedBySindri</code> (seam 7, for #6008 of <code>mac</code>); its own commit, it goes first</td></tr><tr><td>scripts/typing-lag.sh (new)</td><td>200 keys at 8 per second, prints p50, p95 and lost or swapped keys</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Used by the Mate drawer, the wall, the card's terminal and the phone's terminal.</p>
+<h2>Tests</h2>
+<ul><li>Frame_over_the_control_client_starts_no_process: counts processes over 100 frames</li><li>Lost_client_falls_back_and_loses_no_key: keys in order</li><li>First_message_says_who_started_the_session: true for a launch, false for a session the owner opened</li><li>Hidden_pane_is_not_captured: the wall with 8 panes captures only the visible ones</li><li>typing-lag.sh: p95 under 50 ms, 0 lost, 0 swapped, in the Mate drawer and on a wall of 8</li></ul>
+<h2>Needs from other PRs</h2>
+<p>The draft #5750 is read first: its own trace shows 6 captures down to 1, but the first echo of an immediate answer went from 252 to 328 ms. Take its tests, not its merge, until the script shows a gain.</p>
+<h2>Used for real</h2>
+<p>The author writes all of a day's Mate messages in the drawer. <code>mac</code> tries the phone's terminal, <code>work</code> the card's.</p>
+<h2>What can go wrong</h2>
+<p>A program that prints a lot fills the connection. tmux pauses it after 5 s; the client goes on with <code>Continue</code>, which exists.</p></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body></html>

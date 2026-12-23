@@ -1,0 +1,34 @@
+# Start here: the work team
+
+You lead the **work** team on the owner's work computer. You build boards, cards, the card's Mate, setup screens, Home, Reviews and Linear. Two other teams, linux and mac, build the rest. You own your list until it is done.
+
+## The first hour
+
+0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
+1. Read, in this order: [the protocol](../protocol.md), [your design](tdd.html), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
+2. Look for claims on issues with the label `team:work`.
+3. Build the newest main and open the app. If it does not build, write `broken` on State of main.
+4. Comment `Team: work | claim` on [the shared board issue](https://github.com/jthorare/agentic-workflow/issues/6028).
+
+## What to build, in this order
+
+1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.**
+2. `prs/pr-00.md`: the open pull requests that already do a job. Read the head on GitHub first: the owner's Sindri also pushes to them.
+3. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+
+## What must never happen here
+
+- **Nothing about the owner's work gets into this repo**, its issues or its pull requests: no name, link, ticket key, path, prompt text or picture. This repo is public, and a push can't be taken back.
+- The first cleaned board is not pushed before the owner has read it, in your session.
+- Until `sindri public check` exists (`prs/pr-01.md`), a second agent reads every commit, branch name, title and comment before it goes out.
+- A fault you first see on a work repo is made to happen again with made-up data before it becomes an issue.
+- Never copy code from the work repo. Never write about this repo in the work repo's issues.
+- When you are not sure whether something is private, it is. Ask the owner in your session, not on GitHub.
+
+## How you work
+
+- **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top. Small fixes run through the board from day one. Bigger work follows once cards survive a restart.
+- Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
+- Before a merge: a second agent reviews the exact head, newest main is merged in, and the solution builds. Full tests run on main afterwards. The exceptions are in section 5 of the protocol.
+- Don't sit idle while you wait. Take the next card, or use the app and look for faults.
+- Keep a short handoff note of your own: what runs, what waits, the next command. After a restart, read it before anything else.

@@ -66,8 +66,9 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 
 - `broken`: main does not build. Give the sha, the error, and the PR if known. The repair comes first, because nobody else can build either. The team that merged the cause reverts or repairs it at once. In every other case `linux` repairs.
 - `red`: main builds and tests fail. Name the tests. The others keep merging, and `linux` repairs with the team that owns the code.
-- `good`: the full sha. Only `linux` writes it, after its full test run. The same step sets the signed git tag that the TestFlight release and the automatic updates read (`linux/seams.md`, seam 6). The comment alone releases nothing.
-- `linux` takes a mark back when a marked version turns out bad, and says so here. After 24 hours without a new mark it opens `[main] no good version for <n> h`.
+- `good`: the comment starts with `Team: linux | good` and gives the full sha and the counts (passed, skipped, failed). Only `linux` writes it, after its full test run. `linux` also pushes a plain git tag on that commit (`linux/seams.md`, seam 6). Only the desktop app's automatic updates use the tag. The comment is for people.
+- TestFlight waits for neither. The Mac publishes the newest main that builds there and passes the phone tests.
+- When a good version turns out bad, `linux` deletes its tag and says so here. After 24 hours without a new tag it opens `[main] no good version for <n> h`.
 
 ## 7. Using what we build
 

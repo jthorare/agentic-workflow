@@ -4,7 +4,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 5387	close	1	S	bugfix/gh-5387	fixed on main: PlanPolicy.cs drops the push refusals after approval	-
 3092	close	1	S	old:bugfix/gh-3092-review-page-leak	fixed by #5532: ShellViewModel.Reviews.cs:24 draws it only on Reviews	-
 6030	linux	1	M	-	one call that reaches a card's agent; #5979, #6003 wait	yes
-6026	linux	1	M	-	all tests on main, passing versions get a signed mark	-
+6026	linux	1	M	-	all tests on main; versions that pass get a git tag	-
 6025	linux	1	L	-	steps continue by themselves after a restart	yes
 6009	linux	1	S	-	plain rerun starts two agents; do it with "no step runs twice"	-
 6005	linux	1	M	-	Worktrees list takes 27 s	yes
@@ -35,7 +35,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 5664	linux	1	S	-	full JSON context file blocks every team's new route	-
 5615	linux	1	S	#5569	flaky board test, fixed in the same PR	-
 5593	linux	1	S	-	validate passes graphs that fail when run	-
-5576	linux	1	M	#5569	33 tests fail on main; needed for marked versions	-
+5576	linux	1	M	#5569	33 tests fail on main; needed for tagged versions	-
 5561	linux	1	L	#5569,#5806,#5888,#5933	team 5 handoff; its open PRs pass to linux	-
 5403	linux	1	M	-	skill step may be refused its own commands	-
 4363	linux	1	S	-	fix merged (#4433); needs the big-map check on work's Mac	-
@@ -92,11 +92,12 @@ issue	team	wave	size	in_flight	why	blocks_use
 3086	work	1	S	-	agent sheet stays open on other pages	-
 2792	work	1	S	-	item sheet follows to other pages	-
 2954	close	2	S	-	fixed by #4004: SqliteDoctorStores.cs:51 turns the crash into a row	-
+6040	linux	2	S	-	Linux build misses rule breaks in iPhone files; found by #6010	-
 6016	linux	2	S	-	a stop kills git mid-create; a broken tree is handed out	-
 6012	linux	2	S	-	three installs in one index build raise an alarm; follow-up to 5995	-
 5702	linux	2	M	-	Linux parity tracker; install and smoke test first	-
 5701	linux	2	M	-	install and start test on Linux	-
-5677	linux	2	L	#5806	31 of 58 UI checks red; needed for marked versions	-
+5677	linux	2	L	#5806	31 of 58 UI checks red; needed for tagged versions	-
 5669	linux	2	S	-	UI checks can spend a paid Jev call	-
 5662	linux	2	S	-	stale UI check, part of #5677; test repair	-
 5650	linux	2	S	#5655	UI checks can spend real model calls	-
@@ -113,7 +114,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 3055	linux	2	S	-	Start button exists; Unreadable and Not responding still lack one	-
 3052	linux	2	M	old:feat/gh-3052-restart	running build older than installed: one-click restart	-
 3051	linux	2	S	-	first-run time measured; the record is left	-
-6027	mac	2	S	-	TestFlight takes the newest marked version; needs #6026	-
+6027	mac	2	S	-	TestFlight publishes the newest main that builds on the Mac	-
 6021	work	2	S	-	settle can remove a tree somebody else uses; follow-up to #5849	-
 3115	work	2	S	old:fix/gh-3115-setup-copy	setup text names things that no longer exist	-
 3054	work	2	M	-	setup steps without a fix button	-
@@ -468,6 +469,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 2064	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
 1428	linux	4	?	-	launches, sessions and terminals	-
 1099	linux	4	?	-	sandbox and permissions	-
+6039	mac	4	M	-	phone chat lays out every message; after the chat PR merges	-
 5953	mac	4	M	-	phone Usage tab misses Sindri's own sessions; needs linux route	-
 5944	mac	4	S	-	phone reads refusal words; needs an error code from work	-
 5879	mac	4	S	-	green validate issues have no taker; new protocol replaces it	-

@@ -2,14 +2,14 @@
 
 The phone app runs on the owner's iPhone, and no newer build gets there by itself. The mac team sees only sample data, and 11 daily annoyances are open.
 
-We use it for our own work, fix what stops us, and let every build come by itself from a version the linux team marked good.
+We use it for our own work, fix what stops us, and let the Mac publish the newest main by itself.
 
-- **14** new PRs, after 2 of our own that are ready
+- **13** new PRs, after 2 of our own that are ready
 - **15** issues we own, each with a PR
 - **11 s** of waits today before the phone dials again on a new network
 - **4 s** from unlock to live content (agent default)
 
-![main is tested and marked by linux, released by the Mac through TestFlight to the iPhone; faults found by use become fixes on main](diagrams/overview.svg)
+![the Mac builds and tests the newest main and sends it through TestFlight to the iPhone; faults found by use become fixes on main](diagrams/overview.svg)
 
 **Open decisions**
 
@@ -70,17 +70,17 @@ The app has five tabs on main or in an open PR: Boards, Needs You, Wall, Mate an
 
 ## Fifteen issues, each with a PR
 
-Eleven are daily annoyances (wave 1), and one belongs to automatic updates (wave 2). We own no roadmap epic of wave 3. Three are later (wave 4). One more needs a run on the Mac and no PR: #5342 (the review script suite, once, then close). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5193 and #5620. #5972 is work's, and M6 repairs its phone half.
+Eleven are daily annoyances (wave 1), and one is the release itself (wave 2). We own no roadmap epic of wave 3. Three are later (wave 4). One more needs a run on the Mac and no PR: #5342 (the review script suite, once, then close). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5193 and #5620. #5972 is work's, and M6 repairs its phone half.
 
 | Issue | What | Where it goes |
 |---|---|---|
-| #4921 | The phone epic | PR 0s, then M1 to M13 |
+| #4921 | The phone epic | PR 0s, then the M PRs up to M13 |
 | #5668 | The Mate on the phone | PR 0s, M6, M14 |
 | #5601 | Shared views never count as seen | PR 0 (#5870) |
 | #5946 | Terminal buttons ignore the text size | M7 |
 | #5962 | Design findings, third check | M7 |
 | #5935 | Design findings, second check | M7 |
-| #6027 (wave 2) | TestFlight takes the newest marked version | M4 |
+| #6027 (wave 2) | TestFlight gets the newest main by itself | M1 |
 | #6035 | Design findings of the check at 4e27e631 | M7 (the keys), M6 (the rest) |
 | #6008 | Fit to phone looks on and does nothing | M7, with the flag from linux L16 |
 | #5883 | Design findings, first check | Phone design branch (PR 0); what is left goes to M7 |
@@ -109,20 +109,21 @@ These are built already. Nobody builds them again.
 
 Linux finishes the open phone PRs. A phone file is ours from the moment the last open PR that changes it is merged or closed. Until then we send findings and change nothing in it. The files of `scripts/ios-*` and `scripts/mac/` are ours now.
 
-![Order of the PRs: the two release PRs, then M1, M4 and M8 to M10; the open phone PRs and linux's routes before M6, M7 and M13](diagrams/pr-dag.svg)
+![Order of the PRs: the two release PRs, then M1 and M8 to M10; the open phone PRs and linux's routes before M6, M7 and M13](diagrams/pr-dag.svg)
 
 *M2, M3, M5, M12 and M14 wait for nobody. M11 waits for linux L10.*
 
-### Fourteen new PRs
+### Thirteen new PRs
+
+There is no M4. Its work is part of M1, and the other PRs kept their numbers.
 
 ### A · Use the app every day
 
 first, in this order
 
-- [M1 Publish one named commit by hand](prs/pr-01.md): The owner can send one chosen commit of main to TestFlight, without waiting for GitHub or for a mark Rollback: revert the PR; the release goes back to its old rule and builds already in TestFlight stay
+- [M1 The Mac publishes the newest main](prs/pr-01.md): The iPhone app updates itself from the newest main that builds on the Mac and passes the phone tests there Rollback: revert the PR; the release waits for GitHub's check again, and builds already in TestFlight stay
 - [M2 A test computer for the phone in the simulator](prs/pr-02.md): The mac team uses the phone app on its own board every day, against a test Sindri on the same Mac Rollback: revert the PR and run the stop command; it removes only the test folder it made
 - [M3 Claims and news for three teams](prs/pr-03.md): One command tells a team what is new for it and who holds which issue Rollback: revert the PR; the old watcher is untouched, and the protocol works by hand
-- [M4 The hourly release takes the version linux marked good](prs/pr-04.md): The iPhone app updates itself from the newest version that passed the linux team's full test run Rollback: revert the PR; the release asks GitHub's checks again and publishes nothing while they are red
 - [M5 Back at once after a lock or a new network](prs/pr-05.md): After unlocking, the phone shows live content fast, also when the network changed Rollback: revert the PR; the phone reconnects by the old waits
 - [M6 The card's own Mate on the phone](prs/pr-06.md): The card page talks to the agent of the card at any time, and says in words what happens after a restart Rollback: revert the PR; the card page goes back to replies that need a waiting agent
 - [M7 A terminal you can read and use with one hand](prs/pr-07.md): Terminal text and buttons follow the phone's text size, and the keys take one row Rollback: revert the PR; the terminal looks as today
@@ -156,20 +157,20 @@ A fault from the owner's own phone came in on December 23 (#6034), so a build ru
 |---|---|---|---|
 | 1 | Merge #6006, then #5993. Run `ios-release.sh --dry-run` | mac team | to do |
 | 2 | Set `ITSAppUsesNonExemptEncryption=ask` in the private settings file | **owner** | after 1, unless it is set |
-| 3 | Publish once by hand | **owner**, on the Mac | unless TestFlight already has a build |
-| 4 | Answer Apple's encryption questions for that build | **owner**, in App Store Connect | after 3 |
-| 5 | Install that build from TestFlight, answer one question | **owner** | after 4 |
-| 6 | Until M4: name a good commit each time | **owner**, with M1 | after M1 |
-| 7 | Put linux's public key list on the Mac | **owner**, once | after linux L6 |
-| 8 | Merge M4 and install the hourly run | mac team, then **owner** | after 7 |
+| 3 | Merge M1: the newest main, without GitHub's checks | mac team | after 1 |
+| 4 | Publish once by hand | **owner**, on the Mac | after 2 and 3 |
+| 5 | Answer Apple's encryption questions for that build | **owner**, in App Store Connect | after 4 |
+| 6 | Install that build from TestFlight, answer one question | **owner** | after 5 |
+| 7 | Install the hourly run | **owner**, on the Mac | after 6 |
 
-Later builds take the newest version that linux marked good. The mark is a signed git tag. It says that the full test run passed on Linux. It says nothing about iOS, so our own iPhone build still has to succeed.
+After M1 the Mac just publishes. Once an hour it takes the newest main, builds it and runs the phone tests. If both pass, it uploads the build. It waits for no other team and for no check on GitHub. Only Apple's own app signing stays, because no upload works without it.
 
-### What the release script asks for exit codes of the mark
+### When the release uploads nothing four cases, and the status command names the reason
 
-`good-version.sh newest --repo <clone> --signers <file> --after <last sha>`: exit 0 prints the commit and the tag. Exit 1 means nothing new. Exit 2 means it can't tell, and the release fails.
-
-The script drops `ci_state` and `REQUIRED_CHECKS`. Contract: `linux/seams.md`, seam 6.
+- Nothing new: the newest main is already in TestFlight.
+- Nothing in the app changed since the last build (`ios-ship-paths.mjs`).
+- The iPhone build or a phone test failed. The next hour tries again. After 3 failures of one commit it waits for a newer one.
+- A setting, the key file or the sandbox isn't right. Then it doesn't even build.
 
 ## One box on the card, whoever is working
 
@@ -284,7 +285,7 @@ Targets are agent defaults. The performance sweep at the end reads the first tab
 | Text sent to first change on screen | tabs read again after at most 5 s | 1 s | M6 |
 | Question to notification | does not exist | 20 s wait, then 10 s, 9 of 10 | M10 |
 | 'Access ended' after a revoke | 1,745 ms on a busy box | 2 s | holds |
-| Good mark to TestFlight build | measure first | 2 h | M4 |
+| Merge on main to TestFlight build | measure first | 2 h | M1 |
 
 | Check | When | To reach |
 |---|---|---|
@@ -300,7 +301,7 @@ Targets are agent defaults. The performance sweep at the end reads the first tab
 
 The original is `linux/seams.md`, section 8. This copy must stay the same.
 
-### The table 19 rows, the same in all three packets
+### The table 27 rows, the same in all three packets
 
 | File | Owner | Rule |
 |---|---|---|
@@ -316,6 +317,7 @@ The original is `linux/seams.md`, section 8. This copy must stay the same.
 | `docs/workflows/`, `templates/workflows/`, `Host/Catalog/BoardRows.cs`, `Features/Boards/`, `Ui//Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
 | `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
 | `Features/PhonePush/`, `Infrastructure/PhonePush/` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
+| `BoardSignature.cs` | work | From #6013 on, a new card field must be added here, with a test. A field that is missing here stays old on the screen. |
 | `docs/ios/`, `Ui.Phone/`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
 | `Ui//Mate/`, `Ui//Terminal/`, `Workflows/`, `Features/Launching/`, `Infrastructure/Launch/**` | linux | - |
 | `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |
@@ -336,7 +338,7 @@ The original is `linux/seams.md`, section 8. This copy must stay the same.
 | Failure | What happens | Who notices, or the way around |
 |---|---|---|
 | Apple refuses the app or a build | The log keeps Apple's words. The build before stays in TestFlight for 90 days. | The owner sees it in `status` |
-| No good mark for days | No new build. The old app keeps working. | linux opens `[main] no good version`; M1 is the way around |
+| Main fails on the Mac for days | No new build. The old app keeps working. | `status` names the error; the Mac session writes `broken` or `red` on State of main |
 | Rights get lost at signing (M8) | The release stops before the upload. | M9 and M10 wait; the app ships without them |
 | The Mac is off | No checks and no releases. Phone PRs still merge after the build, and their checks wait. | protocol, section 5 |
 | Linux and mac change one phone file | The second merge does the work twice. | The handover rule below |
@@ -344,8 +346,8 @@ The original is `linux/seams.md`, section 8. This copy must stay the same.
 
 ## Thirteen rules a test can check
 
-- When the owner names a commit of main at a terminal, the release shall build and upload exactly that commit. (M1)
-- If the release can't tell which version is good, then the release shall publish nothing. (M4)
+- When main has a new commit that changes the app, the release shall build it, run the phone tests and upload it. (M1)
+- If the build or a phone test fails, then the release shall upload nothing and say why. (M1)
 - When the phone is unlocked and the old tunnel gives no answer within 1.5 s, the app shall dial a new one. (M5)
 - While no step's agent runs, the card page shall send typed text to the card's Mate. (M6)
 - If a message can't be delivered, then the card page shall keep the text and say why. (M6)
@@ -364,7 +366,7 @@ D1 The mac team owns the iPhone app, the look of `/app`  on the iPhone, the Test
 
 D2 Every team uses the app to build the app. It outranks the order of the roadmap.
 
-D3 TestFlight takes the newest version the linux team marked. Plan as if GitHub's checks don't exist.
+D3 The Mac just publishes: the newest main that builds there and passes the phone tests. It waits for no mark from linux. Plan as if GitHub's checks don't exist.
 
 D4 A card's chat goes to the step's agent while it runs, otherwise to the card's own Mate, which is always there.
 
@@ -388,7 +390,7 @@ D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'
 2. It joins an existing PR when it changes the same file and the same screen. Otherwise it gets the next key, M15 and up, as a new file in `prs/`.
 3. Faults from daily use go before everything that isn't built yet.
 4. A seam changes only in its own file: `linux/seams.md` or `work/seams.md`. We ask with an issue titled `[seam] <name>`.
-5. Wave 4 has 4 issues, all placed above. A new one links to #4921.
+5. The 4 issues of wave 4 that this design covers are placed above. #6039 came later: the Mate chat lays out messages that are off the screen. It has no PR here yet and starts after #5874 merges.
 
 ### The two sweeps at the end
 
