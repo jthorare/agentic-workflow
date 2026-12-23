@@ -9,8 +9,9 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The owner's remote access routes on Sindri's own port (boards PR 13): GET /sindri/remote reads where it stands; POST /sindri/remote/on and /off open and
-/// close the remote port; POST /sindri/remote/pair-codes mints a pair code; POST /sindri/remote/devices/{id}/revoke revokes a device. A session gets
-/// SND-AUTH-002 on the writes, and a paired device never reaches /sindri/remote at all.
+/// close the remote port; POST /sindri/remote/pair-codes mints a pair code; POST /sindri/remote/devices/{id}/revoke revokes a device. Off and revoke are
+/// open to every agent session; the read, on and a pair code need this start's token, so a sandboxed session gets SND-AUTH-002. A paired device never reaches
+/// /sindri/remote at all.
 /// </summary>
 internal static class RemoteEndpoints
 {

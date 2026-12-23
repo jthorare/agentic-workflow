@@ -1,6 +1,8 @@
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
@@ -47,6 +49,55 @@ public sealed class LostSessionRegressionWatchTests : IDisposable
         Assert.Equal("partial", ended.Outcome);
     }
 
+    [Fact]
+    public async Task A_turn_after_a_terminal_answer_that_leaves_the_result_file_closes_the_question()
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        await Result("""{"skill":"review","waiting":"which base branch?"}""");
+        var launch = A.FirstLaunchId;
+        _s.Files.EndTurn(launch, _s.Now - SkillStepWatching.Settle - TimeSpan.FromSeconds(10));
+        var questions = new AskedAndClosed();
+        var watching = Watching(questions);
+        var watch = new SkillWatch(launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10))
+        {
+            Asks = new SkillQuestionTarget(WorkflowRunId.From("pr-review@1:1"), NodeId.From("skill"), Item: null),
+        };
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10), TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken, limit.Token);
+
+        var watched = watching.Watch(watch, static () => { }, stop.Token);
+        await questions.Asked.Task.WaitAsync(stop.Token);
+        _s.Files.Prompt(launch, _s.Now - SkillStepWatching.Settle - TimeSpan.FromSeconds(5));
+        _s.Files.EndTurn(launch, _s.Now - SkillStepWatching.Settle - TimeSpan.FromSeconds(1));
+        await questions.Closed.Task.WaitAsync(stop.Token);
+
+        _sessions.End(launch, SessionEndReason.Lost, exitCode: null);
+        _ = await watched;
+    }
+
+    private SkillNodeWatching Watching(IQuestionPort? questions = null) =>
+        new(_sessions, _s.Files, new AgentLaunchRecorder(_s.Views.Slice.Store, _s.Views.Slice.Held, _s.Views.Slice.Events, _s.Liveness, _s.Views.Slice.Clock),
+            new AgentRuntimeOptions(PollInterval: TimeSpan.FromMilliseconds(10)), _s.Views.Slice.Clock, questions: questions);
+
+    private sealed class AskedAndClosed : IQuestionPort
+    {
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ValueTask<Kernel.Result<Kernel.Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken)
+        {
+            _ = Asked.TrySetResult();
+            return new(Kernel.Unit.Value);
+        }
+
+        public ValueTask<Kernel.Result<Kernel.Unit>> Close(WorkflowRunId run, NodeId node, int? item, LaunchId launch, CancellationToken cancellationToken)
+        {
+            _ = Closed.TrySetResult();
+            return new(Kernel.Unit.Value);
+        }
+    }
+
     private async Task Result(string json)
     {
         var path = SkillLaunchEnv.ResultFileOf(_directory, A.FirstLaunchId);
@@ -59,8 +110,7 @@ public sealed class LostSessionRegressionWatchTests : IDisposable
     private async Task<SkillNodeEnded> LostAfterPrompt(SkillBlockManifest block, string skill)
     {
         var launch = A.FirstLaunchId;
-        var watching = new SkillNodeWatching(_sessions, _s.Files, new AgentLaunchRecorder(_s.Views.Slice.Store, _s.Views.Slice.Held, _s.Views.Slice.Events, _s.Liveness, _s.Views.Slice.Clock),
-            new AgentRuntimeOptions(PollInterval: TimeSpan.FromMilliseconds(10)), _s.Views.Slice.Clock);
+        var watching = Watching();
         var watch = new SkillWatch(launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), skill, block, _directory, _s.Now.AddMinutes(-10));
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10), TimeProvider.System);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken, limit.Token);

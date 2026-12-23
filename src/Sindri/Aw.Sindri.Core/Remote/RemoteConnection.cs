@@ -37,5 +37,9 @@ public sealed class RemoteConnection : IDisposable
         {
             // the request ended between the snapshot and the cancel
         }
+        catch (AggregateException)
+        {
+            // why: the token is cancelled already; a callback that threw must not stop the next connection from being cancelled
+        }
     }
 }

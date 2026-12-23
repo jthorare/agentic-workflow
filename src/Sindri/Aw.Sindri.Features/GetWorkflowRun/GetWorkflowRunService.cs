@@ -50,8 +50,8 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
             return questions.Error;
         }
 
-        return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
-            [.. RunOrder.Of(spec, nodes.Value).Select(n => View(n, agentNodes, titles, restored) with { Question = questions.Value.GetValueOrDefault((n.NodeId, n.ItemIndex)) })],
+        return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(questions.Value.Count > 0 ? WorkflowRunStatus.Waiting : found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
+            [.. RunOrder.Of(spec, nodes.Value).Select(n => Asking(View(n, agentNodes, titles, restored), questions.Value.GetValueOrDefault((n.NodeId, n.ItemIndex))))],
             tokens)
         {
             TriggerKind = RunWords.TriggerWord(found.Trigger),
@@ -88,6 +88,10 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
     }
 
     // One node row as the run page shows it; Seconds is null while the row has not ended or when it was written before node times (#3683).
+    // why: a step that waits for the owner's answer is stored as running (only the walk writes its row), and reads as waiting (issue 5895)
+    private static NodeRunView Asking(NodeRunView view, StepQuestion? question) =>
+        question is null ? view : view with { Status = RunText.Of(NodeRunStatus.Waiting), Question = question };
+
     private static NodeRunView View(NodeRun n, AgentRows agentNodes, Dictionary<NodeId, string> titles, HashSet<NodeId> restored) =>
         new(n.NodeId, n.ItemIndex, RunText.Of(n.Status), RunText.Json(n.Input), RunText.Json(n.Output), n.Truncated, n.Error, agentNodes.Of(n), n.Raw, Failure(n, titles))
         {
