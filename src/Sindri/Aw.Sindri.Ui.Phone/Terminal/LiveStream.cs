@@ -11,17 +11,15 @@ internal static class LiveStream
     /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke.</summary>
     /// <param name="connector">Opens the socket.</param>
     /// <param name="open">Which session.</param>
-    /// <param name="frame">Told each picture.</param>
-    /// <param name="live">Told the link that drew the picture, or null when the computer takes no typing.</param>
-    /// <param name="stale">Told that the picture on screen is no longer live.</param>
+    /// <param name="events">What is told as it goes.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, Action<TerminalGrid> frame, Action<ITerminalLink?> live, Action stale, CancellationToken cancellationToken)
+    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
     {
         while (true)
         {
-            var (end, drawn) = await Once(connector, open, frame, live, cancellationToken).ConfigureAwait(true);
-            stale();
+            var (end, drawn) = await Once(connector, open, events, cancellationToken).ConfigureAwait(true);
+            events.Stale();
             if (end != LiveEnd.Dropped || !drawn)
             {
                 return end;
@@ -29,7 +27,7 @@ internal static class LiveStream
         }
     }
 
-    private static async Task<(LiveEnd End, bool Drawn)> Once(ITerminalConnector connector, TerminalOpen open, Action<TerminalGrid> frame, Action<ITerminalLink?> live, CancellationToken cancellationToken)
+    private static async Task<(LiveEnd End, bool Drawn)> Once(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
     {
         var (drawn, readOnly) = (false, false);
         var link = await connector.Connect(open, cancellationToken).ConfigureAwait(true);
@@ -52,8 +50,8 @@ internal static class LiveStream
                     else if (message.Kind == TerminalServerKind.Frame)
                     {
                         drawn = true;
-                        frame(TerminalFrameParser.Parse(message.Rows, message.Status));
-                        live(readOnly ? null : link);
+                        events.Frame(TerminalFrameParser.Parse(message.Rows, message.Status));
+                        events.Live(readOnly ? null : link);
                     }
                     else if (message.Kind == TerminalServerKind.Ping)
                     {

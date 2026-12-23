@@ -96,7 +96,7 @@ internal sealed class TerminalInput
             return;
         }
 
-        if (text is "\n" or "\r")
+        if (string.Equals(text, "\n", StringComparison.Ordinal) || string.Equals(text, "\r", StringComparison.Ordinal))
         {
             Send(TerminalSocketMessages.Key("Enter"));
         }

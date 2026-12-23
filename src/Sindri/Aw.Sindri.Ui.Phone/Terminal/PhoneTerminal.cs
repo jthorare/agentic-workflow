@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -28,7 +27,8 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
     private readonly CancellationTokenSource _closed = new();
     private readonly TerminalInput _input;
-    private CancellationTokenSource? _stream;
+    private readonly CancellationToken _whileOpen;
+    private Action _hangUp = static () => { };
     private ITerminalLink? _link;
     private Task _sending = Task.CompletedTask;
     private (int Cols, int Rows) _fitted;
@@ -41,7 +41,7 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target)
     {
-        (_connector, _address, _target) = (connector, address, target);
+        (_connector, _address, _target, _whileOpen) = (connector, address, target, _closed.Token);
         _input = new TerminalInput(Send, () => _ = Paste()) { Enabled = false };
         AutomationProperties.SetName(_fit, "Fit to phone");
         AutomationProperties.SetName(_type, "Type");
@@ -97,12 +97,12 @@ internal sealed class PhoneTerminal : IWallTerminal
         Off();
         Say("Connecting…");
         using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
-        _stream = stream;
+        _hangUp = stream.Cancel;
         try
         {
-            // why: the size of a hello resizes nothing; no `size` message is ever sent
-            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 80, Rows: 24);
-            var end = await LiveStream.Run(_connector, open, Draw, Live, Stale, stream.Token).ConfigureAwait(true);
+            // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
+            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
+            var end = await LiveStream.Run(_connector, open, new LiveEvents(Draw, Live, Stale), stream.Token).ConfigureAwait(true);
             Off();
             Say(Words(end));
             _retry.IsVisible = end != LiveEnd.AccessEnded;
@@ -116,8 +116,8 @@ internal sealed class PhoneTerminal : IWallTerminal
     private void Draw(TerminalGrid grid)
     {
         (_grid, _pane.Dimmed) = (grid, false);
-        Say(words: null);
         Fit();
+        Follow();
     }
 
     private void Live(ITerminalLink? link)
@@ -153,7 +153,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         await before.ConfigureAwait(true);
         try
         {
-            _ = await link.Send(message, _closed.Token).ConfigureAwait(true);
+            _ = await link.Send(message, _whileOpen).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
@@ -195,7 +195,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         }
 
         // why: closing the socket is what gives the computer its old size back
-        _stream?.Cancel();
+        _hangUp();
         Streaming = Stream();
     }
 
@@ -210,8 +210,8 @@ internal sealed class PhoneTerminal : IWallTerminal
 
         var size = (Cols: Math.Clamp((int)(_scroll.Viewport.Width / cell.Width), 20, 400), Rows: Math.Clamp((int)(_scroll.Viewport.Height / cell.Height), 5, 200));
 
-        // why: the keyboard coming up changes only the rows, and a program on the computer redraws on every size
-        if (size.Cols != _fitted.Cols)
+        // why: the keyboard coming up only takes rows away, and a program on the computer redraws on every size. Rows that come back are asked for
+        if (size.Cols != _fitted.Cols || size.Rows > _fitted.Rows)
         {
             _fitted = size;
             Send(TerminalSocketMessages.Size(size.Cols, size.Rows));
