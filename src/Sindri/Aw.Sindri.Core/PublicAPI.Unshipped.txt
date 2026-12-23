@@ -31712,7 +31712,28 @@ Aw.Sindri.Core.Mate.IMateForwarder
 Aw.Sindri.Core.Mate.IMateForwarder.EnsureStarted(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Mate.IMateForwarder.Port.get -> int?
 Aw.Sindri.Core.Mate.IMateStarter
-Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.HostRef!>!>
+Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, Aw.Sindri.Core.Mate.MateRecord? resume, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord!>!>
+Aw.Sindri.Core.Mate.IMateRecordStore
+Aw.Sindri.Core.Mate.IMateRecordStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord?>!
+Aw.Sindri.Core.Mate.IMateRecordStore.Save(Aw.Sindri.Core.Mate.MateRecord! record) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.Sindri.Core.Mate.MateRecord
+Aw.Sindri.Core.Mate.MateRecord.<Clone>$() -> Aw.Sindri.Core.Mate.MateRecord!
+Aw.Sindri.Core.Mate.MateRecord.MateRecord(bool Wanted, Aw.Sindri.Core.Launch.AgentId? Agent = null, Aw.Sindri.Core.Ids.SessionId? Conversation = null, string? Note = null) -> void
+Aw.Sindri.Core.Mate.MateRecord.Wanted.get -> bool
+Aw.Sindri.Core.Mate.MateRecord.Wanted.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Agent.get -> Aw.Sindri.Core.Launch.AgentId?
+Aw.Sindri.Core.Mate.MateRecord.Agent.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Conversation.get -> Aw.Sindri.Core.Ids.SessionId?
+Aw.Sindri.Core.Mate.MateRecord.Conversation.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Note.get -> string?
+Aw.Sindri.Core.Mate.MateRecord.Note.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Deconstruct(out bool Wanted, out Aw.Sindri.Core.Launch.AgentId? Agent, out Aw.Sindri.Core.Ids.SessionId? Conversation, out string? Note) -> void
+Aw.Sindri.Core.Mate.MateRecord.Equals(Aw.Sindri.Core.Mate.MateRecord? other) -> bool
+override Aw.Sindri.Core.Mate.MateRecord.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateRecord.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateRecord.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateRecord.operator !=(Aw.Sindri.Core.Mate.MateRecord? left, Aw.Sindri.Core.Mate.MateRecord? right) -> bool
+static Aw.Sindri.Core.Mate.MateRecord.operator ==(Aw.Sindri.Core.Mate.MateRecord? left, Aw.Sindri.Core.Mate.MateRecord? right) -> bool
 Aw.Sindri.Core.Reviews.LinearIssueLinks
 static Aw.Sindri.Core.Reviews.LinearIssueLinks.Find(string? title, string? body, string? branch, System.Collections.Generic.IReadOnlyCollection<string!>! teams) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Reviews.IReviewActionRunner
@@ -32961,6 +32982,10 @@ Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.get -> string?
 Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.init -> void
 Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.get -> string?
 Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.init -> void
+Aw.Sindri.Core.Graph.GraphSpec.MaxRuns.get -> int?
+Aw.Sindri.Core.Graph.GraphSpec.MaxRuns.init -> void
+Aw.Sindri.Core.Graph.Ops.SetMetaOp.MaxRuns.get -> int?
+Aw.Sindri.Core.Graph.Ops.SetMetaOp.MaxRuns.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk!
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BoardWakeAsk(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, string! Pr, string! HeadSha) -> void

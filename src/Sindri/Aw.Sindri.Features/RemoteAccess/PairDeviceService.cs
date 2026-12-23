@@ -11,7 +11,8 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// </summary>
 /// <param name="store">The codes and devices.</param>
 /// <param name="entropy">The randomness port.</param>
-internal sealed class PairDeviceService(IPairedDeviceStore store, IRemoteEntropy entropy) : IService<PairDeviceRequest, PairDeviceResponse>
+/// <param name="notice">Tells the owner.</param>
+internal sealed class PairDeviceService(IPairedDeviceStore store, IRemoteEntropy entropy, PairedNotice notice) : IService<PairDeviceRequest, PairDeviceResponse>
 {
     private const int MaxName = 64;
 
@@ -30,9 +31,13 @@ internal sealed class PairDeviceService(IPairedDeviceStore store, IRemoteEntropy
             return attempt.Error;
         }
 
-        return attempt.Value.Device is { } device
-            ? new PairDeviceResponse(device.Id, device.Name, fresh)
-            : SindriErrors.RemotePairRefused.With("That pair code doesn't pair: it is wrong, expired, used or replaced by a newer one (fix: on the host run 'sindri remote pair' for a new one)");
+        if (attempt.Value.Device is not { } device)
+        {
+            return SindriErrors.RemotePairRefused.With("That pair code doesn't pair: it is wrong, expired, used or replaced by a newer one (fix: on the host run 'sindri remote pair' for a new one)");
+        }
+
+        await notice.Send(device).ConfigureAwait(false);
+        return new PairDeviceResponse(device.Id, device.Name, fresh);
     }
 
     // why: the name is shown to the owner in a terminal and the app, so it carries no control characters and has a length

@@ -24,7 +24,8 @@ internal static partial class LauncherServiceCollectionExtensions
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
         return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment, settings)
-            .AddSingleton(static _ => new TmuxSessionHost(new TmuxHostOptions()))
+            .AddSingleton(TmuxHostOptions.ForHome(settings.Home, settings.StateDirectory))   // one socket name for the host, the panes and the locator (issue 5792)
+            .AddSingleton(static sp => new TmuxSessionHost(sp.GetRequiredService<TmuxHostOptions>()))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
             .AddSingleton<IStartChecks>(_ => new StartChecks(environment))
@@ -79,6 +80,7 @@ internal static partial class LauncherServiceCollectionExtensions
         .AddSingleton<IMateScanIndexFactory>(static sp => new Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))   // the watch's scan scratch files (issue 5730)
         .AddSingleton<IMateCursorStore>(static sp => new Mate.FileMateCursorStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "cursor.json")))
         .AddSingleton<IMateLaunch>(static sp => new MateLaunchRegistry(sp.GetRequiredService<LauncherOptions>()))
+        .AddSingleton<IMateRecordStore>(static sp => new Mate.FileMateRecordStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, MateSession.FolderName)))   // issue 5966
         .AddSingleton<IMateStarter>(static sp => new MateStarter(new MateFolder(sp.GetRequiredService<ISindriHome>()), sp.GetRequiredService<IMateLaunch>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<Core.Connections.IEnvironmentReader>(), sp.GetRequiredService<ISessionHost>(), sp.GetRequiredService<IMateRexHost>(), sp.GetRequiredService<IProfileSource>()));
 
     private static LauncherOptions Options(Func<string, string?> environment, SindriSettings settings) => new(settings.Home)
