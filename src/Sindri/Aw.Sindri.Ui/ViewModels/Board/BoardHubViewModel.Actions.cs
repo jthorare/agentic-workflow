@@ -120,7 +120,7 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
-            var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, title, column.Key), cancellationToken).ConfigureAwait(true);
+            var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, title, column.Key, TitleMayNameIssue: true), cancellationToken).ConfigureAwait(true);
             if (added.IsError)
             {
                 if (added.Error.IsNotFound())

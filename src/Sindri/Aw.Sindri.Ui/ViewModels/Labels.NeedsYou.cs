@@ -17,6 +17,22 @@ internal static partial class Labels
     /// <summary>The urgency word of a colour (failure) row.</summary>
     internal const string UrgencyColour = "failed";
 
+    /// <summary>The urgency word of a workflow's question, which is waiting and has not failed.</summary>
+    internal const string UrgencyQuestion = "needs your answer";
+
+    /// <summary>The notices panel's heading.</summary>
+    internal static string NoticesHeading(int count) => string.Create(CultureInfo.InvariantCulture, $"Notices · {count}");
+
+    /// <summary>The notices panel's button that clears every notice listed, with how many that is: the panel may draw fewer.</summary>
+    internal static string ClearAllNotices(int count) => string.Create(CultureInfo.InvariantCulture, $"Clear all {count}");
+
+    /// <summary>A workflow's group of failed runs on the Needs-you page.</summary>
+    internal static string FailedRunsOf(string workflow) => $"{workflow} · failed runs";
+
+    /// <summary>A workflow's heading above its failed runs on Home.</summary>
+    internal static string FailedRunsHeading(string workflow, int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{workflow} · {count} failed {(count == 1 ? "run" : "runs")}");
+
     /// <summary>The urgency word of a calm row.</summary>
     internal const string UrgencyCalm = "to look at";
 

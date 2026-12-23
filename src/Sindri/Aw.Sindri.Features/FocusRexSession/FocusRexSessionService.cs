@@ -52,7 +52,7 @@ internal sealed class FocusRexSessionService(
             return SindriErrors.InvalidInput.With("the Rex block id is not valid (fix: copy it from the card's Rex link)");
         }
 
-        var outcome = OwnerCaller.Refusal(callers, "Opening Rex") is { } refused
+        var outcome = OwnerCaller.RefusalUnlessPaired(callers, "Opening Rex") is { } refused
             ? refused
             : await rex.Focus(block, cancellationToken).ConfigureAwait(false);
         var audited = await Audit(block, outcome.IsError ? outcome.Error.Code : "ok", cancellationToken).ConfigureAwait(false);

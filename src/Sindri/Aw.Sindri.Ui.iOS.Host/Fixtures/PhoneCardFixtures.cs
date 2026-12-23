@@ -1,0 +1,36 @@
+namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
+
+/// <summary>Made-up answers of Sindri for a card's page.</summary>
+internal static class PhoneCardFixtures
+{
+    /// <summary>The agent waits in its terminal, and two replies went to it before.</summary>
+    internal const string Terminal = """{"card":{"version":1},"replies":[{"caller":"human:app","text":"Keep the old bucket as the fallback.","at":"2026-01-02T10:41:00Z"},{"caller":"human:app","text":"Start with the export job.","at":"2026-01-01T09:05:00Z"}],"reply":{"availability":"ready","route":"terminal","target":"t1","lastMessage":"The export now retries when the bucket is slow.\nThree tries, 2 s apart. Should the third failure page somebody?"}}""";
+
+    /// <summary>Everything is long.</summary>
+    internal const string Long = """{"card":{"version":1},"replies":[{"caller":"session:claude-code/a-very-long-session-name-that-does-not-stop","text":"Read https://example.com/a/very/long/address/that/has/no/space/in/it/and/goes/on/and/on/until/it/has/to/break before you change the importer, and keep the old column until every reader is moved. Tell me when the last one is.","at":"2026-01-02T10:41:00Z"}],"reply":{"availability":"ready","route":"terminal","target":"t1","lastMessage":"I moved the importer to the new column and left the old one in place. Four readers are left: the nightly report, the export to the warehouse, the support page and the invoice mail.\n\nThe nightly report joins on the old column in two places, and one of them is a view that another team owns. I can write the new view next to it and leave theirs alone, or ask them first. The other three are small.\n\nWhich one do you want?"}}""";
+
+    /// <summary>Nobody knows whether the last reply arrived.</summary>
+    internal const string Uncertain = """{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"6f1c1e0e-0000-4000-8000-000000000001","reason":"Reply may not have been submitted."}}""";
+
+    /// <summary>The run asks a question.</summary>
+    internal const string Question = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"question","target":"q1","question":"The migration drops a column that two reports still read. Go on?","choices":["Go on","Stop"]}}""";
+
+    /// <summary>No agent works on the card.</summary>
+    internal const string NoAgent = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running."}}""";
+
+    /// <summary>Sindri didn't take a reply.</summary>
+    internal const string Refusal = """{"type":"about:blank","title":"SND-INPUT-001","status":400,"detail":"stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"}""";
+
+    /// <summary>A card with a title of several lines.</summary>
+    internal const string LongCard = """{"card":{"id":"card_3","column":"In Progress","title":"Move every reader of the customer table to the new address column, then drop the old one without stopping the nightly importer","issueKey":"acme/warehouse-reports#1204","primaryPr":"acme/warehouse-reports#1210","version":1},"latestRun":{"runId":"build@1:2","workflow":"build","status":"running","launchSession":"claude-code/snd-2","currentStepTitle":"Move the readers and check each report against last night's numbers","completedSteps":2,"totalSteps":5}}""";
+
+    /// <summary>A card with a title as long as Linear takes: 255 characters.</summary>
+    internal const string LongestTitle = """{"card":{"id":"card_4","column":"In Progress","title":"Check every report that reads the old address column against last night's numbers, write down each difference with its cause, and ask the team that owns the view before anything in it changes, because the invoice mail and the support page read it every mo","version":1}}""";
+
+    /// <summary>The first card has an agent.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>Its run as a part of the card's JSON, or nothing.</returns>
+    internal static string RunOf(string card) => string.Equals(card, "card_1", StringComparison.Ordinal)
+        ? """ "latestRun":{"runId":"build@1:1","workflow":"build","status":"running","launchSession":"claude-code/snd-1","currentStepTitle":"Write the retry","completedSteps":1,"totalSteps":4},"""
+        : string.Empty;
+}
