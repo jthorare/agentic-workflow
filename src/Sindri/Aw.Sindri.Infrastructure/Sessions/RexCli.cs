@@ -46,10 +46,11 @@ internal sealed class RexCli(IToolRunner runner, Func<string, string?> environme
     /// <param name="arguments">An argument list from <see cref="RexArgv"/>.</param>
     /// <param name="standardInput">Text for the tool's standard input (typed text), or null for none.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
+    /// <param name="atMost">A shorter limit than the usual 5 s, or null.</param>
     /// <returns>What it printed, or null when it failed, timed out or was cancelled.</returns>
-    internal string? Call(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken)
+    internal string? Call(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken, TimeSpan? atMost = null)
     {
-        var run = Run(rex, arguments, standardInput, cancellationToken);
+        var run = Run(rex, arguments, standardInput, cancellationToken, atMost);
         return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 } ? run.Output : null;
     }
 
@@ -58,19 +59,21 @@ internal sealed class RexCli(IToolRunner runner, Func<string, string?> environme
     /// <param name="arguments">An argument list from <see cref="RexArgv"/>.</param>
     /// <param name="standardInput">Text for the tool's standard input, or null for none.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
+    /// <param name="atMost">A shorter limit than the usual 5 s, or null.</param>
     /// <returns>The run.</returns>
-    internal ToolRun Run(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken)
+    internal ToolRun Run(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken, TimeSpan? atMost = null)
     {
         var options = standardInput is null ? rex.Options : rex.Options with { StandardInput = standardInput };
-        return runner.Run(rex.File, arguments, _callTimeout, options, cancellationToken);
+        return runner.Run(rex.File, arguments, atMost < _callTimeout ? atMost.Value : _callTimeout, options, cancellationToken);
     }
 
     /// <summary>True when a Rex server answered `rex version` with some text.</summary>
     /// <param name="rex">The binary.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
+    /// <param name="atMost">A shorter limit than the usual 5 s, or null.</param>
     /// <returns>Whether Rex answers.</returns>
-    internal bool Answers(RexBinary rex, CancellationToken cancellationToken) =>
-        Call(rex, RexArgv.Version(), standardInput: null, cancellationToken) is { } probe && probe.Trim().Length > 0;
+    internal bool Answers(RexBinary rex, CancellationToken cancellationToken, TimeSpan? atMost = null) =>
+        Call(rex, RexArgv.Version(), standardInput: null, cancellationToken, atMost) is { } probe && probe.Trim().Length > 0;
 
     /// <summary>
     /// The facts of a block, or null when Rex does not know it or its answer names no session.

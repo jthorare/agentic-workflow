@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// <see cref="IRexSessions"/> over the `rex` CLI (boards spec D6, review R3-07). The block id is checked with <see cref="RexBlockId"/> again here, so it can't start with '-' and is never a flag. `rex` is found and run by
-/// <see cref="RexCli"/> (a safe PATH, the full path). The calls (<see cref="RexArgv"/>), each with --autostart=false (Sindri never starts a Rex server) and --timeout 3s:
+/// <see cref="RexCli"/> (a safe PATH, the full path). The calls (<see cref="RexArgv"/>), each with --autostart=false (no call starts a Rex server; opening the Rex app may) and --timeout 3s:
 /// `rex version` (the probe: 1.0.2 has no --version), `rex block inspect &lt;block&gt; --json` (its top-level 'session_id'), then `rex focus -s &lt;session&gt; -b &lt;block&gt;`. Any other ending is SND-BOARD-005.
 /// </summary>
 /// <param name="runner">Runs `rex`.</param>
@@ -56,7 +56,8 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
 
     private Result<string> Run(RexBinary rex, string block, CancellationToken cancellationToken)
     {
-        if (!ServerAnswers(rex, cancellationToken))
+        var pressed = _clock.GetTimestamp();
+        if (!ServerAnswers(rex, pressed, cancellationToken))
         {
             return Unavailable("the Rex server did not answer `rex version`");
         }
@@ -72,7 +73,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         }
 
         // why: `rex focus` only moves the server's focus; the person sees nothing until an app window is told to show the session (issue 5769).
-        var shown = Show(rex, facts.Session, facts.Window, cancellationToken);
+        var shown = Show(rex, facts.Session, facts.Window, pressed, cancellationToken);
         return shown.IsError ? shown.Error : facts.Session;
     }
 
@@ -80,7 +81,8 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
 
     private Result<RexOpenedBlock> RunOpenTmux(RexBinary rex, TmuxOpenTarget target, CancellationToken cancellationToken)
     {
-        if (!ServerAnswers(rex, cancellationToken))
+        var pressed = _clock.GetTimestamp();
+        if (!ServerAnswers(rex, pressed, cancellationToken))
         {
             return Unavailable("the Rex server did not answer `rex version`");
         }
@@ -92,7 +94,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
                 return Unavailable("Rex could not focus that session");
             }
 
-            var reshown = Show(rex, existing.Session, existing.Window, cancellationToken);
+            var reshown = Show(rex, existing.Session, existing.Window, pressed, cancellationToken);
             return reshown.IsError ? reshown.Error : new RexOpenedBlock(existing.Block, existing.Session);
         }
 
@@ -104,7 +106,7 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         }
 
         _ = _cli.Call(rex, RexArgv.Focus(opened.Session, opened.Block), standardInput: null, cancellationToken);
-        var shown = Show(rex, opened.Session, opened.Window, cancellationToken);
+        var shown = Show(rex, opened.Session, opened.Window, pressed, cancellationToken);
         return shown.IsError ? shown.Error : new RexOpenedBlock(opened.Block, opened.Session);
     }
 

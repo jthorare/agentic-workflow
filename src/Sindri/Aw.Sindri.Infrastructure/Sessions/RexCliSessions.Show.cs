@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel;
+using Aw.Redaction;
 using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
@@ -10,26 +11,32 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// </summary>
 internal sealed partial class RexCliSessions
 {
-    private const int AppStartAttempts = 20;
     private const int RexMessageLimit = 200;
     private const string RemoteControlFix = "turn on Remote Control in Rex: Settings > General > Client Info";
     private static readonly TimeSpan _appStartPoll = TimeSpan.FromMilliseconds(250);
 
-    private bool ServerAnswers(RexBinary rex, CancellationToken cancellationToken)
-    {
-        if (_cli.Answers(rex, cancellationToken))
-        {
-            return true;
-        }
+    // One press's whole wait, for the server and for the app's window together. The app gives up on the request at 120 s.
+    private static readonly TimeSpan _startLimit = TimeSpan.FromSeconds(15);
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
-        return RaiseApp(cancellationToken) && Within(() => _cli.Answers(rex, cancellationToken), cancellationToken);
-    }
+    private bool ServerAnswers(RexBinary rex, long pressed, CancellationToken cancellationToken) =>
+        _cli.Answers(rex, cancellationToken)
+        || (RaiseApp(cancellationToken) && Within(pressed, left => _cli.Answers(rex, cancellationToken, left), cancellationToken));
 
-    private static bool Within(Func<bool> done, CancellationToken cancellationToken)
+    private TimeSpan Left(long pressed) => _startLimit - _clock.GetElapsedTime(pressed);
+
+    // Asks until done or until the press is 15 s old. Each question gets only the time that is left.
+    private bool Within(long pressed, Func<TimeSpan, bool> done, CancellationToken cancellationToken)
     {
-        for (var attempt = 0; attempt < AppStartAttempts && !cancellationToken.WaitHandle.WaitOne(_appStartPoll); attempt++)
+        while (Left(pressed) > _appStartPoll)
         {
-            if (done())
+            Pause(_appStartPoll, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            if (done(Left(pressed)))
             {
                 return true;
             }
@@ -38,12 +45,24 @@ internal sealed partial class RexCliSessions
         return false;
     }
 
-    private Result<Unit> Show(RexBinary rex, string session, string? window, CancellationToken cancellationToken)
+    private void Pause(TimeSpan time, CancellationToken cancellationToken)
+    {
+        if (pause is not null)
+        {
+            pause(time);
+        }
+        else
+        {
+            _ = cancellationToken.WaitHandle.WaitOne(time);
+        }
+    }
+
+    private Result<Unit> Show(RexBinary rex, string session, string? window, long pressed, CancellationToken cancellationToken)
     {
         var client = FindAppClient(rex, RexArgv.ListSessionClients(session), cancellationToken);
         if (client is null)
         {
-            if ((client = AwaitAppClient(rex, cancellationToken)) is null)
+            if ((client = AwaitAppClient(rex, pressed, cancellationToken)) is null)
             {
                 return Unavailable("the session is in Rex, but no Rex window is connected to show it", "open Rex and press Open in Rex again");
             }
@@ -61,43 +80,48 @@ internal sealed partial class RexCliSessions
         return selected is { Outcome: ToolOutcome.Exited, ExitCode: 0 } ? Unit.Value : NotShown(selected);
     }
 
+    // The kind of failure is read from all of Rex's answer; only one cut and redacted line of it is shown.
     private static Error NotShown(ToolRun run)
     {
         const string lead = "the session is in Rex, but";
-        var said = RexSaid(run.Error);
-        if (run.Outcome == ToolOutcome.TimedOut || said.Contains("code=timeout", StringComparison.Ordinal))
+        if (run.Outcome == ToolOutcome.TimedOut || Says(run, "code=timeout"))
         {
             return Unavailable($"{lead} Rex did not answer in time and may still show it", "look at Rex before you press again");
         }
 
-        if (said.Contains("code=not_supported", StringComparison.Ordinal))
+        if (Says(run, "code=not_supported"))
         {
             return Unavailable($"{lead} this Rex app does not offer that action", "update Rex");
         }
 
-        if (said.Contains("code=not_found", StringComparison.Ordinal) || said.Contains("code=client_unavailable", StringComparison.Ordinal))
+        if (Says(run, "code=not_found") || Says(run, "code=client_unavailable"))
         {
             return Unavailable($"{lead} the Rex app was busy or had just disconnected", "press Open in Rex again");
         }
 
-        return Unavailable(said.Length == 0 ? $"{lead} Rex did not show it" : $"{lead} Rex answered: {said}", RemoteControlFix);
+        var said = RexSaid(run.Error);
+        return Unavailable(
+            said.Length == 0 ? $"{lead} Rex did not show it" : $"{lead} Rex answered: {said}",
+            Says(run, "remote control") ? RemoteControlFix : "look at Rex, then press Open in Rex again");
     }
 
-    // Rex's own first line, without control characters and cut to a length a card can hold.
+    private static bool Says(ToolRun run, string what) => run.Error.Contains(what, StringComparison.OrdinalIgnoreCase);
+
+    // Rex's own first line: redacted, without control characters and cut to a length a card can hold.
     private static string RexSaid(string error)
     {
         var line = error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
-        var clean = new string([.. line.Where(static c => !char.IsControl(c))]);
+        var clean = new string([.. Redactor.Default.Scrub(line).Text.Where(static c => !char.IsControl(c))]);
         return clean.Length <= RexMessageLimit ? clean : clean[..RexMessageLimit];
     }
 
     // A closed Rex.app is opened and given a few seconds to connect.
-    private string? AwaitAppClient(RexBinary rex, CancellationToken cancellationToken)
+    private string? AwaitAppClient(RexBinary rex, long pressed, CancellationToken cancellationToken)
     {
         var client = FindAppClient(rex, RexArgv.ListClients(), cancellationToken);
         if (client is null && RaiseApp(cancellationToken))
         {
-            _ = Within(() => (client = FindAppClient(rex, RexArgv.ListClients(), cancellationToken)) is not null, cancellationToken);
+            _ = Within(pressed, left => (client = FindAppClient(rex, RexArgv.ListClients(), cancellationToken, left)) is not null, cancellationToken);
         }
 
         return client;
@@ -121,9 +145,9 @@ internal sealed partial class RexCliSessions
         return false;
     }
 
-    private string? FindAppClient(RexBinary rex, string[] list, CancellationToken cancellationToken)
+    private string? FindAppClient(RexBinary rex, string[] list, CancellationToken cancellationToken, TimeSpan? atMost = null)
     {
-        if (_cli.Call(rex, list, standardInput: null, cancellationToken) is not { } json)
+        if (_cli.Call(rex, list, standardInput: null, cancellationToken, atMost) is not { } json)
         {
             return null;
         }

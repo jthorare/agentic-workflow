@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.ViewModels.Mate;
 /// its session stays up for the next open, and a start in flight finishes (it has its own limit; closing the drawer must not leave the Mate half replaced).
 /// Keys, pastes and the fitted size go to the session's socket through <see cref="SendKey"/>, <see cref="SendPaste"/> and <see cref="Fit"/>.
 /// </summary>
-internal sealed class MateDrawerViewModel : ObservableObject
+internal sealed partial class MateDrawerViewModel : ObservableObject
 {
     internal const string Provider = "claude-code";
     internal const string SessionId = "snd-mate";
@@ -78,19 +78,6 @@ internal sealed class MateDrawerViewModel : ObservableObject
     /// <summary>Why the last Open in Rex failed; empty otherwise.</summary>
     public string RexNote { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>Focuses the Mate's live Rex terminal block in Rex.app.</summary>
-    /// <returns>When the focus request completed.</returns>
-    internal async Task OpenInRex()
-    {
-        if (_apiUrl() is not { } url || string.IsNullOrWhiteSpace(_rexBlock))
-        {
-            return;
-        }
-
-        var focused = await _api.FocusRex(url, _rexBlock, CancellationToken.None).ConfigureAwait(true);
-        RexNote = focused.IsError ? Labels.BoardRexFailed(focused.Error) : string.Empty;
-    }
-
     /// <summary>Opens the drawer and reads the Mate's state.</summary>
     internal void Open()
     {
@@ -100,6 +87,7 @@ internal sealed class MateDrawerViewModel : ObservableObject
         }
 
         IsOpen = true;
+        RexNote = string.Empty;
         _ = Refresh();
     }
 
