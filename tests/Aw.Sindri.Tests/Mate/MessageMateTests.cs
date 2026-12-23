@@ -168,6 +168,8 @@ public sealed class MessageMateTests
     [InlineData("!ls")]
     [InlineData("\u00a0/clear")]
     [InlineData("\ufeff/clear")]
+    [InlineData("\u200b/clear")]
+    [InlineData("\u2060!ls")]
     public async Task A_command_of_the_agent_is_refused_before_anything_is_typed(string text)
     {
         var sent = await Send(1, text);

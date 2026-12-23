@@ -45,6 +45,7 @@ public sealed class FileMateReceiptStoreTests : MateReceiptStoreContract, IDispo
 
         Assert.Equal(SindriErrors.MateReceiptsInvalid.Code, error.Code);
         Assert.Contains("mate/messages.json", error.Message, StringComparison.Ordinal);
+        Assert.Contains("run 'sindri mate restart', then move that file away", error.Message, StringComparison.Ordinal);   // in the other order a repeat could be typed twice
         Assert.DoesNotContain(_home, error.Message, StringComparison.Ordinal);   // a phone reads this too
         Assert.Equal(content, System.IO.File.ReadAllText(File));
     }

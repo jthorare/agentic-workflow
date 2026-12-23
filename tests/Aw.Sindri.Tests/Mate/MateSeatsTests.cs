@@ -109,6 +109,24 @@ public sealed class MateSeatsTests
         Assert.Equal(expected, await _world.Seats().Now(Token) is not null);
     }
 
+    // why: a helper that the Mate started would show its own conversation, while the text goes to the Mate
+    [Theory]
+    [InlineData("antigravity", true, "codex", false)]
+    [InlineData("antigravity", true, "codex", true)]
+    [InlineData("codex", false, "claude-code", false)]
+    [InlineData("codex", false, "claude-code", true)]
+    public async Task A_helper_is_never_shown_as_a_mate_that_has_no_chat(string mate, bool idKnown, string helper, bool inRex)
+    {
+        _world.Rex.Block = inRex ? _block : null;
+        _world.Observe(
+            inRex ? MateChatWorld.InRex("blk_1", "helper", pid: 2, helper, startTicks: 20) : MateChatWorld.InTmux("helper", helper, startTicks: 20, pid: 2),
+            (inRex ? MateChatWorld.InRex("blk_1", provider: mate) : MateChatWorld.InTmux(provider: mate)) with { IdKnown = idKnown });
+        _ = _world.Processes.With(new ProcessEntry(1, 0, "mate", 0, 10)).With(new ProcessEntry(2, 1, "helper", 0, 20));
+
+        Assert.Null(await _world.Seats().Now(Token));
+        Assert.Null(await _world.Seats().Fresh(Token));
+    }
+
     // why: which of two unrelated agents in one block is the Mate would be a guess
     [Fact]
     public async Task Two_unrelated_agents_in_the_block_are_no_mate()

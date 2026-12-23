@@ -45,8 +45,8 @@ internal sealed class MateChatWorld
     public static ObservedSession InTmux(string session = Session, string provider = "claude-code", SessionState state = SessionState.Idle, long startTicks = 10, int pid = 1) =>
         Observed(session, provider, state, startTicks, pid) with { Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/s", "sindri", MateSession.Name, "%1") } };
 
-    public static ObservedSession InRex(string block, string session = Session, int pid = 1) =>
-        Observed(session, "claude-code", SessionState.Idle, 10, pid) with { Host = new HostInfo("terminal", "Rex") { RexBlock = block } };
+    public static ObservedSession InRex(string block, string session = Session, int pid = 1, string provider = "claude-code", long startTicks = 10) =>
+        Observed(session, provider, SessionState.Idle, startTicks, pid) with { Host = new HostInfo("terminal", "Rex") { RexBlock = block } };
 
     private static ObservedSession Observed(string session, string provider, SessionState state, long startTicks, int pid) =>
         new(new SessionRef(AgentId.From(provider), SessionId.From(session)), pid, startTicks, state, StateSource.Record, KnownInstants.Epoch) { IdKnown = true };
