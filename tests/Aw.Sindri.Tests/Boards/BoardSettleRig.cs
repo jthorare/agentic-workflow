@@ -11,6 +11,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Setup;
@@ -35,6 +36,7 @@ internal sealed class BoardSettleRig : IDisposable
     {
         Cards = cards;
         Trees = trees;
+        Sessions = Seen();
     }
 
     internal CardGateRig Cards { get; }
@@ -46,17 +48,20 @@ internal sealed class BoardSettleRig : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>The live sessions: the collector looked and found none, unless a test sets it.</summary>
-    internal InMemorySessionSnapshot Sessions { get; set; } = Live();
+    /// <summary>The live sessions: the collector looked just now and found none, unless a test sets it.</summary>
+    internal InMemorySessionSnapshot Sessions { get; set; }
 
-    /// <summary>A collector's look that found one session, working in <paramref name="cwd"/>, or none.</summary>
-    internal static InMemorySessionSnapshot Live(string? cwd = null)
+    /// <summary>How far the views are for the card writer; null for a wait that folds the ledger into them.</summary>
+    internal IProjectorStatus? WriterProgress { get; set; }
+
+    /// <summary>A collector's look, <paramref name="age"/> ago, that found one session working in <paramref name="cwd"/>, or none.</summary>
+    internal InMemorySessionSnapshot Seen(string? cwd = null, TimeSpan age = default)
     {
         var sessions = new InMemorySessionSnapshot();
         ObservedSession[] seen = cwd is null
             ? []
             : [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = cwd }];
-        sessions.Publish(new SessionSnapshot(seen, [], [], KnownInstants.Epoch));
+        sessions.Publish(new SessionSnapshot(seen, [], [], Cards.H.Boards.Slice.Clock.GetUtcNow() - age));
         return sessions;
     }
 
@@ -81,8 +86,8 @@ internal sealed class BoardSettleRig : IDisposable
             new BoardSettleAuthority(Cards.Runs, Cards.Workflows, slice.Store, slice.Events),
             Pulls,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
-            new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal, runTrees, Trees.Inspector, new WorktreeAgents(Sessions, folders)),
-            Cards.H.Cards(),
+            new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal, runTrees, Trees.Inspector, new WorktreeAgents(Sessions, folders, slice.Clock)),
+            WriterProgress is { } progress ? new BoardCards(views, slice.Store, slice.Held, slice.Events, progress, new PassThroughScrubber(), Cards.Gate) : Cards.H.Cards(),
             slice.Held);
     }
 
@@ -110,9 +115,9 @@ internal sealed class BoardSettleRig : IDisposable
     /// <summary>
     /// The worktree a workflow run made for one node, as a launch leaves it (issue 5849): under the checkout's '.claude/worktrees', on the node's branch at main, and in no registry. The run is recorded and folded into the views.
     /// </summary>
-    internal async Task<(string Path, string Branch)> RunTree(string trigger, string node = "build", bool ended = true)
+    internal async Task<(string Path, string Branch)> RunTree(string trigger, string node = "build", bool ended = true, WorkflowRunId? madeBy = null)
     {
-        var run = CardGateRig.Run(++_runs);
+        var run = madeBy ?? CardGateRig.Run(++_runs);
         await Cards.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "human:cli", WorkflowRunMode.Live), "test.run-started:" + run.Value);
         if (ended)
         {
