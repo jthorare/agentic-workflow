@@ -9,7 +9,7 @@
       <TextBlock Classes="phone-caption" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Button Classes="phone small" HorizontalAlignment="Right" Content="{Binding ActionLabel}" Command="{Binding Act}" IsVisible="{Binding ShowsAction}" />
-      <Border Classes="phone-card" IsVisible="{Binding IsAsking}">
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding IsAsking}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-strong" Text="{Binding Question}" />
           <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="{Binding Consequence}" />
