@@ -11,6 +11,7 @@ internal sealed partial class BoardHubViewModel
     private CardReplyDetailView? _replyDetail;
     private string? _replyCard;
     private bool _replySending;
+    private (string? Question, string? Run)? _noteAbout;
 
     private string ReplyNote { get; set; } = string.Empty;
 
@@ -67,7 +68,7 @@ internal sealed partial class BoardHubViewModel
         var card = ShowReply ? SelectedCard?.Id : null;
         if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            (_replyCard, _replyDetail, ReplyNote) = (card, null, string.Empty);
+            (_replyCard, _replyDetail, ReplyNote, _noteAbout) = (card, null, string.Empty, null);
             ReplyChanged();
         }
 
@@ -84,11 +85,12 @@ internal sealed partial class BoardHubViewModel
 
         if (read.IsError)
         {
-            ReplyNote = "Couldn't load replies: " + BoardText.Clean(read.Error.Message);
+            (ReplyNote, _noteAbout) = ("Couldn't load replies: " + BoardText.Clean(read.Error.Message), (null, SelectedCard?.LatestRunId));
         }
         else
         {
             _replyDetail = read.Value;
+            DropStaleNote();
         }
 
         ReplyChanged();
@@ -111,32 +113,50 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        (_replySending, ReplyNote) = (true, "Sending…");
+        var run = SelectedCard?.LatestRunId;
+        (_replySending, ReplyNote, _noteAbout) = (true, "Sending…", null);
         ReplyChanged();
         var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
         _replySending = false;
-        var note = Settle(sent, card, text);
+        var (note, arrived) = Settle(sent, card, text);
         await LoadReplies(cancellationToken).ConfigureAwait(true);
         if (string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            ReplyNote = note;
+            (ReplyNote, _noteAbout) = (note, arrived ? (target, run) : null);
+            DropStaleNote();   // the next question may be open already
         }
 
         ReplyChanged();
     }
 
-    // what to say about one send; a sent draft is cleared unless it changed meanwhile
-    private string Settle(Result<CardReplyResult> sent, string card, string text)
+    // why: a note about an answer that arrived ends with its question (issue 5916). A send that failed or may not have arrived has no
+    // _noteAbout, so it stays until the person sends, releases or opens another card.
+    private void DropStaleNote()
+    {
+        if (_noteAbout is not { } about)
+        {
+            return;
+        }
+
+        var asksAnother = HasReplyQuestion && !string.Equals(_replyDetail?.Reply?.Target, about.Question, StringComparison.Ordinal);
+        if (asksAnother || !string.Equals(SelectedCard?.LatestRunId, about.Run, StringComparison.Ordinal))
+        {
+            (ReplyNote, _noteAbout) = (string.Empty, null);
+        }
+    }
+
+    // what to say about one send, and whether it arrived; a sent draft is cleared unless it changed meanwhile
+    private (string Note, bool Arrived) Settle(Result<CardReplyResult> sent, string card, string text)
     {
         if (sent.IsError)
         {
-            return BoardText.Clean(sent.Error.Message);
+            return (BoardText.Clean(sent.Error.Message), false);
         }
 
         var delivered = string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal);
         if (!delivered && !string.Equals(sent.Value.Outcome, "sent", StringComparison.Ordinal))
         {
-            return "Reply may not have been submitted. Check the agent's terminal.";
+            return ("Reply may not have been submitted. Check the agent's terminal.", false);
         }
 
         if (string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
@@ -144,7 +164,7 @@ internal sealed partial class BoardHubViewModel
             _replyDrafts[card] = string.Empty;
         }
 
-        return delivered ? "Reply delivered." : "Reply sent. Check the agent's conversation to see that it arrived.";
+        return (delivered ? "Reply delivered." : "Reply sent. Check the agent's conversation to see that it arrived.", true);
     }
 
     /// <summary>Frees an uncertain send after the person checked the conversation. Nothing is sent.</summary>
@@ -160,8 +180,19 @@ internal sealed partial class BoardHubViewModel
         var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
         _replySending = false;
         await LoadReplies(cancellationToken).ConfigureAwait(true);
-        ReplyNote = released.IsError ? BoardText.Clean(released.Error.Message) : "Released. Check the history before sending again.";
+        NoteRelease(released);
         ReplyChanged();
+    }
+
+    private void NoteRelease(Result<CardReplyResult> released)
+    {
+        if (released.IsError)
+        {
+            (ReplyNote, _noteAbout) = (BoardText.Clean(released.Error.Message), null);
+            return;
+        }
+
+        (ReplyNote, _noteAbout) = ("Released. Check the history before sending again.", (_replyDetail?.Reply?.Target, SelectedCard?.LatestRunId));
     }
 
     private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),

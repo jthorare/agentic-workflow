@@ -12,7 +12,7 @@ using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Icons;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.ReviewPage;
+namespace Aw.Sindri.Ui.Frames.Workflows.Tests.Views;
 
 /// <summary>The review page in the window (review page spec §6.2 "Layout by width", §6.3; mockups review-a-1440, review-a-1000): the two layouts, the strip and Enter on a list row.</summary>
 [Lane(TestLane.Integration)]

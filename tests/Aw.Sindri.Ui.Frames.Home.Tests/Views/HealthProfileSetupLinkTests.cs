@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
 
-namespace Aw.Sindri.Ui.Tests.FreshHome;
+namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
 /// <summary>The Health page's Profile card offers "Run Setup" only when the profile file is missing, not when it exists and is broken (issue 3113, part of 3019).</summary>
 [Lane(TestLane.Integration)]
