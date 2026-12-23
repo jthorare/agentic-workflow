@@ -3,7 +3,7 @@
 #
 #   scripts/ios-sim.sh                    check the tools, build (unsigned, Debug), open the app, print what to try
 #   scripts/ios-sim.sh --check            only check: print what is missing, each with the command that installs it
-#   scripts/ios-sim.sh --device "NAME"    a simulator by its exact name (default: the open one, else the newest iPhone Pro)
+#   scripts/ios-sim.sh --device "NAME"    a simulator by its exact name (default: an iPhone Duo, else the open one, else the newest iPhone Pro)
 #   scripts/ios-sim.sh --screen NAME      open on that screen with made-up data (the app reads AW_PHONE_FIXTURE, Debug only)
 #   --project PATH                        another iOS project, from the repo root
 #
@@ -62,7 +62,7 @@ xcrun simctl launch --terminate-running-process "$udid" "$bundle" >/dev/null || 
 
 cat <<'LIST'
 Open. Try this:
- 1. Face ID: in the simulator's menu turn on Features > Face ID > Enrolled, open the app, then choose Matching Face.
+ 1. Touch ID: in Device Hub's menu turn on Device > Touch ID > Enrolled, open the app, then choose Authorized with Touch ID.
  2. Add a computer: host 127.0.0.1, your user name, port 22. First turn on System Settings > General > Sharing > Remote Login.
  3. Check the fingerprint it shows against: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
  4. The password is asked once. iOS must not offer to save it.
@@ -70,5 +70,6 @@ Open. Try this:
  6. Open the app switcher: the app's card must not show your data.
  7. Leave the app, come back: it says it is connecting and never shows old data as live.
  8. Quit Sindri on the computer: the phone gives the reason and a Retry.
+ 9. Open and close the phone in Device Hub with the app running: the layout follows and nothing is lost.
 Run it again after a change; the app keeps its data. Delete the app in the simulator to start over.
 LIST

@@ -27,7 +27,7 @@ public static class RemoteLinkFeaturesServiceCollectionExtensions
     public static IServiceCollection AddRemoteLinkFeatures(this IServiceCollection services)
     {
         _ = services
-            .AddSingleton<ISindriAnswers, SindriAnswerParser>()
+            .AddRemoteLinkAnswers()
             .AddSingleton(static sp => new ComputerLinks(
                 new LinkPorts(
                     sp.GetRequiredService<ISshTransport>(),
@@ -53,4 +53,9 @@ public static class RemoteLinkFeaturesServiceCollectionExtensions
             .AddScoped<IService<DisconnectComputerRequest, DisconnectComputerResponse>, DisconnectComputerService>();
         return services;
     }
+
+    /// <summary>Adds only the reader of what a computer's Sindri prints, for an app that keeps its <see cref="ComputerLink"/> itself.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    public static IServiceCollection AddRemoteLinkAnswers(this IServiceCollection services) => services.AddSingleton<ISindriAnswers, SindriAnswerParser>();
 }
