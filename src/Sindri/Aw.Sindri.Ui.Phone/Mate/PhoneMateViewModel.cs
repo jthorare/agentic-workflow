@@ -35,6 +35,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     internal PhoneMateViewModel(
         Func<CancellationToken, Task<Result<MateStatusView>>> read,
         Func<CancellationToken, Task<Result<MateStatusView>>> restart,
+        Func<CancellationToken, Task<Result<MateStatusView>>> start,
         Func<WallTarget, IWallTerminal> open)
     {
         (_read, _restart, _open) = (read, restart, open);
@@ -50,6 +51,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     internal static PhoneMateViewModel For(PhoneTabContext context) => new(
         cancellationToken => context.Api.GetMate(context.Address(), cancellationToken),
         cancellationToken => context.Api.RestartMate(context.Address(), cancellationToken),
+        cancellationToken => context.Api.StartMate(context.Address(), cancellationToken),
         PhoneTerminal.For(context));
 
     /// <summary>Gets the terminal's screen, or null before there was one.</summary>

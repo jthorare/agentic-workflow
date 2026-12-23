@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
@@ -17,6 +18,7 @@ public sealed class PhoneMateTests
     private Result<MateStatusView> _status = Status("running");
     private Result<MateStatusView> _restarted = Status("running");
     private int _restarts;
+    private int _starts;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -27,6 +29,11 @@ public sealed class PhoneMateTests
         _ =>
         {
             _restarts++;
+            return Task.FromResult(_restarted);
+        },
+        _ =>
+        {
+            _starts++;
             return Task.FromResult(_restarted);
         },
         target =>
@@ -91,7 +98,8 @@ public sealed class PhoneMateTests
         await mate.Act.Run();
         await mate.Confirm.Run();
 
-        Assert.Equal(1, _restarts);
+        // a stopped Mate is started with the call that never replaces one; only Restart may stop a Mate
+        Assert.Equal((state == "stopped" ? 1 : 0, state == "stopped" ? 0 : 1), (_starts, _restarts));
         Assert.False(mate.IsAsking);
         _ = Assert.Single(Streaming);
     }
@@ -110,6 +118,37 @@ public sealed class PhoneMateTests
 
         Assert.False(mate.IsAsking);
         Assert.Equal(0, _restarts);
+    }
+
+    [Fact]
+    public async Task A_question_is_withdrawn_when_the_mate_changes_under_it()
+    {
+        _status = Status("stopped");
+        using var mate = Mate();
+        mate.Shown(on: true);
+        await mate.Refresh(Cancel);
+        await mate.Act.Run();
+
+        _status = Status("running");
+        await mate.Refresh(Cancel);
+        await mate.Confirm.Run();
+
+        Assert.False(mate.IsAsking);
+        Assert.Equal((0, 0), (_starts, _restarts));
+    }
+
+    // a lost answer says nothing about what the computer did
+    [Fact]
+    public async Task A_lost_answer_does_not_claim_the_restart_failed()
+    {
+        _restarted = SindriUiErrors.Unreachable.With("the link dropped");
+        using var mate = Mate();
+        mate.Shown(on: true);
+        await mate.Refresh(Cancel);
+        await mate.Act.Run();
+        await mate.Confirm.Run();
+
+        Assert.StartsWith("No answer from your computer.", mate.Message, StringComparison.Ordinal);
     }
 
     // the computer stops the old Mate first, so a failed restart reads "stopped": that must not hide why it failed

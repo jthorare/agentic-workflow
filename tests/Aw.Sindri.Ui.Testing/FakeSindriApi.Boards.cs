@@ -718,4 +718,7 @@ internal sealed partial class FakeSindriApi
             return new BoardsView([.. _boards.Select(static b => b.Board)], board is null ? null : _boards.FirstOrDefault(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal)));
         }
     }
-}
+}    /// <inheritdoc />
+    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) => RestartMate(api, cancellationToken);
+
+
