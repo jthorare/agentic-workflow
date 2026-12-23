@@ -36,6 +36,34 @@ public sealed class LiveReadsTests
         Assert.Equal(2, reads);
     }
 
+    [Fact]
+    public void A_first_read_that_fails_is_made_again_waiting_longer_each_time_until_one_works() => UiPump.Run(async () =>
+    {
+        using var sindri = new CannedSindri();
+        using var http = new HttpClient(sindri);
+        sindri.On("GET /sindri/events", string.Empty);
+        _ = sindri.Hold("GET /sindri/events");
+        var clock = new PauseClock();
+        var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
+        var works = false;
+        var live = new LiveReads(api, static () => RemoteSindri.Address(5000), clock, () => Task.FromResult(works ? 1 : LiveReads.NotRead));
+
+        live.Start();
+        foreach (var pause in (int[])[200, 400, 800, 1600, 3200, 5000, 5000])
+        {
+            await Until(() => !clock.Pauses.IsEmpty);
+            Assert.Equal(TimeSpan.FromMilliseconds(pause), Assert.Single(clock.Pauses));
+            Assert.Empty(sindri.Calls);
+            works = clock.GetUtcNow() - KnownInstants.Epoch > TimeSpan.FromSeconds(11);
+            clock.Pauses.Clear();
+            clock.Advance(TimeSpan.FromMilliseconds(pause));
+        }
+
+        await Until(() => sindri.Calls.Count == 1);
+        live.Stop();
+        await live.Run;
+    });
+
     /// <summary>
     /// The computer ends the stream of a phone it has just removed, and the next read says so: nobody should wait seconds for it, however young the stream was.
     /// Streams that keep ending early wait longer each time, so nothing spins.

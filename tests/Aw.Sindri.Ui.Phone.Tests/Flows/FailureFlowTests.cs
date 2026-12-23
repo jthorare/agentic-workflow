@@ -30,6 +30,44 @@ public sealed class FailureFlowTests
     });
 
     [Fact]
+    public void A_first_read_that_fails_is_made_again_and_the_events_follow() => _rig.Run(async () =>
+    {
+        var home = await FirstReadFailed();
+
+        Waits.Decisions(_rig.Sindri, risky: false, "DEC-1");
+        _rig.Clock.Advance(TimeSpan.FromMilliseconds(200));
+
+        await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events", StringComparer.Ordinal));
+        Assert.Equal((null, "1"), (home.Pages[0].Model.Problem, home.Pages[0].Model.Badge));
+    });
+
+    [Fact]
+    public void A_phone_removed_before_any_read_worked_says_access_ended() => _rig.Run(async () =>
+    {
+        _ = await FirstReadFailed();
+
+        _rig.Http.RevokeAll();
+        _rig.Sindri.Refuses = true;
+        _rig.Clock.Advance(TimeSpan.FromMilliseconds(200));
+
+        _ = await _rig.Until<FailureViewModel>();
+    });
+
+    // Connected while Sindri doesn't answer yet: the first read failed, and no event stream was asked for.
+    private async Task<HomeViewModel> FirstReadFailed()
+    {
+        _rig.Sindri.On("GET /sindri/events", string.Empty);
+        _rig.Sindri.Drop(Waits.Rows);
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Tap();
+        var home = await _rig.Until<HomeViewModel>();
+        await _rig.Until(() => home.Pages[0].Model.Problem is not null);
+        await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("GET /sindri/events", _rig.Sindri.Calls, StringComparer.Ordinal);
+        return home;
+    }
+
+    [Fact]
     public void A_refused_read_keeps_a_phone_the_computer_still_knows() => _rig.Run(async () =>
     {
         var sindri = _rig.Sindri;

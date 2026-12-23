@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -32,20 +33,36 @@ public sealed class RowsStayPutTests : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    [Fact]
-    public Task A_finger_on_Approve_answers_that_card_when_the_one_above_goes_meanwhile() => OnUi(async () =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_finger_on_Approve_answers_that_card_when_the_one_above_goes_meanwhile(bool touch) => OnUi(async () =>
     {
         var window = await Open("DEC-1", "DEC-2");
         var approve = Approve(window, 1);
         var at = Middle(approve, window);
 
-        var finger = window.TouchBegin(at);
+        var finger = touch ? window.TouchBegin(at) : null;
+        if (finger is null)
+        {
+            window.MouseDown(at, MouseButton.Left);
+        }
+
+        Assert.True(approve.IsPressed, "the press didn't reach the button");
         Waits.Decisions(_sindri, risky: false, "DEC-2");
         await _tab.Load();
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(at, Middle(approve, window));
 
-        window.TouchEnd(finger, at);
+        if (finger is null)
+        {
+            window.MouseUp(at, MouseButton.Left);
+        }
+        else
+        {
+            window.TouchEnd(finger, at);
+        }
+
         await Until(() => Sent.Any());
         await Until(() => _tab.Cards.Count == 1);
         Assert.Equal([Waits.Answer("DEC-2")], Sent, StringComparer.Ordinal);
@@ -105,11 +122,11 @@ public sealed class RowsStayPutTests : IDisposable
 
     private static Point Middle(Button button, Window window) => button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
 
-    private static async Task Until(Func<bool> there)
+    private async Task Until(Func<bool> there)
     {
         for (var i = 0; !there(); i++)
         {
-            Assert.True(i < 1000, "it never came");
+            Assert.True(i < 1000, $"it never came; the screen says '{_tab.Refused.Text}' and shows {_tab.Cards.Count} cards");
             await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, TestContext.Current.CancellationToken);
             Dispatcher.UIThread.RunJobs();
         }
