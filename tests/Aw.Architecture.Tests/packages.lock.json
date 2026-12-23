@@ -1006,6 +1006,7 @@
           "Aw.Judge.Infrastructure": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Telemetry": "[1.0.0, )",
+          "Aw.Packets.Core": "[1.0.0, )",
           "Aw.RemoteLink.Core": "[1.0.0, )",
           "Aw.RemoteLink.Features": "[1.0.0, )",
           "Aw.RemoteLink.Infrastructure": "[1.0.0, )",

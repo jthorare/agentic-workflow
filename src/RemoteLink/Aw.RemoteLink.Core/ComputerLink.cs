@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.Kernel;
 
 namespace Aw.RemoteLink.Core;
@@ -88,6 +89,21 @@ public sealed partial class ComputerLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// Tells the link that a call through it was refused, so the next probe starts at once. The probe decides what it means: only its own refused check ends the
+    /// link with <see cref="LinkFailure.AccessEnded"/>. A probe that finds nothing counts as one miss, as on the timer. With no link up it does nothing.
+    /// </summary>
+    public void CheckNow()
+    {
+        LinkKeeper? keeper;
+        lock (_lock)
+        {
+            keeper = _keeper;
+        }
+
+        keeper?.Wake();
+    }
+
+    /// <summary>
     /// Tells the link the app is back on the screen. What was proven before this call is old, so a connected link reads <see cref="LinkPhase.CheckingLink"/> until a
     /// new probe ends. The probe starts at once. When the session died while the phone slept, the link goes the same way as a drop: reconnecting, then
     /// connected again, maybe on another local port. From idle, and after <see cref="LinkFailure.ConnectionLost"/>, it dials again in the background when a device
@@ -98,13 +114,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
     public LinkState Resume()
     {
         _box.Resume();
-        LinkKeeper? keeper;
-        lock (_lock)
-        {
-            keeper = _keeper;
-        }
-
-        keeper?.Wake();
+        CheckNow();
         if (_box.Current is { Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost })
         {
             StartConnectAgain();
@@ -169,12 +179,11 @@ public sealed partial class ComputerLink : IAsyncDisposable
             finished = true;
             return result;
         }
-        catch (OperationCanceledException failure)
+        catch (Exception failure) when (failure is OperationCanceledException or CryptographicException)
         {
-            // Only the person or Disconnect cancels this token. Any other cancellation is a port's own timeout, and the person must see it.
             finished = true;
             _pending = PendingCall.None;
-            return Rest(cts.IsCancellationRequested ? LinkState.Idle : LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"));
+            return Rest(Ended(failure, cts.IsCancellationRequested));
         }
         finally
         {
@@ -191,6 +200,15 @@ public sealed partial class ComputerLink : IAsyncDisposable
             _ = done.TrySetResult();
         }
     }
+
+    // Where a call that broke off leaves the link. The person sees why and can try again; nothing above this catches it.
+    private static LinkState Ended(Exception failure, bool cancelled) => failure switch
+    {
+        CryptographicException => LinkState.Failed(LinkFailure.Other, LinkKeeper.KeyRefused(failure)),
+        // Only the person or Disconnect cancels the call's token. Any other cancellation is a port's own timeout, and the person must see it.
+        _ when cancelled => LinkState.Idle,
+        _ => LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"),
+    };
 
     private bool TryBegin(CancellationTokenSource running, Task active)
     {

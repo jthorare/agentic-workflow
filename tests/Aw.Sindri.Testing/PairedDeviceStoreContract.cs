@@ -138,6 +138,29 @@ public abstract class PairedDeviceStoreContract
         Expect.True(row?.RevokedAt is null);   // run out, not revoked: 'sindri remote status' tells the two apart
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_code_made_before_an_off_or_a_revoke_no_longer_pairs(bool byRevoke)
+    {
+        var store = Create();
+        _ = await store.Mint("code-1", _life, Owner, Token);
+        var first = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device!;
+        _ = await store.Mint("code-2", _life, Owner, Token);
+
+        if (byRevoke)
+        {
+            _ = await store.Revoke(first.Id, Owner, Token);
+        }
+        else
+        {
+            _ = await store.SetEnabled(enabled: false, Owner, Token);
+            _ = await store.SetEnabled(enabled: true, Owner, Token);
+        }
+
+        Expect.True((await store.Pair("code-2", "token-2", "laptop", Token)).Value.Device is null);
+    }
+
     [Fact]
     public async Task A_code_stops_pairing_when_its_life_is_over()
     {

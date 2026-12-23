@@ -9,7 +9,7 @@ using Aw.Sindri.Infrastructure.Ledger;
 namespace Aw.Sindri.Infrastructure.Remote;
 
 /// <summary>
-/// The 'pair_codes', 'paired_devices' and 'remote_state' tables of the ledger file (migration 28, boards PR 13). A ledger older than 28 has no devices and no choice yet, so remote access reads as on.
+/// The 'pair_codes', 'paired_devices' and 'remote_state' tables of the ledger file (migration 33, boards PR 13). A ledger older than 33 has no devices and no choice yet, so remote access reads as on.
 /// It stores hashes only; the code and the token never reach it.
 /// </summary>
 /// <param name="database">The ledger file.</param>
@@ -49,6 +49,15 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
         await using (begun.Value.ConfigureAwait(false))
         {
             var now = clock.GetUtcNow();
+            if (!enabled)
+            {
+                var burned = await BurnCodes(begun.Value, now, cancellationToken).ConfigureAwait(false);
+                if (burned.IsError)
+                {
+                    return burned.Error;
+                }
+            }
+
             var write = new SqlStatement(PairedDeviceSql.SetState, c => c.Bind("$enabled", enabled ? 1 : 0).Bind("$now", PairedDeviceSql.Stamp(now)).Bind("$by", actor), "remote_state");
             var written = await LeaseReads.WriteAndCommit(begun.Value, write, cancellationToken).ConfigureAwait(false);
             return written.IsError ? written.Error : new RemoteState(enabled, now, actor);
@@ -170,6 +179,12 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
             }
 
             var now = clock.GetUtcNow();
+            var burned = await BurnCodes(begun.Value, now, cancellationToken).ConfigureAwait(false);
+            if (burned.IsError)
+            {
+                return burned.Error;
+            }
+
             var write = new SqlStatement("UPDATE paired_devices SET revoked_at = $now, revoked_by = $by WHERE id = $id AND revoked_at IS NULL",
                 c => c.Bind("$now", PairedDeviceSql.Stamp(now)).Bind("$by", actor).Bind("$id", id.Value), $"paired device {id.Value}");
             var written = await LeaseReads.WriteAndCommit(begun.Value, write, cancellationToken).ConfigureAwait(false);
@@ -193,6 +208,14 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
                 c => c.Bind("$now", PairedDeviceSql.Stamp(now)).Bind("$id", id.Value).Bind("$cutoff", PairedDeviceSql.Stamp(now - RemoteSecrets.DeviceIdle)), $"paired device {id.Value}");
             return await LeaseReads.WriteAndCommit(begun.Value, write, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // why: a code made before an off or a revoke must not pair a device after it
+    private static async ValueTask<Result<Unit>> BurnCodes(SqliteUnitOfWork session, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var burn = new SqlStatement(PairedDeviceSql.RetireOlder, c => c.Bind("$now", PairedDeviceSql.Stamp(now)), "pair_codes");
+        var burned = await SqliteQueries.Execute(session, burn, cancellationToken).ConfigureAwait(false);
+        return burned.IsError ? LedgerDatabase.Translate(burned.Error) : Unit.Value;
     }
 
     private static SqlStatement ById(DeviceId id) => new(PairedDeviceSql.SelectDevice + " WHERE id = $id", c => c.Bind("$id", id.Value));

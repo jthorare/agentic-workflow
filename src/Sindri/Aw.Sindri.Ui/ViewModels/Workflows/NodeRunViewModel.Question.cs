@@ -14,6 +14,9 @@ internal sealed partial class NodeRunViewModel
     /// <summary>True on a step that waits for an answer.</summary>
     public bool HasQuestion => Question is not null;
 
+    /// <summary>Which step waits, over its question where the run page shows it.</summary>
+    public string QuestionHeading => Labels.WfQuestionHeading(HasTitle ? $"{Node}, {TitleText}" : Node);
+
     /// <summary>The question.</summary>
     public string QuestionText => BoardText.Clean(Question?.Question ?? string.Empty);
 

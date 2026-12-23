@@ -53,6 +53,38 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         _ = Assert.Single(Keys(log));
     }
 
+    // why: a line typed between a reply's text and its Enter reaches the agent as one message with it (issue 5823)
+    [Fact]
+    public async Task A_nudge_waits_until_a_reply_has_sent_its_Enter()
+    {
+        var (host, log) = Recording();
+        var reply = host.SendReply(_session, "hello", CancellationToken.None).AsTask();
+        await _clock.Paused();
+
+        var nudge = host.SendLine(_session, "carry on", CancellationToken.None).AsTask();
+        var typedInThePause = await _clock.PausedWithin(TimeSpan.FromSeconds(2));
+
+        Assert.False(typedInThePause);
+        _ = Assert.Single(Keys(log));
+        Assert.True(host.Typing(_session));
+        for (var pause = 0; pause < 2; pause++)
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(500));
+            await _clock.Paused();   // the reply's read-back, then the nudge's own pause
+        }
+
+        Assert.Equal(CardReplySend.Sent, await reply);
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.True(await nudge);
+        Assert.False(host.Typing(_session));
+        var keys = Keys(log);
+        Assert.Equal(4, keys.Length);
+        Assert.EndsWith("-l -- hello", keys[0], StringComparison.Ordinal);
+        Assert.EndsWith(" Enter", keys[1], StringComparison.Ordinal);
+        Assert.EndsWith("-l -- carry on", keys[2], StringComparison.Ordinal);
+        Assert.EndsWith(" Enter", keys[3], StringComparison.Ordinal);
+    }
+
     // screens as Codex 0.179 drew them; the Claude Code ones use its '❯' mark in the same frame
     [Theory]
     [InlineData("───\n› Ask Codex to do anything\n───\n  model · dir · hello there\n", CardReplySend.Sent)]
@@ -131,6 +163,8 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         public void Dispose() => _pauses.Dispose();
 
         public Task Paused() => _pauses.WaitAsync(TestContext.Current.CancellationToken);
+
+        public Task<bool> PausedWithin(TimeSpan limit) => _pauses.WaitAsync(limit, TestContext.Current.CancellationToken);
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {

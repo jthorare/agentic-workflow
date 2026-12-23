@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
+             x:DataType="vm:BoardsViewModel">
+  <UserControl.Resources>
+    <!-- The boards and the columns. They scroll with the cards, and stand above both sides when a card shows beside the list. -->
+    <DataTemplate x:Key="Pills" x:DataType="vm:BoardsViewModel">
+      <StackPanel Spacing="12">
+        <ItemsControl ItemsSource="{Binding Boards}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Columns}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="ContentControl.alone">
+      <Setter Property="MinHeight" Value="120" />
+    </Style>
+    <Style Selector="Button.phone.choice">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.phone.choice.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+  <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
+  <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
+  <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
+      <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Border Classes="glyph" Opacity="0" />
+        <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
+        <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+      <v:PickList x:Name="Rows" DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
+    </StackPanel>
+  </ScrollViewer>
+  <DockPanel Grid.Row="1" Grid.Column="{Binding Panes.ItemColumn}" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsItem}">
+    <Button DockPanel.Dock="Top" Classes="phone nav" Margin="8,0,16,0" Content="{Binding BackLabel}" Command="{Binding Panes.Back}" IsVisible="{Binding Panes.IsPage}" />
+    <ScrollViewer x:Name="Side">
+      <StackPanel Margin="{Binding Panes.IsPage, Converter={x:Static v:BoardsView.Edges}}">
+        <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+        <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+  </Grid>
+  </DockPanel>
+</UserControl>

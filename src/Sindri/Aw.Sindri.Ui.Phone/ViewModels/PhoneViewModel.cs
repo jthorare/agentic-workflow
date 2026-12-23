@@ -16,12 +16,13 @@ internal sealed class PhoneViewModel : ObservableObject
 
     /// <summary>The app over the head's ports. Build it on the UI thread. It starts locked when the lock is on.</summary>
     /// <param name="ports">The ports.</param>
-    internal PhoneViewModel(PhonePorts ports)
+    /// <param name="tabs">The tabs of a connected computer.</param>
+    internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
     {
         (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
-        _screens = new PhoneScreens(ports, _book, Session, OpenLock) { Listener = Changed };
+        _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed };
         if (LockOn)
         {
             _gate.Lock();
@@ -54,6 +55,10 @@ internal sealed class PhoneViewModel : ObservableObject
     {
         var locked = _gate.Return(_ports.Clock.GetUtcNow(), LockOn, _book.Data.LockAfter);
         Changed();
+        if (!locked)
+        {
+            _screens.Returned();
+        }
         await _left.ConfigureAwait(true);
         if (locked)
         {
@@ -75,12 +80,13 @@ internal sealed class PhoneViewModel : ObservableObject
     private async Task Unlock(UnlockMethod method)
     {
         var turn = _gate.Turn;
-        var passed = await _ports.Lock.Unlock(method, CancellationToken.None).ConfigureAwait(true);
+        var passed = await _ports.Lock.Unlock(method, PhoneLabels.OpenSindri, CancellationToken.None).ConfigureAwait(true);
         if (_gate.Answer(passed, turn))
         {
             // The links close while the question is up; they come back only after that ended.
             await _left.ConfigureAwait(true);
             Changed();
+            _screens.Returned();
             Session.Resume();
         }
     }
@@ -97,7 +103,7 @@ internal sealed class PhoneViewModel : ObservableObject
         if (LockOn && (!on || after > _book.Data.LockAfter))
         {
             var turn = _gate.Turn;
-            if (!await _ports.Lock.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true) || turn != _gate.Turn)
+            if (!await _ports.Lock.Unlock(UnlockMethod.Biometrics, PhoneLabels.ChangeLock, CancellationToken.None).ConfigureAwait(true) || turn != _gate.Turn)
             {
                 return PhoneLabels.LockUnchanged;
             }

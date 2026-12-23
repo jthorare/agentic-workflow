@@ -1,0 +1,26 @@
+using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Views;
+
+/// <summary>The tabs of a connected computer, in the order of the bar. A new tab is one line here.</summary>
+internal static class PhoneTabs
+{
+    internal static IReadOnlyList<PhoneTabKind> All { get; } =
+    [
+        new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards),
+        new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
+        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address), static () => new UsageView(), PhoneIcons.Usage),
+    ];
+
+    // why: a card opens a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)
+    private static BoardsViewModel Boards(PhoneTabContext context)
+    {
+        Func<WallTarget, IWallTerminal>? open = null;
+        void Terminal(string title, WallTarget target) => context.Show(new PhonePage(
+            title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
+        return new(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
+    }
+}

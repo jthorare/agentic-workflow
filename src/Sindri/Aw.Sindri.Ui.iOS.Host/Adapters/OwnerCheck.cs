@@ -6,8 +6,6 @@ namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 /// <summary>Face ID, Touch ID or the phone's passcode. A new context for each question: an old one keeps saying yes.</summary>
 internal sealed class OwnerCheck : IAppLock
 {
-    private const string Reason = "Open Sindri";
-
     /// <inheritdoc />
     public bool IsAvailable
     {
@@ -36,13 +34,13 @@ internal sealed class OwnerCheck : IAppLock
     }
 
     /// <inheritdoc />
-    public async Task<bool> Unlock(UnlockMethod method, CancellationToken cancellationToken)
+    public async Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken)
     {
         using var context = new LAContext();
         // why: with no second button iOS shows no passcode way out of its own; the lock screen has one
         context.LocalizedFallbackTitle = string.Empty;
         await using var stop = cancellationToken.Register(context.Invalidate).ConfigureAwait(true);
-        var (passed, _) = await context.EvaluatePolicyAsync(Policy(context, method), Reason).ConfigureAwait(true);
+        var (passed, _) = await context.EvaluatePolicyAsync(Policy(context, method), reason).ConfigureAwait(true);
         return passed;
     }
 

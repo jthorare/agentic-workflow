@@ -32,7 +32,7 @@ internal static class SkillLaunches
         var loaded = blocks.FirstOrDefault(b => b.Descriptor.Id == block);
         if (loaded is null)
         {
-            return SindriErrors.RequestInvalid.With($"the skill block {block.Value} is not loaded (fix: check 'sindri skills' for the reason, then restart serve)");
+            return SindriErrors.RequestInvalid.With($"the skill block {block.Value} is not loaded (fix: check 'sindri skills' for the reason, then fix that skill's block.yaml)");
         }
 
         Dictionary<string, string> values = new(StringComparer.Ordinal);

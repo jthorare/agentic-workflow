@@ -68,6 +68,11 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         Golden.Match(string.Join('\n', open) + "\n", typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt", Normalization.None);
     }
 
+    // why: RemoteAllowed opens a route past the reviewed list; only the test host's own routes carry it
+    [Fact]
+    public void No_product_route_opens_itself_past_the_list() =>
+        Assert.DoesNotContain(_mapped, static e => e.Metadata.GetMetadata<RemoteAllowed>() is not null);
+
     [Fact]
     public void Every_listed_read_is_a_route_the_host_maps()
     {
