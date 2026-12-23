@@ -133,24 +133,6 @@ public sealed partial class ComputerLink
         return _box.Current;
     }
 
-    // Resume's dial: the reconnect's rules (no pairing, no password) on a link that is idle or lost. No credential stored: nothing to dial with, so it stays as it is.
-    private async ValueTask<Result<LinkState>> ResumeDial(int closes, CancellationToken cancellationToken)
-    {
-        if (ClosedSince(closes) || _box.Current is not ({ Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost }))
-        {
-            return _box.Current;
-        }
-
-        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
-        if (stored is { Credential: null, IsUnreadable: false })
-        {
-            return _box.Current;
-        }
-
-        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
-        return Finish(await _dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false), stored, cancellationToken).ConfigureAwait(false));
-    }
-
     private async ValueTask<Result<LinkState>> Install(LinkPassword password, CancellationToken cancellationToken)
     {
         _pending = PendingCall.Install;
