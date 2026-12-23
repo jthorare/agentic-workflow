@@ -23,18 +23,24 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
         await MateStartGate.One.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var loaded = records.Load();
+            if (loaded.IsError)
+            {
+                return loaded.Error;   // a record that can't be read is said, not passed over: nothing is started or stopped
+            }
+
             // A launch minted in this process means a start already ran here: that Mate has a live secret and is left alone.
-            if (launch.Current is not null || runner.Last() is not { Wanted: true } record)
+            if (launch.Current is not null || loaded.Value is not { Wanted: true } record)
             {
                 return Results.Success<MateStatus?>(value: null);
             }
 
-            if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is not { } at)
+            if (await Returns(record, cancellationToken).ConfigureAwait(false) is not { } returns)
             {
                 return SindriErrors.MateStandingUnknown.With("Sindri can't tell whether the Mate is running, so it started none");   // the record stays wanted
             }
 
-            if (!Returns(record, at))
+            if (!returns)
             {
                 _ = records.Save(record with { Wanted = false });
                 return Results.Success<MateStatus?>(value: null);
@@ -70,7 +76,7 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
                     _ = records.Save(record with { Agent = seen.Provider, Conversation = seen.Id });
                 }
             }
-            else if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: false })
+            else if (await Returns(record with { Agent = null }, cancellationToken).ConfigureAwait(false) is false)
             {
                 _ = records.Save(record with { Wanted = false });   // the owner ended it, or its agent ended: it stays stopped
             }
@@ -83,12 +89,35 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
 
     // A session whose agent ended stays stopped. With no session at all, only a Mate that a start recorded comes back (the computer restarted): a home whose
     // Mate is older than the record, and no longer runs, starts nothing.
-    private static bool Returns(MateRecord record, MateSeatState at) => at.Exists ? at.Alive : record.Agent is not null;
+    private static bool Returns(MateRecord record, MateSeatState at) => at.Alive || (!at.Exists && record.Agent is not null);
+
+    // Asked twice before it counts as "does not return": one slow or wrong read must not end the record for good. Null when the hosts can't tell.
+    private async ValueTask<bool?> Returns(MateRecord record, CancellationToken cancellationToken)
+    {
+        for (var asked = 0; asked < 2; asked++)
+        {
+            if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is not { } at)
+            {
+                return null;
+            }
+
+            if (Returns(record, at))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // The Mate's agent as the session collector sees it: the newest session whose working directory is the Mate's folder and whose id is the agent's own.
     // A pass from before the last start may still list the session that start replaced: its conversation must not be saved again.
     private SessionRef? Seen() => snapshot.Current is not { } pass || pass.ObservedAt < starts.Last ? null : pass.Sessions
-        .Where(s => s.IdKnown && string.Equals(s.Cwd?.TrimEnd('/'), _folder, StringComparison.Ordinal))
+        .Where(s => s.IdKnown && string.Equals(s.Cwd?.TrimEnd('/'), _folder, StringComparison.Ordinal) && OnTheMatesHost(s))
         .OrderByDescending(static s => s.StartedAt ?? s.Since)
         .FirstOrDefault()?.Ref;
+
+    // Another agent opened in the Mate's folder is not the Mate: a session that tmux reports must be the Mate's own. One without tmux facts (Rex) passes.
+    private static bool OnTheMatesHost(ObservedSession session) =>
+        session.Host.Tmux?.Session is not { } name || string.Equals(name, MateSession.Name, StringComparison.Ordinal);
 }

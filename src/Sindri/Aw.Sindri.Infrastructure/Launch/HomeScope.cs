@@ -18,6 +18,11 @@ internal static class HomeScope
     /// <returns>Nothing for the default home, else '-' and 8 hex digits.</returns>
     internal static string Suffix(string home) => Suffix(home, DefaultHome);
 
+    /// <summary>The default home of a box whose state directory is <paramref name="stateDirectory"/> (AW_STATE_DIR, else ~/.agentic-workflow).</summary>
+    /// <param name="stateDirectory">The state directory.</param>
+    /// <returns>Its 'sindri-app' folder.</returns>
+    internal static string DefaultIn(string stateDirectory) => Path.Combine(stateDirectory, "sindri-app");
+
     /// <summary>What a name of <paramref name="home"/> ends with, given which home is the default one.</summary>
     /// <param name="home">The Sindri home.</param>
     /// <param name="defaultHome">The default home.</param>

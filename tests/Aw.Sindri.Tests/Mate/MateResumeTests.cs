@@ -169,13 +169,13 @@ public sealed class MateResumeTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_mate_whose_agent_is_gone_right_after_a_new_start_is_not_wanted_at_the_next_restart()
+    public async Task A_mate_whose_agent_is_gone_right_after_a_new_start_reads_stopped_and_the_start_does_not_end_its_record()
     {
         var started = await Restart(new AllEnd(_host)).Handle(new RestartMateRequest(Fresh: true), Token);
 
         _ = Assert.Single(_host.Started);
         Assert.Equal("stopped", started.Value.State);
-        Assert.False(_records.Record?.Wanted);
+        Assert.True(_records.Record?.Wanted);   // only the keeper's look records an ended Mate (review B2)
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -191,13 +191,27 @@ public sealed class MateResumeTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task The_watch_after_a_resume_ends_at_the_first_question_rex_does_not_answer()
+    public async Task A_fresh_start_that_may_not_replace_begins_a_new_conversation_only_when_no_mate_runs()
     {
-        var rex = new QuietRex(presence: null);
+        _host.AnswersPresence = true;
+        _records.Record = Ran("claude-code");
 
-        _ = await Resume(new MateSeat(_host, new ResumeEnds(_host), rex), new FakeTimeProvider());
+        var first = await Restart().Handle(new RestartMateRequest(OnlyIfStopped: true, Fresh: true), Token);
+        var again = await Restart().Handle(new RestartMateRequest(OnlyIfStopped: true, Fresh: true), Token);
 
-        Assert.Equal(1, rex.Presences);
+        Assert.Equal(("running", "running"), (first.Value.State, again.Value.State));
+        Assert.DoesNotContain("--resume", Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resumed_agent_is_not_replaced_while_rex_does_not_answer()
+    {
+        _records.Record = Ran("claude-code");
+        var seat = new MateSeat(_host, new ResumeEnds(_host), new QuietRex(presence: null));
+
+        var started = await MateServices.Restart(seat, new FakeMateForwarder(port: 4242), Starter(), _records).Handle(new RestartMateRequest(), Token);
+
+        Assert.False(started.IsError);
         _ = Assert.Single(_host.Started);
     }
 

@@ -12,8 +12,11 @@ public sealed class InMemoryMateRecordStore : IMateRecordStore
     /// <summary>How many saves ran.</summary>
     public int Saves { get; private set; }
 
+    /// <summary>When set, every load answers this error, like a record file that can't be read.</summary>
+    public Error? LoadFails { get; set; }
+
     /// <inheritdoc />
-    public Result<MateRecord?> Load() => Results.Success(Record);
+    public Result<MateRecord?> Load() => LoadFails is { } error ? error : Results.Success(Record);
 
     /// <inheritdoc />
     public Result<Unit> Save(MateRecord record)

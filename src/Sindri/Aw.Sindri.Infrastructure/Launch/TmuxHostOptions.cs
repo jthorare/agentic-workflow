@@ -13,4 +13,10 @@ internal sealed record TmuxHostOptions(string Executable = "tmux", string Socket
     /// <param name="home">The Sindri home.</param>
     /// <returns>The options with that home's socket name.</returns>
     internal static TmuxHostOptions ForHome(string home) => new(Socket: DefaultSocket + HomeScope.Suffix(home));
+
+    /// <summary>The options for a Sindri home on a box with this state directory: its default home keeps <see cref="DefaultSocket"/> also when AW_STATE_DIR moved it.</summary>
+    /// <param name="home">The Sindri home.</param>
+    /// <param name="stateDirectory">The state directory (AW_STATE_DIR, else ~/.agentic-workflow).</param>
+    /// <returns>The options.</returns>
+    internal static TmuxHostOptions ForHome(string home, string stateDirectory) => new(Socket: DefaultSocket + HomeScope.Suffix(home, HomeScope.DefaultIn(stateDirectory)));
 }

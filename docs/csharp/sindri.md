@@ -1286,10 +1286,10 @@ The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR
 
 Each start saves `<home>/mate/state.json`: `wanted`, the `agent`, its `conversation` id and a `note`.
 
-- **Resume.** `sindri mate restart` hands the saved id to the agent's own resume command from the launcher catalog: `claude --resume <id>`, `codex resume <id>`, `agy --conversation <id>`. Claude Code gets an id Sindri chose (`--session-id`) at the first start. Codex and Antigravity report theirs: every 30 seconds the record takes the id the session collector sees for the agent in `<home>/mate`.
+- **Resume.** `sindri mate restart` hands the saved id to the agent's own resume command from the launcher catalog: `claude --resume <id>`, `codex resume <id>`, `agy --conversation <id>`. Claude Code gets an id Sindri chose (`--session-id`) at the first start. Codex and Antigravity report theirs: every 30 seconds the record takes the id the session collector sees for the agent in `<home>/mate` (a session tmux reports must be `snd-mate`).
 - **Fresh.** `sindri mate restart --fresh` (`POST /sindri/mate/restart?fresh=true`) begins a new conversation.
 - **By itself.** After serve starts and holds the lease, `MateHost` waits for the collector's first pass (20 seconds at most). A Mate with `wanted: true` whose agent still runs, or whose tmux session is gone with the computer's restart, is then replaced by a start that resumes its conversation, with a new forwarder port and secret. A live session is replaced, not kept: its MCP config names the old port.
-- **Stays stopped.** A Mate whose agent ended is recorded as `wanted: false` and is not started. A home from before `state.json` starts only a Mate that still runs.
+- **Stays stopped.** A Mate whose agent ended is recorded as `wanted: false` and is not started. Only the 30-second look and the recovery record that, after Rex and tmux both said so twice: a host that does not answer ends nothing (`SND-MATE-008`, tried again). A Rex session whose block is not placed yet counts as a running Mate. A home from before `state.json` starts only a Mate that still runs.
 - **Can't resume.** A start that can't resume (another agent in the profile, no id, an id that fails the catalog's pattern) begins a new conversation. A resumed agent that ends within 3 seconds is followed by one new conversation, never by a second resume. Both put the reason in `note` of the status; the drawer shows it under the title.
 - **Failure.** Nothing is stopped or started while the forwarder can't listen (`SND-MATE-003`) or Rex or tmux don't answer (`SND-MATE-008`), tried 5 times, 2 seconds apart. Any other failure is one warning in serve's log: run `sindri mate restart`.
 
@@ -1297,7 +1297,7 @@ Not yet proven on real providers: the argument order `codex -c … resume <id>` 
 
 ### Names per home (issues 5792, 5954)
 
-The default home (`~/.agentic-workflow/sindri-app`) keeps the tmux socket `sindri-launch` and the Rex label `sindri-mate`. Any other home adds `-` and the first 8 hex digits of the SHA-256 of its full path: `sindri-launch-1a2b3c4d`, `sindri-mate-1a2b3c4d` (`HomeScope.Suffix`). A second Sindri on the box no longer finds, stops or replaces the first one's Mate and agents.
+The default home (`$AW_STATE_DIR/sindri-app`, else `~/.agentic-workflow/sindri-app`) keeps the tmux socket `sindri-launch` and the Rex label `sindri-mate`. Any other home adds `-` and the first 8 hex digits of the SHA-256 of its full path: `sindri-launch-1a2b3c4d`, `sindri-mate-1a2b3c4d` (`HomeScope.Suffix`). A second Sindri on the box no longer finds, stops or replaces the first one's Mate and agents.
 
 ### Watching for events (issue 5730)
 

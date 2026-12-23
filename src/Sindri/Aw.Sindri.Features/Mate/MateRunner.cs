@@ -12,7 +12,6 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
 {
     private const string ResumeEnded = "This is a new conversation: the last one could not be resumed, its agent ended at once.";
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(500);
-    private static MateSeatState Up { get; } = new(Exists: true, Alive: true);
 
     /// <summary>How long a resumed agent is watched before it counts as up.</summary>
     internal TimeSpan Settle { get; init; } = TimeSpan.FromSeconds(3);
@@ -58,7 +57,7 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
             at = await Started(cancellationToken).ConfigureAwait(false);
         }
 
-        _ = records.Save(record with { Wanted = at.Alive });   // an agent that is already gone is not brought back at the next restart
+        _ = records.Save(record);   // wanted: only the keeper's look records an ended Mate, so one early read can't lose it for good
         return seat.Status(at, port.Value) with { Note = at.Alive ? record.Note : null };
     }
 
@@ -66,11 +65,11 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
     // that hangs makes one question take seconds, and the start must stay within RestartMateRun.Limit. No answer ends the watch and counts as up.
     private async ValueTask<MateSeatState> Settled(CancellationToken cancellationToken)
     {
-        var from = clock.GetTimestamp();
-        while (clock.GetElapsedTime(from) < Settle)
+        var until = clock.GetUtcNow() + Settle;   // by the clock: a slow host read must not stretch the wait
+        while (clock.GetUtcNow() < until)
         {
             await Task.Delay(_step, clock, cancellationToken).ConfigureAwait(false);
-            if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is not { } at)
+            if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: false } ended)
             {
                 return Up;
             }
@@ -86,5 +85,5 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
 
     // Right after a start: a host that does not answer is no sign that the new agent ended, so it counts as up and no second one is started.
     private async ValueTask<MateSeatState> Started(CancellationToken cancellationToken) =>
-        await seat.Confirm(cancellationToken).ConfigureAwait(false) ?? Up;
+        await seat.Confirm(cancellationToken).ConfigureAwait(false) ?? MateSeatState.Unseen;
 }

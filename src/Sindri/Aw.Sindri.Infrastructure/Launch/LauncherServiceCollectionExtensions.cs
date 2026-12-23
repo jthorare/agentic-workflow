@@ -24,7 +24,7 @@ internal static partial class LauncherServiceCollectionExtensions
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
         return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment, settings)
-            .AddSingleton(TmuxHostOptions.ForHome(settings.Home))   // one socket name for the host, the panes and the locator (issue 5792)
+            .AddSingleton(TmuxHostOptions.ForHome(settings.Home, settings.StateDirectory))   // one socket name for the host, the panes and the locator (issue 5792)
             .AddSingleton(static sp => new TmuxSessionHost(sp.GetRequiredService<TmuxHostOptions>()))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)

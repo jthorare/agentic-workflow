@@ -11,24 +11,51 @@ internal sealed class MateSeat(ISessionHost host, ISessionPanes panes, IMateRexH
 {
     private static readonly HostRef _session = new(HostKind.Tmux, MateSession.Name);
 
-    /// <summary>Reads the session. It starts and stops nothing.</summary>
+    /// <summary>Reads the session. It starts and stops nothing. A read that can't tell counts as an agent that runs (<see cref="MateSeatState.Unseen"/>).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>What exists and whether its agent runs.</returns>
-    internal async ValueTask<MateSeatState> Find(CancellationToken cancellationToken)
+    internal async ValueTask<MateSeatState> Find(CancellationToken cancellationToken) =>
+        await Confirm(cancellationToken).ConfigureAwait(false) ?? MateSeatState.Unseen;
+
+    /// <summary>
+    /// Reads the session for a step that may start a Mate or record one as ended: "no agent runs" counts only when Rex and tmux both say so, so that a host
+    /// that does not answer never gets a second Mate beside the first (issue 5668) and never ends the record. A Rex session with the Mate's label counts as
+    /// a running agent even before its block is placed.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>What exists and whether its agent runs; null when that can't be told.</returns>
+    internal async ValueTask<MateSeatState?> Confirm(CancellationToken cancellationToken)
     {
         if (rexHost is not null && await rexHost.Find(cancellationToken).ConfigureAwait(false) is { } block)
         {
             return new MateSeatState(Exists: true, Alive: true, block);
         }
 
-        if (!await host.Exists(_session, cancellationToken).ConfigureAwait(false))
+        var tmux = await Tmux(cancellationToken).ConfigureAwait(false);
+        if (tmux is { Alive: true })
         {
-            return MateSeatState.None;
+            return tmux;
         }
 
-        // The session is started with remain-on-exit, so it outlives its agent. Only a pane tmux calls dead counts as ended: an unanswered question (null) does not.
-        var ended = await panes.Running(_session, cancellationToken).ConfigureAwait(false) is false;
-        return new MateSeatState(Exists: true, Alive: !ended);
+        return (rexHost is null ? false : await rexHost.Presence(cancellationToken).ConfigureAwait(false)) switch
+        {
+            true => MateSeatState.Unseen,
+            false => tmux,
+            null => null,
+        };
+    }
+
+    // The tmux session: null when tmux can't say whether it exists. It is started with remain-on-exit, so it outlives its agent. Only a pane tmux calls
+    // dead counts as ended: an unanswered question about the pane does not.
+    private async ValueTask<MateSeatState?> Tmux(CancellationToken cancellationToken)
+    {
+        if (await host.Exists(_session, cancellationToken).ConfigureAwait(false))
+        {
+            var ended = await panes.Running(_session, cancellationToken).ConfigureAwait(false) is false;
+            return new MateSeatState(Exists: true, Alive: !ended);
+        }
+
+        return await host.PresenceOrNoHost(_session, cancellationToken).ConfigureAwait(false) is false ? MateSeatState.None : null;
     }
 
     /// <summary>
