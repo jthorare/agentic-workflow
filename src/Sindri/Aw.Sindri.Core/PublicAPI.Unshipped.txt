@@ -32649,3 +32649,25 @@ static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
+Aw.Sindri.Core.Usage.ProviderUsageLimit
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ProviderUsageLimit(string! Provider, Aw.Sindri.Core.Usage.UsageLimitState State, System.DateTimeOffset? ObservedAt, System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>! Windows) -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Provider.get -> string!
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Provider.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.State.get -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.ProviderUsageLimit.State.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ObservedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ObservedAt.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Windows.get -> System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>!
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Windows.init -> void
+Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Ok = 1 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Missing = 2 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Unreadable = 3 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Deconstruct(out string! Provider, out Aw.Sindri.Core.Usage.UsageLimitState State, out System.DateTimeOffset? ObservedAt, out System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>! Windows) -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Equals(Aw.Sindri.Core.Usage.ProviderUsageLimit? other) -> bool
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.GetHashCode() -> int
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.ToString() -> string!
+static Aw.Sindri.Core.Usage.ProviderUsageLimit.operator !=(Aw.Sindri.Core.Usage.ProviderUsageLimit? left, Aw.Sindri.Core.Usage.ProviderUsageLimit? right) -> bool
+static Aw.Sindri.Core.Usage.ProviderUsageLimit.operator ==(Aw.Sindri.Core.Usage.ProviderUsageLimit? left, Aw.Sindri.Core.Usage.ProviderUsageLimit? right) -> bool
+Aw.Sindri.Core.Usage.ProviderUsageLimit.<Clone>$() -> Aw.Sindri.Core.Usage.ProviderUsageLimit!

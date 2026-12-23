@@ -24,7 +24,7 @@ public sealed class UsageFlowTests : IDisposable
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000));
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new FakeTimeProvider(KnownInstants.Epoch));
     }
 
     public void Dispose() => _http.Dispose();

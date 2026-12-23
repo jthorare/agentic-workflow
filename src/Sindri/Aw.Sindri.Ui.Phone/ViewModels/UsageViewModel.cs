@@ -19,11 +19,17 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private readonly Func<Uri> _address;
     private bool _read;
 
-    internal UsageViewModel(ISindriApi api, Func<Uri> address)
+    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock)
     {
-        (_api, _address) = (api, address);
+        (_api, _address, Clock) = (api, address, clock);
         Reload = new PhoneCommand(Load);
     }
+
+    /// <summary>Gets the clock whose time zone the times are shown in.</summary>
+    internal TimeProvider Clock { get; }
+
+    /// <summary>Gets how much of each provider is left.</summary>
+    public IReadOnlyList<UsageCard> Providers { get; private set => Set(ref field, value); } = [];
 
     /// <summary>Gets who is out of usage.</summary>
     public IReadOnlyList<UsageStop> Stops { get; private set => Set(ref field, value); } = [];
