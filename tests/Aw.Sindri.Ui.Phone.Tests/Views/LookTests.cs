@@ -4,8 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -19,7 +20,7 @@ public sealed class LookTests
     public Task Two_answers_sit_side_by_side_when_both_fit_and_the_safe_one_is_first(double width, bool sideBySide) => OnUi(() =>
     {
         var window = Open("7-needs-you", width);
-        var answers = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && (string.Equals(AutomationProperties.GetName(b), "Decline", StringComparison.Ordinal) || string.Equals(AutomationProperties.GetName(b), "Approve", StringComparison.Ordinal))).ToList();
+        var answers = AnswerButtons.Named(window, "Decline", "Approve");
         Assert.Equal(["Decline", "Approve"], answers.Select(static b => AutomationProperties.GetName(b)), StringComparer.Ordinal);
         var (first, second) = (answers[0].TranslatePoint(default, window)!.Value, answers[1].TranslatePoint(default, window)!.Value);
         Assert.Equal(sideBySide, Math.Abs(first.Y - second.Y) < 0.5);

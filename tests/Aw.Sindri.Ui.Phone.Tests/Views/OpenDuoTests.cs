@@ -393,14 +393,14 @@ public sealed class OpenDuoTests : IDisposable
 
         Resize(window, Closed);
         Resize(window, Open);
-        Tap(Assert.Single(Shown<Button>(window), static b => string.Equals(AutomationProperties.GetName(b), "yes", StringComparison.Ordinal)));
+        Tap(Assert.Single(AnswerButtons.Named(window, "yes")));
 
         Assert.Equal(["POST /sindri/workflow-runs/nightly%403%3A2/nodes/ask/answer"], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
         window.Close();
     });
 
     [Fact]
-    public Task A_refusal_for_a_question_that_is_not_shown_is_said_at_the_bottom() => OnUi(async () =>
+    public Task A_refusal_for_a_question_that_is_not_shown_marks_its_row_and_waits_there() => OnUi(async () =>
     {
         const string Choices = ",\"choices\":[\"yes\"]}";
         var (window, tab) = await NeedsYou(Open, Asked(1)[..^1] + Choices, Asked(2)[..^1] + Choices);
@@ -412,7 +412,14 @@ public sealed class OpenDuoTests : IDisposable
         sending.SetResult();
         await sent;
 
-        Assert.Equal("It changed.", tab.Refused.Text);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([true, false], RowButtons(window).Select(static b => b.GetVisualDescendants().OfType<TextBlock>().Any(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Your answer wasn't sent", StringComparison.Ordinal))));
+        Assert.Contains("Ship 2?", Texts(window), StringComparer.Ordinal);
+        Assert.DoesNotContain("It changed.", Texts(window), StringComparer.Ordinal);
+        Assert.Null(tab.Refused.Text);
+        Tap(RowButtons(window)[0]);
+        Assert.Contains("It changed.", Texts(window), StringComparer.Ordinal);
         window.Close();
     });
 
@@ -432,7 +439,7 @@ public sealed class OpenDuoTests : IDisposable
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
 
-    private static Button Approve(Window window) => Assert.Single(Shown<Button>(window), static b => string.Equals(AutomationProperties.GetName(b), "Approve", StringComparison.Ordinal));
+    private static Button Approve(Window window) => Assert.Single(AnswerButtons.Named(window, "Approve"));
 
     private static double Top(string text, Window window) => Shown<TextBlock>(window).Single(t => string.Equals(t.Text, text, StringComparison.Ordinal)).TranslatePoint(default, window)!.Value.Y;
 
