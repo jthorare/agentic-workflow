@@ -29,6 +29,7 @@ public sealed class BoardSettleRunTreesTests
         var build = await rig.RunTree(CardGateRig.Trigger(card));
         var review = await rig.RunTree(CardGateRig.Trigger(card), "review_1");
         var conflict = await rig.RunTree(BoardSettleRig.PullEvent(kind: "github.pr.conflict"), "fix");
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: null);   // the event starts the run before the GitHub sync stores the merge, so the merged head comes from the event
         var run = await rig.Run(BoardSettleRig.PullEvent(headSha: await rig.Trees.SquashMerge(build.Path, build.Branch, Token)));
 
         var settled = await rig.Settle(run, card);
