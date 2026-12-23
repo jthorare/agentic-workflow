@@ -3,8 +3,10 @@ using Avalonia.Controls.Embedding;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Views;
 using Aw.Sindri.Ui.Views.Shell;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Tests.Views;
 
@@ -35,6 +37,26 @@ public sealed class SingleViewTopLevelTests
     {
         var focused = Assert.IsType<TextBlock>(root.FocusManager?.GetFocusedElement());
         Assert.Equal("Sindri couldn't start", focused.Text);
+    });
+
+    [Fact]
+    public Task A_shown_view_is_in_front_until_the_app_goes_to_the_background() => OnUi(static () => new ShellView(), static (view, _) =>
+    {
+        Assert.True(AppFront.Has(view.SettingsSlot));
+        AppFront.SetAway(view, away: true);
+        Assert.False(AppFront.Has(view.SettingsSlot));
+        AppFront.SetAway(view, away: false);
+        Assert.True(AppFront.Has(view.SettingsSlot));
+    });
+
+    [Fact]
+    public Task A_terminal_pane_is_hidden_while_the_app_is_in_the_background() => OnUi(static () => new EmbeddedTerminalPane { Width = 400, Height = 300 }, static (pane, _) =>
+    {
+        Assert.NotEqual(TerminalAttention.Hidden, pane.Attention);
+        AppFront.SetAway(pane, away: true);
+        Assert.Equal(TerminalAttention.Hidden, pane.Attention);
+        AppFront.SetAway(pane, away: false);
+        Assert.NotEqual(TerminalAttention.Hidden, pane.Attention);
     });
 
     private static void Body(UserControl view, EmbeddableControlRoot root)

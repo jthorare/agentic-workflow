@@ -25,7 +25,7 @@ internal sealed class CreateLinearProjectService(ICallerContextAccessor callers,
     public async ValueTask<Result<CreateLinearProjectResponse>> Handle(CreateLinearProjectRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Creating a Linear project") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "Creating a Linear project") is { } refused)
         {
             return refused;
         }

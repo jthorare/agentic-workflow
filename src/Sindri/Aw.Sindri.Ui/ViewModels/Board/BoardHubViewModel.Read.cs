@@ -6,13 +6,29 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The board's reads (<see cref="BoardHubViewModel"/>, continued): the list of boards, then the picked one with its cards and radar, drawn only when it changed.</summary>
 internal sealed partial class BoardHubViewModel
 {
-    /// <summary>Reads the boards, then the picked one (the first one until a pick, or when the picked one is gone) with its cards and radar.</summary>
+    private int _asked;   // counts the board answers asked for, by a read or by the session beat, in the order they were asked
+    private int _answered;   // the newest of them that was shown: an answer up to it is dropped
+    private int _bound;   // the same for the bindings, which the session beat doesn't read
+
+    /// <summary>Reads the boards, then the picked one (the first one until a pick, or when the picked one is gone) with its cards and radar. An answer asked for before this call never shows after it, so the owner's own write stays.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the board is shown.</returns>
-    internal async Task Refresh(Uri url, CancellationToken cancellationToken)
+    internal Task Refresh(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
+        DropOlderAnswers();
+        return Read(url, cancellationToken);
+    }
+
+    private void DropOlderAnswers()
+    {
+        _reads++;
+        _answered = _bound = ++_asked;
+    }
+
+    private async Task Read(Uri url, CancellationToken cancellationToken)
+    {
         var read = ++_reads;
         var listed = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
         if (read != _reads)
@@ -37,33 +53,41 @@ internal sealed partial class BoardHubViewModel
 
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
+        var asked = ++_asked;
         var boardTask = _api.GetBoard(url, board, cancellationToken);
         var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
+        var workflowsTask = LoadAvailableWorkflowsForQuickActionsAsync(url, cancellationToken);
         var one = await boardTask.ConfigureAwait(true);
+        if (one.IsSuccess && one.Value.Board is { } composed)
+        {
+            // why: every event asks for a new read, so a good answer shows even when a newer one is on its way (issue 5997)
+            if (asked > _answered && string.Equals(board, _board, StringComparison.Ordinal))
+            {
+                _answered = asked;
+                _boardCache[composed.Board.Id] = composed;
+                Show(composed);
+            }
+
+            ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));
+            await workflowsTask.ConfigureAwait(true);
+            return;
+        }
+
         if (read != _reads)
         {
-            return;
+            return;   // the newer read says whether the board is gone or can't be read
         }
 
         if (one.IsError)
         {
             Failed(one.Error);
-            return;
         }
-
-        if (one.Value.Board is not { } composed)
+        else
         {
             _ = _boardCache.Remove(board);
             _ = _bindingsCache.Remove(board);
             ShowNone();   // the board went between the two reads
-            return;
         }
-
-        _boardCache[composed.Board.Id] = composed;
-        Show(composed);
-        var bindings = await bindingsTask.ConfigureAwait(true);
-        ApplyLoadedBindings(board, read, bindings);
-        await LoadAvailableWorkflowsForQuickActionsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -143,58 +167,6 @@ internal sealed partial class BoardHubViewModel
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
-    }
-
-    private void PruneRemovedCards(List<BoardCardViewModel> cards)
-    {
-        foreach (var gone in _cards.Values.Except(cards).ToList())
-        {
-            if (ReferenceEquals(SelectedCard, gone))
-            {
-                CloseDetail();
-            }
-
-            if (ReferenceEquals(PeekCard, gone))
-            {
-                ClosePeek();
-            }
-
-            _ = _cards.Remove((gone.CardKind, gone.Id));
-        }
-    }
-
-    // A card already drawn is updated in place, so its note, its focus and an open popover stay when something else on the board changes.
-    private BoardCardViewModel Card(BoardCardView served)
-    {
-        if (!_cards.TryGetValue((0, served.Card.Id), out var card))
-        {
-            return _cards[(0, served.Card.Id)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
-        return card;
-    }
-
-    private BoardCardViewModel Card(BoardPrOnlyCardView served)
-    {
-        if (!_cards.TryGetValue((1, served.Pr.Pr), out var card))
-        {
-            return _cards[(1, served.Pr.Pr)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
-        return card;
-    }
-
-    private BoardCardViewModel Card(BoardSessionOnlyCardView served)
-    {
-        if (!_cards.TryGetValue((2, served.Id), out var card))
-        {
-            return _cards[(2, served.Id)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
-        return card;
     }
 
     // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one). A column already drawn stays, with its scroll position.

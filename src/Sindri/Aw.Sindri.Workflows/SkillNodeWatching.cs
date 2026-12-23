@@ -22,6 +22,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="signals">Says when to close the session and continue on another agent. Null never does.</param>
 internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock, AgentSwitchSignals? signals = null, IQuestionPort? questions = null)
 {
+    /// <summary>How old the owner's prompt must be before the watch says it was typed in the terminal: a reply Sindri types for the owner records its own text and author after it presses Enter, which takes seconds on a loaded computer.</summary>
+    internal static readonly TimeSpan AnswerGrace = TimeSpan.FromSeconds(15);
+
     /// <summary>Waits for a finished result, a block-author bug or the session's end.</summary>
     /// <param name="watch">The skill launch.</param>
     /// <param name="heartbeat">Tells Temporal the watch is alive.</param>
@@ -38,15 +41,16 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         while (true)
         {
             heartbeat();
-            seen.Prompted = LastPrompt(id, seen.Prompted);
+            seen.OwnerPrompted = files.OwnerPromptedAt(id) ?? seen.OwnerPrompted;   // why: the session's end deletes the marker files
             var state = await Read(id, cancellationToken).ConfigureAwait(false);
             if (!state.IsLive)
             {
                 var ended = first ? state with { FoundEnded = true } : state;
-                return Ended(ended, FinalResult(watch, seen.ResultFile, seen.Handled, seen.Prompted), watch.Block, watch.Launch);
+                return Ended(ended, FinalResult(watch, seen.ResultFile, seen.Handled, seen.OwnerPrompted), watch.Block, watch.Launch);
             }
 
             first = false;
+            await Answered(seen, cancellationToken).ConfigureAwait(false);
             if ((await Switched(seen, state, cancellationToken).ConfigureAwait(false) ?? await Settled(seen, state, cancellationToken).ConfigureAwait(false)) is { } over)
             {
                 return over;
@@ -54,6 +58,35 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // why: the owner's prompt is the answer, so the card and the run stop waiting when the turn starts, not when it ends. It is told from the files, so a watch that started after the question was asked
+    // closes it too; Close does nothing when this session has no open question (issue 5956)
+    private async Task Answered(Seen seen, CancellationToken cancellationToken)
+    {
+        if (seen.OwnerPrompted is not { } prompt || prompt == seen.Answered || clock.GetUtcNow() - prompt < AnswerGrace || SkillResultFiles.Read(seen.ResultFile) is not { } file)
+        {
+            return;
+        }
+
+        if (Supersedes(prompt, file))
+        {
+            await Close(seen.Watch, seen.Launch, cancellationToken).ConfigureAwait(false);
+        }
+
+        seen.Answered = prompt;
+    }
+
+    // Whether the owner prompted the session after it wrote the file, or before it wrote any.
+    private static bool Supersedes(DateTimeOffset? ownerPrompt, SkillResultFile? file) => ownerPrompt is { } prompt && (file is null || file.Modified <= prompt);
+
+    // why: the reader is told of no prompt before the first handled turn end, since a finished result stands then; a question the owner already answered does not (issue 5956)
+    private static SkillResultDecision Decide(SkillResultInput input, DateTimeOffset? ownerPrompt)
+    {
+        var decision = SkillResultReader.Decide(input);
+        return decision.Reason == SkillWaitReason.Question && Supersedes(ownerPrompt, input.File)
+            ? decision with { Kind = SkillResultKind.Working, Reason = null, Text = null, Report = null }
+            : decision;
     }
 
     private async Task<AgentSessionState> Read(LaunchId launch, CancellationToken cancellationToken)
@@ -72,7 +105,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             return null;
         }
 
-        var written = FinalResult(seen.Watch, seen.ResultFile, seen.Handled, seen.Prompted);   // why: a finished result stands, whatever stopped the session
+        var written = FinalResult(seen.Watch, seen.ResultFile, seen.Handled, seen.OwnerPrompted);   // why: a finished result stands, whatever stopped the session
         return written.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed
             ? Ended(state, written, seen.Watch.Block)
             : new SkillNodeEnded(new AgentSessionState(why), Outcome: null, Outputs: null, Failure: null);
@@ -86,7 +119,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             return null;
         }
 
-        if (await TurnEnded(seen.Watch, seen.ResultFile, turn, seen.Handled, cancellationToken).ConfigureAwait(false) is { } decision)
+        if (await TurnEnded(seen, turn, cancellationToken).ConfigureAwait(false) is { } decision)
         {
             return Ended(state, decision, seen.Watch.Block, seen.Watch.Launch);
         }
@@ -95,25 +128,23 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         return null;
     }
 
-    // The session's end deletes the launch's marker files, so the last prompt is kept from while it lived.
-    private DateTimeOffset? LastPrompt(LaunchId launch, DateTimeOffset? seen) => files.PromptedAt(launch) ?? seen;
-
-    // Re-read even a previously handled question, but never accept an answer superseded by a prompt.
-    private static SkillResultDecision FinalResult(SkillWatch watch, string resultFile, DateTimeOffset? handled, DateTimeOffset? prompted)
+    // Re-read even a previously handled question, but never accept an answer superseded by the owner's prompt; a background task's notice supersedes nothing.
+    private static SkillResultDecision FinalResult(SkillWatch watch, string resultFile, DateTimeOffset? handled, DateTimeOffset? ownerPrompt)
     {
         var file = SkillResultFiles.Read(resultFile);
-        var prompt = handled is null || file is null ? null : prompted;   // why: as at a turn end, with none handled yet a prompt says nothing about the file
-        return SkillResultReader.Decide(Input(watch, file, lastHandled: null, prompt));
+        var prompt = handled is null || file is null ? null : ownerPrompt;   // why: as at a turn end, with none handled yet a prompt says nothing about the file
+        return Decide(Input(watch, file, lastHandled: null, prompt), ownerPrompt);
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
-    private async Task<SkillResultDecision?> TurnEnded(SkillWatch watch, string resultFile, DateTimeOffset turn, DateTimeOffset? handled, CancellationToken cancellationToken)
+    private async Task<SkillResultDecision?> TurnEnded(Seen seen, DateTimeOffset turn, CancellationToken cancellationToken)
     {
-        var id = LaunchId.From(watch.Launch);
-        // why: with no turn end handled yet, the seed's own prompt is no news; only a prompt after a handled turn end says the file may be stale
-        var prompt = handled is null ? null : files.PromptedAt(id);
+        var (watch, resultFile, handled) = (seen.Watch, seen.ResultFile, seen.Handled);
+        var id = seen.Launch;
+        // why: with no turn end handled yet, the seed's own prompt is no news. After one, the owner's prompt says the file may be stale; a notice's does not, or a turn it started would hide a new file (issue 5956)
+        var prompt = handled is null ? null : seen.OwnerPrompted;
         var file = SkillResultFiles.Read(resultFile);
-        var decision = SkillResultReader.Decide(Input(watch, file, handled, prompt));
+        var decision = Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted);
         if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
         {
             files.MarkOwnerWaiting(id, waiting: false);
@@ -125,7 +156,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         {
             if (decision.Kind == SkillResultKind.Working)
             {
-                await Prompted(watch, id, resultFile, turn, cancellationToken).ConfigureAwait(false);
+                await Prompted(seen, turn, cancellationToken).ConfigureAwait(false);
             }
 
             return null;
@@ -148,12 +179,13 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         return null;
     }
 
-    // why: a turn ran on a prompt and left the file alone, so the owner answered in the terminal (issue 5895) and the question is over. The agent still stopped without
-    // a result, which is a wait of its own with no question (GH-5917)
-    private async Task Prompted(SkillWatch watch, LaunchId launch, string resultFile, DateTimeOffset turn, CancellationToken cancellationToken)
+    // why: a turn ran on the owner's prompt and left the file alone, so the owner answered in the terminal (issue 5895) and the question is over. The agent still stopped without
+    // a result, which is a wait of its own with no question (GH-5917).
+    private async Task Prompted(Seen seen, DateTimeOffset turn, CancellationToken cancellationToken)
     {
-        await Close(watch, launch, cancellationToken).ConfigureAwait(false);
-        await recorder.OwnerWaiting(watch, new OwnerWaitingRow(SkillWaitReason.NoResult, Text: null, resultFile, Detail: null, turn), cancellationToken).ConfigureAwait(false);
+        files.MarkOwnerWaiting(seen.Launch, waiting: true);
+        await Close(seen.Watch, seen.Launch, cancellationToken).ConfigureAwait(false);
+        await recorder.OwnerWaiting(seen.Watch, new OwnerWaitingRow(SkillWaitReason.NoResult, Text: null, seen.ResultFile, Detail: null, turn), cancellationToken).ConfigureAwait(false);
     }
 
     // why: the question shows where an ask_owner one does (run page, Needs you, Home, 'sindri answer'); a failed write is retried with the activity
@@ -244,7 +276,11 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
         public DateTimeOffset? Handled { get; set; }
 
-        public DateTimeOffset? Prompted { get; set; }
+        // the owner's last prompt
+        public DateTimeOffset? OwnerPrompted { get; set; }
+
+        // the owner's prompt this watch has already looked at
+        public DateTimeOffset? Answered { get; set; }
     }
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>

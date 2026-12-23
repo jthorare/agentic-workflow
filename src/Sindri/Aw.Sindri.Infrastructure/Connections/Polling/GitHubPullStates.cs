@@ -33,7 +33,7 @@ internal sealed partial class GitHubPullStates(PollerClient client)
     private const string Pending = "pending";
     private const string Unknown = "unknown";
 
-    private static readonly FrozenSet<string> _red = new[] { "failure", "timed_out", "cancelled", "action_required", "startup_failure" }.ToFrozenSet(StringComparer.Ordinal);
+    private static readonly FrozenSet<string> _red = new[] { "failure", "timed_out", "action_required", "startup_failure" }.ToFrozenSet(StringComparer.Ordinal);
 
     internal async ValueTask<Result<PollResult>> Poll(Connection connection, string[] parts, EventKind kind, string? cursor, CancellationToken cancellationToken)
     {
@@ -81,7 +81,7 @@ internal sealed partial class GitHubPullStates(PollerClient client)
     private ValueTask<Result<Step>> Observe(Walk walk, EventKind kind, JsonElement pull, CancellationToken cancellationToken) =>
         kind == EventKind.GitHubPrChecks ? Checks(walk, pull, cancellationToken) : Conflict(walk, pull, cancellationToken);
 
-    // The head's check runs: any still running is pending; else any red conclusion is red; else green. No check runs at all is pending.
+    // The head's check runs: any still running is pending; else any red conclusion is red; else a cancelled run nothing replaced is pending; else green. No check runs at all is pending.
     private async ValueTask<Result<Step>> Checks(Walk walk, JsonElement pull, CancellationToken cancellationToken)
     {
         var head = PollJson.Text(PollJson.Path(pull, "head", "sha"));
@@ -96,7 +96,7 @@ internal sealed partial class GitHubPullStates(PollerClient client)
             return read.IsError ? read.Error : new Step(State: null, Event: null, read.Value.Limited);
         }
 
-        var runs = PollJson.Member(read.Value.Body, "check_runs") is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray().ToList() : [];
+        var runs = PollJson.Member(read.Value.Body, "check_runs") is { ValueKind: JsonValueKind.Array } list ? Current([.. list.EnumerateArray()]) : [];
         var conclusion = Conclusion(runs);
         if (string.Equals(conclusion, Pending, StringComparison.Ordinal))
         {
@@ -105,7 +105,7 @@ internal sealed partial class GitHubPullStates(PollerClient client)
 
         var failing = runs.Where(IsRed).Select(static r => PollJson.Text(PollJson.Member(r, "name")) ?? string.Empty).ToList();
         var at = runs.Max(static r => PollJson.Time(PollJson.Text(PollJson.Member(r, "completed_at")))) ?? UpdatedAt(walk, pull);   // the last check that finished
-        var runId = runs.Max(static r => long.TryParse(PollJson.Text(PollJson.Member(r, "id")), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0);   // in the delivery id: a re-run gets a new run id, so one that ends the same is a new event
+        var runId = runs.Max(RunId);   // in the delivery id: a re-run gets a new run id, so one that ends the same is a new event
         return new Step(head + ":" + conclusion, GitHubEventMapper.Checks(pull, walk.Repo, new CheckRunOutcome(conclusion, failing, at, runId)), Limited: null);
     }
 
@@ -134,8 +134,25 @@ internal sealed partial class GitHubPullStates(PollerClient client)
             return Pending;
         }
 
-        return runs.Exists(IsRed) ? "red" : "green";
+        if (runs.Exists(IsRed))
+        {
+            return "red";
+        }
+
+        return runs.Exists(IsCancelled) ? Pending : "green";
     }
+
+    // The runs without each cancelled one that a newer run of the same check replaced.
+    // why: only a cancelled run is dropped. Two workflows can have a job of the same name, so a newer pass does not prove that it replaced a failure
+    private static List<JsonElement> Current(List<JsonElement> runs) =>
+        [.. runs.Where(r => !IsCancelled(r) || !runs.Exists(newer => RunId(newer) > RunId(r) && Check(newer) == Check(r)))];
+
+    private static (string? App, string? Name) Check(JsonElement run) => (PollJson.Text(PollJson.Path(run, "app", "id")), PollJson.Text(PollJson.Member(run, "name")));
+
+    private static long RunId(JsonElement run) =>
+        long.TryParse(PollJson.Text(PollJson.Member(run, "id")), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0;
+
+    private static bool IsCancelled(JsonElement run) => string.Equals(PollJson.Text(PollJson.Member(run, "conclusion")), "cancelled", StringComparison.Ordinal);
 
     private static bool IsRed(JsonElement run) => PollJson.Text(PollJson.Member(run, "conclusion")) is { } conclusion && _red.Contains(conclusion);
 

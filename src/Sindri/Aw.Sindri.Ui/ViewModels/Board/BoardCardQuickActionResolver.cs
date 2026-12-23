@@ -118,12 +118,13 @@ internal static class BoardCardQuickActionResolver
 
     private static BoardCardQuickAction? ResolveDonePrimary(BoardCardViewModel card, string boundSlug, BoardCardQuickActionContext context)
     {
-        if (boundSlug.Length > 0)
+        // why: only an open PR is on the card, so without one there is nothing to merge: it merged, closed, or the card never had one (issue 5951)
+        if (card.HasPr && boundSlug.Length > 0)
         {
             return RunAction("Merge", boundSlug);
         }
 
-        if (context.ActiveWorkflows.Contains(DoneDefaultWorkflow))
+        if (card.HasPr && context.ActiveWorkflows.Contains(DoneDefaultWorkflow))
         {
             return RunAction("Merge", DoneDefaultWorkflow);
         }

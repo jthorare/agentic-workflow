@@ -4,7 +4,8 @@
 # ones; a live older wait file holds a free slot back and its removal lets the job through; a dead one, one whose pid now
 # belongs to another process (its "start" differs) or that has no "start", one without "fifo":1, one of another pool and one of
 # another session hold nothing; the genuine and reused-pid cases through pid_start's ps branch (AW_HEAVY_TEST_PS_START=1,
-# #3859), and a ps that prints nothing leaving the job running; the session pool is ordered too; a meta job skips
+# #3859), and a ps that prints nothing leaving the job running; the session pool is ordered too; an older waiter with fewer
+# slots holds back only the slots it could take, one with no count all of them (#5786), in each pool; a meta job skips
 # older waiters and nobody waits for a meta waiter; AW_HEAVY_FIFO_MAX_DEFER lets a waiter through; standing back counts toward
 # the lock timeout; an empty queue adds no wait; the wait file carries "fifo":1, and "meta":1 for a meta job.
 # A fake dotnet on PATH waits for a go file per job. Scratch state and lock dirs only; every pid killed is one this suite
@@ -200,6 +201,48 @@ check "session: it goes, the job runs" "$(yn 'started s')" "yes"
 reset; fake "$live" session ',"fifo":1' 999999
 job s --light bash -c 'touch "$RUN/started.s"'; wait_for 'started s'
 check "session: an older waiter of another session holds nothing" "$(yn 'started s')" "yes"
+
+# --- an older waiter holds back only the slots it could take itself (#5786) ---
+S="$LOCKS/heavy-session/$$.lock"
+reset; JOB_ENV="AW_SESSION_HEAVY_SLOTS=3"
+job h --light dotnet test --no-build h; wait_for 'started h'
+JOB_ENV="AW_SESSION_HEAVY_SLOTS=1"; job a --light dotnet test --no-build a; wait_for 'waiting a'; next_second a
+check "slots: the wait file carries the job's slot count" "$(grep -c '"slots":1,' "$LOCKS/heavy-wait/$(pid_of a)")" "1"
+job c --light dotnet test --no-build c; wait_for 'waiting c'
+JOB_ENV="AW_SESSION_HEAVY_SLOTS=3"; job b --light dotnet test --no-build b; wait_for 'started b'
+check "slots: a 3-slot job takes free slot 2 past two older 1-slot waiters" "$(yn 'started b && [ -d "$S.2" ] && ! started a && ! started c')" "yes"
+go h; wait_for 'started a || started c'
+check "slots: slot 1 still goes to the older of the two 1-slot waiters" "$(yn 'started a && ! started c')" "yes"
+
+reset; fake "$live" session ',"fifo":1,"slots":1'; JOB_ENV="AW_SESSION_HEAVY_SLOTS=3"
+job s --light dotnet test --no-build s; wait_for 'started s'
+check "slots: slots 1 and 2 free, an older 1-slot waiter: the job takes slot 2 and leaves slot 1" "$(yn 'started s && [ -d "$S.2" ] && [ ! -d "$S" ]')" "yes"
+reset; fake "$live" session ',"fifo":1,"slots":3'; JOB_ENV="AW_SESSION_HEAVY_SLOTS=3"
+job s --light dotnet test --no-build s; wait_for 'waiting s'; sleep 1.5
+check "slots: an older waiter with the same count holds every slot back" "$(yn '! started s')" "yes"
+reset; fake "$live" session; JOB_ENV="AW_SESSION_HEAVY_SLOTS=3"
+job s --light dotnet test --no-build s; wait_for 'waiting s'; sleep 1.5
+check "slots: an older waiter with no count (an older heavy.sh) holds every slot back" "$(yn '! started s')" "yes"
+# Both ways round, so the answer doesn't hang on which wait file is read first.
+for pair in "1 3" "3 1"; do
+  reset; fake "$live" session ",\"fifo\":1,\"slots\":${pair% *}"; fake "$$" session ",\"fifo\":1,\"slots\":${pair#* }"
+  JOB_ENV="AW_SESSION_HEAVY_SLOTS=3"; job s --light dotnet test --no-build s; wait_for 'waiting s'; sleep 1.5
+  check "slots: older waiters with counts $pair: the 3-slot one holds every slot back" "$(yn '! started s')" "yes"
+done
+
+# Box-wide and light: the count is AW_HEAVY_SLOTS / AW_HEAVY_LIGHT_SLOTS, and a cap file gives every waiter the same one.
+reset; rm -f "$STATE/heavy-slots-cap"; fake "$live" box-wide ',"fifo":1,"slots":1'
+JOB_ENV="AW_HEAVY_SLOTS=2 AW_HEAVY_MIN_FREE_MB=0"; job j; wait_for 'started j'
+check "slots: box-wide, no cap file: the job takes slot 2 past an older 1-slot waiter" "$(yn 'started j && [ -d "$LOCKS/heavy-job.lock.2" ]')" "yes"
+reset; echo 2 > "$STATE/heavy-slots-cap"; fake "$live" box-wide ',"fifo":1,"slots":1'
+JOB_ENV="AW_HEAVY_SLOTS=2 AW_HEAVY_MIN_FREE_MB=0"; job j; wait_for 'waiting j'; sleep 1.5
+check "slots: box-wide, cap file 2: the older waiter may take slot 2 too, so it holds it back" "$(yn '! started j')" "yes"
+reset; rm -f "$STATE/heavy-light-cap"; fake "$live" light ',"fifo":1,"slots":1'
+job j --light dotnet build j; wait_for 'started j'
+check "slots: light, no cap file: the job takes slot 2 past an older 1-slot waiter" "$(yn 'started j && [ -d "$LOCKS/heavy-light.lock.2" ]')" "yes"
+reset; echo 2 > "$STATE/heavy-light-cap"; fake "$live" light ',"fifo":1,"slots":1'
+job j --light dotnet build j; wait_for 'waiting j'; sleep 1.5
+check "slots: light, cap file 2: the older waiter holds slot 2 back" "$(yn '! started j')" "yes"
 
 # --- meta skips the queue both ways ---
 reset; fake "$live" box-wide; JOB_ENV="AW_HEAVY_PRIORITY=meta"

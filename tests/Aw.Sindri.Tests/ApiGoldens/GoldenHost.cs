@@ -185,6 +185,9 @@ public sealed class GoldenHost : IAsyncDisposable
     {
         _ = Directory.CreateDirectory(Path.Combine(Home, "profile"));
         await File.WriteAllTextAsync(Path.Combine(Home, "profile", "profile.yaml"), _profileYaml, ct);
+        // why: the real serve has opened the remote port before anything can ask for a pair code; no test host binds one
+        var remote = new FakeRemoteListener();
+        _ = await remote.Open(ct);
         var app = LoopbackBinding.Build([], Environment, new FakeTimeProvider(KnownInstants.Epoch), services =>
         {
             // why: the dense leg of a context query embeds the query through Ollama on 127.0.0.1:11434; a box without it reports 'records-dense' degraded (CI), a box with it does not, so every golden would depend on the machine; a test that needs the model down sets Failure on a fake of its own in 'extra'
@@ -192,6 +195,7 @@ public sealed class GoldenHost : IAsyncDisposable
             // why: JevReviewGuideClassifier reads Judge's config and shells out to Keychain / calls TypeSafe API; goldens stay offline and deterministic
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Reviews.IReviewGuideClassifier>(new FakeReviewGuideClassifier()));
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Health.ISelfHealDrafts>(new Infrastructure.Health.FileSelfHealDrafts(SelfHealDrafts)));
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Remote.IRemoteListener>(remote));
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));
             _ = services.Replace(ServiceDescriptor.Singleton<IProcessProbe>(new FakeProcessProbe(Pid)));
