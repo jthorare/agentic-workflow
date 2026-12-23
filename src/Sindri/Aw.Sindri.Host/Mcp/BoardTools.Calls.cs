@@ -23,7 +23,9 @@ internal static partial class BoardTools
         CardUpsert => CallCardUpsert(services, arguments, ct),
         CardLink => CallCardLink(services, arguments, ct),
         CardMove => CallCardMove(services, arguments, ct),
+        CardReply => CallCardReply(services, arguments, ct),
         CardReopen => CallCardReopen(services, arguments, ct),
+        CardRemove => CallCardRemove(services, arguments, ct),
         CardHandsOff => CallCardHandsOff(services, arguments, ct),
         BindingsList => CallBindingsList(services, arguments, ct),
         BindingSave => CallBindingSave(services, arguments, ct),
@@ -88,16 +90,17 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallCreate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(Create, arguments, "name", "repo", "projectKey");
+        var refused = McpArguments.Only(Create, arguments, "name", "repo", "projectKey", "assignedToMe");
         var name = McpArguments.RequiredString(Create, arguments, "name", "Release board");
         var repo = McpArguments.OptionalString(Create, arguments, "repo");
         var projectKey = McpArguments.OptionalString(Create, arguments, "projectKey");
-        if ((refused ?? McpArguments.Failed(name) ?? McpArguments.Failed(repo) ?? McpArguments.Failed(projectKey)) is { } error)
+        var mine = McpArguments.OptionalBool(Create, arguments, "assignedToMe");
+        if ((refused ?? McpArguments.Failed(name) ?? McpArguments.Failed(repo) ?? McpArguments.Failed(projectKey) ?? McpArguments.Failed(mine)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
-        var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value, projectKey.Value), ct).ConfigureAwait(false);
+        var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value, projectKey.Value, mine.Value ?? false), ct).ConfigureAwait(false);
         if (made.IsSuccess)
         {
             _ = await CatchUp(services, made.Value.Accepted.Sequence, ct).ConfigureAwait(false);
@@ -144,6 +147,28 @@ internal static partial class BoardTools
 
         var read = await services.GetRequiredService<IService<GetBoardCardRequest, GetBoardCardResponse>>().Handle(new GetBoardCardRequest(card.Value), ct).ConfigureAwait(false);
         return McpResults.From(services, read, static r => string.Create(CultureInfo.InvariantCulture, $"card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version}, {r.Links.Count} link(s))"), FencePlan.BoardCard, page.Value);
+    }
+
+    private static async ValueTask<CallToolResult> CallCardReply(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(CardReply, arguments, "card", "text", "replyId");
+        var card = McpArguments.RequiredString(CardReply, arguments, "card", "crd_0123456789abcdef");
+        var text = McpArguments.RequiredString(CardReply, arguments, "text", "Run the tests again");
+        var replyId = McpArguments.OptionalString(CardReply, arguments, "replyId");
+        if ((refused ?? McpArguments.Failed(card) ?? McpArguments.Failed(text) ?? McpArguments.Failed(replyId)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var read = await services.GetRequiredService<IService<GetBoardCardRequest, GetBoardCardResponse>>().Handle(new GetBoardCardRequest(card.Value), ct).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return McpResults.Failure(services, read.Error);
+        }
+
+        var sent = await services.GetRequiredService<IService<ReplyToCardRequest, ReplyToCardResponse>>()
+            .Handle(new ReplyToCardRequest(card.Value, replyId.Value ?? Guid.NewGuid().ToString("D"), text.Value, read.Value.Card.Version, read.Value.Reply?.Target ?? "none"), ct).ConfigureAwait(false);
+        return McpResults.From(services, sent, static r => $"reply {r.ReplyId.Value}: {r.Outcome}", FencePlan.BoardCard);
     }
 
     private static async ValueTask<Error?> CatchUp(IServiceProvider services, long sequence, CancellationToken ct)

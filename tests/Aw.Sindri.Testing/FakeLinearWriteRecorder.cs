@@ -14,6 +14,8 @@ internal sealed class FakeLinearWriteRecorder : ILinearWriteRecorder
 
     private readonly List<bool> _cancellable = [];
 
+    private readonly List<bool> _issueCancellable = [];
+
     /// <summary>Gets the project writes recorded, in order.</summary>
     public IReadOnlyList<LinearProjectWrite> Projects => _projects;
 
@@ -23,6 +25,9 @@ internal sealed class FakeLinearWriteRecorder : ILinearWriteRecorder
     /// <summary>Gets whether a caller that hangs up could have cancelled each project record, in order (the failed ones too).</summary>
     public IReadOnlyList<bool> ProjectsCancellable => _cancellable;
 
+    /// <summary>Gets whether a caller that hangs up could have cancelled each issue record, in order (the failed ones too).</summary>
+    public IReadOnlyList<bool> Cancellable => _issueCancellable;
+
     /// <summary>Gets or sets the error the next records answer with; null records them.</summary>
     public Error? Failing { get; set; }
 
@@ -30,6 +35,7 @@ internal sealed class FakeLinearWriteRecorder : ILinearWriteRecorder
     public ValueTask<Error?> Record(LinearWrite write, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(write);
+        _issueCancellable.Add(cancellationToken.CanBeCanceled);
         if (Failing is null)
         {
             _recorded.Add((write.Type, write.Team, write.Issue, write.ClientId, write.Fields));

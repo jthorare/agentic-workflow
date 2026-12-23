@@ -891,6 +891,10 @@
         "projectKey": {
           "type": "string",
           "description": "Optional Linear project key ('linear:project/<id>') or attached project id ('prj_...') to pull Linear issues from"
+        },
+        "assignedToMe": {
+          "type": "boolean",
+          "description": "True makes a board of the connected Linear user's open assigned issues across projects; not with projectKey"
         }
       },
       "required": [
@@ -1147,6 +1151,38 @@
     }
   },
   {
+    "name": "board_card_remove",
+    "description": "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "restore": {
+          "type": "boolean",
+          "description": "True puts a removed card back; leave out to remove it"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_card_hands_off",
     "description": "Turn a Sindri board card's hands-off flag on (pauses background automation and cancels in-flight automated runs) or off. Pass on (true/false) or off (true).",
     "inputSchema": {
@@ -1179,6 +1215,38 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_reply",
+    "description": "Send one reply from a board card to the question its run is asking, else to the card's live agent terminal (one line). Sent at most once per replyId; 'uncertain' means delivery could not be proven. board_card_get shows delivered replies and where the next one would go.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "text": {
+          "type": "string",
+          "description": "The reply, 1 to 4000 characters"
+        },
+        "replyId": {
+          "type": "string",
+          "description": "Optional lower-case UUID; repeat it to learn what became of a send"
+        }
+      },
+      "required": [
+        "card",
+        "text"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
       "openWorldHint": false
     }
   },
@@ -2130,6 +2198,10 @@
         "input": {
           "type": "object",
           "description": "A JSON object that replaces the step's stored input (the engine does not read it yet)"
+        },
+        "continue": {
+          "type": "boolean",
+          "description": "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"
         }
       },
       "required": [
@@ -2158,6 +2230,56 @@
       },
       "required": [
         "run"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workflow_schedule_once",
+    "description": "Arm a timer on your own run_agent step (or name node). Give exactly one of delay (+30m) and at (2026-12-20T09:00:00Z), a note you will be told when it fires, and a key: the same key gives the same timer. You can end your turn or session: Sindri prompts you, or starts you again with your saved context, when it fires.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Your run id, '<slug>@<revision>:<occurrence>'"
+        },
+        "note": {
+          "type": "string",
+          "description": "What to tell you when it fires"
+        },
+        "key": {
+          "type": "string",
+          "description": "Idempotency key, such as check-ci-1"
+        },
+        "delay": {
+          "type": "string",
+          "description": "How long from now, such as +30m"
+        },
+        "at": {
+          "type": "string",
+          "description": "A time with a zone"
+        },
+        "node": {
+          "type": "string",
+          "description": "The node; your own when left out"
+        },
+        "item": {
+          "type": "integer",
+          "description": "The item inside a for_each",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "run",
+        "note",
+        "key"
       ]
     },
     "annotations": {

@@ -19,10 +19,11 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     private static readonly HashSet<string> _types =
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved,
-        EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardBindingSettled,
+        EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardBindingSettled,
+        EventTypes.BoardCardReplied,
     ];
 
-    public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory];
+    public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
 
     public bool Handles(string eventType) => _types.Contains(eventType);
 
@@ -37,10 +38,30 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardPrBound => PrBound(fold),
             EventTypes.BoardCardLinked => Linked(fold),
             EventTypes.BoardCardLinkConflicted => Conflicted(fold),
+            EventTypes.BoardCardReplied => Replied(fold),
             EventTypes.BoardCardRemoved => Removed(fold),
             EventTypes.BoardBindingSettled => Settled(fold),
             _ => Field(fold),
         };
+    }
+
+    private async ValueTask<Result<Unit>> Replied(Fold fold)
+    {
+        var payload = events.Payload<BoardCardReplied>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var p = payload.Value;
+        var card = await fold.Card(p.Card).ConfigureAwait(false);
+        if (card.IsError || card.Value is null)
+        {
+            return card.IsError ? card.Error : Unit.Value;
+        }
+
+        var row = new BoardCardReplyRow(p.Card, p.ReplyId, p.Caller, p.Launch, p.Route, p.Target, fold.Recorded.Sequence, fold.At, p.Text);
+        return await fold.Rows.Put(ViewNames.BoardCardReplies, BoardCardHistoryRow.Key(p.Card, row.Sequence), row, fold.Cancellation).ConfigureAwait(false);
     }
 
     // the events that change the card's own fields: title and key, column, hands-off, and a reopen
@@ -49,6 +70,9 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         var at = fold.At;
         return fold.Recorded.Envelope.Type switch
         {
+            EventTypes.BoardCardArchiveSet => Change<BoardCardArchiveSet>(fold, static p => p.Card,
+                (c, p) => (c with { Archived = p.Archived, Removed = p.Archived, HandsOff = c.HandsOff || p.Hold is not null, Version = p.Version, UpdatedAt = at, AutoMove = null },
+                    fold.Line(c, p.Archived ? BoardCardChange.Removed : BoardCardChange.Restored) with { Reason = p.Hold })),
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
                 (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
             EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
@@ -141,6 +165,21 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         foreach (var line in lines.Value)
         {
             var gone = await fold.Rows.Delete(ViewNames.BoardCardHistory, BoardCardHistoryRow.Key(card, line.Sequence), fold.Cancellation).ConfigureAwait(false);
+            if (gone.IsError)
+            {
+                return gone.Error;
+            }
+        }
+
+        var replies = await fold.Rows.Where<BoardCardReplyRow>(ViewNames.BoardCardReplies, ViewColumn.Card, card.Value, fold.Cancellation).ConfigureAwait(false);
+        if (replies.IsError)
+        {
+            return replies.Error;
+        }
+
+        foreach (var line in replies.Value)
+        {
+            var gone = await fold.Rows.Delete(ViewNames.BoardCardReplies, BoardCardHistoryRow.Key(card, line.Sequence), fold.Cancellation).ConfigureAwait(false);
             if (gone.IsError)
             {
                 return gone.Error;

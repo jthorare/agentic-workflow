@@ -13,32 +13,13 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// 4 s, then the viewer window), refuses what SL8 and the config gate refuse, and is idempotent per launch id: a second Launch
 /// returns the first one's <see cref="StartedLaunch"/>.
 /// </summary>
-internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunchShutdown
+internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? stages = null) : ILauncher, ILaunchShutdown, IContinuationGuard
 {
     private static readonly TimeSpan _viewerGrace = TimeSpan.FromSeconds(1);
     private static readonly System.Text.Json.JsonSerializerOptions _captureJson = AwJson.CreateOptions(LauncherJsonContext.Default);
     private readonly ConcurrentDictionary<LaunchId, StartedLaunch> _started = new();
     private readonly ConcurrentDictionary<LaunchId, (string Repo, string Worktree)> _trialTrees = new();   // a skill trial's own worktrees, removed with the launch
     private readonly LaunchGates _gates = new();
-
-    /// <inheritdoc/>
-    public async ValueTask<LaunchResult> Launch(LaunchRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        using var turn = await _gates.Turn(request.Launch, cancellationToken).ConfigureAwait(false);
-        if (_started.TryGetValue(request.Launch, out var existing))
-        {
-            return existing;
-        }
-
-        var result = await Start(request, cancellationToken).ConfigureAwait(false);
-        if (result is StartedLaunch started)
-        {
-            _started[request.Launch] = started;
-        }
-
-        return result;
-    }
 
     /// <inheritdoc/>
     public async ValueTask<Result<Unit>> Stop(LaunchId launch, CancellationToken cancellationToken)
@@ -53,37 +34,6 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
 
         await Cleanup(launch).ConfigureAwait(false);
         return stopped;
-    }
-
-    /// <summary>
-    /// Stops the launch's session on the tmux host and on every other host (T3): a launch's row doesn't say which host it used, and a stop of a session a host
-    /// doesn't have is a success. The stop succeeds only when every host could be asked.
-    /// </summary>
-    private async ValueTask<Result<Unit>> StopOnEveryHost(LaunchId launch, CancellationToken cancellationToken)
-    {
-        var stopped = await parts.HostFor(false).Stop(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false);
-        foreach (var other in parts.OtherHosts)
-        {
-            var also = await other.Stop(new HostRef(other.Kind, SessionName(launch)), cancellationToken).ConfigureAwait(false);
-            stopped = stopped.IsError ? stopped : also;
-        }
-
-        return stopped;
-    }
-
-    /// <inheritdoc/>
-    public async ValueTask<int> StopAll(CancellationToken cancellationToken)
-    {
-        var ended = 0;
-        foreach (var (launch, started) in _started.ToArray())
-        {
-            if (started.Host.Kind == HostKind.Tmux && (await Stop(launch, cancellationToken).ConfigureAwait(false)).IsSuccess)   // only sessions on Sindri's own tmux socket; a host that can't be asked leaves its row to the sweep
-            {
-                ended++;
-            }
-        }
-
-        return ended;
     }
 
     /// <inheritdoc/>
@@ -146,7 +96,7 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
                 return Fail(prepared.Error);
             }
 
-            return await Run(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
+            return await Dispatch(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

@@ -8,4 +8,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="AskCap">How long one ask call may run before it hands back (#3151); null for the default of 10 minutes.</param>
 /// <param name="InputCut">True when <see cref="Input"/> is the envelope for a config that was over the cap (#3486). It no longer sets the node's 'Truncated', which says the output was cut (#3896); kept so a launch result already in a run's history still reads the same.</param>
 /// <param name="TestOutput">A test run's stand-in instead of a session, or null for a real launch or a failure.</param>
-internal sealed record AgentNodeLaunched(AgentLaunched Launched, string? Input, TimeSpan Timeout, TimeSpan? AskEvery = null, TimeSpan? AskCap = null, bool InputCut = false, string? TestOutput = null);
+internal sealed record AgentNodeLaunched(AgentLaunched Launched, string? Input, TimeSpan Timeout, TimeSpan? AskEvery = null, TimeSpan? AskCap = null, bool InputCut = false, string? TestOutput = null)
+{
+    /// <summary>The branch the session works on when it is not the node run's own (a continued step); null otherwise.</summary>
+    public string? Branch { get; init; }
+}
