@@ -4,8 +4,8 @@ The phone app runs on the owner's iPhone, and no newer build gets there by itsel
 
 We use it for our own work, fix what stops us, and let the Mac publish the newest main by itself.
 
-- **13** new PRs, after 2 of our own that are ready
-- **15** issues we own, each with a PR
+- **13** new PRs, after the Mate chat
+- **16** issues we own, each with a PR
 - **11 s** of waits today before the phone dials again on a new network
 - **4 s** from unlock to live content (agent default)
 
@@ -57,34 +57,35 @@ gh issue list -R jthorare/agentic-workflow --state all --limit 200 \
 
 ## Six gaps between a demo and a daily tool
 
-The app has five tabs on main or in an open PR: Boards, Needs You, Wall, Mate and Usage. It connects to a computer through ssh. These gaps are what a day of real use hits.
+The app has five tabs on main: Boards, Needs You, Wall, Mate and Usage. It connects to a computer through ssh. These gaps are what a day of real use hits.
 
 | Gap | Today | Closed by |
 |---|---|---|
 | Card's own Mate | Replies only while an agent waits | M6 |
-| Mate chat | Routes on main; the tab isn't merged (#5874) | PR 0 |
-| Usage | On main. Own sessions missing | M14 |
+| Mate chat | The tab with the Mate's terminal is on main. The chat is in an open draft (#6053) and on a branch | PR 0 |
+| Usage | On main, with what is left of Codex. What is left of Claude (linux, #6056) and Sindri's own sessions are missing | M14 |
 | Notifications when closed | Nothing exists | M8, M9, M10 |
 | Reconnect after a lock | Works. Up to 11 s before it even dials | M5 |
 | Update of the computer | Gives up after about 30 s | M11 |
 
-## Fifteen issues, each with a PR
+## Sixteen issues, each with a PR
 
-Eleven are daily annoyances (wave 1), and one is the release itself (wave 2). We own no roadmap epic of wave 3. Three are later (wave 4). One more needs a run on the Mac and no PR: #5342 (the review script suite, once, then close). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5193 and #5620. #5972 is work's, and M6 repairs its phone half.
+Eleven are daily annoyances (wave 1), and two are wave 2: the release itself, and the port that is still opening. We own no roadmap epic of wave 3. Three are later (wave 4). One more needs a run on the Mac and no PR: #5342 (the review script suite, once, then close). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5193 and #5620. #5972 is work's, and M6 repairs its phone half.
 
 | Issue | What | Where it goes |
 |---|---|---|
-| #4921 | The phone epic | PR 0s, then the M PRs up to M13 |
+| #4921 | The phone epic | the M PRs up to M13 |
 | #5668 | The Mate on the phone | PR 0s, M6, M14 |
-| #5601 | Shared views never count as seen | PR 0 (#5870) |
 | #5946 | Terminal buttons ignore the text size | M7 |
 | #5962 | Design findings, third check | M7 |
 | #5935 | Design findings, second check | M7 |
 | #6027 (wave 2) | TestFlight gets the newest main by itself | M1 |
+| #6055 (wave 2) | The phone says when Sindri's port is still opening | M11 |
+| #6045 | Tab bar and banner colour stop short of the edge | M7 |
 | #6035 | Design findings of the check at 4e27e631 | M7 (the keys), M6 (the rest) |
 | #6008 | Fit to phone looks on and does nothing | M7, with the flag from linux L16 |
-| #5883 | Design findings, first check | Phone design branch (PR 0); what is left goes to M7 |
-| #5959 | The phone's Linux stand-in isn't built | M12 |
+| #5883 | Design findings, first check | #6043 is on main; what is left goes to M7 |
+| #5959 | The solution build leaves out the phone's Linux stand-in. CI builds it in a step of its own since #6046 | M12 |
 | #5866 | Flaky phone test on macOS | M12 |
 | #5879 (wave 4) | Green check requests have no taker | M3 |
 | #5944 (wave 4) | The phone reads refusal words | M6, with the code from work W6 |
@@ -92,24 +93,20 @@ Eleven are daily annoyances (wave 1), and one is the release itself (wave 2). We
 
 ## First what stops daily use, then the rest
 
-### PR 0s: review, build, merge
+### PR 0: finish the Mate chat first
 
-These are built already. Nobody builds them again.
+Two pieces of work exist and are not merged. They are the first jobs of this team. All other phone PRs are on main.
 
 | PR | What | Finished by | Order |
 |---|---|---|---|
-| #6006 | The release can leave Apple's encryption question to App Store Connect | mac | First. |
-| #5993 | The release proves its restore sandbox | mac | Second. Same file as #6006. |
-| #5874, both `mate-chat` branches | The Mate on the phone: tab and chat. Its routes (#5873) are on main | linux | First of the phone PRs. Closes most of #5668. |
-| #5870 | Shared views read as seen on a phone | linux | Closes #5601. |
-| #5891, #5885, #5902 | PRs left behind, stay awake, access card | linux | In any order. |
-| `team5/phone-design-findings` | Design repairs of the third check | linux | Not as it is: its tab bar stops short of the edge. |
+| #6053 (draft) | The server's part: read the Mate's chat and send it a message | mac; linux reads it before the merge | First. Compare it with main, which now has #6001. |
+| branch `team5/phone-mate-chat-next` | The phone's part: the chat itself. A second agent read it and found nothing that blocks | mac | After #6053. Merge main into it: `MateFixtures.cs`, `PhoneFixtures.cs` and `PhoneTabs.cs` meet. Then #6039 can start. |
 
 ### When the phone code changes hands
 
-Linux finishes the open phone PRs. A phone file is ours from the moment the last open PR that changes it is merged or closed. Until then we send findings and change nothing in it. The files of `scripts/ios-*` and `scripts/mac/` are ours now.
+That moment has come: linux's phone PRs are on main. Every phone file is ours now, and so are `scripts/ios-*` and `scripts/mac/`. The two pieces of work above come over with their branches.
 
-![Order of the PRs: the two release PRs, then M1 and M8 to M10; the open phone PRs and linux's routes before M6, M7 and M13](diagrams/pr-dag.svg)
+![Order of the PRs: M1, then M8 to M10; the Mate chat first, then M6, M7 and M13; M6 also waits for linux's routes](diagrams/pr-dag.svg)
 
 *M2, M3, M5, M12 and M14 wait for nobody. M11 waits for linux L10.*
 
@@ -151,11 +148,11 @@ We own no PR of the roadmap. When linux or work ships one with a screen, we add 
 
 ## The app is on the owner's phone; the next build should come by itself
 
-A fault from the owner's own phone came in on December 23 (#6034), so a build runs there. How it got there isn't written down. The first upload reached Apple, and Apple refused only the encryption answer. PR 6006 repairs that and is still open. So the first command is a dry run. It prints every gap and uploads nothing. The encryption answer is a legal statement, so only the owner gives it.
+A fault from the owner's own phone came in on December 23 (#6034), so a build runs there. How it got there isn't written down. The first upload reached Apple, and Apple refused only the encryption answer. #6006 repaired that and is on main. So the first command is a dry run. It prints every gap and uploads nothing. The encryption answer is a legal statement, so only the owner gives it.
 
 | # | Step | Who | State |
 |---|---|---|---|
-| 1 | Merge #6006, then #5993. Run `ios-release.sh --dry-run` | mac team | to do |
+| 1 | Run `ios-release.sh --dry-run`. #6006 and #5993 are on main | mac team | to do |
 | 2 | Set `ITSAppUsesNonExemptEncryption=ask` in the private settings file | **owner** | after 1, unless it is set |
 | 3 | Merge M1: the newest main, without GitHub's checks | mac team | after 1 |
 | 4 | Publish once by hand | **owner**, on the Mac | after 2 and 3 |
@@ -317,7 +314,7 @@ The original is `linux/seams.md`, section 8. This copy must stay the same.
 | `docs/workflows/`, `templates/workflows/`, `Host/Catalog/BoardRows.cs`, `Features/Boards/`, `Ui//Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
 | `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
 | `Features/PhonePush/`, `Infrastructure/PhonePush/` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
-| `BoardSignature.cs` | work | From #6013 on, a new card field must be added here, with a test. A field that is missing here stays old on the screen. |
+| `BoardSignature.cs` | work | A new card field must be added here, with a test. A field that is missing here stays old on the screen. |
 | `docs/ios/`, `Ui.Phone/`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
 | `Ui//Mate/`, `Ui//Terminal/`, `Workflows/`, `Features/Launching/`, `Infrastructure/Launch/**` | linux | - |
 | `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |
@@ -390,7 +387,7 @@ D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'
 2. It joins an existing PR when it changes the same file and the same screen. Otherwise it gets the next key, M15 and up, as a new file in `prs/`.
 3. Faults from daily use go before everything that isn't built yet.
 4. A seam changes only in its own file: `linux/seams.md` or `work/seams.md`. We ask with an issue titled `[seam] <name>`.
-5. The 4 issues of wave 4 that this design covers are placed above. #6039 came later: the Mate chat lays out messages that are off the screen. It has no PR here yet and starts after #5874 merges.
+5. The 4 issues of wave 4 that this design covers are placed above. #6039 came later: the Mate chat lays out messages that are off the screen. It has no PR here yet and starts after the Mate chat is merged.
 
 ### The two sweeps at the end
 

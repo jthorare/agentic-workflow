@@ -26,7 +26,7 @@ def open_issues():
 
 def main():
     errors, notes, owner, wave = [], [], {}, {}
-    issues = open_issues()
+    issues = {n: t for n, t in open_issues().items() if not t.startswith("[validate]")}  # a check request closes after the look
     with open(os.path.join(HERE, "ownership.tsv"), encoding="utf-8") as f:
         lines = f.read().splitlines()
     if not lines or lines[0].split("\t") != HEADER:

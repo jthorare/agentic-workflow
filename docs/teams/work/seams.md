@@ -2,7 +2,7 @@
 
 Version 3, 2026-12-23. Written against `main` at 451af9508d. `work` owns this file.
 `linux/seams.md` comes first: it holds the wake contract, the seat of a card and the shared files table. This file adds only what `work` builds and others read.
-To change a seam here: message `t5-packet-work` now, or later open an issue titled `[seam] <name>` with the label `team:work`.
+To change a seam here: open an issue titled `[seam] <name>` with the label `team:work`.
 Everything here is an agent default unless it says "owner decision".
 
 | # | Seam | Built by | Used by |
@@ -108,7 +108,7 @@ The table of `linux/seams.md`, part 8, copied as it is. The original counts.
 | `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
 | `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
 | `Features/PhonePush/**`, `Infrastructure/PhonePush/**` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
-| `BoardSignature.cs` | work | From #6013 on, a new card field must be added here, with a test. A field that is missing here stays old on the screen. |
+| `BoardSignature.cs` | work | A new card field must be added here, with a test. A field that is missing here stays old on the screen. |
 | `docs/ios/**`, `Ui.Phone/**`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
 | `Ui/**/Mate/**`, `Ui/**/Terminal/**`, `Workflows/**`, `Features/Launching/**`, `Infrastructure/Launch/**` | linux | - |
 | `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |
@@ -121,7 +121,7 @@ When two PRs meet in a file of this table, the one that is merged second does th
 
 ## Wishes to `linux/seams.md`
 
-1. Settled in `linux/seams.md`: one block, `board_card_wake`. It exists on the branch `fix/pr-ci-failed-filter`. `linux` changes the block, `work` changes the workflows that use it.
+1. Settled in `linux/seams.md`: one block, `board_card_wake`. It is on main (#6037). `linux` changes the block, `work` changes the workflows that use it.
 2. Settled: the block leaves by `skip` when no card holds the pull request. So two computers never answer the same event: only the one whose board holds the card acts.
 3. Settled: while a question is open and no agent runs, `route` is `wake` and the seat carries `question {id, choices}`. Buttons call `reply`, typing calls `wake`.
 4. Settled: the seat carries `ownerPrompt` with an id and a time, for a Mate's launch too. An answer passes only when it is later than the question. It never allows a merge or spend.

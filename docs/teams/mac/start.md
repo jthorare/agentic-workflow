@@ -2,6 +2,8 @@
 
 You lead the **mac** team on the owner's Mac. You build the iPhone app, its TestFlight release and everything a phone shows. Two other teams, linux and work, build the rest. You own your list until it is done.
 
+The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14ba1c52` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
+
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
@@ -12,9 +14,10 @@ You lead the **mac** team on the owner's Mac. You build the iPhone app, its Test
 
 ## What to build, in this order
 
-1. Your two open release pull requests, #5993 and #6006.
-2. The release publishes the newest main that builds on the Mac and passes the phone tests. It waits for no other team.
-3. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+1. The Mate chat. First the draft #6053, the server's part. Then the branch `team5/phone-mate-chat-next`, the phone's part. Linux handed all phone files over to you.
+2. The dry run of the release: `ios-release.sh --dry-run`. It uploads nothing. #5993 and #6006, which it needs, are on main.
+3. `prs/pr-01.md`: the release publishes the newest main that builds on the Mac and passes the phone tests. It waits for no other team.
+4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
 
 ## What only the owner may do or allow, directly in your session
 

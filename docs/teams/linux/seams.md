@@ -1,7 +1,7 @@
 # Seams of the linux team
 
-Version 4, 2026-12-23. Written against `main` at 4e27e631d5 and the branch `fix/pr-ci-failed-filter` at eee26033cf. `linux` owns this file. `work` and `mac` build on it.
-To change a seam: message `t5-packet-linux` now, or later open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
+Version 5, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
 Words: a **seat** is the one place on a card where an agent may work. A **step agent** is the agent a workflow step started. A **card's Mate** is the agent that takes typing when no step agent runs. A **launch** is one started agent session, with an id `LCH-...`.
 Everything here is an agent default unless it says "owner decision".
 
@@ -73,7 +73,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 
 ### The block `board_card_wake`
 
-It exists on the branch `fix/pr-ci-failed-filter` (#5979, #5974, #5978) and is not on main yet. It takes `pr` and `headSha`, and leaves by `told`, `start` or `skip`. The work team merges that branch as it is. There is no second block: this is the only name. `wake_card_agent` of the first version of this file is dropped. If another branch brings a block for the same job, it is not merged; what it does better goes into this one. `event-pr-conflict` and `event-pr-review-comment` (#6003) use this block too and start no agent of their own.
+It is on main (#6037). It takes `pr` and `headSha`, and leaves by `told`, `start` or `skip`. There is no second block: this is the only name. `wake_card_agent` of the first version of this file is dropped. If another branch brings a block for the same job, it is not merged; what it does better goes into this one. `event-pr-conflict` and `event-pr-review-comment` (#6003) use this block too and start no agent of their own.
 
 L4 then adds to it. A graph written for the first form keeps its meaning:
 
@@ -165,7 +165,7 @@ Words to show. All screens use these words:
 | `failed` | Tried twice. Needs you. |
 
 The status of the node stays `running` in the first three states, so no list turns red. `needs-check` and `failed` are Needs You rows. Red is only for `failed`.
-`continuing` on a card is not a stop: the PRs #5989 (Continue button) and #5998 (terminal only) keep their behaviour. The button shows only for `failed`.
+`continuing` on a card is not a stop: what #5989 (Continue button) and #5998 (terminal only) brought to main keeps its behaviour. The button shows only for `failed`.
 
 ## 5. A step that must not run twice
 
@@ -207,11 +207,11 @@ How often: up to 4 times a day. After 24 hours without a new tag, `linux` opens 
 
 ## 7. The Mate drawer's server routes, and the terminal's first message
 
-Routes: `GET /sindri/mate`, `POST /sindri/mate/restart?onlyIfStopped=&fresh=`, and the terminal route. #5873 is on main (4e27e631d5) and has `onlyIfStopped`. #6001 (branch `fix/5966-mate-survives`) adds `fresh` and `note`.
+Routes: `GET /sindri/mate`, `POST /sindri/mate/restart?onlyIfStopped=&fresh=`, and the terminal route. All of it is on main: #5873, #5874 and #6001.
 
-`linux` finishes and merges all of these, in this order: #5874 (the phone's Mate tab), then #6001 on top, then `team5/mate-chat-routes`, then `team5/phone-mate-chat-next`. After that, `mac` owns the phone files.
+The Mate's chat is still open, and `mac` finishes it: first the draft #6053 (branch `team5/mate-chat-routes`), then the phone's side on `team5/phone-mate-chat-next`. `linux` reads the server part of #6053 before the merge. All other phone files are `mac`'s now.
 
-What the 5966 side had to change to fit #5873. All of it is in its head 4819d01a92, which a second agent read and found OK. Nothing of it has been built or run:
+These rules hold for every change of the Mate's routes:
 
 1. The request takes both words by name, `OnlyIfStopped` and `Fresh`. Both were the first yes/no value, so a call could change its meaning without an error.
 2. `onlyIfStopped` is checked inside the one start lock. A Mate whose agent ended counts as stopped.
@@ -220,7 +220,7 @@ What the 5966 side had to change to fit #5873. All of it is in its head 4819d01a
 5. A paired phone gets `state` and `session` only. `note` never reaches it.
 6. The Rex session is looked up with the label of its own home, or the build breaks.
 
-`team5/mate-chat-routes` adds `GET` and `POST /sindri/mate/messages`. It also has a class named `MateSeat`, as #6001 does. It is merged second, so it renames its own.
+#6053 adds `GET` and `POST /sindri/mate/messages`.
 
 New later, additive: `POST /sindri/mate/stop` (L5). A stopped Mate stays stopped.
 The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown.
@@ -243,7 +243,7 @@ The same table is in all three packets. This is the original.
 | `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
 | `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
 | `Features/PhonePush/**`, `Infrastructure/PhonePush/**` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
-| `BoardSignature.cs` | work | From #6013 on, a new card field must be added here, with a test. A field that is missing here stays old on the screen. |
+| `BoardSignature.cs` | work | A new card field must be added here, with a test. A field that is missing here stays old on the screen. |
 | `docs/ios/**`, `Ui.Phone/**`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
 | `Ui/**/Mate/**`, `Ui/**/Terminal/**`, `Workflows/**`, `Features/Launching/**`, `Infrastructure/Launch/**` | linux | - |
 | `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |

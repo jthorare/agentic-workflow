@@ -43,7 +43,7 @@ A fault first seen on a private repo is made to happen again with made-up data, 
 
 The owning team answers within one working session: `claim`, or a reason and a wave. A `daily: yes` fault goes to the top of its list. An issue closes when the fix is on main and the finder, or another team that uses that part, tried it.
 
-**A row for every issue.** Whoever opens an issue adds its row to `ownership.tsv` in the next PR: number, team, wave, size and why. `linux` runs `check-ownership.py` once a day and gives a row to each issue that has none. An issue without a row still belongs to the team of its label.
+**A row for every issue.** Whoever opens an issue adds its row to `ownership.tsv` in the next PR: number, team, wave, size and why. `linux` runs `check-ownership.py` once a day and gives a row to each issue that has none. An issue without a row still belongs to the team of its label. A `[validate]` issue needs no row, because it closes after the look.
 
 ## 5. Merging without GitHub's checks
 

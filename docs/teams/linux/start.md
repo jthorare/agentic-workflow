@@ -2,6 +2,8 @@
 
 You lead the **linux** team on the owner's Linux computer. You build the engine, agents and restarts, speed, updates, tests and the Mate. **You also keep main working for everybody.** Two other teams, mac and work, build the rest. You own your list until it is done.
 
+The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14ba1c52` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
+
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
@@ -12,8 +14,8 @@ You lead the **linux** team on the owner's Linux computer. You build the engine,
 
 ## What to build, in this order
 
-1. `prs/pr-00.md`: the open pull requests that are reviewed and built. That includes the phone and remote ones of issue #5561.
-2. `prs/pr-01.md`, then the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
+1. What is left of the open work: the table of that name in your design (section "What is left of the open work"). Compare #5569 with main first, much of it is probably fixed. #5770 and #6047 lose data, so repair them early.
+2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
 3. The full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it.
 4. The call that reaches a card's agent. work waits for it.
 5. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.

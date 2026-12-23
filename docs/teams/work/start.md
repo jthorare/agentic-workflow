@@ -2,6 +2,8 @@
 
 You lead the **work** team on the owner's work computer. You build boards, cards, the card's Mate, setup screens, Home, Reviews and Linear. Two other teams, linux and mac, build the rest. You own your list until it is done.
 
+The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14ba1c52` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
+
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
@@ -13,8 +15,9 @@ You lead the **work** team on the owner's work computer. You build boards, cards
 ## What to build, in this order
 
 1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.**
-2. `prs/pr-00.md`: the open pull requests that already do a job. Read the head on GitHub first: the owner's Sindri also pushes to them.
-3. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+2. Install the newest main and try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then ask the owner about the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, a comment on a closed PR starts nothing, and only two conflict agents run at once (#6050). The owner switches them on. After the last one, an older Sindri can't be installed any more.
+3. `prs/pr-00.md`: five open drafts for the Linear page. Read the head on GitHub first: the owner's Sindri also pushes to them.
+4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
 
 ## What must never happen here
 

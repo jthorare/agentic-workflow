@@ -9,28 +9,17 @@ issue	team	wave	size	in_flight	why	blocks_use
 6009	linux	1	S	-	plain rerun starts two agents; do it with "no step runs twice"	-
 6005	linux	1	M	-	Worktrees list takes 27 s	yes
 6004	linux	1	M	-	opening a PR in Reviews takes up to 43 s	yes
-6000	linux	1	M	#6019	board read takes 1.2 s; work reviews (board files)	yes
-5997	linux	1	M	#6013	slow board, card and terminal opening; work reviews (board files)	yes
-5996	linux	1	M	#6015	three slow reads hold back every page	yes
+6000	linux	1	M	-	board read takes 1.2 s; work reviews (board files)	yes
 5994	linux	1	S	-	as #5955 but for a Rex Mate; #6001 leaves it open	yes
 5991	linux	1	S	-	map step reads failed after a restart; needs #5680	-
 5981	linux	1	M	perf/5981-graph-scope	graphify reads the whole repo each build	yes
-5978	linux	1	S	-	poller calls a passing PR red after a cancelled check	yes
-5977	linux	1	S	#5987	step fails when views lag one event	yes
-5975	linux	1	M	#6002	worktree create blocks every command for over a minute	yes
-5966	linux	1	L	#6001	Mate loses conversation and tools at every restart	yes
-5960	linux	1	M	#5992	bug-fix engine drops a working fix when judge says partial	yes
-5955	linux	1	S	#6001	Mate reads running after its agent ended	yes
-5954	linux	1	S	#6001	two Sindris take one Rex Mate	yes
+5960	linux	1	M	fix/5960-partial-opens-a-pr	bug-fix engine drops a working fix when judge says partial	yes
 5929	linux	1	M	-	879 MB per view rebuild; part of #5852	-
-5896	linux	1	M	#5988	index build runs 16 to 130 minutes per merge	yes
+5896	linux	1	M	fix/5896-index-speed	index build runs 16 to 130 minutes per merge	yes
 5852	linux	1	M	-	serve grows to 6.9 GB; memory	yes
 5843	linux	1	M	-	editor can't connect named exits; work's board definitions need it	-
-5792	linux	1	S	#6001	two Sindris share one tmux server; one stops the other's Mate	yes
 5770	linux	1	S	-	cleanup deletes untracked files; data loss, small fix	-
-5769	linux	1	S	#5788	Open in Rex must show the session; mac checks real Rex	yes
 5742	linux	1	M	-	typing lag in terminals (Wall, Mate)	yes
-5680	linux	1	M	#5995	install stops a running index build	yes
 5666	linux	1	M	-	map build holds every file's text in memory	-
 5664	linux	1	S	-	full JSON context file blocks every team's new route	-
 5615	linux	1	S	#5569	flaky board test, fixed in the same PR	-
@@ -45,7 +34,8 @@ issue	team	wave	size	in_flight	why	blocks_use
 3075	linux	1	M	-	editor can't change a trigger	-
 2862	linux	1	S	old:bugfix/gh-2862-queue-if-none-match	queue is downloaded whole at every refresh	-
 2776	linux	1	M	old:perf/gh-2776-workflows-cand	long lists build every row; partly done (#3929)	-
-2775	linux	1	M	#6014	each event re-reads about 10 views; parent of #5996	-
+2775	linux	1	M	old:bugfix/gh-2775-refresh-fanout	each event re-reads about 10 views; parent of #5996	-
+6045	mac	1	S	-	phone tab bar colour stops short of the edge; part of #5883	-
 6035	mac	1	?	-	design findings of the check at 4e27e631	-
 6008	mac	1	S	-	Fit to phone looks on for foreign sessions; needs a linux flag	-
 5962	mac	1	S	-	phone design findings, third check	-
@@ -54,9 +44,9 @@ issue	team	wave	size	in_flight	why	blocks_use
 5935	mac	1	S	-	phone design findings, second check	-
 5883	mac	1	S	-	phone design findings, first check	-
 5866	mac	1	S	-	flaky phone test on macOS	-
-5668	mac	1	M	#5873,#5874	Mate on the phone; needs linux routes (#5873)	yes
-5601	mac	1	S	#5870	rows never read as seen on a phone; linux merges #5870	-
+5668	mac	1	M	#5873,#5874,#6053	Mate on the phone; needs linux routes (#5873)	yes
 4921	mac	1	L	#5885,#5891,#5902,#5920,#5937,#5980,#5993,#6006	phone and TestFlight are what is left; remote PRs: linux	yes
+6050	work	1	M	-	many conflict agents start at once; box runs out of memory	-
 6029	work	1	L	-	the card's own Mate and its merge setting; needs #6030	yes
 6028	work	1	M	-	the real board in this repo, settings per repo	-
 6003	work	1	M	-	same for conflicts and comments; needs linux wake contract	yes
@@ -64,16 +54,10 @@ issue	team	wave	size	in_flight	why	blocks_use
 5983	work	1	M	-	project sync adds a second card	-
 5982	work	1	S	-	sidebar says Running for idle agents	-
 5979	work	1	M	-	red PR wakes the card's agent; needs linux wake contract	yes
-5976	work	1	M	#5989	continue a lost step from the card	yes
 5974	work	1	S	-	definition filters on failure, event says red	yes
 5972	work	1	S	-	left-behind list goes stale silently; mac: same check, phone	-
-5956	work	1	M	#5998	card panel: terminal only (settled); typed answer moves the run	yes
-5952	work	1	S	#5985	add box takes an issue key	yes
-5951	work	1	S	#5971	merged card still offers Merge	-
 5942	work	1	S	-	reply goes to the wrong agent; #5956 may remove the box	yes
-5849	work	1	M	#5990	merge cleanup always fails; definition and settle step	yes
-5814	work	1	M	#5970	old notices bury what needs you on Home	yes
-5790	work	1	S	#5986	done cards draw red and stay	-
+5849	work	1	M	fix/5849-worktree-removal	merge cleanup always fails; definition and settle step	yes
 5741	work	1	L	-	workflow position in the card; own chat dropped, see #5956	yes
 5670	work	1	S	-	review page shows UTC as local time	-
 5605	work	1	S	-	Reviews reads Offline when only comments fail	-
@@ -92,7 +76,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 3086	work	1	S	-	agent sheet stays open on other pages	-
 2792	work	1	S	-	item sheet follows to other pages	-
 2954	close	2	S	-	fixed by #4004: SqliteDoctorStores.cs:51 turns the crash into a row	-
-6040	linux	2	S	-	Linux build misses rule breaks in iPhone files; found by #6010	-
+6047	linux	2	S	-	a merged card's clean-up deletes ignored files; follow-up to #5990	-
 6016	linux	2	S	-	a stop kills git mid-create; a broken tree is handed out	-
 6012	linux	2	S	-	three installs in one index build raise an alarm; follow-up to 5995	-
 5702	linux	2	M	-	Linux parity tracker; install and smoke test first	-
@@ -114,6 +98,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 3055	linux	2	S	-	Start button exists; Unreadable and Not responding still lack one	-
 3052	linux	2	M	old:feat/gh-3052-restart	running build older than installed: one-click restart	-
 3051	linux	2	S	-	first-run time measured; the record is left	-
+6055	mac	2	S	-	phone says the port is still opening; server code included	-
 6027	mac	2	S	-	TestFlight publishes the newest main that builds on the Mac	-
 6021	work	2	S	-	settle can remove a tree somebody else uses; follow-up to #5849	-
 3115	work	2	S	old:fix/gh-3115-setup-copy	setup text names things that no longer exist	-
@@ -139,6 +124,10 @@ issue	team	wave	size	in_flight	why	blocks_use
 5253	work	3	M	-	group cards under their Linear project	-
 4912	work	3	L	-	boards epic; M6 is #4920, M7 is #4921	-
 4984	close	4	S	-	that outside pull request merged 2026-12-16	-
+6062	linux	4	S	-	no test calls the usage limits route on the real host	-
+6058	linux	4	S	-	three leftovers of #6001; part of #5966, after it merges	-
+6057	linux	4	S	-	leftovers of #6037 and #5788, after both merge	-
+6056	linux	4	M	-	read how much Claude usage is left; after team5/usage-left merges	-
 6033	linux	4	S	-	stays open: the main issue	-
 6032	linux	4	S	-	stays open: Questions for the owner	-
 6031	linux	4	S	-	stays open: State of main	-
@@ -505,6 +494,8 @@ issue	team	wave	size	in_flight	why	blocks_use
 3021	parked	4	?	-	Messages, parked by the owner (#3290)	-
 3020	parked	4	?	-	Messages, parked by the owner (#3290)	-
 2979	parked	4	L	-	Messages, parked by the owner (#3290)	-
+6049	work	4	S	-	board settings show older bindings after a pause or remove	-
+6048	work	4	S	-	Reviews page stops re-reading after one failed read; found in #6015	-
 6023	work	4	S	-	rare: an ignored file is deleted at settle; follow-up to #5849	-
 6022	work	4	M	-	kept worktrees are never tried again; follow-up to #5849	-
 6020	work	4	S	-	settle says kept for a removed tree; follow-up to #5849	-

@@ -4,8 +4,8 @@ The board that works lives on one computer, and this repo holds 14 older templat
 
 We bring the real board here as one shared board with settings per repo. Each card gets one agent, one status and its own Mate, and the owner says yes twice: to the design and to the merge.
 
-- **40** issues of waves 1 and 2 are ours
-- **16** new PRs, after 13 pieces of open work
+- **35** issues of waves 1 and 2 are ours
+- **16** new PRs, after 5 open drafts
 - **14** older templates: 8 go into the shared board, 6 stay as extras
 - **0** cards rescued by hand
 
@@ -22,9 +22,9 @@ The bet: when a card goes from idea to shipped by itself, the work team does its
 | Our real work | Screen | From | What stops it today |
 |---|---|---|---|
 | Take an issue of this repo to a merged PR | our live board for this repo | small fixes from day 1; all work once linux L2 is in | events start a second agent ([#5979](https://github.com/jthorare/agentic-workflow/issues/5979), [#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), the Merge step always fails ([#5849](https://github.com/jthorare/agentic-workflow/issues/5849)) |
-| Add the day's issues | the add box of the board | day 1, after [#5985](https://github.com/jthorare/agentic-workflow/issues/5985) | it takes no key or link ([#5952](https://github.com/jthorare/agentic-workflow/issues/5952)) |
-| Answer an agent, repair a stuck card | the card's panel | after [#5998](https://github.com/jthorare/agentic-workflow/issues/5998) and [#5989](https://github.com/jthorare/agentic-workflow/issues/5989); fully after W10 | a typed answer does not move the run ([#5956](https://github.com/jthorare/agentic-workflow/issues/5956)), a reply can reach the wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)) |
-| See what needs us | Home and the board | day 1, after [#5970](https://github.com/jthorare/agentic-workflow/issues/5970) | old notes bury the questions ([#5814](https://github.com/jthorare/agentic-workflow/issues/5814)), no place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)) |
+| Add the day's issues | the add box of the board | day 1 | nothing known: it takes a key or a link since 23 December |
+| Answer an agent, repair a stuck card | the card's panel | day 1; fully after W10 | a reply can reach the wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)) |
+| See what needs us | Home and the board | day 1 | no place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)) |
 | Second review before a merge | Reviews | day 1 | "Offline" when only comments fail ([#5605](https://github.com/jthorare/agentic-workflow/issues/5605)) |
 | Bring back a better prompt | board settings | after W4 | the real board is only on one computer |
 
@@ -57,7 +57,7 @@ Example. A card of the work repo says Running for two hours with no agent. We ma
 | Turn | PRs | Which daily stop it removes |
 |---|---|---|
 | 1 | W1, W2 | the real board can be used and repaired here: [#5974](https://github.com/jthorare/agentic-workflow/issues/5974), [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) |
-| beside it | W0 | typing moves the run ([#5956](https://github.com/jthorare/agentic-workflow/issues/5956)), continue a step ([#5976](https://github.com/jthorare/agentic-workflow/issues/5976)), add by link ([#5952](https://github.com/jthorare/agentic-workflow/issues/5952)), questions first ([#5814](https://github.com/jthorare/agentic-workflow/issues/5814)), red checks ([#5979](https://github.com/jthorare/agentic-workflow/issues/5979)) |
+| beside it | W0 | none: five open drafts for the Linear page. The rest of W0 is on main |
 | 2 | W6, then W8 to W11 | place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)), events ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003), [#5379](https://github.com/jthorare/agentic-workflow/issues/5379)), wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)), the card's Mate ([#6029](https://github.com/jthorare/agentic-workflow/issues/6029)) |
 | 3 | W3, W4, W5, W7, W12 | settings per repo ([#6028](https://github.com/jthorare/agentic-workflow/issues/6028)), one card per issue, Shipped |
 | 4 | W13 to W16 | small faults, numbers, setup |
@@ -166,7 +166,7 @@ Each stage hands its result to the next one as named values, such as the design,
 
 ## A card says one thing, and every screen says the same
 
-The board, the panel and the sidebar each work out a card's state today, and they disagree. An idle agent reads Running ([#5982](https://github.com/jthorare/agentic-workflow/issues/5982)). A finished card read as failed ([#5790](https://github.com/jthorare/agentic-workflow/issues/5790)). The server now decides one word, one colour and one small line. The screens only draw it.
+The board, the panel and the sidebar each work out a card's state today, and they disagree. An idle agent reads Running ([#5982](https://github.com/jthorare/agentic-workflow/issues/5982)). A finished card read as failed until #5986. The server now decides one word, one colour and one small line. The screens only draw it.
 
 ![Ten lines a card can show, with the word in the sidebar and what the owner does](mockups/06-status-lines.png)
 
@@ -201,7 +201,7 @@ The Mate starts with a short story of the card, 6,000 characters at most: the is
 
 ## An event wakes the card's agent and never starts a second one
 
-Red checks started a new agent in a new worktree while the card's own agent still worked ([#5979](https://github.com/jthorare/agentic-workflow/issues/5979)). The first repair is pushed on a branch and only covers red checks. W8 does the same for conflicts and comments and drops the old way.
+Red checks started a new agent in a new worktree while the card's own agent still worked ([#5979](https://github.com/jthorare/agentic-workflow/issues/5979)). The first repair is on main (#6037) and only covers red checks. A board gets it when its owner takes the new workflow revision. W8 does the same for conflicts and comments and drops the old way.
 
 ![Today an event starts a second agent; with W8 it tells the one the card has](diagrams/event.svg)
 
@@ -234,27 +234,22 @@ A board has one definition and one permission, and a card has one permission and
 
 The status of a card is worked out at each read and not saved. All contracts other teams read are in [seams.md](seams.md).
 
-## Issues we own: 208
+## Issues we own: 205
 
-From the shared list, where each open issue has one team. Wave 1 is what annoys every day (34). Wave 2 is setup and one clean-up fault (6), wave 3 the roadmap (7), wave 4 later (161). The first twelve stop our daily use.
+From the shared list, where each open issue has one team. Wave 1 is what annoys every day (29). Wave 2 is setup and one clean-up fault (6), wave 3 the roadmap (7), wave 4 later (163). The first eight stop our daily use.
 
 | Issue | What | Where it is done |
 |---|---|---|
 | [#6029](https://github.com/jthorare/agentic-workflow/issues/6029) | every card has its own Mate | W8 to W11 |
-| [#5979](https://github.com/jthorare/agentic-workflow/issues/5979) | red checks start a second agent | W0 branch, W8 |
+| [#5979](https://github.com/jthorare/agentic-workflow/issues/5979) | events start a second agent; red checks are done | W8 (conflicts) |
 | [#6003](https://github.com/jthorare/agentic-workflow/issues/6003) | the same for conflicts and comments | W8 |
-| [#5974](https://github.com/jthorare/agentic-workflow/issues/5974) | the filter asks for the wrong word | W0 branch, W2 |
-| [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) | the clean-up after a merge fails | W0 [#5990](https://github.com/jthorare/agentic-workflow/issues/5990), W2 |
-| [#5956](https://github.com/jthorare/agentic-workflow/issues/5956) | the panel is only the terminal | W0 [#5998](https://github.com/jthorare/agentic-workflow/issues/5998) |
-| [#5976](https://github.com/jthorare/agentic-workflow/issues/5976) | continue a lost step | W0 [#5989](https://github.com/jthorare/agentic-workflow/issues/5989) |
-| [#5952](https://github.com/jthorare/agentic-workflow/issues/5952) | add a card by key or link | W0 [#5985](https://github.com/jthorare/agentic-workflow/issues/5985) |
-| [#5814](https://github.com/jthorare/agentic-workflow/issues/5814) | questions first on Home | W0 [#5970](https://github.com/jthorare/agentic-workflow/issues/5970) |
+| [#5974](https://github.com/jthorare/agentic-workflow/issues/5974) | the filter of the real board asks for the wrong word; the repo has the right one | W2 |
+| [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) | the clean-up after a merge fails | W2 (the workflow half; clean trees go since #5990) |
 | [#5741](https://github.com/jthorare/agentic-workflow/issues/5741) | the place in the workflow | W6, W10 |
 | [#5942](https://github.com/jthorare/agentic-workflow/issues/5942) | a reply reaches the wrong agent | W10 |
 | [#5379](https://github.com/jthorare/agentic-workflow/issues/5379) | an event is not tied to its card | W8 |
 | [#6028](https://github.com/jthorare/agentic-workflow/issues/6028) | the real board in this repo | W1 to W5 |
-| [#5790](https://github.com/jthorare/agentic-workflow/issues/5790) | done cards look failed | W0 [#5986](https://github.com/jthorare/agentic-workflow/issues/5986) |
-| [#5951](https://github.com/jthorare/agentic-workflow/issues/5951) | a merged card offers Merge | W0 [#5971](https://github.com/jthorare/agentic-workflow/issues/5971) |
+| [#6050](https://github.com/jthorare/agentic-workflow/issues/6050) | many conflict agents start at once, and the computer runs out of memory | the limit is on main (#6052) and waits for the owner; W8 ends it |
 | [#5982](https://github.com/jthorare/agentic-workflow/issues/5982) | the sidebar says Running for idle agents | W6 |
 | [#5972](https://github.com/jthorare/agentic-workflow/issues/5972) | an old list looks new | W6 |
 | [#5983](https://github.com/jthorare/agentic-workflow/issues/5983) | a second card for one issue | W7 |
@@ -309,7 +304,7 @@ The order to take them in is under [Every day](#we-build-this-repo-with-our-own-
 
 review, build, merge
 
-- [Thirteen pieces of open work that already do a job](prs/pr-00.md): Review, build with the newest main and merge twelve open PRs and one pushed branch, in the order of the table Rollback: revert the one PR that misbehaves; none depends on another
+- [Five Linear drafts that already do a job](prs/pr-00.md): Compare five drafts for the Linear page with main, then build and merge them, or close them with a reason Rollback: revert the one PR that misbehaves; none depends on another
 
 ### First · The real board, shared
 
