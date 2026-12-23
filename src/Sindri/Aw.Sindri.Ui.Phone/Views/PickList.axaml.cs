@@ -69,8 +69,9 @@ internal sealed partial class PickList : UserControl
     // Opened: a person who only scrolled goes on with the card they had in front of them.
     private static void PickInView(Control view, ListDetail panes)
     {
-        var cards = view.GetVisualDescendants().OfType<ContentPresenter>().Where(static c => c.DataContext is IListed)
-            .Select(c => (Item: (IListed)c.DataContext!, Height: InView(c, view))).Where(static c => c.Height > 0).ToList();
+        var cards = view.GetVisualDescendants().OfType<ContentPresenter>()
+            .SelectMany<ContentPresenter, (IListed Item, double Height)>(c => c.DataContext is IListed item ? [(item, InView(c, view))] : [])
+            .Where(static c => c.Height > 0).ToList();
         if (cards.Count > 0 && !cards.Exists(c => ReferenceEquals(c.Item, panes.Picked)))
         {
             panes.Pick(cards.MaxBy(static c => c.Height).Item.Id);
