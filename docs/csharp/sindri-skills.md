@@ -144,7 +144,7 @@ is typed into the session, not sent to the workflow. A session may ask again aft
 answers these.
 
 Every line Sindri types into such a session, the answer or a card reply, ends by naming the session's result file and telling the agent to overwrite it with the final result, without a `waiting` key. Sindri reads that file at the next turn end.
-You can also type the answer into the terminal. The session's prompt hook then tells the agent the same thing, and the question closes about five seconds after your prompt. Only your own prompt closes it: a background task's notice, or a message from another session, starts a turn and leaves the question open. The hook marks your prompts in `<id>.owner-prompted` and every prompt in `<id>.prompted`.
+You can also type the answer into the terminal. The session's prompt hook then tells the agent the same thing, and the question closes about 15 seconds after your prompt. Only your own prompt closes it: a background task's notice, or a message from another session, starts a turn and leaves the question open. The hook marks your prompts in `<id>.owner-prompted` and every prompt in `<id>.prompted`.
 The same result file never asks twice. A send Sindri cannot confirm counts as sent, so it is never typed again.
 
 ## Known gaps

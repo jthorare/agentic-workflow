@@ -51,9 +51,9 @@ internal static class TurnHookCommands
             + "*) : > " + Failed + "; touch " + Failed + " ;; "
             + "esac; rm -f " + Tool);
 
-    // why: Claude Code also runs the prompt hook for a background task's notice and for another session's message, and neither answers the owner's question (issue 5956). The text is matched where the
+    // why: Claude Code also runs the prompt hook for a background task's notice, another session's message and a notice about one, and neither answers the owner's question (issue 5956). The text is matched where the
     // hook's JSON starts it, so a prompt that quotes such a tag is still the owner's.
-    private const string Automatic = "printf '%s' \"$body\" | grep -E '\"prompt\": ?\"(<(task-notification|cross-session-message|agent-message|teammate-message|system-reminder)|Another Claude session sent a message)' >/dev/null 2>&1";
+    private const string Automatic = "printf '%s' \"$body\" | grep -E '\"prompt\": ?\"(<(task-notification|cross-session-message|agent-message|teammate-message|system-reminder)|Another Claude session sent a message|\\[Cross-session (idle|delivery) notice\\])' >/dev/null 2>&1";
 
     // The result file still asks the owner: a 'waiting' text, or a report that is not done.
     private const string Asks = "grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";

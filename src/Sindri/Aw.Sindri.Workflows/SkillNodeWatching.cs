@@ -22,8 +22,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="signals">Says when to close the session and continue on another agent. Null never does.</param>
 internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock, AgentSwitchSignals? signals = null, IQuestionPort? questions = null)
 {
-    /// <summary>How old the owner's prompt must be before the watch says it was typed in the terminal: a reply Sindri types for the owner records its own text and author just after it presses Enter.</summary>
-    internal static readonly TimeSpan AnswerGrace = TimeSpan.FromSeconds(5);
+    /// <summary>How old the owner's prompt must be before the watch says it was typed in the terminal: a reply Sindri types for the owner records its own text and author after it presses Enter, which takes seconds on a loaded computer.</summary>
+    internal static readonly TimeSpan AnswerGrace = TimeSpan.FromSeconds(15);
 
     /// <summary>Waits for a finished result, a block-author bug or the session's end.</summary>
     /// <param name="watch">The skill launch.</param>
@@ -141,8 +141,8 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     {
         var (watch, resultFile, handled) = (seen.Watch, seen.ResultFile, seen.Handled);
         var id = seen.Launch;
-        // why: with no turn end handled yet, the seed's own prompt is no news; only a prompt after a handled turn end says the file may be stale
-        var prompt = handled is null ? null : files.PromptedAt(id);
+        // why: with no turn end handled yet, the seed's own prompt is no news. After one, the owner's prompt says the file may be stale; a notice's does not, or a turn it started would hide a new file (issue 5956)
+        var prompt = handled is null ? null : seen.OwnerPrompted;
         var file = SkillResultFiles.Read(resultFile);
         var decision = Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted);
         if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
@@ -156,7 +156,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         {
             if (decision.Kind == SkillResultKind.Working)
             {
-                await Prompted(seen, file, turn, cancellationToken).ConfigureAwait(false);
+                await Prompted(seen, turn, cancellationToken).ConfigureAwait(false);
             }
 
             return null;
@@ -180,14 +180,9 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     }
 
     // why: a turn ran on the owner's prompt and left the file alone, so the owner answered in the terminal (issue 5895) and the question is over. The agent still stopped without
-    // a result, which is a wait of its own with no question (GH-5917). A turn a background task's notice started answers nothing, and what was asked still stands (issue 5956)
-    private async Task Prompted(Seen seen, SkillResultFile? file, DateTimeOffset turn, CancellationToken cancellationToken)
+    // a result, which is a wait of its own with no question (GH-5917).
+    private async Task Prompted(Seen seen, DateTimeOffset turn, CancellationToken cancellationToken)
     {
-        if (!Supersedes(seen.OwnerPrompted, file))
-        {
-            return;
-        }
-
         files.MarkOwnerWaiting(seen.Launch, waiting: true);
         await Close(seen.Watch, seen.Launch, cancellationToken).ConfigureAwait(false);
         await recorder.OwnerWaiting(seen.Watch, new OwnerWaitingRow(SkillWaitReason.NoResult, Text: null, seen.ResultFile, Detail: null, turn), cancellationToken).ConfigureAwait(false);
