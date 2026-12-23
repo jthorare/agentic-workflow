@@ -17,6 +17,9 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal List<string> Tokens { get; } = [];
 
+    /// <summary>A route whose answer is never finished, as an event stream that stays open after what it has said.</summary>
+    internal HashSet<string> Open { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Holds the next call of a route until the returned source is set.</summary>
     internal TaskCompletionSource Hold(string route) => _holds[route] = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -42,7 +45,27 @@ internal sealed class CannedSindri : HttpMessageHandler
         }
 
         return there
-            ? new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body, Encoding.UTF8, "application/json") }
+            ? new HttpResponseMessage(answer.Status)
+            {
+                Content = Open.Contains(route) ? new StreamContent(new Unfinished(Encoding.UTF8.GetBytes(answer.Body))) : new StringContent(answer.Body, Encoding.UTF8, "application/json"),
+            }
             : throw new HttpRequestException("the connection dropped");
+    }
+
+    // Gives its bytes, then nothing more until the reader gives up.
+    private sealed class Unfinished(byte[] said) : MemoryStream(said)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position == Length)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken).ConfigureAwait(false);
+            }
+
+            return Read(buffer.Span);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 }
