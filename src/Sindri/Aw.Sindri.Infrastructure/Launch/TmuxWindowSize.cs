@@ -6,7 +6,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// The size of one tmux window that views resize: the size it had before the first of them, and the size each one gave it. It belongs to the window, not to a
 /// view, because a view that died silently is noticed only after the same phone has come back as another view (<see cref="TmuxWindowSizes"/>).
 /// </summary>
-internal sealed class TmuxWindowSize : IDisposable
+internal sealed class TmuxWindowSize
 {
     private readonly List<(object View, HostSize Size)> _given = [];   // the last one is in force
     private HostSize? _before;
@@ -57,7 +57,4 @@ internal sealed class TmuxWindowSize : IDisposable
 
         return (found is null ? null : _given.Count > 0 ? _given[^1].Size : _before, _given.Count == 0);
     }
-
-    /// <inheritdoc/>
-    public void Dispose() => Turn.Dispose();
 }

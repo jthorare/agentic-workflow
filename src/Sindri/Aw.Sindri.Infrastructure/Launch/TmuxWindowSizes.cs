@@ -43,7 +43,7 @@ internal sealed class TmuxWindowSizes
             }
 
             _ = _windows.Remove(key);
-            held.Window.Dispose();
+            held.Window.Turn.Dispose();
         }
     }
 }

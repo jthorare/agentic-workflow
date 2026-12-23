@@ -17,7 +17,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void The_size_from_before_the_first_view_comes_back_after_the_last()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         window.Gave(_one, _original, _phone);
         window.Gave(_two, _phone, _phone);   // the same phone, back before its dead view was noticed
 
@@ -30,7 +30,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void The_view_that_stays_gets_its_own_size_back()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         window.Gave(_one, _original, _computer);
         window.Gave(_two, _computer, _phone);
 
@@ -41,7 +41,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void A_size_someone_else_gave_last_stays()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         window.Gave(_one, _original, _phone);
 
         Assert.Equal((null, false), window.Left(_one, new HostSize(90, 25)));
@@ -50,7 +50,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void A_size_someone_else_gave_stays_even_when_it_is_one_a_view_gave_before()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         window.Gave(_one, _original, _computer);
         window.Gave(_two, _computer, _phone);
 
@@ -61,7 +61,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void The_view_that_gave_the_size_keeps_it_when_the_older_one_leaves_first()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         window.Gave(_one, _original, _computer);
         window.Gave(_two, _computer, _phone);
 
@@ -72,7 +72,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void A_size_someone_else_gave_between_two_views_is_the_one_to_go_back_to()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         var theirs = new HostSize(90, 25);
         window.Gave(_one, _original, _phone);
         window.Gave(_two, theirs, _computer);
@@ -84,7 +84,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void A_view_that_never_gave_a_size_changes_nothing()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         window.Gave(_one, _original, _phone);
 
         Assert.Equal((null, false), window.Left(_two, _phone));
@@ -94,7 +94,7 @@ public sealed class TmuxWindowSizeTests
     [Fact]
     public void A_window_whose_size_tmux_did_not_say_is_left_as_it_is()
     {
-        using var window = new TmuxWindowSize();
+        var window = new TmuxWindowSize();
         window.Gave(_one, found: null, _phone);
 
         Assert.Equal((null, true), window.Left(_one, _phone));
