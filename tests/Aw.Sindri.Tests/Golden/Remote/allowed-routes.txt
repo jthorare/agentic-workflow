@@ -30,6 +30,7 @@ GET /sindri/sessions/last-start
 GET /sindri/sessions/{}/{}
 GET /sindri/sessions/{}/{}/terminal
 GET /sindri/status
+GET /sindri/usage-limits
 POST /app/pair
 POST /app/ticket
 POST /sindri/board-cards
