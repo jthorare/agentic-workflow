@@ -17,7 +17,7 @@ internal static class ComputerLine
         var (words, tone) = state switch
         {
             { Phase: LinkPhase.Connected } => ("connected", PhoneTone.Ok),
-            { Phase: LinkPhase.Failed, Failure: LinkFailure.HostKeyChanged or LinkFailure.ComputerChanged } => (FailureText.Short(state.Failure.Value), PhoneTone.Error),
+            { Phase: LinkPhase.Failed, Failure: LinkFailure.HostKeyChanged or LinkFailure.ComputerChanged or LinkFailure.SavedIdentityUnreadable } => (FailureText.Short(state.Failure.Value), PhoneTone.Error),
             { Phase: LinkPhase.Failed, Failure: { } failure } => (FailureText.Short(failure), PhoneTone.Warning),
             { Phase: LinkPhase.Idle } => (Last(saved.LastConnected, now), PhoneTone.Neutral),
             { Phase: LinkPhase.Reconnecting or LinkPhase.CheckingLink } => ("reconnecting", PhoneTone.Warning),

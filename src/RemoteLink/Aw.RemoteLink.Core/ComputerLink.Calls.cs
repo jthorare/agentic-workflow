@@ -57,6 +57,15 @@ public sealed partial class ComputerLink
     public ValueTask<Result<LinkState>> PairAgain(CancellationToken cancellationToken) =>
         Operate(token => KeeperRuns ? NotNow() : Begin(PendingCall.PairAgain, token), cancellationToken);
 
+    /// <summary>
+    /// The person's way out of <see cref="LinkFailure.SavedIdentityUnreadable"/>: forgets what can't be read, asks about the fingerprint as for a new computer,
+    /// then pairs again.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The state the call ended in.</returns>
+    public ValueTask<Result<LinkState>> CheckFingerprintAgain(CancellationToken cancellationToken) =>
+        Operate(token => KeeperRuns ? NotNow() : Forget(token), cancellationToken);
+
     /// <summary>Removes the phone's line from the computer's 'authorized_keys' (exactly the lines with this computer's marker) and ends idle.</summary>
     /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>The state the call ended in.</returns>
@@ -133,7 +142,7 @@ public sealed partial class ComputerLink
         }
 
         var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
-        if (stored.Credential is null)
+        if (stored is { Credential: null, IsUnreadable: false })
         {
             return _box.Current;
         }
@@ -154,6 +163,17 @@ public sealed partial class ComputerLink
         return await Begin(PendingCall.Connect, cancellationToken).ConfigureAwait(false);
     }
 
+    private async ValueTask<Result<LinkState>> Forget(CancellationToken cancellationToken)
+    {
+        if (_box.Current is not { Phase: LinkPhase.Failed, Failure: LinkFailure.SavedIdentityUnreadable })
+        {
+            return RemoteLinkErrors.NotNow.With("what is saved about this computer reads fine");
+        }
+
+        await _ports.Secrets.Save(Computer.Id, StoredLink.Empty, cancellationToken).ConfigureAwait(false);
+        return await Begin(PendingCall.Connect, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<LinkState>> Install(LinkPassword password, CancellationToken cancellationToken)
     {
         _pending = PendingCall.Install;
@@ -165,7 +185,7 @@ public sealed partial class ComputerLink
             return Rest(LinkFailure.Other, command.Error.Message);
         }
 
-        var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithPassword(password), MayPair: true), stored.Pin, cancellationToken).ConfigureAwait(false);
+        var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithPassword(password), MayPair: true), stored, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
             return Finish(opened.Stop ?? DialOutcome.Stop(LinkFailure.Other));
@@ -187,7 +207,7 @@ public sealed partial class ComputerLink
         _pending = PendingCall.None;
         var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
         var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
-        var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithKey(signer), MayPair: true), stored.Pin, cancellationToken).ConfigureAwait(false);
+        var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithKey(signer), MayPair: true), stored, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
             return Finish(opened.Stop ?? DialOutcome.Stop(LinkFailure.Other));
@@ -255,7 +275,7 @@ public sealed partial class ComputerLink
             return Rest(LinkFailure.Other, command.Error.Message);
         }
 
-        var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithKey(signer), MayPair: true), stored.Pin, cancellationToken).ConfigureAwait(false);
+        var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithKey(signer), MayPair: true), stored, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
             return Finish(opened.Stop ?? DialOutcome.Stop(LinkFailure.Other));

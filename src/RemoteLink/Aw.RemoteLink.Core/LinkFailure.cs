@@ -50,4 +50,7 @@ public enum LinkFailure
 
     /// <summary>Anything else; the detail says what.</summary>
     Other,
+
+    /// <summary>What this phone keeps about the computer can't be read, so there is no fingerprint to compare with. Nothing was dialed.</summary>
+    SavedIdentityUnreadable,
 }
