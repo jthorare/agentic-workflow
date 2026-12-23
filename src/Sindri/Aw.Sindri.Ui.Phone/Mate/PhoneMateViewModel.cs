@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.Mate;
 
 /// <summary>
-/// The phone's Mate tab: the Mate's terminal while it runs, and Start or Restart. A restart replaces the Mate's session, so it asks first. The terminal
+/// The phone's Mate tab: the Mate's terminal while it runs, and Start or Restart. Both ask "are you sure" first. The terminal
 /// streams only while the tab shows; what was last drawn stays on screen, under the dimming of a lost link.
 /// </summary>
 /// <param name="read">Reads where the Mate stands.</param>
@@ -56,8 +56,24 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <summary>Gets the line that says why there is no live terminal; empty otherwise.</summary>
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Gets the question "are you sure" asks.</summary>
+    public string Question => IsStopped ? "Start the Mate?" : "Restart the Mate?";
+
+    /// <summary>Gets what a yes does, in words.</summary>
+    public string Consequence => IsStopped
+        ? "A new agent session starts on your computer with your full rights."
+        : "Its session on your computer is replaced, and what it is doing stops.";
+
+    /// <summary>Gets the yes button's words.</summary>
+    public string YesLabel => IsStopped ? "Start" : "Restart";
+
+    /// <summary>Gets the no button's words.</summary>
+    public string NoLabel => IsStopped ? "Not now" : "Keep it";
+
+    private bool IsStopped => _status is not null && Is(_status, "stopped");
+
     /// <summary>Gets the button's words.</summary>
-    public string ActionLabel => _status is null || Is(_status, "stopped") ? "Start the Mate" : "Restart";
+    public string ActionLabel => _status is null || IsStopped ? "Start the Mate" : "Restart";
 
     /// <summary>Gets a value indicating whether the button shows: the Mate's state is known and no start runs.</summary>
     public bool ShowsAction => _status is not null && !IsStarting && !IsAsking;
@@ -146,11 +162,6 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
     private Task Ask()
     {
-        if (_status is not null && Is(_status, "stopped"))
-        {
-            return Restart();
-        }
-
         IsAsking = _shown && _status is not null;
         return Task.CompletedTask;
     }
@@ -197,7 +208,11 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
             Pane = Is(status, "running") ? Pane : null;
         }
 
-        OnChanged(nameof(ActionLabel));
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel)])
+        {
+            OnChanged(name);
+        }
+
         OnChanged(nameof(ShowsAction));
         Attach();
     }

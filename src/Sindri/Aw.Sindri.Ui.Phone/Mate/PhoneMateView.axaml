@@ -11,10 +11,10 @@
       <Button Classes="phone small" HorizontalAlignment="Right" Content="{Binding ActionLabel}" Command="{Binding Act}" IsVisible="{Binding ShowsAction}" />
       <Border Classes="phone-card" IsVisible="{Binding IsAsking}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="phone-strong" Text="Restart the Mate?" />
-          <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="Its session on your computer is replaced, and what it is doing stops." />
-          <Button Classes="phone small danger" HorizontalAlignment="Stretch" Content="Restart" Command="{Binding Confirm}" />
-          <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Keep it" Command="{Binding Keep}" />
+          <TextBlock Classes="phone-strong" Text="{Binding Question}" />
+          <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="{Binding Consequence}" />
+          <Button Classes="phone small danger" HorizontalAlignment="Stretch" Content="{Binding YesLabel}" Command="{Binding Confirm}" />
+          <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="{Binding NoLabel}" Command="{Binding Keep}" />
         </StackPanel>
       </Border>
     </StackPanel>

@@ -72,9 +72,10 @@ public sealed class PhoneMateTests
     }
 
     [Theory]
-    [InlineData("running")]
-    [InlineData("stale")]
-    public async Task A_restart_waits_for_are_you_sure(string state)
+    [InlineData("running", "Restart the Mate?")]
+    [InlineData("stale", "Restart the Mate?")]
+    [InlineData("stopped", "Start the Mate?")]
+    public async Task A_start_or_restart_waits_for_are_you_sure(string state, string question)
     {
         _status = Status(state);
         using var mate = Mate();
@@ -83,6 +84,7 @@ public sealed class PhoneMateTests
 
         await mate.Act.Run();
         Assert.True(mate.IsAsking);
+        Assert.Equal(question, mate.Question);
         Assert.Equal(0, _restarts);
         await mate.Keep.Run();
         Assert.False(mate.IsAsking);
@@ -91,20 +93,6 @@ public sealed class PhoneMateTests
 
         Assert.Equal(1, _restarts);
         Assert.False(mate.IsAsking);
-        _ = Assert.Single(Streaming);
-    }
-
-    [Fact]
-    public async Task Starting_a_stopped_mate_replaces_nothing_so_it_does_not_ask()
-    {
-        _status = Status("stopped");
-        using var mate = Mate();
-        mate.Shown(on: true);
-        await mate.Refresh(Cancel);
-
-        await mate.Act.Run();
-
-        Assert.Equal(1, _restarts);
         _ = Assert.Single(Streaming);
     }
 
