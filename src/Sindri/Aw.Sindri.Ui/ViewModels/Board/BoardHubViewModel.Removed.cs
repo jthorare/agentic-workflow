@@ -34,7 +34,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasUndo => JustRemoved is not null;
 
     /// <summary>The undo button's text.</summary>
-    public string UndoLabel => Labels.BoardUndo;
+    public static string UndoLabel => Labels.BoardUndo;
 
     /// <summary>What Undo would bring back.</summary>
     public string UndoText => JustRemoved is { } card ? Labels.BoardRemovedUndo(card.Title) : string.Empty;

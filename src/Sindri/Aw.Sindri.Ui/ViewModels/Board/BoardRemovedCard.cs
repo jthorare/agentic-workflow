@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed record BoardRemovedCard(string Id, string Title, string Column, long Version)
 {
     /// <summary>The restore button's text.</summary>
-    public string RestoreLabel => Labels.BoardRestoreCard;
+    public static string RestoreLabel => Labels.BoardRestoreCard;
 
     /// <summary>The line the list draws.</summary>
     public string Text => Labels.BoardRemovedLine(Title, Column);
