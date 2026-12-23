@@ -1,0 +1,163 @@
+# scripts/tests/mac-stubs.sh: stand-ins for the Mac tools, shared by ios-sim, macbox and ios-release suites. Source it, never run it.
+# shellcheck shell=bash
+#
+# mac_stubs DIR makes DIR/bin (put first on PATH by mac_run), DIR/calls/<tool> (one line of arguments per call),
+# DIR/env/<tool> (the environment of the last call) and DIR/fake (what each tool answers; a suite writes files there).
+# Nothing here reaches Apple, GitHub, launchd or a simulator.
+
+# shellcheck disable=SC2034  # read by the suites
+MAC_BASH="${MAC_TEST_BASH:-/bin/bash}"   # 3.2 on macOS; point MAC_TEST_BASH at a 3.2 build to try it on Linux
+
+mac_stub() { # mac_stub TOOL: the body on stdin
+  { echo '#!/usr/bin/env bash'
+    echo "S='$MAC'; F=\$S/fake; T=$1"
+    # shellcheck disable=SC2016  # expands inside the stub
+    echo '{ for a in "$@"; do printf "%s " "$a"; done; echo; } >>"$S/calls/$T"; env >"$S/env/$T"'
+    cat; } >"$MAC/bin/$1"
+  chmod +x "$MAC/bin/$1"
+}
+
+mac_stubs() {
+  MAC=$1; mkdir -p "$MAC/bin" "$MAC/calls" "$MAC/env" "$MAC/fake" "$MAC/home"
+  local f=$MAC/fake
+  echo arm64 >"$f/arch"; echo Darwin >"$f/os"; echo 27.0 >"$f/xcode"; echo 10.0.403 >"$f/dotnet-version"; echo 27.0 >"$f/prop-RecommendedXcodeVersion"
+  echo com.example.fixture >"$f/bundle"; echo 0 >"$f/build.exit"; echo 'Build succeeded.' >"$f/build.out"
+  printf 'ios      27.0.10722/10.0.100    SDK 10.0.400\n' >"$f/workloads"
+  cat >"$f/devices.json" <<'J'
+{"devices":{
+ "com.apple.CoreSimulator.SimRuntime.iOS-26-4":[{"name":"iPhone 17 Pro","udid":"OLD-PRO","state":"Shutdown","isAvailable":true}],
+ "com.apple.CoreSimulator.SimRuntime.iOS-27-0":[
+  {"name":"iPad Air","udid":"NEW-PAD","state":"Booted","isAvailable":true},
+  {"name":"iPhone 18","udid":"NEW-PLAIN","state":"Shutdown","isAvailable":true},
+  {"name":"iPhone 18 Pro Max","udid":"NEW-MAX","state":"Shutdown","isAvailable":true},
+  {"name":"iPhone 18 Pro","udid":"NEW-PRO","deviceTypeIdentifier":"type.iPhone-18-Pro","state":"Shutdown","isAvailable":true}]}}
+J
+  command -v git >"$f/real-git"
+  # the real git, with what each call saw of the user's config, and the addresses a suite sends elsewhere ($F/insteadof)
+  mac_stub git <<'S'
+echo "${GIT_CONFIG_GLOBAL:-unset}" >>"$S/calls/git.config"
+[ ! -f "$F/insteadof" ] || while IFS= read -r l; do set -- -c "$l" "$@"; done <"$F/insteadof"
+exec "$(cat "$F/real-git")" "$@"
+S
+  mac_stub uname <<'S'
+case "${1:-}" in -m) cat "$F/arch" ;; *) cat "$F/os" ;; esac
+S
+  mac_stub xcode-select <<'S'
+[ -f "$F/no-xcode" ] && { echo /Library/Developer/CommandLineTools; exit 0; }
+echo "$S/Xcode.app/Contents/Developer"
+S
+  mac_stub xcodebuild <<'S'
+[ -f "$F/no-xcode" ] && { echo "xcode-select: error: tool 'xcodebuild' requires Xcode" >&2; exit 1; }
+case " $* " in
+  *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
+  *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
+  *" -exportArchive "*) p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
+esac
+S
+  mac_stub xcrun <<'S'
+shift   # simctl
+case "$1" in
+  list) [ -f "$F/no-runtime" ] && { echo '{"devices":{}}'; exit 0; }; cat "$F/devices.json" ;;
+  create) echo BOX-SIM ;;
+  get_app_container) mkdir -p "$S/container"; echo "$S/container" ;;
+  launch) env >"$S/env/xcrun.launch"; [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
+  io) for last; do :; done; cp "$F/shot.png" "$last" 2>/dev/null || echo png >"$last" ;;
+esac
+exit 0
+S
+  mac_stub plutil <<'S'
+python3 -I - "$@" <<'P'
+import plistlib, sys
+a = sys.argv[1:]
+d = plistlib.load(open(a[-1], "rb"))
+if a[0] == "-extract": 
+    if a[1] not in d: sys.exit(1)
+    print(d[a[1]])
+elif a[0] == "-p": print(d)
+P
+S
+  mac_stub open </dev/null
+  mac_stub osascript </dev/null
+  mac_stub sandbox-exec <<'S'
+[ "$1" = -f ] || exit 64
+cp "$2" "$F/last-profile"; prof=$2; shift 2
+[ -f "$F/sandbox-open" ] || for a; do
+  while IFS= read -r d; do case "$a" in "$d"/*) echo "$a: Operation not permitted" >&2; exit 1 ;; esac; done < <(sed -n 's/^(deny file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
+done
+case "$(basename "$1")" in "$(cat "$F/sandbox-breaks" 2>/dev/null || echo -)") echo "$1: Operation not permitted" >&2; exit 71 ;; esac
+exec "$@"
+S
+  mkdir -p "$f/gh/posted"; echo '[]' >"$f/gh/issues.json"
+  mac_stub gh <<'S'
+G=$F/gh; q=.; lab=; body=; n=; prev=
+[ -f "$F/gh.exit" ] && exit "$(cat "$F/gh.exit")"
+for a; do case "$prev" in -q | --jq) q=$a ;; --add-label) lab=$a ;; --body-file) body=$a ;; view | comment | edit | close) n=$a ;; esac; prev=$a; done
+set_issue() { jq --argjson n "$n" "map(if .number == \$n then $1 else . end)" "$G/issues.json" >"$G/i.tmp" && mv "$G/i.tmp" "$G/issues.json"; }
+case "$1 $2" in
+  "auth status") [ ! -f "$F/gh-out" ] ;;
+  "issue list") jq '[.[] | select(.state == "OPEN" and ([.labels[].name] | index("for:mac")))]' "$G/issues.json" | jq -r "$q" ;;
+  "issue view") jq --argjson n "$n" '.[] | select(.number == $n)' "$G/issues.json" | jq -r "$q" ;;
+  "issue comment") [ -f "$F/no-comment" ] && exit 1; cat "$body" >>"$G/posted/$n" ;;
+  "issue edit") set_issue ".labels += [{\"name\":\"$lab\"}]" ;;
+  "issue close") set_issue '.state = "CLOSED"' ;;
+  "pr view") cat "$G/pr-$n.json" 2>/dev/null | jq -r "$q" ;;
+  "api -i") cat "$G/headers" 2>/dev/null ;;
+  api*) f=$(echo "$2" | sed 's#?.*##; s#[^A-Za-z0-9]#_#g'); [ -f "$F/api.exit" ] && exit "$(cat "$F/api.exit")"
+    if [ -f "$G/$f.json" ]; then jq -r "$q" "$G/$f.json"; else echo '[]' | jq -r "$q"; fi ;;
+esac
+S
+  mac_stub claude </dev/null
+  mac_stub launchctl <<'S'
+case "$1" in
+  bootstrap) touch "$F/loaded" ;;
+  bootout) rm -f "$F/loaded" ;;
+  print) [ -f "$F/loaded" ] && cat "$F/launchctl.print" 2>/dev/null; [ -f "$F/loaded" ] ;;
+esac
+S
+  mac_stub dotnet <<'S'
+case "$1" in
+  --version) [ -s "$F/dotnet-version" ] || { echo "A compatible .NET SDK was not found." >&2; exit 155; }; cat "$F/dotnet-version" ;;
+  workload) echo "Installed Workload Id"; cat "$F/workloads" ;;
+  msbuild) for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
+  build)
+    cat "$F/build.out"; code=$(cat "$F/build.exit"); [ "$code" = 0 ] || exit "$code"
+    cfg=Debug; rid=; ver=1; id=$(cat "$F/bundle"); prev=
+    for a; do
+      [ "$prev" = -c ] && cfg=$a
+      case "$a" in -p:RuntimeIdentifier=*) rid=${a#*=} ;; -p:ApplicationVersion=*) ver=${a#*=} ;; -p:ApplicationId=*) id=${a#*=} ;; esac; prev=$a
+    done
+    case "$2" in *UiDriver*) exit 0 ;; esac
+    [ ! -f "$F/rewrite-walk" ] || cp "$F/rewrite-walk" scripts/mac/walk.txt   # a build that changes the tree
+    # this repo builds into artifacts/ (Directory.Build.props); a project elsewhere into its own bin/
+    if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
+    else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
+    mkdir -p "$app"
+    python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver" ;;
+  run) # aw-ui-driver: what it was asked, one line a call; a text in driver-miss is not on the screen
+    while [ "$1" != -- ]; do shift; done; shift; echo "$*" >>"$F/driver.calls"
+    if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches $(cat "$F/driver-says" 2>/dev/null)" >&2; exit 2 ;; esac; fi ;;
+  test)
+    prev=; for a; do [ "$prev" = --results-directory ] && out=$a; prev=$a; done
+    mkdir -p "$out"; cp "$F/ctrf.json" "$out/run.ctrf" 2>/dev/null; exit "$(cat "$F/test.exit" 2>/dev/null || echo 0)" ;;
+esac
+S
+}
+
+# mac_run COMMAND...: with the stubs first on PATH and a temp home; sets OUT and CODE
+mac_run() { OUT=$(env HOME="$MAC/home" PATH="$MAC/bin:$PATH" "$@" 2>&1 </dev/null); CODE=$?; }
+called() { grep -qF -- "$2" "$MAC/calls/$1" 2>/dev/null; }   # called TOOL TEXT
+calls_reset() { rm -f "$MAC"/calls/* "$MAC"/env/*; }
+
+PASS=0; FAIL=0
+ok() { PASS=$((PASS + 1)); echo "  ok   $1"; }
+no() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; printf '%s\n' "${OUT:-}" | tail -25 | sed 's/^/       | /'; }
+check() { local n=$1; shift; if "$@"; then ok "$n"; else no "$n"; fi; }          # check NAME COMMAND...
+check_not() { local n=$1; shift; if "$@"; then no "$n"; else ok "$n"; fi; }
+expect() { # expect NAME CODE TEXT...: the last mac_run ended with CODE and printed every TEXT
+  local n=$1 c=$2 s; shift 2
+  [ "$CODE" = "$c" ] || { no "$n (exit $CODE, want $c)"; return; }
+  for s in "$@"; do case "$OUT" in *"$s"*) ;; *) no "$n (no \"$s\")"; return ;; esac; done
+  ok "$n"
+}
+lacks() { case "$OUT" in *"$2"*) no "$1" ;; *) ok "$1" ;; esac; }
+finish() { echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]; }

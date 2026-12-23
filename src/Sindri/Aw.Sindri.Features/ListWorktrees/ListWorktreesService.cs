@@ -52,6 +52,7 @@ internal sealed partial class ListWorktreesService(
             DiskBytes = v.Missing ? null : sizes.Read(v.Path),
             PrState = states.GetValueOrDefault(v.Path),
             Session = live.GetValueOrDefault(v.Path),
+            RemovingSince = folders.RemovingSince(v),
         })];
     }
 
@@ -90,6 +91,7 @@ internal sealed partial class ListWorktreesService(
     {
         var paths = folders.Tracked(tracked);
         var views = new List<WorktreeView>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);   // why: the records of one repo can name its checkout by two paths (the real one and a link), and each is scanned (issue 5446)
         var unread = new HashSet<string>(StringComparer.Ordinal);
         var found = await Task.WhenAll(roots.Select(r => reads.Untracked(r.Root, paths, cancellationToken).AsTask())).ConfigureAwait(false);
         foreach (var ((name, _), orphans) in roots.Zip(found))
@@ -100,7 +102,7 @@ internal sealed partial class ListWorktreesService(
                 continue;
             }
 
-            foreach (var orphan in orphans)
+            foreach (var orphan in orphans.Where(o => seen.Add(o.Path)))
             {
                 views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
             }
