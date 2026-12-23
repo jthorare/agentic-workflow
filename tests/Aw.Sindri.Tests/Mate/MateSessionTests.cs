@@ -20,6 +20,7 @@ public sealed class MateSessionTests : IDisposable
     private readonly string _home = Directory.CreateTempSubdirectory("aw-mate-").FullName;
     private readonly FakeSessionHost _host = new();
     private readonly FakeEnvironment _environment = new();
+    private readonly InMemoryMateRecordStore _records = new();
     private readonly MateLaunchRegistry _launch;
 
     public MateSessionTests()
@@ -33,7 +34,11 @@ public sealed class MateSessionTests : IDisposable
 
     private MateStarter Starter() => new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host);
 
-    private RestartMateService Restart(IMateForwarder forwarder) => new(new MateSeat(_host, _host), forwarder, Starter(), new FixedCallerContextAccessor(A.Caller().Human().Build()));
+    private RestartMateService Restart(IMateForwarder forwarder) =>
+        new(new MateRunner(new MateSeat(_host, _host), forwarder, Starter(), _records, TimeProvider.System) { Settle = TimeSpan.Zero }, new FixedCallerContextAccessor(A.Caller().Human().Build()));
+
+    private GetMateService Read(IMateForwarder forwarder, MateSeat? seat = null) =>
+        new(seat ?? new MateSeat(_host, _host), forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build()), _records);
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_mate_starts_with_a_clean_truecolor_environment_orchestrator_mcp_and_a_folder_that_is_no_repo()
@@ -43,7 +48,7 @@ public sealed class MateSessionTests : IDisposable
         _environment.Set("GH_TOKEN", "ghs_secret");
         _environment.Set("AW_SINDRI_TOKEN", "human-token");
 
-        var started = await Starter().Start(4242, TestContext.Current.CancellationToken);
+        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
 
         Assert.False(started.IsError);
         var session = Assert.Single(_host.Started);
@@ -69,7 +74,8 @@ public sealed class MateSessionTests : IDisposable
         var rex = new FakeMateRexHost();
         var forwarder = new FakeMateForwarder(port: 4242);
         var starter = new MateStarter(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host, rex);
-        var restart = new RestartMateService(new MateSeat(_host, _host, rex), forwarder, starter, new FixedCallerContextAccessor(A.Caller().Human().Build()));
+        var seat = new MateSeat(_host, _host, rex);
+        var restart = new RestartMateService(new MateRunner(seat, forwarder, starter, _records, TimeProvider.System) { Settle = TimeSpan.Zero }, new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
         var started = await restart.Handle(new RestartMateRequest(), ct);
 
@@ -81,8 +87,7 @@ public sealed class MateSessionTests : IDisposable
         Assert.Equal("xterm-256color", rex.LastEnv?["TERM"]);
         Assert.Equal("truecolor", rex.LastEnv?["COLORTERM"]);
 
-        var get = new GetMateService(new MateSeat(_host, _host, rex), forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build()));
-        var status = await get.Handle(new GetMateRequest(), ct);
+        var status = await Read(forwarder, seat).Handle(new GetMateRequest(), ct);
         Assert.Equal("rex", status.Value.Socket);
         Assert.Equal("block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", status.Value.RexBlock);
     }
@@ -90,7 +95,7 @@ public sealed class MateSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task The_mcp_config_names_the_forwarder_and_holds_no_secret()
     {
-        _ = await Starter().Start(4242, TestContext.Current.CancellationToken);
+        _ = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
 
         var config = await File.ReadAllTextAsync(Path.Combine(_home, "mate", "mcp.json"), TestContext.Current.CancellationToken);
         var secret = Current().Secret.Value;
@@ -105,7 +110,7 @@ public sealed class MateSessionTests : IDisposable
     {
         _host.FailNextStart(Core.SindriErrors.LaunchTimedOut.With("tmux is down"));
 
-        var started = await Starter().Start(4242, TestContext.Current.CancellationToken);
+        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
 
         Assert.Equal("SND-MATE-002", started.Error.Code);
         Assert.Null(_launch.Current);
@@ -164,7 +169,7 @@ public sealed class MateSessionTests : IDisposable
     public async Task The_status_reads_the_session_and_starts_nothing()
     {
         var ct = TestContext.Current.CancellationToken;
-        var read = new GetMateService(new MateSeat(_host, _host), new FakeMateForwarder(port: 4242), new FixedCallerContextAccessor(A.Caller().Session().Build()));
+        var read = Read(new FakeMateForwarder(port: 4242));
 
         var before = await read.Handle(new GetMateRequest(), ct);
         _ = await Restart(new FakeMateForwarder(port: 4242)).Handle(new RestartMateRequest(), ct);
@@ -181,7 +186,7 @@ public sealed class MateSessionTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         _ = await Restart(new FakeMateForwarder(port: 4242)).Handle(new RestartMateRequest(), ct);
-        var afterRestart = new GetMateService(new MateSeat(_host, _host), new FakeMateForwarder(port: null), new FixedCallerContextAccessor(A.Caller().Session().Build()));
+        var afterRestart = Read(new FakeMateForwarder(port: null));
 
         var status = await afterRestart.Handle(new GetMateRequest(), ct);
 
@@ -198,7 +203,7 @@ public sealed class MateSessionTests : IDisposable
         _ = await Restart(forwarder).Handle(new RestartMateRequest(), ct);
         _host.End("snd-mate");   // the agent exited; remain-on-exit keeps the tmux session and its dead pane
 
-        var status = await new GetMateService(new MateSeat(_host, _host), forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build())).Handle(new GetMateRequest(), ct);
+        var status = await Read(forwarder).Handle(new GetMateRequest(), ct);
 
         Assert.Equal("stopped", status.Value.State);
         Assert.NotNull(status.Value.Attach);
@@ -212,7 +217,7 @@ public sealed class MateSessionTests : IDisposable
         _ = await Restart(forwarder).Handle(new RestartMateRequest(), ct);
         _host.PaneLookupFails = true;   // tmux did not answer: nothing says the agent ended
 
-        var status = await new GetMateService(new MateSeat(_host, _host), forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build())).Handle(new GetMateRequest(), ct);
+        var status = await Read(forwarder).Handle(new GetMateRequest(), ct);
 
         Assert.Equal("running", status.Value.State);
     }
