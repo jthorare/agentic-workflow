@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Workflows;
 
@@ -38,7 +37,7 @@ public sealed class RunSkillNoCodeOutcomeTests
         Assert.Equal(NodeRunStatus.Succeeded, rows["fix"].Status);
         Assert.Contains("Expected behavior.", rows["fix"].Output, StringComparison.Ordinal);
         Assert.Equal(NodeRunStatus.Skipped, rows["next"].Status);
-        Assert.Single(runtime.Launches);
+        _ = Assert.Single(runtime.Launches);
     }
 
     [Fact]
