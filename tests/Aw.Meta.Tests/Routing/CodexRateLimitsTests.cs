@@ -72,7 +72,7 @@ public sealed class CodexRateLimitsTests
         Assert.Equal(["weekly"], signal!.Windows.Select(w => w.Name), StringComparer.Ordinal);
     }
 
-    [Fact]
+    [Fact, Trait("Lane", "unit")]
     public void The_figure_carries_the_time_its_line_was_written()
     {
         var line = """{"timestamp":"2026-10-19T11:50:00.000Z","payload":{"rate_limits":{"primary":{"used_percent":4,"window_minutes":300}}}}""";

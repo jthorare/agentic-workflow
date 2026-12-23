@@ -91,6 +91,27 @@ public sealed class UsageLimitFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_share_read_before_the_window_started_over_draws_no_bar()
+    {
+        Codex("2026-10-19T15:00:00Z", Window("5h", 97, "2026-10-19T16:00:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal(2, _tab.Providers.Count);
+        Assert.Null(Assert.Single(_tab.Providers[0].Bars).Used);
+    }
+
+    [Fact]
+    public async Task A_route_that_answers_an_error_says_so()
+    {
+        _sindri.On(Route, "{}", HttpStatusCode.InternalServerError);
+
+        await _tab.Load();
+
+        Assert.NotNull(_tab.Problem);
+    }
+
+    [Fact]
     public async Task A_read_that_fails_keeps_the_last_bars_and_says_why()
     {
         Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));

@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Usage;
 using Aw.Sindri.Infrastructure.Launch.Usage;
-using Aw.Sindri.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
@@ -57,6 +56,16 @@ public sealed class CodexUsageLeftTests : IDisposable
     {
         _files.Write(Older, Limits("2026-10-19T08:00:00.000Z", 41));
         _files.Write(Newer, newer);
+
+        var limit = Read();
+
+        Assert.Equal((UsageLimitState.Ok, (double?)41), (limit.State, Assert.Single(limit.Windows).UsedPct));
+    }
+
+    [Fact]
+    public void A_damaged_line_after_a_good_one_in_the_same_rollout_leaves_the_good_figure()
+    {
+        _files.Write(Older, Limits("2026-10-19T08:00:00.000Z", 41), Damaged);
 
         var limit = Read();
 
