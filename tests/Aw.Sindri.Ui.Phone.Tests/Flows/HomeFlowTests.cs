@@ -14,7 +14,7 @@ public sealed class HomeFlowTests
     [Fact]
     public void A_dropped_link_dims_the_tabs_and_comes_back_by_itself() => Flow(async home =>
     {
-        home.Tab = PhoneTab.NeedsYou;
+        home.Tab = "Needs You";
         _rig.Transport.Drop();
         await _rig.Until(() => !home.IsLive);
         Assert.Equal(("Reconnecting to studio-mac…", false), (home.Banner, home.CanRetry));
@@ -63,6 +63,24 @@ public sealed class HomeFlowTests
         await second;
         await _rig.Until(() => _rig.App.Screen is HomeViewModel home && home.Computer == PhoneRig.Work);
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Idle);
+    });
+
+    // A change is drawn from where the link stands when it arrives, which can be past what the change said. Here the old computer's change arrives when the
+    // new one is already connected and has not yet said so.
+    [Fact]
+    public void A_connection_that_is_drawn_before_it_is_announced_still_shows_its_tabs() => Flow(async home =>
+    {
+        await _rig.Known(PhoneRig.Work);
+        await home.OpenComputers.Run();
+        _rig.Gate.PauseAt(FakeStep.Open);
+        var second = _rig.Tap(row: 1);
+        await _rig.Gate.Reached(FakeStep.Open);
+        _rig.Gate.Release(FakeStep.Open);
+        // why: the UI thread is held, so the link's own changes queue up behind this one
+        Assert.True(SpinWait.SpinUntil(() => _rig.LinkPhaseOf(1) == LinkPhase.Connected, TimeSpan.FromSeconds(10)));
+        _rig.App.Session.Listener!(PhoneRig.Studio.Id);
+        await second;
+        await _rig.Until(() => _rig.App.Screen is HomeViewModel home && home.Computer == PhoneRig.Work);
     });
 
     [Fact]

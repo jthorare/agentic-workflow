@@ -5,7 +5,7 @@
              x:DataType="vm:NeedsYouViewModel">
   <ScrollViewer>
     <StackPanel Margin="16,0,16,16" Spacing="12">
-      <Border Classes="phone-card" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
           <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
@@ -19,7 +19,7 @@
       <ItemsControl ItemsSource="{Binding Cards}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:NeedsYouCard">
-            <Border Classes="phone-card" Margin="0,0,0,12">
+            <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
               <StackPanel Spacing="6">
                 <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
                 <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />

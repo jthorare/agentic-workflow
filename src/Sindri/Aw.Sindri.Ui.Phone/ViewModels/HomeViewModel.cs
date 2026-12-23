@@ -1,6 +1,4 @@
-using System.Globalization;
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -8,9 +6,6 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The frame of a connected computer: its tabs, and the banner that dims them whenever the link isn't up. Old content is never shown as live.</summary>
 internal sealed class HomeViewModel : ObservableObject
 {
-    private static readonly (PhoneTab Tab, string Label)[] _labels =
-        [(PhoneTab.Boards, "Boards"), (PhoneTab.NeedsYou, "Needs You"), (PhoneTab.LiveWall, "Live Wall")];
-
     private readonly LiveReads? _live;
     private LinkState _state = LinkState.Idle;
     private bool _away;
@@ -19,74 +14,91 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="computer">Which computer.</param>
     /// <param name="retry">What Retry does.</param>
     /// <param name="computers">Goes to the computers.</param>
-    /// <param name="needsYou">The Needs You tab, or null in a screen with no link.</param>
-    /// <param name="boards">The Boards tab, or null in a screen with no link.</param>
+    /// <param name="pages">Makes the tabs, from what puts a sheet over them. Null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
-    /// <param name="wall">The Live Wall tab, or null.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null, BoardsViewModel? boards = null, Func<Func<Task<long>>, LiveReads>? live = null, PhoneWallViewModel? wall = null)
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null)
     {
-        (NeedsYou, Boards, Wall) = (needsYou, boards, wall);
+        Pages = pages?.Invoke(page => Sheet = page) ?? [];
         _live = live?.Invoke(ReadAll);
-        if (needsYou is not null)
+        foreach (var page in Pages)
         {
             // The badge counts what the tab holds; it asks Sindri nothing of its own.
-            needsYou.PropertyChanged += (_, e) =>
+            page.Model.PropertyChanged += (_, e) =>
             {
-                if (string.Equals(e.PropertyName, nameof(NeedsYouViewModel.Cards), StringComparison.Ordinal))
+                if (string.Equals(e.PropertyName, nameof(IPhoneTab.Badge), StringComparison.Ordinal))
                 {
                     OnChanged(nameof(Tabs));
                 }
             };
         }
-        (Computer, Retry, OpenComputers) = (computer, new PhoneCommand(retry), new PhoneCommand(computers));
+
+        Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
+        (Computer, Retry, OpenComputers, CloseSheet) = (computer, new PhoneCommand(retry), new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
     }
 
     /// <summary>Gets the computer.</summary>
     internal Computer Computer { get; }
 
-    /// <summary>Gets the Live Wall tab, or null when the app has no terminal to show (then the tab isn't listed).</summary>
-    public PhoneWallViewModel? Wall { get; }
+    /// <summary>Gets the tabs' pages; one of them shows.</summary>
+    public IReadOnlyList<PhonePage> Pages { get; }
 
-    /// <summary>Gets a value indicating whether the Live Wall tab shows.</summary>
-    public bool ShowsWall => Wall is not null && Tab == PhoneTab.LiveWall;
+    /// <summary>Gets the page over the tabs, or null.</summary>
+    public PhonePage? Sheet
+    {
+        get;
+        private set
+        {
+            var old = field;
+            value?.IsShown = true;
+            Set(ref field, value);
+            OnChanged(nameof(HasSheet));
+            if (old is not null && old != value)
+            {
+                old.Tell(on: false);
+                (old.Model as IDisposable)?.Dispose();
+            }
 
-    /// <summary>Gets the Needs You tab.</summary>
-    public NeedsYouViewModel? NeedsYou { get; }
+            Tell();
+            if (IsLive)
+            {
+                value?.Model.Reload.Execute(parameter: null);
+            }
+        }
+    }
 
-    /// <summary>Gets a value indicating whether the Needs You tab shows.</summary>
-    public bool ShowsNeedsYou => NeedsYou is not null && Tab == PhoneTab.NeedsYou;
+    /// <summary>Gets a value indicating whether a page lies over the tabs.</summary>
+    public bool HasSheet => Sheet is not null;
 
-    /// <summary>Gets the Boards tab.</summary>
-    public BoardsViewModel? Boards { get; }
-
-    /// <summary>Gets a value indicating whether the Boards tab shows.</summary>
-    public bool ShowsBoards => Boards is not null && Tab == PhoneTab.Boards;
+    /// <summary>Gets what takes the page off again.</summary>
+    public PhoneCommand CloseSheet { get; }
 
     /// <summary>Gets the computer's name.</summary>
     public string Name => Computer.Name;
 
-    /// <summary>Gets or sets the tab that shows.</summary>
-    internal PhoneTab Tab
+    /// <summary>Gets or sets the label of the tab that shows.</summary>
+    internal string Tab
     {
         get;
         set
         {
             Set(ref field, value);
+            foreach (var page in Pages)
+            {
+                page.IsShown = string.Equals(page.Label, value, StringComparison.Ordinal);
+            }
+
             OnChanged(nameof(Tabs));
             OnChanged(nameof(Title));
-            OnChanged(nameof(ShowsNeedsYou));
-            OnChanged(nameof(ShowsBoards));
-            OnChanged(nameof(ShowsWall));
-            WatchWall();
+            Tell();
             Refresh();
         }
-    }
+    } = string.Empty;
 
     /// <summary>Gets the tabs.</summary>
-    public IReadOnlyList<TabItem> Tabs => [.. _labels.Where(l => l.Tab != PhoneTab.LiveWall || Wall is not null).Select(l => new TabItem(l.Tab, l.Label, l.Tab == Tab, new PhoneCommand(() => Tab = l.Tab), Badge(l.Tab)))];
+    public IReadOnlyList<TabItem> Tabs => [.. Pages.Select(p => new TabItem(p.Label, p.IsShown, new PhoneCommand(() => Tab = p.Label), p.Model.Badge))];
 
     /// <summary>Gets the tab's title.</summary>
-    public string Title => _labels.First(l => l.Tab == Tab).Label;
+    public string Title => Tab;
 
     /// <summary>Gets a value indicating whether the link is up.</summary>
     public bool IsLive => _state.Phase == LinkPhase.Connected;
@@ -127,7 +139,15 @@ internal sealed class HomeViewModel : ObservableObject
         if (IsLive != was)
         {
             Listen();
+            Tell();
         }
+    }
+
+    /// <summary>Takes a page off that lies over the tabs, when this computer's frame goes for good.</summary>
+    internal void Drop()
+    {
+        Away(away: true);
+        Sheet = null;
     }
 
     /// <summary>The app left the screen, or came back.</summary>
@@ -136,11 +156,23 @@ internal sealed class HomeViewModel : ObservableObject
     {
         _away = away;
         Listen();
+        Tell();
+    }
+
+    // A sheet covers the tabs, so the tab under it is not seen.
+    private void Tell()
+    {
+        var live = IsLive && !_away;
+        foreach (var page in Pages)
+        {
+            page.Tell(live && Sheet is null && page.IsShown);
+        }
+
+        Sheet?.Tell(live);
     }
 
     private void Listen()
     {
-        WatchWall();
         if (IsLive && !_away)
         {
             _live?.Start();
@@ -151,42 +183,21 @@ internal sealed class HomeViewModel : ObservableObject
         }
     }
 
-    // The pane streams only while its tab is on screen, the app is in front and the link is up.
-    private void WatchWall()
-    {
-        if (Wall is { } wall && ShowsWall && IsLive && !_away)
-        {
-            wall.Show();
-        }
-        else
-        {
-            Wall?.Hide();
-        }
-    }
-
-    private string? Badge(PhoneTab tab) =>
-        tab == PhoneTab.NeedsYou && NeedsYou is { Cards.Count: > 0 and var count } ? count.ToString(CultureInfo.InvariantCulture) : null;
-
-    // Needs You is read whichever tab shows: the badge counts it.
+    // The page the live reads follow is read whichever tab shows: its badge counts it.
     private async Task<long> ReadAll()
     {
-        if (NeedsYou is null)
+        if (Pages.FirstOrDefault(static p => p.Model.Head is not null) is not { } followed)
         {
             return 0;
         }
 
-        await NeedsYou.Reload.Run().ConfigureAwait(true);
-        if (ShowsBoards && Boards is not null)
+        await followed.Model.Reload.Run().ConfigureAwait(true);
+        if (Pages.FirstOrDefault(static p => p.IsShown) is { } shown && shown != followed)
         {
-            await Boards.Reload.Run().ConfigureAwait(true);
+            await shown.Model.Reload.Run().ConfigureAwait(true);
         }
 
-        if (Wall is { } wall && ShowsWall)
-        {
-            await wall.Refresh(CancellationToken.None).ConfigureAwait(true);
-        }
-
-        return NeedsYou.Head;
+        return followed.Model.Head ?? 0;
     }
 
     // A tab also reads when it comes up.
@@ -194,11 +205,7 @@ internal sealed class HomeViewModel : ObservableObject
     {
         if (IsLive)
         {
-            (ShowsNeedsYou ? NeedsYou?.Reload : ShowsBoards ? Boards?.Reload : null)?.Execute(parameter: null);
-            if (Wall is { } wall && ShowsWall)
-            {
-                _ = wall.Refresh(CancellationToken.None);
-            }
+            Pages.FirstOrDefault(static p => p.IsShown)?.Model.Reload.Execute(parameter: null);
         }
     }
 }

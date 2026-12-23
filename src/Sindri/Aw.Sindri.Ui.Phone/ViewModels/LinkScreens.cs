@@ -10,6 +10,7 @@ internal sealed class LinkScreens
     private readonly LinkSession _session;
     private readonly LinkTaps _taps;
     private LinkState? _drawn;
+    private bool _drawnUp;
     private HomeViewModel? _home;
     private bool _comparing;
 
@@ -38,12 +39,13 @@ internal sealed class LinkScreens
     internal void Follow()
     {
         var state = _session.State;
-        if (_session.Current is not { } computer || ReferenceEquals(state, _drawn))
+        // A state can be drawn before the session heard of it: the same state is drawn again once the session counts the computer as connected.
+        if (_session.Current is not { } computer || (ReferenceEquals(state, _drawn) && _session.WasConnected == _drawnUp))
         {
             return;
         }
 
-        _drawn = state;
+        (_drawn, _drawnUp) = (state, _session.WasConnected);
         Screen = ShowsTabs(state) ? Home(computer, state) : state switch
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
@@ -64,10 +66,10 @@ internal sealed class LinkScreens
     {
         if (_home?.Computer != computer)
         {
-            _home?.Away(away: true);
+            _home?.Drop();
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.State.LocalPort ?? 0);
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, _taps.NeedsYou(computer, Forward), _taps.Boards(computer, Forward), readAll => _taps.Live(computer, Forward, readAll));
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll));
         }
 
         _home.Follow(state);
