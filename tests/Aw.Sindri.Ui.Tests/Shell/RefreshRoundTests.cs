@@ -72,10 +72,11 @@ public sealed class RefreshRoundTests
         gates[0].SetResult();
         await Until(() => gates.Count == 2);   // the second round's event is not lost: the view reads again once its first answer is in
         gates[1].SetResult();
-        await health.RefreshViews(_api, Token);
+        var third = health.RefreshViews(_api, Token);
         await Until(() => gates.Count == 3);   // read by this round, or right after the second answer when the round found it still reading
-        Assert.Equal(3, quick);
         gates[2].SetResult();
+        await third;
+        Assert.Equal(3, quick);
     }, Token);
 
     [Fact]
