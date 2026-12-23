@@ -49,6 +49,7 @@ public static class MetaCoreServiceCollectionExtensions
         .AddScoped<TrainSelection>()
         .AddScoped<LaneAddress>()
         .AddScoped<MergeReadiness>()
+        .AddScoped<CiGateReader>()
         .AddScoped<MergeQueueReader>()
         .AddScoped<HeavyReservation>()
         .AddScoped<ResourceAdvisor>()

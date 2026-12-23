@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.RemoteAccess;
 
-/// <summary>Answers 'sindri remote status'. The device list names the owner's devices, so a paired device and an agent session Sindri launched don't get it.</summary>
+/// <summary>Answers 'sindri remote status'. A person and an agent session may read it; a paired device may not.</summary>
 /// <param name="reader">Builds the status.</param>
 /// <param name="callers">The current caller.</param>
 internal sealed class GetRemoteStatusService(RemoteStatusReader reader, ICallerContextAccessor callers) : IService<GetRemoteStatusRequest, RemoteStatusResponse>
