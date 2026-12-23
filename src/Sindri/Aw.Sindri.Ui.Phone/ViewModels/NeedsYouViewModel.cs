@@ -68,6 +68,19 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
 
     private bool WasRead { get; set; }
 
+    /// <summary>Gets whether a person is busy with the cards, as the view sees it.</summary>
+    internal HandsOn Hands { get; } = new();
+
+    /// <inheritdoc />
+    void IPhoneTab.Shown(bool on)
+    {
+        if (!on)
+        {
+            Hands.Left();
+            Hold(Hands.Any);
+        }
+    }
+
     /// <summary>A person touches a card or types in one, or is done.</summary>
     /// <param name="on">Whether the cards must stay where they are.</param>
     internal void Hold(bool on)
