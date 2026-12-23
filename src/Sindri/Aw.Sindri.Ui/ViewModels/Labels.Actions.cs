@@ -147,6 +147,7 @@ internal static partial class Labels
         ["DetachProject"] = "Remove project",
         ["FileRequest"] = "File a request",
         ["ImportContextMap"] = "Import context map",
+        ["ImportMission"] = "Import a mission",
         ["IssueAppChallenge"] = "Ask for a confirmation",
         ["FocusSession"] = "Focus",
         ["HideProject"] = "Hide project",
