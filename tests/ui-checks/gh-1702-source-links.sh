@@ -88,10 +88,15 @@ d click --type ListBoxItem --name Context >/dev/null 2>&1 || setup_fail "no Cont
 # namer's pick, so open_with opens the cards in turn until a 'Map items' row holds one of its needles, and leaves that needle in $FOUND.
 tiles() { d search --type Button --limit 400 2>/dev/null | jq -r '.matches[] | select(.visible and ((.name // "") | endswith("Press Enter to open."))) | .name'; }
 button_id() { d search --type Button --limit 400 2>/dev/null | jq -r --arg n "$1" 'first(.matches[] | select(.visible and .name == $n) | .id) // empty'; }
-on_tiles() { # waits up to 60 s for the concept cards
+NO_CONCEPTS=""
+on_tiles() { # waits up to 60 s for the concept cards, or for the line that says the map has none and is shown whole
   local i
-  for i in $(seq 1 60); do [ -n "$(tiles | head -n 1)" ] && return 0; sleep 1; done
-  setup_fail "the Context page never showed its concept cards"
+  for i in $(seq 1 60); do
+    [ -n "$(tiles | head -n 1)" ] && return 0
+    d search --contains "no concepts yet" --limit 5 2>/dev/null | jq -e 'any(.matches[]; .visible)' >/dev/null && { NO_CONCEPTS=1; return 0; }
+    sleep 1
+  done
+  setup_fail "the Context page showed neither concept cards nor the whole map"
 }
 back_to_tiles() { # Back, up to three times (a drill or an open panel may take a press of its own)
   local id i
@@ -107,6 +112,13 @@ back_to_tiles() { # Back, up to three times (a drill or an open panel may take a
 FOUND=""
 open_with() { # $@ needles
   local names n id i w
+  if [ -n "$NO_CONCEPTS" ]; then   # the whole map is on screen: its Map items list is read as it is
+    for i in $(seq 1 30); do
+      for w in "$@"; do has "$w" ListBoxItem && { FOUND="$w"; return 0; }; done
+      sleep 1
+    done
+    return 1
+  fi
   back_to_tiles
   mapfile -t names < <(tiles)
   for n in "${names[@]}"; do

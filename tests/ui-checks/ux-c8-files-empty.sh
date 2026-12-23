@@ -11,7 +11,7 @@ ctx_init ux-c8-files-empty
 ctx_start 1280 900
 
 "$DRIVER" click --type RadioButton --name Files >/dev/null 2>&1 || setup_fail "no Files view switch"
-"$DRIVER" wait-for --type TextBlock --contains "files" --state visible --wait-ms 30000 >/dev/null 2>&1 || setup_fail "the Files view never showed its totals"
+"$DRIVER" wait-for --type TextBlock --name FilesTotals --state visible --wait-ms 30000 >/dev/null 2>&1 || setup_fail "the Files view never showed its totals"
 "$DRIVER" type --name "Filter by name" --value zzzz --replace >/dev/null 2>&1 || setup_fail "could not type into the filter"
 sleep 2
 
