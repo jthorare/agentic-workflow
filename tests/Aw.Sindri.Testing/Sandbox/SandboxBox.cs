@@ -124,6 +124,11 @@ public sealed partial class SandboxBox : IDisposable
         Settings: null,
         Login: FakeLogin());
 
+    /// <summary>The same Step without a login, on the host facts of a test that moved a home.</summary>
+    /// <param name="host">The host facts.</param>
+    /// <returns>The request.</returns>
+    public SandboxRequest WriteScopeFor(SandboxHostFacts host) => WriteScope() with { Host = host, Login = null };
+
     /// <summary>Makes the request for a Step without a write scope.</summary>
     /// <returns>The request.</returns>
     public SandboxRequest ReadOnly() => WriteScope() with { Policy = new StepPolicy([], StepPermissionMode.ReadOnly, WritablePath: null) };

@@ -10,6 +10,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Puts on each card of a board its latest live workflow run from the workflow-runs view, plus its live launch tmux session and owner-waiting prompt when a skill session sits waiting for an answer.</summary>
 internal static class CardRuns
 {
+    private static readonly TimeSpan _lockWaitFresh = TimeSpan.FromSeconds(30);
+
     /// <summary>Joins the latest live workflow run (and any live launch session / owner-waiting question / step progress / heartbeat) onto each card whose id appears in a run's trigger payload.</summary>
     /// <param name="board">The composed board.</param>
     /// <param name="views">The views reader.</param>
@@ -43,7 +45,7 @@ internal static class CardRuns
 
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
         var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
-        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness);
+        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now);
         var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
         var sessionOnly = FilterWorkflowGhosts(board.SessionOnly, latestByCard.Values, launchesByRun);
         return board with
@@ -57,7 +59,8 @@ internal static class CardRuns
         Dictionary<string, LaunchRow> LaunchesByRun,
         CardRunStepLookup Lookup,
         ILaunchFiles? LaunchFiles,
-        LaunchLiveness? Liveness);
+        LaunchLiveness? Liveness,
+        DateTimeOffset? Now);
 
     // Drop synthesized sessionOnly cards that belong to an active card-bound workflow run (e.g. a discovered agy process inside .claude/worktrees/wf-<slug>-<rev>-<occ>-*)
     // so the workflow's agent lives only on its real board card instead of showing a duplicate worktree-named ghost card.
@@ -140,6 +143,7 @@ internal static class CardRuns
             Status = waiting ? RunWords.Of(WorkflowRunStatus.Waiting) : run.Status,
             WaitingQuestion = waiting ? launch?.OwnerWait?.Text : null,
             LaunchSession = launchSession,
+            LockWait = waiting ? null : LockWaitOf(launch, env),
         };
         var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, waiting);
         var summary = CardRunProgress.Enrich(baseSummary, input);
@@ -150,6 +154,12 @@ internal static class CardRuns
 
     private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchFiles? files) =>
         launch is not null && files is not null && files.OwnerWaiting(launch.Id) && files.TurnEndedAt(launch.Id) is not null;
+
+    // why: the waiter rewrites its file every 5 s, so an old one is a waiter that was killed
+    private static BoardCardLockWait? LockWaitOf(LaunchRow? launch, AttachContext env) =>
+        launch is not null && env.Now is { } now && env.LaunchFiles?.LockWait(launch.Id) is { } wait && now - wait.Beat <= _lockWaitFresh
+            ? new BoardCardLockWait(wait.Lock, wait.Since)
+            : null;
 
     private static IReadOnlyList<string> PrependSession(IReadOnlyList<string> existing, string session)
     {

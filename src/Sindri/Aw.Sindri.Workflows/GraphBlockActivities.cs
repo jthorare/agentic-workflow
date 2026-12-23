@@ -85,6 +85,7 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
             Item = itemIndex > 0 ? itemIndex : null,
             BatchWorkflow = itemIndex > 0 ? ActivityExecutionContext.Current.Info.WorkflowId : null,
         };
+        CommandReceiptScope.Enter(row.Id, graphNode.Id, itemIndex);
         var result = await ActivityHeartbeat.Run(ct => GraphTestWalk.Execute(block, context, test, ct).AsTask(), cancel, clock).ConfigureAwait(false);   // a condition reads its references inside Execute
         if (Cut(scope, config) is { } cutAfter)
         {

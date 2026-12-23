@@ -30,6 +30,12 @@ public interface ISessionHost
     /// <returns>True when it exists; false when it is gone, or the host could not be asked.</returns>
     public ValueTask<bool> Exists(HostRef host, CancellationToken cancellationToken);
 
+    /// <summary>Whether the session exists, told apart from a host that can't be asked.</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when it exists, false when the host says it is gone, null when the host can't say.</returns>
+    public ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken) => ValueTask.FromResult<bool?>(null);
+
     /// <summary>The number of clients attached to the session now.</summary>
     /// <param name="host">The session.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

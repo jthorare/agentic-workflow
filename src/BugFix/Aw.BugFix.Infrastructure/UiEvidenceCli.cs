@@ -16,6 +16,7 @@ namespace Aw.BugFix.Infrastructure;
 internal sealed class UiEvidenceCli(Func<string, string?> environment) : IUiEvidence
 {
     private const string Summary = "summary.json";
+    private const string Preflight = "ui-evidence: preflight";
     private readonly BugFixSettings _settings = BugFixSettings.Read(environment);
 
     public Result<UiRun> Run(UiRunRequest request)
@@ -35,12 +36,25 @@ internal sealed class UiEvidenceCli(Func<string, string?> environment) : IUiEvid
             return Unavailable($"ui-evidence didn't run to an exit (see {request.Log})");
         }
 
+        if (code is 1 && Blocked(request.Log) is { } blocked)
+        {
+            return BugFixErrors.UiEvidenceUnavailable.With(
+                $"{blocked}; no run registered, no attempt used and the phase is kept: report it as waiting, fix it, then run `bugfix-state resume`");
+        }
+
         if (code is not (0 or 2 or 4))
         {
             return Unavailable(string.Create(CultureInfo.InvariantCulture, $"ui-evidence exited {code} (see {request.Log})"));
         }
 
         return ReadSummary(summary).Map(read => new UiRun(read.Steps, read.ScriptSha256, code));
+    }
+
+    // ui-evidence's bugfix preflight refusal: a missing prerequisite of the stack, not a product result.
+    private static string? Blocked(string log)
+    {
+        var lines = File.ReadLines(log).Where(static line => line.StartsWith(Preflight, StringComparison.Ordinal)).ToList();
+        return lines.Exists(static line => line.Contains("preflight blocked", StringComparison.Ordinal)) ? string.Join(' ', lines) : null;
     }
 
     private static Result<(IReadOnlyList<RunOutcome> Steps, string ScriptSha256)> ReadSummary(string path)

@@ -142,12 +142,12 @@ internal static class McpToolTable
             SindriTools.Handoff => SindriTools.CallHandoff(services, call.Arguments, cancellationToken),
             SindriTools.Todos => SindriTools.CallTodos(services, call.Arguments, cancellationToken),
             SindriTools.Todo => SindriTools.CallTodo(services, call.Arguments, cancellationToken),
-            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardReopen or BoardTools.CardHandsOff or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate or BoardTools.Archive
+            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardReopen or BoardTools.CardRemove or BoardTools.CardHandsOff or BoardTools.CardReply or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate or BoardTools.Archive
                 => BoardTools.Call(call.Name, services, call.Arguments, cancellationToken),
             ConnectionTools.List or ConnectionTools.Get or ConnectionTools.Add or ConnectionTools.SignIn or ConnectionTools.Test or ConnectionTools.Remove => ConnectionTools.Call(call.Name, services, call.Arguments, cancellationToken),
             WorkflowAnswerTool.Name => WorkflowAnswerTool.Call(services, call.Arguments, cancellationToken),
             BindAgentTool.Name => BindAgentTool.Call(services, call.Arguments, cancellationToken),
-            WorkflowTools.Create or WorkflowTools.ApplyOps or WorkflowTools.Replace or WorkflowTools.Validate or WorkflowTools.Activate or WorkflowTools.Pause or WorkflowTools.Delete or WorkflowTools.Run or WorkflowTools.Test or WorkflowTools.Rerun or WorkflowTools.Cancel or WorkflowTools.Docs or WorkflowTools.Blocks
+            WorkflowTools.Create or WorkflowTools.ApplyOps or WorkflowTools.Replace or WorkflowTools.Validate or WorkflowTools.Activate or WorkflowTools.Pause or WorkflowTools.Delete or WorkflowTools.Run or WorkflowTools.Test or WorkflowTools.Rerun or WorkflowTools.Cancel or WorkflowTools.ScheduleOnce or WorkflowTools.Docs or WorkflowTools.Blocks
                 => WorkflowTools.Call(call.Name, services, call.Arguments, cancellationToken),
             WorkflowReadTools.List or WorkflowReadTools.Get or WorkflowReadTools.Runs or WorkflowReadTools.RunGet => WorkflowReadTools.Call(call.Name, services, call.Arguments, cancellationToken),
             ToolkitTools.List or ToolkitTools.Create or ToolkitTools.Build or ToolkitTools.Start or ToolkitTools.Stop or ToolkitTools.Pause or ToolkitTools.Resume or ToolkitTools.Calls => ToolkitTools.CallManagement(call.Name, services, call.Arguments, cancellationToken),

@@ -1,0 +1,9 @@
+using Aw.Sindri.Core.Events;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>A recorded reply and how it ended.</summary>
+/// <param name="Request">The recorded intent.</param>
+/// <param name="Outcome">The type of the event that ended it; null while delivery is unknown or running.</param>
+/// <param name="Code">The refusal's reason when it was rejected.</param>
+public sealed record SavedCardReply(BoardCardReplyRequested Request, string? Outcome, string? Code);

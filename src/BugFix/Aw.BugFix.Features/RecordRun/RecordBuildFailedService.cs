@@ -7,14 +7,14 @@ using Aw.Kernel.Services;
 
 namespace Aw.BugFix.Features.RecordRun;
 
-internal sealed class RecordBuildFailedService(IStateStore store, IFiles files, TimeProvider clock) : IService<RecordBuildFailedRequest, RecordRunResponse>
+internal sealed class RecordBuildFailedService(IStateStore store, IRunLedger ledger, IFiles files, TimeProvider clock) : IService<RecordBuildFailedRequest, RecordRunResponse>
 {
     public ValueTask<Result<RecordRunResponse>> Handle(RecordBuildFailedRequest request, CancellationToken cancellationToken) =>
         ValueTask.FromResult(store.Locked(request.StateDirectory, () => store.Load(request.StateDirectory).Bind(state => Record(request, state))));
 
     private Result<RecordRunResponse> Record(RecordBuildFailedRequest request, BugFixState state)
     {
-        var candidate = state.Require(Phase.Fix, Phase.Evaluate).Bind(_ => state.Find(request.Candidate)).Bind(Unrun);
+        var candidate = ledger.NotRecovered(request.StateDirectory).Bind(_ => state.Require(Phase.Fix, Phase.Evaluate)).Bind(_ => state.Find(request.Candidate)).Bind(Unrun);
         if (candidate.IsError)
         {
             return candidate.Error;

@@ -39,7 +39,7 @@ sign-off first.
    Each asks for the token once (not shown), checks it **and** every listed repo, channel or team before saving anything, then
    stores it in the OS keychain (service `sindri-index`, account `github`, `slack` or `linear`; an owner-only file under
    `$AW_SINDRI_HOME/secrets/` when there is no keychain) and writes the pointer into the profile's `token` key. A wrong
-   scope fails here, not hours into a sync. It is the human's verb: an agent session is refused with `SND-AUTH-002`.
+   scope fails here, not hours into a sync.
 
 3. **Nothing to approve:** the sources and the token pointers are profile changes, and a valid change applies on save.
 

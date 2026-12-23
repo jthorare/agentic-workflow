@@ -76,6 +76,37 @@ public sealed class LauncherTests : IDisposable
         Expect.Equal(request.Launch, Assert.Single(ended));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StopAll_marks_the_session_interrupted_before_it_stops_it_and_takes_the_mark_back_when_the_stop_fails(bool stopFails)
+    {
+        var marks = new List<(bool On, int Live)>();
+        ISessionHost host = stopFails ? new StopFailsHost(_host) : _host;
+        var launcher = new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, _viewer, Options, _clock)
+        {
+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
+            Interrupting = (_, on) => marks.Add((on, _host.LiveCount)),
+        });
+        _ = await Drive(launcher.Launch(A.LaunchRequest().Build(), CancellationToken.None));
+
+        var ended = await launcher.StopAll(CancellationToken.None);
+
+        Assert.Equal(stopFails ? 0 : 1, ended);
+        (bool, int)[] expected = stopFails ? [(true, 1), (false, 1)] : [(true, 1)];
+        Assert.Equal(expected, marks);
+    }
+
+    [Fact]
+    public async Task A_continue_is_refused_when_the_host_cant_say_whether_the_session_is_gone()
+    {
+        var origin = NodeRunAddress.Of(WorkflowRunId.From("triage@1:1"), NodeId.From("bugfix"));
+
+        var refusal = await Make().Refusal(origin.Launch(), origin, CancellationToken.None);
+
+        Assert.Contains("can't say", refusal, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_failed_host_stop_records_no_end_and_leaves_the_session_to_its_heartbeat()
     {

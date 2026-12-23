@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Rerun;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Graph.Timers;
 using Temporalio.Activities;
 using Temporalio.Exceptions;
 
@@ -18,10 +19,12 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="queue">Starts the next queued run when one ends.</param>
 /// <param name="mirror">Appends the events to the ledger.</param>
 /// <param name="aftermath">Repairs the item links of a run that ended (issue 2588) and moves the board card of one that succeeded (issue 5567); null does nothing.</param>
-/// <param name="budgets">The token budget of a run whose spec sets none (#3805); null sets no cap.</param>
-/// <param name="frozen">Where the budget a run started with is kept (#4550), so the run page shows the cap the walk used; null keeps none.</param>
-internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, IRunBudgetSource? budgets = null, IFrozenRunBudgets? frozen = null)
+/// <param name="budget">Resolves the token budget a run walks with and keeps it; null takes the spec's alone.</param>
+/// <param name="receipts">Says a command of a failed node was interrupted; null adds nothing.</param>
+internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, GraphRunBudget? budget = null, ICommandReceipts? receipts = null)
 {
+    private readonly GraphRunBudget _budget = budget ?? new(budgets: null, frozen: null);
+
     /// <summary>Reads the spec of the revision the run walks, with the profile's token budget filled in when the spec sets none.</summary>
     /// <param name="run">The run.</param>
     /// <param name="keep">True for the run's own load, which keeps the budget it resolved for the run page; false for a batch of a loop, which reads the spec only and never moves the budget the run started with.</param>
@@ -38,26 +41,8 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
         }
 
         // why: the default is read here, in an activity, so its value is recorded in the run's history once and a replay or a later profile edit can't move the budget (#3805); the same value is kept on the run (#4550)
-        var tokens = await BudgetOf(run, spec, cancel).ConfigureAwait(false);
+        var tokens = await _budget.Of(run, spec, cancel).ConfigureAwait(false);
         return spec with { Budget = tokens is { } cap ? new GraphBudget(cap) : null };
-    }
-
-    // The run's budget: the one already kept for it (a retried load), else the spec's, else the profile's now; kept for the run page when it was not.
-    // A store that fails fails the load, which Temporal retries: recomputing from today's profile after a failed read, or going on without a kept budget, would show the page a cap the walk did not use.
-    private async Task<long?> BudgetOf(WorkflowRunId run, GraphSpec spec, CancellationToken cancel)
-    {
-        if (frozen is not null && GraphFailures.Value(await frozen.Frozen(run, cancel).ConfigureAwait(false)) is { } earlier)
-        {
-            return earlier > 0 ? earlier : null;
-        }
-
-        var tokens = spec.Budget?.Tokens ?? (budgets is null ? null : await budgets.DefaultTokens(cancel).ConfigureAwait(false));
-        if (frozen is not null)
-        {
-            _ = GraphFailures.Value(await frozen.Freeze(run, tokens, cancel).ConfigureAwait(false));
-        }
-
-        return tokens;
     }
 
     /// <summary>The steps a re-run from a step (spec §7.3) took from its source run: the nodes that already have a succeeded or skipped row when the walk starts, and for a succeeded one the branch its row says it took (RerunPlan.Branches). Empty for every other run.</summary>
@@ -125,7 +110,7 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
         ArgumentNullException.ThrowIfNull(nodeRun);
         var cancel = ActivityExecutionContext.Current.CancellationToken;
         // why: the node row keeps the block's input and error, which can carry prompt or trigger text; they are scrubbed like the ledger payloads. The output stays as it is: later nodes read it.
-        var scrubbed = Scrubbed(nodeRun);
+        var scrubbed = await Interrupted(Scrubbed(nodeRun), cancel).ConfigureAwait(false);
         var stored = GraphFailures.Value(await runs.RecordNodeRun(scrubbed, cancel).ConfigureAwait(false));
         var item = GraphFailures.Value(await runs.Get(nodeRun.RunId, cancel).ConfigureAwait(false)).ItemId?.Value;
         var prefix = $"{stored.RunId.Value}:{stored.NodeId.Value}:{stored.ItemIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
@@ -145,6 +130,20 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
                 await mirror.Append(EventTypes.WorkflowNodeFinished, new WorkflowNodeFinishedPayload(stored.RunId, stored.NodeId, stored.ItemIndex, GraphMirror.Name(stored.Status), stored.Truncated, GraphMirror.By), $"{EventTypes.WorkflowNodeFinished}:{prefix}", item, cancel).ConfigureAwait(false);
                 break;
         }
+    }
+
+    // why: a node that failed with its command still 'started' (a dead worker, a lost heartbeat) says so on its error; the command may or may not have run
+    private async Task<NodeRun> Interrupted(NodeRun nodeRun, CancellationToken cancellationToken)
+    {
+        if (receipts is null || nodeRun.Status is not (NodeRunStatus.Failed or NodeRunStatus.Cancelled))
+        {
+            return nodeRun;
+        }
+
+        var status = GraphFailures.Value(await receipts.Interrupt(new CommandStep(nodeRun.RunId, nodeRun.NodeId, nodeRun.ItemIndex), cancellationToken).ConfigureAwait(false));
+        return string.Equals(status, "unknown_interrupted", StringComparison.Ordinal)
+            ? nodeRun with { Error = $"{nodeRun.Error} (command receipt: unknown_interrupted, the command may or may not have run)" }
+            : nodeRun;
     }
 
     // why: the scrub can make a text longer, so Fit runs after it (#3486); only the input is fitted here, and a cut input never sets 'Truncated', which says the output was cut (#3896)
