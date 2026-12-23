@@ -25,6 +25,7 @@ class Node {
   removeAttribute(name) { delete this.attributes[name]; }
   addEventListener(name, run) { this.on[name] = run; }
   focus() {}
+  reset() { this.resets = (this.resets ?? 0) + 1; }
   all(tag) { return this.kids.flatMap((k) => [...(k.tag === tag ? [k] : []), ...k.all(tag)]); }
 }
 
@@ -96,7 +97,6 @@ async function page(over = {}) {
   const byId = (id) => ids.get(id);
   const pair = async (code) => {
     byId('pair').elements = { code: { value: code }, name: { value: '' } };
-    byId('pair').reset = () => {};
     byId('pair').on.submit({ preventDefault() {} });
     await settle();
   };
@@ -179,6 +179,7 @@ const tests = {
     assert.equal(byId('board').hidden, true);
     assert.equal(byId('cards').kids.length, 0);
     assert.equal(byId('pair').hidden, false);
+    assert.match(byId('why').textContent, /different computer/);
     Object.assign(state, { install: home, answer: 200 });
     await tick();
     assert.equal(byId('board').hidden, false);
@@ -236,7 +237,8 @@ const tests = {
     state.install = other;
     await pair('ABCD');
     assert.equal(state.sent.filter((s) => s.path === '/app/pair').length, 0);
-    assert.match(byId('banner').textContent, /different computer/);
+    assert.match(byId('why').textContent, /different computer/);
+    assert.equal(byId('pair').resets, 2);
   },
   'the page holds no inline script or style and loads nothing from elsewhere': async () => {
     assert.doesNotMatch(html, /<script(?![^>]*src="\/app\/)|<style|\son\w+=|\sstyle=|https?:\/\//);

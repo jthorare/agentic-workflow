@@ -13,6 +13,9 @@ label { display: block; margin-top: 1rem; font-weight: 600; }
 input { width: 100%; box-sizing: border-box; padding: .7rem; font: inherit; color: var(--ink); background: var(--s1); border: 1px solid var(--hair); border-radius: 8px; }
 button { font: inherit; min-height: 44px; border: 1px solid var(--hair); background: var(--s1); color: var(--ink); border-radius: 9999px; padding: 0 .9rem; }
 #pair button { width: 100%; margin-top: 1.25rem; border-radius: 8px; background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+#source { color: var(--warn); font-size: .85rem; margin: 0 0 .75rem; }
+#source:empty { display: none; }
+button:disabled { opacity: .6; }
 #hint, #why { color: var(--muted); font-size: .9rem; }
 nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 nav button[aria-pressed="true"] { background: var(--prisoft); border-color: var(--primary); }

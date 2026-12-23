@@ -1,9 +1,12 @@
 // The page a paired phone's browser shows. Every text that comes from the computer goes in with textContent, never as HTML.
 // The device's credential stays in localStorage under the install id the readiness answer names, and goes in a header.
 // What was read is shown as live only while the last read worked: otherwise it is dimmed, can't be tapped, and a line says why.
+// Each read first asks which Sindri answers: a tunnel to another computer on the same address never gets this one's credential.
 (function () {
   'use strict';
   var every = 5000;
+  var patience = 8000;
+  var oldAfter = 15000;
   var key = null;
   var boards = [];
   var shown = null;
@@ -11,7 +14,10 @@
   var column = null;
   var radar = false;
   var turn = 0;
-  var timer = null;
+  var busy = 0;
+  var readAt = null;
+  var cut = false;
+  var moved = false;
   var drawn = null;
 
   function byId(id) { return document.getElementById(id); }
@@ -21,73 +27,146 @@
     if (text !== undefined) { node.textContent = text; }
     return node;
   }
-  function banner(text) { byId('banner').textContent = text; }
+  function banner(text) {
+    cut = false;
+    if (byId('banner').textContent !== text) { byId('banner').textContent = text; }
+  }
   function live(isLive) {
     var board = byId('board');
     board.classList.toggle('stale', !isLive);
     if (isLive) { board.removeAttribute('inert'); } else { board.setAttribute('inert', ''); }
   }
-  function lost(text) { live(false); banner(text); }
+  function lost(text) { live(false); banner(text); cut = true; }
+  function old(text) {
+    lost(readAt === null ? text : text + ' What you see is from ' + new Date(readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.');
+  }
 
-  function unpaired(why) {
-    turn++;
-    drawn = null;
-    byId('board').hidden = true;
-    byId('pair').hidden = false;
-    byId('title').textContent = 'Sindri';
-    byId('device').textContent = '';
-    byId('why').textContent = why;
+  function clear() {
     shown = null;
     boards = [];
-    byId('cards').replaceChildren();
+    boardId = null;
+    column = null;
+    radar = false;
+    drawn = null;
+    readAt = null;
+    byId('board').hidden = true;
+    byId('device').textContent = '';
+    ['boards', 'columns', 'empty', 'source', 'cards'].forEach(function (id) { byId(id).replaceChildren(); });
+  }
+
+  function unpaired(why) {
+    clear();
+    byId('pair').hidden = false;
+    byId('title').textContent = 'Sindri';
+    byId('why').textContent = why;
     banner('');
   }
 
-  function get(path) {
-    var credential = key && localStorage.getItem(key);
-    if (!credential) { return Promise.reject({ status: 401 }); }
-    return fetch(path, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000), headers: { 'Authorization': 'Bearer ' + credential } }).then(function (answer) {
-      if (answer.ok) { return answer.json(); }
-      return answer.json().catch(function () { return {}; }).then(function (problem) { return Promise.reject({ status: answer.status, code: problem.title }); });
-    });
+  async function ask(path, credential) {
+    var answer = await fetch(path, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(patience), headers: credential ? { 'Authorization': 'Bearer ' + credential } : {} });
+    if (answer.ok) { return answer.json(); }
+    var problem = await answer.json().catch(function () { return null; });
+    throw { status: answer.status, code: problem && problem.title };
   }
 
+  // Which Sindri answers, as the key its credential is stored under. The question itself carries no credential.
+  async function whoAnswers() {
+    var ready = await ask('/app/ready').catch(function (error) {
+      if (error && error.name === 'SyntaxError') { return null; }
+      throw error;
+    });
+    if (!ready || ready.service !== 'sindri-remote' || !/^[0-9a-f]{32}$/.test(ready.installId)) { throw { foreign: true }; }
+    return 'sindri.device.' + ready.installId;
+  }
+
+  // Another computer than the last one: nothing of the last one stays on the page, and its pairing stays stored.
+  function meet(answers) {
+    if (answers === key) { return false; }
+    moved = key !== null;
+    clear();
+    byId('pair').reset();
+    byId('pair').hidden = true;
+    key = answers;
+    return true;
+  }
+
+  function notPaired() { return moved ? 'A different computer answers at this address now, and this device is not paired with it.' : 'This device is not paired.'; }
+
   function failed(error) {
-    if (error && error.status === 401) {
-      var had = key && localStorage.getItem(key);
-      if (had) { localStorage.removeItem(key); }
-      unpaired(had ? 'This device\'s access ended: it was removed on the computer, or not used for 30 days. Pair it again.' : 'This device is not paired.');
+    if (error && error.foreign) {
+      old('Something other than Sindri answers at this address.');
     } else if (error && error.code === 'SND-REMOTE-004') {
-      lost('Remote access is off on the computer.');
+      old('Remote access is off on the computer.');
     } else if (error && error.status) {
-      lost('The computer answered with an error. Trying again.');
+      old('The computer answered with an error. Trying again.');
     } else {
-      lost('Not connected to the computer. Is the ssh tunnel up?');
+      old('Not connected to the computer. Is the ssh tunnel up?');
     }
   }
 
-  function read() {
+  // why: the refusal may come from another computer that took the address after the read began, or be about a credential another tab has since replaced.
+  // Only the computer the credential belongs to can end it.
+  async function refused(mine, credential) {
+    var answers = await whoAnswers();
+    if (mine !== turn) { return; }
+    if (answers !== key || localStorage.getItem(key) !== credential) { lost('Connecting…'); return; }
+    localStorage.removeItem(key);
+    unpaired('This device\'s access ended: it was removed on the computer, or not used for 30 days. Pair it again.');
+  }
+
+  async function read() {
     var mine = ++turn;
-    return get('/app/session').then(function (device) {
-      return get('/sindri/boards').then(function (listed) {
-        var all = listed.boards || [];
-        var id = all.some(function (b) { return b.id === boardId; }) ? boardId : all.length ? all[0].id : null;
-        return (id ? get('/sindri/boards/' + encodeURIComponent(id)) : Promise.resolve(null)).then(function (read) {
-          if (mine !== turn) { return; }
-          boards = all;
-          boardId = id;
-          shown = read && read.board;
-          byId('pair').hidden = true;
-          byId('board').hidden = false;
-          byId('device').textContent = 'Paired as ' + device.name;
-          // why: a redraw takes the focus away, so an answer that says the same leaves the screen alone
-          var says = JSON.stringify([boards, boardId, shown]);
-          if (says !== drawn) { drawn = says; draw(); }
-          live(true);
-          banner('');
-        });
-      });
-    }).catch(function (error) { if (mine === turn) { failed(error); } });
+    var credential = null;
+    busy = mine;
+    try {
+      var answers = await whoAnswers();
+      if (mine !== turn) { return; }
+      meet(answers);
+      credential = localStorage.getItem(key);
+      if (!credential) {
+        // why: the form is left alone while it shows, or a code being typed and the last answer about it would go
+        if (byId('pair').hidden) { unpaired(notPaired()); } else if (cut) { banner(''); }
+        return;
+      }
+
+      var device = await ask('/app/session', credential);
+      var all = (await ask('/sindri/boards', credential)).boards || [];
+      var id = all.some(function (b) { return b.id === boardId; }) ? boardId : all.length ? all[0].id : null;
+      var one = id ? await ask('/sindri/boards/' + encodeURIComponent(id), credential) : null;
+      if (mine === turn) { show(device, all, id, one && one.board); }
+    } catch (error) {
+      if (mine !== turn) { return; }
+      if (error && error.status === 401 && credential) {
+        await refused(mine, credential).catch(function (again) { if (mine === turn) { failed(again); } });
+      } else {
+        failed(error);
+      }
+    } finally {
+      if (busy === mine) { busy = 0; }
+    }
+  }
+
+  function show(device, all, id, board) {
+    boards = all;
+    boardId = id;
+    shown = board;
+    byId('pair').hidden = true;
+    byId('board').hidden = false;
+    byId('device').textContent = 'Paired as ' + device.name;
+    byId('source').textContent = board ? sourceText(board.github) : '';
+    // why: a redraw takes the focus away, so an answer that says the same leaves the screen alone; the sync time changes without anything to redraw
+    var says = JSON.stringify([boards, boardId, shown], function (name, value) { return name === 'github' ? undefined : value; });
+    if (says !== drawn) { drawn = says; draw(); }
+    readAt = Date.now();
+    live(true);
+    banner('');
+  }
+
+  // why: "usable" stays true when a sync fails after a good one; only the code says that the data is old
+  function sourceText(github) {
+    if (!github) { return 'GitHub isn\'t connected on the computer, so PRs may be missing.'; }
+    if (github.lastCode) { return 'GitHub isn\'t syncing (' + github.lastCode + '). PRs may be out of date.'; }
+    return github.usable ? '' : 'GitHub hasn\'t synced yet. PRs may be missing.';
   }
 
   function pill(text, on, tap) {
@@ -173,49 +252,56 @@
     }));
   }
 
-  function watch() {
-    clearInterval(timer);
-    timer = setInterval(function () { if (document.visibilityState === 'visible' && byId('pair').hidden) { read(); } }, every);
+  // why: a tick never replaces a read that still runs, or on a tunnel that hangs no read would live long enough to fail
+  function tick() {
+    if (document.visibilityState !== 'visible') { return; }
+    if (!busy) { read(); } else if (!cut && readAt !== null && Date.now() - readAt > oldAfter) { old('The computer is slow to answer.'); }
   }
 
-  function start() {
-    return fetch('/app/ready', { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(function (answer) {
-      if (!answer.ok) { return answer.json().catch(function () { return {}; }).then(function (problem) { banner(problem.title === 'SND-REMOTE-004' ? 'Remote access is off on the computer.' : 'The computer answered with an error.'); }); }
-      return answer.json().then(function (ready) {
-        if (ready.service !== 'sindri-remote' || !/^[0-9a-f]{32}$/.test(ready.installId)) { banner('This address is not Sindri.'); return null; }
-        key = 'sindri.device.' + ready.installId;
-        if (!localStorage.getItem(key)) { unpaired('This device is not paired.'); watch(); return null; }
-        watch();
-        return read();
-      });
-    }).catch(function () { banner('Not connected to the computer. Is the ssh tunnel up?'); setTimeout(start, every); });
+  async function pair(code, name) {
+    banner('Pairing…');
+    if (meet(await whoAnswers())) {
+      unpaired(notPaired());
+      return;
+    }
+
+    var target = key;
+    var answer = await fetch('/app/pair', {
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(patience),
+      headers: { 'Content-Type': 'application/json', 'X-Sindri-Remote': '1' },
+      body: JSON.stringify({ code: code, name: name || null })
+    });
+    var body = await answer.json();
+    if (answer.ok) {
+      localStorage.setItem(target, body.token);
+      byId('pair').reset();
+      banner('');
+      await read();
+    } else {
+      banner(body.detail || 'Pairing failed.');
+      byId('code').focus();
+    }
   }
 
   byId('pair').addEventListener('submit', function (event) {
     event.preventDefault();
-    if (!key) { banner('Not connected to the computer. Is the ssh tunnel up?'); return; }
+    var send = byId('send');
+    if (send.disabled) { return; }
     var form = byId('pair');
-    banner('Pairing…');
-    fetch('/app/pair', {
-      method: 'POST',
-      credentials: 'omit',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Sindri-Remote': '1' },
-      body: JSON.stringify({ code: form.elements.code.value, name: form.elements.name.value || null })
-    }).then(function (answer) {
-      return answer.json().then(function (body) {
-        if (answer.ok) { localStorage.setItem(key, body.token); form.reset(); banner(''); return read(); }
-        banner(body.detail || 'Pairing failed.');
-        byId('code').focus();
-        return null;
-      });
-    }).catch(function () { banner('Not connected to the computer. Is the ssh tunnel up?'); });
+    send.disabled = true;
+    pair(form.elements.code.value, form.elements.name.value).catch(failed).finally(function () { send.disabled = false; });
   });
 
   // why: a page that was in the background shows what it read before as old until the next read answers
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && byId('pair').hidden) { lost('Connecting…'); read(); }
+    if (document.visibilityState !== 'visible') { return; }
+    if (byId('pair').hidden) { lost('Connecting…'); }
+    read();
   });
 
-  start();
+  setInterval(tick, every);
+  read();
 }());
