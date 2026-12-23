@@ -37,6 +37,7 @@
       <Panel>
       <Border IsVisible="{Binding ShowsBoards}"><v:BoardsView DataContext="{Binding Boards}" /></Border>
       <Border IsVisible="{Binding ShowsNeedsYou}"><v:NeedsYouView DataContext="{Binding NeedsYou}" /></Border>
+      <Border IsVisible="{Binding ShowsWall}"><v:WallView DataContext="{Binding Wall}" /></Border>
       </Panel>
     </DockPanel>
   </DockPanel>

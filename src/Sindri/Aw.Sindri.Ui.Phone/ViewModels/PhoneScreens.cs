@@ -26,7 +26,7 @@ internal sealed partial class PhoneScreens
     internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock)
     {
         (_ports, _book, _session) = (ports, book, session);
-        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent, NeedsYou, Boards, Live));
+        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent, NeedsYou, Boards, Live, Wall));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
@@ -43,6 +43,9 @@ internal sealed partial class PhoneScreens
 
     private NeedsYouViewModel NeedsYou(Computer computer, Func<Uri> address) =>
         new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Lock);
+
+    private WallViewModel Wall(Computer computer, Func<Uri> address) =>
+        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Terminals ?? RemoteSindri.Terminals(_ports.Link.Secrets, computer.Id));
 
     /// <summary>Gets or sets who is told that another screen shows.</summary>
     internal Action? Listener { get; set; }

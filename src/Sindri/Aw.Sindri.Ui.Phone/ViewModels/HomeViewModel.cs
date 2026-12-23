@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class HomeViewModel : ObservableObject
 {
     private static readonly (PhoneTab Tab, string Label)[] _labels =
-        [(PhoneTab.Boards, "Boards"), (PhoneTab.NeedsYou, "Needs You")];
+        [(PhoneTab.Boards, "Boards"), (PhoneTab.NeedsYou, "Needs You"), (PhoneTab.LiveWall, "Live Wall")];
 
     private readonly LiveReads? _live;
     private LinkState _state = LinkState.Idle;
@@ -21,9 +21,10 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="needsYou">The Needs You tab, or null in a screen with no link.</param>
     /// <param name="boards">The Boards tab, or null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null, BoardsViewModel? boards = null, Func<Func<Task<long>>, LiveReads>? live = null)
+    /// <param name="wall">The Live Wall tab, or null in a screen with no link.</param>
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null, BoardsViewModel? boards = null, Func<Func<Task<long>>, LiveReads>? live = null, WallViewModel? wall = null)
     {
-        (NeedsYou, Boards) = (needsYou, boards);
+        (NeedsYou, Boards, Wall) = (needsYou, boards, wall);
         _live = live?.Invoke(ReadAll);
         if (needsYou is not null)
         {
@@ -36,7 +37,12 @@ internal sealed class HomeViewModel : ObservableObject
                 }
             };
         }
-        (Computer, Retry, OpenComputers) = (computer, new PhoneCommand(retry), new PhoneCommand(computers));
+        (Computer, Retry) = (computer, new PhoneCommand(retry));
+        OpenComputers = new PhoneCommand(() =>
+        {
+            Wall?.Show(on: false);   // nothing streams behind the list
+            computers();
+        });
     }
 
     /// <summary>Gets the computer.</summary>
@@ -54,6 +60,12 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Gets a value indicating whether the Boards tab shows.</summary>
     public bool ShowsBoards => Boards is not null && Tab == PhoneTab.Boards;
 
+    /// <summary>Gets the Live Wall tab.</summary>
+    public WallViewModel? Wall { get; }
+
+    /// <summary>Gets a value indicating whether the Live Wall tab shows.</summary>
+    public bool ShowsWall => Wall is not null && Tab == PhoneTab.LiveWall;
+
     /// <summary>Gets the computer's name.</summary>
     public string Name => Computer.Name;
 
@@ -68,7 +80,9 @@ internal sealed class HomeViewModel : ObservableObject
             OnChanged(nameof(Title));
             OnChanged(nameof(ShowsNeedsYou));
             OnChanged(nameof(ShowsBoards));
+            OnChanged(nameof(ShowsWall));
             Refresh();
+            Stream();
         }
     }
 
@@ -118,6 +132,8 @@ internal sealed class HomeViewModel : ObservableObject
         {
             Listen();
         }
+
+        Stream();
     }
 
     /// <summary>The app left the screen, or came back.</summary>
@@ -126,6 +142,7 @@ internal sealed class HomeViewModel : ObservableObject
     {
         _away = away;
         Listen();
+        Stream();
     }
 
     private void Listen()
@@ -139,6 +156,9 @@ internal sealed class HomeViewModel : ObservableObject
             _live?.Stop();
         }
     }
+
+    // A terminal streams only while its tab is on the screen and the link is up.
+    private void Stream() => Wall?.Show(IsLive && !_away && ShowsWall);
 
     private string? Badge(PhoneTab tab) =>
         tab == PhoneTab.NeedsYou && NeedsYou is { Cards.Count: > 0 and var count } ? count.ToString(CultureInfo.InvariantCulture) : null;
@@ -157,6 +177,11 @@ internal sealed class HomeViewModel : ObservableObject
             await Boards.Reload.Run().ConfigureAwait(true);
         }
 
+        if (ShowsWall && Wall is not null)
+        {
+            await Wall.Reload.Run().ConfigureAwait(true);
+        }
+
         return NeedsYou.Head;
     }
 
@@ -165,7 +190,7 @@ internal sealed class HomeViewModel : ObservableObject
     {
         if (IsLive)
         {
-            (ShowsNeedsYou ? NeedsYou?.Reload : ShowsBoards ? Boards?.Reload : null)?.Execute(parameter: null);
+            (ShowsNeedsYou ? NeedsYou?.Reload : ShowsBoards ? Boards?.Reload : ShowsWall ? Wall?.Reload : null)?.Execute(parameter: null);
         }
     }
 }

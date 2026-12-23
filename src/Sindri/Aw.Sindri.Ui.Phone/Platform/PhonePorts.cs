@@ -1,6 +1,7 @@
 using Aw.Kernel.Ids;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Platform;
 
@@ -17,4 +18,7 @@ public sealed record PhonePorts(LinkPorts Link, string DeviceName, IPhoneStore S
 {
     /// <summary>Gets the client that calls Sindri through the forward, or null for the app's own. A test sets one with canned answers.</summary>
     public HttpClient? Sindri { get; init; }
+
+    /// <summary>Gets the terminal socket to use instead of the real one. A test sets a fake.</summary>
+    internal ITerminalConnector? Terminals { get; init; }
 }
