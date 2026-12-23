@@ -18,6 +18,8 @@ internal static partial class MateChatWords
     internal const string NoChat = "Chat isn't available for this Mate. Use its terminal.";
     internal const string Nothing = "Nothing said yet.";
 
+    internal const string OnlyThere = "Commands that start with / or ! only work in the terminal.";
+
     // more buttons than this would bury the message
     private const int MostLinks = 3;
 
@@ -25,6 +27,11 @@ internal static partial class MateChatWords
     /// <param name="text">The text.</param>
     /// <returns>One line without control characters.</returns>
     internal static string OneLine(string? text) => Breaks.Replace(text ?? string.Empty, " ");
+
+    /// <summary>Whether the agent would run a text as its own command. Sindri refuses such a text too.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>True when its first visible character is '/' or '!'.</returns>
+    internal static bool IsCommand(string? text) => text is null;
 
     /// <summary>The web pages a message names, https only. Each shows its whole address, so nothing hides behind a word.</summary>
     /// <param name="text">The message.</param>

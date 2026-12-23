@@ -62,6 +62,9 @@ internal sealed class MateChat : ObservableObject
     /// <summary>Gets why the last text wasn't sent, or null.</summary>
     public string? Note { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets a value indicating whether the last text is one that only the terminal takes.</summary>
+    public bool NeedsTerminal => Is(Note, MateChatWords.OnlyThere);
+
     /// <summary>Gets why no message shows or the read failed, or null.</summary>
     public string? Status { get; private set => Set(ref field, value); } = MateChatWords.Waiting;
 
