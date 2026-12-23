@@ -9,8 +9,9 @@ namespace Aw.Sindri.Ui.Platform;
 /// <summary>
 /// The real connector: a <see cref="ClientWebSocket"/> to GET /sindri/sessions/{provider}/{id}/terminal. The human token goes in the first message (hello), never in the URL.
 /// A refusal before the upgrade is read as its close code: 409 SND-AGENT-015 as 4015, 404 SND-AGENT-016 as 4016; any other failure is null (a drop).
+/// A paired phone instead sends its credential as a header on the upgrade, where the remote port reads it; then 401 is 4401 and 503 is 4503.
 /// </summary>
-internal sealed class WebSocketTerminalConnector(IHumanTokenSource token) : ITerminalConnector
+internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false) : ITerminalConnector
 {
     /// <inheritdoc />
     public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
@@ -24,8 +25,15 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token) : ITer
         {
             var scheme = string.Equals(api.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
             var path = $"/sindri/sessions/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}/terminal";
+            var held = await token.Read(cancellationToken).ConfigureAwait(false) ?? string.Empty;
+            if (onUpgrade)
+            {
+                socket.Options.Proxy = null;   // the credential goes to the forwarded port and nowhere else
+                socket.Options.SetRequestHeader("X-Sindri-Token", held);
+            }
+
             await socket.ConnectAsync(new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, cancellationToken).ConfigureAwait(false);
-            var hello = TerminalSocketMessages.Hello(await token.Read(cancellationToken).ConfigureAwait(false) ?? string.Empty, cols, rows);
+            var hello = TerminalSocketMessages.Hello(onUpgrade ? string.Empty : held, cols, rows);
             await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
             return new Link(socket);
         }
@@ -38,7 +46,7 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token) : ITer
         {
             var status = socket.HttpStatusCode;
             socket.Dispose();
-            return Refused(status);
+            return onUpgrade ? RefusedDevice(status) ?? Refused(status) : Refused(status);
         }
         catch (Exception e) when (e is IOException or HttpRequestException or UnauthorizedAccessException)
         {
@@ -50,6 +58,9 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token) : ITer
     // Two of HttpStatusCode's codes have a close code; every other one is a drop.
     private static ClosedLink? Refused(HttpStatusCode status) =>
         status == HttpStatusCode.Conflict ? new ClosedLink(4015) : status == HttpStatusCode.NotFound ? new ClosedLink(4016) : null;
+
+    private static ClosedLink? RefusedDevice(HttpStatusCode status) =>
+        status == HttpStatusCode.Unauthorized ? new ClosedLink(4401) : status == HttpStatusCode.ServiceUnavailable ? new ClosedLink(4503) : null;
 
     private sealed class ClosedLink(int code) : ITerminalLink
     {
