@@ -34,6 +34,9 @@ internal sealed partial class EventPump(ILedgerReader ledger, ILedgerSignal sign
     /// <param name="request">The filters and the first cursor (its After).</param>
     /// <param name="cancellationToken">Ends the stream: the client left or a stop was requested.</param>
     /// <returns>When the stream has ended.</returns>
+    /// <summary>What this listener reads instead of each event: the fence for a session or fence=1 (#5797), null for the app, whose frames stay as stored.</summary>
+    internal Func<PublicEvent, PublicEvent>? Fence { get; set; }
+
     public async Task Run(SseWriter writer, IService<StreamEventsRequest, StreamEventsResponse> service, StreamEventsRequest request, CancellationToken cancellationToken)
     {
         try
@@ -73,7 +76,7 @@ internal sealed partial class EventPump(ILedgerReader ledger, ILedgerSignal sign
             var (page, head) = next.Value;
             foreach (var e in page.Events.Where(e => request.Types?.Matches(e.Type) ?? true))
             {
-                await Send(writer, e, cancellationToken).ConfigureAwait(false);
+                await Send(writer, Fence?.Invoke(e) ?? e, cancellationToken).ConfigureAwait(false);
                 lastWrite = clock.GetTimestamp();
             }
 

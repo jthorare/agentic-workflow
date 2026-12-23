@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Trust;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.GetTodo;
 using Aw.Sindri.Features.ListTodos;
 using Aw.Sindri.Features.ReadLedger;
@@ -37,6 +38,19 @@ internal sealed class TodoFencing(JsonSerializerOptions json) : ITodoFencing
         }
 
         return TypedResults.Text(node?.ToJsonString(_write) ?? "null", "application/json", System.Text.Encoding.UTF8);
+    }
+
+    public PublicEvent Event(PublicEvent e)
+    {
+        if (e.Payload.ValueKind != JsonValueKind.Object)
+        {
+            return e;
+        }
+
+        var holder = new JsonObject { ["type"] = e.Type, ["payload"] = JsonNode.Parse(e.Payload.GetRawText()) };
+        FenceEvent(holder);
+        using var document = JsonDocument.Parse(holder["payload"]!.ToJsonString(_write));
+        return e with { Payload = document.RootElement.Clone() };
     }
 
     private static void FenceEvent(JsonObject @event)
