@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Tests.Graph.Blocks;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -34,5 +35,39 @@ public sealed class BoardCardBlockReadsWrittenCardTests
 
         var byPr = (await block.Execute(BlockFakes.Context(new JsonObject { ["pr"] = "jthorare/agentic-workflow#101" }), Token)).Value.Outputs;
         Assert.Equal((written.Card.Id.Value, "AW-12"), (byPr["cardId"]!.GetValue<string>(), byPr["issueKey"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Details_saved_on_a_card_reach_the_block_and_keep_its_version()
+    {
+        var h = await BoardCardsHarness.Start();
+        var written = (await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Linear(BoardCardsHarness.Issue, "acme")!, "Login times out", "AW-12"), Token)).Value;
+        await h.Boards.CatchUp();
+        var details = h.Cards();
+
+        var first = (await details.SetDetails(new BoardCardDetailing(written.Card.Id, Notes: "already scoped", Priority: "High", Due: "Friday", Labels: "auth"), Token)).Value;
+        await h.Boards.CatchUp();
+        var again = (await details.SetDetails(new BoardCardDetailing(written.Card.Id, Notes: "already scoped"), Token)).Value;
+        _ = (await details.SetDetails(new BoardCardDetailing(written.Card.Id, Labels: string.Empty), Token)).Value;
+        await h.Boards.CatchUp();
+        var block = new BoardCardBlock(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
+        var outputs = (await block.Execute(BlockFakes.Context(new JsonObject { ["cardId"] = written.Card.Id.Value }), Token)).Value.Outputs;
+
+        Assert.Equal((true, false), (first.Changed, again.Changed));
+        Assert.Equal(("already scoped", "High", "Friday", 1L), (outputs["notes"]!.GetValue<string>(), outputs["priority"]!.GetValue<string>(), outputs["due"]!.GetValue<string>(), outputs["version"]!.GetValue<long>()));
+        Assert.Null(outputs["labels"]);
+        Assert.Equal("already scoped", outputs["snapshot"]!["notes"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_card_from_events_without_the_new_fields_projects_as_before()
+    {
+        var h = await BoardCardsHarness.Start();
+        var written = (await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Linear(BoardCardsHarness.Issue, "acme")!, "Login times out", "AW-12"), Token)).Value;
+        await h.Boards.CatchUp();
+
+        var row = (await h.Boards.Views.Views.Get<BoardCardRow>(ViewNames.BoardCards, written.Card.Id.Value, Token)).Value!;
+
+        Assert.Equal((null, null, null, null, 1L), (row.Notes, row.Priority, row.Due, row.Labels, row.Version));
     }
 }
