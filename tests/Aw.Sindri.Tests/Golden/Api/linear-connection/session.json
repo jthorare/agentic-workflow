@@ -11,12 +11,12 @@
     {
       "id": "00000000-0000-4000-8000-0000000000e1",
       "key": "ENG",
-      "name": "Engineering"
+      "name": "<untrusted source=\"linear:team\">Engineering</untrusted>"
     },
     {
       "id": "00000000-0000-4000-8000-0000000000e2",
       "key": "OPS",
-      "name": "Operations"
+      "name": "<untrusted source=\"linear:team\">Operations</untrusted>"
     }
   ]
 }
