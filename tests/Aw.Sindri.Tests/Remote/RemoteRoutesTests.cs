@@ -74,6 +74,16 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         Assert.DoesNotContain(RemoteScope.Reads, read => !gets.Contains(read));
     }
 
+    // why: a route marked open skips the credential and the allow list, so the list above never sees it
+    [Fact]
+    public void Only_the_page_and_the_pairing_exchange_are_open_without_a_credential()
+    {
+        var open = _mapped.Where(static e => e.Metadata.GetMetadata<RemoteOpen>() is not null)
+            .Select(static e => RemoteScope.NormalizeRoute(e.RoutePattern.RawText ?? string.Empty)).Order(StringComparer.Ordinal);
+
+        Assert.Equal(["/app", "/app/pair", "/app/{}"], open);
+    }
+
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
     [Fact(Timeout = 60_000)]
     public async Task No_listed_route_refuses_a_paired_device()
