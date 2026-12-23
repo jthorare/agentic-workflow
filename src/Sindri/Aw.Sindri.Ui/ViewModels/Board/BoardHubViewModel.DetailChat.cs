@@ -22,6 +22,9 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when the selected card has a live terminal session to stream in the side rail.</summary>
     public bool HasDetailChat => SelectedCard is { HasLiveChatSession: true };
 
+    // a terminal that takes typing: not one whose agent exited, whose session is gone or that can't be attached (issue 5956)
+    private bool HasLiveTerminal => HasDetailChat && DetailTerminal.State is not (TerminalState.Ended or TerminalState.Gone or TerminalState.CantAttach);
+
     /// <summary>True while the side rail displays the selected card's live interactive agent chat.</summary>
     public bool ShowDetailChat => HasDetailChat && !_showDetailProperties;
 
@@ -130,7 +133,7 @@ internal sealed partial class BoardHubViewModel
                 StartDetailSession(card);
             }
         };
-        DetailTerminal.PropertyChanged += (_, _) => Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
+        DetailTerminal.PropertyChanged += (_, _) => Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus), nameof(ShowReply), nameof(HasReplyHistory));
     }
 
     /// <summary>Sends one typed keystroke into the live side-rail agent chat session.</summary>

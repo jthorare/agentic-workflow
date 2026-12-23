@@ -19,7 +19,7 @@ internal sealed partial class BoardHubViewModel
     private bool IsStoredCard => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
 
     /// <summary>True when the box is offered: a card with no live terminal, or with a question its terminal can't answer (issue 5956).</summary>
-    public bool ShowReply => IsStoredCard && (!HasDetailChat || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
+    public bool ShowReply => IsStoredCard && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
 
     /// <summary>The text being written, kept per card.</summary>
     public string ReplyDraft
@@ -40,7 +40,7 @@ internal sealed partial class BoardHubViewModel
         $"{r.At.ToLocalTime():HH:mm}  {(r.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(r.Caller))}: {BoardText.Clean(r.Text)}")));
 
     /// <summary>True when there is history to show.</summary>
-    public bool HasReplyHistory => !HasDetailChat && _replyDetail?.Replies is { Count: > 0 };
+    public bool HasReplyHistory => !HasLiveTerminal && _replyDetail?.Replies is { Count: > 0 };
 
     /// <summary>Where the reply goes, or why it cannot.</summary>
     public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
