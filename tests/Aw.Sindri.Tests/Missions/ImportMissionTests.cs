@@ -72,6 +72,11 @@ public sealed class ImportMissionTests
     public async System.Threading.Tasks.Task Wrong_field_is_refused_with_its_file_and_path() =>
         await Refused(With("plan/mission.json", """{"schemaVersion":1,"cards":{}}"""), "SND-MISSION-015", "plan/mission.json", "goal");
 
+    // schemas/packets/mission-decisions.schema.json, not the unrelated decisions.schema.json.
+    [Fact]
+    public async System.Threading.Tasks.Task Wrong_decisions_file_names_the_mission_decisions_schema() =>
+        await Refused(With("plan/decisions.json", """{"schemaVersion":1}"""), "SND-MISSION-015", "plan/decisions.json", "mission-decisions.schema.json");
+
     [Fact]
     public async System.Threading.Tasks.Task Stage_without_a_card_is_refused() =>
         await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md"}}"""), "SND-MISSION-015", "S2", "cards.S2");
