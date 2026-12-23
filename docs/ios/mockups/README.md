@@ -28,4 +28,4 @@ Screen 9 (Mate) and screen E3 (Live Wall with no session) have no screen name ye
 
 ## Tabs
 
-The approved order is Boards, Needs You, Live Wall, Mate, Usage. The mockups label the last tab "Quota"; its name is Usage. The app on `main` does not match this yet: check `PhoneTabs.cs` before you report a tab as a finding.
+The approved order is Boards, Needs You, Live Wall, Mate, Usage. The mockups label the last tab "Quota", and the app calls it "Usage" on purpose, so that is not a bug. The app on `main` has another tab order and no Mate tab yet. The team knows, so don't report it.
