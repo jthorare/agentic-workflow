@@ -120,6 +120,7 @@ internal sealed partial class BoardsViewModel
             var issue = await _api.LinearIssue(_address(), key, CancellationToken.None).ConfigureAwait(true);
             if (issue.IsError && issue.Error.Kind != ErrorKind.NotFound)
             {
+                _askedPage = CardTalk.IsLost(issue.Error) ? null : _askedPage;
                 return;
             }
 

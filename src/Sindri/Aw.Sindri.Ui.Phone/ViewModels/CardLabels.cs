@@ -58,6 +58,7 @@ internal static class CardLabels
         "stale_card" => "Nothing was sent, because the card changed in the meantime. Send it again.",
         "target_busy" => "Nothing was sent, because another reply is on its way to the agent. Send yours after it.",
         "reply_conflict" => "Nothing was sent, because Sindri knows this reply with another text. Look at the agent's terminal before you send it again.",
+        _ when why.Contains("with a new id", StringComparison.Ordinal) => "Sindri refused or released this reply before. Send it again.",
         _ => why,
     };
 

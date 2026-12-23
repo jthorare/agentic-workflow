@@ -22,6 +22,8 @@ internal sealed class CardReplyTry
             (_id, _text, _target, _lost, _refused) = (Guid.NewGuid().ToString("D"), text, target, false, false);
         }
 
+        // why: what a refusal said is about the send before this one
+        _refused = false;
         return _id;
     }
 

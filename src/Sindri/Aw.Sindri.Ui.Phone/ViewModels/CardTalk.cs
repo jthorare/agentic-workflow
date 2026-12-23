@@ -21,6 +21,7 @@ internal sealed class CardTalk : ObservableObject
     private CardReplyDetailView? _read;
     private readonly CardReplyTry _try = new();
     private string? _typedFor;
+    private string? _seen;
     private string? _askedRelease;
     private string _said = string.Empty;
     private int _generation;
@@ -52,7 +53,7 @@ internal sealed class CardTalk : ObservableObject
         set
         {
             Set(ref field, value ?? string.Empty);
-            _typedFor = Draft.Length == 0 ? null : _typedFor ?? Destination;
+            _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
@@ -152,7 +153,8 @@ internal sealed class CardTalk : ObservableObject
             Arrived(arrived, CardLabels.Delivered);
         }
 
-        _typedFor = Draft.Length == 0 ? null : _typedFor ?? Destination;
+        _seen = Destination ?? _seen;
+        _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
         Show();
     }
 
@@ -267,8 +269,8 @@ internal sealed class CardTalk : ObservableObject
         Draft = Is(Draft, text) ? string.Empty : Draft;
     }
 
-    // Without Sindri's own answer nobody knows what became of the call.
-    private static bool IsLost(Error error) => error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
+    /// <summary>Whether a call ended without Sindri's own answer, so nobody knows what became of it.</summary>
+    internal static bool IsLost(Error error) => error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
 
     private void Ask(string? reply) => (_askedRelease, AsksRelease) = (reply, reply is not null);
 
