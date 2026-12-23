@@ -2591,7 +2591,14 @@ static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOn
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
-Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local") -> void
+Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local", string! checks = "required", bool requireApproval = true) -> void
+Aw.Meta.Core.Config.GateConfig.Checks.get -> string!
+Aw.Meta.Core.Config.GateConfig.Checks.init -> void
+Aw.Meta.Core.Config.GateConfig.RequireApproval.get -> bool
+Aw.Meta.Core.Config.GateConfig.RequireApproval.init -> void
+Aw.Meta.Core.Config.GateConfig.UsesAllChecks.get -> bool
+const Aw.Meta.Core.Config.GateConfig.AllHeadChecks = "all" -> string!
+const Aw.Meta.Core.Config.GateConfig.RequiredChecksOnly = "required" -> string!
 Aw.Meta.Core.Config.GateConfig.IsCi.get -> bool
 Aw.Meta.Core.Config.GateConfig.Mode.get -> string!
 Aw.Meta.Core.Config.GateConfig.Mode.init -> void

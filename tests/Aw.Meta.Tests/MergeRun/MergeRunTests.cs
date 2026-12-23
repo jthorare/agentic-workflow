@@ -445,4 +445,25 @@ public sealed class MergeRunTests
         Assert.Contains(result.Value.Checks, c => c.Name.Equals("order", StringComparison.Ordinal) && !c.Ok);
         Assert.DoesNotContain(_world.Runner.Lines, l => l.Contains(" merge ", StringComparison.Ordinal));
     }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("all", true)]
+    [InlineData("required", false)]
+    public async Task A_ci_gate_that_stands_in_for_branch_protection_merges_only_the_head_it_checked(string checks, bool requireApproval)
+    {
+        await Ready(gated: false);
+        var team = (await _world.Config.Load(CancellationToken.None)).Value;
+        _ = await _world.Config.Save(team with { Gate = GateConfig.Empty with { Mode = "ci", Checks = checks, RequireApproval = requireApproval } }, CancellationToken.None);
+        GateStep[] steps = [new("build", GateVerdict.Pass, "SUCCESS")];
+        _ = await _world.Gates.Save(new GateRecord(190, "headsha", string.Empty, ["ci"], steps, GateVerdict.Pass, A.At(5)), CancellationToken.None);
+        _ = _world.Runner
+            .When("gh pr view 190 --json headRefOid,baseRefName,reviewDecision,mergeStateStatus", """{"headRefOid":"headsha","baseRefName":"main","reviewDecision":"APPROVED","mergeStateStatus":"CLEAN","reviews":[]}""")
+            .When("gh pr checks 190 --json name,state,bucket", """[{"name":"build","state":"SUCCESS","bucket":"pass"}]""")
+            .When("actions/runs?head_sha=headsha", """{"total_count":0,"workflow_runs":[]}""");
+
+        var result = await Service().Handle(new MergeRunRequest(190), CancellationToken.None);
+
+        Assert.True(result.IsSuccess && result.Value.Merged, result.IsError ? result.Error.Message : string.Join("; ", result.Value.Checks.Where(c => !c.Ok).Select(c => c.Name + ": " + c.Detail)));
+        Assert.Equal(["gh pr merge 190 --merge --match-head-commit headsha"], _world.Runner.Lines.Where(l => l.StartsWith("gh pr merge", StringComparison.Ordinal)), StringComparer.Ordinal);
+    }
 }
