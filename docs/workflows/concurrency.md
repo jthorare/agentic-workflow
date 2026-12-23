@@ -20,7 +20,8 @@ Add `maxRuns` to a `queue` workflow to let that many runs work at once. The othe
 ```
 
 - `maxRuns` is a whole number above 0. It needs `queue`.
-- With `maxRuns`, a run that waits for a person's answer takes no place. It goes on as soon as it is answered, even when all places are taken.
+- With `maxRuns`, a run takes no place while everything it has going waits for a person's answer. It goes on as soon as it is answered, even when all places are taken.
+- A Sindri build from before `maxRuns` can't read a revision that sets it. Don't roll back past the build that added it.
 
 ## Which one to pick
 
