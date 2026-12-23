@@ -26,23 +26,7 @@ public static partial class NeedsYouRows
             return cli.Error;
         }
 
-        var workflow = question.Run.Value[..question.Run.Value.IndexOf('@', StringComparison.Ordinal)];
-        var reason = new List<string> { $"The workflow {workflow} asks" + (question.Item is { } item ? $" about item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}." : ".") };
-        if (question.Choices.Count > 0)
-        {
-            reason.Add("Choices: " + string.Join(", ", question.Choices) + ".");
-        }
-
-        if (question.TimeoutAt is { } deadline)
-        {
-            reason.Add($"If nobody answers by {deadline.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC it " + (question.Default is { } fallback ? $"answers '{fallback}'." : "answers with nothing."));
-        }
-
-        if (cli.Value.Text.Contains("<run>", StringComparison.Ordinal))
-        {
-            reason.Add($"In the command, use {question.Run.Value}/{question.Node.Value}.");
-        }
-
+        var reason = QuestionReason(question, cli.Value);
         return new NeedsYouRow(
             NeedsYouRowIds.WorkflowQuestion(question.Run, question.Node, question.Item),
             NeedsYouKind.Question,
@@ -50,7 +34,7 @@ public static partial class NeedsYouRows
             new NeedsYouSubject(SubjectKind.WorkflowRun, RunSubject(question.Run)),
             Item: null,
             SafeText.Clean(scrubber, question.Question, TitleMax),
-            SafeText.Clean(scrubber, string.Join(' ', reason), ReasonMax),
+            SafeText.Clean(scrubber, reason, ReasonMax),
             Repo: null,
             Urgency.Colour,
             since,
@@ -64,6 +48,28 @@ public static partial class NeedsYouRows
         {
             Choices = question.Choices.Count == 0 ? null : [.. question.Choices.Select(choice => SafeText.Clean(scrubber, choice, TitleMax))],
         };
+    }
+
+    private static string QuestionReason(WorkflowQuestionPayload question, CliForm cli)
+    {
+        var workflow = question.Run.Value[..question.Run.Value.IndexOf('@', StringComparison.Ordinal)];
+        var reason = new List<string> { $"The workflow {workflow} asks" + (question.Item is { } item ? $" about item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}." : ".") };
+        if (question.Choices.Count > 0)
+        {
+            reason.Add("Choices: " + string.Join(", ", question.Choices) + ".");
+        }
+
+        if (question.TimeoutAt is { } deadline)
+        {
+            reason.Add($"If nobody answers by {deadline.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC it " + (question.Default is { } fallback ? $"answers '{fallback}'." : "answers with nothing."));
+        }
+
+        if (cli.Text.Contains("<run>", StringComparison.Ordinal))
+        {
+            reason.Add($"In the command, use {question.Run.Value}/{question.Node.Value}.");
+        }
+
+        return string.Join(' ', reason);
     }
 
     // why: the run and node are typed in when both are safe on a command line; a node id with '_' is not, and then the form stays a template
