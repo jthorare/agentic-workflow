@@ -46,7 +46,7 @@ public sealed class CardsStayTests : IDisposable
     public Task The_box_being_typed_in_keeps_its_focus_and_cursor_when_another_question_arrives() => OnUi(async () =>
     {
         Waiting(Asked);
-        var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock());
+        var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch));
         await tab.Load();
         var window = Open(new NeedsYouView { DataContext = tab });
         var box = Assert.Single(window.GetVisualDescendants().OfType<TextBox>());
@@ -60,7 +60,50 @@ public sealed class CardsStayTests : IDisposable
         Assert.Equal(2, window.GetVisualDescendants().OfType<TextBox>().Count());
         Assert.Contains(box, window.GetVisualDescendants());
         Assert.Equal((true, "not yet", 3), (box.IsFocused, box.Text, box.CaretIndex));
+        // The new question waits at the end, so the box being typed in doesn't move. It takes its own place once the typing ends.
+        Assert.Equal(["not yet", ""], tab.Cards.Select(static c => c.Reply), StringComparer.Ordinal);
+        _ = window.FocusManager.Focus(element: null);
+        Dispatcher.UIThread.RunJobs();
         Assert.Equal(["", "not yet"], tab.Cards.Select(static c => c.Reply), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_box_being_typed_in_stays_where_it_is_after_an_answer_that_was_not_taken() => OnUi(async () =>
+    {
+        Waiting(Asked);
+        var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch));
+        await tab.Load();
+        var window = Open(new NeedsYouView { DataContext = tab });
+        var box = Assert.Single(window.GetVisualDescendants().OfType<TextBox>());
+        Assert.True(box.Focus());
+        box.Text = "not yet";
+        Waiting(Asked.Replace(":12:ask", ":13:ask", StringComparison.Ordinal) + "," + Asked);
+
+        await Assert.Single(tab.Cards).SendReply!.Run();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotNull(tab.Refused.Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal(["not yet", ""], tab.Cards.Select(static c => c.Reply), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Send_answer_is_off_until_something_is_typed() => OnUi(async () =>
+    {
+        Waiting(Asked);
+        var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch));
+        await tab.Load();
+        var window = Open(new NeedsYouView { DataContext = tab });
+        var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Send answer", StringComparison.Ordinal));
+        var box = Assert.Single(window.GetVisualDescendants().OfType<TextBox>());
+
+        Assert.False(send.IsEffectivelyEnabled);
+        box.Text = "  ";
+        Assert.False(send.IsEffectivelyEnabled);
+        box.Text = "yes";
+        Assert.True(send.IsEffectivelyEnabled);
         window.Close();
     });
 
@@ -70,6 +113,7 @@ public sealed class CardsStayTests : IDisposable
         Board(Card("card_1", "Fix the thing"));
         var tab = new BoardsViewModel(_api, static () => RemoteSindri.Address(5000));
         await tab.Load();
+        tab.Panes.Pick("card_1");
         var window = Open(new BoardsView { DataContext = tab });
         var moves = Assert.Single(window.GetVisualDescendants().OfType<Expander>());
         moves.IsExpanded = true;

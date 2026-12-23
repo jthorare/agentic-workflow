@@ -18,6 +18,10 @@ public abstract class TerminalPaneSourceContract
     /// <returns>The source.</returns>
     protected abstract ValueTask<ITerminalPaneSource> Create();
 
+    /// <summary>A source like <see cref="Create"/>'s that captures by itself only after a minute or more, so within a test only a key, scroll or attention makes a frame.</summary>
+    /// <returns>The source. The fake never captures by itself, so its <see cref="Create"/> already is one.</returns>
+    protected virtual ValueTask<ITerminalPaneSource> CreateWithSlowTick() => Create();
+
     /// <summary>A source whose session 'live' has at least <paramref name="lines"/> rows of history above its screen (numbered rows, then a prompt).</summary>
     /// <param name="lines">The rows of history.</param>
     /// <returns>The source.</returns>
@@ -63,17 +67,16 @@ public abstract class TerminalPaneSourceContract
     [Fact]
     public async Task A_key_makes_a_frame_at_once()
     {
-        var source = await Create();
-        await using var stream = (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token)).Value;
-        var first = await FirstFrame(stream);
+        var source = await CreateWithSlowTick();
+        await using var stream = await OpenLive(source);
+        await using var frames = Frames(stream);
+        var first = await frames.Next(static _ => true);
 
         Expect.True((await stream.SendKey("Enter", Token)).IsSuccess);
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        limit.CancelAfter(TimeSpan.FromMilliseconds(25));
 
-        await using var frames = stream.Frames(limit.Token).GetAsyncEnumerator(limit.Token);
-        Expect.True(await frames.MoveNextAsync());
-        Expect.True(frames.Current.Seq > first.Seq);
+        // the same reader, since a new one is sent the screen at once; its 5 s limit is far below the tick, so only the key can make this frame
+        var next = await frames.Next(static _ => true);
+        Expect.True(next.Seq > first.Seq);
     }
 
     /// <summary>A scroll shows the rows above the screen: the frame is the live frame shifted down by the offset, with the offset and the history size named.</summary>

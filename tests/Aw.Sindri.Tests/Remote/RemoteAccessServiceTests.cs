@@ -269,9 +269,22 @@ public sealed class RemoteAccessServiceTests
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, device).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new RevokeDeviceService(_store, _connections, device).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Error.Code);
 
-        Assert.False(_listener.Listening);
+        Assert.True(_listener.Listening);
+        Assert.True((await _store.State(Cancel)).Value.Enabled);
         Assert.False(open.Token.IsCancellationRequested);
         Assert.True((await _store.IsLive(phone.DeviceId, Cancel)).Value);
+    }
+
+    [Fact]
+    public async Task A_paired_device_cant_turn_remote_access_back_on()
+    {
+        _ = await _store.SetEnabled(enabled: false, "human:cli", Cancel);
+
+        var refused = await new TurnRemoteOnService(Switch, Reader, Device()).Handle(new TurnRemoteOnRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+        Assert.False((await _store.State(Cancel)).Value.Enabled);
+        Assert.False(_listener.Listening);
     }
 
     [Fact]

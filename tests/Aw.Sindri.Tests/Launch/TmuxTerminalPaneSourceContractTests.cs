@@ -18,7 +18,11 @@ public sealed class TmuxTerminalPaneSourceContractTests : TerminalPaneSourceCont
 
     public void Dispose() => _tmux.Dispose();
 
-    protected override ValueTask<ITerminalPaneSource> Create() => Start("printf 'ready> '; cat");
+    private const string Prompt = "printf 'ready> '; cat";
+
+    protected override ValueTask<ITerminalPaneSource> Create() => Start(Prompt);
+
+    protected override ValueTask<ITerminalPaneSource> CreateWithSlowTick() => Start(Prompt, TimeSpan.FromMinutes(1));
 
     // The numbered rows are history once the screen (36 rows) has scrolled past them; 'cat' then waits for input like an agent does.
     protected override ValueTask<ITerminalPaneSource> CreateWithHistory(int lines) =>
@@ -48,7 +52,7 @@ public sealed class TmuxTerminalPaneSourceContractTests : TerminalPaneSourceCont
     protected override ValueTask<ITerminalPaneSource> CreateOnAlternateScreen() =>
         Start("seq 1 80; printf '\\033[?1049h'; printf 'alt> '; cat");
 
-    private async ValueTask<ITerminalPaneSource> Start(string shell)
+    private async ValueTask<ITerminalPaneSource> Start(string shell, TimeSpan? tick = null)
     {
         var host = new TmuxSessionHost(_tmux.Options);
         var session = new HostSession(Session, _tmux.Scratch, ["sh", "-c", shell], new Dictionary<string, string>(StringComparer.Ordinal))
@@ -56,7 +60,7 @@ public sealed class TmuxTerminalPaneSourceContractTests : TerminalPaneSourceCont
             Size = new HostSize(120, 36),
         };
         Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
-        return new TmuxTerminalPaneSource(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, Foreign: false)));
+        return new TmuxTerminalPaneSource(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, Foreign: false)), tick);
     }
 
     protected override ValueTask<ITerminalPaneSource> CreateRefusing(string code) =>

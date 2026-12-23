@@ -12,11 +12,17 @@ internal sealed partial class SqliteIndexReader
 {
     private const string EdgeColumns = "e.line, e.dst_name, e.kind, e.basis, e.confidence, e.candidates, ";
 
+    // why: an incremental build rewrites only the sites that changed, so the order rows were written in differs from a full build's: order by what the rows say.
+    // The rows of one site (the last key) are always written together, ranked.
+    private const string IntoOrder = "ORDER BY e.basis DESC, s.ref, e.line, e.dst_name, e.kind, e.rowid";
+
+    private const string OutOfOrder = "ORDER BY e.basis DESC, c.ref, e.line, e.dst_name, e.kind, e.rowid";
+
     private const string IntoSymbols = "SELECT " + EdgeColumns + HitColumns
-        + " FROM edges e JOIN symbols s ON s.id = e.src WHERE e.kind = 'calls' AND e.dst IN (SELECT value FROM json_each($ids)) ORDER BY e.rowid LIMIT $limit";
+        + " FROM edges e JOIN symbols s ON s.id = e.src WHERE e.kind = 'calls' AND e.dst IN (SELECT value FROM json_each($ids)) " + IntoOrder + " LIMIT $limit";
 
     private const string OutOfSymbols = "SELECT " + EdgeColumns + HitColumns
-        + " FROM edges e LEFT JOIN symbols s ON s.id = e.dst WHERE e.kind = 'calls' AND e.src IN (SELECT value FROM json_each($ids)) ORDER BY e.rowid LIMIT $limit";
+        + " FROM edges e JOIN symbols c ON c.id = e.src LEFT JOIN symbols s ON s.id = e.dst WHERE e.kind = 'calls' AND e.src IN (SELECT value FROM json_each($ids)) " + OutOfOrder + " LIMIT $limit";
 
     private const string UnresolvedInto = "SELECT COUNT(*) FROM edges WHERE dst IS NULL AND kind = 'calls' AND dst_name = (SELECT name FROM symbols WHERE id = $id)";
 
