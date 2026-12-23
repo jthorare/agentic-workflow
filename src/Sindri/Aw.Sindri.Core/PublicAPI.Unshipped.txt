@@ -32325,6 +32325,8 @@ static Aw.Sindri.Core.Missions.RuleFailure.operator ==(Aw.Sindri.Core.Missions.R
 static Aw.Sindri.Core.Missions.StageDeps.operator !=(Aw.Sindri.Core.Missions.StageDeps? left, Aw.Sindri.Core.Missions.StageDeps? right) -> bool
 static Aw.Sindri.Core.Missions.StageDeps.operator ==(Aw.Sindri.Core.Missions.StageDeps? left, Aw.Sindri.Core.Missions.StageDeps? right) -> bool
 static Aw.Sindri.Core.Missions.WaveRules.Waves(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.StageDeps!>! stages) -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Ids.StageId, int>!
+Aw.Sindri.Core.Boards.IAgentLastMessage
+Aw.Sindri.Core.Boards.IAgentLastMessage.Of(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Answers.AskedQuestion
 Aw.Sindri.Core.Answers.AskedQuestion.<Clone>$() -> Aw.Sindri.Core.Answers.AskedQuestion!
 Aw.Sindri.Core.Answers.AskedQuestion.AskedQuestion(long Sequence, Aw.Sindri.Core.Events.WorkflowQuestionPayload! Payload) -> void

@@ -232,7 +232,11 @@ Report format:
 - Prevention: {the mechanism's own proof, or "deferred"}
 ```
 
-**Also write the handoff file** to `$AW_DIR/investigations/<slug>/handoff.md` — this is the structured input `/bugHunt --from-investigation <path>` consumes, so the full investigation is never discarded:
+**Also write the handoff file** to `$AW_DIR/investigations/<slug>/handoff.md` — this is the structured input `/bugHunt --from-investigation <path>` consumes, so the full investigation is never discarded.
+
+Start each Result cell with `confirmed`, `ruled-out` or `untested`. A short note may follow the word. `bugfix-state` refuses any other first word.
+
+The file:
 
 ```markdown
 # Handoff: {slug}
