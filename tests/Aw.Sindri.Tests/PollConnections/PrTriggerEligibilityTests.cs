@@ -2,7 +2,9 @@ using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Features.PollConnections;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Tests.Connections;
 using Aw.Sindri.Tests.Library;
 
 namespace Aw.Sindri.Tests.PollConnections;
@@ -36,7 +38,7 @@ public sealed class PrTriggerEligibilityTests
         };
         if (kind == "github.pr.checks")
         {
-            fields["conclusion"] = "failure";
+            fields["conclusion"] = "red";
         }
 
         var polled = new PolledEvent("github:27569", new EventKind(kind), DateTimeOffset.UnixEpoch, fields);
@@ -69,19 +71,24 @@ public sealed class PrTriggerEligibilityTests
         Assert.Equal(wanted, TriggerMatch.Wants(Filter("event-pr-review-comment", "comment"), ConnectionSamples.Name("github", "personal"), polled));
     }
 
+    // The event comes from the real poller, so the filter can't ask for a word it never sends (#5974).
     [Theory]
-    [InlineData("success")]
-    [InlineData("pending")]
-    public void Checks_must_fail_before_the_fix_runs(string conclusion)
+    [InlineData("failure", true)]
+    [InlineData("timed_out", true)]
+    [InlineData("success", false)]
+    public async Task A_pull_request_starts_the_fix_only_when_its_checks_end_red(string checkRun, bool wanted)
     {
-        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["repo"] = "jthorare/agentic-workflow",
-            ["author"] = "jthorare",
-            ["conclusion"] = conclusion,
-        };
-        var polled = new PolledEvent("github:27570", new EventKind("github.pr.checks"), DateTimeOffset.UnixEpoch, fields);
+        var kind = new EventKind("github.pr.checks");
+        var provider = new FakeProvider();
+        provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull("acme/app", 42, "abc123", "2026-11-08T10:00:00Z"));
+        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "in_progress", null, null)));
+        using var harness = PollerHarness.For("github", provider);
+        var running = await harness.Poller.Poll(harness.Connection, kind, cursor: null, TestContext.Current.CancellationToken);
+        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "completed", checkRun, "2026-11-08T10:02:00Z")));
+        var ended = await harness.Poller.Poll(harness.Connection, kind, running.Value.NextCursor, TestContext.Current.CancellationToken);
 
-        Assert.False(TriggerMatch.Wants(Filter("event-pr-ci-failed", "checks"), ConnectionSamples.Name("github", "personal"), polled));
+        var polled = Assert.Single(ended.Value.Events);
+        var ours = polled with { Fields = new Dictionary<string, string>(polled.Fields, StringComparer.Ordinal) { ["repo"] = "jthorare/agentic-workflow", ["author"] = "jthorare" } };
+        Assert.Equal(wanted, TriggerMatch.Wants(Filter("event-pr-ci-failed", "checks"), ConnectionSamples.Name("github", "personal"), ours));
     }
 }
