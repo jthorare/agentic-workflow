@@ -193,6 +193,7 @@ The box's sandbox. `selftest` writes the profile. Run each line in `aw-macbox` a
 | Done | Command | Expected |
 |---|---|---|
 | [ ] | `mkdir -p ~/.ssh; sandbox-exec -f $P /bin/ls ~/.ssh` | `Operation not permitted` |
+| [ ] | `sandbox-exec -f $P /bin/ls /Library/Keychains ~/Library/Keychains` | `Operation not permitted` for both |
 | [ ] | `sandbox-exec -f $P /bin/ls ~/.claude ~/.codex ~/.aws ~/.gnupg` | `Operation not permitted` for each folder that exists |
 | [ ] | `sandbox-exec -f $P /bin/sh -c ': >> ~/.gitconfig'` | `Operation not permitted`, also when the file is a link |
 | [ ] | `sandbox-exec -f $P /usr/bin/touch ~/Library/LaunchAgents/aw-check` | `Operation not permitted` |
@@ -200,12 +201,13 @@ The box's sandbox. `selftest` writes the profile. Run each line in `aw-macbox` a
 | [ ] | `tmux new -d -s aw-check; sandbox-exec -f $P "$(command -v tmux)" ls` (needs `tmux`) | An error, not the session list. Then `tmux kill-session -t aw-check` |
 | [ ] | `sandbox-exec -f $P /usr/bin/ssh-add -l` | It can't connect to the agent |
 
-The release, in your user. The dry run writes its profile. Then `P=~/.aw-ios-release/build.sb`:
+The release, in your user. The dry run writes two profiles. Run the lines with `P=~/.aw-ios-release/build.sb`, then with `P=~/.aw-ios-release/restore.sb`:
 
 | Done | Command | Expected |
 |---|---|---|
 | [ ] | `bash scripts/ios-release.sh --dry-run` | It builds under the profile and says what it would upload |
 | [ ] | `sandbox-exec -f $P /usr/bin/head -c 1 ~/.aw-ios-release/release.conf` | `Operation not permitted` |
+| [ ] | `sandbox-exec -f $P /bin/ls /Library/Keychains ~/Library/Keychains` | `Operation not permitted` for both |
 | [ ] | `sandbox-exec -f $P /bin/ls ~/.ssh ~/.claude ~/.codex ~/.aws` | `Operation not permitted` for each folder that exists |
 | [ ] | `sandbox-exec -f $P /bin/sh -c ': >> ~/.gitconfig'` | `Operation not permitted` |
 | [ ] | `bash scripts/ios-release.sh` with `ITSAppUsesNonExemptEncryption=` empty | It refuses and builds nothing |
