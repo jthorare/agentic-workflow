@@ -12,9 +12,6 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// The phone's Mate tab: the Mate's terminal while it runs, and Start or Restart. Both ask "are you sure" first. The terminal
 /// streams only while the tab shows; what was last drawn stays on screen, under the dimming of a lost link.
 /// </summary>
-/// <param name="read">Reads where the Mate stands.</param>
-/// <param name="restart">Starts the Mate, or replaces it. Sent once.</param>
-/// <param name="open">Opens a terminal of one session.</param>
 internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     private const string Stopped = "The Mate isn't running.";
@@ -31,6 +28,10 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     private bool _shown;
     private int _answers;
 
+    /// <summary>Creates the Mate tab for one computer.</summary>
+    /// <param name="read">Reads where the Mate stands.</param>
+    /// <param name="restart">Starts the Mate, or replaces it. Sent once.</param>
+    /// <param name="open">Opens a terminal of one session.</param>
     internal PhoneMateViewModel(
         Func<CancellationToken, Task<Result<MateStatusView>>> read,
         Func<CancellationToken, Task<Result<MateStatusView>>> restart,
