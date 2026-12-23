@@ -5,9 +5,12 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -45,6 +48,45 @@ public sealed class MateKeyboardTests
             var send = window.GetVisualDescendants().OfType<Button>().Single(static b => b is { IsEffectivelyVisible: true, Content: "Send" });
             AssertWhole(send, window, height * 0.6);
             AssertWhole(box, window, height * 0.6);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    // The longest line there is: a refused text comes back into the box, and Sindri's reason stands above it.
+    [Theory]
+    [InlineData(381, 678, 1)]
+    [InlineData(381, 678, 1.5)]
+    [InlineData(866, 669, 1)]
+    [InlineData(866, 669, 1.5)]
+    public Task Send_is_whole_under_a_long_refusal_too(double width, double height, double text) => OnUi(() =>
+    {
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            var chat = new MateChat(
+                static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "working", [new(1, "mate", DateTimeOffset.UnixEpoch, SixLines)])),
+                static (_, _) => Task.FromResult<Result<MateMessageResult>>(new Error("SND-MATE-013", ErrorKind.Unavailable, SixLines)),
+                new StillClock());
+            chat.Shown(on: true);
+
+            // what a 40% keyboard and the rows above the chat leave of the closed phone, by the review's estimate
+            var window = new Window { Width = width, Height = height * 0.29, Content = new MateChatView { DataContext = chat } };
+            window.Show();
+            chat.Draft = SixLines;
+            chat.Send.Execute(parameter: null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(SixLines, chat.Draft);
+            Assert.StartsWith("Not sent: ", chat.Note, StringComparison.Ordinal);
+            AssertWhole(window.GetVisualDescendants().OfType<Button>().Single(static b => b is { IsEffectivelyVisible: true, Content: "Send" }), window, window.Height);
+            AssertWhole(window.GetVisualDescendants().OfType<TextBox>().Single(), window, window.Height);
+            chat.Shown(on: false);
             window.Close();
         }
         finally
