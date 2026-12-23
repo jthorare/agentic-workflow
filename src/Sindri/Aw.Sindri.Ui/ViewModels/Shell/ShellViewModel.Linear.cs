@@ -7,6 +7,9 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The Work page's Linear view in the shell (<see cref="ShellViewModel"/>, continued; Linear hub spec §3): it reads while Work is the page shown, and its Connect Linear button opens Settings.</summary>
 internal sealed partial class ShellViewModel
 {
+    // How often the Linear changes are read while Work's list is not shown.
+    private static readonly TimeSpan _linearEvery = TimeSpan.FromSeconds(60);
+
     /// <summary>The Work page's Linear view: its switch, list and since-you-looked strip.</summary>
     public LinearWorkViewModel Linear { get; private set; }
 
@@ -25,7 +28,8 @@ internal sealed partial class ShellViewModel
         Linear = new LinearWorkViewModel(_api, _store, _clock);
         NewIssue = new NewLinearIssueViewModel(_api, Health.ApiUrl, _clock);
         NewIssue.Created += (_, created) => Linear.SelectWhenShown(created.Value, NewIssue.CreatedWhileOpen);
-        Health.Follow(Linear.Refresh);
+        var follow = new SlowFollow(Health, _clock, static () => 0, () => Linear.IsActive, _linearEvery);   // no event says Linear changed: the count on Home and the tray is a minute old at most
+        Health.Follow((url, token) => follow.Read(url, () => Linear.TryRefresh(url, token)));
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsWork), StringComparison.Ordinal))

@@ -464,6 +464,13 @@ Tests key off the code and the golden's `detail`, never a copy of the sentence.
   and **Keep** (focused; Esc keeps). Controls on a subject are named with it ("Close item ITM-…", §11.2).
 - **Refresh:** `HealthViewModel.Follow` registers the queue and the open item; the follower re-reads them after the
   status and services on connect and on every event (U1's 250 ms debounce). No payload is folded.
+- **Rounds (#2775):** the status is read first, alone: it carries the event's sequence, so the views have reached the
+  event before any view is read. Then every followed view starts at once (`HealthViewModel.RefreshViews`). The round
+  ends when its reads have ended, or after 1 s (`RoundWait`). A view still reading is not started a second time: it
+  reads once more when its answer is in. The map card, the reviews list, the sandbox check, the setup list and the
+  Linear changes read two at a time (`InTurn`) unless their page is the one shown. `SlowFollow` reads the setup list
+  after a setup, repo, profile, MCP or recipe-registration event or a job that waits or resumes, while Settings is
+  shown, or every 5 minutes; it reads the Linear changes once a minute, and with every event while Work shows the list.
 - **Keys** (`ShellViewModel.Keys`): the `G` chord is rev 8's (`ShellViewModel.Chords`: 1 s on the injected clock, "G …" while it waits; its keys are listed under "Rev 8 contract"), `J`/`K` rows, `Enter` opens the selected row, `C` create; never while typing
   in a field or over a layer. Esc closes the create form, then a confirm, then the sheet.
 
