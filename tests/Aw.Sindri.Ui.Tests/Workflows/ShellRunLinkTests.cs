@@ -84,9 +84,18 @@ public sealed class ShellRunLinkTests
     {
         ServeRow(id, kind);
         var shell = await Shell();
-        await Until(() => shell.NeedsYou.Row(id) is not null);
+        // a note is listed under Notices, a failed run among the rows that need you
+        if (string.Equals(kind, "workflow-notify", StringComparison.Ordinal))
+        {
+            await Until(() => shell.Notices.Rows.Count == 1);
+            shell.OpenNotice(shell.Notices.Rows[0]);
+        }
+        else
+        {
+            await Until(() => shell.NeedsYou.Row(id) is not null);
+            shell.OpenNeedsYouRow(id);
+        }
 
-        shell.OpenNeedsYouRow(id);
         await Landed(shell, RunId);
 
         Assert.Equal((PageId.Workflows, false), (shell.CurrentPage, shell.IsSheetOpen));
