@@ -18,7 +18,7 @@ public sealed class WorktreesRemovingTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     // what the server reads of a tree git is half way through deleting
-    private static Aw.Sindri.Ui.Api.Worktrees.WorktreeView Removing => Wt.Tracked("wt_b", "going", dirty: true) with { RemovingSince = _since };
+    private static Ui.Api.Worktrees.WorktreeView Removing => Wt.Tracked("wt_b", "going", dirty: true) with { RemovingSince = _since };
 
     private async Task<WorktreesPageViewModel> Shown()
     {

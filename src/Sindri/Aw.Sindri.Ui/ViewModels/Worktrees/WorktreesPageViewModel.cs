@@ -14,11 +14,8 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     private readonly ISindriApi _api;
     private readonly TimeProvider _clock;
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
-    private static readonly TimeSpan _rereadEvery = TimeSpan.FromSeconds(2);
-
     private Uri? _url;
     private bool _retrying;
-    private bool _rereading;
 
     /// <summary>The page over its port.</summary>
     /// <param name="api">The API.</param>
@@ -143,11 +140,6 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>The read made when the page was shown.</summary>
     internal Task CatchUp { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The reads made while a shown row is being removed.</summary>
-    internal Task Reread { get; private set; } = Task.CompletedTask;
-
-    private bool HasRemoving => Rows.Any(static r => r.IsRemoving);
-
     /// <summary>What the polite live region says: the result of the last sweep or remove. Never empty.</summary>
     public string Announcement { get; private set => Set(ref field, value); } = Labels.WorktreesPage;
 
@@ -254,27 +246,6 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
             {
                 row.AskRemove();
             }
-        }
-    }
-
-    // why: a repo without a usable origin records no event when a remove ends, so nothing else would make the page read again
-    private async Task RereadWhileRemoving()
-    {
-        _rereading = true;
-        try
-        {
-            while (IsActive && _url is { } url && HasRemoving)
-            {
-                await Task.Delay(_rereadEvery, _clock, CancellationToken.None).ConfigureAwait(true);
-                if (IsActive)
-                {
-                    await Refresh(url, CancellationToken.None).ConfigureAwait(true);
-                }
-            }
-        }
-        finally
-        {
-            _rereading = false;
         }
     }
 
