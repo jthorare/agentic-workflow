@@ -35,7 +35,7 @@ internal sealed partial class PhoneScreens
     }
 
     private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
-        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Clock, readAll);
+        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Clock, readAll, () => _session.CheckNow(computer.Id));
 
     /// <summary>The app is back on the screen.</summary>
     internal void Returned() => _link.Away(away: false);
