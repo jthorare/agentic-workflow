@@ -59,6 +59,7 @@ public sealed class PhoneWallViewTests
             var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text).ToList();
             Assert.Contains("Running", words, StringComparer.Ordinal);
             Assert.Equal(panes == 2, words.Contains("Asking", StringComparer.Ordinal));
+            FrameFile.Save(window, "phone-wall-" + name);
             window.Close();
             return true;
         },
