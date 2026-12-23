@@ -16,7 +16,18 @@ internal sealed partial class ShellView
     }
 
     // A window is in front while it is shown, active and not minimised. A top level that is no window (a phone's one view) is in front while it holds the view.
-    private bool IsInFront => _host is Window window ? window.IsVisible && window.IsActive && window.WindowState != WindowState.Minimized : _host is not null;
+    private bool IsInFront => _host is Window window ? window.IsVisible && window.IsActive && window.WindowState != WindowState.Minimized : _host is not null && !GetValue(AppFront.AwayProperty);
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AppFront.AwayProperty)
+        {
+            Shell?.SetWindowMinimised(change.GetNewValue<bool>());
+            Shell?.SetWindowInFront(IsInFront);
+        }
+    }
 
     private void OnWindowFront(object? sender, AvaloniaPropertyChangedEventArgs e)
     {

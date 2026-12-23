@@ -165,7 +165,7 @@ internal sealed partial class NeedsYouPage : UserControl
     {
         if (_page is not null && (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<NeedsYouInboxRow>().FirstOrDefault() is { RowId.Length: > 0 } row)
         {
-            _page.Watch(row.RowId, looking && row.IsEffectivelyVisible && TopLevel.GetTopLevel(this) is Window { IsActive: true });
+            _page.Watch(row.RowId, looking && row.IsEffectivelyVisible && AppFront.Has(this));
         }
     }
 

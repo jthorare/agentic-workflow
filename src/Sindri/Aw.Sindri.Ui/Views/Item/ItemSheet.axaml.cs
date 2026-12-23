@@ -36,10 +36,10 @@ internal sealed partial class ItemSheet : UserControl
     private void OnSheetChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.Equals(e.PropertyName, nameof(ItemSheetViewModel.IsNotFound), StringComparison.Ordinal) && _sheet is { IsNotFound: true }
-            && TopLevel.GetTopLevel(this) is Window window && window.FocusManager?.GetFocusedElement() is Visual focused
+            && TopLevel.GetTopLevel(this) is { } top && top.FocusManager?.GetFocusedElement() is Visual focused
             && this.FindControl<Control>("ItemBody") is { } body && body.IsVisualAncestorOf(focused))
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
         }
     }
 
@@ -48,26 +48,26 @@ internal sealed partial class ItemSheet : UserControl
     // out and the run button could not take focus back): that goes to the title too.
     private void OnControlsLeaving(object? sender, ControlsLeavingEventArgs leaving)
     {
-        if (TopLevel.GetTopLevel(this) is not Window window)
+        if (TopLevel.GetTopLevel(this) is not { } top)
         {
             return;
         }
 
-        if (window.FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true } focused)
+        if (top.FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true } focused)
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
             return;
         }
 
         if (focused.FindAncestorOfType<CommandControl>(includeSelf: true)?.DataContext is ControlViewModel owner && leaving.Controls.Contains(owner))
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
         }
     }
 
     // The decision is answered in Needs you (F3 spec work §1 Q8): the link goes to that page.
     private void OnOpenNeedsYou(object? sender, RoutedEventArgs e) =>
-        (TopLevel.GetTopLevel(this)?.DataContext as ViewModels.Shell.ShellViewModel)?.Navigate(Navigation.DeepLink.HomeNeedsYou);
+        (this.FindAncestorOfType<Shell.ShellView>()?.DataContext as ViewModels.Shell.ShellViewModel)?.Navigate(Navigation.DeepLink.HomeNeedsYou);
 
     // Allow is sent once per press; the button keeps the focus through Sending and "Needs your approval" (the row object survives every re-read).
     private void OnAllow(object? sender, RoutedEventArgs e)
@@ -109,14 +109,17 @@ internal sealed partial class ItemSheet : UserControl
         }
 
         await sheet.Needs.Choose(row.Id, option.Id).ConfigureAwait(true);
-        if (TopLevel.GetTopLevel(this) is Window window && window.FocusManager?.GetFocusedElement() is not { IsEffectivelyEnabled: true })
+        if (TopLevel.GetTopLevel(this) is { } top && top.FocusManager?.GetFocusedElement() is not { IsEffectivelyEnabled: true })
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
         }
     }
 
+    // The shell view's own title: a phone's top level does not share the view's names, as the shell window does.
+    private Control? SheetTitle() => this.FindAncestorOfType<Shell.ShellView>()?.FindControl<Control>("SheetTitle");
+
     // Back (the 404 state) is Esc on the sheet: the shell closes it and moves focus to the opener or the page.
-    private void OnBack(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this)?.DataContext as ViewModels.Shell.ShellViewModel)?.CloseSheet();
+    private void OnBack(object? sender, RoutedEventArgs e) => (this.FindAncestorOfType<Shell.ShellView>()?.DataContext as ViewModels.Shell.ShellViewModel)?.CloseSheet();
 
     private void OnLoadMore(object? sender, RoutedEventArgs e)
     {

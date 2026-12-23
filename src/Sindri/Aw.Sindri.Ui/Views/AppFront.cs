@@ -21,5 +21,10 @@ internal static class AppFront
     /// <summary>Whether what <paramref name="view"/> shows is in front of the person now.</summary>
     /// <param name="view">A view.</param>
     /// <returns>True in the active window, or on a phone while the app is not in the background.</returns>
-    internal static bool Has(Control view) => TopLevel.GetTopLevel(view) is Window { IsActive: true };
+    internal static bool Has(Control view) => TopLevel.GetTopLevel(view) switch
+    {
+        Window window => window.IsActive,
+        null => false,
+        _ => !view.GetValue(AwayProperty),
+    };
 }

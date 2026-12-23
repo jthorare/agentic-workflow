@@ -42,6 +42,11 @@ internal sealed partial class HomePage : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == AppFront.AwayProperty)
+        {
+            WatchFocusedRow(active: !change.GetNewValue<bool>());
+        }
+
         if (change.Property == PageLayout.TierProperty)
         {
             Stack(change.GetNewValue<PageTier>() >= PageTier.Narrow);
@@ -133,7 +138,7 @@ internal sealed partial class HomePage : UserControl
     {
         if (row.RowId is { Length: > 0 } id && DataContext is ShellViewModel shell)
         {
-            shell.NeedsYou.Seen.Watch(id, looking && row.IsEffectivelyVisible && (windowActive ?? (TopLevel.GetTopLevel(this) is Window { IsActive: true })));
+            shell.NeedsYou.Seen.Watch(id, looking && row.IsEffectivelyVisible && (windowActive ?? AppFront.Has(this)));
         }
     }
 
