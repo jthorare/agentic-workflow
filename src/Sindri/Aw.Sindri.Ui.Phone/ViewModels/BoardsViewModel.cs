@@ -3,6 +3,7 @@ using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -132,20 +133,24 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
             .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], []) { Id = "session:" + c.IssueKey + "\n" + c.Title }),
     ];
 
+    // why: a done card has nothing left to fix, so no red label says otherwise
     private PhoneBoardCard Card(BoardCardView card) => new(
         card.Card.Title,
-        [
-            .. Plain(Some(card.Card.IssueKey)),
-            .. Agent(card.LatestRun?.Status),
-            .. card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
-            .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
-        ],
+        BoardColumnViewModel.IsDoneName(card.Card.Column) ? [.. Chips(card).Where(static c => c.Tone != PhoneTone.Error)] : Chips(card),
         [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
             .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))])
     {
         Id = card.Card.Id,
         Of = string.Create(CultureInfo.InvariantCulture, $"{card.Card.Id}@{card.Card.Version}"),
     };
+
+    private static List<PhoneChip> Chips(BoardCardView card) =>
+    [
+        .. Plain(Some(card.Card.IssueKey)),
+        .. Agent(card.LatestRun?.Status),
+        .. card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
+        .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
+    ];
 
     private static List<PhoneChip> PrChips(BoardPrStatusView pr) =>
     [
