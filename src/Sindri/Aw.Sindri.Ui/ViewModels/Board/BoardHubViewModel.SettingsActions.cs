@@ -234,6 +234,11 @@ internal sealed partial class BoardHubViewModel
 
     private void ApplyBindings(IReadOnlyList<BoardBindingRowView> rows)
     {
+        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => Same(p.First, p.Second)))
+        {
+            return;
+        }
+
         _rawBindings = rows;
         var visible = rows.Where(static b => !b.Disabled).Select(static b => new BoardBindingItemViewModel(b)).ToList();
         Patch.To(Bindings, visible);
@@ -241,6 +246,9 @@ internal sealed partial class BoardHubViewModel
         RefreshCardQuickActions();
         Changed(nameof(HasBindings), nameof(ShowsNoBindings), nameof(ActiveBindingsCount), nameof(WorkflowsButtonText));
     }
+
+    // InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
+    private static bool Same(BoardBindingRowView a, BoardBindingRowView b) => (a with { InputMap = null }) == (b with { InputMap = null });
 
     private void ApplyColumnBadges()
     {

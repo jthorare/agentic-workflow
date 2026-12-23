@@ -23,37 +23,28 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // A card already drawn is updated in place, so its note, its focus and an open popover stay when something else on the board changes.
-    private BoardCardViewModel Card(BoardCardView served)
+    private BoardCardViewModel Card(BoardCardView served) =>
+        Drawn((0, served.Card.Id), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
+
+    private BoardCardViewModel Card(BoardPrOnlyCardView served) =>
+        Drawn((1, served.Pr.Pr), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
+
+    private BoardCardViewModel Card(BoardSessionOnlyCardView served) =>
+        Drawn((2, served.Id), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
+
+    // A card already drawn is updated in place, and only when its own answer changed, so its note, its focus and an open popover stay when something else on the board changes.
+    private BoardCardViewModel Drawn((int Kind, string Id) key, string signature, Func<BoardCardViewModel> make, Action<BoardCardViewModel> update)
     {
-        if (!_cards.TryGetValue((0, served.Card.Id), out var card))
+        if (!_cards.TryGetValue(key, out var card))
         {
-            return _cards[(0, served.Card.Id)] = new BoardCardViewModel(served, _ports);
+            _cards[key] = card = make();
+        }
+        else if (!string.Equals(card.DrawnAs, signature, StringComparison.Ordinal))
+        {
+            update(card);
         }
 
-        card.Update(served);
-        return card;
-    }
-
-    private BoardCardViewModel Card(BoardPrOnlyCardView served)
-    {
-        if (!_cards.TryGetValue((1, served.Pr.Pr), out var card))
-        {
-            return _cards[(1, served.Pr.Pr)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
-        return card;
-    }
-
-    private BoardCardViewModel Card(BoardSessionOnlyCardView served)
-    {
-        if (!_cards.TryGetValue((2, served.Id), out var card))
-        {
-            return _cards[(2, served.Id)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
+        card.DrawnAs = signature;
         return card;
     }
 }

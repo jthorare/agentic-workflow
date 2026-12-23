@@ -23,14 +23,53 @@ internal static class BoardSignature
         return text.ToString();
     }
 
+    /// <summary>The signature of one stored card: two answers with the same one draw the same card.</summary>
+    /// <param name="card">The card as served.</param>
+    /// <returns>The signature.</returns>
+    internal static string Of(BoardCardView card)
+    {
+        var text = new StringBuilder();
+        Card(text, card);
+        return text.ToString();
+    }
+
+    /// <summary>The signature of one PR-only card.</summary>
+    /// <param name="card">The card as served.</param>
+    /// <returns>The signature.</returns>
+    internal static string Of(BoardPrOnlyCardView card)
+    {
+        var text = new StringBuilder();
+        Card(text, card);
+        return text.ToString();
+    }
+
+    /// <summary>The signature of one live-session card.</summary>
+    /// <param name="card">The card as served.</param>
+    /// <returns>The signature.</returns>
+    internal static string Of(BoardSessionOnlyCardView card) =>
+        string.Create(CultureInfo.InvariantCulture, $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n");
+
     private static void Cards(StringBuilder text, ComposedBoardView board)
     {
         foreach (var card in board.Cards ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{card.Card.AutoMove?.Text}\t{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
-            Run(text, card.LatestRun);
-            Pr(text, card.Pr);
+            Card(text, card);
         }
+    }
+
+    private static void Card(StringBuilder text, BoardCardView card)
+    {
+        var row = card.Card;
+        _ = text.Append(CultureInfo.InvariantCulture, $"c\t{row.Id}\t{row.Column}\t{row.Title}\t{row.IssueKey}\t{row.PrimaryPr}\t{row.HandsOff}\t{row.Version}\t{row.AutoMove?.Text}\t{row.Notes}\t{row.Priority}\t{row.Due}\t{row.Labels}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
+        Run(text, card.LatestRun);
+        Pr(text, card.Pr);
+    }
+
+    private static void Card(StringBuilder text, BoardPrOnlyCardView card)
+    {
+        _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
+        Pr(text, card.Pr);
     }
 
     // the cards no stored card stands for: PR-only, session-only and removed ones
@@ -38,13 +77,12 @@ internal static class BoardSignature
     {
         foreach (var card in board.PrOnly ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
-            Pr(text, card.Pr);
+            Card(text, card);
         }
 
         foreach (var card in board.SessionOnly ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n");
+            _ = text.Append(Of(card));
         }
 
         foreach (var card in board.Removed ?? [])
@@ -78,8 +116,6 @@ internal static class BoardSignature
 
     private static void Pr(StringBuilder text, BoardPrStatusView? pr) =>
         _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\n");
-
-    private static int Count(IReadOnlyList<string>? list) => list?.Count ?? 0;
 
     private static string Joined(IReadOnlyList<string>? list) => list is null ? string.Empty : string.Join('\t', list);
 }

@@ -13,12 +13,22 @@ internal sealed partial class BoardHubViewModel
     private readonly HashSet<string> _activeWorkflowSlugs = new(StringComparer.OrdinalIgnoreCase);
     private bool _workflowsLoaded;
 
-    private BoardCardQuickActionContext BuildQuickActionContext() =>
-        new([.. AvailableColumns], _rawBindings, _activeWorkflowSlugs);
+    private BoardCardQuickActionContext? _quickActionContext;
+
+    // The same context until the columns, the bindings or the workflows change, so a card that has it works out nothing again.
+    private BoardCardQuickActionContext QuickActionContext()
+    {
+        if (_quickActionContext is not { } context || !ReferenceEquals(context.Bindings, _rawBindings) || !context.Columns.SequenceEqual(AvailableColumns, StringComparer.Ordinal))
+        {
+            _quickActionContext = context = new BoardCardQuickActionContext([.. AvailableColumns], _rawBindings, _activeWorkflowSlugs);
+        }
+
+        return context;
+    }
 
     private void RefreshCardQuickActions()
     {
-        var context = BuildQuickActionContext();
+        var context = QuickActionContext();
         foreach (var card in _cards.Values)
         {
             card.SetQuickActionContext(context);
@@ -36,7 +46,7 @@ internal sealed partial class BoardHubViewModel
             }
         }
 
-        _workflowsLoaded = true;
+        (_workflowsLoaded, _quickActionContext) = (true, null);
     }
 
     private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, CancellationToken cancellationToken)
