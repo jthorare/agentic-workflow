@@ -219,6 +219,11 @@ jobs:
         env:
           SLN: ${{ steps.sln.outputs.sln }}
         run: dotnet build "$SLN" --no-restore --configuration Release -warnaserror
+      - name: dotnet build the phone stand-in
+        if: steps.sln.outputs.run == 'true'
+        # tests/ui-checks/phone-host is not in the solution, so a changed interface broke it unseen (#5911). It restores
+        # itself, in locked mode.
+        run: dotnet build tests/ui-checks/phone-host --configuration Release
       - name: Fetch the pinned Temporal binaries
         if: steps.sln.outputs.run == 'true'
         # binaries.lock (engine spec rev 8 §0): the Sindri integration tests start the dev server (temporal) and the

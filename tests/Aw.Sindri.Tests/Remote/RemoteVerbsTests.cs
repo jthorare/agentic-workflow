@@ -139,7 +139,7 @@ public sealed class RemoteVerbsTests
         var text = RemoteVerbs.RevokedText(new RevokeDeviceResponse(new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, LastSeenAt: null, KnownInstants.Epoch.AddDays(30), KnownInstants.Epoch.AddHours(1)), Closed: 2), fence: false);
 
         Assert.Equal(_id.Value + " phone revoked; 2 open connection(s) ended\n"
-            + "a computer that can still ssh into this account can pair again: for a lost one, also remove its key from ~/.ssh/authorized_keys\n", text);
+            + "it can still sign in to this computer over ssh and pair again. If it's lost, also take its key out of ~/.ssh/authorized_keys on this computer (a phone's line ends in sindri-phone:), or change your password if it signed in with one.\n", text);
     }
 
     [Fact]

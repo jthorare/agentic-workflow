@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.Views.Controls;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.NeedsYou;
 
@@ -165,7 +166,7 @@ internal sealed partial class NeedsYouPage : UserControl
     {
         if (_page is not null && (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<NeedsYouInboxRow>().FirstOrDefault() is { RowId.Length: > 0 } row)
         {
-            _page.Watch(row.RowId, looking && row.IsEffectivelyVisible && TopLevel.GetTopLevel(this) is Window { IsActive: true });
+            _page.Watch(row.RowId, looking && row.IsEffectivelyVisible && AppFront.Has(this));
         }
     }
 

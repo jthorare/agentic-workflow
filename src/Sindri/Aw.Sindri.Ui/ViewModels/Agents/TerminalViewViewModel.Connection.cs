@@ -139,9 +139,16 @@ internal sealed partial class TerminalViewViewModel
         }
     }
 
+    private bool WaitsOnClock => _queued.Count > 0 || _retryAt is not null || _lostAt is not null || _armedUntil is not null;
+
     /// <summary>Moves the clock-driven rules: due retries, the 30 s rule, keys that waited too long.</summary>
     public void Tick()
     {
+        if (!WaitsOnClock)
+        {
+            return;
+        }
+
         var now = Clock.GetUtcNow();
         if (_queued.RemoveAll(q => now - q.At > _keyWait) > 0)
         {

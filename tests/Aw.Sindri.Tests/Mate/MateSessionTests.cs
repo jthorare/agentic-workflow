@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
@@ -7,6 +8,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Mate;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -18,7 +20,7 @@ public sealed class MateSessionTests : IDisposable
 {
     private static readonly AgentEntry _claude = new(AgentId.From("claude-code"), Label: "Claude Code", Bin: "claude", ProcessName: "claude", Transcripts: null, Resume: null);
     private readonly string _home = Directory.CreateTempSubdirectory("aw-mate-").FullName;
-    private readonly FakeSessionHost _host = new();
+    private readonly FakeSessionHost _host = new() { AnswersPresence = true };
     private readonly FakeEnvironment _environment = new();
     private readonly MateLaunchRegistry _launch;
 
@@ -33,7 +35,9 @@ public sealed class MateSessionTests : IDisposable
 
     private MateStarter Starter() => new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host);
 
-    private RestartMateService Restart(IMateForwarder forwarder) => new(_host, _host, forwarder, Starter(), new FixedCallerContextAccessor(A.Caller().Human().Build()));
+    private static RestartMateRun Run() => new(new NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance);
+
+    private RestartMateService Restart(IMateForwarder forwarder) => new(_host, _host, forwarder, Starter(), new FixedCallerContextAccessor(A.Caller().Human().Build()), Run());
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_mate_starts_with_a_clean_truecolor_environment_orchestrator_mcp_and_a_folder_that_is_no_repo()
@@ -69,7 +73,7 @@ public sealed class MateSessionTests : IDisposable
         var rex = new FakeMateRexHost();
         var forwarder = new FakeMateForwarder(port: 4242);
         var starter = new MateStarter(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host, rex);
-        var restart = new RestartMateService(_host, _host, forwarder, starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), rex);
+        var restart = new RestartMateService(_host, _host, forwarder, starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), Run(), rex);
 
         var started = await restart.Handle(new RestartMateRequest(), ct);
 
@@ -85,6 +89,20 @@ public sealed class MateSessionTests : IDisposable
         var status = await get.Handle(new GetMateRequest(), ct);
         Assert.Equal("rex", status.Value.Socket);
         Assert.Equal("block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", status.Value.RexBlock);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_only_starts_a_mate_that_is_stopped()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var restart = Restart(new FakeMateForwarder(port: 4242));
+
+        var first = await restart.Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+        var again = await restart.Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+
+        Assert.Equal("running", first.Value.State);
+        Assert.Equal("running", again.Value.State);
+        _ = Assert.Single(_host.Started);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -219,6 +237,11 @@ public sealed class MateSessionTests : IDisposable
         private int _inside;
     }
 
+    internal sealed class NeverStops : ICommandGate
+    {
+        public ValueTask<IDisposable?> Enter(CancellationToken cancellationToken) => ValueTask.FromResult<IDisposable?>(null);
+    }
+
     private sealed class FakeMateRexHost : IMateRexHost
     {
         private MateRexBlock? _current;
@@ -226,6 +249,8 @@ public sealed class MateSessionTests : IDisposable
         public IReadOnlyDictionary<string, string>? LastEnv { get; private set; }
 
         public ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken) => ValueTask.FromResult(_current);
+
+        public ValueTask<bool?> Presence(CancellationToken cancellationToken) => ValueTask.FromResult<bool?>(_current is not null);
 
         public ValueTask<Result<MateRexBlock?>> Start(string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env, CancellationToken cancellationToken)
         {

@@ -12,7 +12,8 @@ internal sealed class LockViewModel : ObservableObject
     /// <param name="unlock">Asks the owner.</param>
     internal LockViewModel(string check, bool asks, Func<UnlockMethod, Task> unlock)
     {
-        (Asks, Label) = (asks, $"Unlock with {check}");
+        Asks = asks;
+        Call(check);
         Unlock = new PhoneCommand(() => unlock(UnlockMethod.Biometrics));
         UsePasscode = new PhoneCommand(() => unlock(UnlockMethod.Passcode));
     }
@@ -21,11 +22,19 @@ internal sealed class LockViewModel : ObservableObject
     public bool Asks { get; }
 
     /// <summary>Gets the main button's words.</summary>
-    public string Label { get; }
+    public string Label { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Gets a value indicating whether 'Use passcode' shows. Without Face ID or Touch ID the main button already is the passcode.</summary>
+    public bool OffersPasscode { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what the main button does.</summary>
     public PhoneCommand Unlock { get; }
 
     /// <summary>Gets what 'Use passcode' does.</summary>
     public PhoneCommand UsePasscode { get; }
+
+    /// <summary>Names the buttons after the phone's check.</summary>
+    /// <param name="check">What the phone calls its check now.</param>
+    internal void Call(string check) =>
+        (Label, OffersPasscode) = ($"Unlock with {check}", Asks && !string.Equals(check, IAppLock.Passcode, StringComparison.Ordinal));
 }

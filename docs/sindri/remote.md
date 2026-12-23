@@ -8,6 +8,7 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 
 - `sindri remote off` closes the port. Sindri stores that choice, so the port stays closed after a restart and after an upgrade.
 - `sindri remote on` opens the port again after an `off`. A sandboxed agent session can't run it (`SND-AUTH-002`).
+- The app does the same under Settings > Remote access, which also lists the paired devices and removes one.
 - `sindri remote status` says whether the port is open. When it is closed, it says why.
 - The port is 7411 when it is free. If another program holds 7411, Sindri picks a free port and `sindri remote status` names it. A client reads the port from `sindri remote status --json` on every connect and never assumes a number.
 - A port you name with `AW_SINDRI_REMOTE_PORT` is never swapped. If another program holds it, Sindri and the app start all the same, the port stays closed, and `sindri remote status` prints `another program holds 127.0.0.1:<port>` with the fix.
@@ -158,11 +159,12 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - Boards: read them, move, reopen, add and link cards.
 - What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
+- The Mate: whether it runs and which session to open, and start or restart it. The phone asks "are you sure" before it replaces a Mate. The answer holds no port, tmux socket or attach command. `GET /sindri/mate/events` stays closed.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
 - The app's shell: ping, status, the event stream, the command catalog.
 
-Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants and Mate have no route on main yet, so the list doesn't name them.
+Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
 
 ### High-risk questions
 
@@ -178,6 +180,8 @@ A workflow can ask before it pushes, merges, deploys, deletes or spends extra us
 To stop a paired device from approving, change `PairedDevicesCount` in `src/Sindri/Aw.Sindri.Core/Commands/OwnerApproval.cs`. Both routes that answer a question read it, and so does the step that runs the command.
 
 **A paired device can type into a session's terminal.** That is a shell on the host, as the host's user. Treat a paired device like an ssh key for this machine: pair only devices you own, and revoke one you lose.
+
+That includes the Mate's terminal. The Mate has the owner's full rights, so a paired device that types to it can get done what the list above refuses directly, such as launching an agent or running a workflow.
 
 The ledger records each command with the actor `remote:<device id>`.
 
