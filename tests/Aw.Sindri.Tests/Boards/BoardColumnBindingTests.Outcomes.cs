@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -8,8 +9,6 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Testing;
-using System.Text.Json.Nodes;
 
 namespace Aw.Sindri.Tests.Boards;
 

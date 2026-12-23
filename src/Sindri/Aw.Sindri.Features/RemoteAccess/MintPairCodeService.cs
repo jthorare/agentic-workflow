@@ -21,7 +21,7 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
             return refused;
         }
 
-        if (!UnsandboxedCaller.Proven(callers))
+        if (!UnsandboxedCaller.Proven(callers) || callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With(
                 "Sindri can't tell that this caller runs outside a sandbox, so it makes no pair code: a sandboxed session could pair itself and get out (fix: run 'sindri remote pair' in your own terminal, or in an agent session that isn't sandboxed)");
@@ -45,7 +45,7 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
         }
 
         var code = RemoteSecrets.NewCode(entropy);
-        var minted = await store.Mint(RemoteSecrets.Hash(RemoteSecrets.NormalizeCode(code) ?? code), RemoteSecrets.CodeLife, callers.Current.Actor, cancellationToken).ConfigureAwait(false);
+        var minted = await store.Mint(RemoteSecrets.Hash(RemoteSecrets.NormalizeCode(code) ?? code), RemoteSecrets.CodeLife, caller.Actor, cancellationToken).ConfigureAwait(false);
         return minted.IsError
             ? minted.Error
             : new MintPairCodeResponse(code, minted.Value.ExpiresAt, RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port));

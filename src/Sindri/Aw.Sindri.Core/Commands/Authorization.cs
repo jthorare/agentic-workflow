@@ -10,6 +10,7 @@ namespace Aw.Sindri.Core.Commands;
 /// A desk row may name the in-process services it grants ('service:host' → StopProcess). A session Sindri launched is no narrower than an owner-started one
 /// (agent-first PR 2); the command list names both kinds of session 'session'. Attribution, not refusal, tells them apart.
 /// A paired device on the remote port (boards PR 13) is judged apart from the table: it runs a row only when <see cref="RemoteScope"/> lists the action, and never a step report or a local verb.
+/// A caller there with no device yet runs PairDevice and nothing else.
 /// </summary>
 public static class Authorization
 {
@@ -39,7 +40,11 @@ public static class Authorization
         Service = 8,
         Launched = 16,
         Remote = 32,
+        Pairing = 64,
     }
+
+    // why: a device that is pairing has no id yet; it may trade its code for one and nothing else
+    private const string PairAction = "PairDevice";
 
     /// <summary>Decides whether <paramref name="caller"/> may run <paramref name="row"/>, whose class is <paramref name="actionClass"/>.</summary>
     /// <param name="actionClass">The attempt's action class (the row's, after classification).</param>
@@ -50,10 +55,22 @@ public static class Authorization
     {
         ArgumentNullException.ThrowIfNull(row);
         var who = WhoIs(caller);
-        var allowed = who == Who.Remote
-            ? actionClass is not (ActionClass.StepReport or ActionClass.Local) && RemoteScope.Allows(row.Action)
-            : (Allowed(actionClass) & who) != Who.None || Granted(actionClass, caller, row);
-        return new AuthorizationDecision(caller?.Actor ?? "none", allowed ? null : Refusal(row));
+        return new AuthorizationDecision(caller?.Actor ?? "none", May(who, actionClass, caller, row) ? null : Refusal(row));
+    }
+
+    private static bool May(Who who, ActionClass actionClass, CallerContext? caller, CommandRow row)
+    {
+        if (who == Who.Remote)
+        {
+            return actionClass is not (ActionClass.StepReport or ActionClass.Local) && RemoteScope.Allows(row.Action);
+        }
+
+        if (who == Who.Pairing)
+        {
+            return string.Equals(row.Action.Value, PairAction, StringComparison.Ordinal);
+        }
+
+        return (Allowed(actionClass) & who) != Who.None || Granted(actionClass, caller, row);
     }
 
     /// <summary>Who may run <paramref name="actionClass"/>: 'human+terminal', 'human', 'session', 'service' or 'service:&lt;name&gt;'.</summary>
@@ -89,6 +106,7 @@ public static class Authorization
         { Class: CallerClass.Session } => Who.Session,
         { Class: CallerClass.Service } => Who.Service,
         { Class: CallerClass.RemoteHuman, RemoteDevice: not null } => Who.Remote,
+        { Class: CallerClass.RemoteHuman } => Who.Pairing,
         _ => Who.None,
     };
 
