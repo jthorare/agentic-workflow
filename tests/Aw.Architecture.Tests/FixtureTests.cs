@@ -207,6 +207,13 @@ public sealed class FixtureTests
     public void Compiler_output_is_not_placed(string name, bool compilerGenerated, string attribute, bool expected) =>
         Assert.Equal(expected, PlacementRules.IsCompilerEmitted(name, compilerGenerated, attribute.Length == 0 ? [] : [attribute]));
 
+    // why: each way back is only in a nested type the compiler makes (a lambda's state machine; an async method's, a struct in Release), which the model doesn't read
+    [Theory]
+    [InlineData("CycleAsyncLambda")]
+    [InlineData("CycleAsyncMethod")]
+    public void A_call_inside_async_code_closes_a_cycle(string fixture) =>
+        Verify.Exactly(CycleRules.Check(FixtureSet.Types(fixture)), CycleRules.Id, $"{fixture}.Core.Left <-> Aw.Architecture.Tests.Fixtures.{fixture}.Core.Right");
+
     [Fact]
     public void The_global_namespace_joins_no_cycle() =>
         Verify.None(CycleRules.Check([
