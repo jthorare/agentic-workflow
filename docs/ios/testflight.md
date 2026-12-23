@@ -37,7 +37,7 @@ chmod 600 ~/.aw-ios-release/*
 | `ASC_ISSUER_ID` | The id of your account for keys | Above the Team Keys table |
 | `BUNDLE_ID` | The app's bundle id from step 2 | Identifiers |
 
-8. Answer Apple's export compliance question yourself. Set `ITSAppUsesNonExemptEncryption` in `release.conf` to `true` or `false`.
+8. Answer Apple's export compliance question yourself. Set `ITSAppUsesNonExemptEncryption` in `release.conf` to `true`, `false` or `ask`.
 9. Publish once by hand: `bash scripts/ios-release.sh`.
 10. Install the hourly run: `bash scripts/ios-release-agent.sh install`.
 
@@ -94,7 +94,7 @@ Only a Mac can show that the build works under this profile, and that Seatbelt k
 
 Apple asks whether the app uses encryption that is not exempt from US export rules. The app uses ssh, and the answer is a legal statement about your app, so only you give it. Apple's page "Complying with Encryption Export Regulations" says what counts as exempt.
 
-Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only exempt encryption, `true` otherwise. While it is empty, nothing is built or uploaded, and no flag skips this. The release writes your answer into the app's `Info.plist`. If the project's own `Info.plist` gives a different answer, the release stops.
+Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only exempt encryption, `true` otherwise. Apple refuses an upload with `true` when it holds no encryption documents for the app. With `ask` the app gives no answer: App Store Connect asks you its questions about each build, and testers get the build after you answer. While it is empty, nothing is built or uploaded, and no flag skips this. The release writes your answer into the app's `Info.plist`. If the project's own `Info.plist` gives a different answer, the release stops.
 
 ## Not proven yet
 

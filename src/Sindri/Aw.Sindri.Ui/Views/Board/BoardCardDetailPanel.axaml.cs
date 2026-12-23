@@ -198,6 +198,22 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         }
     }
 
+    private async void OnRunAgain(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.RerunFailedStep(carryOn: false, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnContinueStep(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.RerunFailedStep(carryOn: true, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnQuickActionPrimary(object? sender, RoutedEventArgs e)
     {
         if (CurrentCard is { } card)

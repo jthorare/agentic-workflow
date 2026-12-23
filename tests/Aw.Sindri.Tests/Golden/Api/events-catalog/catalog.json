@@ -751,7 +751,7 @@
     },
     {
       "type": "workflow.notes.cleared",
-      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>",
+      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>[:<selection hash>]",
       "invalidates": [
         "needs-you"
       ]
