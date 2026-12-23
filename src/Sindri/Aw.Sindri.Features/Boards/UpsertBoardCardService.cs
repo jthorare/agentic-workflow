@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 /// <param name="cards">The card writer.</param>
 /// <param name="callers">The caller.</param>
-internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAccessor callers) : IService<UpsertBoardCardRequest, BoardCardResponse>
+internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAccessor callers, PastedIssue? pasted = null) : IService<UpsertBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(UpsertBoardCardRequest request, CancellationToken cancellationToken)
     {
