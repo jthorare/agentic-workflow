@@ -119,6 +119,33 @@ public sealed class ReplyReservationTests
         Assert.True((await blocked.Claim(target, grant, Token)).IsError);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_restore_that_held_the_card_refuses_a_claim_until_hands_off_is_turned_off()
+    {
+        using var home = new TempHome();
+        var (h, ledger, grant, replies) = await Start(home);
+        var card = BoardCardId.From("crd-1");
+        var added = new BoardCardAdded(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null);
+        var removed = new BoardCardArchiveSet(card, Archived: true, Version: 2);
+        var restored = new BoardCardArchiveSet(card, Archived: false, Version: 3) { Hold = "kept by the owner" };
+        var request = new BoardCardReplyRequested(card, BoardReplyId.From("11111111-1111-4111-8111-111111111111"), "human", "launch", "question", "session", "hash", 3, "opaque");
+        var target = new ReplyDestination("session", "opaque", 1);
+
+        _ = (await ledger.Append(h.Events.Entry(EventTypes.BoardCardAdded, added, "board.card.added:crd-1"), grant, Token)).Value;
+        _ = (await ledger.Append(h.Events.Entry(EventTypes.BoardCardArchiveSet, removed, "board.card:crd-1:v2"), grant, Token)).Value;
+        _ = (await ledger.Append(h.Events.Entry(EventTypes.BoardCardArchiveSet, restored, "board.card:crd-1:v3"), grant, Token)).Value;
+        using (var held = replies.Open(request).Value)
+        {
+            Assert.True((await held.Claim(target, grant, Token)).IsError);
+        }
+
+        var flags = new BoardCardFlagsSet(card, HandsOff: false, Version: 4);
+        _ = (await ledger.Append(h.Events.Entry(EventTypes.BoardCardFlagsSet, flags, "board.card:crd-1:v4"), grant, Token)).Value;
+        using var released = replies.Open(request with { ExpectedVersion = 4 }).Value;
+        var claim = await released.Claim(target, grant, Token);
+        Assert.True(claim.IsSuccess, claim.IsError ? claim.Error.Message : null);
+    }
+
     private static async Task<(SliceHarness Harness, SqliteLedger Ledger, LeaseGrant Grant, ReplyReservations Replies)> Start(TempHome home)
     {
         var h = new SliceHarness();

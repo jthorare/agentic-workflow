@@ -1340,6 +1340,13 @@
               "advanced": false
             },
             {
+              "name": "reportVersion",
+              "type": "number",
+              "required": false,
+              "caption": "Accept done, blocked or waiting reports (1)",
+              "advanced": true
+            },
+            {
               "name": "connections",
               "type": "text list",
               "required": false,

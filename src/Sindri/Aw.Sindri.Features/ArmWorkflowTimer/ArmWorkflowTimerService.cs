@@ -71,7 +71,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
         var stored = await timers.Add(
             new WorkflowTimer
             {
-                Id = "tmr_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..20],
+                Id = WorkflowTimerId.From("tmr_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..20]),
                 Run = address.Run,
                 Node = address.Node,
                 ItemIndex = address.ItemIndex,
@@ -98,7 +98,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
             }
         }
 
-        return new ArmWorkflowTimerResponse(timer.Id, timer.Node.Value, timer.ItemIndex, timer.FireAt, timer.State);
+        return new ArmWorkflowTimerResponse(timer.Id.Value, timer.Node.Value, timer.ItemIndex, timer.FireAt, timer.State);
     }
 
     private Result<DateTimeOffset> FireAt(ArmWorkflowTimerRequest request)
@@ -114,7 +114,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
             return parsed.IsError ? parsed.Error : clock.GetUtcNow() + parsed.Value;
         }
 
-        var at = request.At!.Trim();
+        var at = request.At!.Trim();   // why: exactly one of delay and at is given, and delay was not
         var zoned = at.EndsWith('Z') || (at.Length > 6 && at[^6] is '+' or '-' && at[^3] == ':');
         if (!zoned || !DateTimeOffset.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time))
         {
@@ -130,26 +130,33 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
         var agents = spec.Nodes.Where(static n => string.Equals(n.Type, AgentType, StringComparison.Ordinal)).Select(static n => n.Id).ToList();
         if (request.Node is { Length: > 0 } named)
         {
-            return NodeId.TryFrom(named, out var id) && agents.Contains(id) && (request.Item ?? 0) >= 0
-                ? NodeRunAddress.Of(request.Run, id, request.Item ?? 0)
-                : SindriErrors.InvalidInput.With($"'{named}' is not a run_agent node of this run's workflow (only an agent's node takes a timer)");
+            return Named(request, agents, named);
         }
 
-        if (request.Caller is { } caller)
+        return request.Caller is { } caller && Calling(request.Run, agents, armed, caller) is { } found
+            ? found
+            : SindriErrors.InvalidInput.With("this call is not a session of an agent node of the run; name the node");
+    }
+
+    private static Result<NodeRunAddress> Named(ArmWorkflowTimerRequest request, List<NodeId> agents, string named) =>
+        NodeId.TryFrom(named, out var id) && agents.Contains(id) && (request.Item ?? 0) >= 0
+            ? NodeRunAddress.Of(request.Run, id, request.Item ?? 0)
+            : SindriErrors.InvalidInput.With($"'{named}' is not a run_agent node of this run's workflow (only an agent's node takes a timer)");
+
+    private static NodeRunAddress? Calling(WorkflowRunId run, List<NodeId> agents, IReadOnlyList<WorkflowTimer> armed, LaunchId caller)
+    {
+        foreach (var node in agents)
         {
-            foreach (var node in agents)
+            for (var item = 0; item <= MaxItems; item++)
             {
-                for (var item = 0; item <= MaxItems; item++)
+                var address = NodeRunAddress.Of(run, node, item);
+                if (address.Launch() == caller || address.PivotLaunch() == caller || armed.Any(t => t.Node == node && t.ItemIndex == item && address.FollowUp(t.Id) == caller))
                 {
-                    var address = NodeRunAddress.Of(request.Run, node, item);
-                    if (address.Launch() == caller || address.PivotLaunch() == caller || armed.Any(t => t.Node == node && t.ItemIndex == item && address.FollowUp(t.Id) == caller))
-                    {
-                        return address;
-                    }
+                    return address;
                 }
             }
         }
 
-        return SindriErrors.InvalidInput.With("this call is not a session of an agent node of the run; name the node");
+        return null;
     }
 }

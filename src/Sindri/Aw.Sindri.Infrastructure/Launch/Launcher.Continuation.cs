@@ -1,0 +1,29 @@
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Launch;
+using HostKind = Aw.Sindri.Core.Launch.HostKind;
+
+namespace Aw.Sindri.Infrastructure.Launch;
+
+/// <summary>Whether an interrupted step may continue in its worktree (<see cref="IContinuationGuard"/>).</summary>
+internal sealed partial class Launcher
+{
+    /// <inheritdoc/>
+    public async ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        var present = await parts.HostFor(false).Presence(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false);
+        if (present != false)
+        {
+            return present is null ? "the session host can't say whether the earlier session is gone" : "the earlier session is still running";
+        }
+
+        if (parts.Processes is not { } processes || processes.Read(cancellationToken) is not { IsSuccess: true } table)
+        {
+            return "the process table can't be read, so an agent may still work in the step's worktree";
+        }
+
+        var worktree = RunAgentLaunches.WorktreeFor(origin, string.Empty);   // "/.claude/worktrees/wf-<slug>-<run>", whatever the repo's path
+        var worker = table.Value.FirstOrDefault(p => processes.Cwd(p.Pid) is { } cwd && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)));
+        return worker is null ? null : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {worker.Pid} ({worker.Comm}) still works in the step's worktree");
+    }
+}

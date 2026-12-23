@@ -28,17 +28,23 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             return AgentSessionEnd.SwitchRequested;
         }
 
-        var limited = files.TurnLimitAt(launch) is not null
-            || (codex is not null && files.SessionNote(launch) is { Agent: "codex" } note && codex.Stopped(note.Worktree, note.Since));
-        if (!limited)
+        if (!Limited(launch))
         {
             return null;
         }
 
-        // why: a profile that can't be read may be the one that turned the switch off
+        return await MaySwitch(cancellationToken).ConfigureAwait(false) ? AgentSessionEnd.UsageLimit : null;
+    }
+
+    private bool Limited(LaunchId launch) => files.TurnLimitAt(launch) is not null || CodexStopped(launch);
+
+    private bool CodexStopped(LaunchId launch) =>
+        codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since);
+
+    // why: a profile that can't be read may be the one that turned the switch off
+    private async ValueTask<bool> MaySwitch(CancellationToken cancellationToken)
+    {
         var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
-        return latest.IsSuccess && !string.Equals(latest.Value?.Profile.Workflow?.Agent?.SwitchOnLimit, WorkflowAgentSettings.Off, StringComparison.Ordinal)
-            ? AgentSessionEnd.UsageLimit
-            : null;
+        return latest.IsSuccess && !string.Equals(latest.Value?.Profile.Workflow?.Agent?.SwitchOnLimit, WorkflowAgentSettings.Off, StringComparison.Ordinal);
     }
 }

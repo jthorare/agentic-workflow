@@ -50,16 +50,16 @@ public static class ArgvBuilder
             return argv;
         }
 
-        if (inputs.Step is not { } step)
-        {
-            return Results.Success(BypassFlags.Apply(argv.Value, entry, step: null));
-        }
+        return inputs.Step is { } step ? Unattended(argv.Value, entry, step, inputs, resume) : Results.Success(BypassFlags.Apply(argv.Value, entry, step: null));
+    }
 
+    private static Result<IReadOnlyList<string>> Unattended(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs, bool resume)
+    {
         // why: an unattended resume (issue 5555) keeps the step's policy and model, and gets its one line as the last argument, before the forms, when the resume template takes no '{seed}'
         var needsLine = resume && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal));
         var formed = needsLine && entry.PolicyForm == PolicyForm.Antigravity
-            ? AntigravityResume(argv.Value, entry, step, inputs)
-            : WithForms(needsLine ? [.. argv.Value, inputs.Seed] : argv.Value, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+            ? AntigravityResume(argv, entry, step, inputs)
+            : WithForms(needsLine ? [.. argv, inputs.Seed] : argv, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
         return formed.IsError ? formed.Error : Results.Success(BypassFlags.Apply(formed.Value, entry, step));
     }
 
