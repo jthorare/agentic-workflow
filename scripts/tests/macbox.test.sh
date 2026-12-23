@@ -250,4 +250,26 @@ scopes "read:org"; box selftest; lacks "scopes without push are not" "WARNING"
 printf 'HTTP/2.0 200 OK\n\n{}\n' >"$F/gh/headers"; box selftest; lacks "a fine-grained token says nothing about itself: no guess" "WARNING"; rm "$F/gh/headers"
 sed -i.bak '/^POST_REPORTS=/d' "$B/config"; rm -f "$B/config.bak"; fresh; issue 1 "[validate] #7 $SHA" owner; box once; check "a config without the line keeps reports on the Mac" test "$(labels 1)" = "OPEN for:mac"
 
+echo "== writing the files of a commit (#5868)"
+cp "$MAC/bin/git" "$T/git-stub"; REAL_TAR=$(command -v tar)
+# macOS tar stops at the archive's end marker and leaves the rest in the pipe: a git still writing into it dies of SIGPIPE
+mac_stub tar <<S
+case " \$* " in *" -xf - "*) exec python3 -I -c 'import sys, tarfile; tarfile.open(fileobj=sys.stdin.buffer, mode="r|").extractall(sys.argv[1])' "\${@: -1}" ;; esac
+exec "$REAL_TAR" "\$@"
+S
+mac_stub git <<S
+case " \$* " in *" archive "*) case " \$* " in *" -o "*) ;; *) "$T/git-stub" "\$@"; sleep 1; exec head -c 40960 /dev/zero ;; esac ;; esac
+exec "$T/git-stub" "\$@"
+S
+box selftest; expect "a tar that stops early breaks nothing" 0 "Xcode and .NET: ready"
+fresh; issue 1 "[validate] #7 $SHA" owner; box once; check "nor a job" built
+rm "$MAC/bin/tar"
+mac_stub git <<S
+case " \$* " in *" archive "*) echo "fatal: the disk said no" >&2; exit 128 ;; esac
+exec "$T/git-stub" "\$@"
+S
+box selftest; expect "selftest passes on git's reason" 1 "the tree of main could not be written: fatal: the disk said no"
+fresh; issue 1 "[validate] #7 $SHA" owner; box once; box status; expect "so does a job" 0 "could not write the tree of" "fatal: the disk said no"; rm -f "$B/STOP" "$B/STOP.detail"
+cp "$T/git-stub" "$MAC/bin/git"
+
 finish
