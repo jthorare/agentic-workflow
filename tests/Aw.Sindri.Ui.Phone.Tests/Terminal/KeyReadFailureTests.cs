@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
-using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -17,7 +17,7 @@ public sealed class KeyReadFailureTests
     public Task A_refused_key_read_shows_the_reason_and_Retry() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(KeyReadFailureTests).Assembly).Dispatch(
         async () =>
         {
-            using var terminal = new PhoneTerminal(new Refusing(), static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+            using var terminal = new PhoneTerminal(RemoteSindri.Terminals(new Locked(), ComputerId.Create("studio").Value), static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
             var window = new Window { Width = 381, Height = 678, Content = terminal.View };
             window.Show();
             Dispatcher.UIThread.RunJobs();
@@ -33,9 +33,14 @@ public sealed class KeyReadFailureTests
         },
         TestContext.Current.CancellationToken);
 
-    private sealed class Refusing : ITerminalConnector
+    // the keychain itself refuses, so the phone's own credential source and connector are on the path
+    private sealed class Locked : ILinkSecrets
     {
-        public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken) =>
-            Task.FromException<ITerminalLink?>(new CryptographicException("The keychain is locked."));
+        public ValueTask<StoredLink> Load(ComputerId computer, CancellationToken cancellationToken) =>
+            ValueTask.FromException<StoredLink>(new CryptographicException("The keychain is locked."));
+
+        public ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask Remove(ComputerId computer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 }
