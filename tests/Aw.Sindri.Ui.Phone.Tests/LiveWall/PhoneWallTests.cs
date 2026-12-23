@@ -73,7 +73,7 @@ public sealed class PhoneWallTests
     }
 
     [Fact]
-    public async Task A_refresh_keeps_the_open_terminal_and_moves_on_when_its_session_ended()
+    public async Task A_refresh_keeps_the_open_terminal_and_an_ended_session_stays_until_another_is_picked()
     {
         _sessions.AddRange([Session("a"), Session("b")]);
         using var wall = Wall();
@@ -85,13 +85,87 @@ public sealed class PhoneWallTests
 
         _sessions.RemoveAt(0);
         await wall.Refresh(Cancel);
-        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal("Ended", wall.Panes[0].State);
 
+        wall.Select("claude-code/b");
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["t-b"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_two_panes_one_swipe_turns_the_page()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c"), Session("d")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        wall.Step(1);
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        wall.Step(1);
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        wall.Step(-1);
+
+        Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_ended_session_is_gone_after_leaving_the_tab()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
         _sessions.Clear();
         await wall.Refresh(Cancel);
+
+        wall.Hide();
+        wall.Show();
+
         Assert.Empty(Streaming);
-        Assert.Empty(wall.Panes);
+        Assert.Empty(wall.Pills);
+        await wall.Refresh(Cancel);
         Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
+    }
+
+    [Fact]
+    public async Task With_two_panes_a_swipe_away_from_an_ended_session_shows_the_next_two()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c"), Session("d")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+        _sessions.RemoveAt(0);
+        await wall.Refresh(Cancel);
+
+        wall.Step(1);
+
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a", "b", "c", "d"], _opened.Select(static t => t.Id), StringComparer.Ordinal);
+        wall.Step(-1);
+        Assert.Equal(["b", "c"], Streaming.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_height_change_keeps_the_two_panes_that_show()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c"), Session("d")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+        wall.Step(1);
+        _sessions.RemoveAt(0);
+        await wall.Refresh(Cancel);
+        wall.Select("claude-code/d");
+
+        wall.SetWidth(866);   // the keyboard came up: the tab is lower, as wide as before
+
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(4, _opened.Count);
     }
 
     [Fact]

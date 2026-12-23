@@ -40,7 +40,7 @@ public sealed class NeedsYouFlowTests : IDisposable
         var computer = ComputerId.Create("studio").Value;
         secrets.Save(computer, new StoredLink(Credential: new DeviceCredential("made-up")), CancellationToken.None).AsTask().GetAwaiter().GetResult();
         _http = new HttpClient(_sindri);
-        _tab = new NeedsYouViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _owner);
+        _tab = new NeedsYouViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _owner, new FakeTimeProvider(KnownInstants.Epoch));
         _sindri.On("GET /sindri/needs-you", Rows);
         _sindri.On("GET /sindri/decisions", Decisions);
     }
@@ -111,7 +111,7 @@ public sealed class NeedsYouFlowTests : IDisposable
 
         Assert.Equal(1, _sindri.Calls.Count(static c => c.StartsWith("POST ", StringComparison.Ordinal)));
         Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, "GET /sindri/needs-you", StringComparison.Ordinal)));
-        Assert.NotNull(_tab.Problem);
+        Assert.NotNull(_tab.Refused.Text);
     }
 
     [Fact]

@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Settles a card whose PR merged (boards spec REQ-9, REQ-10), under the card's lock (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. In order: the run may do it
-/// (<see cref="BoardSettleAuthority"/>), a stored PR record says merged, the host still holds the lease, the card's worktrees are removed (never forced), the card moves to its board's last column. Every check comes before the first change.
+/// (<see cref="BoardSettleAuthority"/>), a stored PR record or the run's merge event says merged, the host still holds the lease, the card's worktrees are removed (never forced), the card moves to its board's last column. Every check comes before the first change.
 /// A crash between the removal and the move leaves a card with no worktree: the retry finds none to remove and moves it. The card writer takes no card lock, so calling it in here can't deadlock.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
@@ -49,12 +49,13 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
 
     private async ValueTask<Result<BoardSettled>> Held(WorkflowRunId run, BoardCardRow card, CancellationToken cancellationToken)
     {
-        if (await authority.Refusal(run, card, cancellationToken).ConfigureAwait(false) is { } refused)
+        var trigger = await authority.Allowed(run, card, cancellationToken).ConfigureAwait(false);
+        if (trigger.IsError)
         {
-            return refused;
+            return trigger.Error;
         }
 
-        var pr = await Merged(card, cancellationToken).ConfigureAwait(false);
+        var pr = await Merged(card, trigger.Value, cancellationToken).ConfigureAwait(false);
         if (pr.IsError)
         {
             return pr.Error;
@@ -81,8 +82,8 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
         return moved.IsError ? moved.Error : new BoardSettled(card.Id, moved.Value.Card.Column, removed.Value, moved.Value.Changed);
     }
 
-    // the card's PR and its merged head commit, once a stored record says it merged
-    private async ValueTask<Result<(string Pr, string? HeadSha)>> Merged(BoardCardRow card, CancellationToken cancellationToken)
+    // the card's PR and its merged head commit, once a stored record or the run's own merge event says it merged
+    private async ValueTask<Result<(string Pr, string? HeadSha)>> Merged(BoardCardRow card, string trigger, CancellationToken cancellationToken)
     {
         if (!BoardPr.TryParse(card.PrimaryPr, out var repo, out var number))
         {
@@ -96,13 +97,21 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return closed.Error;
         }
 
-        if (closed.Value is not { } records)
+        if (closed.Value?.TryGetValue(pr, out var found) == true)
         {
-            return SindriErrors.GraphBlockFailed.With($"board_settle: the stored GitHub records can't say whether {pr} merged (sindri doctor shows the source)");
+            return found.Merged ? (pr, found.HeadSha) : NotMerged(pr);
         }
 
-        return records.TryGetValue(pr, out var found) && found.Merged
-            ? (pr, found.HeadSha)
-            : SindriErrors.GraphBlockFailed.With($"board_settle: no stored record says {pr} merged; a record is stored at the next GitHub sync");
+        // why: the event starts the run at once, the stored record learns of the merge at the next GitHub sync (issue 5849)
+        if (BoardSettleTrigger.SaysMerged(trigger, card, out var head))
+        {
+            return (pr, head);
+        }
+
+        return closed.Value is null
+            ? SindriErrors.GraphBlockFailed.With($"board_settle: the stored GitHub records can't say whether {pr} merged (sindri doctor shows the source)")
+            : NotMerged(pr);
     }
+
+    private static Error NotMerged(string pr) => SindriErrors.GraphBlockFailed.With($"board_settle: no stored record says {pr} merged; a record is stored at the next GitHub sync");
 }

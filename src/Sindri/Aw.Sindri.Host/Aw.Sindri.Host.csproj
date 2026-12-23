@@ -43,6 +43,7 @@
     <ProjectReference Include="../../Judge/Aw.Judge.Infrastructure/Aw.Judge.Infrastructure.csproj" />
     <!-- Sindri's pull-request port over the forge (Host/Forge): Core is used for the ports; the compose edge in deps.yaml covers the file and GitHub adapters -->
     <ProjectReference Include="../../Forge/Aw.Forge.Core/Aw.Forge.Core.csproj" />
+    <ProjectReference Include="../../Packets/Aw.Packets.Core/Aw.Packets.Core.csproj" />
     <ProjectReference Include="../../Forge/Aw.Forge.Infrastructure/Aw.Forge.Infrastructure.csproj" />
     <ProjectReference Include="../Aw.Sindri.Workflows/Aw.Sindri.Workflows.csproj" />
     <ProjectReference Include="../../Embeddings/Aw.Embeddings/Aw.Embeddings.csproj" />

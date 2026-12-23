@@ -56,7 +56,7 @@ public abstract class BoardSettlePortContract
     [Fact]
     public Task A_hands_off_card_is_snd_board_003() => Refused(new BoardSettleCase(HandsOff: true), SindriErrors.CardHandsOff.Code);
 
-    /// <summary>The stored PR record decides.</summary>
+    /// <summary>A PR that closed without a merge settles nothing.</summary>
     /// <returns>The test.</returns>
     [Fact]
     public Task A_card_whose_pr_is_not_merged_is_snd_graph_102() => Refused(new BoardSettleCase(Merged: false), SindriErrors.GraphBlockFailed.Code);

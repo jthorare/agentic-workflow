@@ -11,36 +11,31 @@ namespace Aw.Sindri.Ui.Platform;
 /// A refusal before the upgrade is read as its close code: 409 SND-AGENT-015 as 4015, 404 SND-AGENT-016 as 4016; any other failure is null (a drop).
 /// A paired phone instead sends its credential as a header on the upgrade, where the remote port reads it; then 401 is 4401 and 503 is 4503.
 /// </summary>
-internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false) : ITerminalConnector
+internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false, TimeSpan? limit = null) : ITerminalConnector
 {
+    // why: a forwarded port can take the call and never answer; past this it is a drop, not a wait without end
+    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(15);
+
     /// <inheritdoc />
     public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
     {
-        var (api, provider, id, cols, rows) = (open.Api, open.Provider, open.Id, open.Cols, open.Rows);
 #pragma warning disable CA2000 // the Link returned owns the socket and disposes it; every path that returns no Link disposes it here
         var socket = new ClientWebSocket();
 #pragma warning restore CA2000
         socket.Options.CollectHttpResponseDetails = true;
         try
         {
-            var scheme = string.Equals(api.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
-            var path = $"/sindri/sessions/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}/terminal";
-            var held = await token.Read(cancellationToken).ConfigureAwait(false) ?? string.Empty;
-            if (onUpgrade)
-            {
-                socket.Options.Proxy = null;   // the credential goes to the forwarded port and nowhere else
-                socket.Options.SetRequestHeader("X-Sindri-Token", held);
-            }
-
-            await socket.ConnectAsync(new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, cancellationToken).ConfigureAwait(false);
-            var hello = TerminalSocketMessages.Hello(onUpgrade ? string.Empty : held, cols, rows);
-            await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
-            return new Link(socket);
+            return await Open(socket, open, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            socket.Dispose();
+            throw;
         }
         catch (OperationCanceledException)
         {
             socket.Dispose();
-            throw;
+            return null;
         }
         catch (WebSocketException)
         {
@@ -53,6 +48,31 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
             socket.Dispose();
             return null;
         }
+    }
+
+    private async Task<Link> Open(ClientWebSocket socket, TerminalOpen open, CancellationToken cancellationToken)
+    {
+        var (api, provider, id, cols, rows) = (open.Api, open.Provider, open.Id, open.Cols, open.Rows);
+        var scheme = string.Equals(api.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
+        var path = $"/sindri/sessions/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}/terminal";
+        var held = await token.Read(cancellationToken).ConfigureAwait(false) ?? string.Empty;
+        if (onUpgrade)
+        {
+            socket.Options.Proxy = null;   // the credential goes to the forwarded port and nowhere else
+            socket.Options.SetRequestHeader("X-Sindri-Token", held);
+        }
+
+        await Dial(socket, new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, cancellationToken).ConfigureAwait(false);
+        var hello = TerminalSocketMessages.Hello(onUpgrade ? string.Empty : held, cols, rows);
+        await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
+        return new Link(socket);
+    }
+
+    private async Task Dial(ClientWebSocket socket, Uri url, CancellationToken cancellationToken)
+    {
+        using var soon = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        soon.CancelAfter(limit ?? _limit);
+        await socket.ConnectAsync(url, soon.Token).ConfigureAwait(false);
     }
 
     // Two of HttpStatusCode's codes have a close code; every other one is a drop.

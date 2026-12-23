@@ -130,7 +130,7 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
 
     private async ValueTask<Result<IReadOnlyList<RequiredCheck>>> ReadChecks(string repo, int pr, bool required)
     {
-        var json = await Checks(repo, pr, required, "--json", "name,state,bucket").ConfigureAwait(false);
+        var json = await Checks(repo, pr, required, "--json", "name,state,bucket,link").ConfigureAwait(false);
         if (json.IsError || !json.Value.Text.Contains("unknown flag: --json", StringComparison.Ordinal))
         {
             return json.IsError ? json.Error : Read(json.Value.Text, json.Value.Out, GhJson.Checks);

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 /// The phone's Live Wall tab: one pane closed, two side by side from <see cref="TwoPaneWidth"/> points on, a pill per live session, and a swipe to the
 /// next. Only a shown pane has a terminal; leaving a pane or the tab closes it, so nothing streams that nobody sees.
 /// </summary>
-internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposable
+internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     internal const double TwoPaneWidth = 700;
 
@@ -19,11 +19,14 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
+    private const string Ended = "ended";
+
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
     private readonly Func<WallTarget, IWallTerminal> _open;
     private readonly List<(string Ref, IWallTerminal Terminal)> _terminals = [];
-    private IReadOnlyList<SessionRowView> _sessions = [];
+    private List<SessionRowView> _sessions = [];
     private string? _selected;
+    private string? _first;   // the leftmost shown session: a row that leaves before it doesn't move the panes
     private readonly TimeProvider _clock;
     private CancellationTokenSource? _reading;
     private string _pilled = string.Empty;
@@ -75,7 +78,13 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="width">The tab's width in points.</param>
     internal void SetWidth(double width)
     {
-        _columns = width >= TwoPaneWidth ? 2 : 1;
+        var columns = width >= TwoPaneWidth ? 2 : 1;
+        if (columns == _columns)
+        {
+            return;   // only the height changed, as when the keyboard comes up: the panes stay
+        }
+
+        (_columns, _first) = (columns, null);
         Sync();
     }
 
@@ -99,6 +108,14 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
         _reading?.Cancel();
         _reading?.Dispose();
         _reading = null;
+
+        // nobody sees an ended session's last screen any more, and Show must not open a terminal for it
+        _ = _sessions.RemoveAll(static s => string.Equals(s.State, Ended, StringComparison.Ordinal));
+        if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
+        {
+            _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;
+        }
+
         Sync();
     }
 
@@ -114,9 +131,9 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
             return;
         }
 
-        _sessions = read.Value.Sessions;
+        _sessions = KeepingEnded(read.Value.Sessions);
         Message = _sessions.Count == 0 ? NoSessions : string.Empty;
-        if (!_sessions.Any(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
+        if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
             _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;
         }
@@ -128,19 +145,51 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="session">The session's ref.</param>
     internal void Select(string session)
     {
-        _selected = session;
+        var at = IndexOf(session);
+        if (at >= 0)
+        {
+            Pick(session, _sessions[FirstShown(at)].Ref);
+        }
+    }
+
+    // why: ended rows left behind go before the panes are worked out, or a pane would open and close again as they leave
+    private void Pick(string session, string first)
+    {
+        if (!string.Equals(first, _first, StringComparison.Ordinal))
+        {
+            _ = _sessions.RemoveAll(s => string.Equals(s.State, Ended, StringComparison.Ordinal) && !string.Equals(s.Ref, session, StringComparison.Ordinal));
+        }
+
+        (_selected, _first) = (session, first);
         Sync();
     }
 
-    /// <summary>A swipe: the next pane, or the one before; it stops at the ends.</summary>
+    /// <summary>A swipe: the next screenful of panes, or the one before; it stops at the ends.</summary>
     /// <param name="by">+1 or -1.</param>
     internal void Step(int by)
     {
-        var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected ?? string.Empty);
-        if (at >= 0)
+        var at = IndexOf(_selected);
+        if (at < 0)
         {
-            Select(_sessions[Math.Clamp(at + by, 0, _sessions.Count - 1)].Ref);
+            return;
         }
+
+        // why: panes show a screenful at a time, so a step of one inside it would change nothing on the screen
+        var from = FirstShown(at);
+        var next = Math.Max(0, from + (by * _columns));
+        if (next != from && next < _sessions.Count)
+        {
+            Pick(_sessions[next].Ref, _sessions[next].Ref);
+        }
+    }
+
+    private int IndexOf(string? session) => _sessions.FindIndex(s => string.Equals(s.Ref, session, StringComparison.Ordinal));
+
+    // the screenful stays where it is while the picked session is on it; otherwise it is the picked one's page
+    private int FirstShown(int at)
+    {
+        var first = IndexOf(_first);
+        return first >= 0 && at >= first && at < first + _columns && first + _columns <= _sessions.Count ? first : at - (at % _columns);
     }
 
     public void Dispose() => Hide();
@@ -162,84 +211,19 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
         }
     }
 
-    // why: new pill buttons every few seconds would throw away how far the row is scrolled
-    private void Label(List<SessionRowView> wanted)
+    // why: a session that ends on screen stays where it was, so another one's terminal doesn't slide under the owner's finger
+    private List<SessionRowView> KeepingEnded(IReadOnlyList<SessionRowView> read)
     {
-        // lit: the panes on the screen, or the picked one while the tab is away
-        bool Lit(SessionRowView s) => wanted.Count > 0
-            ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
-            : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
-
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, s.State, Lit(s) ? "on" : string.Empty)));
-        if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
+        var rows = read.ToList();
+        for (var i = 0; i < _sessions.Count; i++)
         {
-            return;
-        }
-
-        _pilled = pilled;
-        Pills = [.. _sessions.Select(s => new WallPill(
-            NameOf(s),
-            ToneOf(s.State),
-            Lit(s),
-            new PhoneCommand(() => Select(s.Ref))))];
-    }
-
-    private void Sync()
-    {
-        var wanted = Wanted();
-        Label(wanted);
-        for (var i = _terminals.Count - 1; i >= 0; i--)
-        {
-            if (!wanted.Exists(s => string.Equals(s.Ref, _terminals[i].Ref, StringComparison.Ordinal)))
+            var old = _sessions[i];
+            if (_terminals.Exists(t => string.Equals(t.Ref, old.Ref, StringComparison.Ordinal)) && !rows.Exists(r => string.Equals(r.Ref, old.Ref, StringComparison.Ordinal)))
             {
-                _terminals[i].Terminal.Dispose();
-                _terminals.RemoveAt(i);
-                Panes.RemoveAt(i);
+                rows.Insert(Math.Min(i, rows.Count), old with { State = Ended });
             }
         }
 
-        for (var i = 0; i < wanted.Count; i++)
-        {
-            var at = _terminals.FindIndex(t => string.Equals(t.Ref, wanted[i].Ref, StringComparison.Ordinal));
-            if (at >= 0)
-            {
-                if (at != i)
-                {
-                    var moved = _terminals[at];
-                    _terminals.RemoveAt(at);
-                    _terminals.Insert(i, moved);
-                    Panes.Move(at, i);
-                }
-
-                continue;
-            }
-
-            var terminal = _open(new WallTarget(wanted[i].Provider, wanted[i].Id));
-            _terminals.Insert(i, (wanted[i].Ref, terminal));
-            Panes.Insert(i, new WallPane(terminal.View));
-        }
-
-        for (var i = 0; i < wanted.Count; i++)
-        {
-            Panes[i].Say(NameOf(wanted[i]), WordOf(wanted[i].State), ToneOf(wanted[i].State));
-        }
+        return rows;
     }
-
-    private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
-
-    private static string NameOf(SessionRowView s) => s.Title is { Length: > 0 } title ? title : s.ProviderLabel;
-
-    // why: whole pages of panes, so picking the neighbor that already shows moves nothing
-    private List<SessionRowView> Wanted()
-    {
-        var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected ?? string.Empty);
-        return !_shown || at < 0 ? [] : [.. _sessions.Skip(at - (at % _columns)).Take(_columns)];
-    }
-
-    private static PhoneTone ToneOf(string state) => state switch
-    {
-        "running" => PhoneTone.Ok,
-        "asking" => PhoneTone.Warning,
-        _ => PhoneTone.Neutral,
-    };
 }
