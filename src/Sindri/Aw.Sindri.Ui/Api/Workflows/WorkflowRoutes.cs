@@ -33,6 +33,8 @@ internal static class WorkflowRoutes
 
     internal static string HandBack(string runId, string node) => $"{Run(runId)}/nodes/{Uri.EscapeDataString(node)}/handback";
 
+    internal static string Answer(string runId, string node) => $"{Run(runId)}/nodes/{Uri.EscapeDataString(node)}/answer";
+
     internal static string Blocks() => $"{Root}/blocks";
 
     internal static string Ops(string slug) => $"{One(slug)}/ops";

@@ -25,4 +25,8 @@ internal sealed record NodeRunView(NodeId Node, int ItemIndex, string Status, Js
     /// <summary>True when a re-run copied this row from its source run instead of running the step again (#4785); left out when false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Restored { get; init; }
+
+    /// <summary>The question this step waits on the owner for; left out when it asks none (issue 5813).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StepQuestion? Question { get; init; }
 }
