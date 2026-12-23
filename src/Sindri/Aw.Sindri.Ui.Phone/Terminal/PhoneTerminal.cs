@@ -38,7 +38,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private bool _followPosted;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
-    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target)
+    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
     {
         (_connector, _address, _target, _whileOpen) = (connector, address, target, _closed.Token);
         _input = new TerminalInput(Send, () => _ = Paste()) { Enabled = false };

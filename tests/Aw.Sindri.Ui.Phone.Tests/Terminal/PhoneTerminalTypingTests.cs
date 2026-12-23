@@ -10,6 +10,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -299,7 +300,7 @@ public sealed class PhoneTerminalTypingTests
         link.Say(Screen(80));
         await Until(() => scroll.Offset.Y > 100);
         var middle = scroll.TranslatePoint(new Point(scroll.Bounds.Width / 2, scroll.Bounds.Height / 2), window)!.Value;
-        window.FocusManager!.Focus(focused: null);
+        _ = window.FocusManager!.Focus((IInputElement?)null);
 
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
@@ -310,6 +311,108 @@ public sealed class PhoneTerminalTypingTests
         window.MouseWheel(middle, new Vector(0, 3));
         Dispatcher.UIThread.RunJobs();
         Assert.True(scroll.Offset.Y < before, string.Create(CultureInfo.InvariantCulture, $"{scroll.Offset.Y} of {before}"));
+        window.Close();
+    });
+
+    [Fact]
+    public Task With_two_terminals_the_one_with_the_keyboard_shows_it_and_a_key_bar_tap_moves_it() => OnUi(async () =>
+    {
+        var one = _terminals.Add();
+        using var left = Open();
+        var two = _terminals.Add();
+        using var right = Open();
+        var window = new Window { Width = 866, Height = 669, Content = new UniformGrid { Rows = 1, Children = { left.View, right.View } } };
+        window.Show();
+        one.Say(Screen(10));
+        two.Say(Screen(10));
+        await Until(() => Named<Button>(left, "Esc").IsEffectivelyEnabled && Named<Button>(right, "Esc").IsEffectivelyEnabled);
+
+        Tap(left, "Type");
+        Assert.Equal((true, false), (Marked(left), Marked(right)));
+        Tap(right, "Esc");
+        Assert.Equal((false, true), (Marked(left), Marked(right)));
+        Assert.True(Named<TextBox>(right, "Terminal input").IsFocused);
+        window.Close();
+    });
+
+    private static bool Marked(PhoneTerminal terminal)
+    {
+        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+        Assert.Equal(pane.HasPaneFocus, Named<Button>(terminal, "Type").Classes.Contains("primary"));
+        return pane.HasPaneFocus;
+    }
+
+    [Fact]
+    public Task Typed_text_with_a_line_break_in_it_goes_as_a_paste() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+
+        window.KeyTextInput("cd /tmp\nls\n");
+
+        Assert.Equal(["""{"t":"paste","text":"cd /tmp\nls\n"}"""], _terminals.Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Pasting_more_than_one_line_asks_first_and_one_line_goes_straight_in() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        await window.Clipboard!.SetTextAsync("one\ntwo\nthree\n");
+
+        Tap(terminal, "Paste");
+        await Until(() => Words(terminal).Contains("Paste 3 lines?", StringComparer.Ordinal));
+        Assert.Empty(_terminals.Sent);
+        Tap(terminal, "Paste the lines");
+        await window.Clipboard!.SetTextAsync("ls\n");
+        Tap(terminal, "Paste");
+        await Until(() => _terminals.Sent.Count == 2);
+
+        Assert.Equal(["""{"t":"paste","text":"one\ntwo\nthree\n"}""", """{"t":"paste","text":"ls"}"""], _terminals.Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    private static IEnumerable<string?> Words(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text);
+
+    [Fact]
+    public Task Ctrl_with_a_key_that_has_no_chord_sends_nothing() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+
+        Tap(terminal, "Ctrl");
+        window.KeyTextInput("[");
+        Tap(terminal, "Ctrl");
+        Tap(terminal, "Left");
+        window.KeyTextInput("a");
+
+        Assert.Equal(["""{"t":"key","text":"a"}"""], _terminals.Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_link_that_says_nothing_for_20_seconds_counts_as_dropped() => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        var link = _terminals.Add();
+        _ = _terminals.Add();
+        using var terminal = new PhoneTerminal(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"), clock);
+        var window = await Live(terminal, link);
+
+        clock.Advance(TimeSpan.FromSeconds(15));
+        link.Say("""{"t":"ping"}""");
+        await Until(() => _terminals.Sent.Count == 1);
+        clock.Advance(TimeSpan.FromSeconds(15));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        clock.Advance(TimeSpan.FromSeconds(6));
+
+        await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        Assert.Equal(2, _terminals.Opened.Count);
         window.Close();
     });
 
