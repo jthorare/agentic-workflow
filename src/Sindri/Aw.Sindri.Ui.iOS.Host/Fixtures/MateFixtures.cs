@@ -23,7 +23,7 @@ internal static class MateFixtures
     ];
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'stopped' or 'none'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped' or 'none'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {

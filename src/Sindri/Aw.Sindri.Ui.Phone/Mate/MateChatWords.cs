@@ -31,7 +31,8 @@ internal static partial class MateChatWords
     /// <summary>Whether the agent would run a text as its own command. Sindri refuses such a text too.</summary>
     /// <param name="text">The text.</param>
     /// <returns>True when its first visible character is '/' or '!'.</returns>
-    internal static bool IsCommand(string? text) => text is null;
+    internal static bool IsCommand(string? text) =>
+        (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && c != '\uFEFF') is '/' or '!';
 
     /// <summary>The web pages a message names, https only. Each shows its whole address, so nothing hides behind a word.</summary>
     /// <param name="text">The message.</param>

@@ -67,6 +67,11 @@ internal static class PhoneFixtures
         ["9g-mate-new-conversation"] = () => Mate("new"),
         ["9h-mate-stopped"] = () => Mate("stopped"),
         ["9i-mate-no-chat"] = () => Mate("none"),
+        ["9j-mate-command"] = () => Mate("command", static tab =>
+        {
+            tab.Chat.Draft = "/clear";
+            return tab.Chat.Send;
+        }),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
         ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", empty: true),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),

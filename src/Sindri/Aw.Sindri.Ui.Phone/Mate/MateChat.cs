@@ -60,7 +60,15 @@ internal sealed class MateChat : ObservableObject
     public bool CanSend => HasChat && !IsOff && !IsAsking && !_sending && !string.IsNullOrWhiteSpace(Draft);
 
     /// <summary>Gets why the last text wasn't sent, or null.</summary>
-    public string? Note { get; private set => Set(ref field, value); }
+    public string? Note
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(NeedsTerminal));
+        }
+    }
 
     /// <summary>Gets a value indicating whether the last text is one that only the terminal takes.</summary>
     public bool NeedsTerminal => Is(Note, MateChatWords.OnlyThere);
@@ -194,6 +202,12 @@ internal sealed class MateChat : ObservableObject
     {
         if (!CanSend || _conversation is not { } conversation)
         {
+            return;
+        }
+
+        if (MateChatWords.IsCommand(Draft))
+        {
+            Note = MateChatWords.OnlyThere;
             return;
         }
 
