@@ -242,7 +242,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
 
     // why: a session that ends on screen stays where it was, so another one's terminal doesn't slide under the owner's finger
-    private IReadOnlyList<SessionRowView> KeepingEnded(IReadOnlyList<SessionRowView> read)
+    private List<SessionRowView> KeepingEnded(IReadOnlyList<SessionRowView> read)
     {
         var rows = read.ToList();
         for (var i = 0; i < _sessions.Count; i++)

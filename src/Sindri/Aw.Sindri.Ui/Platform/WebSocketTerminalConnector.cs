@@ -19,26 +19,13 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
     /// <inheritdoc />
     public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
     {
-        var (api, provider, id, cols, rows) = (open.Api, open.Provider, open.Id, open.Cols, open.Rows);
 #pragma warning disable CA2000 // the Link returned owns the socket and disposes it; every path that returns no Link disposes it here
         var socket = new ClientWebSocket();
 #pragma warning restore CA2000
         socket.Options.CollectHttpResponseDetails = true;
         try
         {
-            var scheme = string.Equals(api.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
-            var path = $"/sindri/sessions/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}/terminal";
-            var held = await token.Read(cancellationToken).ConfigureAwait(false) ?? string.Empty;
-            if (onUpgrade)
-            {
-                socket.Options.Proxy = null;   // the credential goes to the forwarded port and nowhere else
-                socket.Options.SetRequestHeader("X-Sindri-Token", held);
-            }
-
-            await Dial(socket, new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, cancellationToken).ConfigureAwait(false);
-            var hello = TerminalSocketMessages.Hello(onUpgrade ? string.Empty : held, cols, rows);
-            await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
-            return new Link(socket);
+            return await Open(socket, open, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -61,6 +48,24 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
             socket.Dispose();
             return null;
         }
+    }
+
+    private async Task<Link> Open(ClientWebSocket socket, TerminalOpen open, CancellationToken cancellationToken)
+    {
+        var (api, provider, id, cols, rows) = (open.Api, open.Provider, open.Id, open.Cols, open.Rows);
+        var scheme = string.Equals(api.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
+        var path = $"/sindri/sessions/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}/terminal";
+        var held = await token.Read(cancellationToken).ConfigureAwait(false) ?? string.Empty;
+        if (onUpgrade)
+        {
+            socket.Options.Proxy = null;   // the credential goes to the forwarded port and nowhere else
+            socket.Options.SetRequestHeader("X-Sindri-Token", held);
+        }
+
+        await Dial(socket, new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, cancellationToken).ConfigureAwait(false);
+        var hello = TerminalSocketMessages.Hello(onUpgrade ? string.Empty : held, cols, rows);
+        await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
+        return new Link(socket);
     }
 
     private async Task Dial(ClientWebSocket socket, Uri url, CancellationToken cancellationToken)

@@ -27,7 +27,7 @@ public sealed class KeyReadFailureTests
 
             var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text ?? string.Empty);
             Assert.Contains(words, static w => w.Contains("keychain is locked", StringComparison.Ordinal));
-            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), static b => b is { IsEffectivelyVisible: true, Content: "Retry" });
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Retry", StringComparison.Ordinal));
             window.Close();
             return true;
         },
