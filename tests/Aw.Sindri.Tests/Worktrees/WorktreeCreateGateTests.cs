@@ -67,6 +67,30 @@ public sealed class WorktreeCreateGateTests
         Assert.Equal("feat/twice", Assert.Single(await rig.Tracked()).Branch);
     }
 
+    // why: a git that is killed in its checkout leaves a locked tree with an empty index, and the next create of the branch would hand that out as good
+    [Fact]
+    public async Task A_caller_that_leaves_while_git_makes_the_tree_does_not_end_git_and_the_tree_is_tracked()
+    {
+        using var rig = await WorktreeRig.Create();
+        var git = HoldGit(rig, "feat/left");
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var first = rig.Create(WorktreeRig.Human(), "feat/left", caller.Token).AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        var second = rig.Create(WorktreeRig.Human(), "feat/left").AsTask();
+        await caller.CancelAsync();
+        git.Go.SetResult();
+        var one = await first.WaitAsync(_patience, TimeProvider.System, Token);
+        var two = await second.WaitAsync(_patience, TimeProvider.System, Token);
+
+        Assert.True(one.IsSuccess);   // git went on to its end, and so did the record
+        Assert.False(git.Ended);
+        Assert.True(two.IsSuccess);
+        Assert.Equal(one.Value.WorktreeId, two.Value.WorktreeId);
+        Assert.Equal(1, git.Calls);
+        Assert.Equal("feat/left", Assert.Single(await rig.Tracked()).Branch);
+    }
+
     [Fact]
     public async Task A_remove_of_a_tree_git_is_making_again_is_refused()
     {
@@ -137,6 +161,9 @@ public sealed class WorktreeCreateGateTests
 
         public TaskCompletionSource Go { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>True when the token git was given had ended by the time the test let git go: the real git would have been killed.</summary>
+        public bool Ended { get; set; }
+
         public void Count() => _ = Interlocked.Increment(ref _calls);
     }
 
@@ -154,7 +181,9 @@ public sealed class WorktreeCreateGateTests
 
             git.Count();
             _ = git.Reached.TrySetResult();
-            await git.Go.Task.WaitAsync(cancellationToken);
+            await git.Go.Task;
+            git.Ended = cancellationToken.IsCancellationRequested;
+            cancellationToken.ThrowIfCancellationRequested();
             if (git.Fail is { } error)
             {
                 return error;

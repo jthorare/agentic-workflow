@@ -149,6 +149,10 @@ internal sealed class WorktreeRig : IDisposable
     internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null, bool reuseClean = false) =>
         CreateService(caller, DecorateInspector?.Invoke(Inspector) ?? Inspector).Handle(new CreateWorktreeRequest(branch, repo, issue, from, reuseClean), TestContext.Current.CancellationToken);
 
+    /// <summary>A create whose caller the test can take away: <paramref name="caller"/>'s token is the request's (issue 5975).</summary>
+    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, CancellationToken leaving) =>
+        CreateService(caller, DecorateInspector?.Invoke(Inspector) ?? Inspector).Handle(new CreateWorktreeRequest(branch, Repo: null, Issue: null, Base: null, ReuseClean: false), leaving);
+
     private CreateWorktreeService CreateService(CallerContext caller, IWorktreeInspector inspector) =>
         new(Access(caller), Launch, inspector, Clock, new WorktreeCreateClaims(_registry, Tracking, inspector, Gate, Creations, Removals));
 
