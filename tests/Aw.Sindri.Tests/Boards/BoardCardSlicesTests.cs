@@ -19,12 +19,17 @@ public sealed class BoardCardSlicesTests
 
     private static UpsertBoardCardService Upsert(BoardCardsHarness h) => new(h.Cards(), h.Boards.Slice.Callers);
 
+    private sealed class NothingSaid : IAgentLastMessage
+    {
+        public ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+    }
+
     private static GetBoardCardService Read(BoardCardsHarness h)
     {
         var none = new NoCardReplies();
         var views = h.Boards.Views.Views;
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none);
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets));
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid()));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -127,6 +132,36 @@ public sealed class BoardCardSlicesTests
             [EventTypes.BoardCardAdded, EventTypes.BoardCardPrBound, EventTypes.BoardCardLinked, EventTypes.BoardCardReopened],
             written.Select(static e => e.Envelope.Type), StringComparer.Ordinal);
         Assert.All(written, static e => Assert.StartsWith("human:", e.Envelope.Actor, StringComparison.Ordinal));
+    }
+
+    // issue 5809: a '#number' at the start of a typed title, or a linked issue URL, gives the card its issue key
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("#5230 some title", "GH-5230")]
+    [InlineData("https://github.com/acme/api/issues/41 login times out", "GH-41")]
+    [InlineData("Fix the #2 crash", null)]
+    public async Task A_typed_title_that_names_an_issue_gives_the_card_its_key(string title, string? key)
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+
+        var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, title, LocalKey: "typed"), Token);
+
+        Assert.Equal(key, added.Value.Card.IssueKey);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Linking_an_issue_url_gives_a_card_without_a_key_that_issues_key()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "linked"), Token)).Value.Card.Id.Value;
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers);
+
+        var first = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/41"), Token);
+        var second = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/42"), Token);
+
+        Assert.Equal("GH-41", first.Value.Card.IssueKey);
+        Assert.Equal("GH-41", second.Value.Card.IssueKey);   // the first key stays
     }
 
     [Fact, Trait("Lane", "unit")]

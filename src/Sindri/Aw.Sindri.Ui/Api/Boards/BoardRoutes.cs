@@ -12,6 +12,9 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/board-cards/move: move a card to another column.</summary>
     internal const string CardMove = "/sindri/board-cards/move";
 
+    /// <summary>POST /sindri/board-cards/link: link an issue or a PR to a card.</summary>
+    internal const string CardLink = "/sindri/board-cards/link";
+
     /// <summary>POST /sindri/board-cards/hands-off: toggle a card's hands-off flag.</summary>
     internal const string CardHandsOff = "/sindri/board-cards/hands-off";
 

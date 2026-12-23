@@ -6950,3 +6950,11 @@ override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.GetHashCode() -> i
 override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.ToString() -> string!
 static Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.operator !=(Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? left, Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? right) -> bool
 static Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.operator ==(Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? left, Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? right) -> bool
+Aw.Sindri.Features.Boards.CardReplyState.LastMessage.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.LastMessage.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.Boards.CardReplyState.Choices.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Observed.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.Observed.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Recommended.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.Recommended.init -> void
