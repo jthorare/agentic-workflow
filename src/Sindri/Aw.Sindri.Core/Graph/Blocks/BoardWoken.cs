@@ -6,4 +6,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Branch">The output the node leaves by.</param>
 /// <param name="Card">The pull request's card, or null when no card holds it.</param>
 /// <param name="Reason">Why, in one sentence for the run page.</param>
-public sealed record BoardWoken(BoardWakeBranch Branch, BoardCardId? Card, string Reason);
+public sealed record BoardWoken(BoardWakeBranch Branch, BoardCardId? Card, string Reason)
+{
+    /// <summary>Gets a value indicating whether somebody still has to be woken for this commit, only not now, so the run asks again. No second event comes for it.</summary>
+    public bool AskAgain { get; init; }
+}

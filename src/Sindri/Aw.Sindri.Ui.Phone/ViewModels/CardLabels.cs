@@ -30,6 +30,10 @@ internal static class CardLabels
 
     internal const string Gone = "This card left the column. Pick another from the list.";
 
+    internal const string NotLeftBehind = "This PR isn't left behind anymore. Pick another from the list.";
+
+    internal const string BackToLeftBehind = "Back to PRs left behind";
+
     internal const string AnotherAgent = "Another agent works on this card now. Check your text before you send it.";
 
     internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";

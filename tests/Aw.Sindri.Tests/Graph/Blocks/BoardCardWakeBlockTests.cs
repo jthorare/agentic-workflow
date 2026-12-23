@@ -48,6 +48,20 @@ public sealed class BoardCardWakeBlockTests
         Assert.Equal(string.Empty, done.Value.Outputs["cardId"]?.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Says_in_its_output_that_the_run_has_to_ask_again()
+    {
+        _port.Put("acme/api#42", _card, new BoardWakeCase());
+        _port.BusyFor = 1;
+        var block = new BoardCardWakeBlock(_port);
+
+        var busy = await block.Execute(BlockFakes.Context(Config()), Token);
+        var free = await block.Execute(BlockFakes.Context(Config()), Token);
+
+        Assert.True(busy.Value.Outputs["askAgain"]?.GetValue<bool>());
+        Assert.False(free.Value.Outputs["askAgain"]?.GetValue<bool>());
+    }
+
     [Theory]
     [InlineData("not a pull request", "abc1234")]
     [InlineData("acme/api#42", "abc1234; rm")]   // the commit goes into the line an agent reads

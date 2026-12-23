@@ -202,6 +202,23 @@ public sealed class RefreshStormGateTests
         Assert.Equal(5, api.MapPublishCalls);
     }
 
+    [Theory]
+    [InlineData("context.model.called", 1)]
+    [InlineData("context.sources.synced", 1)]
+    [InlineData("context.map.held", 2)]
+    [InlineData("codeindex.built", 2)]
+    [InlineData("profile.changed", 2)]
+    public async Task The_maps_publish_state_is_read_again_only_after_an_event_that_can_change_it(string type, int reads)   // 1,342 of the first two in 15 h cost most of 806 reads (#5996)
+    {
+        var (shell, api, clock) = CreateShell();
+        await shell.Health.RefreshViews(_url, Ct);
+
+        shell.Health.Event(new EventView(2, type, clock.GetUtcNow()));
+        await shell.Health.RefreshViews(_url, Ct);
+
+        Assert.Equal(reads, api.MapPublishCalls);
+    }
+
     [Fact]
     public async Task Failed_initial_reads_do_not_commit_watermarks_and_retry_on_next_tick()
     {

@@ -160,7 +160,7 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.MoveToColumn => ExecuteMoveQuickActionAsync(action.TargetColumn, cancellationToken),
         BoardCardQuickActionKind.ToggleHandsOff => ExecuteHandsOffQuickActionAsync(action.HandsOffValue ?? !IsHandsOff, cancellationToken),
         BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
-        BoardCardQuickActionKind.OpenInRex => ExecuteOpenRexQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.OpenInRex => OpenInRex(cancellationToken),
         BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
         _ => Task.CompletedTask,
     };
@@ -257,19 +257,6 @@ internal sealed partial class BoardCardViewModel
         if (!await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true))
         {
             NoteText = Labels.BoardLinkRefused;
-        }
-    }
-
-    private async Task ExecuteOpenRexQuickActionAsync(CancellationToken cancellationToken)
-    {
-        var failed = RexBlock is { } block
-            ? await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true)
-            : PrimarySessionId is { Length: > 0 } session
-                ? await (_ports.FocusRexSession ?? _ports.FocusRex)(session, cancellationToken).ConfigureAwait(true)
-                : null;
-        if (failed is not null)
-        {
-            NoteText = Labels.BoardRexFailed(failed);
         }
     }
 

@@ -11,6 +11,7 @@ You never send positions. Sindri lays the graph out itself.
 | `name` | yes | The workflow's name for people. |
 | `description` | no | What the workflow is for. |
 | `concurrency` | no | How runs overlap: `one-per-workflow` (the default), `queue` or `unlimited`. See the concurrency page. |
+| `maxRuns` | no | With `queue`, how many runs work at once: a whole number above 0. One without it. See the concurrency page. |
 | `resources` | no | A named `database`, and a default `sandbox` size (`memory`, `wall`) for agent blocks. |
 | `budget` | no | `{ "tokens": N }`: the most tokens one run's `prompt`, `run_agent` and `run_skill` nodes may use. See "Token budget" below. |
 | `result` | no | The id of the node whose output is the run's result, what `run_workflow` and `workflow_result` read. With no `result`, the result holds every node no edge leaves. See "The run's result". |

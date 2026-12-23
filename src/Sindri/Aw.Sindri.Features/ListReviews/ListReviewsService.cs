@@ -9,16 +9,16 @@ namespace Aw.Sindri.Features.ListReviews;
 
 /// <summary>
 /// The Reviews list (PR review page spec §6.1): rows, groups, the waiting count and whether a PR claims a doc come from the stored PR records (<see cref="IReviewFacts"/>); a row's CI and open required
-/// checks come from the per-head summary (<see cref="ReviewSummaryReader"/>). The login is the approved profile's <c language="text">review.login</c> when set, else the GitHub connection's login; with neither the list is the login prompt. With no usable GitHub connection the list is one connect action.
+/// checks come from the stored per-head summary (<see cref="StoredReviewSummaries"/>), so the list never waits for the forge. The login is the approved profile's <c language="text">review.login</c> when set, else the GitHub connection's login; with neither the list is the login prompt. With no usable GitHub connection the list is one connect action.
 /// </summary>
 /// <param name="approvals">The approved profile.</param>
 /// <param name="facts">The stored PR records and the sources' state.</param>
 /// <param name="projects">The project names for the sections.</param>
-/// <param name="summaries">The per-head summaries.</param>
+/// <param name="summaries">The stored per-head summaries.</param>
 /// /// <param name="account">The GitHub connection: its state, /user login and the connect action.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="clock">The clock.</param>
-internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFacts facts, IReviewProjects projects, ReviewSummaryReader summaries, ReviewAccountReader account, IProjectorStatus status, TimeProvider clock)
+internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFacts facts, IReviewProjects projects, StoredReviewSummaries summaries, ReviewAccountReader account, IProjectorStatus status, TimeProvider clock)
     : IService<ListReviewsRequest, ListReviewsResponse>
 {
     public async ValueTask<Result<ListReviewsResponse>> Handle(ListReviewsRequest request, CancellationToken cancellationToken)

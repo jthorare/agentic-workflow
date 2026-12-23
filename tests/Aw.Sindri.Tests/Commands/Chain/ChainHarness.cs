@@ -72,6 +72,7 @@ internal sealed class ChainHarness : IAsyncDisposable
             .AddSingleton(Latch)
             .AddSingleton<IProjectorStatus>(Progress)
             .AddSingleton<ILogger<AuditTrail>>(Log)
+            .AddSingleton<ILogger<CommandGateLock>>(GateLog)
             .AddScoped<IValidator<FixtureCommand>, FixtureValidator>().AddCommand<FixtureCommand, CommandAccepted, FixtureService>()
             .AddScoped<IValidator<StopProcessRequest>, AcceptAllValidator<StopProcessRequest>>().AddStopCommand<StopProcessRequest, StopProcessResponse, StopProcessService>()
             .AddSingleton<IOpenRuns>(new FixedOpenRuns()).AddSingleton<IBuildStamps>(new FixedBuildStamps()).AddScoped(serveStop ?? (static sp => ActivatorUtilities.CreateInstance<ServeStopPort>(sp)))
@@ -95,6 +96,9 @@ internal sealed class ChainHarness : IAsyncDisposable
     public FixtureLatch Latch { get; } = new();
 
     public ListLogger<AuditTrail> Log { get; } = new();
+
+    /// <summary>What the command gate logged: a hold over 5 s (issue 5975).</summary>
+    public ListLogger<CommandGateLock> GateLog { get; } = new();
 
     /// <summary>The events recorded so far, oldest first.</summary>
     public IReadOnlyList<LedgerEvent> Events => H.Store.Events;

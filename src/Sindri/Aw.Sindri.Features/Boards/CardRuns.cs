@@ -31,7 +31,7 @@ internal static class CardRuns
             return board;
         }
 
-        var runs = progress?.Runs is { } kept ? await kept.Read(views, cancellationToken).ConfigureAwait(false) : await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        var runs = await ReadRuns(progress, views, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
         {
             return runs.Error;
@@ -60,6 +60,9 @@ internal static class CardRuns
             SessionOnly = sessionOnly,
         };
     }
+
+    private static ValueTask<Result<CardRunLookup>> ReadRuns(CardRunProgressReader? progress, IViewReader views, CancellationToken cancellationToken) =>
+        progress?.Runs is { } kept ? kept.Read(views, cancellationToken) : CardRunIndex.Fresh(views, cancellationToken);
 
     // says of each failed run on a done card whether it is old news or a failure of what Done started
     private static async ValueTask<Result<List<BoardCardView>>> MarkBeforeDone(List<BoardCardView> cards, IViewReader views, CancellationToken cancellationToken)

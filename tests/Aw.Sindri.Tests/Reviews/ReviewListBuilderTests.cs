@@ -175,7 +175,7 @@ public sealed class ReviewListBuilderTests
     {
         var row = RowFor(summary: null);
 
-        Assert.Equal("notRead", row.RequiredState);
+        Assert.Equal((ReviewCi.NotRead, "notRead"), (row.Ci, row.RequiredState));
         Assert.Null(row.RequiredOpen);
     }
 

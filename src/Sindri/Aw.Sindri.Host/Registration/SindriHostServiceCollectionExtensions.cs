@@ -98,6 +98,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
         .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)
+        .AddHostedService<ReviewHeadHost>()   // the Reviews list's CI, read from the forge behind the list (#5996)
         .AddHostedService<ProfileWatch>()
         .AddSingleton<IFolderWatch, FileFolderWatch>().AddSingleton<NoteFolder>().AddSingleton<NotePasses>().AddSingleton<TodoEventTail>()
         .AddHostedService<TodoNoteWatch>()
@@ -105,5 +106,6 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ContextWarmHost>()
         .AddHostedService<SpendWarmHost>()
         .AddHostedService<LauncherHost>()
+        .AddHostedService<MateHost>()   // the Mate comes back after a control plane restart (issue 5966)
         .AddHostedService<LeaseRenewer>();
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -69,7 +70,7 @@ public sealed class MateDrawerTests : IDisposable
     [Fact]
     public async Task A_refused_start_shows_the_refusal_and_the_mate_stays_stopped()
     {
-        _server.RestartMateError = new Kernel.Error("SND-MATE-002", Kernel.ErrorKind.Unavailable, "The Centralized Mate could not be started");
+        _server.RestartMateError = new Error("SND-MATE-002", ErrorKind.Unavailable, "The Centralized Mate could not be started");
         var drawer = Drawer();
         drawer.Open();
         await Eventually(() => !drawer.IsBusy && drawer.StatusText.Length > 0);
@@ -139,6 +140,23 @@ public sealed class MateDrawerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_running_mate_that_began_a_new_conversation_says_why_and_a_resumed_one_says_nothing()
+    {
+        const string why = "This is a new conversation: the last one could not be resumed, its agent ended at once.";
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach", Note: why);
+        var drawer = Drawer();
+
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        var said = drawer.Note;
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach");
+        await drawer.Start();
+
+        Assert.Equal(why, said);
+        Assert.Equal(string.Empty, drawer.Note);
+    }
+
+    [Fact]
     public async Task Keys_reach_the_running_mates_socket_and_the_fitted_size_is_what_the_next_attach_opens_at()
     {
         _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach");
@@ -194,5 +212,39 @@ public sealed class MateDrawerTests : IDisposable
         Assert.True(drawer.CanOpenInRex);
         await drawer.OpenInRex();
         Assert.Contains("focus block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", _server.BoardCallLog, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refused_open_in_rex_says_why_on_the_mate_drawer()
+    {
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "rex", "rex focus", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+        _server.FocusRexError = new Error("SND-BOARD-005", ErrorKind.Unavailable, "turn on Remote Control");
+        var drawer = Drawer();
+
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        await drawer.OpenInRex();
+
+        Assert.Contains("Remote Control", drawer.RexNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_second_press_while_rex_opens_asks_once_and_the_first_says_it_is_opening()
+    {
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "rex", "rex focus", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+        var drawer = Drawer();
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall("focus block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", answer.Task);
+
+        var first = drawer.OpenInRex();
+        Assert.Equal("Opening Rex...", drawer.RexNote);
+        var second = drawer.OpenInRex();
+        answer.SetResult();
+        await Task.WhenAll(first, second);
+
+        _ = Assert.Single(_server.BoardCallLog, static call => call.StartsWith("focus ", StringComparison.Ordinal));
+        Assert.Empty(drawer.RexNote);
     }
 }

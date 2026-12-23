@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Views;
+using Aw.Sindri.Ui.Views.Layout;
 using Aw.Sindri.Ui.Views.Shell;
 using Aw.Sindri.Ui.Views.Terminal;
 

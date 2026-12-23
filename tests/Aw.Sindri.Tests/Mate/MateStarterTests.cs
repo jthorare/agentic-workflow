@@ -55,7 +55,7 @@ public sealed class MateStarterTests : IDisposable
         _environment.Set("GEMINI_API_KEY", "test-key");
         var starter = Starter(ProfileWith(AgentId.From("antigravity")));
 
-        var started = await starter.Start(4321, ct);
+        var started = await starter.Start(4321, resume: null, ct);
 
         Assert.False(started.IsError);
         var session = Assert.Single(_host.Started);
@@ -90,7 +90,7 @@ public sealed class MateStarterTests : IDisposable
         var rex = new CapturingRexHost();
         var starter = Starter(ProfileWith(AgentId.From("antigravity")), rex);
 
-        var started = await starter.Start(4455, ct);
+        var started = await starter.Start(4455, resume: null, ct);
 
         Assert.False(started.IsError);
         Assert.Empty(_host.Started);
@@ -110,7 +110,7 @@ public sealed class MateStarterTests : IDisposable
         _environment.Set("OPENAI_API_KEY", "sk-test");
         var starter = Starter(ProfileWith(AgentId.From("codex")));
 
-        var started = await starter.Start(4567, ct);
+        var started = await starter.Start(4567, resume: null, ct);
 
         Assert.False(started.IsError);
         var session = Assert.Single(_host.Started);
@@ -128,7 +128,7 @@ public sealed class MateStarterTests : IDisposable
     public async Task Claude_code_target_preserves_claude_mcp_flags()
     {
         var ct = TestContext.Current.CancellationToken;
-        var started = await Starter(ProfileWith(AgentId.From("claude-code"))).Start(4111, ct);
+        var started = await Starter(ProfileWith(AgentId.From("claude-code"))).Start(4111, resume: null, ct);
 
         Assert.False(started.IsError);
         var session = Assert.Single(_host.Started);
@@ -145,7 +145,7 @@ public sealed class MateStarterTests : IDisposable
     public async Task Missing_profile_or_empty_target_falls_back_to_claude_code()
     {
         var ct = TestContext.Current.CancellationToken;
-        var missingProfile = await Starter(new InMemoryProfiles()).Start(4222, ct);
+        var missingProfile = await Starter(new InMemoryProfiles()).Start(4222, resume: null, ct);
 
         Assert.False(missingProfile.IsError);
         var first = Assert.Single(_host.Started);
@@ -153,9 +153,9 @@ public sealed class MateStarterTests : IDisposable
         Assert.Equal("claude", first.Argv[0]);
         Assert.Contains("--strict-mcp-config", first.Argv, StringComparer.Ordinal);
 
-        _ = await _host.Stop(missingProfile.Value, ct);
+        _ = await _host.Stop(new HostRef(HostKind.Tmux, "snd-mate"), ct);
 
-        var nullTarget = await Starter(ProfileWith(target: null)).Start(4223, ct);
+        var nullTarget = await Starter(ProfileWith(target: null)).Start(4223, resume: null, ct);
 
         Assert.False(nullTarget.IsError);
         Assert.Equal(2, _host.Started.Count);
@@ -168,7 +168,7 @@ public sealed class MateStarterTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var starter = Starter(ProfileWith(AgentId.From("antigravity")), rex: null, _claude);
 
-        var started = await starter.Start(4321, ct);
+        var started = await starter.Start(4321, resume: null, ct);
 
         Assert.True(started.IsError);
         Assert.Equal("SND-MATE-002", started.Error.Code);
@@ -187,7 +187,7 @@ public sealed class MateStarterTests : IDisposable
                 "/tmp/profile.yaml"),
         };
 
-        var started = await Starter(profiles).Start(4111, TestContext.Current.CancellationToken);
+        var started = await Starter(profiles).Start(4111, resume: null, TestContext.Current.CancellationToken);
 
         Assert.False(started.IsError);
         var argv = Assert.Single(_host.Started).Argv;

@@ -2,13 +2,12 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Mate;
 
-/// <summary>Where the Centralized Mate stands: its session lives (natively in Rex or in tmux) or it doesn't, and the forwarder's port. A read: it starts nothing.</summary>
-internal sealed class GetMateService(ISessionHost host, ISessionPanes panes, IMateForwarder forwarder, ICallerContextAccessor callers, IMateRexHost? rexHost = null) : IService<GetMateRequest, MateStatus>
+/// <summary>Where the Centralized Mate stands: its agent runs (natively in Rex or in tmux) or it doesn't, and the forwarder's port. A read: it starts nothing.</summary>
+internal sealed class GetMateService(MateSeat seat, IMateForwarder forwarder, ICallerContextAccessor callers, IMateRecordStore records) : IService<GetMateRequest, MateStatus>
 {
     public async ValueTask<Result<MateStatus>> Handle(GetMateRequest request, CancellationToken cancellationToken)
     {
@@ -18,7 +17,9 @@ internal sealed class GetMateService(ISessionHost host, ISessionPanes panes, IMa
             return SindriErrors.AuthRefused.With("the Mate's status needs a caller");
         }
 
-        var status = await MateStanding.Read(host, panes, forwarder, rexHost, cancellationToken).ConfigureAwait(false);
-        return status.SeenBy(caller);
+        var status = seat.Status(await seat.Find(cancellationToken).ConfigureAwait(false), forwarder.Port);
+        var running = string.Equals(status.State, "running", StringComparison.Ordinal);
+        var noted = running && records.Load() is { IsSuccess: true, Value.Note: { } note } ? status with { Note = note } : status;
+        return noted.SeenBy(caller);
     }
 }
