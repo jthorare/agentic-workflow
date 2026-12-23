@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -14,12 +15,14 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     private const string Stopped = "The Mate isn't running.";
+    private const string NoAnswer = "No answer from your computer. This is what runs now.";
     private const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools. Restart it.";
     // why: the terminal route finds the Mate by its session name, whatever agent it runs, so this segment is fixed, as in the desktop app
     private const string RouteProvider = "claude-code";
 
     private readonly Func<CancellationToken, Task<Result<MateStatusView>>> _read;
     private readonly Func<CancellationToken, Task<Result<MateStatusView>>> _restart;
+    private readonly Func<CancellationToken, Task<Result<MateStatusView>>> _start;
     private readonly Func<WallTarget, IWallTerminal> _open;
 
     private IWallTerminal? _terminal;
@@ -31,6 +34,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <summary>The tab over its ports.</summary>
     /// <param name="read">Reads where the Mate stands.</param>
     /// <param name="restart">Starts the Mate, or replaces it. Sent once.</param>
+    /// <param name="start">Starts the Mate, and leaves one that is there alone. Sent once.</param>
     /// <param name="open">Opens a terminal of one session.</param>
     internal PhoneMateViewModel(
         Func<CancellationToken, Task<Result<MateStatusView>>> read,
@@ -38,7 +42,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         Func<CancellationToken, Task<Result<MateStatusView>>> start,
         Func<WallTarget, IWallTerminal> open)
     {
-        (_read, _restart, _open) = (read, restart, open);
+        (_read, _restart, _start, _open) = (read, restart, start, open);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
         Act = new PhoneCommand(Ask);
         Confirm = new PhoneCommand(() => IsAsking ? Restart() : Task.CompletedTask);
@@ -179,11 +183,15 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         Message = "Starting the Mate…";
         try
         {
-            var answer = await _restart(CancellationToken.None).ConfigureAwait(true);
+            // why: what the screen shows may be old; only the Restart question may stop a Mate
+            var answer = await (IsStopped ? _start : _restart)(CancellationToken.None).ConfigureAwait(true);
             _answers++;
             if (answer.IsError)
             {
-                _failed = Message = "Couldn't start the Mate: " + answer.Error.Message;
+                // why: a lost answer doesn't say the computer did nothing
+                _failed = Message = string.Equals(answer.Error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
+                    ? NoAnswer
+                    : "Couldn't start the Mate: " + answer.Error.Message;
             }
             else
             {
@@ -219,6 +227,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         };
         if (replaced)
         {
+            IsAsking = false; // the question was about the state that just went
             Detach();
             Pane = Is(status, "running") ? Pane : null;
         }
