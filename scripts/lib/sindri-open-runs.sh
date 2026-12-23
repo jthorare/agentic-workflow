@@ -14,6 +14,7 @@
 #       a terminal (stdin and stderr): 'go' goes on, 'wait' polls every ${AW_SINDRI_OPEN_RUNS_POLL:-30} s until none are open
 #                             (or the plane is down), anything else returns 1.
 #       no terminal           return 1.
+# A running code index build or embed is not listed: the next serve goes on from the files it had read (#5680).
 # Bash 3.2 compatible (macOS /bin/bash).
 
 # Prints the open runs as lines "<ref>\t<instance>\t<launch state>\t<state>" and returns 0; returns 2 when the plane is down

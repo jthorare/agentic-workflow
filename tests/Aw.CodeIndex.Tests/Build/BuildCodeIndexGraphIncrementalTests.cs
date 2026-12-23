@@ -110,4 +110,33 @@ public sealed class BuildCodeIndexGraphIncrementalTests
         Assert.Equal(await full.Edges(repo.Name), await index.Edges(repo.Name));
         Assert.Equal((await full.CountRows(repo.Name, "graph_nodes"), await full.CountRows(repo.Name, "graph_edges")), (await index.CountRows(repo.Name, "graph_nodes"), await index.CountRows(repo.Name, "graph_edges")));
     }
+
+    // #5680 with #5896: the stopped build had read the changed file, so the resumed one parses none, but the graph in its file is still the first commit's.
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_build_stopped_before_its_graph_runs_the_tool_when_it_is_resumed_and_equals_a_full_build()
+    {
+        using var git = A.GitRepo().WithFile("src/a.ts", FileA).WithFile("src/b.ts", FileB).Build();
+        var runner = new FakeGraphRunner { Graph = _graph };
+        using var index = new RealIndex(graph: runner);
+        var repo = git.AsRepo("web");
+        _ = (await index.Service.Handle(new BuildCodeIndexRequest(repo, git.Head, new Progress<string>()), Token)).Value;
+        git.WriteFile("src/a.ts", FileA + "export function extraStep() {\n  return 7;\n}\n");
+        var second = git.Commit("add a step");
+        var changed = new GraphSnapshot([.. _graph.Nodes, new GraphNode("src_a_extra", "src/a.ts", "extraStep", 4, 0)], _graph.Edges);
+        runner.Graph = changed;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await index.Service.Handle(new BuildCodeIndexRequest(repo, second, new StopAt("graph", stop)), stop.Token));
+        var before = runner.Runs;
+
+        var lines = new Lines();
+        var resumed = (await index.Service.Handle(new BuildCodeIndexRequest(repo, second, lines), Token)).Value;
+
+        using var full = new RealIndex(graph: new FakeGraphRunner { Graph = changed });
+        var fresh = (await full.Service.Handle(new BuildCodeIndexRequest(repo, second, new Progress<string>()), Token)).Value;
+        Assert.Contains("resuming the interrupted build: 2 of 2 files are already read", lines.All, StringComparer.Ordinal);
+        Assert.Equal(before + 1, runner.Runs);
+        Assert.Equal(fresh.Counts, resumed.Counts);
+        Assert.Equal(await full.Edges(repo.Name), await index.Edges(repo.Name));
+        Assert.Equal(await full.CountRows(repo.Name, "graph_nodes"), await index.CountRows(repo.Name, "graph_nodes"));
+    }
 }
