@@ -40,7 +40,7 @@ public sealed class RemoteUnreadableDataTests
         var store = new FakePairedDeviceStore(TimeProvider.System);
         await using var host = new Running(store);
         var credential = await host.Start();
-        store.Found = () => _ = store.SetEnabled(enabled: false, "test", CancellationToken.None);
+        store.Found = () => _ = store.SetEnabled(enabled: false, "test", CancellationToken.None).AsTask();
 
         var answer = await host.Ping(credential);
 

@@ -6,7 +6,6 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Ledger;
