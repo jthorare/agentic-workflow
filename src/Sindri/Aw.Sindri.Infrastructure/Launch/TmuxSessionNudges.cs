@@ -11,7 +11,7 @@ internal sealed class TmuxSessionNudges(TmuxSessionHost tmux) : ISessionNudges
         tmux.SendLine(Host(launch), text, cancellationToken);
 
     /// <inheritdoc/>
-    public bool Busy(LaunchId launch) => false;
+    public bool Busy(LaunchId launch) => tmux.Typing(Host(launch));
 
     private static HostRef Host(LaunchId launch) => new(HostKind.Tmux, LaunchSessionName.For(launch));
 }
