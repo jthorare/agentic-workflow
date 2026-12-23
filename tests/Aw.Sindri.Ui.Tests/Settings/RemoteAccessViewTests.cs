@@ -109,6 +109,11 @@ public sealed class RemoteAccessViewTests : FrameHost
         Assert.False(Visible(window, "RemoteToggle"));
         Assert.False(Visible(window, "RemoteDeviceList"));
         Frame(window, "remote-access-refused", "remote-");
+
+        Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served);
+        Named<Button>(window, "RemoteRetry").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.RemoteAccess.HasStatus, "Try again never read");
+        Assert.False(Visible(window, "RemoteRetry"));
     });
 
     private static SettingsViewModel Page(ViewModels.Remote.RemoteAccessViewModel card) =>

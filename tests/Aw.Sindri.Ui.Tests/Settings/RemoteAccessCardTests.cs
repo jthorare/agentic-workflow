@@ -127,6 +127,19 @@ public sealed class RemoteAccessCardTests
     }
 
     [Fact]
+    public async Task A_read_that_failed_says_what_helps_and_can_be_tried_again()
+    {
+        var card = await Read(RouteAnswer.Refused("Only the owner may do this."));
+        Assert.Equal("If this stays, run 'sindri restart' on this computer, then try again.", card.HelpText);
+
+        _server.RemoteAnswer = Status();
+        await card.Refresh(Ct);
+
+        Assert.Empty(card.HelpText);
+        Assert.Equal("Remote access is on.", card.StatusLine);
+    }
+
+    [Fact]
     public async Task With_no_device_it_says_so_and_how_one_gets_there()
     {
         var open = await Read(Status());
@@ -147,7 +160,7 @@ public sealed class RemoteAccessCardTests
         Assert.True(card.HasHowTo);
         Assert.Equal("In the iPhone app, add this computer: a name, its address, your user name and your password. The phone makes the ssh tunnel itself.", card.PhoneText);
         Assert.Equal("From another computer", card.OtherTitle);
-        Assert.Equal("Run this there, open http://127.0.0.1:7411/app in its browser, and enter a code from 'sindri remote pair' run on this computer.", card.OtherText);
+        Assert.Equal("Run this there, open http://127.0.0.1:7411/app in its browser, and enter a code from 'sindri remote pair' run on this computer. For now that page only pairs the browser.", card.OtherText);
         Assert.Equal("Change USER@HOST if the other computer reaches this one by another name.", card.TargetText);
         Assert.Empty(card.MacText);
     }

@@ -124,6 +124,8 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
     /// <summary>True when the failure is drawn.</summary>
     public bool HasError => ErrorText.Length > 0;
 
+    public string HelpText => string.Empty;
+
     /// <summary>True while a write runs.</summary>
     public bool IsBusy { get; private set; }
 
