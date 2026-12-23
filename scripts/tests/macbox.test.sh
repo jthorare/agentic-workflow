@@ -108,7 +108,12 @@ mkdir -p "$T/real-ssh" "$T/keys"; ln -s "$T/real-ssh" "$H/.ssh"; ln -s "$T/keys"
 fresh; issue 1 "[validate] #7 $SHA" owner; AW_IOS_RELEASE_HOME=$T/keys-link box once
 for d in "$H/.ssh" "$T/real-ssh" "$T/keys"; do check "denied by the path and by where it leads: $(basename "$d")" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/last-profile"; done
 rm "$H/.ssh" "$T/keys-link"
-check "claude.json in the home folder, which can start programs, is denied" grep -qF "(deny file-read* file-write* (literal \"$H/.claude.json\"))" "$F/last-profile"
+mkdir -p "$T/dot/git" "$H/.config" "$H/Library"; echo '[user]' >"$T/dot/gitconfig"; [ ! -e "$H/.gitconfig" ] || mv "$H/.gitconfig" "$T/gitconfig.kept"
+ln -s "$T/dot/gitconfig" "$H/.gitconfig"; ln -s "$T/dot/git" "$H/.config/git"; ln -s "$T/dot/agents" "$H/Library/LaunchAgents.link"
+fresh; issue 1 "[validate] #7 $SHA" owner; box once
+for d in "$H/.gitconfig" "$T/dot/gitconfig" "$H/.config/git" "$T/dot/git"; do check "no writes by the path and by where it leads: ${d#"$T/"}" grep -qF "(deny file-write* (subpath \"$d\"))" "$F/last-profile"; done
+rm "$H/.gitconfig" "$H/.config/git" "$H/Library/LaunchAgents.link"; [ ! -e "$T/gitconfig.kept" ] || mv "$T/gitconfig.kept" "$H/.gitconfig"
+check "claude.json in the home folder, which can start programs, is denied" grep -qF "(deny file-read* file-write* (subpath \"$H/.claude.json\"))" "$F/last-profile"
 for d in "$B/agent" "/private/tmp/tmux-$(id -u)"; do check "no connect to the tmux socket in $(basename "$d")" grep -qF "(deny network-outbound (remote unix-socket (subpath \"$d\")))" "$F/last-profile"; done
 fresh; issue 1 "[validate] #7 $SHA" owner; mkdir -p "$B/runs/$SHA"; ln -s "$B/bin" "$B/runs/$SHA/tests"; box once
 check "a results folder that became a link is made a folder again" test -d "$B/runs/$SHA/tests" -a ! -L "$B/runs/$SHA/tests"
