@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Features.GetLinearLookups;
 
@@ -9,8 +10,11 @@ internal static class GetLinearLookupsEndpoint
 {
     internal static RouteGroupBuilder MapGetLinearLookups(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/linear/lookups/{team}", static async (string team, IService<GetLinearLookupsRequest, LinearLookupsResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetLinearLookupsRequest(team), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/linear/lookups/{team}", static async Task<IResult> (string team, string? fence, IService<GetLinearLookupsRequest, LinearLookupsResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
+        {
+            var lookups = await service.Handle(new GetLinearLookupsRequest(team), ct).ConfigureAwait(false);
+            return !lookups.IsError && TodoEndpoints.Fenced(callers, fence) ? fencing.Lookups(lookups.Value) : lookups.ToHttpResult();
+        });
         return group;
     }
 }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -44,4 +45,16 @@ internal interface ILinearIssueFencing
     /// <param name="location">The 201 Location header URI.</param>
     /// <returns>The 201's JSON body with the title and the names fenced.</returns>
     public IResult Created(CreateLinearIssueResponse created, string location);
+
+    public IResult Since(LinearSinceResponse since);
+
+    public IResult Lookups(LinearLookupsResponse lookups);
+
+    public IResult OnCall(SetLinearTriageOnCallResponse onCall);
+
+    public IResult ProjectCreated(CreateLinearProjectResponse created, string location);
+
+    public IResult ProjectChanged(LinearProjectChangeApplied change);
+
+    public (JsonElement Fields, JsonElement Project) ProjectConflict(LinearProjectChangeConflict conflict);
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Host.Endpoints;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -13,6 +14,8 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     // the edit's fields that hold text somebody typed in Linear; the others are ids and numbers
     private static readonly string[] _text = [LinearChangeFields.Title, LinearChangeFields.Description];
 
+    private static readonly string[] _projectText = [LinearProjectFields.Name, LinearProjectFields.Description];
+
     public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
 
     public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
@@ -24,9 +27,7 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     public (JsonElement Fields, JsonElement Issue) Conflict(LinearChangeConflict conflict)
     {
         ArgumentNullException.ThrowIfNull(conflict);
-        var fields = conflict.Fields.Select(f => _text.Contains(f.Field, StringComparer.Ordinal) ? Apply(f, FencePlan.LinearConflictField) : Plain(f));
-        using var list = JsonDocument.Parse("[" + string.Join(',', fields.Select(static f => f.GetRawText())) + "]");
-        return (list.RootElement.Clone(), Apply(conflict.Issue, FencePlan.LinearIssue));
+        return (ConflictFields(conflict.Fields, _text), Apply(conflict.Issue, FencePlan.LinearIssue));
     }
 
     public IResult Commented(CommentLinearIssueResponse comment) => Fenced(comment, FencePlan.LinearCommentWritten);
@@ -35,6 +36,33 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     {
         ArgumentNullException.ThrowIfNull(created);
         return new CreatedJson(location, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
+    }
+
+    public IResult Since(LinearSinceResponse since) => Fenced(since, FencePlan.LinearSince);
+
+    public IResult Lookups(LinearLookupsResponse lookups) => Fenced(lookups, FencePlan.LinearLookups);
+
+    public IResult OnCall(SetLinearTriageOnCallResponse onCall) => Fenced(onCall, FencePlan.LinearOnCall);
+
+    public IResult ProjectCreated(CreateLinearProjectResponse created, string location)
+    {
+        ArgumentNullException.ThrowIfNull(created);
+        return new CreatedJson(location, Fenced(created, FencePlan.LinearProjectWritten, StatusCodes.Status201Created));
+    }
+
+    public IResult ProjectChanged(LinearProjectChangeApplied change) => Fenced(change, FencePlan.LinearProjectWritten);
+
+    public (JsonElement Fields, JsonElement Project) ProjectConflict(LinearProjectChangeConflict conflict)
+    {
+        ArgumentNullException.ThrowIfNull(conflict);
+        return (ConflictFields(conflict.Fields, _projectText), Apply(conflict.Project, FencePlan.LinearProjectHeld));
+    }
+
+    private JsonElement ConflictFields(IReadOnlyList<LinearFieldConflict> conflicts, string[] typed)
+    {
+        var fields = conflicts.Select(f => typed.Contains(f.Field, StringComparer.Ordinal) ? Apply(f, FencePlan.LinearConflictField) : Plain(f));
+        using var list = JsonDocument.Parse("[" + string.Join(',', fields.Select(static f => f.GetRawText())) + "]");
+        return list.RootElement.Clone();
     }
 
     private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK) =>

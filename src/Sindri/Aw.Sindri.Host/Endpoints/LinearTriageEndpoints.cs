@@ -15,13 +15,14 @@ internal static class LinearTriageEndpoints
     internal static RouteGroupBuilder MapGetLinearTriage(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/linear/triage", static async Task<IResult> (
+            string? fence,
             IService<GetLinearTriageRequest, GetLinearTriageResponse> service,
             ICallerContextAccessor callers,
             ILinearIssueFencing fencing,
             CancellationToken ct) =>
         {
             var queue = await service.Handle(new GetLinearTriageRequest(), ct).ConfigureAwait(false);
-            return queue.IsError || callers.Current?.Class != CallerClass.Session ? queue.ToHttpResult() : fencing.Triage(queue.Value);
+            return !queue.IsError && TodoEndpoints.Fenced(callers, fence) ? fencing.Triage(queue.Value) : queue.ToHttpResult();
         });
         return group;
     }
@@ -37,9 +38,15 @@ internal static class LinearTriageEndpoints
 
         _ = group.MapPost("/linear/triage/on-call", static async Task<IResult> (
             SetLinearTriageOnCallBody body,
+            string? fence,
             IService<SetLinearTriageOnCallRequest, SetLinearTriageOnCallResponse> service,
+            ICallerContextAccessor callers,
+            ILinearIssueFencing fencing,
             CancellationToken ct) =>
-            (await service.Handle(body.ToRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+        {
+            var changed = await service.Handle(body.ToRequest(), ct).ConfigureAwait(false);
+            return !changed.IsError && TodoEndpoints.Fenced(callers, fence) ? fencing.OnCall(changed.Value) : changed.ToHttpResult();
+        });
 
         return group;
     }
