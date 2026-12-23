@@ -63,8 +63,12 @@ internal static partial class CallerContextMiddleware
         }
 
         var ids = context.RequestServices.GetRequiredService<IIdGenerator>();
-        await As(context, next, ResolveCaller(context, caller, ids)).ConfigureAwait(false);
+        await As(context, next, Proven(context, ResolveCaller(context, caller, ids))).ConfigureAwait(false);
     }
+
+    // why: a token beside any caller, a session's too, shows the sender can read Sindri's home (the pair-code mint asks for that)
+    private static CallerContext Proven(HttpContext context, CallerContext caller) =>
+        caller with { HoldsHomeToken = context.RequestServices.GetRequiredService<HeldHumanToken>().Current?.Matches(Header(context.Request.Headers, SindriHeaders.Token)) == true };
 
     private static ParsedCaller Known(ParsedCaller caller, ILogger log, string method, string path)
     {

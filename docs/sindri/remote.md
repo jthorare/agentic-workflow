@@ -48,11 +48,13 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `version` | The build stamp, or `dev`. |
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
 | `wrongCodesRefused` | How many wrong pair codes the port turned away past its limit since Sindri started. The field is left out when there are none. |
-| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`. |
+| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used). |
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. A session Sindri launched may read it.
 
-`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. You and an agent session may both run it, and `on` too (your decision, 2026-12-22). A paired device may not. The ledger's `command.handled` row of `MintPairCode` names who ran it, a session included. It does not record which device that code then paired.
+`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. You and an agent session may both run it, and `on` too (your decision, 2026-12-22). A paired device may not. A sandboxed session may not either (see below). The ledger's `command.handled` row of `MintPairCode` names who ran it, and the device's `pairedBy` names the same caller.
+
+A pair code is made only for a caller that sends this start's token. For an agent session the CLI reads it from Sindri's home and sends it with this one call. Every sandbox Sindri launches denies that home, so a sandboxed session can't. It gets `SND-AUTH-002`, and so does any caller that sends no token, because Sindri can't tell what it is. Launch headers alone don't decide this: a sandboxed session can leave them off.
 
 `GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host before it sends a credential.
 
@@ -67,10 +69,10 @@ The remote port can't be Sindri's port, 80 or 443. Sindri's port and its rules a
 
 On Linux a sandboxed agent can't reach the remote port. Its network namespace forwards two ports only: Sindri's and the egress proxy's. The proxy dials ports 80 and 443 only. On macOS the Seatbelt profile allows the same two ports, for every agent but one.
 
-**On macOS, a sandboxed Antigravity session can connect to the remote port.** Antigravity runs a language server on a localhost port, so its profile opens all of localhost. The sandbox is not the barrier there, and since a session can make a pair code, pairing is not one either. The port's own rules are:
+On macOS, Antigravity runs a language server on a localhost port, so its profile opens all of localhost and then denies the remote port again. That rule names the port Sindri has when it launches the session. If Sindri later has to take another port (7411 taken by another program), a session already running is not covered by it. It still has no pair code to use, because it can't make one. The port's own rules are:
 
 - A caller that isn't paired gets the page's files, the readiness answer and the pairing exchange. `tests/Aw.Sindri.Tests/Golden/Remote/unpaired-routes.txt` lists those routes. Every other route answers 401.
-- An agent session can make a pair code. A sandboxed one can't reach the remote port to use it, the macOS Antigravity case above aside. An agent outside the sandbox can use it, and then holds a paired device's rights.
+- An agent session outside a sandbox can make a pair code and use it, and then holds a paired device's rights. A sandboxed one can't make a code, and can't reach the remote port to use someone else's.
 - The code is only in the answer to whoever asked for it. It is not in the events, the ledger or the logs. An agent's own transcript does hold the code its command printed.
 - A code has 128 random bits, lives 5 minutes and pairs one device.
 

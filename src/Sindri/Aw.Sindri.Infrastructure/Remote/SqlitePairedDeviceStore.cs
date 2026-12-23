@@ -55,9 +55,10 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
         }
     }
 
-    public async ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, CancellationToken cancellationToken)
+    public async ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, string mintedBy, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(codeHash);
+        ArgumentException.ThrowIfNullOrWhiteSpace(mintedBy);
         var begun = await Begin(cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
@@ -73,7 +74,7 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
             [
                 new(PairedDeviceSql.RetireOlder, c => c.Bind("$now", stamp), "pair_codes"),
                 new(PairedDeviceSql.DropOld, c => c.Bind("$before", PairedDeviceSql.Stamp(now - _keepCodes)), "pair_codes"),
-                new(PairedDeviceSql.InsertCode, c => c.Bind("$id", "pc_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)).Bind("$hash", codeHash).Bind("$now", stamp).Bind("$expires", PairedDeviceSql.Stamp(expires)), "pair_codes"),
+                new(PairedDeviceSql.InsertCode, c => c.Bind("$id", "pc_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)).Bind("$hash", codeHash).Bind("$now", stamp).Bind("$expires", PairedDeviceSql.Stamp(expires)).Bind("$by", mintedBy), "pair_codes"),
             ];
             foreach (var write in writes)
             {
@@ -112,7 +113,7 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
             }
 
             return consumed.Value == 1
-                ? await Insert(begun.Value, new PairedDevice(device, name, now, LastSeenAt: null, RevokedAt: null, RevokedBy: null), tokenHash, cancellationToken).ConfigureAwait(false)
+                ? await Insert(begun.Value, new PairedDevice(device, name, now, LastSeenAt: null, RevokedAt: null, RevokedBy: null), codeHash, tokenHash, cancellationToken).ConfigureAwait(false)
                 : new PairAttempt(Device: null);   // why: a wrong code writes nothing; the session rolls back when it is disposed
         }
     }
@@ -196,10 +197,18 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
 
     private static SqlStatement ById(DeviceId id) => new(PairedDeviceSql.SelectDevice + " WHERE id = $id", c => c.Bind("$id", id.Value));
 
-    private static async ValueTask<Result<PairAttempt>> Insert(SqliteUnitOfWork session, PairedDevice device, string tokenHash, CancellationToken cancellationToken)
+    // why: read after Consume in the same transaction, so the minter named on the row is the one whose code paired this device
+    private static async ValueTask<Result<PairAttempt>> Insert(SqliteUnitOfWork session, PairedDevice unnamed, string codeHash, string tokenHash, CancellationToken cancellationToken)
     {
+        var minter = await SqliteQueries.List(session, new SqlStatement(PairedDeviceSql.SelectMinter, c => c.Bind("$hash", codeHash)), PairedDeviceSql.TextMapper.Instance, cancellationToken).ConfigureAwait(false);
+        if (minter.IsError)
+        {
+            return LedgerDatabase.Translate(minter.Error);
+        }
+
+        var device = unnamed with { PairedBy = minter.Value[0] };
         var insert = new SqlStatement(PairedDeviceSql.InsertDevice,
-            c => c.Bind("$id", device.Id.Value).Bind("$name", device.Name).Bind("$hash", tokenHash).Bind("$now", PairedDeviceSql.Stamp(device.PairedAt)), $"paired device {device.Id.Value}");
+            c => c.Bind("$id", device.Id.Value).Bind("$name", device.Name).Bind("$hash", tokenHash).Bind("$now", PairedDeviceSql.Stamp(device.PairedAt)).Bind("$by", device.PairedBy), $"paired device {device.Id.Value}");
         var written = await LeaseReads.WriteAndCommit(session, insert, cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : new PairAttempt(device);
     }

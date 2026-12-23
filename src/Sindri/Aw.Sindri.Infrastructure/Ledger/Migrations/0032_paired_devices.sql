@@ -9,7 +9,8 @@ CREATE TABLE pair_codes (
     expires_at TEXT NOT NULL,
     consumed_at TEXT,
     burned_at TEXT,
-    device_id TEXT
+    device_id TEXT,
+    minted_by TEXT NOT NULL
 );
 
 -- 'paired_devices': a device as the SHA-256 of its 256-bit token (the token is shown to the device once and never stored).
@@ -21,7 +22,8 @@ CREATE TABLE paired_devices (
     paired_at TEXT NOT NULL,
     last_seen_at TEXT,
     revoked_at TEXT,
-    revoked_by TEXT
+    revoked_by TEXT,
+    paired_by TEXT NOT NULL
 );
 
 -- 'remote_state': one row, whether remote access is on. No row means on: the remote port is open on 127.0.0.1 whenever Sindri runs. The row appears when a

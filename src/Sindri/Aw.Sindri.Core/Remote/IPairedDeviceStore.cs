@@ -28,9 +28,10 @@ public interface IPairedDeviceStore
     /// <summary>Stores a new pair code and retires every older code that could still pair, so one code is active at a time.</summary>
     /// <param name="codeHash">The code's SHA-256.</param>
     /// <param name="life">How long it pairs for.</param>
+    /// <param name="mintedBy">The actor that made the code; the device it pairs carries it (<see cref="PairedDevice.PairedBy"/>).</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>When it expires.</returns>
-    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, CancellationToken cancellationToken);
+    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, string mintedBy, CancellationToken cancellationToken);
 
     /// <summary>
     /// One pairing attempt, in one transaction: the code is consumed only by the statement that also tests that it is unused, not replaced and unexpired, and the device row

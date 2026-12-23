@@ -66,7 +66,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, CancellationToken cancellationToken)
+    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, string mintedBy, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
@@ -76,7 +76,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
                 code.BurnedAt = now;
             }
 
-            _codes.Add(new Code(codeHash, now + life));
+            _codes.Add(new Code(codeHash, now + life) { MintedBy = mintedBy });
             return Done(new PairCodeMinted(now + life));
         }
     }
@@ -90,7 +90,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             if (_codes.FirstOrDefault(c => c.Hash == codeHash && c.Open && c.ExpiresAt > now) is { } right)
             {
                 right.ConsumedAt = now;
-                var device = new PairedDevice(DeviceId.From("dev_" + (++_next).ToString("x32", CultureInfo.InvariantCulture)), name, now, LastSeenAt: null, RevokedAt: null, RevokedBy: null);
+                var device = new PairedDevice(DeviceId.From("dev_" + (++_next).ToString("x32", CultureInfo.InvariantCulture)), name, now, LastSeenAt: null, RevokedAt: null, RevokedBy: null) { PairedBy = right.MintedBy };
                 _byHash[tokenHash] = device;
                 return Done(new PairAttempt(device));
             }
@@ -190,6 +190,8 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         public string Hash { get; } = hash;
 
         public DateTimeOffset ExpiresAt { get; } = expiresAt;
+
+        public string? MintedBy { get; init; }
 
         public DateTimeOffset? ConsumedAt { get; set; }
 

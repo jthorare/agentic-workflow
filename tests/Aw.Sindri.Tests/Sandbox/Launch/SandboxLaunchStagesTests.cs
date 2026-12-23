@@ -750,6 +750,8 @@ public sealed class SandboxLaunchStagesTests : IDisposable
 
         public int ProxyPort() => 3128;
 
+        public int? RemotePort() => 7411;
+
         public string? TranscriptGlob(AgentId agent) => null;
 
         public string? ReportedSession(LaunchId launch) => null;

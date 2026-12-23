@@ -35,6 +35,9 @@ public sealed record CallerContext(CallerClass Class, bool Terminal, string Acto
     /// <summary>True only when Host.Auth verified this request as the Centralized Mate on <c lang="text">/sindri/mate/mcp</c>; never set from a header. Grants full owner capabilities across repos without <c lang="text">X-Sindri-Repo</c>.</summary>
     public bool IsMate { get; init; }
 
+    /// <summary>True when the request carried this start's token: its sender can read Sindri's home, so it is not inside a sandbox (every sandbox denies that home). False means Sindri can't tell.</summary>
+    public bool HoldsHomeToken { get; init; }
+
     /// <summary>A caller over HTTP: the actor from the class and the label; the terminal flag is honoured only for a human, and a human never carries a launch.</summary>
     /// <param name="caller">What the caller headers say.</param>
     /// <param name="ids">The id port, for this attempt's command and correlation ids.</param>

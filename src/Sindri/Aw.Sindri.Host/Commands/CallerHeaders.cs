@@ -94,6 +94,10 @@ internal sealed class CallerHeaders
 
             headers.Add(SindriHeaders.Token, token.Value);
         }
+        else if (IsPairMint(request.RequestUri) && await Stored(cancellationToken).ConfigureAwait(false) is { } proof)
+        {
+            headers.Add(SindriHeaders.Token, proof.Value);   // still a session: the token only shows it can read Sindri's home, which no sandbox can
+        }
 
         if (session.Launch is { } launch)
         {
@@ -118,6 +122,21 @@ internal sealed class CallerHeaders
         return approved is { IsSuccess: true, Value.Profile.Repos: { Count: > 0 } repos }
             ? await locator.Locate(directory, repos, cancellationToken).ConfigureAwait(false)
             : null;
+    }
+
+    // why: the one call where a session's CLI sends the token, and only to this machine
+    private static bool IsPairMint(Uri? target) =>
+        target is { IsAbsoluteUri: true, IsLoopback: true } && string.Equals(target.AbsolutePath, "/sindri/remote/pair-codes", StringComparison.Ordinal);
+
+    private async ValueTask<HumanToken?> Stored(CancellationToken cancellationToken)
+    {
+        if (_tokens is null)
+        {
+            return null;
+        }
+
+        var read = await _tokens.Read(cancellationToken).ConfigureAwait(false);
+        return read.IsSuccess ? read.Value : null;
     }
 
     private async ValueTask<RepoName?> Repo(CancellationToken cancellationToken)

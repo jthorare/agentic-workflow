@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aw.Sindri.Core.Remote;
 
 /// <summary>One paired device (a 'paired_devices' row). The token is never here: the ledger keeps only its SHA-256.</summary>
@@ -9,6 +11,10 @@ namespace Aw.Sindri.Core.Remote;
 /// <param name="RevokedBy">The actor that revoked it, or null.</param>
 public sealed record PairedDevice(DeviceId Id, string Name, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, DateTimeOffset? RevokedAt, string? RevokedBy)
 {
+    /// <summary>Gets the actor that made the pair code this device used ('human:cli', 'session:launch:…'): who let it in.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PairedBy { get; init; }
+
     /// <summary>Gets when the pairing ends unless the device is used before then: <see cref="RemoteSecrets.DeviceIdle"/> after its last use (its pairing, when it was never used).</summary>
     public DateTimeOffset ExpiresAt => (LastSeenAt ?? PairedAt) + RemoteSecrets.DeviceIdle;
 

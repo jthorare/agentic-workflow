@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Remote;
 /// <summary>The statements and row mapping of the paired-device store.</summary>
 internal static class PairedDeviceSql
 {
-    internal const string SelectDevice = "SELECT id, name, paired_at, last_seen_at, revoked_at, revoked_by FROM paired_devices";
+    internal const string SelectDevice = "SELECT id, name, paired_at, last_seen_at, revoked_at, revoked_by, paired_by FROM paired_devices";
 
     // why: the test "still unused, not replaced and unexpired" sits in the UPDATE itself, so two attempts with the same code can't both change the row (specs/tla/RemotePairing, gaps/ReadThenConsume)
     internal const string Consume =
@@ -20,9 +20,11 @@ internal static class PairedDeviceSql
 
     internal const string DropOld = "DELETE FROM pair_codes WHERE created_at < $before";
 
-    internal const string InsertCode = "INSERT INTO pair_codes (id, code_hash, created_at, expires_at) VALUES ($id, $hash, $now, $expires)";
+    internal const string InsertCode = "INSERT INTO pair_codes (id, code_hash, created_at, expires_at, minted_by) VALUES ($id, $hash, $now, $expires, $by)";
 
-    internal const string InsertDevice = "INSERT INTO paired_devices (id, name, token_hash, paired_at) VALUES ($id, $name, $hash, $now)";
+    internal const string SelectMinter = "SELECT minted_by FROM pair_codes WHERE code_hash = $hash";
+
+    internal const string InsertDevice = "INSERT INTO paired_devices (id, name, token_hash, paired_at, paired_by) VALUES ($id, $name, $hash, $now, $by)";
 
     internal const string SetState =
         "INSERT INTO remote_state (id, enabled, changed_at, changed_by) VALUES (1, $enabled, $now, $by) " +
@@ -42,7 +44,10 @@ internal static class PairedDeviceSql
             Time(reader.GetString(2)),
             reader.IsDBNull(3) ? null : Time(reader.GetString(3)),
             reader.IsDBNull(4) ? null : Time(reader.GetString(4)),
-            reader.IsDBNull(5) ? null : reader.GetString(5));
+            reader.IsDBNull(5) ? null : reader.GetString(5))
+        {
+            PairedBy = reader.IsDBNull(6) ? null : reader.GetString(6),
+        };
     }
 
     internal sealed class TextMapper : IRowMapper<string>
