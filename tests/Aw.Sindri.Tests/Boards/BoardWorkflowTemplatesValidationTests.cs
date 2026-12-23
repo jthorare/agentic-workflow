@@ -131,7 +131,7 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
     private static List<string> Chain(GraphSpec spec, string from)
     {
         List<string> walked = [from];
-        while (spec.Edges.SingleOrDefault(e => string.Equals(e.From.Value, walked[^1], StringComparison.Ordinal) && e.Output is null or "true") is { } next)
+        while (spec.Edges.SingleOrDefault(e => string.Equals(e.From.Value, walked[^1], StringComparison.Ordinal) && (e.Output is null || string.Equals(e.Output, "true", StringComparison.Ordinal))) is { } next)
         {
             walked.Add(next.To.Value);
         }
