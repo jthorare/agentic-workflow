@@ -23,7 +23,7 @@ internal static class MateStanding
         }
 
         var none = (rexHost is null || await rexHost.Presence(cancellationToken).ConfigureAwait(false) is false)
-            && await host.Presence(Tmux, cancellationToken).ConfigureAwait(false) is false;
+            && await host.PresenceOrNoHost(Tmux, cancellationToken).ConfigureAwait(false) is false;
         return none ? status : SindriErrors.MateStandingUnknown.With("Sindri can't tell right now whether the Mate is running. Nothing was started or stopped. Try again.");
     }
 
