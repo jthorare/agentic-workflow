@@ -41,7 +41,7 @@ public sealed class BuildCodeIndexGraphIncrementalTests
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task A_graph_file_with_the_same_blob_but_new_planned_symbols_is_written_again()
+    public async Task A_graph_file_with_the_same_blob_but_new_planned_symbols_from_a_new_tool_is_written_again()
     {
         const string withExtra = FileA + "export function extraStep() {\n  return 7;\n}\n";
         using var git = A.GitRepo().WithFile("src/a.ts", withExtra).WithFile("src/b.ts", FileB).Build();
@@ -53,6 +53,7 @@ public sealed class BuildCodeIndexGraphIncrementalTests
         _ = (await index.Embed.Handle(new EmbedCodeIndexRequest(repo, new Progress<string>()), Token)).Value;
         var before = embedder.Batches.Count;
         runner.Graph = new GraphSnapshot([.. _graph.Nodes, new GraphNode("src_a_extra", "src/a.ts", "extraStep", 5, 0)], _graph.Edges);
+        runner.Pin = "fake-2";   // the same files give another graph only under another tool, and a new pin is what runs it again (#5896)
         var second = git.Commit("no file change");
 
         _ = (await index.Service.Handle(new BuildCodeIndexRequest(repo, second, new Progress<string>()), Token)).Value;
