@@ -50,8 +50,9 @@ internal static class SindriHostServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT and AW_SINDRI_REMOTE_HOST.</param>
     /// <param name="home">The state directory, where the port it opened is recorded.</param>
+    /// <param name="startChild">Makes the start info of a child process; passed in so this namespace doesn't depend back on the composition.</param>
     /// <returns>The same collection.</returns>
-    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment, string home)
+    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment, string home, Func<string, IEnumerable<string>?, System.Diagnostics.ProcessStartInfo> startChild)
     {
         var port = Core.Remote.RemotePorts.From(environment);
         var portFile = Path.Combine(home, Remote.RemoteListenerOptions.PortFileName);
@@ -63,7 +64,7 @@ internal static class SindriHostServiceCollectionExtensions
             .AddSingleton<Remote.RemoteRoutes>()
             .AddSingleton<Remote.RemoteLastSeen>()
             .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
-            .AddSingleton<Remote.ISleepGuard>(static _ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Over(Composition.StartChild), Composition.StartChild, OperatingSystem.IsMacOS()))
+            .AddSingleton<Remote.ISleepGuard>(_ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Over(startChild), startChild, OperatingSystem.IsMacOS()))
             .AddSingleton<Remote.SleepHoldState>()
             .AddSingleton<Core.Remote.ISleepPlanner, Remote.SleepPlanner>()
             .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
