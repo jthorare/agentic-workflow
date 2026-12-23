@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -24,7 +25,9 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly ITerminalConnector _connector;
     private readonly Func<Uri> _address;
     private readonly WallTarget _target;
+    private readonly ScrollViewer _scroll;
     private TerminalGrid? _grid;
+    private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target)
     {
@@ -36,7 +39,9 @@ internal sealed class PhoneTerminal : IWallTerminal
         DockPanel.SetDock(bar, Dock.Top);
         var layout = new DockPanel();
         layout.Children.Add(bar);
-        layout.Children.Add(new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
+        _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        _scroll.ScrollChanged += (_, e) => Scrolled(e);
+        layout.Children.Add(_scroll);
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
         _retry.Click += (_, _) => Streaming = Stream();
@@ -102,6 +107,39 @@ internal sealed class PhoneTerminal : IWallTerminal
         {
             (_pane.Width, _pane.Height) = (grid.Width * _pane.CellSize.Width, grid.Rows * _pane.CellSize.Height);
         }
+    }
+
+    private void Scrolled(ScrollChangedEventArgs e)
+    {
+        if (e.ViewportDelta != default)
+        {
+            Follow();
+        }
+        else if (e.OffsetDelta.Y != 0 && e.ExtentDelta == default)
+        {
+            _follow = CursorOffset() == _scroll.Offset.Y;
+        }
+    }
+
+    private void Follow()
+    {
+        if (_follow)
+        {
+            _scroll.UpdateLayout();
+            _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
+        }
+    }
+
+    // The offset nearest to the present one that shows the whole cursor line.
+    private double CursorOffset()
+    {
+        if (_grid is not { } grid)
+        {
+            return _scroll.Offset.Y;
+        }
+
+        var bottom = (grid.History + grid.CursorY + 1) * _pane.CellSize.Height;
+        return Math.Max(0, Math.Max(Math.Min(_scroll.Offset.Y, bottom - _pane.CellSize.Height), bottom - _scroll.Viewport.Height));   // Math.Clamp throws while the view has no height yet
     }
 
     private static string Words(LiveEnd end) => end switch
