@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Agents, queues, jobs, projects, resources, services and settings. -->
+  <!-- Agents, queues, jobs, projects, resources, settings and the review diff's scale. -->
   <Import Project="../Aw.Sindri.Ui.Frames.props" />
   <ItemGroup>
     <Compile Include="../Aw.Sindri.Ui.Tests/Jobs/JobsFixture.cs" Link="Shared/JobsFixture.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/Setup/SetupFixture.cs" Link="Shared/SetupFixture.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/ReviewPage/ReviewDiffFixture.cs" Link="Shared/ReviewDiffFixture.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/ReviewPage/ReviewPageFixture.cs" Link="Shared/ReviewPageFixture.cs" />
   </ItemGroup>
 </Project>
