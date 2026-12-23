@@ -15,4 +15,11 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Column">The column of a new card; null is the board's first. A card that exists keeps its column.</param>
 /// <param name="PrimaryPr">Optional primary PR ('owner/name#42') to bind on the same call; checked for conflicts before the card is written.</param>
 public sealed record UpsertBoardCardRequest(string Board, string Title, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null, string? Column = null, string? PrimaryPr = null)
-    : ICommand<BoardCardResponse>;
+    : ICommand<BoardCardResponse>
+{
+    /// <summary>
+    /// True when the title is what a person typed into a board's add box: a title that is only an issue key or an issue link then makes the card of that issue, with
+    /// its title and key (issue 5952). Any other title is a plain title. It applies when the request names no Linear issue, key, local key or PR.
+    /// </summary>
+    public bool TitleMayNameIssue { get; init; }
+}

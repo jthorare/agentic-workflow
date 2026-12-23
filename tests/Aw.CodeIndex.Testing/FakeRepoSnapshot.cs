@@ -100,7 +100,7 @@ public sealed class FakeRepoSnapshot : IRepoSnapshot
             => ValueTask.FromResult<Result<byte[]?>>(
                 owner.OnRead?.Invoke(blob) is { } error ? error
                 : !owner._missing.Contains(blob) && owner._blobs.TryGetValue(blob, out var bytes) ? bytes
-                : (byte[]?)null);
+                : null);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

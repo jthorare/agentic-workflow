@@ -127,6 +127,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Workflows.WorkflowRunStarted))]
 [JsonSerializable(typeof(Workflows.WorkflowRunCancelled))]
 [JsonSerializable(typeof(Workflows.WorkflowRunSeen))]
+[JsonSerializable(typeof(Notices.ClearNoticesBody))]
+[JsonSerializable(typeof(Notices.NoticesCleared))]
 [JsonSerializable(typeof(Workflows.RunWorkflowBody))]
 [JsonSerializable(typeof(Workflows.RunRevisionBody))]
 [JsonSerializable(typeof(Workflows.RerunRunBody))]
