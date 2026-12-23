@@ -5,14 +5,14 @@ namespace Aw.Sindri.Host.Proxy;
 
 /// <summary>Opt-in listener for sandboxed launches. No host request logging because the path contains the launch proof.</summary>
 internal sealed class ProxyListener(LlmProxyService proxy, Func<DateTimeOffset, CancellationToken, Task<Result<Unit>>> initialize,
-    Action<int> publishPort) : IHostedService, IAsyncDisposable
+    Action<int> publishPort, Func<WebApplicationBuilder> createBuilder) : IHostedService, IAsyncDisposable
 {
     private WebApplication? _app;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var ready = await initialize(DateTimeOffset.UtcNow, cancellationToken).ConfigureAwait(false);
-        var builder = LoopbackBinding.CreateBuilder();
+        var builder = createBuilder();
         _ = builder.Logging.ClearProviders();
         _ = builder.WebHost.ConfigureKestrel(static server => server.Listen(IPAddress.Loopback, 0));
         _app = builder.Build();

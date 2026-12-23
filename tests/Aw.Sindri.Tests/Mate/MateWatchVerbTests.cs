@@ -45,6 +45,23 @@ public sealed class MateWatchVerbTests
         Assert.True(tries > 1);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task For_is_one_limit_across_the_retries()
+    {
+        using var api = new Restarting(failures: int.MaxValue);
+        var found = (new ControlEndpoint(new Uri("http://127.0.0.1:1/"), 1, 1), new Ping(1, 1));
+        using var client = new ControlPlaneClient(new FakeControlPlaneProbe { Answer = found }, SliceHarness.Json, handler: api);
+        await using var stdout = new StringWriter();
+        await using var stderr = new StringWriter();
+
+        var exit = await new MateWatchVerb(client, new Output(stdout, stderr, SliceHarness.Json), static (_, _) => Task.FromResult<Kernel.Error?>(null), patience: TimeSpan.FromMinutes(5), pause: TimeSpan.FromMilliseconds(100))
+            .Run(["--until-event", "--for", "2s"], Token);
+
+        Assert.Equal(1, exit);
+        Assert.Equal("?for=2", api.Asked[0]);
+        Assert.Equal("?for=1", api.Asked[^1]);
+    }
+
     // refuses the first calls as a stopped server does, then answers a batch
     private sealed class Restarting(int failures) : HttpMessageHandler
     {
