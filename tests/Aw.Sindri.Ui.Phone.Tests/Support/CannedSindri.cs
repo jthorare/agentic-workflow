@@ -12,6 +12,9 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>Every route answers that the caller is not known, as it does for a removed phone.</summary>
+    internal bool Refuses { get; set; }
+
     internal List<string> Calls { get; } = [];
 
     internal List<string> Tokens { get; } = [];
@@ -28,6 +31,11 @@ internal sealed class CannedSindri : HttpMessageHandler
         if (string.Equals(route, PausedRoute, StringComparison.Ordinal))
         {
             await Resume.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (Refuses)
+        {
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
         return _answers.TryGetValue(route, out var answer)
