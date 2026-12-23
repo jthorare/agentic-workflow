@@ -109,6 +109,7 @@ public sealed class ScreenTests
     [Theory]
     [InlineData("3-fingerprint", "It matches: trust this computer")]
     [InlineData("3b-fingerprint-changed", "Doesn't match: stop")]
+    [InlineData("5.11b-use-new-install", "Don't connect")]
     public Task The_safe_answer_is_the_filled_button_and_comes_first(string name, string first) => OnUi(() =>
     {
         var window = Open(name);

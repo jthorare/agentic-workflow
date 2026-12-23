@@ -62,6 +62,13 @@ internal sealed partial class PhoneView : UserControl
         // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
         Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
 
+        // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.
+        var below = keyboard >= edges.Bottom ? 0 : edges.Bottom;
+        Resources["Edge.Banner.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, 0);
+        Resources["Edge.Banner.Inset"] = new Thickness(edges.Left, 0, edges.Right, 0);
+        Resources["Edge.Tabs.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, -below);
+        Resources["Edge.Tabs.Inset"] = new Thickness(edges.Left, 0, edges.Right, below);
+
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
         if (keyboard > 0 && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
         {
