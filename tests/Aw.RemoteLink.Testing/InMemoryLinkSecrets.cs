@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
 
 namespace Aw.RemoteLink.Testing;
@@ -10,12 +11,17 @@ public sealed class InMemoryLinkSecrets(FakeStepGate gate) : ILinkSecrets
     private readonly ConcurrentDictionary<ComputerId, StoredLink> _stored = new();
     private readonly ConcurrentQueue<string> _writes = new();
 
+    /// <summary>Gets or sets a value indicating whether the store refuses every call, as a phone's keychain can.</summary>
+    public bool Refuses { get; set; }
+
     /// <summary>Gets what every write put in the store, as text.</summary>
     public IReadOnlyCollection<string> Writes => [.. _writes];
 
     /// <inheritdoc />
     public ValueTask<StoredLink> Load(ComputerId computer, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(_stored.TryGetValue(computer, out var stored) ? stored : StoredLink.Empty);
+        Refuses
+            ? ValueTask.FromException<StoredLink>(new CryptographicException("the keychain entry wasn't read"))
+            : ValueTask.FromResult(_stored.TryGetValue(computer, out var stored) ? stored : StoredLink.Empty);
 
     /// <inheritdoc />
     public async ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken)
@@ -29,6 +35,11 @@ public sealed class InMemoryLinkSecrets(FakeStepGate gate) : ILinkSecrets
     /// <inheritdoc />
     public ValueTask Remove(ComputerId computer, CancellationToken cancellationToken)
     {
+        if (Refuses)
+        {
+            return ValueTask.FromException(new CryptographicException("the keychain entry wasn't removed"));
+        }
+
         _ = _stored.TryRemove(computer, out _);
         return ValueTask.CompletedTask;
     }
