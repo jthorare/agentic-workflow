@@ -156,4 +156,19 @@ public sealed class PrWaitBlockTests
 
         Assert.True(answer.IsError);
     }
+
+    [Theory]
+    [InlineData("checks_done", "checks_cancelled", "cancelled")]
+    [InlineData("checks_pass", "checks_cancelled", "cancelled")]
+    [InlineData("attention", "checks_cancelled", "cancelled")]
+    [InlineData("checks_done", "checks_failed", "cancelled", "failure")]
+    [InlineData("checks_done", "checks_failed", "timed_out")]
+    public void A_cancelled_check_is_not_reported_as_a_failed_one(string until, string reason, params string[] conclusions)
+    {
+        var runs = conclusions.Select(static (c, i) => new PullCheckRun($"job-{i}", App: null, c, "sha1")).ToList();
+        var pull = new PullView("https://github.com/acme/app/pull/1", PullState.Open, "sha1", Mergeable: true, ReviewDecision: null,
+            new PullChecks(PullChecksState.Failing, "sha1", [.. runs.Select(static r => r.Name)], Passed: 0, Pending: 0, runs), Labels: [], Base: "main");
+
+        Assert.Equal((true, reason), PrWaitCondition.Decide(pull, openThreads: 0, until));
+    }
 }
