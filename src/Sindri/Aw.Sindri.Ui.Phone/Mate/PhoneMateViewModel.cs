@@ -89,12 +89,8 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     {
         get
         {
-            if (_unread || _cantTell)
-            {
-                return "Try again";
-            }
-
-            return _status is null || IsStopped ? "Start the Mate" : "Restart";
+            var words = _status is null || IsStopped ? "Start the Mate" : "Restart";
+            return _unread || _cantTell ? "Try again" : words;
         }
     }
 
