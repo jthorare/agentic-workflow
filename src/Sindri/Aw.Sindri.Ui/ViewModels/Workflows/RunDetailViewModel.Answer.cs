@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
@@ -5,25 +6,35 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>Answering a waiting step's question (<see cref="RunDetailViewModel"/>, continued).</summary>
 internal sealed partial class RunDetailViewModel
 {
-    /// <summary>The steps that wait for an answer, shown at the top of the page (issue 5901).</summary>
-    public IReadOnlyList<NodeRunViewModel> Questions => [.. Groups.SelectMany(static g => g.Runs).Where(static r => r.HasQuestion)];
+    /// <summary>The steps that wait for an answer, shown at the top of the page (issue 5901). One collection for the page's life: see <see cref="SyncQuestions"/>.</summary>
+    public ObservableCollection<NodeRunViewModel> Questions { get; } = [];
 
     /// <summary>True when a step waits for an answer.</summary>
     public bool HasQuestions => Questions.Count > 0;
 
-    private NodeRunViewModel? Row(string node, int item) =>
-        Groups.SelectMany(static g => g.Runs).FirstOrDefault(r => r.ItemIndex == item && string.Equals(r.Node, node, StringComparison.Ordinal));
-
-    // why: every read of the run builds its rows again; a typed answer, and one on its way, stay while the step asks the same question (issue 5813)
-    private void KeepAnswers(IReadOnlyList<NodeGroupViewModel> before)
+    // why: every read of the run builds its rows again, but a question's row stays while the step asks the same one, so the box someone types in keeps its text, caret and focus (issue 5901)
+    private void SyncQuestions()
     {
-        foreach (var old in before.SelectMany(static g => g.Runs))
+        static bool Same(NodeRunViewModel a, NodeRunViewModel b) => a.ItemIndex == b.ItemIndex && a.Question?.Ask == b.Question?.Ask && string.Equals(a.Node, b.Node, StringComparison.Ordinal);
+
+        List<NodeRunViewModel> asked = [.. Groups.SelectMany(static g => g.Runs).Where(static r => r.HasQuestion)];
+        for (var i = Questions.Count - 1; i >= 0; i--)
         {
-            if (old.Question is { } asked && Row(old.Node, old.ItemIndex) is { } row && row.Question?.Ask == asked.Ask)
+            if (!asked.Exists(a => Same(a, Questions[i])))
             {
-                (row.AnswerDraft, row.IsAnswering) = (old.AnswerDraft, old.IsAnswering);
+                Questions.RemoveAt(i);
             }
         }
+
+        for (var i = 0; i < asked.Count; i++)
+        {
+            if (!Questions.Any(q => Same(q, asked[i])))
+            {
+                Questions.Insert(Math.Min(i, Questions.Count), asked[i]);
+            }
+        }
+
+        OnChanged(nameof(HasQuestions));
     }
 
     // sent once; a success reads the run again, a refusal shows the server's text
@@ -57,7 +68,6 @@ internal sealed partial class RunDetailViewModel
         finally
         {
             node.IsAnswering = false;
-            Row(node.Node, node.ItemIndex)?.IsAnswering = false;   // a read on the way built the row again
         }
     }
 }

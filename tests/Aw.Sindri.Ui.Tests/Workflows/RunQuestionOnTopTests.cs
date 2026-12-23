@@ -45,9 +45,19 @@ public sealed class RunQuestionOnTopTests : FrameHost
         Assert.True(Top(box, window) < Top(graph, window), "the answer box is above the graph");
         Assert.True(graph.Bounds.Height < 320, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"a short graph is only as tall as its steps need, not {graph.Bounds.Height}"));
 
+        Assert.True(box.Focus());
         box.Text = "half typed";
-        await shell.Workflows.OpenRun(RunId, TestContext.Current.CancellationToken);
-        Settle(window);
-        Assert.Equal("half typed", Assert.Single(AnswerBoxes(window)).Text);
+        (box.CaretIndex, box.SelectionStart, box.SelectionEnd) = (4, 2, 4);
+
+        for (var read = 0; read < 2; read++)
+        {
+            await shell.Workflows.RetryRun(TestContext.Current.CancellationToken);
+            Settle(window);
+        }
+
+        var after = Assert.Single(AnswerBoxes(window));
+        Assert.Same(box, after);
+        Assert.True(after.IsFocused, "the box keeps the keyboard");
+        Assert.Equal(("half typed", 4, 2, 4), (after.Text, after.CaretIndex, after.SelectionStart, after.SelectionEnd));
     });
 }
