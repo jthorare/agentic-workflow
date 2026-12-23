@@ -95,7 +95,7 @@ internal sealed class BoardLinearProjectSync(IViewReader views, BoardLinearIssue
             : SindriErrors.InvalidInput.With($"'{projectKey}' is not a valid Linear project key");
     }
 
-    private async ValueTask<Result<SyncBoardLinearResponse>> ApplyAll(BoardLinearCardWriter.SyncTarget target, IReadOnlyList<LinearIssueRow> issues, CancellationToken cancellationToken)
+    private async ValueTask<Result<SyncBoardLinearResponse>> ApplyAll(BoardLinearCardWriter.SyncTarget target, List<LinearIssueRow> issues, CancellationToken cancellationToken)
     {
         var counts = new BoardLinearCardWriter.Counts();
         foreach (var issue in issues)

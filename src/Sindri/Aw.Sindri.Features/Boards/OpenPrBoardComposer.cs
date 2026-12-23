@@ -107,11 +107,11 @@ internal sealed class OpenPrBoardComposer(
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
 
     private static List<BoardCardRow> Removed(LocalWork local, BoardId board) =>
-        local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).ToList();
+        [.. local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
 
     // the board's own cards, each with its open PR's state; also the PRs a hands-off card holds, which don't count as left behind
     private async ValueTask<(List<BoardCardView> Cards, HashSet<string> HandsOff)> Cards(
-        IReadOnlyList<(BoardCardRow Card, ReviewPull? Pull)> bound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
+        List<(BoardCardRow Card, ReviewPull? Pull)> bound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
     {
         var cards = new List<BoardCardView>(bound.Count);
         var handsOff = new HashSet<string>(StringComparer.Ordinal);

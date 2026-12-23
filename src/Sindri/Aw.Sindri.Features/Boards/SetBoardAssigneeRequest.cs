@@ -1,4 +1,3 @@
-using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.Boards;
