@@ -33,7 +33,7 @@ internal sealed class TmuxWindowSize : IDisposable
     /// <summary>A view leaves.</summary>
     /// <param name="view">The view.</param>
     /// <param name="found">The size the window has, or null when tmux didn't say.</param>
-    /// <returns>The size to give the window, or null to leave it as it is; and whether no view holds the window's size any more.</returns>
+    /// <returns>The size to give the window, or null to leave it as it is; and whether tmux may choose the size again, because the last view that set one is gone.</returns>
     public (HostSize? Back, bool Free) Left(object view, HostSize? found)
     {
         var at = _given.FindIndex(g => ReferenceEquals(g.View, view));
@@ -42,10 +42,20 @@ internal sealed class TmuxWindowSize : IDisposable
             return (null, false);
         }
 
-        var (inForce, size) = (at == _given.Count - 1, _given[at].Size);
+        if (found is not null && found != _given[^1].Size)
+        {
+            _given.Clear();   // someone else resized the window: their size stays, whichever views leave after this one
+            return (null, false);
+        }
+
+        var inForce = at == _given.Count - 1;
         _given.RemoveAt(at);
-        var next = _given.Count > 0 ? _given[^1].Size : _before;
-        return (inForce && found == size ? next : null, _given.Count == 0);
+        if (!inForce)
+        {
+            return (null, false);
+        }
+
+        return (found is null ? null : _given.Count > 0 ? _given[^1].Size : _before, _given.Count == 0);
     }
 
     /// <inheritdoc/>
