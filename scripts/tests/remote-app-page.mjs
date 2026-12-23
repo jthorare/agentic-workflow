@@ -445,6 +445,32 @@ const tests = {
     assert.equal(byId('sessions').stale, false);
     assert.equal(byId('banner').textContent, '');
   },
+  'a quiet terminal outlives a list read that gets no answer, and without a ping its own watchdog ends it': async () => {
+    const { byId, state, advance, watch } = await page();
+    const socket = await watch();
+    await advance(4000);
+    await socket.say({ t: 'ping' });
+    state.hangs = true;
+    await advance(10000);
+    assert.equal(byId('sessions').stale, true);
+    assert.equal(byId('screen').stale, false);
+    await advance(5000);
+    await socket.say({ t: 'ping' });
+    await advance(19000);
+    assert.equal(byId('screen').stale, false);
+    assert.equal(socket.readyState, 1);
+    await advance(2000);
+    assert.equal(byId('screen').stale, true);
+    assert.equal(socket.readyState, 3);
+  },
+  'remote access that goes off ends the terminal and says so': async () => {
+    const { byId, state, tick, watch } = await page();
+    await watch();
+    state.ready = 503;
+    await tick();
+    assert.equal(byId('screen').stale, true);
+    assert.match(byId('banner').textContent, /Remote access is off/);
+  },
   'a program that ended while it filled the screen still says that it ended': async () => {
     const { byId, key, watch } = await page();
     const socket = await watch();
