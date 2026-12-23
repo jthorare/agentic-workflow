@@ -32,5 +32,6 @@
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/MateFixtures.cs" Link="Shared/MateFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneCardFixtures.cs" Link="Shared/PhoneCardFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/StillClock.cs" Link="Shared/StillClock.cs" />
   </ItemGroup>
 </Project>

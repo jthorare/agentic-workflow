@@ -19,18 +19,21 @@ public sealed class MateChatTests
     private Result<MateMessagesView> _view = View("a");
     private Func<MateMessageBody, Task<Result<MateMessageResult>>> _answer = static b => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(b.Id, "delivered"));
 
-    public MateChatTests() => _chat = new MateChat(
-        (after, conversation, _) =>
-        {
-            _reads.Add((after, conversation));
-            return Task.FromResult(_view);
-        },
-        (body, _) =>
-        {
-            _sent.Add(body);
-            return _answer(body);
-        },
-        _clock);
+    public MateChatTests()
+    {
+        _chat = new MateChat(
+            (after, conversation, _) =>
+            {
+                _reads.Add((after, conversation));
+                return Task.FromResult(_view);
+            },
+            (body, _) =>
+            {
+                _sent.Add(body);
+                return _answer(body);
+            },
+            _clock);
+    }
 
     [Fact]
     public void It_shows_both_sides_and_asks_only_for_what_is_new() => UiPump.Run(async () =>
@@ -40,7 +43,7 @@ public sealed class MateChatTests
         _view = View("a", Mate(3, "And one more."));
         await Pass(5);
 
-        Assert.Equal(["you: what is blocked?", "mate: Two things.", "mate: And one more."], Said());
+        Assert.Equal(["you: what is blocked?", "mate: Two things.", "mate: And one more."], Said(), StringComparer.Ordinal);
         Assert.Equal([(null, null), (2L, "a")], _reads);
         _chat.Shown(on: false);
     });
@@ -70,7 +73,7 @@ public sealed class MateChatTests
         await Open();
         await Say("push it");
 
-        Assert.Equal(["you: push it"], Said());
+        Assert.Equal(["you: push it"], Said(), StringComparer.Ordinal);
         Assert.EndsWith("Sent", Bubble().Caption, StringComparison.Ordinal);
         Assert.Equal(("push it", "a", string.Empty), (_sent[0].Text, _sent[0].Conversation, _chat.Draft));
         Assert.Equal('7', _sent[0].Id[14]);   // why: Sindri tells an old id from a new one by the time in it
@@ -78,7 +81,7 @@ public sealed class MateChatTests
         _view = View("a", Mate(1, "One moment."), You(2, "push it"), Mate(3, "Done."));
         await Pass(1);
 
-        Assert.Equal(["mate: One moment.", "you: push it", "mate: Done."], Said());
+        Assert.Equal(["mate: One moment.", "you: push it", "mate: Done."], Said(), StringComparer.Ordinal);
         Assert.DoesNotContain("Sent", Said(1).Caption, StringComparison.Ordinal);
         _chat.Shown(on: false);
     });
@@ -143,7 +146,7 @@ public sealed class MateChatTests
 
         Assert.Equal(("another", true), (_chat.Draft, Bubble().CanRetry));
         await Bubble().Retry.Run();
-        Assert.NotEqual(_sent[0].Id, _sent[1].Id);
+        Assert.NotEqual(_sent[0].Id, _sent[1].Id, StringComparer.Ordinal);
         _chat.Shown(on: false);
     });
 
@@ -174,7 +177,7 @@ public sealed class MateChatTests
         _view = View("b", Mate(1, "Hello."));
         await Pass(1);
 
-        Assert.Equal(["mate: Bye.", "you: one", MateChatWords.NewConversation, "mate: Hello."], Said());
+        Assert.Equal(["mate: Bye.", "you: one", MateChatWords.NewConversation, "mate: Hello."], Said(), StringComparer.Ordinal);
         Assert.False(Said(1).CanRetry);
         await _chat.Send.Run();
         Assert.Equal((MateChatWords.TapAgain, 1), (_chat.Note, _sent.Count));
@@ -205,7 +208,7 @@ public sealed class MateChatTests
         _view = SindriUiErrors.Unreachable.With("the link dropped");
         await Pass(5);
 
-        Assert.Equal(["mate: Hello."], Said());
+        Assert.Equal(["mate: Hello."], Said(), StringComparer.Ordinal);
         Assert.NotNull(_chat.Status);
         _view = View("a");
         await Pass(5);
@@ -243,7 +246,7 @@ public sealed class MateChatTests
     {
         var links = MateChatWords.LinksIn("See https://example.com/a?b=1. Not http://example.com, javascript:alert(1), https://you@example.com/x or file:///etc");
 
-        Assert.Equal(["https://example.com/a?b=1"], links.Select(static l => l.Label));
+        Assert.Equal(["https://example.com/a?b=1"], links.Select(static l => l.Label), StringComparer.Ordinal);
     }
 
     private static MateMessagesView View(string conversation, params MateMessageView[] messages) => new(conversation, "idle", messages);

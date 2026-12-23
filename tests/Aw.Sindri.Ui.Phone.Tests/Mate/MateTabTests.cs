@@ -93,9 +93,9 @@ public sealed class MateTabTests
 
     private async Task<MateTab> Open()
     {
-        Func<CancellationToken, Task<Result<MateStatusView>>> status = _ => Task.FromResult<Result<MateStatusView>>(new MateStatusView(_state, "snd-mate"));
+        Task<Result<MateStatusView>> Status(CancellationToken _) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(_state, "snd-mate"));
         var tab = new MateTab(
-            new PhoneMateViewModel(status, status, status, _ => new Stream(this)),
+            new PhoneMateViewModel(Status, Status, Status, _ => new Stream(this)),
             new MateChat(
                 (_, _, _) =>
                 {

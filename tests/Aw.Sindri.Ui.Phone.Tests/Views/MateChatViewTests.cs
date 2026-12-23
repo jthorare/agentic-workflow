@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -25,7 +26,7 @@ public sealed class MateChatViewTests
     {
         var (window, _) = Show(width, Long(1));
 
-        Assert.All(Bubbles(window), b => Assert.True(b.Bounds.Width <= most, $"{b.Bounds.Width}"));
+        Assert.All(Bubbles(window), b => Assert.True(b.Bounds.Width <= most, b.Bounds.Width.ToString(CultureInfo.InvariantCulture)));
         window.Close();
     });
 

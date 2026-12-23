@@ -17,14 +17,17 @@ public sealed class MateChatSettleTests
     private string? _outcome = "delivered";
     private int _reads;
 
-    public MateChatSettleTests() => _chat = new MateChat(
-        (_, _, _) =>
-        {
-            _reads++;
-            return Task.FromResult<Result<MateMessagesView>>(_view);
-        },
-        (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, _outcome!)),   // why: an older or newer Sindri may leave it out
-        _clock);
+    public MateChatSettleTests()
+    {
+        _chat = new MateChat(
+            (_, _, _) =>
+            {
+                _reads++;
+                return Task.FromResult<Result<MateMessagesView>>(_view);
+            },
+            (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, _outcome!)),   // why: an older or newer Sindri may leave it out
+            _clock);
+    }
 
     [Theory]
     [InlineData("delivered", "Sent")]

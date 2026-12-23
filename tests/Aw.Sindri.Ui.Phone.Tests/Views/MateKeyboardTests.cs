@@ -45,7 +45,7 @@ public sealed class MateKeyboardTests
             view.Fit(default, height * 0.4);
             Dispatcher.UIThread.RunJobs();
 
-            var send = window.GetVisualDescendants().OfType<Button>().Single(static b => b is { IsEffectivelyVisible: true, Content: "Send" });
+            var send = window.GetVisualDescendants().OfType<Button>().Single(IsSend);
             AssertWhole(send, window, height * 0.6);
             AssertWhole(box, window, height * 0.6);
             window.Close();
@@ -84,7 +84,7 @@ public sealed class MateKeyboardTests
 
             Assert.Equal(SixLines, chat.Draft);
             Assert.StartsWith("Not sent: ", chat.Note, StringComparison.Ordinal);
-            AssertWhole(window.GetVisualDescendants().OfType<Button>().Single(static b => b is { IsEffectivelyVisible: true, Content: "Send" }), window, window.Height);
+            AssertWhole(window.GetVisualDescendants().OfType<Button>().Single(IsSend), window, window.Height);
             AssertWhole(window.GetVisualDescendants().OfType<TextBox>().Single(), window, window.Height);
             chat.Shown(on: false);
             window.Close();
@@ -94,6 +94,8 @@ public sealed class MateKeyboardTests
             PhoneTextScale.Apply(resources, 1);
         }
     });
+
+    private static bool IsSend(Button button) => button.IsEffectivelyVisible && string.Equals(button.Content as string, "Send", StringComparison.Ordinal);
 
     // Whole: every point of it is inside all that holds it, so nothing cuts it.
     private static void AssertWhole(Control control, Window window, double edge)

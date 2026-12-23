@@ -14,14 +14,17 @@ public sealed class MateChatCommandTests
     private readonly List<MateMessageBody> _sent = [];
     private readonly MateChat _chat;
 
-    public MateChatCommandTests() => _chat = new MateChat(
-        static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [])),
-        (body, _) =>
-        {
-            _sent.Add(body);
-            return Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered"));
-        },
-        new FakeTimeProvider(KnownInstants.Epoch));
+    public MateChatCommandTests()
+    {
+        _chat = new MateChat(
+            static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [])),
+            (body, _) =>
+            {
+                _sent.Add(body);
+                return Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered"));
+            },
+            new FakeTimeProvider(KnownInstants.Epoch));
+    }
 
     [Theory]
     [InlineData("/clear")]
