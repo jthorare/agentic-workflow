@@ -15,7 +15,13 @@ internal sealed class ImportMissionService(IMissionPlanReader reader, IMissionSt
             return read.Error;
         }
 
-        var plan = read.Value;
+        var checkedPlan = MissionRules.Check(read.Value, request.PlanFiles);
+        if (checkedPlan.IsError)
+        {
+            return checkedPlan.Error;
+        }
+
+        var plan = checkedPlan.Value;
         var added = await store.Add(request.Repo, plan, cancellationToken).ConfigureAwait(false);
         if (added.IsError)
         {
