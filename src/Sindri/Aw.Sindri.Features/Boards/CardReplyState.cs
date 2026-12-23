@@ -22,4 +22,7 @@ public sealed record CardReplyState(string Availability, string? Route = null, s
 
     /// <summary>The choice the asker recommends, or null.</summary>
     public string? Recommended { get; init; }
+
+    /// <summary>The whole last message of the agent the reply goes to, or null. Untrusted text.</summary>
+    public string? LastMessage { get; init; }
 }
