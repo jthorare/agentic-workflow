@@ -9,6 +9,6 @@ namespace Aw.Sindri.Features.ListUsageLimits;
 public sealed class ListUsageLimitsService(IEnumerable<IUsageLimitReader> readers) : IService<ListUsageLimitsRequest, ListUsageLimitsResponse>
 {
     /// <inheritdoc/>
-    public Task<Result<ListUsageLimitsResponse>> Handle(ListUsageLimitsRequest request, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<ListUsageLimitsResponse>>(new ListUsageLimitsResponse([.. readers.Select(static r => r.Read())]));
+    public ValueTask<Result<ListUsageLimitsResponse>> Handle(ListUsageLimitsRequest request, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<ListUsageLimitsResponse>>(new ListUsageLimitsResponse([.. readers.Select(static r => r.Read())]));
 }

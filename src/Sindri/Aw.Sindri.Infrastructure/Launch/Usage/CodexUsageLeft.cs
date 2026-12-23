@@ -20,21 +20,11 @@ internal sealed class CodexUsageLeft(string root, TimeProvider clock) : IUsageLi
     public ProviderUsageLimit Read()
     {
         var now = clock.GetUtcNow();
-        ProviderSignal? best = null;
-        var damaged = false;
-        foreach (var path in TranscriptFiles.Jsonl(root, since: null).OrderByDescending(File.GetLastWriteTimeUtc).Take(MaxFiles))
-        {
-            var found = Newest(path, now);
-            damaged |= found.Damaged;
-            if (found.Signal is { } signal && (best is null || signal.ObservedAt > best.ObservedAt))
-            {
-                best = signal;
-            }
-        }
-
+        var read = TranscriptFiles.Jsonl(root, since: null).OrderByDescending(File.GetLastWriteTimeUtc).Take(MaxFiles).Select(path => Newest(path, now)).ToList();
+        var best = read.Select(static found => found.Signal).OfType<ProviderSignal>().MaxBy(static signal => signal.ObservedAt);
         if (best is null)
         {
-            return new(Provider, damaged ? UsageLimitState.Unreadable : UsageLimitState.Missing, ObservedAt: null, []);
+            return new(Provider, read.Exists(static found => found.Damaged) ? UsageLimitState.Unreadable : UsageLimitState.Missing, ObservedAt: null, []);
         }
 
         // why: the parser counts a window that has started over as unused; nothing has read it since, so no share is answered
