@@ -33,6 +33,8 @@ public static partial class TmuxAllowlist
         {
             "capture-pane" => CapturePane(rest),
             "send-keys" => SendKeys(rest),
+            "-u" => ControlAttach(rest),
+            "refresh-client" => rest is ["-A", { } resume] && Resume.IsMatch(resume) ? null : "refresh-client takes only '-A %N:continue'",
             "display-message" => DisplayMessage(rest),
             "list-clients" => Flags(rest, valued: ["-t", "-F"], bare: [], mustHave: ["-t"], target: "-t"),
             "list-panes" => ListPanes(rest, launch),
@@ -99,11 +101,16 @@ public static partial class TmuxAllowlist
         return tail switch
         {
             ["-l", "--", _] => null,
+            ["-H", _, ..] when tail.Skip(1).All(HexByte.IsMatch) => null,
             [{ } key] when IsKey(key) => null,
             [{ } key] => $"'{key}' is not a key on the list",
             _ => "send-keys takes '-l -- <text>' or one key name",
         };
     }
+
+    // A control client that leaves the window's size alone, on one session named exactly.
+    private static string? ControlAttach(string[] args) =>
+        args is ["-C", "attach-session", "-f", "ignore-size,pause-after=5", "-t", ['=', ..] target] ? Target(target) : "-u takes only the control attach that keeps the size";
 
     private static bool IsKey(string key) => _keys.Contains(key) || ModifiedKey.IsMatch(key);
 
@@ -260,6 +267,12 @@ public static partial class TmuxAllowlist
 
     [GeneratedRegex(@"^(C|M)-[a-z]\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ModifiedKey { get; }
+
+    [GeneratedRegex(@"^[0-9a-f]{2}\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HexByte { get; }
+
+    [GeneratedRegex(@"^%[0-9]+:continue\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Resume { get; }
 
     [GeneratedRegex(@"^-?[0-9]+\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Number { get; }
