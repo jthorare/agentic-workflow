@@ -31,6 +31,11 @@ internal sealed partial class BoardCardViewModel
     private string CancelledError =>
         string.Equals(_latestRun?.Status, "cancelled", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Redact(_latestRun?.Error) : string.Empty;
 
+    // a done card offers no "Run again", so it names no next step after a failure
+    private string[] StopLines => StopReason is not { } stop ? ["Cancelled."]
+        : IsRunFailed && IsDoneColumn ? [stop.Reason]
+        : [stop.Reason, stop.NextStep];
+
     private string BuildStopDetail()
     {
         if (!HasStopDetail || _latestRun is not { } run)
@@ -38,10 +43,10 @@ internal sealed partial class BoardCardViewModel
             return string.Empty;
         }
 
-        List<string> lines = StopReason is { } stop ? [stop.Reason, stop.NextStep] : ["Cancelled."];
+        List<string> lines = [.. StopLines];
         if (BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step)
         {
-            lines.Add($"{(IsRunFailed ? "Failed step" : "Step")}: {step}");
+            lines.Add($"{(IsRunFailed && !IsDoneColumn ? "Failed step" : "Step")}: {step}");
         }
 
         lines.Add($"Run: {LatestRunId}");

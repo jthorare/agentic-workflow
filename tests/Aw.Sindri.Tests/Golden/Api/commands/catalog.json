@@ -496,6 +496,24 @@
       "confirm": null
     },
     {
+      "action": "ClearNotices",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/needs-you/notices/clear",
+      "cli": "sindri wf clear-notes",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CloseItem:cancelled",
       "class": "desk",
       "allowedCallers": [

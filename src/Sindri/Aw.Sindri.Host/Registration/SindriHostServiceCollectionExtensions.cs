@@ -51,8 +51,9 @@ internal static class SindriHostServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT and AW_SINDRI_REMOTE_HOST.</param>
     /// <param name="home">The state directory, where the port it opened is recorded.</param>
+    /// <param name="startChild">Makes the start info of a child process; passed in so this namespace doesn't depend back on the composition.</param>
     /// <returns>The same collection.</returns>
-    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment, string home)
+    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment, string home, Func<string, IEnumerable<string>?, System.Diagnostics.ProcessStartInfo> startChild)
     {
         var port = Core.Remote.RemotePorts.From(environment);
         var portFile = Path.Combine(home, Remote.RemoteListenerOptions.PortFileName);
@@ -64,8 +65,11 @@ internal static class SindriHostServiceCollectionExtensions
             .AddSingleton<Remote.RemoteRoutes>()
             .AddSingleton<Remote.RemoteLastSeen>()
             .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
+            .AddSingleton<Remote.ISleepGuard>(_ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Over(startChild), startChild, OperatingSystem.IsMacOS()))
+            .AddSingleton<Remote.SleepHoldState>()
+            .AddSingleton<Core.Remote.ISleepPlanner, Remote.SleepPlanner>()
             .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
-                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null, sp.GetRequiredService<TimeProvider>()));   // the 'remote' rows
+                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Core.Remote.ISleepPlanner>()));   // the 'remote' rows
     }
 
     /// <summary>
@@ -78,6 +82,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<ServePort>()
         .AddHostedService<ServeListenerCheck>()
         .AddHostedService<Remote.RemoteStart>()   // the remote port opens whenever serve runs, unless a person turned it off (issue 5561)
+        .AddHostedService<Remote.StayAwakeHost>()   // no idle sleep while the remote port is open and the computer is on power
         .AddHostedService<QueuedClockStart>()   // the queued count starts at serve start (#3480)
         .AddHostedService<SourceSyncClockStart>()   // the source look's first-pass limit counts from serve start (#3832)
         .AddHostedService<SchedulerHost>()
@@ -93,6 +98,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
         .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)
+        .AddHostedService<ReviewHeadHost>()   // the Reviews list's CI, read from the forge behind the list (#5996)
         .AddHostedService<ProfileWatch>()
         .AddSingleton<IFolderWatch, FileFolderWatch>().AddSingleton<NoteFolder>().AddSingleton<NotePasses>().AddSingleton<TodoEventTail>()
         .AddHostedService<TodoNoteWatch>()

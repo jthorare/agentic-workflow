@@ -42,7 +42,7 @@ public static class EventCatalog
         new(EventTypes.WorkflowNodeTakenOver, Public: false, PublicPayload: null, "workflow.node.taken-over:<run id>:<node id>:<item index>:<command id>") { Invalidates = [ApiViews.Timeline] },
         new(EventTypes.WorkflowNodeHandedBack, Public: false, PublicPayload: null, "workflow.node.handed-back:<run id>:<node id>:<item index>:<command id>") { Invalidates = [ApiViews.Timeline] },
         new(EventTypes.WorkflowNotify, Public: false, PublicPayload: null, "workflow.notify:<run id>:<node id>"),
-        new(EventTypes.WorkflowNotesCleared, Public: true, typeof(WorkflowNotesClearedPublic), "workflow.notes.cleared:<run id>:<note sequence>") { Invalidates = [ApiViews.NeedsYou] },
+        new(EventTypes.WorkflowNotesCleared, Public: true, typeof(WorkflowNotesClearedPublic), "workflow.notes.cleared:<run id>:<note sequence>[:<selection hash>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowQuestion, Public: true, typeof(WorkflowQuestionPublic), "workflow.question:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowAnswered, Public: true, typeof(WorkflowAnsweredPublic), "workflow.answered:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowResumeRequested, Public: false, PublicPayload: null, "workflow.resume.requested:<run id>:<node id>[:<item index>]:q<question sequence>"),
@@ -195,6 +195,7 @@ public static class EventCatalog
         new(EventTypes.BoardBindingDispatched, Public: false, PublicPayload: null, "board.binding.dispatch:<binding>:r<revision>:<card>:v<version>:<event>:<column>"),
         new(EventTypes.BoardBindingSettled, Public: false, PublicPayload: null, "board.binding.settled:<run id>"),
         new(EventTypes.BoardPrObserved, Public: false, PublicPayload: null, "board.pr.observed:<kind>:<owner/name>#<number>:<delivery>"),
+        new(EventTypes.ReviewCiChanged, Public: true, typeof(ReviewCiChanged), "review.ci.changed:<atTicks>"),
         new(EventTypes.GatewayTokenMinted, Public: false, PublicPayload: null, "gateway.token.minted:<commandId>"),
     ];
 }

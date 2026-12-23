@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <summary>
 /// Removes one tracked worktree, never forced: the one sequence 'sindri worktree remove', a sweep and the 'board_settle' block share. It checks no caller; whoever calls it decided who may remove.
 /// It runs in three steps (issue 5497; model: specs/tla/WorktreeRemove), and its caller must not hold the command gate:
-/// 1. under the gate: the record is still the one the caller decided on and no other remove works on the tree, so the tree is marked (<see cref="WorktreeRemovals"/>);
+/// 1. under the gate: the record is still the one the caller decided on and no other remove and no create (<see cref="WorktreeCreations"/>, issue 5975) works on the tree, so the tree is marked (<see cref="WorktreeRemovals"/>);
 /// 2. outside the gate: the checks (a process in the tree, unpushed commits), then the strategy's remove. git takes as long as the tree is big and may never end, and meanwhile every other command
 ///    runs. Nothing here ends it: not a time limit, not the caller and not a stop of the process, because a git that is killed while it deletes leaves a folder without '.git' that nothing can
 ///    check. A stop (<see cref="ICommandGate.Stopping"/>) answers the caller, and git goes on by itself;
@@ -21,7 +21,8 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
 /// <param name="gate">The command gate, taken around the mark and around the record's drop only.</param>
 /// <param name="removals">The trees a remove is working on.</param>
-public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, ICommandGate gate, WorktreeRemovals removals)
+/// <param name="creations">The folders a create is working on: a tree in one is not removed.</param>
+public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, ICommandGate gate, WorktreeRemovals removals, WorktreeCreations creations)
 {
     private const int DropTries = 3;   // why: the tree is gone by then; three waits of 5 s for the gate, then the record is left for the next remove or sweep
 
@@ -50,6 +51,32 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         {
             var deleted = await Delete(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
             return deleted.IsError ? deleted.Error : await Drop(worktree).ConfigureAwait(false);
+        }
+        finally
+        {
+            removals.End(id);
+        }
+    }
+
+    /// <summary>
+    /// Removes a tree no registry holds, one a workflow run's launch made (issue 5849), after the same checks as a tracked one. It has no record to compare or drop, so it never takes the command gate.
+    /// </summary>
+    /// <param name="worktree">The tree, described as a record; its id comes from its path.</param>
+    /// <param name="mergedHead">The merged PR's head commit sha, or null.</param>
+    /// <param name="cancellationToken">Cancels the checks. Once git deletes, the remove goes on to its end without it.</param>
+    /// <returns>Nothing, or the refusal of <see cref="Remove(ManagedWorktree, string, CancellationToken)"/>.</returns>
+    public async ValueTask<Result<Unit>> RemoveUntracked(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        var id = WorktreeId.From(worktree.Ref);
+        if (!removals.TryBegin(id))
+        {
+            return WorktreeRemovals.Busy(id, removals.Since(id) ?? default);
+        }
+
+        try
+        {
+            return await Delete(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -89,7 +116,24 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return SindriErrors.WorktreeInUse.With($"{worktree.Ref} was made again since this remove looked at it ({current.Path}, branch {current.Branch}); the new tree was not touched");
         }
 
-        return removals.TryBegin(id) ? null : WorktreeRemovals.Busy(id, removals.Since(id) ?? default);
+        return Begin(id);
+    }
+
+    // why: a create claims under the gate, but a reuse-clean takes its idle tree outside it. So the mark is set first and the claim read after, and the reuse does the same the other way round: one of the two sees the other.
+    private Error? Begin(WorktreeId id)
+    {
+        if (!removals.TryBegin(id))
+        {
+            return WorktreeRemovals.Busy(id, removals.Since(id) ?? default);
+        }
+
+        if (creations.Since(id) is not { } making)
+        {
+            return null;
+        }
+
+        removals.End(id);
+        return WorktreeCreations.Busy(id, making);
     }
 
     // step 2, outside the gate: only this tree is busy

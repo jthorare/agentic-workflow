@@ -64,6 +64,91 @@ public sealed class GitHubPullStatePollTests
         Assert.Equal("[]", fired.Fields["failing"]);
     }
 
+    [Theory]
+    [InlineData(42, true, "green", "[]")]
+    [InlineData(43, false, "green", "[]")]
+    [InlineData(43, true, "red", "[\"PR description\"]")]
+    [InlineData(null, true, "red", "[\"PR description\"]")]
+    public async Task Only_a_rerun_in_the_same_suite_can_replace_a_timeout(int? newerSuite, bool timeout, string conclusion, string failing)
+    {
+        var provider = new FakeProvider();
+        provider.SetGitHubAnnotations(7001, timeout ? "The job has exceeded the maximum execution time of 45m0s" : "Canceling since a higher priority waiting request for pr-description-5569 exists");
+        var suite = newerSuite?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null";
+        var checks = $$$"""{"check_runs":[{"id":7001,"app":{"id":15368},"check_suite":{"id":42},"name":"PR description","status":"completed","conclusion":"cancelled"},{"id":7002,"app":{"id":15368},"check_suite":{"id":{{{suite}}}},"name":"PR description","status":"completed","conclusion":"success"},{"id":7003,"name":"build","status":"completed","conclusion":"success"}]}""";
+
+        var fired = Assert.Single(await AfterBaseline(provider, checks));
+
+        Assert.Equal(conclusion, fired.Fields["conclusion"]);
+        Assert.Equal(failing, fired.Fields["failing"]);
+    }
+
+    [Fact]
+    public async Task A_red_check_beside_a_replaced_cancelled_run_is_red_and_only_the_red_check_is_named()
+    {
+        var fired = Assert.Single(await AfterBaseline(("lint", "completed", "cancelled", "2026-11-08T10:01:00Z"), ("lint", "completed", "success", "2026-11-08T10:02:00Z"), ("build", "completed", "failure", "2026-11-08T10:05:00Z")));
+
+        Assert.Equal("red", fired.Fields["conclusion"]);
+        Assert.Equal("[\"build\"]", fired.Fields["failing"]);
+    }
+
+    [Fact]
+    public async Task A_failure_still_counts_when_another_workflow_has_a_passing_check_of_the_same_name()
+    {
+        // why: two workflows of this repo both have a 'PR description' job, so a newer run of a name does not prove that it replaced the older one
+        var fired = Assert.Single(await AfterBaseline(("PR description", "completed", "failure", "2026-11-08T10:01:00Z"), ("PR description", "completed", "success", "2026-11-08T10:02:00Z")));
+
+        Assert.Equal("red", fired.Fields["conclusion"]);
+    }
+
+    [Fact]
+    public async Task A_cancelled_run_that_nothing_replaced_is_neither_red_nor_green() =>
+        Assert.Empty(await AfterBaseline(("lint", "completed", "success", "2026-11-08T10:01:00Z"), ("build", "completed", "cancelled", "2026-11-08T10:05:00Z")));
+
+    [Fact]
+    public async Task A_job_that_ran_past_its_time_limit_is_red_although_GitHub_calls_it_cancelled()
+    {
+        var provider = new FakeProvider();
+        provider.SetGitHubAnnotations(7002, "The job has exceeded the maximum execution time of 45m0s", "The operation was canceled.");
+
+        var fired = Assert.Single(await AfterBaseline(provider, ("lint", "completed", "success", "2026-11-08T10:01:00Z"), ("build", "completed", "cancelled", "2026-11-08T10:05:00Z")));
+
+        Assert.Equal("red", fired.Fields["conclusion"]);
+        Assert.Equal("[\"build\"]", fired.Fields["failing"]);
+    }
+
+    [Fact]
+    public async Task A_job_somebody_cancelled_is_not_red_and_its_annotations_are_read_once()
+    {
+        var provider = new FakeProvider();
+        provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull(Repo, 42, "abc123", "2020-11-08T10:00:00Z"));
+        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "completed", "cancelled", "2020-11-08T10:05:00Z")));
+        provider.SetGitHubAnnotations(7001, "The operation was canceled.");
+        using var h = PollerHarness.For("github", provider);
+
+        var first = await h.Poller.Poll(h.Connection, _checks, cursor: null, Token);
+        var second = await h.Poller.Poll(h.Connection, _checks, first.Value.NextCursor, Token);
+
+        Assert.Empty(second.Value.Events);
+        _ = Assert.Single(provider.Requests, static r => r.Uri.AbsolutePath.EndsWith("/annotations", StringComparison.Ordinal));
+    }
+
+    // What the second poll fires when the checks were still running at the first one.
+    private static Task<IReadOnlyList<PolledEvent>> AfterBaseline(params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs) => AfterBaseline(new FakeProvider(), runs);
+
+    private static Task<IReadOnlyList<PolledEvent>> AfterBaseline(FakeProvider provider, params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs) =>
+        AfterBaseline(provider, GitHubFeedFixtures.CheckRuns(runs));
+
+    private static async Task<IReadOnlyList<PolledEvent>> AfterBaseline(FakeProvider provider, string checks)
+    {
+        provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull(Repo, 42, "abc123", "2026-11-08T10:00:00Z"));
+        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "in_progress", null, null)));
+        using var h = PollerHarness.For("github", provider);
+
+        var baseline = await h.Poller.Poll(h.Connection, _checks, cursor: null, Token);
+        provider.SetGitHubCheckRuns("abc123", checks);
+        return (await h.Poller.Poll(h.Connection, _checks, baseline.Value.NextCursor, Token)).Value.Events;
+    }
+
     [Fact]
     public async Task A_new_head_that_goes_red_again_fires_again_under_its_own_delivery_id()
     {

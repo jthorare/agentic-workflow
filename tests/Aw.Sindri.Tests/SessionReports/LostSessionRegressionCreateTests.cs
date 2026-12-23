@@ -13,7 +13,7 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 
 namespace Aw.Sindri.Tests.SessionReports;
 
-/// <summary>Several 'worktree create' calls at once: one slow one holding the command gate, the rest queued behind it.</summary>
+/// <summary>Several 'worktree create' calls at once, each slow in git (issue 5975): git runs outside the command gate, so heartbeats go on and no create is refused as busy.</summary>
 [Lane(TestLane.Integration)]
 public sealed class LostSessionRegressionCreateTests
 {
@@ -34,17 +34,17 @@ public sealed class LostSessionRegressionCreateTests
         {
             await slow.Entered.WaitAsync(ct);
             await BeatThroughSlowCreate(host, launch);
-            await QueuedCreatesRefused(clock, creates, ct);
+            await NoCreateIsRefused(clock, creates, ct);
         }
         finally
         {
             slow.Release();
         }
 
-        _ = await Task.WhenAll(creates);
+        Assert.All(await Task.WhenAll(creates), static answer => Assert.DoesNotContain("SND-API-009", answer.Body, StringComparison.Ordinal));
     }
 
-    // 150 s of beats while the first create holds the gate: past the 120 s that would end a silent session.
+    // 150 s of beats while the creates wait for git: past the 120 s that would end a silent session.
     private static async Task BeatThroughSlowCreate(GoldenHost host, LaunchId launch)
     {
         var clock = Assert.IsType<FakeTimeProvider>(host.App.Services.GetRequiredService<TimeProvider>());
@@ -61,18 +61,16 @@ public sealed class LostSessionRegressionCreateTests
         Assert.Equal(HttpStatusCode.OK, hit.Status);
     }
 
-    private static async Task QueuedCreatesRefused(FakeTimeProvider clock, Task<Answer>[] creates, CancellationToken cancellationToken)
+    // Three waits of 6 s, each longer than the gate's 5 s limit: a create that queued at the gate would be answered SND-API-009 by now.
+    private static async Task NoCreateIsRefused(FakeTimeProvider clock, Task<Answer>[] creates, CancellationToken cancellationToken)
     {
-        while (!creates.Where(static c => c.IsCompleted).Skip(2).Any())
+        for (var wait = 0; wait < 3; wait++)
         {
             clock.Advance(TimeSpan.FromSeconds(6));
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, cancellationToken);
         }
 
-        foreach (var queued in creates.Where(static c => c.IsCompleted))
-        {
-            Assert.Contains("SND-API-009", (await queued).Body, StringComparison.Ordinal);
-        }
+        Assert.DoesNotContain(creates, static c => c.IsCompleted);
     }
 
     private sealed class SlowInspector : IWorktreeInspector

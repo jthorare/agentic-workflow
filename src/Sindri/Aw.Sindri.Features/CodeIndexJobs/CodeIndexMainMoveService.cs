@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 /// <summary>
 /// The 'code-index-main-move' background service (code index spec §6.1): when a registered repo's checkout moved along its default branch past the commit its index describes, it starts a 'BuildCodeIndex'
 /// job of key 'index:&lt;repo&gt;' as itself, through the command chain. Each repo is decided on its own by <see cref="MainMoveDecision"/> (a running build first, then nothing when the index is at the head, then the
-/// backoff after failures in a row). A layer that became buildable
+/// backoff after failures in a row; a build a restart interrupted is no failure, and the next tick starts it again). A layer that became buildable
 /// (found by the facade's probe) starts a layers-only build at the same commit. Embeddings are not this service's: the 'code-index-embed' service finishes them (spec §6.3). A repo on a feature branch is built at the default branch's tip (#3181, #5614); one with no default branch commit starts nothing and is named in the summary.
 /// Three failed builds in a row for a repo that still needs one fail the run (needs-you 'failure:service:code-index-main-move'). A tick reads the heads, the stored index heads and the jobs once.
 /// </summary>
@@ -151,7 +151,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
     private async ValueTask<Result<RepoStep>> Step(IndexRepoHead head, Reads reads, CancellationToken cancellationToken)
     {
         var stored = reads.Recorded.FirstOrDefault(h => h.Repo == head.Repo)?.Commit;
-        if (BuildCommit(head) is not { } commit)
+        if (IndexJobs.BuildCommit(head) is not { } commit)
         {
             return new RepoStep(Elsewhere: true);
         }
@@ -172,15 +172,10 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
         return new RepoStep(Started: true, Failing: failing);
     }
 
-    // The commit to build at: the default branch's tip (the checkout isn't touched, #3181), else the head on the default branch. The index answers for main, not the checkout, so the same commit
-    // decides on and off the default branch and a branch switch never alternates builds (#5614).
-    private static CommitSha? BuildCommit(IndexRepoHead head) =>
-        head.Head is null ? null : head.DefaultTip ?? (head.OnDefaultBranch ? head.Head : null);
-
     // The repo's own decision: the stored index against the head, the key's running and ended builds.
     private (MainMoveAction Action, bool Failing) Decide(string repo, CommitSha commit, CommitSha? stored, List<JobRow> mine, Due due)
     {
-        var finished = mine.Where(static j => j.State != JobState.Running && j.EndedAt is not null).OrderByDescending(static j => j.EndedAt).Take(RecentRuns).ToList();
+        var finished = IndexJobs.Tries(mine).Take(RecentRuns).ToList();
         var now = clock.GetUtcNow();
         var onDefault = new Dictionary<string, string>(StringComparer.Ordinal) { [repo] = commit.Value };
         var attempts = finished.Select(static j => new SyncAttempt(j.State == JobState.Failed, j.EndedAt ?? default)).ToList();

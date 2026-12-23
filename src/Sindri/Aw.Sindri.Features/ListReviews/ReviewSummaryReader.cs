@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Aw.Sindri.Features.ListReviews;
 
 /// <summary>
-/// The per-head summary behind a row's CI and open required checks (PR review page spec §6.1, §6.2 "Cache"). A head with a stored summary costs nothing; one without is read from the forge
+/// The per-head summary behind a row's CI and open required checks (PR review page spec §6.1, §6.2 "Cache"), read by serve's background loop and never while the list is answered (#5996). A head with a stored summary costs nothing; one without is read from the forge
 /// (<see cref="IPullRequests.Get"/> for the check runs, <see cref="IPullRequests.Files"/> for the changed paths), at most <see cref="MaxHeadsAtOnce"/> at a time, decided and stored. A forge failure
 /// stops reading new heads for this call (a rate limit, a rejected credential or an unreachable forge), except a PR the forge doesn't have, which skips only itself, and a repo the forge refuses (SND-FORGE-005), which skips that repo's PRs; a stored summary whose CI is still running is read again;
 /// when a body: or manual: check applies after the <c language="text">when</c> globs, only the PR page can decide (the list has no PR body and no ticks), so the summary is undecided and keeps the head's stored count while CI still runs, or none (#5067); a stored summary with no known state (written before #5067) is read again;
@@ -29,11 +29,20 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
     /// <param name="review">The approved profile's review block, or null.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The summary by repo and number; a PR with none is left out.</returns>
-    internal async Task<IReadOnlyDictionary<(string Repo, int Number), ReviewSummary>> Read(IReadOnlyList<ReviewPull> pulls, PrReviewSettings? review, CancellationToken cancellationToken)
+    internal Task<IReadOnlyDictionary<(string Repo, int Number), ReviewSummary>> Read(IReadOnlyList<ReviewPull> pulls, PrReviewSettings? review, CancellationToken cancellationToken) =>
+        Read(pulls, review, static () => { }, cancellationToken);
+
+    /// <summary>Reads or builds the summary of each PR, and says which writes changed something.</summary>
+    /// <param name="pulls">The PRs the list shows.</param>
+    /// <param name="review">The approved profile's review block, or null.</param>
+    /// <param name="changed">Called after each stored summary that differs from the one before it, from any thread.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The summary by repo and number; a PR with none is left out.</returns>
+    internal async Task<IReadOnlyDictionary<(string Repo, int Number), ReviewSummary>> Read(IReadOnlyList<ReviewPull> pulls, PrReviewSettings? review, Action changed, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pulls);
         ConcurrentDictionary<(string Repo, int Number), ReviewSummary> found = new();
-        var pass = new Pass(review);
+        var pass = new Pass(review, changed);
         await Parallel.ForEachAsync(pulls, new ParallelOptions { MaxDegreeOfParallelism = MaxHeadsAtOnce, CancellationToken = cancellationToken }, async (pull, ct) =>
         {
             if (ReviewPullRef.TryParse(pull.Repo, pull.Number) is not { } reference)
@@ -94,8 +103,17 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
 
         // why: a running head is decided again; when the list can't decide, the count the page stored for this head stays only while CI still runs (#5067)
         var summary = Decide(pull, view.Value, files.Value, pass.Review, stored?.RequiredOpen);
-        _ = await cache.Write(reference, summary, cancellationToken).ConfigureAwait(false);
+        await Save(reference, summary, stored, pass, cancellationToken).ConfigureAwait(false);
         return summary;
+    }
+
+    private async ValueTask Save(ReviewPullRef reference, ReviewSummary summary, ReviewSummary? stored, Pass pass, CancellationToken cancellationToken)
+    {
+        var written = await cache.Write(reference, summary, cancellationToken).ConfigureAwait(false);
+        if (written.IsSuccess && stored != summary with { At = stored?.At ?? summary.At })   // the time alone changes at each read of running CI
+        {
+            pass.Changed();
+        }
     }
 
     // why: until the list can show a refused repo (#3100), the log is the only place a token without pull request access is visible
@@ -120,7 +138,7 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
 
     // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit;
     // one stored before #5067 has no known state and may say "no required checks" for a manual or body check, so it is decided once more
-    private static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running, Known: not null } ? stored : null;
+    internal static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running, Known: not null } ? stored : null;
 
     private static IReadOnlyList<PrReviewCheck> Checks(PrReviewSettings? review, string repo)
     {
@@ -159,12 +177,14 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
     };
 
     // why: one forge failure stops every later head read of the same call, whichever worker saw it
-    private sealed class Pass(PrReviewSettings? review)
+    private sealed class Pass(PrReviewSettings? review, Action changed)
     {
         private readonly ConcurrentDictionary<string, bool> _refusedRepos = new(StringComparer.OrdinalIgnoreCase);
         private int _stopped;
 
         internal PrReviewSettings? Review { get; } = review;
+
+        internal Action Changed { get; } = changed;
 
         internal bool MayRead(string repo) => Volatile.Read(ref _stopped) == 0 && !_refusedRepos.ContainsKey(repo);
 

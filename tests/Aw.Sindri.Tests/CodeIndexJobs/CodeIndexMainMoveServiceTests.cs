@@ -235,6 +235,66 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_build_that_two_restarts_in_a_row_interrupted_starts_again_at_once_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(45));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    // A build that takes the control plane down with it ends as one that a restart interrupted, so three in a row wait and raise the alarm as failures do.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Three_interrupted_builds_in_a_row_back_off_and_fail_the_run_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(4));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(2));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        var alarm = await Run();
+        var held = _start.Requests.Count;
+        _rig.Harness.Clock.Advance(SyncGapDecision.Wait(3));
+        _ = await Run();
+
+        Assert.Equal(SindriErrors.ServiceFailed.Code, alarm.Error.Code);
+        Assert.Equal(0, held);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_build_that_ended_by_itself_resets_the_count_of_interrupted_ones_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(90));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(80));
+        _rig.Job("demo", JobState.Succeeded, TimeSpan.FromMinutes(60), "published");
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(2));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_interrupted_build_does_not_hide_the_failure_before_it_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Failed, _minute);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_failed_stamp_read_is_no_news_and_starts_nothing_gh5614()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");

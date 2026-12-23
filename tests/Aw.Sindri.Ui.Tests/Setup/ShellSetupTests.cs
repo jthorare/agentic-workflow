@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Setup;
 
-/// <summary>The setup checklist in the shell: read on connect and with every event, G U, the `setup` link and Home's line open Settings at the checklist, a row's button opens the approve-all dialog, and Home hides the setup rows while the line stands for them.</summary>
+/// <summary>The setup checklist in the shell: read on connect and after a setup event, G U, the `setup` link and Home's line open Settings at the checklist, a row's button opens the approve-all dialog, and Home hides the setup rows while the line stands for them.</summary>
 [Lane(TestLane.Unit)]
 public sealed class ShellSetupTests
 {
@@ -32,11 +33,12 @@ public sealed class ShellSetupTests
     }
 
     [Fact]
-    public Task Setup_is_read_on_connect_and_again_with_every_event() => UiThread.Run(async () =>
+    public Task Setup_is_read_on_connect_and_again_after_a_setup_event() => UiThread.Run(async () =>
     {
         var shell = await Connected();
         var before = _server.SetupCalls;
 
+        shell.Health.Event(new EventView(99, "setup.step.changed", A.Noon));
         await shell.Health.RefreshViews(new Uri("http://127.0.0.1:7410/"), Token);
 
         Assert.True(before >= 1);
@@ -107,6 +109,7 @@ public sealed class ShellSetupTests
         Assert.NotEmpty(shell.NeedsYou.Rows);   // the other setup rows stay
 
         _server.SetupAnswer = RouteAnswer.Api("setup", "all-done");
+        shell.Health.Event(new EventView(99, "setup.step.changed", A.Noon));   // the event Sindri sends when a step changes: the list is read after it, not after every event (#2775)
         await shell.Health.RefreshViews(new Uri("http://127.0.0.1:7410/"), Token);
         await ShellWait.Until(shell, () => shell.NeedsYou.Rows.Count == 1, Token);
 
