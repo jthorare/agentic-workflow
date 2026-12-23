@@ -75,7 +75,7 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         }
 
         var read = await reader.Read(file, cancellationToken, tailBytes: TailBytes).ConfigureAwait(false);
-        return read.IsError ? null : read.Value.Turns.LastOrDefault(static t => t.Role == TurnRole.Assistant)?.Text;
+        return read.IsError ? null : TurnAssembler.Assemble(file.SessionOf(), read.Value.Entries).LastOrDefault(static t => t.Role == TurnRole.Assistant)?.Text;
     }
 
     private TranscriptSession Session(TranscriptFile file, ParsedFile parsed, int humanTurns, IReadOnlyList<TranscriptFile> all)

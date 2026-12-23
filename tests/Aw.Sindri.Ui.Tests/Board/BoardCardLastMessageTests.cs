@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -17,7 +18,7 @@ public sealed class BoardCardLastMessageTests
     [Fact]
     public async Task Every_line_of_the_message_is_kept()
     {
-        var asked = string.Join('\n', Enumerable.Range(1, 30).Select(static i => $"question {i}"));
+        var asked = string.Join('\n', Enumerable.Range(1, 30).Select(static i => string.Create(CultureInfo.InvariantCulture, $"question {i}")));
         _server.SeedBoards(BoardSamples.Typical);
         _server.CardReplies = new CardReplyDetailView { Reply = new CardReplyStateView("ready", "terminal", "t", LastMessage: asked) };
         var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
