@@ -65,10 +65,10 @@ public sealed class DesignFindingsTests
         var (window, _) = Open("8-live-wall", 381, 678);
 
         var pills = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("pill"))
-            .Select(b => (b.Classes.Contains("choice"), At: b.TranslatePoint(default, window)!.Value)).OrderBy(static p => p.At.Y).ToList();
+            .Select(b => b.TranslatePoint(default, window)!.Value).OrderBy(static p => p.Y).ToList();
 
         Assert.True(pills.Count >= 2, "the computer's pill and the sessions'");
-        Assert.Equal(pills[0].At.X, pills[1].At.X, 1.0);
+        Assert.Equal(pills[0].X, pills[1].X, 1.0);
         window.Close();
     });
 
