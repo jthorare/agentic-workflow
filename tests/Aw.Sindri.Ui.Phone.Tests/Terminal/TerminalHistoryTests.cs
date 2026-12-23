@@ -181,7 +181,7 @@ public sealed class TerminalHistoryTests
         Swipe(window, _start, right: 0, down: 80);
 
         Assert.NotEmpty(_terminals.Sent);
-        Assert.All(_terminals.Sent, s => Assert.True(Back(s) > asked, $"asked for {s} after {asked}"));
+        Assert.All(_terminals.Sent, s => Assert.True(Back(s) > asked, string.Create(CultureInfo.InvariantCulture, $"asked for {s} after {asked}")));
         window.Close();
     });
 
