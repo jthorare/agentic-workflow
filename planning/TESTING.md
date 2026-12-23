@@ -15,6 +15,7 @@ dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ig
 node scripts/ci/lane-budgets.mjs                                                                     # after a Release build: each package's lane wall clock vs its budget
 bash scripts/ci/bash-tests.sh                                                                        # every tracked bash suite
 tests/ui-checks/run-e2e.sh --build                                                                   # heavy, by hand only: the boards end to end on the real serve, Temporal and app (docs/testing/board-e2e.md)
+tests/ui-checks/phone-e2e.sh --build                                                                 # by hand only: the phone app paired over ssh with two scratch Sindris (docs/testing/phone-e2e.md)
 ```
 
 The full list, with what each suite covers, is in `docs/testing/bash-suites.md`.

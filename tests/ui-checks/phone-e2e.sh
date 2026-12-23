@@ -1,68 +1,131 @@
 #!/usr/bin/env bash
 # tests/ui-checks/phone-e2e.sh — the phone app end to end, as far as Linux can take it. The real phone screens (phone-host: the
-# iPhone head's composition with stand-ins for Keychain, Secure Enclave and Face ID) run in a 390 x 844 window on Xvfb and talk
-# to a real `sindri serve` through a scratch sshd of this run's own, on loopback, as this user. It never touches ~/.ssh, the
-# system ssh service, a real password, the real HOME's Sindri or anyone's tmux.
+# iPhone head's composition with stand-ins for Keychain, Secure Enclave and Face ID) run in a 390 x 844 window on this run's own
+# Xvfb. They talk to two real `sindri serve`s over a scratch sshd each, on loopback, as this user. How to run it, what each step
+# checks and what it can't check: docs/testing/phone-e2e.md. By hand only, on a dev box, never on CI.
 #
-#   Walk: unlock, add a computer, check the fingerprint, sign in with the phone's key, pair, Boards, answer in Needs You,
-#   open a session's terminal, add a second computer while connected to the first and switch between them, cut the connection
-#   and come back, revoke the phone on the computer. One screenshot a step.
+#   tests/ui-checks/phone-e2e.sh [--build] [--timeout SECS] [--out DIR]
+#     --build          build the phone host, sindri and aw-ui-driver first (debug), through `heavy --light` when it is installed
+#     --timeout SECS   the wall-clock limit of the walk (default 1500): at the limit it is stopped, exit 124
+#     --out DIR        the pictures, logs, pids.txt and results.txt go to DIR/run-1 (default: a new temp folder)
 #
-#   The screenshots carry no real name: the computers' sshd runs under bwrap with a passwd file that calls this user "alex",
-#   and every host is 127.0.0.1.
+# It checks the programs it needs, then runs itself under tests/ui-checks/run-e2e.sh, which makes and removes the scratch folder,
+# holds the time limit, stops what is left by pid and prints one line per process the walk started.
+# It never touches ~/.ssh, the system sshd, a real password, the owner's Sindri, tmux server or display, and calls no model, GitHub or Linear.
+# The pictures hold no real name: sshd sees a passwd file that calls this user "alex", every host is 127.0.0.1, and each Sindri
+# lists only the sessions of its own tmux folder (launcher.json: sessions.scope own).
 #
-# Build first (one dotnet job at a time):
-#   dotnet build tests/ui-checks/phone-host; dotnet build src/Sindri/Aw.Sindri.Host; dotnet build src/UiDriver/Aw.UiDriver.Cli
-# Usage: bash tests/ui-checks/phone-e2e.sh        Env: CTXUX_OUT (screenshots and logs), BOARD_E2E_KEEP_HOME=1,
-#        PHONE_E2E_SWITCHES (how often to switch between the two computers, default 10). Needs bwrap.
-# Exit:  0 every step passed or is not possible here; 1 a step failed; 2 setup broke. Linux only.
+# Exit:  0 every step passed; 1 a step failed; 2 the setup broke or the arguments are wrong; 3 a process outlived the walk;
+#        4 a program is missing (each one is named); 124 the time limit; 130, 143, 129 stopped by INT, TERM, HUP.
+# Env:   SINDRI, AW_UI_DRIVER_BIN, PHONE_E2E_HOST (aw-phone-host.dll) name other builds; PHONE_E2E_SWITCHES (default 10);
+#        PHONE_E2E_SETTLE (default 0); BOARD_E2E_FAIL_AT and BOARD_E2E_KEEP_HOME as in e2e-lib.sh. Linux only.
 set -uo pipefail
-# shellcheck source=e2e-lib.sh
-source "$(dirname "${BASH_SOURCE[0]}")/e2e-lib.sh"
+unset TMUX
 
-SINDRI_BIN="${SINDRI_BIN:-$CTX_ROOT/artifacts/bin/Aw.Sindri.Host/debug/sindri}"
-PHONE_DLL="${PHONE_DLL:-$CTX_ROOT/artifacts/bin/PhoneHost.Testing/debug/aw-phone-host.dll}"
-DRIVER="${AW_UI_DRIVER_BIN:-$CTX_ROOT/artifacts/bin/Aw.UiDriver.Cli/debug/aw-ui-driver}"
-SSHD=""
-for p in /usr/sbin/sshd /snap/core24/current/usr/sbin/sshd; do [ -x "$p" ] && SSHD="$p" && break; done
-REAL_HOME="$HOME"
-DOTNET_DIR="${DOTNET_ROOT:-$HOME/.dotnet}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+export SINDRI="${SINDRI:-$ROOT/artifacts/bin/Aw.Sindri.Host/debug/sindri}"
+export AW_UI_DRIVER_BIN="${AW_UI_DRIVER_BIN:-$ROOT/artifacts/bin/Aw.UiDriver.Cli/debug/aw-ui-driver}"
+export PHONE_E2E_HOST="${PHONE_E2E_HOST:-$ROOT/artifacts/bin/PhoneHost.Testing/debug/aw-phone-host.dll}"
+REAL_STATE="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
+
+find_sshd() { local p; for p in "$(command -v sshd)" /usr/sbin/sshd /usr/bin/sshd /snap/core24/current/usr/sbin/sshd; do [ -x "$p" ] && echo "$p" && return 0; done; return 1; }
+find_dotnet() { local p; for p in "${DOTNET_ROOT:-/nonexistent}/dotnet" "$(command -v dotnet)" "$HOME/.dotnet/dotnet"; do [ -x "$p" ] && readlink -f "$p" && return 0; done; return 1; }
+temporal_pin() { awk '$1 == "temporal" { print $2; exit }' "$ROOT/binaries.lock"; }
+
+# Every program at once, so one run names all that is missing. Nothing is installed.
+missing_programs() {
+  local name
+  for name in Xvfb bwrap tmux jq curl python3 ssh-keygen setsid timeout getent; do
+    command -v "$name" > /dev/null 2>&1 || echo "$name"
+  done
+  find_sshd > /dev/null || echo "sshd (the program only; no ssh service has to run)"
+  find_dotnet > /dev/null || echo "dotnet"
+  [ -x "$REAL_STATE/cache/bin/temporal-$(temporal_pin)/temporal" ] || echo "temporal $(temporal_pin) (scripts/binaries-lock.sh fetch temporal)"
+}
+
+launch() {
+  local build=0 limit=1500 out="" gone project heavy args
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --build) build=1; shift ;;
+      --timeout) [ $# -ge 2 ] || { echo "phone-e2e: --timeout needs seconds" >&2; exit 2; }; limit="$2"; shift 2 ;;
+      --out) [ $# -ge 2 ] || { echo "phone-e2e: --out needs a folder" >&2; exit 2; }; out="$2"; shift 2 ;;
+      -h | --help) sed -n '2,/^set -/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+      *) echo "phone-e2e: unknown option $1 (--build, --timeout SECS, --out DIR)" >&2; exit 2 ;;
+    esac
+  done
+  [ -r /proc/self/stat ] || { echo "phone-e2e: Linux only (it reads /proc)" >&2; exit 2; }
+  gone="$(missing_programs)"
+  if [ -n "$gone" ]; then
+    printf 'phone-e2e: missing: %s\n' "$gone" | sed '2,$s/^/phone-e2e: missing: /' >&2
+    exit 4
+  fi
+  if [ "$build" = 1 ]; then
+    heavy="${AW_HEAVY:-$REAL_STATE/bin-r1b/heavy}"
+    for project in tests/ui-checks/phone-host src/Sindri/Aw.Sindri.Host src/UiDriver/Aw.UiDriver.Cli; do
+      echo "phone-e2e: building $project" >&2
+      if [ -x "$heavy" ]; then "$heavy" --light dotnet build "$ROOT/$project" -nologo -v q >&2; else dotnet build "$ROOT/$project" -nologo -v q >&2; fi \
+        || { echo "phone-e2e: the build of $project failed" >&2; exit 2; }
+    done
+  fi
+  for project in "$SINDRI" "$AW_UI_DRIVER_BIN" "$PHONE_E2E_HOST"; do
+    [ -f "$project" ] || { echo "phone-e2e: no build at $project (run with --build)" >&2; exit 2; }
+  done
+  args=(--timeout "$limit")
+  [ -z "$out" ] || args+=(--out "$out")
+  export PHONE_E2E_INNER=1
+  exec "$HERE/run-e2e.sh" "${args[@]}" -- bash "$HERE/phone-e2e.sh"
+}
+[ "${PHONE_E2E_INNER:-}" = 1 ] || launch "$@"
+
+# --- the walk itself, under run-e2e.sh ------------------------------------------------------------------------------
+# shellcheck source=e2e-lib.sh
+source "$HERE/e2e-lib.sh"
+SSHD="$(find_sshd)"
+DOTNET="$(find_dotnet)"
+DOTNET_ROOT="$(dirname "$DOTNET")"
+export DOTNET_ROOT
+DRIVER="$AW_UI_DRIVER_BIN"
+# What a caller's own lane or Sindri would hand down: it would point the scratch Sindris at real sessions.
+unset AW_FLEET_DIR AW_FLEET_DISABLE AW_LAUNCHER_CONFIG AW_SESSIONS_PROC_ROOT AW_SESSIONS_CLAUDE_DIR AW_META_TEAM AW_META_DIR AW_META_LANE \
+  AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_JUDGE_CHILD REX_BLOCK TMUX_PANE
 
 e2e_init phone-e2e
-for f in "$SINDRI_BIN" "$PHONE_DLL" "$DRIVER" "$SSHD"; do [ -n "$f" ] && [ -e "$f" ] || setup_fail "missing: ${f:-an sshd program} (build first)"; done
 
 # Two computers of this run's own: each one's HOME, Sindri home, state folder and tmux sockets are inside the scratch folder.
 PHONE_USER=alex
-command -v bwrap > /dev/null 2>&1 || setup_fail "bwrap is needed (the sample user name)"
+bwrap --dev-bind / / true 2> /dev/null || setup_fail "bwrap can't start here (user namespaces are off?); it gives sshd the sample user name"
 {
-  getent passwd | awk -F: -v u="$(id -u)" '$3 != u && $1 != "'"$PHONE_USER"'"'
+  getent passwd | awk -F: -v u="$(id -u)" -v n="$PHONE_USER" '$3 != u && $1 != n'
   echo "$PHONE_USER:x:$(id -u):$(id -g)::/nonexistent:/bin/sh"
 } > "$E2E_SCRATCH/passwd"
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
-export DOTNET_ROOT="$DOTNET_DIR" SINDRI="$SINDRI_BIN"
-unset TMUX
 
 # make_computer <dir> <sindri home>: folders, the `sindri` that ssh runs, and the sshd's config. Sets nothing in this shell.
 make_computer() {
   local box="$1" sindri_home="$2" port remote ssh_port
-  mkdir -p "$box/home/.ssh" "$box/state" "$box/tmux" "$box/ssh-stubs" "$box/sshd" "$sindri_home" || return 1
-  chmod 700 "$box/tmux"
-  ln -s "${AW_STATE_DIR_REAL:?}/cache" "$box/state/cache"
+  mkdir -p "$box/home/.ssh" "$box/state/cache" "$box/ssh-stubs" "$box/sshd" "$sindri_home/tmux" || return 1
+  chmod 700 "$sindri_home/tmux"
+  # Only the pinned Temporal program is shared with the real state folder; every other cache is the run's own.
+  ln -s "$REAL_STATE/cache/bin" "$box/state/cache/bin"
+  # Without it the Wall would show, and photograph, every agent session of this box.
+  printf '{"schema":1,"sessions":{"scope":"own"}}\n' > "$box/state/launcher.json"
   port="$(free_port)" remote="$(free_port)" ssh_port="$(free_port)"
   echo "$ssh_port" > "$box/ssh-port"
   cat > "$box/env" <<ENV
-export HOME='$box/home' AW_SINDRI_HOME='$sindri_home' AW_STATE_DIR='$box/state' TMUX_TMPDIR='$box/tmux'
+export HOME='$box/home' AW_SINDRI_HOME='$sindri_home' AW_STATE_DIR='$box/state' TMUX_TMPDIR='$sindri_home/tmux'
 export AW_SINDRI_PORT='$port' AW_SINDRI_REMOTE_PORT='$remote'
 ENV
   # While the file `slow` exists the two commands wait, only to hold the Connecting screen long enough to photograph it.
   cat > "$box/ssh-stubs/sindri" <<STUB
 #!/bin/sh
 . '$box/env'
-export DOTNET_ROOT='$DOTNET_ROOT'
+export DOTNET_ROOT='$DOTNET_ROOT' AW_RUN_GUARD='${AW_RUN_GUARD:-}'
 if [ -e '$box/slow' ]; then
   case "\$*" in "remote status --json") sleep 3 ;; "remote pair --json") : > '$box/pairing'; sleep 4 ;; esac
 fi
-exec '$SINDRI_BIN' "\$@"
+exec '$SINDRI' "\$@"
 STUB
   chmod +x "$box/ssh-stubs/sindri"
   ssh-keygen -q -t ed25519 -N '' -f "$box/sshd/host_key" || return 1
@@ -78,11 +141,10 @@ StrictModes no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 LogLevel VERBOSE
-ForceCommand /usr/bin/env -i SSH_CONNECTION="\$SSH_CONNECTION" HOME=$box/home PATH=$box/ssh-stubs:/usr/bin:/bin /bin/sh -c "\$SSH_ORIGINAL_COMMAND"
+ForceCommand /usr/bin/env -i SSH_CONNECTION="\$SSH_CONNECTION" HOME=$box/home PATH=$box/ssh-stubs:$OUT/stub-bin:/usr/bin:/bin /bin/sh -c "\$SSH_ORIGINAL_COMMAND"
 CONF
 }
 
-AW_STATE_DIR_REAL="${AW_STATE_DIR:-$REAL_HOME/.agentic-workflow}"
 BOX="$E2E_SCRATCH/box"
 BOX2="$E2E_SCRATCH/box2"
 HOME2="$E2E_SCRATCH/sindri2"
@@ -93,7 +155,7 @@ make_computer "$BOX2" "$HOME2" || setup_fail "no second scratch computer"
 . "$BOX/env"
 SSH_PORT="$(cat "$BOX/ssh-port")"
 
-cli() { timeout 60 "$SINDRI_BIN" "$@"; }
+cli() { timeout 60 "$SINDRI" "$@"; }
 # on_second <command...>: the same as the person at the second computer.
 on_second() { (. "$BOX2/env" && "$@"); }
 
@@ -123,14 +185,56 @@ SSHD_PID=""
 SSHD2_PID=""
 STARTED=""
 SECOND_UP=""
+WALL_TMUX_PID=""
 phone_cleanup() {
+  [ -z "$WALL_TMUX_PID" ] || kill "$WALL_TMUX_PID" 2> /dev/null || true
   sshd_stop "$SSHD_PID"
   sshd_stop "$SSHD2_PID"
   if [ -n "$SECOND_UP" ]; then on_second cli stop > /dev/null 2>&1 || true; fi
 }
 
+# Only a sindri that phones can reach has 'remote status'; it answers with Sindri stopped too.
+has_remote() { cli remote status --json 2> /dev/null | jq -e 'has("listening")' > /dev/null 2>&1; }
 listening() { [ "$(cli remote status --json 2> /dev/null | jq -r '.listening')" = true ]; }
 now_ms() { date +%s%3N; }
+
+# Two agent sessions on the first computer, in a tmux server of this run (its socket is in the scratch Sindri's own tmux folder).
+# No agent runs: a shell loop carries the agent's process name and reports itself through the toolkit's real fleet hook.
+# It prints 30 more lines each time the file <name>.more appears.
+write_session_script() {
+  cat > "$E2E_SCRATCH/session.sh" <<'SESSION'
+name="$1" provider="$2" hook="$3" more="$4"
+: > "$PWD/transcript.jsonl"
+for event in SessionStart UserPromptSubmit; do
+  jq -nc --arg s "walk-$name" --arg e "$event" --arg c "$PWD" '{session_id:$s,hook_event_name:$e,cwd:$c,transcript_path:($c + "/transcript.jsonl")}' |
+    AW_HOOK_PROVIDER="$provider" bash "$hook"
+done
+printf '\033[2J\033[H\033[1;32m%s\033[0m is working\n' "$name"
+n=0
+while :; do
+  if [ -e "$more" ]; then
+    rm -f -- "$more"
+    for _ in $(seq 1 30); do n=$((n + 1)); printf '\033[36m%s\033[0m line %s\n' "$name" "$n"; done
+  fi
+  sleep 0.2
+done
+SESSION
+}
+wall_session() { # <name> <hook provider> <process name>
+  mkdir -p "$BOX/home/$1" || return 1
+  # shellcheck disable=SC2016 # the inner bash expands them
+  tmux -f /dev/null -L walk new-session -d -s "$1" -x 60 -y 30 -c "$BOX/home/$1" \
+    bash --noprofile --norc -c 'exec -a "$1" bash --noprofile --norc "${@:2}"' _ "$3" "$E2E_SCRATCH/session.sh" "$1" "$2" "$ROOT/config/hooks/fleet-state.sh" "$E2E_SCRATCH/$1.more"
+}
+start_sessions() {
+  local socket
+  socket="$TMUX_TMPDIR/tmux-$(id -u)/walk"
+  [ "${#socket}" -le 107 ] || { echo "the tmux socket path is longer than 107 characters: set a shorter TMPDIR ($socket)" >&2; return 1; }
+  write_session_script && wall_session shop claude claude && wall_session site codex codex || return 1
+  WALL_TMUX_PID="$(tmux -L walk display-message -p '#{pid}')"
+  e2e_record "$WALL_TMUX_PID" "tmux server of the two sessions"
+  [ -n "$WALL_TMUX_PID" ]
+}
 
 unset DISPLAY
 # Wider than the window, so the pointer (the screen's middle) is not over the phone and no button photographs as hovered.
@@ -140,15 +244,17 @@ xvfb_start 1400x1000x24 || setup_fail "no Xvfb display came up"
 trap 'rc=$?; phone_cleanup; (exit "$rc"); e2e_cleanup' EXIT
 e2e_record "$XVFB_PID" "Xvfb"
 
+has_remote || setup_fail "this sindri has no remote access for phones ('sindri remote status --json' gives no answer): name a build that has it with SINDRI"
+start_sessions || setup_fail "the two sessions for the Wall didn't start"
 # A computer in use has a profile; the boards can't be read without one.
 cli profile init > "$OUT/profile.log" 2>&1 || setup_fail "sindri profile init (see $OUT/profile.log)"
-setsid "$SINDRI_BIN" serve > "$OUT/serve.log" 2>&1 &
+setsid "$SINDRI" serve > "$OUT/serve.log" 2>&1 &
 e2e_record "$!" "sindri serve"
 wait_until 90 listening || setup_fail "the remote port never opened (see $OUT/serve.log)"
 e2e_record_serve
 on_second cli profile init > "$OUT/profile2.log" 2>&1 || setup_fail "sindri profile init on the second computer"
 # shellcheck disable=SC1091
-(. "$BOX2/env" && exec setsid "$SINDRI_BIN" serve) > "$OUT/serve2.log" 2>&1 &
+(. "$BOX2/env" && exec setsid "$SINDRI" serve) > "$OUT/serve2.log" 2>&1 &
 e2e_record "$!" "sindri serve (second)"
 SECOND_UP=1
 on_second wait_until 90 listening || setup_fail "the second computer's remote port never opened (see $OUT/serve2.log)"
@@ -162,7 +268,7 @@ SSHD2_PID="$STARTED"
 
 export PHONE_HOST_LOG="$OUT/phone.log"
 : > "$PHONE_HOST_LOG"
-setsid "$DOTNET_DIR/dotnet" "$PHONE_DLL" > "$OUT/app.log" 2>&1 &
+setsid "$DOTNET" "$PHONE_E2E_HOST" > "$OUT/app.log" 2>&1 &
 APP_WRAPPER_PID=$!
 e2e_record "$APP_WRAPPER_PID" "phone app"
 "$DRIVER" ready --wait-ms 60000 > /dev/null 2>&1 || setup_fail "the phone app's driver never answered (see $OUT/app.log)"
@@ -172,7 +278,6 @@ see() { d wait-for --contains "$1" --wait-ms "${2:-15000}" > /dev/null 2>&1 || m
 tap() { sleep 0.3; d click --type Button --text "$1" > /dev/null 2>&1 || d click --type Button --name "$1" > /dev/null 2>&1 || d click --text "$1" > /dev/null 2>&1 || miss "can't tap '$1'"; }
 fill() { d type --name "$1" --value "$2" --replace > /dev/null 2>&1 || miss "no field '$1'"; }
 snap() { sleep 0.6; shot "$1"; }
-skip() { printf 'NOT POSSIBLE %s %s: %s\n' "$1" "$2" "$3" | tee -a "$E2E_RESULTS"; }
 
 step_unlock() { see "Sindri is locked" && snap 01-locked && tap "Unlock with Face ID" && see "Add your computer" && snap 02-no-computers; }
 
@@ -271,6 +376,35 @@ step_typing_survives_event() {
   d search --type TextBox --contains "Half an answer" 2> /dev/null | jq -e '.total > 0' > /dev/null || { miss "the answer box doesn't hold 'Half an answer' after the second question arrived"; return 1; }
 }
 
+# --- the Wall --------------------------------------------------------------------------------------------------------
+# pane_height: the drawn height of the terminal on the screen, whole pixels; nothing while there is no picture from the computer.
+# The control is one pixel wide until the first picture and dimmed while its stream is away. It grows with each line of history.
+pane_height() {
+  local pane
+  pane="$(d search --type TerminalPaneControl 2> /dev/null | jq -c 'first(.matches[] | select(.visible and .width > 50)) // empty')"
+  [ -n "$pane" ] || return 1
+  [ "$(d props --node-id "$(jq -r .id <<< "$pane")" 2> /dev/null | jq -r '.properties.Dimmed | tostring | ascii_downcase')" = false ] || return 1
+  jq -r '.height | floor' <<< "$pane"
+}
+pane_live() { pane_height > /dev/null; }
+pane_taller_than() { local now; now="$(pane_height)" && [ "$now" -gt "$1" ]; }
+# terminal_follows <session> <seconds>: the terminal shows, and grows when that session prints 30 more lines.
+terminal_follows() {
+  local before began
+  wait_until "$2" pane_live || { miss "no live picture of a terminal within $2 s"; return 1; }
+  before="$(pane_height)" || { miss "the terminal's picture went away"; return 1; }
+  began="$(now_ms)"
+  : > "$E2E_SCRATCH/$1.more"
+  wait_until 15 pane_taller_than "$before" || { miss "'$1' printed 30 lines and the terminal on the phone didn't change in 15 s"; return 1; }
+  echo "the terminal of '$1' showed new lines after $(($(now_ms) - began)) ms" | tee -a "$E2E_RESULTS"
+}
+
+step_wall() {
+  tap "Wall" && see "Claude Code" 20000 && see "Codex" 20000 || return 1
+  tap "Claude Code" && terminal_follows shop 30 && snap 18-wall-first || return 1
+  tap "Codex" && terminal_follows site 30 && snap 18-wall-second
+}
+
 # --- a second computer -------------------------------------------------------------------------------------------
 # connected <name> [<ms>]: the tabs of that computer are on the screen (its pill), not the Connecting screen.
 connected() { d wait-for --name "$1, computers" --wait-ms "${2:-30000}" > /dev/null 2>&1; }
@@ -278,7 +412,7 @@ connected() { d wait-for --name "$1, computers" --wait-ms "${2:-30000}" > /dev/n
 tap_row() {
   local id
   id="$(d search --type Button 2> /dev/null | jq -r --arg n "$1," '[.matches[] | select(.visible and ((.name // "") | startswith($n)))][0].id // empty')"
-  [ -n "$id" ] && d click --node-id "$id" > /dev/null 2>&1 || miss "no row for '$1' in the computer list"
+  if [ -z "$id" ] || ! d click --node-id "$id" > /dev/null 2>&1; then miss "no row for '$1' in the computer list"; fi
 }
 to_computers() { tap "$1, computers" && see "Add computer"; }
 
@@ -327,7 +461,8 @@ step_second_screens() {
     miss "the first computer's question shows on the second computer's tab"
     return 1
   fi
-  tap "Boards" && sleep 2 && snap 27-second-boards || return 1
+  tap "Wall" && see "No sessions running" 20000 && snap 27-second-wall || return 1
+  tap "Boards" && see "No board yet" 20000 && snap 27-second-boards || return 1
   to_computers laptop && snap 28-computers-second-connected
 }
 
@@ -357,22 +492,37 @@ step_switch() {
   echo "switches: $n, stuck: $stuck, ms to tabs:$times" | tee -a "$E2E_RESULTS"
   [ "$stuck" = 0 ] || { miss "$stuck of $n switches never showed the tabs"; return 1; }
   # The cut and the revoke below are about the first computer.
-  if ! connected studio 1000; then to_computers laptop && tap_row studio && connected studio || { miss "can't get back to 'studio'"; return 1; }; fi
+  if ! connected studio 1000; then
+    to_computers laptop && tap_row studio || return 1
+    connected studio || { miss "can't get back to 'studio'"; return 1; }
+  fi
   tap "Needs You"
 }
 
 banner_gone() { ! d search --contains "Reconnecting to" 2> /dev/null | jq -e '[.matches[] | select(.visible)] | length > 0' > /dev/null; }
-step_cut() {
+# cut_and_return <picture number>: the ssh server and its connections are killed, then started again.
+cut_and_return() {
   local began
   sshd_stop "$SSHD_PID"
   SSHD_PID=""
-  see "Reconnecting to studio" 45000 && snap 14-reconnecting || return 1
+  see "Reconnecting to studio" 45000 && snap "$1-reconnecting" || return 1
   sshd_start "$BOX" || { miss "sshd didn't start again"; return 1; }
   SSHD_PID="$STARTED"
   began="$(now_ms)"
   wait_until 60 banner_gone || { miss "still reconnecting 60 s after the computer came back"; return 1; }
   echo "reconnected after $(($(now_ms) - began)) ms" | tee -a "$E2E_RESULTS"
-  snap 15-back
+}
+step_cut() { tap "Needs You" && cut_and_return 14 && snap 15-back; }
+step_cut_wall() {
+  tap "Wall" || return 1
+  wait_until 30 pane_live || { miss "no live terminal before the cut"; return 1; }
+  cut_and_return 30 && terminal_follows site 30 && snap 30-wall-back
+}
+
+# The stubs of the agent CLIs and gh: only serve's own model-list probes may have reached them.
+step_no_outside_calls() {
+  local calls
+  calls="$(e2e_cli_calls_ok)" || { miss "$(tr '\n' ';' <<< "$calls")"; return 1; }
 }
 
 # Sindri's half: the revoke ends what the phone has open.
@@ -402,7 +552,7 @@ REVOKED_AT=0
 check S1 "unlock and empty list" step_unlock
 check S2 "add a computer" step_add
 check S3 "check the fingerprint" step_fingerprint
-skip S4 "sign in with the password" "a user-level sshd can't check a password, and the walk uses no real one"
+e2e_skip S4 "sign in with the password" "a user-level sshd can't check a password, and the walk uses no real one"
 check S5 "a key-only computer" step_keys_only
 check S6 "sign in with the phone's key" step_sign_in
 check S7 "pair" step_pair
@@ -410,18 +560,15 @@ check S8 "Boards" step_boards
 check S9 "answer a question in Needs You" step_needs_you
 check S10 "answer a question that has choices" step_needs_you_choice
 check S18 "a half-typed answer keeps its text and focus when a second question arrives" step_typing_survives_event
-if d search --text "Live Wall" 2> /dev/null | jq -e '.total > 0' > /dev/null; then
-  check S11 "open a session's terminal" false
-else
-  snap 18-tabs-no-terminal
-  skip S11 "open a session's terminal" "not testable until team5/phone-terminal and team5/phone-wall are merged into the app"
-fi
+check S11 "open two sessions' terminals, live" step_wall
 check S15 "add a second computer while connected to the first" step_second_add
 check S16 "the second computer's screens show only its own things" step_second_screens
 check S17 "switch between the two computers" step_switch
+check S19 "cut the connection with a terminal open: it comes back live" step_cut_wall
 check S12 "cut the connection and come back" step_cut
 check S13 "revoke the phone: Sindri ends its connections" step_revoke_server
 check S14 "revoke the phone: its screen ends the session at once" step_revoke_screen
+check S20 "no agent CLI and no gh was called" step_no_outside_calls
 
 cli remote status --json > "$OUT/status-end.json" 2>&1
 cli stop > /dev/null 2>&1
