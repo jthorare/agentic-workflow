@@ -26,6 +26,8 @@ internal static partial class EndpointCqrsRules
         "POST /sindri/sessions/{}/heartbeat",
         "POST /sindri/sessions/{}/exit",
         "POST /sindri/launches/{}/limit-hit",   // the wrap's pids limit hit (sandbox spec §3.3), proven by the launch secret like exit
+        "POST /app/ticket",   // a paired page's one-use ticket for one WebSocket (issue 5561): answers the ticket once, proven by the device's credential
+        "POST /app/pair",   // the remote port's pairing exchange (boards PR 13): answers the device's credential once, proven by the pair code
     ];
 
     /// <summary>The routes kept for one release that only answer 410 SND-API-014 (#2258 PR 1), with parameter names ignored: no service, so no request type to check.</summary>

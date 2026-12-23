@@ -54,6 +54,7 @@ internal static class PhoneFixtures
         }),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
+        ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", older: true),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", empty: true),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
@@ -131,13 +132,13 @@ internal static class PhoneFixtures
         return home;
     }
 
-    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false, string replies = "{}")
+    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false, string replies = "{}", bool older = false)
     {
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new Canned(empty, replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Label == "Wall" ? CannedWall(context) : k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Label == "Wall" ? CannedWall(context, older) : k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -166,10 +167,10 @@ internal static class PhoneFixtures
     }
 
     // The wall with made-up sessions: no socket is opened and no secret is read.
-    private static PhoneWallViewModel CannedWall(PhoneTabContext context) => new(
+    private static PhoneWallViewModel CannedWall(PhoneTabContext context, bool older) => new(
         _ => Task.FromResult<Result<SessionList>>(new SessionList(
             [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-        target => new PhoneTerminal(new CannedTerminals(), context.Address, target),
+        target => new PhoneTerminal(new CannedTerminals(older), context.Address, target),
         context.Clock);
 
     private static SessionRowView Session(string name, string state) => new(
@@ -177,20 +178,23 @@ internal static class PhoneFixtures
         new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
         new SessionFocusView("none", Possible: false, Why: null), Title: name, Pid: null);
 
-    private sealed class CannedTerminals : ITerminalConnector
+    private sealed class CannedTerminals(bool older) : ITerminalConnector
     {
-        public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken) => Task.FromResult<ITerminalLink?>(new CannedLink());
+        public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken) => Task.FromResult<ITerminalLink?>(new CannedLink(older));
     }
 
-    private sealed class CannedLink : ITerminalLink
+    private sealed class CannedLink(bool older) : ITerminalLink
     {
         private const string Frame = """{"t":"frame","seq":1,"rows":["$ dotnet test","  total: 42","  failed: 0","  succeeded: 42","","> Fix the login timeout","  Reading the retry code","  in the sample app"],"cursor":{"x":0,"y":7},"w":40,"h":8,"inMode":0,"alt":0,"dead":0}""";
+
+        // The person swiped back to these; the computer has gone on since.
+        private const string Older = """{"t":"frame","seq":1,"rows":["$ git status","nothing to commit, working tree clean","$ dotnet build","  Build succeeded.","","$ dotnet test","  total: 41","  failed: 1"],"cursor":{"x":0,"y":7},"w":40,"h":8,"back":12,"hist":60,"inMode":0,"alt":0,"dead":0}""";
 
         public int? CloseCode => null;
 
         public async IAsyncEnumerable<TerminalServerMessage> Read([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            yield return TerminalSocketMessages.Parse(Frame);
+            yield return TerminalSocketMessages.Parse(older ? Older : Frame);
             await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
         }
 
