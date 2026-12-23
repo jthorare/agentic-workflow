@@ -1,0 +1,71 @@
+{
+  "rows": [
+    {
+      "id": "question:phone-ask@1:1:ask",
+      "kind": "question",
+      "label": "workflow · question",
+      "subject": {
+        "kind": "workflow-run",
+        "id": "phone-ask.1:1"
+      },
+      "item": null,
+      "title": "Ship the release?",
+      "reason": "The workflow phone-ask asks. Choices: yes, no.",
+      "repo": null,
+      "urgency": "colour",
+      "since": "2026-01-01T00:00:00.0000000Z",
+      "recordedOnly": false,
+      "notice": null,
+      "answerKind": "text",
+      "primaryAction": null,
+      "actions": [],
+      "cli": "sindri answer phone-ask@1:1/ask [--text <text>] [--choice <choice>]",
+      "open": {
+        "route": "workflow-run/phone-ask@1:1",
+        "label": "Answer the question"
+      },
+      "decision": null,
+      "choices": [
+        "yes",
+        "no"
+      ]
+    },
+    {
+      "id": "setup:mcp",
+      "kind": "setup",
+      "label": "setup · connect your agents",
+      "subject": {
+        "kind": "setup",
+        "id": "mcp"
+      },
+      "item": null,
+      "title": "Turn on for your repos",
+      "reason": "Sindri can connect your agents to itself in each of your repos, and keep that up to date. Turn it on once and it does it for you.",
+      "repo": null,
+      "urgency": "colour",
+      "since": "2026-01-01T00:00:00.0000000Z",
+      "recordedOnly": false,
+      "notice": null,
+      "answerKind": null,
+      "primaryAction": "RegisterMcp",
+      "actions": [
+        "RegisterMcp"
+      ],
+      "cli": "sindri mcp register --apply",
+      "open": {
+        "route": "setup",
+        "label": "Open setup"
+      },
+      "decision": null
+    }
+  ],
+  "empty": null,
+  "asOf": {
+    "cursor": 2,
+    "ledgerHead": 2,
+    "projectedAt": "2026-01-01T00:00:00.0000000Z",
+    "rebuilding": false,
+    "stalled": false
+  },
+  "tag": "f2764d75cb8aa925ba366ae04fcebbf1"
+}
