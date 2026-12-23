@@ -95,6 +95,21 @@ public sealed class CodeIndexOutlooksTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Two_interrupted_builds_in_a_row_are_queued_and_a_third_is_broken_gh5680()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(90));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(45));
+
+        var detail = await Read(Hold("demo", CodeIndexJobsRig.New));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", _minute);
+        var third = await Read(Hold("demo", CodeIndexJobsRig.New));
+
+        Assert.Equal((IndexOutlook.Coming, RepoWait.Queued), (detail.Outlook, detail.Word));
+        Assert.Equal(IndexOutlook.Broken, third.Outlook);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_published_job_with_no_readable_index_now_is_coming_damaged_not_never_built()
     {
         _rig.Job("demo", JobState.Succeeded, TimeSpan.FromHours(1), outcome: "published");

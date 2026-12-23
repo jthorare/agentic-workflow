@@ -304,7 +304,7 @@ public sealed class RexCliSessionsTests : IDisposable
         public ToolRun Run(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, ToolRunOptions? options = null, CancellationToken cancellationToken = default)
         {
             Calls.Add((fileName, arguments, options));
-            if (arguments[^1] == "version")
+            if (string.Equals(arguments[^1], "version", StringComparison.Ordinal))
             {
                 return new ToolRun(ToolOutcome.Exited, ExitCode: 0, Output: "rex 1.0.2");
             }

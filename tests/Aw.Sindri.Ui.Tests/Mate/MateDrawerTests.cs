@@ -227,7 +227,7 @@ public sealed class MateDrawerTests : IDisposable
         answer.SetResult();
         await Task.WhenAll(first, second);
 
-        Assert.Single(_server.BoardCallLog, static call => call.StartsWith("focus ", StringComparison.Ordinal));
+        _ = Assert.Single(_server.BoardCallLog, static call => call.StartsWith("focus ", StringComparison.Ordinal));
         Assert.Empty(drawer.RexNote);
     }
 }

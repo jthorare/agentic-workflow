@@ -44,7 +44,7 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, CardReplyTargets tar
 
         // why: a reply answers the open question first, and this message is no answer to a question for the owner
         return target.Value.Terminal is null
-            ? new BoardWoken(BoardWakeBranch.Skip, card, "the card's run waits for the owner's answer")
+            ? new BoardWoken(BoardWakeBranch.Skip, card, "the card's run waits for the owner's answer") { AskAgain = true }
             : await Send(ask, detail.Card, target.Value.Token, cancellationToken).ConfigureAwait(false);
     }
 
@@ -53,7 +53,14 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, CardReplyTargets tar
         using var entered = callers.EnterService("workflow");
         var text = $"CI is red on {ask.Pr} at commit {ask.HeadSha}. Read the failing checks, fix them on the pull request's branch and push.";
         var sent = await replies.Handle(new ReplyToCardRequest(card.Id.Value, ReplyId(ask.Run.Value), text, card.Version, target), cancellationToken).ConfigureAwait(false);
-        return sent.IsError ? sent.Error : new BoardWoken(BoardWakeBranch.Told, card.Id, $"the card's agent was told ({sent.Value.Outcome})");
+        if (sent.IsError)
+        {
+            return sent.Error;
+        }
+
+        return string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal) || string.Equals(sent.Value.Outcome, "sent", StringComparison.Ordinal)
+            ? new BoardWoken(BoardWakeBranch.Told, card.Id, $"the card's agent was told ({sent.Value.Outcome})")
+            : SindriErrors.GraphBlockFailed.With($"board_card_wake: delivery of reply {sent.Value.ReplyId.Value} on card {card.Id.Value} is uncertain. Check the conversation before releasing the reply.");
     }
 
     // why: one id per run, so a step the engine runs again after a crash replays its reply

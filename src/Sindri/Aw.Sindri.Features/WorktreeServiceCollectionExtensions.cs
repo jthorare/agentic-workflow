@@ -26,7 +26,9 @@ internal static class WorktreeServiceCollectionExtensions
         .AddScoped<WorktreeFolders>()   // one per list call: it keeps the real paths it resolved
         .AddScoped<IWorktreePulls, WorktreePullStates>()   // issue 5042: the list's PR state, from the stored PR records the boards read (AddBoardSlices registers what it reads with)
         .AddScoped<IWorktreeTracking, WorktreeTracking>()   // issue 5328: create, remove and sweep tell the boards at once
-        .AddScoped<IValidator<CreateWorktreeRequest>, AcceptAllValidator<CreateWorktreeRequest>>().AddCommand<CreateWorktreeRequest, WorktreeView, CreateWorktreeService>()
+        .AddSingleton<WorktreeCreations>()   // issue 5975: the folders a create is making; in memory, so a restart starts with none
+        .AddScoped<WorktreeCreateClaims>()
+        .AddScoped<IValidator<CreateWorktreeRequest>, AcceptAllValidator<CreateWorktreeRequest>>().AddUngatedCommand<CreateWorktreeRequest, WorktreeView, CreateWorktreeService>()   // why: git makes the tree outside the gate; WorktreeCreateClaims takes it around the claim and the record's write (issue 5975)
         .AddScoped<IValidator<ListWorktreesRequest>, AcceptAllValidator<ListWorktreesRequest>>().AddQuery<ListWorktreesRequest, ListWorktreesResponse, ListWorktreesService>()
         .AddScoped<IValidator<WaitForPullRequestRequest>, AcceptAllValidator<WaitForPullRequestRequest>>().AddQuery<WaitForPullRequestRequest, WaitForPullRequestResponse, WaitForPullRequestService>()   // #5511 PR 1: MCP pr_wait
         .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddUngatedCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()   // why: git deletes outside the gate; TrackedWorktreeRemoval takes it around its two writes (issue 5497)
