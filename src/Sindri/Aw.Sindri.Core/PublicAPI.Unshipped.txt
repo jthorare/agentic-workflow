@@ -32866,3 +32866,7 @@ Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.get -> string?
 Aw.Sindri.Core.Boards.BoardCardFlagging.Reason.init -> void
 Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.get -> string?
 Aw.Sindri.Core.Events.BoardCardFlagsSet.Reason.init -> void
+Aw.Sindri.Core.Graph.GraphSpec.MaxRuns.get -> int?
+Aw.Sindri.Core.Graph.GraphSpec.MaxRuns.init -> void
+Aw.Sindri.Core.Graph.Ops.SetMetaOp.MaxRuns.get -> int?
+Aw.Sindri.Core.Graph.Ops.SetMetaOp.MaxRuns.init -> void
