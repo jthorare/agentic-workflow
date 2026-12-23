@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
@@ -26,16 +27,19 @@ public sealed class BlockViewsLagTests
 {
     private static readonly BoardId _board = BoardId.From("brd-1");
     private static readonly BoardCardId _card = BoardCardId.From("crd-1");
+    private static readonly WorkflowRunId _run = WorkflowRunId.From("lag-test@1:1");
     private static readonly TimeSpan _hang = TimeSpan.FromSeconds(10);
 
     private readonly ViewsHarness _h = new();
     private readonly SteppedClock _clock;
     private readonly ProjectorProgress _progress;
+    private readonly InMemoryWorkflowRunStore _runs;
 
     public BlockViewsLagTests()
     {
         _clock = new SteppedClock(_h.Slice.Clock);
         _progress = new ProjectorProgress(_clock);
+        _runs = new InMemoryWorkflowRunStore(_clock);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -81,7 +85,7 @@ public sealed class BlockViewsLagTests
         var outcome = await running.WaitAsync(_hang, TimeProvider.System, Token);
 
         Assert.Equal(NodeRunStatus.Failed, outcome.Status);
-        Assert.Equal("SND-VIEW-001: views stalled: still at 2 after 5 minutes, waiting for 3; the step wasn't run (fix: sindri views rebuild)", outcome.Error);
+        Assert.Equal("SND-VIEW-001: views stalled: still at 2 after 5 minutes, waiting for 3; the step didn't finish (fix: sindri views rebuild)", outcome.Error);
         Assert.InRange(_clock.GetUtcNow() - began, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(6));
     }
 
@@ -94,7 +98,7 @@ public sealed class BlockViewsLagTests
         var outcome = await Run(CardBlock()).WaitAsync(_hang, TimeProvider.System, Token);
 
         Assert.Equal(NodeRunStatus.Failed, outcome.Status);
-        Assert.Equal($"SND-VIEW-001: views stalled at 3 ({EventTypes.BoardCardFlagsSet}); the step wasn't run (fix: sindri views rebuild)", outcome.Error);
+        Assert.Equal($"SND-VIEW-001: views stalled at 3 ({EventTypes.BoardCardFlagsSet}); the step didn't finish (fix: sindri views rebuild)", outcome.Error);
     }
 
     [Fact]
@@ -124,6 +128,38 @@ public sealed class BlockViewsLagTests
 
         Assert.Equal(NodeRunStatus.Failed, outcome.Status);
         Assert.Equal((1, 0), (port.Calls, port.Writes));
+    }
+
+    [Fact]
+    public async Task A_run_that_was_cancelled_during_the_wait_does_not_run_the_step_again()
+    {
+        await RecordThreeAndFoldTwo();
+        await CatchUp();
+        var port = new RefusingSettlePort(SindriErrors.ViewsBehind.With("views at cursor 2, waiting for 3"));
+
+        var running = Run(new BoardSettleBlock(port));
+        await _clock.Armed(() => running.IsCompleted);
+        _ = (await _runs.SetStatus(_run, WorkflowRunStatus.Cancelled, outputs: null, error: null, Token)).Value;
+        await _clock.Step(TimeSpan.FromSeconds(1), () => running.IsCompleted);
+        var outcome = await running.WaitAsync(_hang, TimeProvider.System, Token);
+
+        Assert.Equal((1, 0), (port.Calls, port.Writes));
+        Assert.StartsWith("SND-GRAPH-107: ", outcome.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_views_error_after_Linear_took_the_write_is_not_lag()
+    {
+        await RecordThreeAndFoldTwo();
+        _progress.Publish(At(2) with { Stalled = true, StalledType = "SND-VIEW-001: database is locked" });
+        using var applied = JsonDocument.Parse("\"applied\"");
+        var port = new AppliedLinearPort(SindriErrors.ViewsStalled.With("views.db: database is locked").WithExtension("outcome", applied.RootElement));
+
+        var outcome = await Run(new LinearMoveStateBlock(port)).WaitAsync(_hang, TimeProvider.System, Token);
+
+        Assert.Equal(NodeRunStatus.Failed, outcome.Status);
+        Assert.Equal("SND-VIEW-001: views.db: database is locked", outcome.Error);
+        Assert.Equal(1, port.Calls);
     }
 
     [Fact]
@@ -158,16 +194,15 @@ public sealed class BlockViewsLagTests
     // the engine's own activity over one node, as a run calls it
     private async Task<GraphBlockOutcome> Run(IGraphBlock block)
     {
-        var runs = new InMemoryWorkflowRunStore(_clock);
         var workflows = new InMemoryWorkflowStore(_clock);
         var workflow = WorkflowId.From("WF-00000000000000000000000000005977");
-        var node = new GraphNode(NodeId.From("step"), block.Type, Title: null, new JsonObject { ["cardId"] = _card.Value });
+        var node = new GraphNode(NodeId.From("step"), block.Type, Title: null, new JsonObject { ["cardId"] = _card.Value, ["state"] = "In Review" });
         var spec = new GraphSpec(Version: 1, "Lag test", Description: null, "unlimited", Resources: null, [node], []);
         _ = (await workflows.Create(workflow, WorkflowSlug.From("lag-test"), spec, "owner", Token)).Value;
-        var run = new WorkflowRun(WorkflowRunId.From("lag-test@1:1"), workflow, Revision: 1, """{"kind":"manual"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null);
-        _ = (await runs.Insert(run, Token)).Value;
-        var activities = new GraphBlockActivities(new GraphBlockRegistry([block]), runs, workflows, views: new ViewsCatchUp(_progress, _h.Slice.Store, _clock));
-        return await new ActivityEnvironment().RunAsync(() => activities.RunBlockAsync(run.Id, node.Id, itemIndex: 0));
+        var run = new WorkflowRun(_run, workflow, Revision: 1, """{"kind":"manual"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null);
+        _ = (await _runs.Insert(run, Token)).Value;
+        var activities = new GraphBlockActivities(new GraphBlockRegistry([block]), _runs, workflows, views: new ViewsCatchUp(_progress, _h.Slice.Store, _clock));
+        return await new ActivityEnvironment().RunAsync(() => activities.RunBlockAsync(_run, node.Id, itemIndex: 0));
     }
 
     /// <summary>Answers <paramref name="first"/> to the first call and writes nothing; every later call settles the card.</summary>
@@ -190,5 +225,17 @@ public sealed class BlockViewsLagTests
 
         public ValueTask<Result<BoardSettled?>> SettleByPr(WorkflowRunId run, string pr, CancellationToken cancellationToken) =>
             throw new NotSupportedException("these tests settle by card id");
+    }
+
+    /// <summary>Linear takes every move, then the re-read after it fails with <paramref name="reread"/>.</summary>
+    private sealed class AppliedLinearPort(Error reread) : ILinearStatePort
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<Result<LinearStateMoved>> Move(LinearStateMove move, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return ValueTask.FromResult<Result<LinearStateMoved>>(reread);
+        }
     }
 }
