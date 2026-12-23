@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:wall="using:Aw.Sindri.Ui.Phone.LiveWall"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel">
   <DockPanel>
@@ -37,6 +38,7 @@
       <Panel>
       <Border IsVisible="{Binding ShowsBoards}"><v:BoardsView DataContext="{Binding Boards}" /></Border>
       <Border IsVisible="{Binding ShowsNeedsYou}"><v:NeedsYouView DataContext="{Binding NeedsYou}" /></Border>
+      <Border IsVisible="{Binding ShowsWall}"><wall:PhoneWallView DataContext="{Binding Wall}" /></Border>
       </Panel>
     </DockPanel>
   </DockPanel>
