@@ -3,7 +3,6 @@ using System.Text.Json;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;

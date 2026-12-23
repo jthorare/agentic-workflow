@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Host;
+namespace Aw.Sindri.Host.Wire;
 
 /// <summary>The headers the API reads and writes (API spec §6, §9): shared by the caller middleware, the CLI client and the tests.</summary>
 internal static class SindriHeaders
