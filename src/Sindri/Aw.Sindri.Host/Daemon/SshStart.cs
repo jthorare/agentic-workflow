@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 
 namespace Aw.Sindri.Host.Daemon;
@@ -42,7 +43,13 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         }
 
         // why: two starts at once would both see no job, and the second one's 'bootout' would end the first one's serve
-        using var alone = await Alone(cancellationToken).ConfigureAwait(false);
+        var alone = await Alone(cancellationToken).ConfigureAwait(false);
+        if (alone.IsError)
+        {
+            return alone.Error;
+        }
+
+        using var held = alone.Value;
         var start = File.Exists(Log) ? new FileInfo(Log).Length : 0;
         var before = await Print(domain, cancellationToken).ConfigureAwait(false);
         if (before.Length > 0 && !Ended(before) && (Pid(before) is not null || Fact(before, "last exit code") is not null))
@@ -62,18 +69,30 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         return new LoginJob(Pid(now) ?? 0, Ended(now), Log, start);
     }
 
-    private async Task<FileStream> Alone(CancellationToken cancellationToken)
+    /// <summary>Gets how long a start waits for another start's lock.</summary>
+    internal TimeSpan LockWait { get; init; } = TimeSpan.FromSeconds(10);
+
+    // why a limit: a full disk or a broken state folder fails the same way as a held lock, and would hang the start without a word
+    private async Task<Result<FileStream>> Alone(CancellationToken cancellationToken)
     {
-        _ = Directory.CreateDirectory(home);
+        var path = Path.Combine(home, "serve-once.lock");
+        var from = TimeProvider.System.GetTimestamp();
         while (true)
         {
             try
             {
-                return new FileStream(Path.Combine(home, "serve-once.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                _ = Directory.CreateDirectory(home);
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, cancellationToken).ConfigureAwait(false);   // another start holds it
+                if (TimeProvider.System.GetElapsedTime(from) >= LockWait)
+                {
+                    return SindriErrors.StartFailed.With(
+                        $"serve didn't start: {path} can't be locked, so another start holds it or the folder is broken or full ({e.Message})");
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, cancellationToken).ConfigureAwait(false);
             }
         }
     }

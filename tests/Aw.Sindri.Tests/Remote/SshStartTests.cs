@@ -140,6 +140,19 @@ public sealed class SshStartTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lock_that_is_never_released_ends_the_start_with_a_message()
+    {
+        await using var taken = new FileStream(Path.Combine(_home.Path, "serve-once.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var start = new SshStart(Tool, isMacOs: true, "/opt/sindri", _home.Path, static _ => null) { LockWait = TimeSpan.FromMilliseconds(200) };
+
+        var job = (await start.InLoginSession(Ct))!.Value;
+
+        Assert.True(job.IsError);
+        Assert.Contains("serve-once.lock", job.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_ran, static c => c.Contains("bootstrap", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Two_state_directories_have_two_jobs() =>
         Assert.NotEqual(Start(isMacOs: true).Label, new SshStart(Tool, isMacOs: true, "/opt/sindri", "/another", static _ => null).Label);
 
