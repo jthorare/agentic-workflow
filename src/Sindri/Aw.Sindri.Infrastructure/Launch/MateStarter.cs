@@ -16,6 +16,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// orchestrator forwarder, running natively inside Rex (<see cref="IMateRexHost"/>) when Rex is answering
 /// (preserving full 24-bit VT colors and direct Rex.app interoperability) and falling back to tmux with
 /// <c lang="text">TERM=tmux-256color</c> + <c lang="text">COLORTERM=truecolor</c> when Rex is unavailable.
+/// A start resumes the conversation of the record it is given, or begins a new one (<see cref="MateConversation"/>, issue 5966).
 /// </summary>
 internal sealed class MateStarter(
     MateFolder folder,
@@ -48,9 +49,12 @@ internal sealed class MateStarter(
 
     private const string WatchTask = "Start the Sindri event watch now, as your instructions describe.";
 
+    // issue 5966: the watch of a resumed conversation ended with the agent that ran it
+    private const string WatchAgainTask = "Sindri restarted and resumed this conversation. Start the Sindri event watch again, as your instructions describe.";
+
     private const string AntigravityTools = "\n\n## Sindri MCP Server\n\nUse the `sindri-mate_sindri` MCP server (loaded from this workspace's `sindri-mate` plugin) for all cross-board Sindri tools (`board_*`, `sindri_*`, `workflow_*`, `agents_*`, `memory_*`, `pr_wait`, `worktree_*`, `context_*`) instead of the repo-scoped global `sindri` server. Your owner MCP servers (such as `linear`) remain directly available.\n";
 
-    public async ValueTask<Result<HostRef>> Start(int forwarderPort, CancellationToken cancellationToken)
+    public async ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken)
     {
         var (target, watching) = await Settings(cancellationToken).ConfigureAwait(false);
         var instructions = watching ? Prompt + WatchRules : Prompt;
@@ -70,13 +74,20 @@ internal sealed class MateStarter(
             return SindriErrors.MateStartFailed.With("the launch secret could not be written");
         }
 
-        var argv = Argv(agent, files.Value.McpConfig, forwarderPort, instructions);
+        var conversation = MateConversation.For(agent, resume);
+        var argv = Argv(agent, files.Value.McpConfig, forwarderPort, instructions, conversation);
         if (watching)
         {
-            argv = [.. argv, .. TaskArguments(agent)];
+            argv = [.. argv, .. TaskArguments(agent, conversation.Resumed ? WatchAgainTask : WatchTask)];
         }
 
-        return await StartHost(target, files.Value.Folder, argv, cancellationToken).ConfigureAwait(false);
+        var started = await StartHost(target, files.Value.Folder, argv, cancellationToken).ConfigureAwait(false);
+        if (started.IsError)
+        {
+            return started.Error;
+        }
+
+        return new MateRecord(Wanted: true, target, conversation.Id, conversation.Note);
     }
 
     // the harness to start, and whether this Mate watches for events (issue 5730)
@@ -98,9 +109,9 @@ internal sealed class MateStarter(
     }
 
     // the fixed first task, as each launcher's prompt argument
-    private static string[] TaskArguments(AgentEntry agent) => string.Equals(agent.Id.Value, "antigravity", StringComparison.Ordinal)
-        ? ["--prompt-interactive", WatchTask]
-        : [WatchTask];
+    private static string[] TaskArguments(AgentEntry agent, string task) => string.Equals(agent.Id.Value, "antigravity", StringComparison.Ordinal)
+        ? ["--prompt-interactive", task]
+        : [task];
 
     private static AgentId MapTarget(AgentId? target) => target?.Value switch
     {
@@ -143,7 +154,8 @@ internal sealed class MateStarter(
         return started.Value;
     }
 
-    private static string[] Argv(AgentEntry agent, string mcpConfig, int forwarderPort, string instructions)
+    // The Mate's own arguments first, then the conversation's: 'codex -c … resume <id>', 'claude … --resume <id>', 'agy --conversation <id>'.
+    private static string[] Argv(AgentEntry agent, string mcpConfig, int forwarderPort, string instructions, MateConversation conversation)
     {
         string[] argv = agent.Id.Value switch
         {
@@ -151,7 +163,7 @@ internal sealed class MateStarter(
             "codex" => [agent.Bin, "-c", $"mcp_servers.{McpScope.ServerName}.url={McpLaunchConfig.Toml(MateFolder.ForwarderUrl(forwarderPort))}"],
             _ => [agent.Bin, "--mcp-config", mcpConfig, "--strict-mcp-config", "--append-system-prompt", instructions],
         };
-        return [.. BypassFlags.AfterBin(argv, agent)];
+        return [.. BypassFlags.AfterBin([.. argv, .. conversation.Arguments], agent)];
     }
 
     private static Dictionary<string, string> RexEnv() => new(StringComparer.Ordinal)

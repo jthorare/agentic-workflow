@@ -6,7 +6,7 @@ using Aw.Sindri.Features.Mate;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The Centralized Mate's routes (Boards PR 8): GET /sindri/mate says whether its session runs (the session name, the forwarder's port, the tmux socket and the attach command), and POST /sindri/mate/restart starts it or replaces the one that runs.
+/// The Centralized Mate's routes (Boards PR 8): GET /sindri/mate says whether its session runs (the session name, the forwarder's port, the tmux socket and the attach command), and POST /sindri/mate/restart[?fresh=true] starts it or replaces the one that runs, on its last conversation unless 'fresh' asks for a new one.
 /// The Mate's own MCP route (/sindri/mate/mcp) is not here: only the forwarder, with the launch secret, reaches it.
 /// </summary>
 internal static class MateEndpoints
@@ -43,8 +43,9 @@ internal static class MateEndpoints
 
     internal static RouteGroupBuilder MapMateWrites(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/mate/restart", static async (IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
-            (await service.Handle(new RestartMateRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+        // 'fresh=true' begins a new conversation; without it the Mate resumes its last one when it can (issue 5966)
+        _ = group.MapPost("/mate/restart", static async (IService<RestartMateRequest, MateStatus> service, bool? fresh, CancellationToken ct) =>
+            (await service.Handle(new RestartMateRequest(fresh == true), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 }

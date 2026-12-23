@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Mate;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Where the Centralized Mate stands: its agent runs (natively in Rex or in tmux) or it doesn't, and the forwarder's port. A read: it starts nothing.</summary>
-internal sealed class GetMateService(MateSeat seat, IMateForwarder forwarder, ICallerContextAccessor callers) : IService<GetMateRequest, MateStatus>
+internal sealed class GetMateService(MateSeat seat, IMateForwarder forwarder, ICallerContextAccessor callers, IMateRecordStore records) : IService<GetMateRequest, MateStatus>
 {
     public async ValueTask<Result<MateStatus>> Handle(GetMateRequest request, CancellationToken cancellationToken)
     {
@@ -17,6 +17,8 @@ internal sealed class GetMateService(MateSeat seat, IMateForwarder forwarder, IC
             return SindriErrors.AuthRefused.With("the Mate's status needs a caller");
         }
 
-        return seat.Status(await seat.Find(cancellationToken).ConfigureAwait(false), forwarder.Port);
+        var status = seat.Status(await seat.Find(cancellationToken).ConfigureAwait(false), forwarder.Port);
+        var running = string.Equals(status.State, "running", StringComparison.Ordinal);
+        return running && records.Load() is { IsSuccess: true, Value.Note: { } note } ? status with { Note = note } : status;
     }
 }
