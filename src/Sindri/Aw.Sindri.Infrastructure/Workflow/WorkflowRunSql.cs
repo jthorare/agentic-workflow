@@ -73,6 +73,16 @@ internal static class WorkflowRunSql
     /// <summary>Removing a run that never reached Temporal.</summary>
     internal const string Discard = "DELETE FROM workflow_run WHERE id = $id AND status = 'running'";
 
+    // why: the limit is the live revision's, so activating a new number reaches runs already queued; a workflow with no active revision reads the run's own
+    internal const string MaxRuns = "SELECT json_extract(r.spec, '$.maxRuns') FROM workflow w JOIN workflow_revision r ON r.workflow_id = w.id AND r.revision = COALESCE(w.active_revision, $revision) WHERE w.id = $workflow";
+
+    /// <summary>How many live runs of a workflow wait for a person: a running step with a question ('workflow.question:&lt;run&gt;:&lt;node&gt;[:&lt;item&gt;][:qN]') that has no 'workflow.answered' under the same key.</summary>
+    internal const string Asking =
+        "WITH step (run, asked) AS (SELECT n.run_id, 'workflow.question:' || n.run_id || ':' || n.node_id || CASE WHEN n.item_index > 0 THEN ':' || n.item_index ELSE '' END " +
+        "FROM workflow_run r JOIN workflow_node_run n ON n.run_id = r.id WHERE r.workflow_id = $workflow AND r.mode = 'live' AND r.status IN ('running', 'waiting') AND n.status IN ('running', 'waiting')) " +
+        "SELECT COUNT(DISTINCT s.run) FROM step s JOIN events q ON q.idempotency_key = s.asked OR (q.idempotency_key >= s.asked || ':q' AND q.idempotency_key < s.asked || ':r') " +
+        "WHERE NOT EXISTS (SELECT 1 FROM events a WHERE a.idempotency_key = 'workflow.answered' || substr(q.idempotency_key, length('workflow.question') + 1))";
+
     internal const string UpsertTick =
         "INSERT INTO workflow_schedule_tick (workflow_id, last_tick) VALUES ($workflow, $tick) ON CONFLICT (workflow_id) DO UPDATE SET last_tick = excluded.last_tick WHERE excluded.last_tick > workflow_schedule_tick.last_tick";
 

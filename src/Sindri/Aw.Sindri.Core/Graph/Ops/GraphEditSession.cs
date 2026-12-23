@@ -15,8 +15,9 @@ internal sealed class GraphEditSession(GraphSpec spec, Func<string, bool> isTrig
     private string? _description = spec.Description;
     private string? _concurrency = spec.Concurrency;
     private NodeId? _result = spec.Result;
+    private int? _maxRuns = spec.MaxRuns;
 
-    public GraphSpec ToSpec() => spec with { Name = _name, Description = _description, Concurrency = _concurrency, Result = _result, Nodes = [.. _nodes], Edges = [.. _edges] };
+    public GraphSpec ToSpec() => spec with { Name = _name, Description = _description, Concurrency = _concurrency, Result = _result, MaxRuns = _maxRuns, Nodes = [.. _nodes], Edges = [.. _edges] };
 
     // why: returns the reason an op can't apply, or null once it is applied; the caller adds the op's number.
     public string? Apply(GraphOp op) => op switch
@@ -268,6 +269,11 @@ internal sealed class GraphEditSession(GraphSpec spec, Func<string, bool> isTrig
         if (meta.Concurrency is { } concurrency)
         {
             _concurrency = concurrency.Length == 0 ? null : concurrency;
+        }
+
+        if (meta.MaxRuns is { } maxRuns)
+        {
+            _maxRuns = maxRuns == 0 ? null : maxRuns;
         }
 
         if (meta.Result is { } result)

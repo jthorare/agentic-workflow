@@ -15,7 +15,7 @@ public sealed class GraphMaxRunsSpecTests
     private static GraphSpec Simple() => Spec([Trigger("daily"), Prompt("ask", "Say hi")], [Edge("daily", "ask")]);
 
     private static string Json(string maxRuns) =>
-        $$"""{"version":1,"name":"Limited","concurrency":"queue","maxRuns":{{maxRuns}},"nodes":[{"id":"start","type":"manual","config":{}}],"edges":[]}""";
+        """{"version":1,"name":"Limited","concurrency":"queue","nodes":[{"id":"start","type":"manual","config":{}}],"edges":[],"maxRuns":""" + maxRuns + "}";
 
     private static bool Refused(GraphSpec spec) =>
         Validator().Validate(spec, GraphMode.Draft).Findings.Any(static f => string.Equals(f.Code, "GRAPH-CONCURRENCY-001", StringComparison.Ordinal) && f.Severity == GraphSeverity.Error);

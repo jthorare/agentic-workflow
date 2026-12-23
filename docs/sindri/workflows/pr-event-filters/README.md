@@ -12,6 +12,8 @@ Each workflow keeps its existing checkout mapping to `agentic-workflow`. The fil
 The comment trigger also skips a pull request that was closed or merged when the poll read the comment (`prState`, #5825).
 That clause is in the file but not yet live: once this build is installed, apply it with `--base` set to the current revision.
 
+`event-pr-conflict-limit.ops.json` lets two conflict runs work at once and queues the rest (#6050). It is not applied yet. It needs a build that reads `maxRuns`. Once that build is installed, apply it with `--base` set to the current revision.
+
 ## Equivalent CLI commands
 
 Use these commands only for a copy still at revision 1. Run them from this directory, setting `slug` to the workflow name from the table. Check validation before activation.

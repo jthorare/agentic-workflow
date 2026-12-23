@@ -10,6 +10,18 @@ The `concurrency` key says what happens when a trigger fires while a run of the 
 
 Any other text behaves like `one-per-workflow`.
 
+## More than one at a time
+
+Add `maxRuns` to a `queue` workflow to let that many runs work at once. The others wait as `queued` and start as places come free.
+
+```text
+"concurrency": "queue",
+"maxRuns": 2
+```
+
+- `maxRuns` is a whole number above 0. It needs `queue`.
+- With `maxRuns`, a run that waits for a person's answer takes no place. It goes on as soon as it is answered, even when all places are taken.
+
 ## Which one to pick
 
 - A schedule that checks something and may take longer than its period: `one-per-workflow`. A tick that lands mid-run is dropped.

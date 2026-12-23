@@ -11,4 +11,7 @@ public sealed partial class InMemoryWorkflowRunStore
 
     /// <summary>Gets the runs that wait for a person's answer.</summary>
     public HashSet<WorkflowRunId> Asking { get; } = [];
+
+    private bool Full(WorkflowId workflow, List<WorkflowRun> counted) =>
+        MaxRuns.TryGetValue(workflow, out var max) ? counted.Count(r => !Asking.Contains(r.Id)) >= max : counted.Count > 0;
 }
