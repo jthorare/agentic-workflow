@@ -58,8 +58,12 @@ internal sealed partial class PickList : UserControl
                 }
             },
             RoutingStrategies.Bubble);
+        OpenAtTop(side, shown);
+    }
 
-        // why: another item scrolled down shows its buttons without its title; the same item in new words stays where it was
+    // why: another item scrolled down shows its buttons without its title; the same item in new words stays where it was
+    private static void OpenAtTop(ScrollViewer side, ItemsControl shown)
+    {
         string? last = null;
         shown.ContainerPrepared += (_, e) =>
         {
