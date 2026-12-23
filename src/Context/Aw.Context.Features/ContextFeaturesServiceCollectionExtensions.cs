@@ -220,7 +220,7 @@ public static partial class ContextFeaturesServiceCollectionExtensions
 
     // The Projects page's reads (projects page spec §6.1).
     private static IServiceCollection AddProjectFacts(this IServiceCollection services) =>
-        services.AddScoped<IService<GetProjectFactsRequest, ProjectFactsAnswer>, GetProjectFactsService>().AddScoped<ContextReads>();
+        services.AddScoped<IService<GetProjectFactsRequest, ProjectFactsAnswer>, GetProjectFactsService>().AddScoped<PullRecords>().AddScoped<ContextReads>();
 
     // The Linear hub's reads (Linear hub spec 2026-11-04 §4.3).
     private static IServiceCollection AddIssueReads(this IServiceCollection services)
