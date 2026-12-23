@@ -343,6 +343,32 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
+    public async Task Off_finishes_when_a_cancel_callback_throws_and_on_works_afterwards()
+    {
+        var phone = await Pair("phone");
+        using var open = _connections.Register(phone.DeviceId);
+        using var registration = open.Token.Register(static () => throw new InvalidOperationException("a callback"));
+
+        Assert.True((await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
+
+        Assert.False(_listener.Listening);
+        Assert.True((await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task No_pair_code_is_made_while_the_port_is_closed()
+    {
+        _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        _listener.FailsToOpen = "another program holds 127.0.0.1:7494";
+        _ = await _listener.Open(Cancel);
+
+        var answer = await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.RemoteOff.Code, answer.Error.Code);
+        Assert.Contains("another program holds", answer.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_sandboxed_session_cant_read_remote_status()
     {
         var sandboxed = new FixedCallerContextAccessor(A.Caller().Session().Build());

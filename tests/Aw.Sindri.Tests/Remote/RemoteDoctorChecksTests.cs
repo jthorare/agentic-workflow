@@ -52,6 +52,21 @@ public sealed class RemoteDoctorChecksTests
     }
 
     [Fact]
+    public async Task A_device_whose_thirty_days_ran_out_is_not_counted()
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var store = new FakePairedDeviceStore(clock);
+        _ = await store.Mint("code-1", RemoteSecrets.CodeLife, "human:cli", Ct);
+        _ = await store.Pair("code-1", "hash-1", "phone", Ct);
+        clock.Advance(RemoteSecrets.DeviceIdle);
+        var checks = new RemoteDoctorChecks(store, 7494, (_, _) => ValueTask.FromResult(true), daemon: null, clock);
+
+        var row = Assert.Single(await checks.Run(Ct));
+
+        Assert.Contains("0 paired device(s)", row.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_fresh_home_is_on_and_a_closed_port_warns_with_the_fix()
     {
 
