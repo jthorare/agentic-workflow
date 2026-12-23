@@ -54,6 +54,7 @@ box once; expect "so does a pass" 1 "ALLOWED_AUTHORS is empty"
 conf REPO acme/app; conf ALLOWED_AUTHORS "Owner, helper"; conf TEST_PROJECTS tests/Phone.Tests; conf SETTLE_SECONDS 0; conf MAIN_EVERY_HOURS 0; conf SCREENS "home,settings"
 chmod 644 "$B/config"; box once; expect "a config others can read is refused" 1 "chmod 600"; chmod 600 "$B/config"
 conf X '$(touch '"$T"'/ran)'; fresh; box once; check_not "a config value never runs" test -e "$T/ran"
+check "by default nothing is written to GitHub" grep -qx "POST_REPORTS=0" "$B/config"; conf POST_REPORTS 1
 box install; check "a second install keeps the config" grep -q "Owner, helper" "$B/config"
 
 echo "== who may start a job"
@@ -242,7 +243,11 @@ box selftest; lacks "no warning in a clean user" "WARNING"
 mkdir -p "$H/.ssh"; printf -- '-----BEGIN OPENSSH %s KEY-----\n' PRIVATE >"$H/.ssh/aw_test"
 box selftest; expect "a private ssh key is only a warning" 0 "WARNING" "~/.ssh"; box status; expect "status too" 0 "WARNING" "~/.ssh"; box start; expect "it still starts" 0 "started"; rm "$H/.ssh/aw_test"
 echo x >"$H/.git-credentials"; box selftest; expect "a git credentials file is only a warning" 0 "WARNING" "git credentials"; rm "$H/.git-credentials"
-echo '{"login":"owner"}' >"$F/gh/user.json"; box selftest; expect "gh signed in as an allowed author is a warning" 0 "WARNING" "ALLOWED_AUTHORS"
-echo '{"login":"box-bot"}' >"$F/gh/user.json"; box selftest; lacks "another account is not" "WARNING"; rm "$F/gh/user.json"
+scopes() { printf 'HTTP/2.0 200 OK\nX-Oauth-Scopes: %s\n\n{}\n' "$1" >"$F/gh/headers"; }
+scopes "gist, read:org, repo"; box selftest; expect "a token that can push code is a warning" 0 "WARNING" "can push code"
+scopes "public_repo"; box selftest; expect "also for public repos only" 0 "can push code"
+scopes "read:org"; box selftest; lacks "scopes without push are not" "WARNING"
+printf 'HTTP/2.0 200 OK\n\n{}\n' >"$F/gh/headers"; box selftest; lacks "a fine-grained token says nothing about itself: no guess" "WARNING"; rm "$F/gh/headers"
+sed -i.bak '/^POST_REPORTS=/d' "$B/config"; rm -f "$B/config.bak"; fresh; issue 1 "[validate] #7 $SHA" owner; box once; check "a config without the line keeps reports on the Mac" test "$(labels 1)" = "OPEN for:mac"
 
 finish
