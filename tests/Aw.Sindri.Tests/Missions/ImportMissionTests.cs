@@ -35,7 +35,7 @@ public sealed class ImportMissionTests
         var result = await Import(Request(Task("S1", "\"S2\"", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\"")));
 
         Assert.True(result.IsError);
-        Assert.Equal("SND-MISSION-023", result.Error.Code);
+        Assert.Equal("SND-MISSION-015", result.Error.Code);
         Assert.Contains("PKT-GRAPH-002", result.Error.Message, StringComparison.Ordinal);
     }
 
@@ -65,20 +65,20 @@ public sealed class ImportMissionTests
     {
         var request = Valid() with { PlanFiles = new Dictionary<string, string>(StringComparer.Ordinal) };
 
-        await Refused(request, "SND-MISSION-020", "plan/tasks.json", "plan/mission.json", "plan/decisions.json");
+        await Refused(request, "SND-MISSION-015", "plan/tasks.json", "plan/mission.json", "plan/decisions.json");
     }
 
     [Fact]
     public async System.Threading.Tasks.Task Wrong_field_is_refused_with_its_file_and_path() =>
-        await Refused(With("plan/mission.json", """{"schemaVersion":1,"cards":{}}"""), "SND-MISSION-021", "plan/mission.json", "goal");
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"cards":{}}"""), "SND-MISSION-015", "plan/mission.json", "goal");
 
     [Fact]
     public async System.Threading.Tasks.Task Stage_without_a_card_is_refused() =>
-        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md"}}"""), "SND-MISSION-022", "S2", "cards.S2");
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md"}}"""), "SND-MISSION-015", "S2", "cards.S2");
 
     [Fact]
     public async System.Threading.Tasks.Task Card_path_outside_the_packet_is_refused() =>
-        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md","S2":"../secret.md"}}"""), "SND-MISSION-022", "S2");
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md","S2":"../secret.md"}}"""), "SND-MISSION-015", "S2");
 
     [Fact]
     public async System.Threading.Tasks.Task Example_packet_imports()
