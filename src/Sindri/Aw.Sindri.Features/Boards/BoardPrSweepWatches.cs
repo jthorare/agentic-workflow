@@ -1,3 +1,5 @@
+using Aw.Kernel;
+
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Groups the scheduled watches run on every 'board-pr-sweep' tick.</summary>
@@ -5,4 +7,17 @@ internal sealed record BoardPrSweepWatches(
     BoardRevertWatch Reverts,
     BoardWorktreeWatch Worktrees,
     BoardHandsOffSweep HandsOff,
-    BoardClosedIssueSweep? ClosedIssues = null);
+    BoardClosedIssueSweep? ClosedIssues = null,
+    BoardDoneRunsSweep? DoneRuns = null)
+{
+    /// <summary>Clears finished cards and the failed runs they left behind; each part runs whatever the other met, and the first error is returned.</summary>
+    /// <returns>How many cards moved to Done or were archived, and how many failed runs were marked seen.</returns>
+    public async ValueTask<Result<(int Cards, int Runs)>> Clean(CancellationToken cancellationToken)
+    {
+        var cards = ClosedIssues is null ? Results.Success(0) : await ClosedIssues.Run(cancellationToken).ConfigureAwait(false);
+        var runs = DoneRuns is null ? Results.Success(0) : await DoneRuns.Run(cancellationToken).ConfigureAwait(false);
+        return cards.IsError ? cards.Error
+            : runs.IsError ? runs.Error
+            : (cards.Value, runs.Value);
+    }
+}

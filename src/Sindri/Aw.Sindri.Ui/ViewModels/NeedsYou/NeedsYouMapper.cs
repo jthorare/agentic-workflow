@@ -19,8 +19,13 @@ internal static class NeedsYouMapper
         ArgumentNullException.ThrowIfNull(catalog);
         var readiness = catalog.Rows.ToDictionary(r => r.Action, r => r.Cli, StringComparer.Ordinal);
         var read = catalog.Rows.Count > 0;
-        return new NeedsYouFeed([.. list.Rows.Where(row => !NeedsYouKinds.Retired.Contains(row.Kind, StringComparer.Ordinal) && !string.Equals(row.Id, NeedsYouKinds.RetiredRecipesRowId, StringComparison.Ordinal)).Select(row => Entry(row, readiness, decisions, read))], list.Empty ?? string.Empty)
+        var entries = list.Rows
+            .Where(row => !NeedsYouKinds.Retired.Contains(row.Kind, StringComparer.Ordinal) && !string.Equals(row.Id, NeedsYouKinds.RetiredRecipesRowId, StringComparison.Ordinal))
+            .Select(row => Entry(row, readiness, decisions, read))
+            .ToLookup(static e => string.Equals(e.Kind, NeedsYouKinds.Note, StringComparison.Ordinal));
+        return new NeedsYouFeed([.. entries[false]], list.Empty ?? string.Empty)
         {
+            Notices = [.. entries[true]],
             Stalled = list.AsOf.Stalled,
             Rebuilding = list.AsOf.Rebuilding,
             Counts = counts,

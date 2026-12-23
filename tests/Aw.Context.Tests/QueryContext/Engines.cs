@@ -75,7 +75,7 @@ internal static class Engines
 {
     internal static readonly ContextRepo[] Repos = [new(ContextRepoName.From("split-panes"), "/repos/split-panes"), new(ContextRepoName.From("other"), "/repos/other")];
 
-    internal static IContextEngine Over(FixedSourceCatalog catalog, FakeDocIndex? index = null, FakeTimeProvider? time = null, FakeIntentStore? intentStore = null, FakeLexicalLeg? lexical = null, IRecordStore? records = null, FakeQueryEmbedder? embedder = null, FakeIndexSync? indexSync = null)
+    internal static IContextEngine Over(FixedSourceCatalog catalog, FakeDocIndex? index = null, FakeTimeProvider? time = null, FakeIntentStore? intentStore = null, FakeLexicalLeg? lexical = null, IRecordStore? records = null, FakeQueryEmbedder? embedder = null, FakeIndexSync? indexSync = null, OpenPullsKept? openPulls = null)
     {
         var clock = time ?? new FakeTimeProvider(new DateTimeOffset(2026, 10, 12, 9, 0, 0, TimeSpan.Zero));
         var scrubbers = new FakeScrubberFactory();
@@ -105,7 +105,7 @@ internal static class Engines
                 new Features.GetProjects.GetProjectFactsService(recordStore, new FakeSourceIdentityStore(), (IIndexSync?)indexSync ?? new FakeIndexSync(), new FakeLinearProjectUpdateStore()),
                 new Features.RelinkPinAliases.RelinkPinAliasesService(graphs, intents, recordStore, clock),
                 new Features.ReadLibrary.ContextLibrary(new EmptyLibraryStore()),
-                new Features.ReadIssues.IssueReads(new EmptyLinearIssueStore(), new FakeLinearLookupStore()), recordStore));
+                new Features.ReadIssues.IssueReads(new EmptyLinearIssueStore(), new FakeLinearLookupStore()), new PullRecords(recordStore, openPulls)));
     }
 
     /// <summary>The probe runner over no probe file (the query tests never run probes).</summary>

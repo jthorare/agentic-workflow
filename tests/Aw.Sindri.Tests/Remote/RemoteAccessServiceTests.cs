@@ -49,7 +49,26 @@ public sealed class RemoteAccessServiceTests
 
     private PairedNotice Notice => new(_store, _notices);
 
-    private RemoteStatusReader Reader => new(_store, _listener, new SetupSources.FixedBuildStamps(), _connections, new RemoteWrongCodes());
+    private readonly FakeSleepPlanner _sleep = new();
+
+    private RemoteStatusReader Reader => new(_store, _listener, new SetupSources.FixedBuildStamps(), _connections, new RemoteWrongCodes(), _sleep);
+
+    [Fact]
+    public async Task The_status_says_what_sleep_does_only_while_the_port_is_open()
+    {
+        _sleep.Answer = SleepPlan.OnBattery;
+        _ = await _listener.Close(Cancel);
+        Assert.Null((await Reader.Read(Cancel)).Value.Sleep);
+
+        _ = await _listener.Open(Cancel);
+        Assert.Equal("on-battery", (await Reader.Read(Cancel)).Value.Sleep);
+
+        _sleep.Answer = SleepPlan.KeptAwake;
+        Assert.Equal("kept-awake", (await Reader.Read(Cancel)).Value.Sleep);
+
+        _sleep.Holding = false;
+        Assert.Equal("not-held", (await Reader.Read(Cancel)).Value.Sleep);
+    }
 
     [Fact]
     public async Task Remote_access_is_on_until_a_person_turns_it_off_and_status_says_why_a_port_is_closed()

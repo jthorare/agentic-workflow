@@ -8,6 +8,7 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 
 - `sindri remote off` closes the port. Sindri stores that choice, so the port stays closed after a restart and after an upgrade.
 - `sindri remote on` opens the port again after an `off`. A sandboxed agent session can't run it (`SND-AUTH-002`).
+- The app does the same under Settings > Remote access, which also lists the paired devices and removes one.
 - `sindri remote status` says whether the port is open. When it is closed, it says why.
 - The port is 7411 when it is free. If another program holds 7411, Sindri picks a free port and `sindri remote status` names it. A client reads the port from `sindri remote status --json` on every connect and never assumes a number.
 - A port you name with `AW_SINDRI_REMOTE_PORT` is never swapped. If another program holds it, Sindri and the app start all the same, the port stays closed, and `sindri remote status` prints `another program holds 127.0.0.1:<port>` with the fix.
@@ -159,11 +160,12 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - Boards: read them, move, reopen, add and link cards.
 - What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
+- The Mate: whether it runs and which session to open, and start or restart it. The phone asks "are you sure" before it replaces a Mate. The answer holds no port, tmux socket or attach command. `GET /sindri/mate/events` stays closed.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
 - The app's shell: ping, status, the event stream, the command catalog.
 
-Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants and Mate have no route on main yet, so the list doesn't name them.
+Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
 
 ### High-risk questions
 
@@ -180,6 +182,8 @@ To stop a paired device from approving, change `PairedDevicesCount` in `src/Sind
 
 **A paired device can type into a session's terminal.** That is a shell on the host, as the host's user. Treat a paired device like an ssh key for this machine: pair only devices you own, and revoke one you lose.
 
+That includes the Mate's terminal. The Mate has the owner's full rights, so a paired device that types to it can get done what the list above refuses directly, such as launching an agent or running a workflow.
+
 The ledger records each command with the actor `remote:<device id>`.
 
 ## Start serve at login (macOS, optional)
@@ -189,6 +193,26 @@ Remote access needs no login job: the port is open whenever Sindri runs, and ope
 `sindri serve install-daemon` writes `~/Library/LaunchAgents/dev.sindri.serve.plist` and loads it with `launchctl bootstrap gui/<uid>`. The job runs `sindri serve` at login and starts it again after a crash. A clean `sindri stop` stays stopped. `--dry-run` prints the plist and the commands. `--remove` unloads the job and deletes the file.
 
 On Linux the command refuses with `SND-REMOTE-006` and installs nothing.
+
+## Stay awake while it is on
+
+A computer that sleeps can't answer a phone. So Sindri keeps this computer from idle sleep while the remote port is open and the computer is on power. It looks every 30 seconds.
+
+- On battery, or after `sindri remote off`, the computer sleeps as usual.
+- The screen still goes dark and locks. Closing the lid still puts a laptop to sleep, and so does choosing Sleep.
+- macOS runs `caffeinate -i`. Linux runs `systemd-inhibit --what=idle`. Both end when serve ends.
+- On Linux this stops logind's idle action. A desktop with its own sleep timer may not follow it. In that case, turn automatic suspend off in the desktop's power settings.
+- To turn it off, run `sindri profile set remote.stayAwake false`.
+- `sindri remote status` has a `sleep:` line while the port is open. `--json` has `sleep`: `kept-awake`, `switched-off`, `on-battery`, `no-tool` or `not-held` (the system refused the request, or Sindri has not asked yet).
+- `sindri doctor` has a `remote:sleep` row when the computer may sleep.
+
+## Starting serve over ssh
+
+`sindri --headless` works from an ssh login.
+
+- **macOS.** A process of an ssh session can't read the login keychain. So the start hands serve to launchd, which runs it in your login session one time. The job file is `serve-once.plist` in the Sindri home, and it isn't installed. With nobody logged in at the Mac, serve runs in the ssh session and the start says so.
+- **Linux.** Serve runs in a session of its own and outlives the ssh login. Some systems end all your processes at logout (`KillUserProcesses=yes`). There, the start prints the commands that keep serve running. Sindri never runs them for you.
+- An ssh command often has a short PATH. When serve can't find `tmux`, `gh` or an agent, add their folder to the PATH of your shell's startup file.
 
 ## Health
 

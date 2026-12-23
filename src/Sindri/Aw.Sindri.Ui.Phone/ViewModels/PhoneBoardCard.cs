@@ -28,6 +28,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
             {
                 Asks();
             }
+
+            Tell(nameof(HasTalk));
         };
     }
 
@@ -54,8 +56,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets its replies, or null.</summary>
     public CardTalk? Talk { get; }
 
-    /// <summary>Gets a value indicating whether it takes replies.</summary>
-    public bool HasTalk => Talk is not null;
+    /// <summary>Gets a value indicating whether its replies have anything to show. While a question waits, they may have nothing.</summary>
+    public bool HasTalk => Talk is { IsBlank: false };
 
     /// <summary>Gets its web pages.</summary>
     public IReadOnlyList<CardLink> Links { get; private set; }

@@ -185,6 +185,23 @@ public sealed class CardPageFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task The_reply_card_goes_while_a_question_waits_and_comes_back()
+    {
+        _sindri.On(Detail, """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"question","target":"q1","question":"Go on?"}}""");
+        var shown = await Open();
+        Assert.False(shown.HasTalk);
+        var told = new List<string?>();
+        shown.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        _sindri.On(Detail, """{"card":{"version":1},"replies":[],"reply":{"availability":"busy"}}""");
+        await _tab.Load();
+        await _tab.Reading;
+
+        Assert.True(shown.HasTalk);
+        Assert.Contains(nameof(shown.HasTalk), told, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_question_that_Needs_You_does_not_have_yet_shows_without_a_way_there()
     {
         var shown = await Open(more: """ "latestRun":{"runId":"b@1:1","workflow":"b","status":"waiting","waitingQuestion":"Push it?"}""");

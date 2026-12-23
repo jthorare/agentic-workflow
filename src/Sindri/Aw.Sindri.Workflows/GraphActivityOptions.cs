@@ -33,6 +33,6 @@ internal static class GraphActivityOptions
     /// <summary>The same writes after a cancel must not be cancelled with the workflow.</summary>
     public static ActivityOptions Detached { get; } = new() { StartToCloseTimeout = TimeSpan.FromMinutes(1), RetryPolicy = Bounded, CancellationToken = CancellationToken.None };
 
-    /// <summary>One attempt, because a block may have side effects (notify); a failure is the node's failure.</summary>
+    /// <summary>One attempt, because a block may have side effects (notify); a failure is the node's failure. The one retry, for views that are behind, is inside the activity (<see cref="ViewsCatchUp"/>).</summary>
     public static ActivityOptions Block { get; } = new() { StartToCloseTimeout = TimeSpan.FromHours(1), RetryPolicy = new RetryPolicy { MaximumAttempts = 1 } };
 }

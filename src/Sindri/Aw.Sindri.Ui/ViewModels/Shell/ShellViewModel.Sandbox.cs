@@ -35,7 +35,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        if (await Health.Sandbox.TryRefresh(url, cancellationToken).ConfigureAwait(true))
+        if (await Health.InTurn(() => Health.Sandbox.TryRefresh(url, cancellationToken), IsSystem || IsSettings).ConfigureAwait(true))
         {
             _sandboxInitialized = true;
             _sandboxUrl = url;
