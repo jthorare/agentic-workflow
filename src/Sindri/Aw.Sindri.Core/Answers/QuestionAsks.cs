@@ -49,20 +49,71 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
     public async ValueTask<Result<AskedQuestion?>> Open(GraphAnswer answer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(answer);
-        var asked = await ledger.ByKey(Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
-        var answered = await ledger.ByKey(Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
-        if (asked.IsError || answered.IsError)
+        var latest = await Latest(ledger, answer.Run, answer.Node, answer.Item, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError || latest.Value.Round == 0)
         {
-            return asked.IsError ? asked.Error : answered.Error;
+            return latest.IsError ? latest.Error : (AskedQuestion?)null;
         }
 
-        if (asked.Value is null || answered.Value is not null)
+        var (asked, round) = latest.Value;
+        var answered = await ledger.ByKey(RoundKey(EventTypes.WorkflowAnswered, answer, round), cancellationToken).ConfigureAwait(false);
+        if (answered.IsError)
+        {
+            return answered.Error;
+        }
+
+        if (answered.Value is not null)
         {
             return (AskedQuestion?)null;
         }
 
-        var payload = events.Payload<WorkflowQuestionPayload>(asked.Value);
-        return payload.IsError ? payload.Error : new AskedQuestion(asked.Value.Sequence, payload.Value);
+        // why: a round above 0 is one Latest found an event for
+        var found = asked!;
+        var payload = events.Payload<WorkflowQuestionPayload>(found);
+        return payload.IsError ? payload.Error : new AskedQuestion(found.Sequence, payload.Value) { Round = round };
+    }
+
+    /// <summary>The ledger key of a node's question or answer: the plain key for the first, ':q2' and on for those an agent asks after it.</summary>
+    /// <param name="type">The event type.</param>
+    /// <param name="answer">Names the run, node and item.</param>
+    /// <param name="round">Which question, counted from 1.</param>
+    /// <returns>The key.</returns>
+    public static string RoundKey(string type, GraphAnswer answer, int round)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return RoundKey(Key(type, answer), round);
+    }
+
+    private static string RoundKey(string key, int round) => round <= 1 ? key : string.Create(CultureInfo.InvariantCulture, $"{key}:q{round}");
+
+    /// <summary>The last question a node asked, answered or not.</summary>
+    /// <param name="ledger">The ledger.</param>
+    /// <param name="run">The run.</param>
+    /// <param name="node">The node.</param>
+    /// <param name="item">The loop item, or null.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The event and its number; (null, 0) when the node asked nothing.</returns>
+    public static async ValueTask<Result<(LedgerEvent? Asked, int Round)>> Latest(ILedgerReader ledger, WorkflowRunId run, NodeId node, int? item, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ledger);
+        var key = Key(EventTypes.WorkflowQuestion, run, node, item);
+        LedgerEvent? last = null;
+        var round = 0;
+        while (true)
+        {
+            var next = await ledger.ByKey(RoundKey(key, round + 1), cancellationToken).ConfigureAwait(false);
+            if (next.IsError)
+            {
+                return next.Error;
+            }
+
+            if (next.Value is null)
+            {
+                return (last, round);
+            }
+
+            (last, round) = (next.Value, round + 1);
+        }
     }
 
     /// <summary>Why the question of version <paramref name="expected"/> takes no answer any more: it is answered (SND-HOME-017), or the node asks another one (SND-HOME-018). Null when it is still the one that is asked.</summary>
@@ -73,7 +124,14 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
     public async ValueTask<Error?> Moved(GraphAnswer answer, long expected, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(answer);
-        var answered = await ledger.ByKey(Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
+        var latest = await Latest(ledger, answer.Run, answer.Node, answer.Item, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError)
+        {
+            return latest.Error;
+        }
+
+        var (asked, round) = latest.Value;
+        var answered = await ledger.ByKey(RoundKey(EventTypes.WorkflowAnswered, answer, Math.Max(round, 1)), cancellationToken).ConfigureAwait(false);
         if (answered.IsError)
         {
             return answered.Error;
@@ -84,13 +142,7 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
             return SindriErrors.HomeDecisionClosed.With($"'{answer.Node.Value}' of run {answer.Run.Value} is already answered; nothing was sent (fix: open the run to see the answer)");
         }
 
-        var asked = await ledger.ByKey(Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
-        if (asked.IsError)
-        {
-            return asked.Error;
-        }
-
-        return asked.Value?.Sequence == expected
+        return asked?.Sequence == expected
             ? null
             : SindriErrors.HomeAskSuperseded.With($"'{answer.Node.Value}' of run {answer.Run.Value} does not ask the question you saw any more; nothing was sent (fix: read the decision again)");
     }

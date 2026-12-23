@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
@@ -16,6 +17,12 @@ public sealed record QuestionAsk(WorkflowRunId Run, NodeId Node, string Question
 
     /// <summary>The id of the workflow that waits for the answer when it is not the run's own (the batch's child workflow of a loop item); null for the run's own.</summary>
     public string? BatchWorkflow { get; init; }
+
+    /// <summary>The agent session that asks, or null for an 'ask_owner' node.</summary>
+    public LaunchId? Launch { get; init; }
+
+    /// <summary>When the result file that asked was written, in Unix milliseconds; null with no <see cref="Launch"/>.</summary>
+    public long? ResultWritten { get; init; }
 
     /// <summary>True when a question with choices also takes a typed answer.</summary>
     public bool FreeText { get; init; }

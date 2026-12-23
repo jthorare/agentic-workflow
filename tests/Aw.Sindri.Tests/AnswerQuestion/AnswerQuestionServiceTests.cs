@@ -3,9 +3,12 @@ using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.AnswerQuestion;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
@@ -26,6 +29,7 @@ public sealed class AnswerQuestionServiceTests
     private readonly FakeTimeProvider _clock = new();
     private readonly InMemoryWorkflowRunStore _runs;
     private readonly FakeGraphRunAnswerer _answerer = new();
+    private readonly TypedReplies _terminal = new();
     private readonly SliceHarness _h = new();
     private readonly ViewsHarness _v = new();
     private readonly AnswerQuestionService _service;
@@ -33,7 +37,7 @@ public sealed class AnswerQuestionServiceTests
     public AnswerQuestionServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
-        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)), _h.Callers, _v.Views);
+        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), new AnswerRoutes(_answerer, new ResultFileTerminal(_terminal, _h.Store, _h.Events)), _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)), _h.Callers, _v.Views);
     }
 
     private async ValueTask<Kernel.Result<AnswerQuestionResponse>> AsHuman(AnswerQuestionRequest request)
@@ -60,6 +64,63 @@ public sealed class AnswerQuestionServiceTests
         Assert.Equal($"workflow.answered:{run.Id.Value}:ask", recorded.IdempotencyKey);
         var payload = JsonNode.Parse(recorded.Envelope.Payload)!;
         Assert.Equal(("ship it", "owner"), (payload["answer"]!.GetValue<string>(), payload["by"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task An_agents_question_is_answered_in_its_session_and_a_second_one_can_follow()
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(11, WorkflowRunStatus.Running);
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        var waiting = new LaunchOwnerWaiting(launch, ItemId.From("ITM-" + new string('a', 32)), "question", "Rerun?", "/home/nodes/one/.sindri-out/result-one.json");
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.LaunchOwnerWaiting, waiting, $"launch.owner-waiting:{launch.Value}:1"), grant, Token);
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask"), grant, Token);
+
+        var first = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes, rerun", Choice: null, "owner"));
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "A third fix?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask:q2"), grant, Token);
+        var second = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "no", Choice: null, "owner"));
+
+        Assert.True(first.IsSuccess && second.IsSuccess);
+        const string Overwrite = " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key.";
+        Assert.Equal([(launch, "yes, rerun" + Overwrite), (launch, "no" + Overwrite)], _terminal.Sent);
+        Assert.Empty(_answerer.Answers);
+        Assert.Equal([$"workflow.answered:{run.Id.Value}:ask", $"workflow.answered:{run.Id.Value}:ask:q2"],
+            _h.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal)).Select(static e => e.IdempotencyKey), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(CardReplySend.Unchecked, true)]
+    [InlineData(CardReplySend.Unknown, false)]
+    public async Task A_send_that_cannot_be_confirmed_is_never_typed_twice(CardReplySend typed, bool answers)
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(12, WorkflowRunStatus.Running);
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask"), grant, Token);
+        _terminal.Result = typed;
+
+        var first = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner"));
+        _answerer.Fail = SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
+        var again = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner"));
+
+        Assert.Equal(answers, first.IsSuccess);
+        Assert.True(again.IsError);
+        _ = Assert.Single(_terminal.Sent);
+    }
+
+    private sealed class TypedReplies : ICardReplyTerminal
+    {
+        public CardReplySend Result { get; set; } = CardReplySend.Sent;
+
+        public List<(LaunchId Launch, string Line)> Sent { get; } = [];
+
+        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
+        {
+            Sent.Add((launch, line));
+            return ValueTask.FromResult(Result);
+        }
     }
 
     [Fact]
