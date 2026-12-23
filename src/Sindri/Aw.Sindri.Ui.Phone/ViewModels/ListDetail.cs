@@ -63,21 +63,24 @@ internal sealed class ListDetail : ObservableObject
     /// </summary>
     internal void Update()
     {
-        var found = IndexOf(_id);
-        IsGone = found < 0 && _id is not null && IsWide && IsSplit && _items.Count > 0;
-        if (!IsGone)
-        {
-            _at = found >= 0 ? found : Math.Clamp(_at, 0, Math.Max(_items.Count - 1, 0));
-            _id = Picked?.Id;
-        }
-
+        var showed = IsWide && IsSplit && _id is not null;
+        (IsGone, _at) = Follow(IndexOf(_id), _at, _items.Count, showed);
         var picked = Picked;
+        _id = IsGone ? _id : picked?.Id;
         IsSplit = IsWide && _items.Count > 0;
         OnChanged(nameof(ListSpan));
         Stacked = IsWide ? [] : _items;
         Draw(IsSplit ? picked : null);
         Rows = IsSplit ? [.. _items.Select(item => new ListRow(item.Title, item.Summary, ReferenceEquals(item, picked), new PhoneCommand(() => Pick(item))))] : [];
     }
+
+    // Where the picked item is now, or that it went while a person had it in front of them.
+    private static (bool IsGone, int At) Follow(int found, int was, int count, bool showed) => found switch
+    {
+        >= 0 => (false, found),
+        _ when showed && count > 0 => (true, was),
+        _ => (false, Math.Clamp(was, 0, Math.Max(count - 1, 0))),
+    };
 
     private void Draw(IListed? picked)
     {
