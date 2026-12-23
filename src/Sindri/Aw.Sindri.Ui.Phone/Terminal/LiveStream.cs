@@ -11,17 +11,15 @@ internal static class LiveStream
     /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke.</summary>
     /// <param name="connector">Opens the socket.</param>
     /// <param name="open">Which session.</param>
-    /// <param name="frame">Told each picture.</param>
-    /// <param name="live">Told the link that drew the picture, or null when the computer takes no typing.</param>
-    /// <param name="stale">Told that the picture on screen is no longer live.</param>
+    /// <param name="callbacks">Receives each frame, its writable link if any, and loss of the live picture.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, Action<TerminalGrid> frame, Action<ITerminalLink?> live, Action stale, CancellationToken cancellationToken)
+    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, Callbacks callbacks, CancellationToken cancellationToken)
     {
         while (true)
         {
-            var (end, drawn) = await Once(connector, open, frame, live, cancellationToken).ConfigureAwait(true);
-            stale();
+            var (end, drawn) = await Once(connector, open, callbacks.Frame, callbacks.Live, cancellationToken).ConfigureAwait(true);
+            callbacks.Stale();
             if (end != LiveEnd.Dropped || !drawn)
             {
                 return end;
@@ -81,4 +79,6 @@ internal static class LiveStream
         4503 => LiveEnd.RemoteOff,
         _ => LiveEnd.Dropped,
     };
+
+    internal sealed record Callbacks(Action<TerminalGrid> Frame, Action<ITerminalLink?> Live, Action Stale);
 }

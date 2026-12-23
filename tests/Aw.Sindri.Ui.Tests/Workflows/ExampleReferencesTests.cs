@@ -53,6 +53,15 @@ public sealed class ExampleReferencesTests
     public void A_hint_names_a_step_the_new_one_cant_read_as_a_step_id(string type, string field, string text, string hint) =>
         Assert.Equal(hint, ExampleReferences.Hint(type, field, text, _tell));
 
+    // #5671: a reference that never closes and holds a long run of blanks took more than its one second.
+    [Fact]
+    public void An_unclosed_reference_with_a_long_run_of_blanks_is_no_reference()
+    {
+        var text = "{{" + new string(' ', 8_000);
+
+        Assert.Equal((text, false), (ExampleReferences.Hint("notify", "body", text, _tell), ExampleReferences.NamesStepNotUpstream("notify", "body", text, _tell)));
+    }
+
     // #4330: with a step the new one follows, the hint names that step, and a field its block has.
     [Theory]
     [InlineData("notify", "body", "{{agent.summary}}", "summary,status", "{{tell.summary}}")]

@@ -3,6 +3,7 @@ using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Support;
@@ -45,7 +46,7 @@ internal sealed class PhoneRig
     internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
 
     internal PhoneViewModel App => field ??= new PhoneViewModel(new PhonePorts(
-        _link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock), Aw.Sindri.Ui.Phone.Views.PhoneTabs.All);
+        _link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock), PhoneTabs.All);
 
     internal T On<T>()
         where T : class => Assert.IsType<T>(App.Screen);

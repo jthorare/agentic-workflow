@@ -22,7 +22,7 @@ internal sealed class TerminalInput
     internal TerminalInput(Action<string> send, Action paste)
     {
         _send = send;
-        Box = new TextBox { Width = 1, Height = 1, MinWidth = 0, MinHeight = 0, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+        Box = new TextBox { Width = 44, Height = 44, Opacity = 0, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(Box, "Terminal input");
 
         // why: a terminal takes what was typed, not what the keyboard would rather it said
@@ -31,9 +31,9 @@ internal sealed class TerminalInput
         TextInputOptions.SetAutoCapitalization(Box, value: false);
         Box.AddHandler(InputElement.TextInputEvent, (_, e) => Typed(e), RoutingStrategies.Tunnel);
         Box.AddHandler(InputElement.KeyDownEvent, (_, e) => Pressed(e, paste), RoutingStrategies.Tunnel);
-        Bar = new UniformGrid
+        var keys = new Grid
         {
-            Rows = 1,
+            ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*"),
             Children =
             {
                 Key("Esc", "Esc", () => Send(TerminalSocketMessages.Key("Escape"))),
@@ -46,6 +46,12 @@ internal sealed class TerminalInput
                 Key("Paste", "Paste", paste),
             },
         };
+        for (var i = 0; i < keys.Children.Count; i++)
+        {
+            Grid.SetColumn(keys.Children[i], i);
+        }
+
+        Bar = new Panel { Children = { Box, keys } };
     }
 
     /// <summary>Gets the box that holds the keyboard's focus.</summary>
@@ -96,7 +102,7 @@ internal sealed class TerminalInput
             return;
         }
 
-        if (text is "\n" or "\r")
+        if (text.Equals("\n", StringComparison.Ordinal) || text.Equals("\r", StringComparison.Ordinal))
         {
             Send(TerminalSocketMessages.Key("Enter"));
         }

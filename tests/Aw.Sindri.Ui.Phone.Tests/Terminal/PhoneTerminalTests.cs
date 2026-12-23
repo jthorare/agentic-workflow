@@ -9,6 +9,8 @@ using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -51,8 +53,8 @@ public sealed class PhoneTerminalTests
         return window;
     }
 
-    private static string Screen(int rows, string last) => """{"t":"frame","seq":2,"rows":[""" + string.Concat(Enumerable.Range(1, rows - 1).Select(static i => $"\"line {i}\",")) + '"' + last
-        + """"],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":40,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
+    private static string Screen(int rows, string last) => """{"t":"frame","seq":2,"rows":[""" + string.Concat(Enumerable.Range(1, rows - 1).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"line {i}\","))) + '"' + last + '"'
+        + """],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":40,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
 
     [Fact]
     public Task The_cursor_line_stays_in_view_until_the_person_scrolls_away() => OnUi(async () =>
@@ -61,7 +63,9 @@ public sealed class PhoneTerminalTests
         using var terminal = Open();
         var window = Show(terminal, 866, 669);
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
-        link.Say(Screen(60, "newest"));
+        link.Say(Screen(3, "first"));
+        await Until(() => scroll.Extent.Height > 0);
+        link.Say(Screen(60, "newest"));   // the cursor moves below the fold after the first picture
         await Until(() => scroll.Offset.Y > 0 && AtBottom(scroll));
 
         (window.Width, window.Height) = (381, 400);
@@ -69,9 +73,33 @@ public sealed class PhoneTerminalTests
         scroll.Offset = new Vector(0, 10);
         Dispatcher.UIThread.RunJobs();
         link.Say(Screen(80, "newer"));
-        await Until(() => scroll.Extent.Height > 1100);
+        var pane = Assert.IsType<TerminalPaneControl>(scroll.Content);
+        await Until(() => scroll.Extent.Height == 80 * pane.CellSize.Height);
 
         Assert.Equal(new Vector(0, 10), scroll.Offset);
+        window.Close();
+    });
+
+    // why: following used to lay out from inside a layout pass, which overflowed the stack as the keyboard came up or the phone folded
+    [Fact]
+    public Task The_view_changes_size_while_pictures_arrive_and_access_ends() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        _ = _terminals.Add(closeCode: 4401);
+        using var terminal = Open();
+        var window = Show(terminal, 381, 678);
+        for (var i = 0; i < 6; i++)
+        {
+            link.Say(Screen(40 + (i * 5), "newest"));
+            (window.Width, window.Height) = i % 2 == 0 ? (866, 400) : (381, 678);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        link.Break();
+        await Until(() => terminal.Streaming.IsCompleted);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("This phone's access ended. Pair it again on the computer.", Words(terminal), StringComparer.Ordinal);
         window.Close();
     });
 
@@ -84,7 +112,7 @@ public sealed class PhoneTerminalTests
 
         await Until(() => _terminals.Opened.Count == 1);
 
-        Assert.Equal((200, 50), (_terminals.Opened[0].Cols, _terminals.Opened[0].Rows));
+        Assert.Equal((200, 200), (_terminals.Opened[0].Cols, _terminals.Opened[0].Rows));
     });
 
     private static bool AtBottom(ScrollViewer scroll) => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1;

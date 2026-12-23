@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Platform;
-using UIKit;
 
 namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 

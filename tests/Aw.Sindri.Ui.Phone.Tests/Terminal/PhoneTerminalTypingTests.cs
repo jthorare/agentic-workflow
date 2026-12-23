@@ -14,7 +14,6 @@ using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Phone.Tests.Views;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
 
@@ -23,9 +22,10 @@ namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 [Trait("Lane", "unit")]
 public sealed class PhoneTerminalTypingTests
 {
+    private static readonly string[] _actions = ["Type", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
     private readonly FakeTerminals _terminals = new();
 
-    private static Task OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
+    private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
         .Dispatch(
             async () =>
             {
@@ -36,7 +36,7 @@ public sealed class PhoneTerminalTypingTests
 
     private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
-    private static string Screen(int rows) => """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, rows).Select(static i => $"\"line {i}\""))
+    private static string Screen(int rows) => """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, rows).Select(static i => $"\"line {i.ToString(CultureInfo.InvariantCulture)}\""))
         + """],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":80,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
 
     private static async Task Until(Func<bool> there)
@@ -73,14 +73,13 @@ public sealed class PhoneTerminalTypingTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private async Task<(FakeTerminals.FakeLink Link, Window Window)> Live(PhoneTerminal terminal, double width = 381, double height = 678)
+    private static async Task<Window> Live(PhoneTerminal terminal, FakeTerminals.FakeLink link)
     {
-        var link = (FakeTerminals.FakeLink)_terminals.Next;
-        var window = Show(terminal, width, height);
+        var window = Show(terminal);
         link.Say(Screen(40));
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
         Tap(terminal, "Type");
-        return (link, window);
+        return window;
     }
 
     private static void Press(Window window, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None) => window.KeyPress(key, modifiers, physical, keySymbol: null);
@@ -101,9 +100,9 @@ public sealed class PhoneTerminalTypingTests
     [Fact]
     public Task Each_key_goes_out_as_it_is_pressed() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
 
         window.KeyTextInput("l");
         Assert.Equal(["""{"t":"key","text":"l"}"""], _terminals.Sent, StringComparer.Ordinal);   // nothing waited for a timer or a second key
@@ -129,9 +128,9 @@ public sealed class PhoneTerminalTypingTests
     [Fact]
     public Task Ctrl_applies_to_the_next_letter_only() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
 
         Tap(terminal, "Ctrl");
         window.KeyTextInput("c");
@@ -144,9 +143,9 @@ public sealed class PhoneTerminalTypingTests
     [Fact]
     public Task Paste_sends_the_clipboard_as_one_paste() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         await window.Clipboard!.SetTextAsync("git status");
 
         Tap(terminal, "Paste");
@@ -162,7 +161,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
 
         link.Break();
         await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
@@ -196,7 +195,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         Assert.DoesNotContain(_terminals.Sent, static m => m.Contains("size", StringComparison.Ordinal));
 
         Tap(terminal, "Fit to phone");
@@ -222,7 +221,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         Tap(terminal, "Fit to phone");
 
         link.Break();
@@ -231,16 +230,16 @@ public sealed class PhoneTerminalTypingTests
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
 
         Assert.False(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
-        Assert.Single(_terminals.Sent);
+        _ = Assert.Single(_terminals.Sent);
         window.Close();
     });
 
     [Fact]
     public Task With_the_keyboard_up_the_key_bar_and_the_cursor_line_stay_on_screen() => OnUi(async () =>
     {
-        _ = _terminals.Add();
+        var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
 
         window.Height = 678 * 0.6;   // the keyboard takes about 40% and PhoneView lifts the page by it
@@ -250,8 +249,10 @@ public sealed class PhoneTerminalTypingTests
         var at = bar.TranslatePoint(default, window)!.Value;
         Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
         Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
-        foreach (var button in terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) is not null))
+        foreach (var name in _actions)
         {
+            var button = Named<Button>(terminal, name);
+            Assert.True(button.IsEffectivelyVisible);
             var corner = button.TranslatePoint(default, window)!.Value;
             Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
         }
@@ -266,7 +267,7 @@ public sealed class PhoneTerminalTypingTests
     {
         var link = _terminals.Add();
         using var terminal = Open();
-        var (_, window) = await Live(terminal);
+        var window = await Live(terminal, link);
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
         var times = new List<double>();
         for (var i = 0; i < 100; i++)

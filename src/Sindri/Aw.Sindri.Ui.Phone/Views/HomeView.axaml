@@ -12,17 +12,20 @@
       </Grid>
     </Border>
     <Border DockPanel.Dock="Bottom" Classes="tab-bar" IsVisible="{Binding !HasSheet}">
-      <ItemsControl ItemsSource="{Binding Tabs}">
+      <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
+      <ItemsControl ItemsSource="{Binding Tabs}" UseLayoutRounding="False">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TabItem">
             <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Badge}">
               <StackPanel Spacing="3">
-                <Border Classes="tab-mark" />
-                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
-                  <TextBlock Text="{Binding Label}" />
-                  <TextBlock Classes="phone-caption" Text="{Binding Badge}" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
+                <Panel Width="40" Height="24" HorizontalAlignment="Center">
+                  <Path Classes="tab-icon" Data="{Binding Icon, Converter={x:Static v:PhoneIcons.Drawing}}" />
+                  <Border Classes="badge" Margin="24,0,0,0" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding Badge}" />
+                  </Border>
+                </Panel>
+                <TextBlock Text="{Binding Label}" />
               </StackPanel>
             </Button>
           </DataTemplate>

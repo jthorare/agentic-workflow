@@ -1,10 +1,10 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -17,9 +17,7 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// The live terminal of one session. It is drawn at the computer's own width and panned, so the phone opening, closing or turning keeps the place and
 /// changes nothing on the computer, until a person taps "Fit to phone". Keys go out as they are pressed, only while the picture is live; none is kept for later.
 /// </summary>
-#pragma warning disable MA0182 // why: its one user is the Live Wall tab on team5/phone-wall, which isn't merged here yet
 internal sealed class PhoneTerminal : IWallTerminal
-#pragma warning restore MA0182
 {
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
@@ -28,7 +26,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
     private readonly CancellationTokenSource _closed = new();
     private readonly TerminalInput _input;
-    private CancellationTokenSource? _stream;
+    private Action? _cancelStream;
     private ITerminalLink? _link;
     private Task _sending = Task.CompletedTask;
     private (int Cols, int Rows) _fitted;
@@ -37,6 +35,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly WallTarget _target;
     private readonly ScrollViewer _scroll;
     private TerminalGrid? _grid;
+    private bool _followPosted;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target)
@@ -60,8 +59,6 @@ internal sealed class PhoneTerminal : IWallTerminal
         layout.Children.Add(bar);
         DockPanel.SetDock(_input.Bar, Dock.Bottom);
         layout.Children.Add(_input.Bar);
-        DockPanel.SetDock(_input.Box, Dock.Bottom);
-        layout.Children.Add(_input.Box);
         _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         layout.Children.Add(_scroll);
@@ -97,12 +94,13 @@ internal sealed class PhoneTerminal : IWallTerminal
         Off();
         Say("Connecting…");
         using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
-        _stream = stream;
+        _cancelStream = stream.Cancel;
         try
         {
-            // why: the size of a hello resizes nothing; no `size` message is ever sent
-            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 80, Rows: 24);
-            var end = await LiveStream.Run(_connector, open, Draw, Live, Stale, stream.Token).ConfigureAwait(true);
+            // why: the hello bounds the Rex picture without resizing the computer. Only Fit to phone sends a size.
+            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
+            var end = await LiveStream.Run(_connector, open, new LiveStream.Callbacks(Draw, Live, Stale), stream.Token).ConfigureAwait(true);
+            _cancelStream = null;
             Off();
             Say(Words(end));
             _retry.IsVisible = end != LiveEnd.AccessEnded;
@@ -118,6 +116,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         (_grid, _pane.Dimmed) = (grid, false);
         Say(words: null);
         Fit();
+        Follow();
     }
 
     private void Live(ITerminalLink? link)
@@ -195,7 +194,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         }
 
         // why: closing the socket is what gives the computer its old size back
-        _stream?.Cancel();
+        _cancelStream?.Invoke();
         Streaming = Stream();
     }
 
@@ -249,13 +248,25 @@ internal sealed class PhoneTerminal : IWallTerminal
         }
     }
 
+    // why: posted, never done here: this is called while a layout pass reports a scroll, and laying out again from there never returns
     private void Follow()
     {
-        if (_follow)
+        if (_followPosted)
         {
-            _scroll.UpdateLayout();
-            _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
+            return;
         }
+
+        _followPosted = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _followPosted = false;
+                if (_follow)
+                {
+                    _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
+                }
+            },
+            DispatcherPriority.Background);   // after the layout the new size or picture asked for
     }
 
     // The offset nearest to the present one that shows the whole cursor line.

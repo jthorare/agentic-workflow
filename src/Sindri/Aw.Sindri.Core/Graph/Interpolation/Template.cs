@@ -9,7 +9,7 @@ namespace Aw.Sindri.Core.Graph.Interpolation;
 /// '{{node.field}}' in config strings (issue 2258, Part 2 "References"). A string that is exactly one reference keeps the
 /// referenced value's type; inside other text a value renders as itself, objects and arrays as compact JSON and null as nothing.
 /// </summary>
-public static partial class Template
+public static class Template
 {
     private static readonly JsonSerializerOptions _compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -55,6 +55,5 @@ public static partial class Template
         _ => value.ToJsonString(_compact),
     };
 
-    [GeneratedRegex("\\{\\{\\s*(?<ref>[^{}]*?)\\s*\\}\\}", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Reference { get; }
+    private static Regex Reference { get; } = new("\\{\\{\\s*(?<ref>[^{}]*?)\\s*\\}\\}", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }

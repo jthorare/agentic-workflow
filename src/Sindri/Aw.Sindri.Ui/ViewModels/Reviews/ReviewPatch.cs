@@ -4,10 +4,9 @@ using System.Text.RegularExpressions;
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>Reads a file's unified patch into hunks and numbered lines (review page spec §6.4).</summary>
-internal static partial class ReviewPatch
+internal static class ReviewPatch
 {
-    [GeneratedRegex(@"^@@ -(?<os>\d+)(?:,(?<ol>\d+))? \+(?<ns>\d+)(?:,(?<nl>\d+))? @@", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Header { get; }
+    private static Regex Header { get; } = new(@"^@@ -(?<os>\d+)(?:,(?<ol>\d+))? \+(?<ns>\d+)(?:,(?<nl>\d+))? @@", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     /// <summary>The hunks of a patch; text before the first "@@" line is ignored.</summary>
     /// <param name="patch">The patch.</param>

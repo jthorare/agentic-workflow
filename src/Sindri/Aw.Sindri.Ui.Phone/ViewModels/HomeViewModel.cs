@@ -95,7 +95,7 @@ internal sealed class HomeViewModel : ObservableObject
     } = string.Empty;
 
     /// <summary>Gets the tabs.</summary>
-    public IReadOnlyList<TabItem> Tabs => [.. Pages.Select(p => new TabItem(p.Label, p.IsShown, new PhoneCommand(() => Tab = p.Label), p.Model.Badge))];
+    public IReadOnlyList<TabItem> Tabs => [.. Pages.Select(p => new TabItem(p.Label, p.IsShown, new PhoneCommand(() => Tab = p.Label), p.Model.Badge, p.Icon))];
 
     /// <summary>Gets the tab's title.</summary>
     public string Title => Tab;

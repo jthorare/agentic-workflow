@@ -1,4 +1,3 @@
-using Aw.Kernel.Ids;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
@@ -6,7 +5,6 @@ using Aw.Sindri.Ui.iOS.Host.Adapters;
 using Aw.Sindri.Ui.Phone.Http;
 using Aw.Sindri.Ui.Phone.Platform;
 using Microsoft.Extensions.DependencyInjection;
-using UIKit;
 
 namespace Aw.Sindri.Ui.iOS.Host;
 

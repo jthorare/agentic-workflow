@@ -71,7 +71,7 @@
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
     </Style>
-    <Style Selector="TextBlock.subtle">
+    <Style Selector="TextBlock.subtle, SelectableTextBlock.subtle">
       <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
     </Style>
     <!-- #3454, #3620: the Settings cards' status and error rows are polite live regions, so they stay in the tree. A TextBlock with no text still measures one line (18 px), so a live-row is held to no
