@@ -71,6 +71,21 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     }
 
     [Fact]
+    public void OwnerPromptedAt_reads_its_own_file_and_an_older_hooks_one_file_without_it()
+    {
+        var files = Create();
+        Expect.True(files.OwnerPromptedAt(A.FirstLaunchId) is null);
+        _ = Seed(LaunchFiles.PromptedName(A.FirstLaunchId), KnownInstants.Epoch.AddMinutes(1));
+        Expect.Equal(KnownInstants.Epoch.AddMinutes(1), files.OwnerPromptedAt(A.FirstLaunchId)!.Value);
+
+        var path = Seed(LaunchFiles.OwnerPromptedName(A.FirstLaunchId), KnownInstants.Epoch);
+        Expect.Equal(KnownInstants.Epoch, files.OwnerPromptedAt(A.FirstLaunchId)!.Value);
+
+        files.Forget(A.FirstLaunchId);
+        Expect.True(!File.Exists(path));
+    }
+
+    [Fact]
     public void Forget_deletes_the_turn_failed_tool_running_and_nudged_files()
     {
         var files = Create();

@@ -81,11 +81,6 @@ internal static partial class LauncherServiceCollectionExtensions
         .AddSingleton<IMateLaunch>(static sp => new MateLaunchRegistry(sp.GetRequiredService<LauncherOptions>()))
         .AddSingleton<IMateStarter>(static sp => new MateStarter(new MateFolder(sp.GetRequiredService<ISindriHome>()), sp.GetRequiredService<IMateLaunch>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<Core.Connections.IEnvironmentReader>(), sp.GetRequiredService<ISessionHost>(), sp.GetRequiredService<IMateRexHost>(), sp.GetRequiredService<IProfileSource>()));
 
-    /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
-    private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
-        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions(), sp.GetRequiredService<IMateRexHost>()))
-        .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>()));
-
     private static LauncherOptions Options(Func<string, string?> environment, SindriSettings settings) => new(settings.Home)
     {
         SindriExecutable = SindriExecutable(environment),

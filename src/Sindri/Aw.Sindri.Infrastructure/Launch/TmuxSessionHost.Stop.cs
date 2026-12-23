@@ -39,7 +39,12 @@ internal sealed partial class TmuxSessionHost
     }
 
     /// <inheritdoc/>
-    public async ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken)
+    public ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken) => Ask(host, noTmux: null, cancellationToken);
+
+    /// <inheritdoc/>
+    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) => Ask(host, noTmux: false, cancellationToken);
+
+    private async ValueTask<bool?> Ask(HostRef host, bool? noTmux, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
         try
@@ -47,9 +52,9 @@ internal sealed partial class TmuxSessionHost
             var asked = await Run(["has-session", "-t", Target(host)], cancellationToken, _callBudget).ConfigureAwait(false);
             return asked.ExitCode == 0 ? true : IsGone(asked.Error) ? false : null;
         }
-        catch (Win32Exception)
+        catch (Win32Exception e)
         {
-            return null;
+            return e.NativeErrorCode == 2 ? noTmux : null;   // 2: no such program
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

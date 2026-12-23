@@ -39,12 +39,13 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
             .. GraphBlockRegistry.BoardSettleBlocks(new FakeBoardSettlePort()),
+            .. GraphBlockRegistry.BoardWakeBlocks(new FakeBoardWakePort()),
             .. GraphBlockRegistry.TriageBlocks(new NoTriagePort()),
             .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([])),
             .. GraphBlockRegistry.LinearStateBlocks(new FakeLinearStatePort()),
             .. GraphBlockRegistry.RunSkillBlocks(new SkillBlocksStub(SkillFixtures.Review)),   // as the host composes it, with the page example's 'review' block loaded
             .. GraphBlockRegistry.MetaGateBlocks(FakeMetaGatePort.NoTeam("no team in the docs test")),
-            .. GraphBlockRegistry.GateBlocks(new FakeCommandGatePort(), new FakeTimeProvider())]);
+            .. GraphBlockRegistry.GateBlocks(new FakeCommandGatePort(), new PairedPhone(live: true), new FakeTimeProvider())]);
 
     // why: the docs only need 'call_tool' registered; no example reaches a connection, so every call is refused
     private sealed class NoConnections : IConnectionToolPort

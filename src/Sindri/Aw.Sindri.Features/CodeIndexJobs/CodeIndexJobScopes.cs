@@ -134,7 +134,7 @@ internal sealed class CodeIndexJobScopes(IApprovedProfile approvals, IProfileSou
 
     private static CallerKind Kind(CallerContext? caller) => caller?.Class switch
     {
-        CallerClass.Human => CallerKind.Human,
+        CallerClass.Human or CallerClass.RemoteHuman => CallerKind.Human,   // a paired device is the owner's (boards PR 13)
         CallerClass.Session => CallerKind.Session,
         CallerClass.Service => CallerKind.Service,
         null => CallerKind.Service,

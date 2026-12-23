@@ -47,9 +47,9 @@ Aw.Meta.Features.GateRerun.GateRerunResponse.Verdict.get -> Aw.Meta.Core.Gate.Fl
 Aw.Meta.Features.GateRerun.GateRerunResponse.Verdict.init -> void
 Aw.Meta.Features.GateRun.GateRunRequest
 Aw.Meta.Features.GateRun.GateRunRequest.<Clone>$() -> Aw.Meta.Features.GateRun.GateRunRequest!
-Aw.Meta.Features.GateRun.GateRunRequest.Deconstruct(out int Pr, out System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+Aw.Meta.Features.GateRun.GateRunRequest.Deconstruct(out int Pr, out System.Collections.Generic.IReadOnlyList<string!>! Scopes, out bool Local) -> void
 Aw.Meta.Features.GateRun.GateRunRequest.Equals(Aw.Meta.Features.GateRun.GateRunRequest? other) -> bool
-Aw.Meta.Features.GateRun.GateRunRequest.GateRunRequest(int Pr, System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+Aw.Meta.Features.GateRun.GateRunRequest.GateRunRequest(int Pr, System.Collections.Generic.IReadOnlyList<string!>! Scopes, bool Local = false) -> void
 Aw.Meta.Features.GateRun.GateRunRequest.Pr.get -> int
 Aw.Meta.Features.GateRun.GateRunRequest.Pr.init -> void
 Aw.Meta.Features.GateRun.GateRunRequest.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -1577,3 +1577,5 @@ Aw.Meta.Features.Routing.RouteResponse.Deconstruct(out System.Collections.Generi
 Aw.Meta.Features.Routing.RouteResponse.ModelHints.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteModelHint!>?
 Aw.Meta.Features.Routing.RouteResponse.ModelHints.init -> void
 Aw.Meta.Features.Routing.RouteResponse.RouteResponse(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSuggestion!>! Suggestions, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSkip!>! Skipped, bool Applied, bool Attention, System.Collections.Generic.IReadOnlyList<string!>? Warnings = null, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteModelHint!>? ModelHints = null) -> void
+Aw.Meta.Features.GateRun.GateRunRequest.Local.get -> bool
+Aw.Meta.Features.GateRun.GateRunRequest.Local.init -> void

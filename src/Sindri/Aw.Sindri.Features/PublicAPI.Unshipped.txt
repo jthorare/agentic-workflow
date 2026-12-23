@@ -7124,3 +7124,7 @@ Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.ListUsageLimitsRespon
 Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Providers.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.ProviderUsageLimit!>!
 Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Providers.init -> void
 Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.ProviderUsageLimit!>! Providers) -> void
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.InTerminal.get -> bool
+Aw.Sindri.Features.Boards.CardReplyState.InTerminal.init -> void

@@ -3,10 +3,12 @@ using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Features.StartProcess;
 using Aw.Sindri.Host;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Aw.Sindri.Tests.Workflow.Cli;
 
@@ -21,7 +23,10 @@ internal static class CliHost
     {
         _ = Directory.CreateDirectory(Path.Combine(home.Path, "profile"));
         await File.WriteAllTextAsync(Path.Combine(home.Path, "profile", "profile.yaml"), "schemaVersion: 1\nuser: thor\n", ct);
-        var app = LoopbackBinding.Build([], n => n switch { "AW_SINDRI_HOME" => home.Path, _ => null }, TimeProvider.System, s => { NoTemporal.Use(s); services?.Invoke(s); });   // the CLI verbs here don't use Temporal: a real dev server only slows the start under load
+        // why: the real serve has opened the remote port before anything can ask for a pair code; no test host binds one
+        var remote = new FakeRemoteListener();
+        _ = await remote.Open(ct);
+        var app = LoopbackBinding.Build([], n => n switch { "AW_SINDRI_HOME" => home.Path, _ => null }, TimeProvider.System, s => { NoTemporal.Use(s); _ = s.Replace(ServiceDescriptor.Singleton<Core.Remote.IRemoteListener>(remote)); services?.Invoke(s); });   // the CLI verbs here don't use Temporal: a real dev server only slows the start under load
         beforePipeline?.Invoke(app);
         _ = Pipeline.Configure(app);
         Core.Lease.LeaseGrant grant;
