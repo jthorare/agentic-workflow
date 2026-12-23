@@ -150,7 +150,7 @@ public sealed class UsageFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal(5, _sindri.Calls.Count);
+        Assert.Equal(5, _sindri.Calls.Count(static c => string.Equals(c, "GET /sindri/home", StringComparison.Ordinal)));
         Assert.False(_tab.IsEmpty);
         Assert.Equal("Only the first five pages of Home were checked. More agents may be out of usage.", _tab.Partial);
     }

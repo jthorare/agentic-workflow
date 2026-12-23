@@ -1135,15 +1135,15 @@ Aw.Meta.Features.Routing.RouteResponse.Suggestions.get -> System.Collections.Gen
 Aw.Meta.Features.Routing.RouteResponse.Suggestions.init -> void
 Aw.Meta.Features.Usage.UsageRow.Agent.get -> string?
 Aw.Meta.Features.Usage.UsageRow.Agent.init -> void
-Aw.Meta.Features.Usage.UsageRow.Deconstruct(out string! Subject, out Aw.Meta.Core.Usage.UsageState State, out Aw.Meta.Core.Usage.UsageKind? Kind, out System.DateTimeOffset? ResetsAt, out string? Source, out string? Reason, out string? Agent, out string? Model, out double? RemainingPct, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.ProviderWindow!>? Windows, out string? SignalNote) -> void
+Aw.Meta.Features.Usage.UsageRow.Deconstruct(out string! Subject, out Aw.Meta.Core.Usage.UsageState State, out Aw.Meta.Core.Usage.UsageKind? Kind, out System.DateTimeOffset? ResetsAt, out string? Source, out string? Reason, out string? Agent, out string? Model, out double? RemainingPct, out System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>? Windows, out string? SignalNote) -> void
 Aw.Meta.Features.Usage.UsageRow.Model.get -> string?
 Aw.Meta.Features.Usage.UsageRow.Model.init -> void
 Aw.Meta.Features.Usage.UsageRow.RemainingPct.get -> double?
 Aw.Meta.Features.Usage.UsageRow.RemainingPct.init -> void
 Aw.Meta.Features.Usage.UsageRow.SignalNote.get -> string?
 Aw.Meta.Features.Usage.UsageRow.SignalNote.init -> void
-Aw.Meta.Features.Usage.UsageRow.UsageRow(string! Subject, Aw.Meta.Core.Usage.UsageState State, Aw.Meta.Core.Usage.UsageKind? Kind, System.DateTimeOffset? ResetsAt, string? Source = null, string? Reason = null, string? Agent = null, string? Model = null, double? RemainingPct = null, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.ProviderWindow!>? Windows = null, string? SignalNote = null) -> void
-Aw.Meta.Features.Usage.UsageRow.Windows.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.ProviderWindow!>?
+Aw.Meta.Features.Usage.UsageRow.UsageRow(string! Subject, Aw.Meta.Core.Usage.UsageState State, Aw.Meta.Core.Usage.UsageKind? Kind, System.DateTimeOffset? ResetsAt, string? Source = null, string? Reason = null, string? Agent = null, string? Model = null, double? RemainingPct = null, System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>? Windows = null, string? SignalNote = null) -> void
+Aw.Meta.Features.Usage.UsageRow.Windows.get -> System.Collections.Generic.IReadOnlyList<Aw.Kernel.Providers.ProviderWindow!>?
 Aw.Meta.Features.Usage.UsageRow.Windows.init -> void
 override Aw.Meta.Features.Routing.RouteRequest.Equals(object? obj) -> bool
 override Aw.Meta.Features.Routing.RouteRequest.GetHashCode() -> int

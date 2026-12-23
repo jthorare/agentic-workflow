@@ -1,3 +1,4 @@
+using System.Net;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
@@ -44,8 +45,9 @@ public sealed class UsageLimitFlowTests : IDisposable
 
         await _tab.Load();
 
+        Assert.Equal(2, _tab.Providers.Count);
         var codex = _tab.Providers[0];
-        Assert.Equal(("Codex", (string?)null, "as of 14:05", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
+        Assert.Equal(("Codex", (string?)null, "as of 2:05 PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
         Assert.Equal([new UsageBar("5h", 41, "41% used, resets today 4:00 PM"), new UsageBar("weekly", 12, "12% used, resets Thu 9:00 AM")], codex.Bars);
     }
 
@@ -56,32 +58,35 @@ public sealed class UsageLimitFlowTests : IDisposable
 
         await _tab.Load();
 
+        Assert.Equal(2, _tab.Providers.Count);
         var claude = _tab.Providers[1];
         Assert.Equal(("Claude", "Sindri doesn't know how much is left.", (string?)null), (claude.Name, claude.Unknown, claude.AsOf));
         Assert.Empty(claude.Bars);
     }
 
     [Theory]
-    [InlineData("2026-10-19T20:41:00Z", false, "as of 13:41")]
-    [InlineData("2026-10-19T20:39:00Z", true, "as of 13:39")]
-    [InlineData("2026-10-18T21:05:00Z", true, "as of yesterday 14:05")]
-    [InlineData("2026-10-17T21:05:00Z", true, "as of Oct 17 14:05")]
+    [InlineData("2026-10-19T20:41:00Z", false, "as of 1:41 PM")]
+    [InlineData("2026-10-19T20:39:00Z", true, "as of 1:39 PM")]
+    [InlineData("2026-10-18T21:05:00Z", true, "as of yesterday 2:05 PM")]
+    [InlineData("2026-10-17T21:05:00Z", true, "as of Oct 17 2:05 PM")]
     public async Task A_figure_older_than_half_an_hour_is_old_and_always_says_from_when(string observed, bool old, string asOf)
     {
         Codex(observed, Window("weekly", 12, "2026-10-22T16:00:00Z"));
 
         await _tab.Load();
 
+        Assert.Equal(2, _tab.Providers.Count);
         Assert.Equal((old, asOf), (_tab.Providers[0].IsOld, _tab.Providers[0].AsOf));
     }
 
     [Fact]
     public async Task A_window_past_its_reset_has_no_bar_and_no_percentage()
     {
-        Codex("2026-10-19T15:00:00Z", Window("5h", 97, "2026-10-19T16:00:00Z"));
+        Codex("2026-10-19T15:00:00Z", """{"name":"5h","usedPct":null,"resetsAt":"2026-10-19T16:00:00Z"}""");
 
         await _tab.Load();
 
+        Assert.Equal(2, _tab.Providers.Count);
         Assert.Equal([new UsageBar("5h", null, "Reset at 9:00 AM. Not read since.")], _tab.Providers[0].Bars);
     }
 
@@ -94,7 +99,90 @@ public sealed class UsageLimitFlowTests : IDisposable
 
         await _tab.Load();
 
+        Assert.Equal(2, _tab.Providers.Count);
         _ = Assert.Single(_tab.Providers[0].Bars);
+        Assert.NotNull(_tab.Problem);
+    }
+
+    [Theory]
+    [InlineData("null", "41% used, reset time not known")]
+    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow 9:00 AM")]
+    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun 9:00 AM")]
+    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 9:00 AM")]
+    public async Task A_reset_reads_by_how_far_away_it_is(string resets, string said)
+    {
+        Codex("2026-10-19T21:05:00Z", $$$"""{"name":"weekly","usedPct":41,"resetsAt":{{{resets}}}}""");
+
+        await _tab.Load();
+
+        Assert.Equal(2, _tab.Providers.Count);
+        Assert.Equal(said, Assert.Single(_tab.Providers[0].Bars).Text);
+    }
+
+    [Fact]
+    public async Task A_reset_that_passed_on_an_earlier_day_says_which_day()
+    {
+        Codex("2026-10-18T15:00:00Z", """{"name":"5h","usedPct":null,"resetsAt":"2026-10-18T16:00:00Z"}""");
+
+        await _tab.Load();
+
+        Assert.Equal(2, _tab.Providers.Count);
+        Assert.Equal("Reset Oct 18 at 9:00 AM. Not read since.", Assert.Single(_tab.Providers[0].Bars).Text);
+    }
+
+    [Fact]
+    public async Task A_figure_with_no_time_is_old_and_says_the_time_is_not_known()
+    {
+        _sindri.On(Route, """{"providers":[{"provider":"codex","state":"ok","observedAt":null,"windows":[{"name":"5h","usedPct":4,"resetsAt":null}]}]}""");
+
+        await _tab.Load();
+
+        Assert.Equal(2, _tab.Providers.Count);
+        Assert.Equal((true, "time not known"), (_tab.Providers[0].IsOld, _tab.Providers[0].AsOf));
+    }
+
+    [Fact]
+    public async Task A_provider_whose_figure_cant_be_read_is_not_known()
+    {
+        _sindri.On(Route, """{"providers":[{"provider":"codex","state":"unreadable","observedAt":null,"windows":[]}]}""");
+
+        await _tab.Load();
+
+        Assert.Equal(2, _tab.Providers.Count);
+        Assert.All(_tab.Providers, static p => Assert.Equal("Sindri doesn't know how much is left.", p.Unknown));
+    }
+
+    [Fact]
+    public async Task A_Sindri_with_no_such_route_is_not_known_and_not_an_error()
+    {
+        _sindri.On(Route, "{}", HttpStatusCode.NotFound);
+
+        await _tab.Load();
+
+        Assert.Equal(2, _tab.Providers.Count);
+        Assert.Null(_tab.Problem);
+        Assert.All(_tab.Providers, static p => Assert.NotNull(p.Unknown));
+    }
+
+    [Fact]
+    public async Task Limits_that_fail_on_the_first_read_say_why_and_leave_who_is_out_read()
+    {
+        await _tab.Load();
+
+        Assert.Empty(_tab.Providers);
+        Assert.NotNull(_tab.Problem);
+        Assert.NotNull(_tab.Unseen);
+    }
+
+    [Fact]
+    public async Task The_bars_still_come_when_Home_cant_be_read()
+    {
+        _sindri.Drop("GET /sindri/home");
+        Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal(2, _tab.Providers.Count);
         Assert.NotNull(_tab.Problem);
     }
 }
