@@ -3,9 +3,9 @@ using Aw.Kernel.Data;
 using Aw.Kernel.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Missions;
-using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Infrastructure.Ledger;
 
-namespace Aw.Sindri.Infrastructure.Ledger;
+namespace Aw.Sindri.Infrastructure.Workflow;
 
 internal sealed class SqliteMissionStore(LedgerDatabase database, IIdGenerator ids) : IMissionStore
 {
