@@ -8,7 +8,6 @@ using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflows;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.Time.Testing;
 using Temporalio.Testing;
@@ -43,7 +42,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task The_receipt_is_started_before_the_process_runs_and_a_second_execution_runs_nothing()
     {
-        var inner = new Probe(async () => await Status());
+        var inner = new Probe(Status);
         var gate = new ReceiptedCommandGate(inner, _receipts);
         CommandReceiptScope.Enter(_run, _node, 0);
         var ask = new CommandGateAsk(["true"], "/tmp", TimeSpan.FromSeconds(5));
@@ -77,7 +76,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
         Assert.Equal("one", again.Note);
         Assert.Equal(first.FireAt, again.FireAt);
         Assert.True((await _timers.IsArmedFor(first.Launch, Token)).Value);
-        Assert.True((await _timers.SetState(first.Id, WorkflowTimer.Fired, null, Token)).IsSuccess);
+        Assert.True((await _timers.SetState(first.Id, WorkflowTimer.Fired, detail: null, Token)).IsSuccess);
         Assert.False((await _timers.IsArmedFor(first.Launch, Token)).Value);
     }
 
@@ -105,10 +104,10 @@ public sealed class ReceiptsAndTimersTests : IDisposable
         Assert.NotEqual(address.Launch(), address.FollowUp(WorkflowTimerId.From("tmr_a")));
     }
 
-    private async Task<string?> Status() => (await RecipeSessions.Read(_database, LedgerDatabase.ReceiptsAndTimersVersion, (string?)null, async ValueTask<Result<string?>> (session, token) =>
+    private async Task<string?> Status() => (await RecipeSessions.Read(_database, LedgerDatabase.ReceiptsAndTimersVersion, empty: null, async ValueTask<Result<string?>> (session, token) =>
     {
         var found = await RecipeSessions.List(session, new SqlStatement("SELECT status FROM command_gate_receipts"), Text.Instance, token);
-        return found.IsError ? found.Error : Results.Success<string?>(found.Value.Count == 0 ? null : found.Value[0]);
+        return found.IsError ? found.Error : Results.Success(found.Value.Count == 0 ? null : found.Value[0]);
     }, Token)).Value;
 
     private static WorkflowTimer Timer(string note) => new()

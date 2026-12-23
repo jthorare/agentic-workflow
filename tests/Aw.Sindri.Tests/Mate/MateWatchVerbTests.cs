@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Host.Commands;
@@ -38,7 +37,7 @@ public sealed class MateWatchVerbTests
         var tries = 0;
 
         var exit = await new MateWatchVerb(client, new Output(stdout, stderr, SliceHarness.Json),
-            (_, _) => Task.FromResult<Kernel.Error?>(++tries > 0 ? SindriErrors.NotRunning.With("down") : null), patience: TimeSpan.FromMilliseconds(50), pause: TimeSpan.FromMilliseconds(1))
+            (_, _) => Task.FromResult(++tries > 0 ? SindriErrors.NotRunning.With("down") : null), patience: TimeSpan.FromMilliseconds(50), pause: TimeSpan.FromMilliseconds(1))
             .Run(["--until-event"], Token);
 
         Assert.Equal(4, exit);
@@ -60,6 +59,7 @@ public sealed class MateWatchVerbTests
         Assert.Equal(1, exit);
         Assert.Equal("?for=2", api.Asked[0]);
         Assert.Equal("?for=1", api.Asked[^1]);
+        Assert.Contains("unreachable", stderr.ToString(), StringComparison.Ordinal);
     }
 
     // refuses the first calls as a stopped server does, then answers a batch

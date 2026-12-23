@@ -48,21 +48,6 @@ internal static partial class BoardTools
     /// <summary>board_card_reply's name.</summary>
     internal const string CardReply = "board_card_reply";
 
-    /// <summary>board_bindings_list's name.</summary>
-    internal const string BindingsList = "board_bindings_list";
-
-    /// <summary>board_binding_save's name.</summary>
-    internal const string BindingSave = "board_binding_save";
-
-    /// <summary>board_binding_set_state's name.</summary>
-    internal const string BindingSetState = "board_binding_set_state";
-
-    /// <summary>board_settings_update's name.</summary>
-    internal const string SettingsUpdate = "board_settings_update";
-
-    /// <summary>board_archive's name.</summary>
-    internal const string Archive = "board_archive";
-
     private static JsonObject BoardIdProp => ContextTools.Property("string", "The board's id, e.g. brd_0123456789abcdef");
 
     private static JsonObject CardIdProp => ContextTools.Property("string", "The board card's id, e.g. crd_0123456789abcdef");

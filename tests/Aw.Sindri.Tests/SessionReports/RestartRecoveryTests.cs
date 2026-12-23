@@ -1,10 +1,8 @@
 using System.Net;
 using System.Text;
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
-using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Skills;
@@ -35,7 +33,7 @@ public sealed class RestartRecoveryTests
         {
             launch = await StartLaunch(first, ct);
             await ViewScenarios.CatchUp(first, ct);
-            first.App.Services.GetRequiredService<LaunchLiveness>().Interrupting(launch, true);
+            first.App.Services.GetRequiredService<LaunchLiveness>().Interrupting(launch, interrupting: true);
             await using var scope = first.App.Services.CreateAsyncScope();
             var events = scope.ServiceProvider.GetRequiredService<LaunchSessionEvents>();
             Assert.True((await events.End(launch, SessionEndReason.Exit, exitCode: 129, ct)).IsSuccess);   // the wrapper's or the launcher's report of the kill
@@ -52,7 +50,7 @@ public sealed class RestartRecoveryTests
                 var row = (await scope.ServiceProvider.GetRequiredService<ILaunchViews>().Get(launch, ct)).Value;
                 Assert.NotNull(row);
                 Assert.False(row.Live);
-                Assert.Equal((SessionEndReason.Interrupted, (int?)null), (row.Ended!.Reason, row.Ended.ExitCode));
+                Assert.Equal((SessionEndReason.Interrupted, null), (row.Ended!.Reason, row.Ended.ExitCode));
             }
 
             var late = await host.Http.Ask(Post(Route(launch, "heartbeat"), "{}", Wrap(Proof)));
@@ -67,8 +65,8 @@ public sealed class RestartRecoveryTests
         var ct = TestContext.Current.CancellationToken;
         var harness = new SessionHarness();
         await harness.Started();
-        harness.Liveness.Interrupting(A.FirstLaunchId, true);
-        harness.Liveness.Interrupting(A.FirstLaunchId, false);   // the host couldn't stop it
+        harness.Liveness.Interrupting(A.FirstLaunchId, interrupting: true);
+        harness.Liveness.Interrupting(A.FirstLaunchId, interrupting: false);   // the host couldn't stop it
 
         Assert.True((await harness.Events().End(A.FirstLaunchId, SessionEndReason.Exit, exitCode: 0, ct)).IsSuccess);
 

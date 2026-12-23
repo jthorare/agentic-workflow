@@ -19,6 +19,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
+/// <param name="stdin">Where 'card reply --stdin' reads the reply from; the default is the console.</param>
 internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
@@ -177,14 +178,18 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             return await output.Error(read.Error).ConfigureAwait(false);
         }
 
-        var detail = read.Value.Value;
+        return await Send(parsed, card, text, read.Value.Value, ct).ConfigureAwait(false);
+    }
+
+    private async Task<int> Send(BoardCardArgs parsed, string card, string text, GetBoardCardResponse detail, CancellationToken ct)
+    {
         var id = parsed.Value("--reply-id") ?? Guid.NewGuid().ToString("D");
 
         // a replay of a recorded id answers from the record, so it needs no live target
         var target = detail.Reply?.Target ?? "replay";
         if (parsed.Value("--reply-id") is null && detail.Reply is not { Availability: "ready" })
         {
-            return await output.Error(SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId?.Value, ")")}")).ConfigureAwait(false);
+            return await output.Error(NoDestination(detail)).ConfigureAwait(false);
         }
 
         var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
@@ -194,13 +199,16 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
     }
 
+    private static Error NoDestination(GetBoardCardResponse detail) =>
+        SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId?.Value, ")")}");
+
     // exit 3: the delivery could not be proven
     private async Task<int> Sent(ReadOnlyMemory<byte> body, ReplyToCardResponse sent, BoardCardArgs parsed)
     {
         var code = string.Equals(sent.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
         return parsed.Has("--json")
             ? await output.Raw(body, code).ConfigureAwait(false)
-            : await output.Text($"{sent.Outcome} {sent.ReplyId}\n", code).ConfigureAwait(false);
+            : await output.Text($"{sent.Outcome} {sent.ReplyId.Value}\n", code).ConfigureAwait(false);
     }
 
     private async Task<int> Show(BoardCardArgs parsed, CancellationToken ct)

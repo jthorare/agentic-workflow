@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Mate;
 

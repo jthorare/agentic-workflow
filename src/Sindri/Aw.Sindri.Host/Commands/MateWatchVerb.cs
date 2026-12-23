@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Commands;
@@ -36,8 +35,11 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return 2;
         }
 
-        if (await Ask(parsed.After, parsed.For, ct).ConfigureAwait(false) is not { } answer)
+        var (answer, unreachable) = await Ask(parsed.After, parsed.For, ct).ConfigureAwait(false);
+        if (unreachable)
         {
+            // why: exit 1 alone reads as a quiet watch; this one saw nothing because nothing answered
+            _ = await output.Error(SindriErrors.NotRunning.With("--for passed while Sindri was unreachable: " + answer.Error.Message)).ConfigureAwait(false);
             return 1;
         }
 
@@ -56,32 +58,37 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
     }
 
     // the same cursor is safe to send again: what it acknowledges stays acknowledged, and a batch nobody received is replayed.
-    // Null when --for passed during an outage: it is one limit for the whole watch, not one per try.
-    private async Task<Result<ApiAnswer<MateBatch>>?> Ask(string? after, TimeSpan? limit, CancellationToken ct)
+    // --for is one limit for the whole watch, not one per try; Unreachable says it passed during an outage.
+    private async Task<(Result<ApiAnswer<MateBatch>> Answer, bool Unreachable)> Ask(string? after, TimeSpan? limit, CancellationToken ct)
     {
         var since = TimeProvider.System.GetTimestamp();
+        var left = limit;
         while (true)
         {
             var down = await ensureRunning(false, ct).ConfigureAwait(false);
-            var left = limit - TimeProvider.System.GetElapsedTime(since);
-            if (left <= TimeSpan.Zero)
-            {
-                return null;
-            }
-
             var answer = down is null ? await client.Get<MateBatch>(Route(after, left), ct).ConfigureAwait(false) : down;
             var elapsed = TimeProvider.System.GetElapsedTime(since);
-            if (!answer.IsError || ExitCode(answer.Error) != 4 || elapsed >= _patience)
+            if (!answer.IsError || ExitCode(answer.Error) != 4)
             {
-                return answer;
+                return (answer, false);
             }
 
             if (limit - elapsed <= _pause)
             {
-                return null;
+                return (answer, true);
+            }
+
+            if (elapsed >= _patience)
+            {
+                return (answer, false);
             }
 
             await Task.Delay(_pause, TimeProvider.System, ct).ConfigureAwait(false);
+            left = limit - TimeProvider.System.GetElapsedTime(since);
+            if (left <= TimeSpan.Zero)
+            {
+                return (answer, true);
+            }
         }
     }
 
@@ -132,6 +139,17 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
 
     private static (string? After, TimeSpan? For, bool Json)? Parse(string[] args)
     {
+        if (Flags(args) is not { } values || !values.ContainsKey("--until-event") || !After(values, out var after) || !For(values, out var limit))
+        {
+            return null;
+        }
+
+        return (after, limit, values.ContainsKey("--json"));
+    }
+
+    // each flag once, and '--after' and '--for' with a value; null for anything else
+    private static Dictionary<string, string>? Flags(string[] args)
+    {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < args.Length; i++)
         {
@@ -143,12 +161,7 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             }
         }
 
-        if (!values.ContainsKey("--until-event") || !After(values, out var after) || !For(values, out var limit))
-        {
-            return null;
-        }
-
-        return (after, limit, values.ContainsKey("--json"));
+        return values;
     }
 
     private static bool After(Dictionary<string, string> values, out string? query)
