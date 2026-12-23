@@ -64,6 +64,7 @@ internal sealed partial class ReviewsPageViewModel
         if (list.IsSuccess)
         {
             Show(list.Value);
+            WaitForCi(list.Value);
             return true;
         }
 

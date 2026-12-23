@@ -2,7 +2,7 @@ using Aw.Sindri.Features.ListReviews;
 
 namespace Aw.Sindri.Host.Server;
 
-/// <summary>Reads the CI of the PRs the Reviews list asked about from the forge, one ask at a time, and stores it (#5996): GET /sindri/reviews only reads what this loop stored.</summary>
+/// <summary>Reads the CI of the PRs the Reviews list asked about from the forge, one ask at a time, stores it and tells the app when something changed (#5996): GET /sindri/reviews only reads what this loop stored.</summary>
 /// <param name="asked">The PRs the list asked about.</param>
 /// <param name="reader">Reads them from the forge and stores their summaries.</param>
 /// <param name="signal">Tells the app when what is stored changed.</param>
@@ -16,8 +16,7 @@ internal sealed partial class ReviewHeadHost(ReviewHeadReads asked, ReviewSummar
             try
             {
                 var ask = await asked.Next(stoppingToken).ConfigureAwait(false);
-                _ = await reader.Read(ask.Pulls, ask.Review, stoppingToken).ConfigureAwait(false);
-                await signal.Changed(0, stoppingToken).ConfigureAwait(false);
+                await Pass(ask, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -27,6 +26,19 @@ internal sealed partial class ReviewHeadHost(ReviewHeadReads asked, ReviewSummar
             {
                 LogFailed(log, e.GetType().Name, e.Message);
             }
+        }
+    }
+
+    private async Task Pass(ReviewHeadAsk ask, CancellationToken stoppingToken)
+    {
+        var changed = 0;
+        try
+        {
+            _ = await reader.Read(ask.Pulls, ask.Review, () => Interlocked.Increment(ref changed), stoppingToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await signal.Changed(Volatile.Read(ref changed), stoppingToken).ConfigureAwait(false);   // also after a pass that threw halfway: what it stored is there
         }
     }
 

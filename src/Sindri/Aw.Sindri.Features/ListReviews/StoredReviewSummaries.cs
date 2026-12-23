@@ -4,8 +4,8 @@ using Aw.Sindri.Core.Reviews;
 namespace Aw.Sindri.Features.ListReviews;
 
 /// <summary>
-/// The CI and open required checks the Reviews list shows, from the stored summaries only (#5996). A PR whose head has no finished summary shows its newest stored one, even of an older head, or none,
-/// and goes to <see cref="ReviewHeadReads"/>, so the forge is read behind the list (<see cref="ReviewSummaryReader"/>).
+/// The CI and open required checks the Reviews list shows, from the stored summaries only (#5996). A PR whose head has no finished summary shows what is stored for that head (CI still running) or nothing,
+/// never an older head's, and goes to <see cref="ReviewHeadReads"/>, so the forge is read behind the list (<see cref="ReviewSummaryReader"/>).
 /// </summary>
 /// <param name="cache">The stored summaries.</param>
 /// <param name="behind">Takes the PRs the forge still has to answer.</param>
@@ -28,16 +28,10 @@ internal sealed class StoredReviewSummaries(IReviewSummaries cache, ReviewHeadRe
                 continue;
             }
 
-            var summary = await Finished(pull, reference, cancellationToken).ConfigureAwait(false);
-            if (summary is null)
+            var summary = await OfHead(pull, reference, cancellationToken).ConfigureAwait(false);
+            if (ReviewSummaryReader.Settled(summary) is null && pull is { Url: not null, HeadSha: not null })
             {
-                if (pull is { Url: not null, HeadSha: not null })
-                {
-                    unread.Add(pull);
-                }
-
-                var newest = await cache.Newest(reference, cancellationToken).ConfigureAwait(false);
-                summary = newest.IsError ? null : newest.Value;
+                unread.Add(pull);
             }
 
             if (summary is not null)
@@ -50,7 +44,8 @@ internal sealed class StoredReviewSummaries(IReviewSummaries cache, ReviewHeadRe
         return found;
     }
 
-    private async ValueTask<ReviewSummary?> Finished(ReviewPull pull, ReviewPullRef reference, CancellationToken cancellationToken)
+    // why: an older head's CI under the new head's row would say green or red for a commit nobody has checked
+    private async ValueTask<ReviewSummary?> OfHead(ReviewPull pull, ReviewPullRef reference, CancellationToken cancellationToken)
     {
         if (pull.HeadSha is not { } head || !ReviewPullRef.IsSha(head))
         {
@@ -58,6 +53,6 @@ internal sealed class StoredReviewSummaries(IReviewSummaries cache, ReviewHeadRe
         }
 
         var stored = await cache.Read(reference, head, cancellationToken).ConfigureAwait(false);
-        return stored.IsError ? null : ReviewSummaryReader.Settled(stored.Value);
+        return stored.IsError ? null : stored.Value;
     }
 }
