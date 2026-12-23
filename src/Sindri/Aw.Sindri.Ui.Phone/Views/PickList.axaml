@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             x:Class="Aw.Sindri.Ui.Phone.Views.PickList"
+             x:DataType="vm:ListDetail">
+  <UserControl.Styles>
+    <Style Selector="Button.phone.row">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.LG}" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="Button.phone.row.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    </Style>
+  </UserControl.Styles>
+  <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:ListRow">
+        <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+            <TextBlock Classes="phone-caption" Text="{Binding Summary}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Button>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

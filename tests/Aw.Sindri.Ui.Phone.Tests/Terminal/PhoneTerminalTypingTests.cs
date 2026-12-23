@@ -6,7 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,6 +13,7 @@ using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
 using Microsoft.Extensions.Time.Testing;
@@ -21,7 +21,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
 [Trait("Lane", "unit")]
-public sealed class PhoneTerminalTypingTests
+public sealed partial class PhoneTerminalTypingTests
 {
     private static readonly string[] _actions = ["Type", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
     private readonly FakeTerminals _terminals = new();
@@ -142,21 +142,6 @@ public sealed class PhoneTerminalTypingTests
     });
 
     [Fact]
-    public Task Paste_sends_the_clipboard_as_one_paste() => OnUi(async () =>
-    {
-        var link = _terminals.Add();
-        using var terminal = Open();
-        var window = await Live(terminal, link);
-        await window.Clipboard!.SetTextAsync("git status");
-
-        Tap(terminal, "Paste");
-        await Until(() => _terminals.Sent.Count > 0);
-
-        Assert.Equal(["""{"t":"paste","text":"git status"}"""], _terminals.Sent, StringComparer.Ordinal);
-        window.Close();
-    });
-
-    [Fact]
     public Task Nothing_typed_around_a_drop_reaches_the_next_connection() => OnUi(async () =>
     {
         var link = _terminals.Add();
@@ -207,7 +192,7 @@ public sealed class PhoneTerminalTypingTests
         await Until(() => _terminals.Sent.Count == 2);
         Assert.NotEqual(size, _terminals.Sent[1], StringComparer.Ordinal);
 
-        // why: only closing the socket gives the computer its size back
+        // why: no message takes a size back. The computer lets go of the window's size when the socket closes, so a new one is opened
         Tap(terminal, "Fit to phone");
         await Until(() => link.Disposed && _terminals.Opened.Count == 2);
         next.Say(Screen(40));
@@ -249,7 +234,7 @@ public sealed class PhoneTerminalTypingTests
             var link = _terminals.Add();
             using var terminal = Open();
             var window = await Live(terminal, link);
-            var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+            var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
 
             (window.Width, window.Height) = (width, height * 0.6);   // the keyboard takes about 40% and PhoneView lifts the page by it
             Dispatcher.UIThread.RunJobs();   // the wait below can already be true on the old layout
@@ -294,7 +279,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
         var box = Named<TextBox>(terminal, "Terminal input");
         _ = Named<Button>(terminal, "Esc").Focus();
         link.Say(Screen(80));
@@ -341,39 +326,6 @@ public sealed class PhoneTerminalTypingTests
         Assert.Equal(pane.HasPaneFocus, Named<Button>(terminal, "Type").Classes.Contains("primary"));
         return pane.HasPaneFocus;
     }
-
-    [Fact]
-    public Task Typed_text_with_a_line_break_in_it_goes_as_a_paste() => OnUi(async () =>
-    {
-        var link = _terminals.Add();
-        using var terminal = Open();
-        var window = await Live(terminal, link);
-
-        window.KeyTextInput("cd /tmp\nls\n");
-
-        Assert.Equal(["""{"t":"paste","text":"cd /tmp\nls\n"}"""], _terminals.Sent, StringComparer.Ordinal);
-        window.Close();
-    });
-
-    [Fact]
-    public Task Pasting_more_than_one_line_asks_first_and_one_line_goes_straight_in() => OnUi(async () =>
-    {
-        var link = _terminals.Add();
-        using var terminal = Open();
-        var window = await Live(terminal, link);
-        await window.Clipboard!.SetTextAsync("one\ntwo\nthree\n");
-
-        Tap(terminal, "Paste");
-        await Until(() => Words(terminal).Contains("Paste 3 lines?", StringComparer.Ordinal));
-        Assert.Empty(_terminals.Sent);
-        Tap(terminal, "Paste the lines");
-        await window.Clipboard!.SetTextAsync("ls\n");
-        Tap(terminal, "Paste");
-        await Until(() => _terminals.Sent.Count == 2);
-
-        Assert.Equal(["""{"t":"paste","text":"one\ntwo\nthree\n"}""", """{"t":"paste","text":"ls"}"""], _terminals.Sent, StringComparer.Ordinal);
-        window.Close();
-    });
 
     private static IEnumerable<string?> Words(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text);
 
@@ -423,15 +375,15 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
         var times = new List<double>();
         for (var i = 0; i < 100; i++)
         {
-            var (before, rows) = (scroll.Extent.Height, 41 + (i % 2));
+            var (before, rows) = (pane.Bounds.Height, 41 + (i % 2));
             var watch = Stopwatch.StartNew();
             window.KeyTextInput("a");
             link.Say(Screen(rows));
-            while (scroll.Extent.Height == before)
+            while (pane.Bounds.Height == before)
             {
                 Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "no echo on screen");
                 Dispatcher.UIThread.RunJobs();

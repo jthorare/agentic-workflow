@@ -8,10 +8,14 @@
 #   area didn't change still reports success with a no-op line, never "skipped"
 # - `CI result` is the one check to require: it fails unless every job succeeded,
 #   so a job skipped because `changes` failed can't pass for it
+# - a draft PR runs only the quick jobs (changes, gate, PR description): the long ones are skipped and come with
+#   ready_for_review. Its result check is named `CI result (skipped: draft)`, so it never reads as a full pass
+#   (aw-meta's ci gate refuses that name; #5936)
 name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   merge_group:
@@ -58,6 +62,7 @@ jobs:
   bash-tests:
     name: Bash tests
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     # The hooks and installers target the owner's macOS boxes (launchd, BSD userland).
     # macos-15 is a moving image label: BSD tool updates on it are accepted churn,
     # and they're what this job exists to catch.
@@ -147,6 +152,7 @@ jobs:
   dotnet:
     name: .NET build and test
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     # Format and the lane budgets are jobs of their own (below). In one job they passed the 70 min limit (#5561).
     # Run 51189034313 took 49 min on a slow runner.
@@ -325,6 +331,7 @@ jobs:
   dotnet-format:
     name: .NET format
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     # Run 51161261906: the format step took 10 min.
     timeout-minutes: 20
@@ -359,6 +366,7 @@ jobs:
   dotnet-budgets:
     name: .NET lane budgets
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     # A job of its own, so the lanes are timed on a runner that does nothing else. Run 50571446809 with temp files
     # in memory: build 6 min, budgets 14 min. Run 51189034313, on a slow runner: 38 min.
@@ -412,13 +420,15 @@ jobs:
         if: env.CHANGED == 'true'
         # Times each test project's unit and integration lanes against the Release build
         # above (--no-build: compile time is not part of the budget), sums them per
-        # deps.yaml package and fails a package at or over its budget (LANE-PKG-001, §4b.5).
+        # deps.yaml package and warns about a package at or over its budget (LANE-PKG-001, §4b.5).
+        # Only a failed test in a timed run fails the job (LANE-PKG-002).
         # shm-tmp puts $TMPDIR in memory, as in the dotnet test step, so the times hold no wait for a disk flush (#5561).
         run: bash scripts/ci/shm-tmp.sh -- node scripts/ci/lane-budgets.mjs --configuration Release
 
   scaffold:
     name: C# scaffold generators
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -467,6 +477,7 @@ jobs:
   tla:
     name: TLA+ specs (TLC)
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -516,9 +527,10 @@ jobs:
         run: node scripts/ci/check-pr-description.mjs
 
   ci-result:
-    name: CI result
+    # Quoted: the colon in the draft's name would otherwise end the YAML value, and GitHub then starts no job at all.
+    name: "${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}"
     needs: [changes, bash-tests, gate, dotnet, dotnet-format, dotnet-budgets, scaffold, tla, pr-description]
-    # The one job-level `if:` in this file: it must run (and fail) even when a need
+    # It must run (and fail) even when a need
     # failed or was skipped, since GitHub counts a skipped required check as passing.
     if: always()
     runs-on: ubuntu-24.04
@@ -527,10 +539,16 @@ jobs:
       - name: Every job succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          bad="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')"
+          # On a draft the long jobs are skipped on purpose; every other result must still be success.
+          bad="$(echo "$NEEDS" | jq -r --arg draft "$DRAFT" '["bash-tests","dotnet","dotnet-format","dotnet-budgets","scaffold","tla"] as $long
+            | [to_entries[] | select(.value.result != "success" and (($draft == "true" and .value.result == "skipped" and (.key as $k | $long | index($k))) | not)) | .key] | join(", ")')"
           if [ -n "$bad" ]; then
             echo "::error::not successful: $bad"
             exit 1
+          fi
+          if [ "$DRAFT" = "true" ]; then
+            echo "skipped: draft. Only the quick checks ran; mark the PR ready for the full run."
           fi

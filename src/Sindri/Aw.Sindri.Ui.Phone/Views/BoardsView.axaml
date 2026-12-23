@@ -5,14 +5,32 @@
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
   <UserControl.Resources>
-    <!-- "Move to" stays quiet: the card's title is what matters. -->
-    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
-    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
-    <Thickness x:Key="ExpanderHeaderPadding">0,0,8,0</Thickness>
-    <Thickness x:Key="ExpanderChevronMargin">12,0,0,0</Thickness>
-    <x:Double x:Key="ExpanderMinHeight">44</x:Double>
+    <!-- The boards and the columns. They scroll with the cards, and stand above both sides when a card shows beside the list. -->
+    <DataTemplate x:Key="Pills" x:DataType="vm:BoardsViewModel">
+      <StackPanel Spacing="12">
+        <ItemsControl ItemsSource="{Binding Boards}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Columns}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
+    <Style Selector="ContentControl.alone">
+      <Setter Property="MinHeight" Value="120" />
+    </Style>
     <Style Selector="Button.phone.choice">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
@@ -25,25 +43,13 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
-    <ScrollViewer>
+  <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
+  <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
+  <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
     <StackPanel Margin="16,0,16,16" Spacing="12">
-      <ItemsControl ItemsSource="{Binding Boards}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PhoneChoice">
-              <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <ItemsControl ItemsSource="{Binding Columns}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PhoneChoice">
-              <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
+      <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
       <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
@@ -51,41 +57,23 @@
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
-      <StackPanel Margin="8,96,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Border Classes="glyph" Opacity="0" />
         <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
         <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
-      <ItemsControl ItemsSource="{Binding Cards}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:PhoneBoardCard">
-            <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
-              <StackPanel Spacing="6">
-                <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-                <ItemsControl ItemsSource="{Binding Chips}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PhoneChip">
-                      <Border Classes="chip" Margin="0,0,6,4" Classes.ok="{Binding IsOk}" Classes.primary="{Binding IsPrimary}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}">
-                        <TextBlock Text="{Binding Text}" />
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Expander Header="Move to" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
-                  <ItemsControl ItemsSource="{Binding Moves}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:PhoneChoice">
-                        <Button Classes="phone small" Margin="0,0,0,6" HorizontalAlignment="Stretch" Content="{Binding Label}" Command="{Binding Open}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Expander>
-              </StackPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <v:PickList x:Name="Rows" DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
     </StackPanel>
+  </ScrollViewer>
+  <DockPanel Grid.Row="1" Grid.Column="{Binding Panes.ItemColumn}" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsItem}">
+    <Button DockPanel.Dock="Top" Classes="phone nav" Margin="8,0,16,0" Content="{Binding BackLabel}" Command="{Binding Panes.Back}" IsVisible="{Binding Panes.IsPage}" />
+    <ScrollViewer x:Name="Side">
+      <StackPanel Margin="{Binding Panes.IsPage, Converter={x:Static v:BoardsView.Edges}}">
+        <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+        <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" />
+      </StackPanel>
     </ScrollViewer>
+  </DockPanel>
+  </Grid>
   </DockPanel>
 </UserControl>

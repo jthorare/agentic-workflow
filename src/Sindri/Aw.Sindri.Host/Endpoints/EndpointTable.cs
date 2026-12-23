@@ -16,6 +16,9 @@ internal static class EndpointTable
         _ = group.MapTerminalSocket();
         _ = MapQueries(queries);
         _ = MapCommands(commands);
+        _ = queries.MapRemoteReads();
+        _ = commands.MapRemoteWrites();
+        _ = app.MapRemoteApp();   // /app on the remote port (boards PR 13); 404 on this one
         return app;
     }
 
