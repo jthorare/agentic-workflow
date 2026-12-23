@@ -85,6 +85,26 @@ public sealed class WorktreeRemoveGateTests
     }
 
     [Fact]
+    public async Task A_list_that_read_the_tree_before_its_remove_started_says_it_is_being_removed()
+    {
+        using var rig = await WorktreeRig.Create();
+        var slow = (await rig.Create(WorktreeRig.Human(), "feat/slow")).Value;
+        var (reached, go) = HoldGit(rig, slow.Path);
+        Task<Aw.Kernel.Result<Aw.Sindri.Features.RemoveWorktree.RemovedManagedWorktree>>? removing = null;
+        rig.ListInspector = new EndsAfterRead(rig.Inspector, async () =>
+        {
+            removing = rig.Remove(WorktreeRig.Human(), slow.WorktreeId!.Value.Value).AsTask();
+            await reached.WaitAsync(_patience, TimeProvider.System, Token);
+        });
+
+        var listed = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
+
+        Assert.True(Assert.Single(listed).RemovingSince.HasValue);
+        go.SetResult();
+        Assert.True((await removing!.WaitAsync(_patience, TimeProvider.System, Token)).IsSuccess);
+    }
+
+    [Fact]
     public async Task A_tree_that_became_dirty_after_the_checks_is_left_by_git_and_its_mark_is_cleared()
     {
         using var rig = await WorktreeRig.Create();
