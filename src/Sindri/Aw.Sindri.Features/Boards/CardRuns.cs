@@ -31,13 +31,13 @@ internal static class CardRuns
             return board;
         }
 
-        var listed = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
+        var runs = progress?.Runs is { } kept ? await kept.Read(views, cancellationToken).ConfigureAwait(false) : await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        if (runs.IsError)
         {
-            return listed.Error;
+            return runs.Error;
         }
 
-        var latestByCard = IndexLatest(board.Cards, listed.Value);
+        var latestByCard = IndexLatest(board.Cards, runs.Value);
         if (latestByCard.Count == 0)
         {
             return board;
@@ -181,25 +181,17 @@ internal static class CardRuns
         return [session, .. existing];
     }
 
-    private static Dictionary<string, WorkflowRunRow> IndexLatest(IReadOnlyList<BoardCardView> cards, IReadOnlyList<WorkflowRunRow> runs)
+    private static Dictionary<string, WorkflowRunRow> IndexLatest(IReadOnlyList<BoardCardView> cards, CardRunLookup runs)
     {
-        var cardIds = cards.Select(static c => c.Card.Id.Value).ToHashSet(StringComparer.Ordinal);
         var latestByCard = new Dictionary<string, WorkflowRunRow>(StringComparer.Ordinal);
-        foreach (var run in runs)
+        foreach (var card in cards.Select(static c => c.Card.Id.Value))
         {
-            if (string.Equals(run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal))
+            foreach (var run in runs.Of(card))
             {
-                continue;
-            }
-
-            if (CardBoundRun.CardOf(run.Trigger) is not { } bound || !cardIds.Contains(bound.Value))
-            {
-                continue;
-            }
-
-            if (!latestByCard.TryGetValue(bound.Value, out var existing) || IsNewer(run, existing))
-            {
-                latestByCard[bound.Value] = run;
+                if (!latestByCard.TryGetValue(card, out var existing) || IsNewer(run, existing))
+                {
+                    latestByCard[card] = run;
+                }
             }
         }
 
