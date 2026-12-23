@@ -1,5 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Components;
 using Aw.Sindri.Ui.ViewModels.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Remote;
@@ -11,7 +13,10 @@ namespace Aw.Sindri.Ui.ViewModels.Remote;
 /// <param name="url">The API's base URL, or null while it isn't known.</param>
 /// <param name="api">The API.</param>
 /// <param name="clock">The clock; times are worded in its time zone.</param>
-internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock) : ObservableObject
+/// <param name="clipboard">Where Copy puts the ssh command.</param>
+/// <param name="mac">Whether this computer is a Mac, where ssh is off until a person turns it on.</param>
+#pragma warning disable
+internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock, IClipboard clipboard, bool mac) : ObservableObject
 {
     private RemoteStatusView? _status;
     private string? _asked;
@@ -52,6 +57,16 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
         { ClosedReason: { } why } => "The port is closed: " + OneLine(why),
         _ => "The port is still opening.",
     };
+
+    public string PortText => string.Empty;
+    public bool HasHowTo => false;
+    public string PhoneText => string.Empty;
+    public string MacText => string.Empty;
+    public string OtherTitle => string.Empty;
+    public string OtherText => string.Empty;
+    public string TargetText => string.Empty;
+    public CopyAction Copy { get; } = new(clipboard, clock, "Copy the ssh command");
+    public Task CopyTunnel(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>The ssh command that reaches the port; empty while it is closed.</summary>
     public string TunnelText => _status is { Enabled: true, Listening: true } s ? s.Tunnel : string.Empty;

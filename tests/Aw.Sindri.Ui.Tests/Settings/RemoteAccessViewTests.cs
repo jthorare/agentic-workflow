@@ -18,7 +18,7 @@ namespace Aw.Sindri.Ui.Tests.Settings;
 public sealed class RemoteAccessViewTests : FrameHost
 {
     private const string Served =
-        """{"enabled":true,"running":true,"listening":true,"closedReason":null,"remotePort":7411,"tunnel":"ssh -N -L 7411:127.0.0.1:7411 USER@HOST","sleep":"kept-awake","devices":[{"id":"dev_1","name":"Example phone","pairedAt":"2026-01-01T09:00:00Z","lastSeenAt":"2026-01-01T11:00:00Z","expiresAt":"2099-01-01T00:00:00Z","revokedAt":null}]}""";
+        """{"enabled":true,"running":true,"listening":true,"closedReason":null,"remotePort":7411,"tunnel":"ssh -N -L 7411:127.0.0.1:7411 you@studio-mac.local","sleep":"kept-awake","devices":[{"id":"dev_1","name":"Example phone","pairedAt":"2026-01-01T09:00:00Z","lastSeenAt":"2026-01-01T11:00:00Z","expiresAt":"2099-01-01T00:00:00Z","revokedAt":null}]}""";
 
     [Fact]
     public async Task Opening_Settings_shows_the_card_and_Remove_asks_before_it_revokes() => await OnUi(async () =>
@@ -36,6 +36,7 @@ public sealed class RemoteAccessViewTests : FrameHost
         Settle(window);
 
         Assert.True(Visible(window, "RemoteRemoveAsk"));
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Remove Example phone" && b.IsEffectivelyVisible);
         Assert.Empty(Server.RemoteWrites);
         Frame(window, "remote-access-ask", "remote-");
 
@@ -43,6 +44,28 @@ public sealed class RemoteAccessViewTests : FrameHost
         Settle(window);
         Frame(window, "remote-access", "remote-");
         Assert.False(Visible(window, "RemoteRemoveAsk"));
+    });
+
+    [Fact]
+    public async Task On_with_no_device_and_off_each_say_what_they_are() => await OnUi(async () =>
+    {
+        Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served[..Served.IndexOf("\"devices\"", StringComparison.Ordinal)] + "\"devices\":[]}");
+        var (_, shell) = await Connected();
+        shell.GoTo(PageId.Settings);
+        using var settings = Page(shell.RemoteAccess);
+        var window = Show(settings);
+        await Until(window, () => shell.RemoteAccess.IsAvailable, "the card was never read");
+
+        Assert.True(Visible(window, "RemoteNoDevices"));
+        Assert.True(Visible(window, "RemoteHowTo"));
+        Frame(window, "remote-access-no-device", "remote-");
+
+        Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, """{"enabled":false,"running":true,"listening":false,"closedReason":null,"remotePort":7411,"tunnel":"ssh -N -L 7411:127.0.0.1:7411 you@studio-mac.local","sleep":null,"devices":[]}""");
+        Named<Button>(window, "RemoteToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => !shell.RemoteAccess.IsOn, "the switch never answered");
+
+        Assert.False(Visible(window, "RemoteHowTo"));
+        Frame(window, "remote-access-off", "remote-");
     });
 
     [Fact]

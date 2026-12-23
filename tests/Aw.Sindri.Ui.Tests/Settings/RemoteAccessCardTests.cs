@@ -11,6 +11,7 @@ public sealed class RemoteAccessCardTests
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
     private readonly FakeSindriApi _server = new();
+    private readonly FakeClipboard _clipboard = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -21,7 +22,8 @@ public sealed class RemoteAccessCardTests
 
         Assert.True(card.IsAvailable);
         Assert.True(card.IsOn);
-        Assert.Equal("Listening on 127.0.0.1:7411, for ssh tunnels only.", card.StatusLine);
+        Assert.Equal("Listening on 127.0.0.1:7411, for ssh tunnels only.", card.PortText);
+        Assert.Equal("Remote access is on.", card.StatusLine);
         Assert.Equal("ssh -N -L 7411:127.0.0.1:7411 USER@HOST", card.TunnelText);
         Assert.Equal("This computer stays awake while remote access is on.", card.SleepText);
     }
@@ -49,7 +51,7 @@ public sealed class RemoteAccessCardTests
 
         var held = await Read(Status(listening: false, closedReason: "another program holds port 7411"));
 
-        Assert.Equal("The port is closed: another program holds port 7411", held.StatusLine);
+        Assert.Equal("Remote access is on, but the port is closed: another program holds port 7411", held.StatusLine);
         Assert.Empty(held.TunnelText);
     }
 
@@ -125,13 +127,47 @@ public sealed class RemoteAccessCardTests
     }
 
     [Fact]
-    public async Task A_code_is_offered_only_while_the_port_is_open()
+    public async Task With_no_device_it_says_so_and_how_one_gets_there()
     {
         var open = await Read(Status());
-        Assert.Equal("No device is paired. 'sindri remote pair' makes a code.", open.NoDevicesText);
+        Assert.True(open.HasNoDevices);
+        Assert.Equal("No device is paired yet. A phone shows up here once it has connected.", open.NoDevicesText);
 
-        var closed = await Read(Status(listening: false, closedReason: "another program holds port 7411"));
-        Assert.Equal("No device is paired. 'sindri remote pair' makes a code once remote access is on and the port is open.", closed.NoDevicesText);
+        var off = await Read(Status(enabled: false, listening: false));
+        Assert.Equal("No device is paired yet.", off.NoDevicesText);
+        Assert.False(off.HasHowTo);
+        Assert.Empty(off.PortText);
+    }
+
+    [Fact]
+    public async Task The_phone_comes_first_and_the_tunnel_is_for_another_computer()
+    {
+        var card = await Read(Status());
+
+        Assert.True(card.HasHowTo);
+        Assert.Equal("In the iPhone app, add this computer: a name, its address, your user name and your password. The phone makes the ssh tunnel itself.", card.PhoneText);
+        Assert.Equal("From another computer", card.OtherTitle);
+        Assert.Equal("Run this there, open http://127.0.0.1:7411/app in its browser, and enter a code from 'sindri remote pair' run on this computer.", card.OtherText);
+        Assert.Equal("Change USER@HOST if the other computer reaches this one by another name.", card.TargetText);
+        Assert.Empty(card.MacText);
+    }
+
+    [Fact]
+    public async Task A_Mac_is_told_to_switch_Remote_Login_on()
+    {
+        var card = await Read(Status(), mac: true);
+
+        Assert.Equal("On this Mac, ssh needs Remote Login switched on: System Settings, General, Sharing.", card.MacText);
+    }
+
+    [Fact]
+    public async Task Copy_puts_the_ssh_command_on_the_clipboard()
+    {
+        var card = await Read(Status());
+
+        await card.CopyTunnel(Ct);
+
+        Assert.Equal("ssh -N -L 7411:127.0.0.1:7411 USER@HOST", _clipboard.Text);
     }
 
     [Fact]
@@ -142,10 +178,10 @@ public sealed class RemoteAccessCardTests
         Assert.False(card.IsAvailable);
     }
 
-    private async Task<RemoteAccessViewModel> Read(RouteAnswer answer)
+    private async Task<RemoteAccessViewModel> Read(RouteAnswer answer, bool mac = false)
     {
         _server.RemoteAnswer = answer;
-        var card = new RemoteAccessViewModel(() => _url, _server, new FakeTimeProvider(DateTimeOffset.Parse("2026-01-02T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
+        var card = new RemoteAccessViewModel(() => _url, _server, new FakeTimeProvider(DateTimeOffset.Parse("2026-01-02T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)), _clipboard, mac);
         await card.Refresh(Ct);
         return card;
     }

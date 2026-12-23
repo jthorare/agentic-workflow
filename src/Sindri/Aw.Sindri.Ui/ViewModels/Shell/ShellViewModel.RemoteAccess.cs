@@ -11,7 +11,7 @@ internal sealed partial class ShellViewModel
 
     private RemoteAccessViewModel InitRemoteAccess()
     {
-        var card = new RemoteAccessViewModel(Health.ApiUrl, _api, _clock);
+        var card = new RemoteAccessViewModel(Health.ApiUrl, _api, _clock, Health.Catalog.Clipboard, OperatingSystem.IsMacOS());
         Health.Follow((_, token) => CurrentPage == PageId.Settings ? card.Refresh(token) : Task.CompletedTask);
         return card;
     }
