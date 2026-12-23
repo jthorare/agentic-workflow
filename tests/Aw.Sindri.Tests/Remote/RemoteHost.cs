@@ -31,6 +31,9 @@ public sealed class RemoteHost : IAsyncLifetime
     /// <summary>The paired-device store in place of the SQLite one, for a test that makes a read fail.</summary>
     internal IPairedDeviceStore? Store { get; init; }
 
+    /// <summary>Service replacements a test class adds, for a port whose real adapter would start something on this machine.</summary>
+    internal Action<IServiceCollection>? More { get; init; }
+
     public WebApplication App => _app ?? throw new InvalidOperationException("the host isn't started");
 
     public HttpClient Owner { get; private set; } = new();
@@ -45,7 +48,11 @@ public sealed class RemoteHost : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => RemotePort.ToString(CultureInfo.InvariantCulture), _ => null }, Token, MapEchoSocket,
-            services => _ = Store is null ? services : services.AddSingleton(Store));
+            services =>
+            {
+                _ = Store is null ? services : services.AddSingleton(Store);
+                More?.Invoke(services);
+            });
         InstallId = (await _app.Services.GetRequiredService<IPairedDeviceStore>().InstallKey(CancellationToken.None)).Value;
         Owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
         // why: no cookie container and no redirects, so a test sees exactly the headers it sent and the ones that came back
