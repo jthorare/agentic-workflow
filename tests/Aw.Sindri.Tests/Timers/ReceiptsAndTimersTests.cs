@@ -104,7 +104,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
         Assert.NotEqual(address.Launch(), address.FollowUp(WorkflowTimerId.From("tmr_a")));
     }
 
-    private async Task<string?> Status() => (await RecipeSessions.Read(_database, LedgerDatabase.ReceiptsAndTimersVersion, null, async ValueTask<Result<string?>> (session, token) =>
+    private async Task<string?> Status() => (await RecipeSessions.Read(_database, LedgerDatabase.ReceiptsAndTimersVersion, empty: null, async ValueTask<Result<string?>> (session, token) =>
     {
         var found = await RecipeSessions.List(session, new SqlStatement("SELECT status FROM command_gate_receipts"), Text.Instance, token);
         return found.IsError ? found.Error : Results.Success(found.Value.Count == 0 ? null : found.Value[0]);

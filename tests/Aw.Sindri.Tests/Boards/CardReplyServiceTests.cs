@@ -65,7 +65,7 @@ public sealed class CardReplyServiceTests : IDisposable
         Assert.Equal("uncertain", repeated.Value.Outcome);
         Assert.True(blocked.IsError);
         Assert.Contains("target_busy", blocked.Error.Message, StringComparison.Ordinal);
-        Assert.Single(w.Terminal.Sent);
+        _ = Assert.Single(w.Terminal.Sent);
 
         var released = await w.Release(First);
         var next = await w.Reply(Second);
