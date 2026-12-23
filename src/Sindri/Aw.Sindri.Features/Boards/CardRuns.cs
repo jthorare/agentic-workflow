@@ -31,13 +31,13 @@ internal static class CardRuns
             return board;
         }
 
-        var runs = await ReadRuns(progress?.Runs, views, cancellationToken).ConfigureAwait(false);
-        if (runs.IsError)
+        var listed = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
         {
-            return runs.Error;
+            return listed.Error;
         }
 
-        var latestByCard = IndexLatest(board.Cards, runs.Value);
+        var latestByCard = IndexLatest(board.Cards, listed.Value);
         if (latestByCard.Count == 0)
         {
             return board;
@@ -47,45 +47,12 @@ internal static class CardRuns
         var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
         var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now);
         var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
-        var placed = await MarkBeforeDone(cards, views, cancellationToken).ConfigureAwait(false);
-        if (placed.IsError)
-        {
-            return placed.Error;
-        }
-
         var sessionOnly = FilterWorkflowGhosts(board.SessionOnly, latestByCard.Values, launchesByRun);
         return board with
         {
-            Cards = placed.Value,
+            Cards = cards,
             SessionOnly = sessionOnly,
         };
-    }
-
-    private static ValueTask<Result<CardRunLookup>> ReadRuns(CardRunIndex? index, IViewReader views, CancellationToken cancellationToken) =>
-        index is null ? CardRunIndex.Fresh(views, cancellationToken) : index.Read(views, cancellationToken);
-
-    // says of each failed run on a done card whether it is old news or a failure of what Done started
-    private static async ValueTask<Result<List<BoardCardView>>> MarkBeforeDone(List<BoardCardView> cards, IViewReader views, CancellationToken cancellationToken)
-    {
-        var marked = new List<BoardCardView>(cards.Count);
-        foreach (var card in cards)
-        {
-            if (!BoardDoneColumn.Is(card.Card.Column) || card.LatestRun is not { } run || !string.Equals(run.Status, RunWords.Of(WorkflowRunStatus.Failed), StringComparison.Ordinal))
-            {
-                marked.Add(card);
-                continue;
-            }
-
-            var done = await BoardDoneColumn.Since(card.Card, views, cancellationToken).ConfigureAwait(false);
-            if (done.IsError)
-            {
-                return done.Error;
-            }
-
-            marked.Add(card with { LatestRun = run with { BeforeDone = run.StartedAt < done.Value } });
-        }
-
-        return marked;
     }
 
     private sealed record AttachContext(
@@ -109,7 +76,7 @@ internal static class CardRuns
 
         var worktreeTokens = cardRuns
             .Where(static r => IsActive(r.Status))
-            .Select(static r => CardRunWorktrees.FolderOf(r.Id))
+            .Select(static r => "wf-" + r.Id.Value.Replace('@', '-').Replace(':', '-'))
             .ToList();
         var claimedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var launch in launchesByRun.Values)
@@ -214,17 +181,25 @@ internal static class CardRuns
         return [session, .. existing];
     }
 
-    private static Dictionary<string, WorkflowRunRow> IndexLatest(IReadOnlyList<BoardCardView> cards, CardRunLookup runs)
+    private static Dictionary<string, WorkflowRunRow> IndexLatest(IReadOnlyList<BoardCardView> cards, IReadOnlyList<WorkflowRunRow> runs)
     {
+        var cardIds = cards.Select(static c => c.Card.Id.Value).ToHashSet(StringComparer.Ordinal);
         var latestByCard = new Dictionary<string, WorkflowRunRow>(StringComparer.Ordinal);
-        foreach (var card in cards.Select(static c => c.Card.Id.Value))
+        foreach (var run in runs)
         {
-            foreach (var run in runs.Of(card))
+            if (string.Equals(run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal))
             {
-                if (!latestByCard.TryGetValue(card, out var existing) || IsNewer(run, existing))
-                {
-                    latestByCard[card] = run;
-                }
+                continue;
+            }
+
+            if (CardBoundRun.CardOf(run.Trigger) is not { } bound || !cardIds.Contains(bound.Value))
+            {
+                continue;
+            }
+
+            if (!latestByCard.TryGetValue(bound.Value, out var existing) || IsNewer(run, existing))
+            {
+                latestByCard[bound.Value] = run;
             }
         }
 

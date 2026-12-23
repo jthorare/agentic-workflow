@@ -101,10 +101,7 @@ public sealed class FakeBoardSettlePort : IBoardSettlePort
         }
 
         _cards[card] = held with { Settled = true };
-        return new BoardSettled(card, LastColumn, held.Settled || held.Seed.Dirty ? [] : ["wt_000000000001"], !held.Settled)
-        {
-            Kept = held.Seed.Dirty ? ["/trees/api has changes and was left as it is"] : [],
-        };
+        return new BoardSettled(card, LastColumn, held.Settled ? [] : ["wt_000000000001"], !held.Settled);
     }
 
     private static Error? Refusal(BoardSettleCase seed) => seed switch
@@ -112,6 +109,7 @@ public sealed class FakeBoardSettlePort : IBoardSettlePort
         { HandsOff: true } => SindriErrors.CardHandsOff.With("the card is hands-off"),
         { Authorized: false } => SindriErrors.AuthRefused.With("the run may not settle the card"),
         { Merged: false } => SindriErrors.GraphBlockFailed.With("no stored record says the PR merged"),
+        { Dirty: true } => SindriErrors.WorktreeDirty.With("the worktree has changes"),
         _ => null,
     };
 }

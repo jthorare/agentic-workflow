@@ -25,13 +25,9 @@ public sealed class TempHome : IDisposable
     {
         try
         {
-            // why: Find runs 'ps' over every process on the box, and thousands of homes are disposed in one lane run; a home no server was started on has neither file (#5561)
-            if (HadServer())
+            foreach (var server in new TemporalDevServer(ChildEnvironment.Start).Find(Path))
             {
-                foreach (var server in new TemporalDevServer(ChildEnvironment.Start).Find(Path))
-                {
-                    DevServerProcesses.Signal(ChildEnvironment.Start, server.ProcessId, "KILL");
-                }
+                DevServerProcesses.Signal(ChildEnvironment.Start, server.ProcessId, "KILL");
             }
         }
         finally
@@ -39,10 +35,6 @@ public sealed class TempHome : IDisposable
             DeleteHomes();
         }
     }
-
-    // The start opens its log under the home before it runs the server, and the server creates the database, so one of the two is there once a server is.
-    private bool HadServer() =>
-        File.Exists(System.IO.Path.Combine(Path, "logs", SindriTemporal.LogFile)) || File.Exists(System.IO.Path.Combine(Path, SindriTemporal.DatabaseFile));
 
     private void DeleteHomes()
     {

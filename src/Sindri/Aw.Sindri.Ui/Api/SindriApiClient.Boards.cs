@@ -30,6 +30,10 @@ internal sealed partial class SindriApiClient
         Call<MateStatusView>(api, HttpMethod.Get, BoardRoutes.Mate, cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart + "?onlyIfStopped=true", cancellationToken, new CallOptions());
+
+    /// <inheritdoc />
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
         Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart, cancellationToken, new CallOptions());
 

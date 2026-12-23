@@ -125,7 +125,6 @@ internal sealed partial class SettingsView : UserControl
             (SettingsSection.Sandbox, [SandboxSettingsSlot]),
             (SettingsSection.Library, [LibrarySettingsSlot]),
             (SettingsSection.Connections, [ConnectionsSettingsSlot]),
-            (SettingsSection.RemoteAccess, [RemoteAccessSettingsSlot]),
             (SettingsSection.ThisApp, [ThisAppName, ThisAppCard]),
         ];
         foreach (var (section, parts) in map)

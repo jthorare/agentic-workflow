@@ -12,7 +12,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 {
     private static readonly string[] _computed =
     [
-        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
+        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
@@ -139,9 +139,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>Plain-word CI status for the PR popover and detail drawer.</summary>
     public string PrCiLabel => _pr is null ? string.Empty : Labels.BoardCi(_pr.Ci);
-
-    /// <summary>True when the CI word draws in green: never for a failing one, which a done card draws without a color.</summary>
-    public bool IsPrCiOk => !IsFailed && !string.Equals(_pr?.Ci, "fail", StringComparison.Ordinal);
 
     /// <summary>The PR's radar bucket, or null when it isn't left behind.</summary>
     public BoardBucket? Bucket { get; private set => Set(ref field, value); }

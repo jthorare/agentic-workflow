@@ -4,7 +4,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Tests.Workflow.Effects;
@@ -12,7 +11,7 @@ using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
 
-/// <summary>What settling a merged card does to its worktrees and its column, over a real git repo (boards spec REQ-9, REQ-10): never forced, a tree that stays is named, and finished by a retry.</summary>
+/// <summary>What settling a merged card does to its worktrees and its column, over a real git repo (boards spec REQ-9, REQ-10): never forced, all or nothing on the card, and finished by a retry.</summary>
 [Lane(TestLane.Integration)]
 public sealed class BoardSettlerTests
 {
@@ -21,7 +20,7 @@ public sealed class BoardSettlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_dirty_or_unpushed_tree_stays_on_disk_and_the_answer_names_it(bool dirty)
+    public async Task A_dirty_or_unpushed_tree_stays_on_disk_and_the_card_is_not_settled(bool dirty)
     {
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
@@ -37,7 +36,9 @@ public sealed class BoardSettlerTests
 
         var kept = await rig.Settle(run, card);
 
-        await SettledButKept(rig, card, kept, tree.Path);
+        await Untouched(rig, card, kept.IsError ? kept.Error : null, SindriErrors.WorktreeDirty.Code);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Trees.Registry.List(Token));
     }
 
     [Theory]
@@ -272,7 +273,7 @@ public sealed class BoardSettlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_squash_merged_tree_that_is_dirty_or_has_a_commit_after_the_merge_is_kept_and_named(bool dirty)
+    public async Task A_squash_merged_tree_that_is_dirty_or_has_a_commit_after_the_merge_is_kept(bool dirty)
     {
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
@@ -290,11 +291,13 @@ public sealed class BoardSettlerTests
 
         var kept = await rig.Settle(run, card);
 
-        await SettledButKept(rig, card, kept, tree.Path);
+        await Untouched(rig, card, kept.IsError ? kept.Error : null, SindriErrors.WorktreeDirty.Code);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Trees.Registry.List(Token));
     }
 
     [Fact]
-    public async Task A_tree_with_a_commit_after_the_merge_that_a_process_works_in_is_kept_and_named()
+    public async Task A_tree_with_a_commit_after_the_merge_that_a_process_works_in_is_kept_with_SND_WT_007()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
         using var rig = await BoardSettleRig.Start();
@@ -309,8 +312,9 @@ public sealed class BoardSettlerTests
         {
             var held = await rig.Settle(run, card);
 
-            await SettledButKept(rig, card, held, tree.Path);
+            await Untouched(rig, card, held.IsError ? held.Error : null, SindriErrors.WorktreeInUse.Code);
             Assert.Equal(head, await TempGitRepo.GitOut(tree.Path, "rev-parse", "HEAD"));
+            _ = Assert.Single(await rig.Trees.Registry.List(Token));
         }
         finally
         {
@@ -362,17 +366,6 @@ public sealed class BoardSettlerTests
     {
         await rig.Activate();
         return (await rig.Card(), await rig.Run(BoardSettleRig.PullEvent()));
-    }
-
-    // the card is done; the tree and its record stay and the answer names the tree
-    private static async Task SettledButKept(BoardSettleRig rig, BoardCardId card, Result<BoardSettled> settled, string path)
-    {
-        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
-        Assert.Empty(settled.Value.Removed);
-        Assert.Contains(path, Assert.Single(settled.Value.Kept), StringComparison.Ordinal);
-        Assert.True(Directory.Exists(path));
-        _ = Assert.Single(await rig.Trees.Registry.List(Token));
-        Assert.Equal("Done", await rig.Column(card));
     }
 
     private static async Task Untouched(BoardSettleRig rig, BoardCardId card, Error? error, string code)

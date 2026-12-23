@@ -1,6 +1,5 @@
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Linear;
-using Aw.Sindri.Ui.ViewModels.Remote;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Sandbox;
 using Aw.Sindri.Ui.ViewModels.Setup;
@@ -78,17 +77,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>True when the page has the Obsidian todo note card.</summary>
     public bool HasTodoNoteCard => TodoNoteCard is not null;
-
-    /// <summary>The Remote access card, below the Connections group; null when this host has none.</summary>
-    public RemoteAccessViewModel? RemoteAccess
-    {
-        get;
-        init
-        {
-            field = value;
-            value?.PropertyChanged += (_, _) => OnChanged(nameof(ShowsRemoteAccess));
-        }
-    }
 
     /// <summary>True when the Connections group has a card to draw.</summary>
     public bool HasConnections => HasLinearConnection || HasTodoNoteCard;

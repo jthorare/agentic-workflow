@@ -10,7 +10,10 @@ public sealed class TerminalQuietChangeTests
     private readonly TerminalFixture _f = new TerminalFixture().Attached(TerminalFixture.Lane());
     private readonly List<string?> _raised = [];
 
-    public TerminalQuietChangeTests() => _f.View.PropertyChanged += (_, e) => _raised.Add(e.PropertyName);
+    public TerminalQuietChangeTests()
+    {
+        _f.View.PropertyChanged += (_, e) => _raised.Add(e.PropertyName);
+    }
 
     [Fact]
     public void A_frame_on_a_live_screen_raises_only_its_rows()

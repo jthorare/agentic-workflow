@@ -50,7 +50,6 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
 
         using var page = await host.Remote.GetAsync("/app", ct);
         using var script = await host.Remote.GetAsync("/app/app.js", ct);
-        using var terminal = await host.Remote.GetAsync("/app/terminal.js", ct);
         var missing = await host.Remote.Ask(CallerRequests.Get("/app/nope.js"));
 
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
@@ -60,7 +59,6 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         Assert.Equal("DENY", string.Join(';', page.Headers.GetValues("X-Frame-Options")));
         Assert.False(page.Headers.Contains("Set-Cookie"));
         Assert.Equal("text/javascript; charset=utf-8", script.Content.Headers.ContentType?.ToString());
-        Assert.Equal((HttpStatusCode.OK, "text/javascript; charset=utf-8"), (terminal.StatusCode, terminal.Content.Headers.ContentType?.ToString()));
         Assert.Equal((HttpStatusCode.NotFound, "SND-REMOTE-008"), (missing.Status, missing.Code));
     }
 

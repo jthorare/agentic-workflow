@@ -70,6 +70,46 @@ internal sealed partial class TmuxTerminalPaneSource
             return parts;
         }
 
+        private string[] ResizeArgs(HostSize size) =>
+            ["resize-window", "-t", target.Session, "-x", size.Cols.ToString(CultureInfo.InvariantCulture), "-y", size.Rows.ToString(CultureInfo.InvariantCulture)];
+
+        /// <summary>The size of the session's window, or null when tmux can't say or another server answers now.</summary>
+        private async ValueTask<HostSize?> WindowSize(CancellationToken cancellationToken)
+        {
+            var run = await Call(["display-message", "-p", "-t", target.Session, "#{window_width} #{window_height} #{pid}"], stdin: null, cancellationToken).ConfigureAwait(false);
+            var server = Volatile.Read(ref _server);
+            return run.ExitCode == 0
+                && run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var w, var h, var pid]
+                && int.TryParse(w, NumberStyles.None, CultureInfo.InvariantCulture, out var cols)
+                && int.TryParse(h, NumberStyles.None, CultureInfo.InvariantCulture, out var rows)
+                && int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out var answering)
+                && (server == 0 || server == answering)
+                    ? new HostSize(cols, rows)
+                    : null;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Volatile.Read(ref _resized) && !target.Foreign)
+            {
+                // why: a detached session has no client for 'latest' to follow, so the old size is put back first; a size someone else gave since then stays
+                if (_before is { } old && await WindowSize(CancellationToken.None).ConfigureAwait(false) == _given)
+                {
+                    _ = await Typed(ResizeArgs(old), stdin: null, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                _ = await Call(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
+            }
+            Control?.Dispose();
+
+            lock (_view)
+            {
+                _closed = true;   // a late wake from the client must not touch the disposed kick
+            }
+
+            _kick.Dispose();
+        }
+
         private static List<string> Rows(string output, int height)
         {
             var rows = output.Split('\n').ToList();
