@@ -407,7 +407,7 @@ jobs:
       - name: The runner's CPU
         if: env.CHANGED == 'true'
         # Runners differ a lot in speed under one label, so a red lane budget can be read against the CPU that ran it.
-        run: lscpu | grep -E '^(Model name|CPU\(s\)|Thread)'
+        run: lscpu | grep -E '^ *(Model name|CPU\(s\)|Thread)'
       - name: Lane budgets per package
         if: env.CHANGED == 'true'
         # Times each test project's unit and integration lanes against the Release build
