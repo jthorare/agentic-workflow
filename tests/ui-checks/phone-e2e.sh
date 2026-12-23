@@ -207,8 +207,15 @@ phone_cleanup() {
   if [ -n "$SECOND_UP" ]; then on_second cli stop > /dev/null 2>&1 || true; fi
 }
 
-# Only a sindri that phones can reach has 'remote status'; it answers with Sindri stopped too.
-has_remote() { cli remote status --json 2> /dev/null | jq -e 'has("listening")' > /dev/null 2>&1; }
+# remote_support: 0 when this sindri has 'remote status' (stopped, it prints the JSON and exits 1), 1 when it refuses the command as unknown (exit 2), 3 for anything else.
+remote_support() {
+  local out rc
+  out="$(cli remote status --json 2> "$OUT/remote-probe.log")"
+  rc=$?
+  jq -e 'has("listening")' > /dev/null 2>&1 <<< "$out" && return 0
+  [ "$rc" = 2 ] && return 1
+  return 3
+}
 listening() { [ "$(cli remote status --json 2> /dev/null | jq -r '.listening')" = true ]; }
 now_ms() { date +%s%3N; }
 # Every measured time carries the box's load: a slow step on a busy box is read differently.
@@ -260,10 +267,14 @@ xvfb_start 1400x1000x24 || setup_fail "no Xvfb display came up"
 trap 'rc=$?; phone_cleanup; (exit "$rc"); e2e_cleanup' EXIT
 e2e_record "$XVFB_PID" "Xvfb"
 
-if ! has_remote; then
-  echo "not run: this sindri has no remote access ('sindri remote status --json' gives no answer; SINDRI names another build)" | tee -a "$E2E_RESULTS" >&2
-  exit 5
-fi
+remote_support
+case $? in
+  0) ;;
+  1)
+    echo "not run: this sindri has no remote access (it doesn't know 'sindri remote status'; SINDRI names another build)" | tee -a "$E2E_RESULTS" >&2
+    exit 5 ;;
+  *) setup_fail "'sindri remote status --json' gave neither an answer nor a usage error (see $OUT/remote-probe.log)" ;;
+esac
 start_sessions || setup_fail "the two sessions for the Wall didn't start"
 # A computer in use has a profile; the boards can't be read without one.
 cli profile init > "$OUT/profile.log" 2>&1 || setup_fail "sindri profile init (see $OUT/profile.log)"
