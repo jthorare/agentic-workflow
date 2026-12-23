@@ -86,6 +86,36 @@ public sealed class TmuxPaneSizeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_computer_that_leaves_before_the_phone_changes_nothing_until_the_phone_leaves()
+    {
+        var computer = await Open();
+        Assert.True((await computer.Resize(new HostSize(100, 40), Token)).IsSuccess);
+        var phone = await View();
+        Assert.True((await phone.Resize(new HostSize(45, 30), Token)).IsSuccess);
+
+        await computer.DisposeAsync();
+        Assert.Equal("45 30", Size());
+        await phone.DisposeAsync();
+
+        Assert.Equal("120 36", Size());
+    }
+
+    [Fact]
+    public async Task A_size_someone_else_gave_over_two_views_stays_after_both()
+    {
+        var computer = await Open();
+        Assert.True((await computer.Resize(new HostSize(100, 40), Token)).IsSuccess);
+        var phone = await View();
+        Assert.True((await phone.Resize(new HostSize(45, 30), Token)).IsSuccess);
+        Assert.NotNull(_tmux.Run("resize-window", "-t", Session, "-x", "100", "-y", "40"));   // the computer's own size, by chance
+
+        await phone.DisposeAsync();
+        await computer.DisposeAsync();
+
+        Assert.Equal("100 40", Size());
+    }
+
+    [Fact]
     public async Task A_size_someone_else_gave_between_two_views_is_the_one_that_comes_back()
     {
         var first = await Open();

@@ -44,7 +44,29 @@ public sealed class TmuxWindowSizeTests
         using var window = new TmuxWindowSize();
         window.Gave(_one, _original, _phone);
 
-        Assert.Equal((null, true), window.Left(_one, new HostSize(90, 25)));
+        Assert.Equal((null, false), window.Left(_one, new HostSize(90, 25)));
+    }
+
+    [Fact]
+    public void A_size_someone_else_gave_stays_even_when_it_is_one_a_view_gave_before()
+    {
+        using var window = new TmuxWindowSize();
+        window.Gave(_one, _original, _computer);
+        window.Gave(_two, _computer, _phone);
+
+        Assert.Equal((null, false), window.Left(_two, _computer));   // someone else chose the computer's size
+        Assert.Equal((null, false), window.Left(_one, _computer));
+    }
+
+    [Fact]
+    public void The_view_that_gave_the_size_keeps_it_when_the_older_one_leaves_first()
+    {
+        using var window = new TmuxWindowSize();
+        window.Gave(_one, _original, _computer);
+        window.Gave(_two, _computer, _phone);
+
+        Assert.Equal((null, false), window.Left(_one, _phone));
+        Assert.Equal((_original, true), window.Left(_two, _phone));
     }
 
     [Fact]
