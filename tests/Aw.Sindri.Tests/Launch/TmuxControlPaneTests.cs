@@ -31,7 +31,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     {
         using var source = await Start("cat", Logging());
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         await File.WriteAllTextAsync(Log, string.Empty, Token);
 
         const string Typed = "é✓ ;#{pid} 'a' \"b\";";
@@ -47,8 +47,8 @@ public sealed class TmuxControlPaneTests : IDisposable
     {
         using var source = await Start("cat", _tmux.Options);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
-        var woken = source.NextOutput(pane);
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
+        var woken = TmuxTerminalPaneSource.NextOutput(pane);
 
         Assert.NotNull(_tmux.Run("send-keys", "-t", Session, "-l", "--", "typed elsewhere"));
 
@@ -65,12 +65,12 @@ public sealed class TmuxControlPaneTests : IDisposable
         var first = await Open(source);
         var second = await Open(source);
         var other = await Open(source, Other);
-        Assert.True(await source.ControlReady(first));
-        Assert.True(await source.ControlReady(other));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(first));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(other));
         Assert.Equal(2, Clients().Count);
         await File.WriteAllTextAsync(Log, string.Empty, Token);
 
-        var woken = source.NextOutput(other);
+        var woken = TmuxTerminalPaneSource.NextOutput(other);
         Assert.True((await other.SendText("elsewhere", Token)).IsSuccess);
         await woken.WaitAsync(TimeSpan.FromSeconds(20), Token);
         await Until(other, f => f.Lines.Any(l => l.Contains("elsewhere", StringComparison.Ordinal)));
@@ -92,9 +92,9 @@ public sealed class TmuxControlPaneTests : IDisposable
         using var source = await Start("cat", _tmux.Options, clients: 1);
         NewSession(Other);
         await using var first = await Open(source);
-        Assert.True(await source.ControlReady(first));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(first));
         await using var over = await Open(source, Other);
-        Assert.False(await source.ControlReady(over));
+        Assert.False(await TmuxTerminalPaneSource.ControlReady(over));
 
         Assert.True((await over.SendText("polled", Token)).IsSuccess);
         await Until(over, f => f.Lines.Any(l => l.Contains("polled", StringComparison.Ordinal)));
@@ -114,7 +114,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         for (var i = 0; i < 5; i++)
         {
             await using var pane = await Open(source);
-            Assert.True(await source.ControlReady(pane));
+            Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         }
 
         await Gone(() => File.Exists(hooks));
@@ -127,7 +127,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         var time = new FakeTimeProvider();
         using var source = await Start("cat", _tmux.Options, time);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
         await Lose();
         Assert.True((await pane.SendText("spawned", Token)).IsSuccess);
@@ -135,7 +135,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         time.Advance(TimeSpan.FromSeconds(1.5));
         Assert.True((await pane.SendText("again", Token)).IsSuccess);
         await Gone(() => Clients().Count == 1);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
         await Lose();
         time.Advance(TimeSpan.FromSeconds(0.2));
@@ -159,7 +159,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     {
         using var source = await Start("cat", _tmux.Options);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         var host = new TmuxSessionHost(_tmux.Options);
         var reference = new HostRef(Session);
 
@@ -178,7 +178,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         var time = new FakeTimeProvider();
         using var source = await Start("cat", _tmux.Options, time);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         await Lose();
         time.Advance(TimeSpan.FromSeconds(2));
         Assert.True((await pane.SendText("again", Token)).IsSuccess);
@@ -194,7 +194,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         Assert.NotNull(_tmux.Run("set-option", "-t", Session, "destroy-unattached", "keep-last"));
         await using var pane = await Open(source);
 
-        Assert.False(await source.ControlReady(pane));
+        Assert.False(await TmuxTerminalPaneSource.ControlReady(pane));
         Assert.Empty(Clients());
         Assert.True((await pane.SendText("polled", Token)).IsSuccess);
         await Until(pane, f => f.Lines.Any(l => l.Contains("polled", StringComparison.Ordinal)));
@@ -205,7 +205,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     {
         using var source = await Start("cat", _tmux.Options);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
         Assert.NotNull(_tmux.Run("rename-session", "-t", Session, "sindri-renamed1"));
         Assert.True((await pane.SendText("after", Token)).IsSuccess);
@@ -223,7 +223,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         Assert.NotNull(_tmux.Run("set-option", "-g", "detach-on-destroy", detachOnDestroy));
         await using var pane = await Open(source);
         await using var other = await Open(source, Other);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
         Assert.NotNull(_tmux.Run("kill-session", "-t", "=" + Session));
 
@@ -237,7 +237,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     {
         using var source = await Start("cat", _tmux.Options);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
         Assert.NotNull(_tmux.Run("kill-server"));
 
@@ -250,7 +250,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     {
         var source = await Start("cat", _tmux.Options);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         var pid = int.Parse(Assert.Single(Clients()).Split(' ')[1], CultureInfo.InvariantCulture);
 
         source.Dispose();
@@ -263,7 +263,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     {
         using var source = await Start("read go; seq 1 300000; printf 'THE END\\n'; cat", _tmux.Options);
         await using var pane = await Open(source);
-        Assert.True(await source.ControlReady(pane));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         await using var frames = pane.Frames(Token).GetAsyncEnumerator(Token);
         Assert.True(await frames.MoveNextAsync());
 
@@ -282,8 +282,8 @@ public sealed class TmuxControlPaneTests : IDisposable
         using var source = await Start("cat", Wrapper("case \" $* \" in *' -C '*) echo 'tmux: unknown flag -f' >&2; exit 1;; esac"));
         await using var first = await Open(source);
         await using var second = await Open(source);
-        Assert.False(await source.ControlReady(first));
-        Assert.False(await source.ControlReady(second));
+        Assert.False(await TmuxTerminalPaneSource.ControlReady(first));
+        Assert.False(await TmuxTerminalPaneSource.ControlReady(second));
 
         Assert.True((await first.SendText("still works", Token)).IsSuccess);
         await Until(first, f => f.Lines.Any(l => l.Contains("still works", StringComparison.Ordinal)));

@@ -71,8 +71,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
                 return live;
             }
 
-            if ((viewed.Pause > TimeSpan.Zero && time.GetElapsedTime(viewed.TriedAt) < viewed.Pause)
-                || _viewed.Values.Count(static v => v.Attachment is { Client.Closed: false }) >= cap)
+            if (Waits(viewed))
             {
                 return viewed.Attachment;
             }
@@ -85,6 +84,11 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
             return viewed.Attachment = Start(target);
         }
     }
+
+    // Too soon after the last try, or as many clients as may run already do.
+    private bool Waits(Viewed viewed) =>
+        (viewed.Pause > TimeSpan.Zero && time.GetElapsedTime(viewed.TriedAt) < viewed.Pause)
+        || _viewed.Values.Where(static v => v.Attachment is { Client.Closed: false }).Take(cap).Count() >= cap;
 
     /// <summary>Ends every client's process: Sindri is stopping.</summary>
     public void Dispose()
@@ -154,8 +158,8 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
 
     private Attachment Watch(Process process, (string Socket, bool IsPath, string Session) key)
     {
-        var attachment = new Attachment(process);
-        attachment.Client = new TmuxControlClient(process.StandardOutput.BaseStream, process.StandardInput.BaseStream, attachment.End, pane => Tell(key, pane), time);
+        var client = new TmuxControlClient(process.StandardOutput.BaseStream, process.StandardInput.BaseStream, () => Kill(process), pane => Tell(key, pane), time);
+        var attachment = new Attachment(process, client);
         attachment.Attached = Report(attachment, process);
         _ = Finish(attachment, process, key);
         return attachment;
@@ -180,6 +184,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     {
         var errors = process.StandardError.ReadToEndAsync();
         var attached = await attachment.Client.Ready.ConfigureAwait(false);
+        attachment.Up = attached;
         if (!attached)
         {
             var why = (await errors.ConfigureAwait(false)).Trim();
@@ -215,23 +220,34 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         public ITimer? Unwatched { get; set; }
     }
 
-    /// <summary>One client process and what reads it.</summary>
-    internal sealed class Attachment(Process process)
+    private static void Kill(Process process)
     {
-        public TmuxControlClient Client { get; set; } = null!;
+        try
+        {
+            process.Kill();
+        }
+        catch (InvalidOperationException)
+        {
+            // it already ended
+        }
+    }
+
+    /// <summary>One client process and what reads it.</summary>
+    internal sealed class Attachment(Process process, TmuxControlClient client)
+    {
+        private volatile bool _up;
+
+        public TmuxControlClient Client => client;
 
         public Task<bool> Attached { get; set; } = Task.FromResult(false);
 
-        public void End()
+        /// <summary>Gets or sets a value indicating whether tmux took the attach.</summary>
+        public bool Up
         {
-            try
-            {
-                process.Kill();
-            }
-            catch (InvalidOperationException)
-            {
-                // it already ended
-            }
+            get => _up;
+            set => _up = value;
         }
+
+        public void End() => Kill(process);
     }
 }

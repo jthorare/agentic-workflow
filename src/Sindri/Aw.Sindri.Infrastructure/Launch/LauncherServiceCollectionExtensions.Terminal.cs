@@ -1,0 +1,21 @@
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Aw.Sindri.Infrastructure.Launch;
+
+/// <summary>Registers the terminal view's pane source (<see cref="LauncherServiceCollectionExtensions"/>, continued).</summary>
+internal static partial class LauncherServiceCollectionExtensions
+{
+    private static readonly Action<ILogger, string, Exception?> _controlModeOff = LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "TmuxControlModeOff"), "{Reason}");
+
+    /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
+    private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
+        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions(), sp.GetRequiredService<IMateRexHost>()))
+        .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>(), Warnings(sp.GetService<ILoggerFactory>())));
+
+    private static Action<string>? Warnings(ILoggerFactory? loggers) =>
+        loggers?.CreateLogger<TmuxTerminalPaneSource>() is { } log ? message => _controlModeOff(log, message, arg3: null) : null;
+}

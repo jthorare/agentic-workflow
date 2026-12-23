@@ -55,15 +55,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
     }
 
-    /// <summary>Ends the control clients: Sindri is stopping.</summary>
-    public void Dispose() => _hub.Dispose();
-
-    /// <summary>Whether the stream's control client attached; false when it has none.</summary>
-    internal Task<bool> ControlReady(IOpenTerminalPane pane) => ((PaneStream)pane).Control?.Ready ?? Task.FromResult(false);
-
-    /// <summary>Ends at the next output tmux reports for the stream's pane.</summary>
-    internal Task NextOutput(IOpenTerminalPane pane) => ((PaneStream)pane).Control!.NextOutput();
-
     private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target) : IOpenTerminalPane
     {
         private readonly SemaphoreSlim _kick = new(0, 1);

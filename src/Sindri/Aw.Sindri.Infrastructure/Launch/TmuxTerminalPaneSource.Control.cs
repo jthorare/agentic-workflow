@@ -7,6 +7,15 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>A pane stream over its session's control client (<see cref="TmuxTerminalPaneSource"/>, continued): no process per key or capture, and output wakes the capture.</summary>
 internal sealed partial class TmuxTerminalPaneSource
 {
+    /// <summary>Ends the control clients: Sindri is stopping.</summary>
+    public void Dispose() => _hub.Dispose();
+
+    /// <summary>Whether the stream's control client attached; false when it has none.</summary>
+    internal static Task<bool> ControlReady(IOpenTerminalPane pane) => ((PaneStream)pane).Control?.Ready ?? Task.FromResult(false);
+
+    /// <summary>Ends at the next output tmux reports for the stream's pane.</summary>
+    internal static Task NextOutput(IOpenTerminalPane pane) => ((PaneStream)pane).Control?.NextOutput() ?? Task.CompletedTask;
+
     private sealed partial class PaneStream
     {
         // The least time between two captures that output asked for, so a pane that never stops writing does not spin the pump.

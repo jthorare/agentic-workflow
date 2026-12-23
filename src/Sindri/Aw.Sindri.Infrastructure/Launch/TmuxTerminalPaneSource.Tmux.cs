@@ -28,22 +28,7 @@ internal sealed partial class TmuxTerminalPaneSource
                 return null;
             }
 
-            var parts = run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts is [.., ['%', ..] paneId])   // the target may name a session: output lines name the pane
-            {
-                parts = parts[..^1];
-                _paneId = paneId;
-                if (Control is { } control)
-                {
-                    control.PaneId = paneId;
-                }
-            }
-            if (parts is [.., { } unattached] && unattached.Contains(',', StringComparison.Ordinal))
-            {
-                parts = parts[..^1];
-                _mayAttach = unattached is "off,0" or "0,0";   // else detaching could destroy the agent's session
-            }
-
+            var parts = Extras(run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             if (parts.Length < 10 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
             {
                 return null;
@@ -60,6 +45,29 @@ internal sealed partial class TmuxTerminalPaneSource
             var mouseAny = n.Length > 10 && n[10] == 1;
             var mouseSgr = n.Length > 11 && n[11] == 1;
             return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
+        }
+
+        // The two facts that are not numbers end the line: the pane's id, and whether tmux destroys sessions nobody is attached to.
+        private string[] Extras(string[] parts)
+        {
+            if (parts is [.., ['%', ..] paneId])   // the target may name a session: output lines name the pane
+            {
+                parts = parts[..^1];
+                _paneId = paneId;
+                if (Control is { } control)
+                {
+                    control.PaneId = paneId;
+                }
+            }
+
+            if (parts is [.., { } unattached] && unattached.Contains(',', StringComparison.Ordinal))
+            {
+                parts = parts[..^1];
+                // else our detach could destroy the agent's session
+                _mayAttach = string.Equals(unattached, "off,0", StringComparison.Ordinal) || string.Equals(unattached, "0,0", StringComparison.Ordinal);
+            }
+
+            return parts;
         }
 
         private static List<string> Rows(string output, int height)
@@ -83,7 +91,7 @@ internal sealed partial class TmuxTerminalPaneSource
         {
             lock (_view)
             {
-                if (_kick.CurrentCount == 0)
+                if (!_closed && _kick.CurrentCount == 0)
                 {
                     _ = _kick.Release();
                 }
@@ -130,11 +138,17 @@ internal sealed partial class TmuxTerminalPaneSource
                 return new TmuxOutput(2, string.Empty);
             }
 
-            if (stdin is null && args is ["display-message" or "capture-pane" or "send-keys", ..] && args is not [.., "-l", "--", _]
+            if (stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
                 && await Piped([args], cancellationToken).ConfigureAwait(false) is { } piped)
             {
                 return piped;
             }
+
+            return await Spawned(args, stdin, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<TmuxOutput> Spawned(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        {
 
             var socketArgs = target.SocketIsPath ? new[] { "-S", target.Socket } : ["-L", target.Socket];
             var extra = options.TmuxTmpDir is { } tmp ? new Dictionary<string, string?>(StringComparer.Ordinal) { ["TMUX_TMPDIR"] = tmp } : null;
