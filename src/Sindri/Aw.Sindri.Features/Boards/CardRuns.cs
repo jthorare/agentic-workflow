@@ -31,7 +31,7 @@ internal static class CardRuns
             return board;
         }
 
-        var runs = progress?.Runs is { } kept ? await kept.Read(views, cancellationToken).ConfigureAwait(false) : await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        var runs = progress is { Runs: { } kept } ? await kept.Read(views, cancellationToken).ConfigureAwait(false) : await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
         {
             return runs.Error;

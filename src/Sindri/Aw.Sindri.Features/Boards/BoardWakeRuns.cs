@@ -66,7 +66,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             }
         }
 
-        return ((string?)null, bound.Count > 0);
+        return (null, bound.Count > 0);
     }
 
     // an earlier run of this workflow, for the same commit, whose node told an agent or had one started
