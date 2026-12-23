@@ -49,7 +49,7 @@ The signing happens with a certificate Apple keeps for the team ("cloud signing"
 
 1. It takes a lock. A second run at the same time does nothing.
 2. It fetches main into its own clone. Your checkout is never touched.
-3. It picks the newest commit whose CI is green on GitHub. `REQUIRED_CHECKS` names the checks; the default is `CI result`, which is green only when every other job is. A newer commit that is red or still runs is skipped, and the log says which and why. When none is green: `not published: CI is red at <newest commit>`. It never goes back to the last published commit or one before it. If GitHub does not answer, nothing is published.
+3. It picks the newest commit whose CI is green on GitHub. `REQUIRED_CHECKS` names the checks; the default is `CI result`, which is green only when every other job is. A newer commit that is red, cancelled or still runs is skipped, and the log says which and why. When none is green: `not published: CI is red at <newest commit>`. It never goes back to the last published commit or one before it. If GitHub does not answer, nothing is published.
 4. It stops if nothing the phone app ships changed since the last build. The list is the phone project, every project it refers to and the shared build files.
 5. It takes the next build number from App Store Connect. The number is always above the last one used here.
 6. It builds the app without signing it, under a Seatbelt profile. See "What can reach the key".
@@ -81,7 +81,7 @@ The agent always runs main's copy of the release script, so a change to it needs
 The build runs the code of main and the packages it uses. These things hold it back:
 
 - The build's environment has no key and no id.
-- A Seatbelt profile denies it the signing folder, but for the copy of the code and a package cache of its own. It also denies your keychain.
+- A Seatbelt profile denies it the signing folder, but for the copy of the code and a package cache of its own. It also denies your keychain and the other logins of your account, the same list the Mac box denies its jobs.
 - The release tries the profile first. It builds nothing when the build could still read the signing folder.
 - Signing and uploading run outside the profile. Only they get the key.
 

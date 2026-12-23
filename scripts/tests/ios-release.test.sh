@@ -87,6 +87,8 @@ check "the build runs under Seatbelt" called sandbox-exec "dotnet build"
 check_not "the signing step does not" grep -q -- "-exportArchive" "$MAC/calls/sandbox-exec"
 check "the profile denies the signing folder" grep -qF "(deny file-read* file-write* (subpath \"$R\"))" "$F/last-profile"
 check "and opens only the copy of the code and the build's package cache" test "$(sed -n 's/^(allow file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$F/last-profile" | tr '\n' ' ')" = "$R/src $R/nuget "
+for d in .ssh .claude .claude.json .codex .aws .gnupg .config/gh .netrc .git-credentials; do check "the build can't read ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
+check "the copy of the code opens after every deny of the signing folder" test "$(grep -nF "(subpath \"$R/src\")" "$F/last-profile" | cut -d: -f1)" -gt "$(grep -nF "(deny file-read* file-write* (subpath \"$R\"))" "$F/last-profile" | tail -n 1 | cut -d: -f1)"
 check "and denies the keychain" grep -qF '(deny mach-lookup (global-name "com.apple.SecurityServer")' "$F/last-profile"
 check "a package cache of its own" grep -qx "NUGET_PACKAGES=$R/nuget" "$MAC/env/dotnet"
 fresh; green "$A"; touch "$F/sandbox-open"; rel; expect "Seatbelt that stops nothing: nothing is built" 1 "Seatbelt"; none "open sandbox"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/sandbox-open"
@@ -95,6 +97,7 @@ fresh; green "$A"; touch "$F/app-link"; rel; expect "a link in the built app is 
 echo "== only a green commit of main"
 fresh; ci "$A" completed failure; rel; expect "red" 0 "not published: CI is red at $A"; none red
 check_not "and builds nothing" grep -q "^build " "$MAC/calls/dotnet"; check "one notification" test "$(wc -l <"$MAC/calls/osascript")" -eq 1; rel; check "not one an hour" test "$(wc -l <"$MAC/calls/osascript")" -eq 1
+fresh; ci "$A" completed cancelled; rel; expect "a cancelled run, such as a replaced commit's, is not called red" 0 "not published: CI was cancelled at $A"; check_not "and notifies nobody" test -e "$MAC/calls/osascript"
 for c in cancelled timed_out skipped neutral action_required startup_failure; do fresh; ci "$A" completed $c; rel; none "$c"; done
 fresh; ci "$A" in_progress ""; rel; expect "still running" 0 "not published"; none "still running"
 fresh; echo '{"total_count":0,"check_runs":[]}' >"$F/gh/repos_acme_app_commits_${A}_check_runs.json"; rel; expect "no CI at all" 0 "not published"; none "no CI"
@@ -112,6 +115,8 @@ check "unsigned build with the id and number" called dotnet "-p:EnableCodeSignin
 check_not "the build's environment has no id and no key" grep -qiE "fixtureteam|fixturekey|fixture-issuer|aw-ios-release/Auth|ASC_" "$MAC/env/dotnet"
 check "the key goes to the export only" test "$(grep -rl "AuthKey.p8" "$MAC/calls" "$MAC/env" | xargs -n1 basename | sort -u | tr '\n' ' ')" = "xcodebuild "
 check "the archive holds the app" grep -q "ApplicationPath" "$F/last-archive.txt"
+fresh; green "$A"; touch "$F/archive-leftover"; rel; expect "published over what the build left at the archive's name" 0 "uploaded $A"
+check_not "none of it goes into the release" grep -q Leftover.app "$F/last-archive.txt"; rm "$F/archive-leftover"
 check "the uploaded app carries the owner's answer" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb"))["ITSAppUsesNonExemptEncryption"] is False' "$F/last-app.plist"
 check_not "no id in any log" grep -rqE "fixtureteam|fixturekey|fixture-issuer" "$R/logs"; check "but the log is there" grep -rq "Upload succeeded" "$R/logs"
 check_not "no export options left" test -n "$(find "$R/logs" -name ExportOptions.plist)"
@@ -123,9 +128,9 @@ E=$(commit "$U/e.cs"); ci "$E" in_progress ""; rel; expect "CI still runs on the
 D2=$(commit "$U/f.cs"); ci "$D2" in_progress ""; green "$E"; rel; expect "the newest green one goes" 0 "skipped $D2: CI has not finished" "uploaded $E as build 45"
 ci "$D2" completed failure; rel; expect "red again, and what is published is not published twice" 0 "not published: CI is red at $D2"; check "no upload" test "$(uploads)" -eq 4
 X1=$(commit "$U/g.cs"); X2=$(commit "$U/h.cs"); X3=$(commit "$U/i.cs"); green "$X1"; ci "$X2" completed failure; ci "$X3" completed cancelled
-rel; expect "red commits are walked past" 0 "skipped $X3: CI is red" "skipped $X2: CI is red" "uploaded $X1 as build 46"
+rel; expect "red commits are walked past" 0 "skipped $X3: CI was cancelled" "skipped $X2: CI is red" "uploaded $X1 as build 46"
 lacks "a commit below the chosen one is not looked at" "skipped $D2"
-green "$D2"; rel; expect "never back to before the last published" 0 "not published: CI is red at $X3"; rel --force; expect "nor with --force" 0 "not published: CI is red at $X3"
+green "$D2"; rel; expect "never back to before the last published" 0 "not published: CI was cancelled at $X3"; rel --force; expect "nor with --force" 0 "not published: CI was cancelled at $X3"
 ci "$X3" in_progress ""; rel; expect "the reason is the newest commit's" 0 "not published: CI has not finished at $X3"; check "no upload in all that" test "$(uploads)" -eq 5
 green "$X2"; echo 1 >"$F/api.exit"; rel; expect "no answer is not walked past" 1 "could not read CI of $X3"; rm "$F/api.exit"; green "$X3"; D2=$X3
 conf APP_PATHS "docs"; green "$D2"; rel; expect "APP_PATHS replaces the list" 0 "nothing the phone app ships changed"

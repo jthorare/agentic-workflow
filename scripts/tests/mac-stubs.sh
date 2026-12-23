@@ -133,6 +133,7 @@ case "$1" in
     # this repo builds into artifacts/ (Directory.Build.props); a project elsewhere into its own bin/
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
+    [ ! -f "$F/archive-leftover" ] || mkdir -p Phone.xcarchive/Products/Applications/Leftover.app
     mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
     [ ! -f "$F/app-link" ] || ln -s /etc/hostname "$app/leak"

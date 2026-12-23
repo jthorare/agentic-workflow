@@ -106,7 +106,8 @@ if [ -n "$last" ] && ! git_ -C "$CLONE" merge-base --is-ancestor "$last" refs/he
 fi
 
 # ---- 2. the newest green commit ----
-# ci_state SHA: green, red, pending (still running, or no run yet) or unknown (GitHub did not answer)
+# ci_state SHA: green, red, pending (still running, or no run yet), cancelled (CI gives a commit of main that a newer one
+# replaced no verdict) or unknown (GitHub did not answer). Only green is published.
 ci_state() {
   local rows name found app status result state=green
   rows=$(gh api "repos/$repo/commits/$1/check-runs?per_page=100" --paginate -q '.check_runs[] | [.name, .app.slug, .status, (.conclusion // "-")] | @tsv' 2>/dev/null) || { echo unknown; return; }
@@ -116,6 +117,7 @@ ci_state() {
       [ "$n" = "$name" ] && [ "$app" = github-actions ] || continue
       found=1
       if [ "$status" != completed ]; then [ $state = red ] || state=pending
+      elif [ "$result" = cancelled ]; then [ $state != green ] || state=cancelled
       elif [ "$result" != success ]; then state=red; fi
     done <<<"$rows"
     [ -n "$found" ] || [ $state = red ] || state=pending
@@ -128,6 +130,7 @@ for c in $(git_ -C "$CLONE" rev-list --first-parent -n 100 refs/heads/main ${las
   case $(ci_state "$c") in
     green) pick=$c; break ;;
     pending) w="CI has not finished" ;;
+    cancelled) w="CI was cancelled" ;;
     unknown) failed "could not read CI of $c from GitHub" ;;
     *) w="CI is red" ;;
   esac
@@ -181,17 +184,16 @@ echo "publishing $sha as build $build. Logs: $logs"
 rm -rf "$SRC"; mkdir -p "$SRC"
 git_ -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || failed "could not write the files of $sha to $SRC"
 # The build runs main's code and its packages, third parties' included. It gets no key: a profile denies it the signing folder
-# but for the copy of the code and a package cache of its own, and it denies the keychain. Signing runs outside the profile.
+# but for the copy of the code and a package cache of its own, and what the Mac box's jobs are kept from too (aw_sb_common): the
+# keychain and the account's other logins. Signing runs outside the profile.
 write_build_profile() {
   local d h; h=$(aw_real "$HOME")
   {
     echo "(version 1)"; echo "(allow default)"
+    aw_sb_common "$h"
     echo "(deny file-read* file-write* (subpath \"$HOME_DIR\"))"
     echo "(allow file-read-metadata (literal \"$HOME_DIR\"))"
     for d in "$SRC" "$NUGET"; do echo "(allow file-read* file-write* (subpath \"$d\"))"; done
-    for d in "$h/Library/Keychains" "$h/.ssh" "$h/.config/gh"; do echo "(deny file-read* file-write* (subpath \"$d\"))"; done
-    for d in "$h/Library/LaunchAgents" "$h/.gitconfig" "$h/.config/git"; do echo "(deny file-write* (subpath \"$d\"))"; done
-    aw_sb_no_keychain
   } >"$PROFILE"
 }
 clean() {
@@ -241,7 +243,12 @@ if [ -n "$dry" ]; then
 fi
 
 # ---- 6. archive, sign, upload ----
-archive=$SRC/Phone.xcarchive; mkdir -p "$archive/Products/Applications" "$archive/dSYMs"
+archive=$SRC/Phone.xcarchive
+# the build could write the copy of the code. What it left where the archive and the export go is removed first, and only when
+# that copy still is the folder inside the signing folder
+[ "$(aw_real "$SRC")" = "$HOME_DIR/src" ] || failed "$SRC does not lead to the folder inside $HOME_DIR any more: nothing is signed"
+rm -rf "$archive" "$SRC/export"
+mkdir -p "$archive/Products/Applications" "$archive/dSYMs"
 for d in "$(dirname "$app")"/*.dSYM; do [ ! -d "$d" ] || mv "$d" "$archive/dSYMs/"; done
 mv "$app" "$archive/Products/Applications/" || failed "could not write the archive"
 python3 -I - "$archive" "$(basename "$app")" "$encryption" <<'PY' || failed "could not write the archive"
