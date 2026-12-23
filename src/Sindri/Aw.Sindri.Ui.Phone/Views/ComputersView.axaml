@@ -12,6 +12,12 @@
       <ScrollViewer>
         <StackPanel Margin="16,8,16,16" Spacing="16">
           <TextBlock Classes="phone-large" Text="Computers" />
+          <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
+              <Button Classes="phone nav" Content="Got it" Command="{Binding SeenSetAside}" />
+            </StackPanel>
+          </Border>
           <Border Classes="phone-card">
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
@@ -46,6 +52,12 @@
     </DockPanel>
     <ScrollViewer IsVisible="{Binding IsEmpty}">
       <StackPanel Classes="centered">
+        <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
+            <Button Classes="phone nav" Content="Got it" Command="{Binding SeenSetAside}" />
+          </StackPanel>
+        </Border>
         <Border Classes="glyph primary"><TextBlock Text="S" /></Border>
         <TextBlock Classes="phone-heading" Text="Add your computer" />
         <TextBlock Classes="phone-text" Text="Sindri runs on your computer. This phone connects to it over ssh." />

@@ -15,6 +15,7 @@ internal static class LinkWords
         {
             LinkFailure.KnownHostsRefused => SindriErrors.SshHostKey.With(said),   // the transport's text names the command that fixes it
             LinkFailure.HostKeyChanged => KeyChanged(host),
+            LinkFailure.SavedIdentityUnreadable => SindriErrors.SshHostKey.With($"the saved identity of {host} can't be read, so nothing was sent (fix: check the host's fingerprint, then {Again(host)})"),
             LinkFailure.KeyRejected or LinkFailure.KeyRejectedAfterInstall or LinkFailure.WrongPassword or LinkFailure.PasswordsNotAllowed =>
                 SindriErrors.SshLogin.With($"ssh couldn't log in to {host}: {said} (fix: load your key into the ssh agent, 'ssh-add'; a password or a second factor doesn't work here)"),
             LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.ConnectionLost => SindriErrors.SshUnreachable.With($"couldn't reach {host}: {said} (fix: check 'ssh {host}' in a terminal)"),

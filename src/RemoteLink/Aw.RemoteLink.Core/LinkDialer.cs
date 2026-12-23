@@ -29,7 +29,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
     internal async ValueTask<DialOutcome> Dial(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
     {
         var round = box.Round;
-        var opened = await OpenSession(plan, stored.Pin, cancellationToken).ConfigureAwait(false);
+        var opened = await OpenSession(plan, stored, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
             return opened.Stop ?? DialOutcome.Stop(LinkFailure.Other);
@@ -56,8 +56,15 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
     /// <param name="pin">The trusted host key, or null.</param>
     /// <param name="cancellationToken">Ends the open.</param>
     /// <returns>The session, or the outcome that stops the dial.</returns>
-    internal async ValueTask<OpenedSession> OpenSession(DialPlan plan, HostKeyPin? pin, CancellationToken cancellationToken)
+    internal async ValueTask<OpenedSession> OpenSession(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
     {
+        // Every dial comes through here. With no readable fingerprint to compare, nothing is dialed and nothing goes out.
+        if (stored.IsUnreadable)
+        {
+            return new OpenedSession(Session: null, DialOutcome.Stop(LinkFailure.SavedIdentityUnreadable));
+        }
+
+        var pin = stored.Pin;
         Say(plan, LinkState.Reaching);
         var endpoint = new SshEndpoint(computer.Host, computer.Port, computer.User);
         var opened = await ports.Transport.Open(endpoint, plan.SignIn, offer => Trusted(plan, pin, offer), cancellationToken).ConfigureAwait(false);

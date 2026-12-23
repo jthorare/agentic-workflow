@@ -21,6 +21,9 @@ internal enum FailureAction
     /// <summary>Pairs this phone again.</summary>
     PairAgain,
 
+    /// <summary>Forget the saved identity that can't be read, compare the fingerprint again and pair.</summary>
+    CheckAgain,
+
     /// <summary>Back to the list; nothing changes.</summary>
     DontConnect,
 

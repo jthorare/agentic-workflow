@@ -12,7 +12,12 @@ internal sealed class HostSecrets(HostRecord record, TimeProvider clock) : ILink
         var entry = record.Entry;
         var token = Sure(record.Store.Token(record.Host));
         var paired = entry.Install is { } install && InstallId.Create(install) is { IsSuccess: true } id ? new PairedInstall(id.Value, new DeviceId(entry.Device ?? string.Empty)) : null;
-        return ValueTask.FromResult(new StoredLink(Pin(entry.HostKey), token is null ? null : new DeviceCredential(token.Value), paired));
+        var pin = Pin(entry.HostKey);
+
+        // A key or an install that is written down and can't be read is not "never paired": that would trust whatever answers now.
+        return ValueTask.FromResult((pin is null && entry.HostKey is not null) || (paired is null && entry.Install is not null)
+            ? StoredLink.Unreadable
+            : new StoredLink(pin, token is null ? null : new DeviceCredential(token.Value), paired));
     }
 
     public ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken)

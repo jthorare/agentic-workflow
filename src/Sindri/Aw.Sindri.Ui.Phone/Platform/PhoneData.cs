@@ -8,4 +8,10 @@ public sealed record PhoneData(IReadOnlyList<SavedComputer> Computers, bool Lock
 {
     /// <summary>Gets what a new phone starts with: no computers, the lock on, 5 minutes.</summary>
     public static PhoneData New { get; } = new([], LockOn: true, TimeSpan.FromMinutes(5));
+
+    /// <summary>
+    /// Gets the name of the kept file when saved computers couldn't be read and the head put their file aside, else null. It stays until the person has seen it,
+    /// because this phone's key may still be on those computers.
+    /// </summary>
+    public string? SetAside { get; init; }
 }

@@ -53,4 +53,7 @@ public enum LinkFailure
 
     /// <summary>This computer's own ssh doesn't trust the host key. Only a person in a terminal can change that. It never happens on a phone, which has no ssh program.</summary>
     KnownHostsRefused,
+
+    /// <summary>What this phone keeps about the computer can't be read, so there is no fingerprint to compare with. Nothing was dialed.</summary>
+    SavedIdentityUnreadable,
 }

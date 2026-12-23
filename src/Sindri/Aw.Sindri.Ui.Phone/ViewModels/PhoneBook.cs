@@ -111,6 +111,15 @@ internal sealed class PhoneBook(IPhoneStore store)
         }
     }
 
+    /// <summary>The person has seen that saved computers couldn't be read.</summary>
+    internal void SeenSetAside()
+    {
+        lock (_lock)
+        {
+            Save(_data with { SetAside = null });
+        }
+    }
+
     /// <summary>Saves the lock's settings.</summary>
     /// <param name="on">Whether the lock is used.</param>
     /// <param name="after">How long the app may be away.</param>

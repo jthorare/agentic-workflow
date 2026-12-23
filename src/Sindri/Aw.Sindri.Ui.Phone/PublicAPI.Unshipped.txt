@@ -111,3 +111,5 @@ static Aw.Sindri.Ui.Phone.Platform.PhonePorts.operator !=(Aw.Sindri.Ui.Phone.Pla
 static Aw.Sindri.Ui.Phone.Platform.PhonePorts.operator ==(Aw.Sindri.Ui.Phone.Platform.PhonePorts? left, Aw.Sindri.Ui.Phone.Platform.PhonePorts? right) -> bool
 static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator !=(Aw.Sindri.Ui.Phone.Platform.SavedComputer? left, Aw.Sindri.Ui.Phone.Platform.SavedComputer? right) -> bool
 static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator ==(Aw.Sindri.Ui.Phone.Platform.SavedComputer? left, Aw.Sindri.Ui.Phone.Platform.SavedComputer? right) -> bool
+Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.get -> string?
+Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.init -> void
