@@ -38,6 +38,13 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when there is history to show.</summary>
     public bool HasReplyHistory => _replyDetail?.Replies is { Count: > 0 };
 
+    // why: Clean folds all white space into one space, so it runs on each line and the message keeps its lines
+    /// <summary>The agent's whole last message, which the terminal pane may cut off.</summary>
+    public string LastMessageText => string.Join('\n', (_replyDetail?.Reply?.LastMessage ?? string.Empty).Split('\n').Select(BoardText.Clean)).Trim();
+
+    /// <summary>True when there is a last message to show.</summary>
+    public bool HasLastMessage => LastMessageText.Length > 0;
+
     /// <summary>Where the reply goes, or why it cannot.</summary>
     public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
     {
@@ -157,5 +164,5 @@ internal sealed partial class BoardHubViewModel
     }
 
     private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
-        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));
+        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput), nameof(LastMessageText), nameof(HasLastMessage));
 }
