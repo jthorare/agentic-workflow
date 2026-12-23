@@ -59,7 +59,14 @@ public sealed record NeedsYouRow(
     /// <summary>The decision a 'decision' row asks, joined at read time from the pending decisions (issue #2789); null on every other row and in the stored view.</summary>
     public NeedsYouDecision? Decision { get; init; }
 
-    /// <summary>On a workflow's question row, the answers it offers, in the node's order; null (omitted) when any text is an answer and on every other row.</summary>
+    /// <summary>
+    /// On a workflow's question row, the answers it offers, in the node's order and exactly as the node wrote them, so each can be sent back: a choice has no length limit and may have line breaks.
+    /// Null (omitted) when the question offers none, when one of them can't be shown as written, and on every other row. Whether typed text is taken is <see cref="TakesText"/>.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Choices { get; init; }
+
+    /// <summary>On a workflow's question row, true when the person may answer with a text of their own; false (omitted) when only a choice answers, and on every other row.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TakesText { get; init; }
 }

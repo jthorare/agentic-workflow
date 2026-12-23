@@ -20,7 +20,8 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="Chip">The served chip (U3'-API-9); null until the API serves one.</param>
 /// <param name="Open">The one place the owner acts on the row (q65); the API always serves it, null only for a body from before it.</param>
 /// <param name="HighRisk">Whether a phone asks for Face ID before a yes, for display only: the server checks itself. Null means unknown and counts as high.</param>
-/// <param name="Choices">The answers a workflow's question offers, in order; null when any text is an answer and on every other row.</param>
+/// <param name="Choices">The answers a workflow's question offers, in order; null when it offers none that can be sent back and on every other row. A choice has no length limit and may have line breaks.</param>
+/// <param name="TakesText">True when a workflow's question also takes a text of the person's own.</param>
 internal sealed record NeedsYouRowView(
     string Id,
     string Kind,
@@ -41,4 +42,5 @@ internal sealed record NeedsYouRowView(
     StateChip? Chip = null,
     NeedsYouOpenView? Open = null,
     bool? HighRisk = null,
-    IReadOnlyList<string>? Choices = null);
+    IReadOnlyList<string>? Choices = null,
+    bool TakesText = false);

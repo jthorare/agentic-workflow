@@ -26,6 +26,9 @@ public static partial class NeedsYouRows
             return cli.Error;
         }
 
+        // why: a choice the row can't show as written would be refused when sent back, so then no list goes out and the person types
+        var shown = question.Choices.Select(choice => SafeText.Escape(scrubber.Scrub(choice))).ToList();
+        var choices = shown.Count > 0 && shown.SequenceEqual(question.Choices, StringComparer.Ordinal) ? shown : null;
         return new NeedsYouRow(
             NeedsYouRowIds.WorkflowQuestion(question.Run, question.Node, question.Item),
             NeedsYouKind.Question,
@@ -45,7 +48,8 @@ public static partial class NeedsYouRows
             cli.Value.Text,
             new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(question.Run), "Answer the question"))
         {
-            Choices = question.Choices.Count == 0 ? null : [.. question.Choices.Select(choice => SafeText.Escape(scrubber.Scrub(choice)))],
+            Choices = choices,
+            TakesText = choices is null || question.FreeText,
         };
     }
 
