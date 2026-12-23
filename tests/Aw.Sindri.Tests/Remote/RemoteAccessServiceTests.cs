@@ -303,6 +303,29 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
+    public async Task A_second_on_that_cant_be_recorded_leaves_the_open_port_open()
+    {
+        Assert.True((await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).IsSuccess);
+        _store.FailsToWrite = SindriErrors.RemoteOff.With("the ledger is locked");
+
+        var again = await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
+
+        Assert.True(again.IsError);
+        Assert.True(_listener.Listening);
+    }
+
+    [Fact]
+    public async Task A_sandboxed_session_cant_read_remote_status()
+    {
+        var sandboxed = new FixedCallerContextAccessor(A.Caller().Session().Build());
+
+        var refused = await new GetRemoteStatusService(Reader, sandboxed).Handle(new GetRemoteStatusRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+        Assert.True((await new GetRemoteStatusService(Reader, Session).Handle(new GetRemoteStatusRequest(), Cancel)).IsSuccess);
+    }
+
+    [Fact]
     public async Task A_session_may_revoke_a_device_and_turn_remote_access_off()
     {
         var phone = await Pair("phone");

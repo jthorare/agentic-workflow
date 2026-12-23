@@ -1,11 +1,15 @@
-using System.Text.Json.Nodes;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
+using System.Text.Json.Nodes;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -438,6 +442,36 @@ public sealed partial class BoardColumnBindingTests
         await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
         Assert.Equal(4, rig.Starter.Started.Count);
         Assert.Equal(BoardAutoMoveReasons.ChainStopped, (await rig.Harness.Detail(card.Id)).Card.AutoMove?.Reason);
+    }
+
+    private static Func<IDisposable> Phone(Rig rig) =>
+        () => rig.Harness.Boards.Slice.Callers.Enter(CallerContext.Remote(DeviceId.From("dev_" + new string('4', 32)), new SequentialIdGenerator()));
+
+    // why: a paired device is the owner on their phone, so its move starts and stops what a move at the keyboard does (issue 5561)
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_moved_on_the_phone_starts_the_workflow_again()
+    {
+        var (rig, card, _) = await AutoMoveRig();
+
+        await Move(rig, card.Id, "To Do", Phone(rig));
+        await Move(rig, card.Id, "In Progress", Phone(rig));
+        await Move(rig, card.Id, "To Do", Phone(rig));
+        await Move(rig, card.Id, "In Progress", Phone(rig));
+
+        Assert.Equal(3, rig.Starter.Started.Count);
+        Assert.Null((await rig.Harness.Detail(card.Id)).Card.AutoMove);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_moved_on_the_phone_during_the_run_counts_as_moved_by_hand()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        await Move(rig, card.Id, "To Do", Phone(rig));
+        await Move(rig, card.Id, "In Progress", Phone(rig));
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        Assert.False((await rig.Outcomes.Settle(run, Token)).Value);
+        Assert.Equal(BoardAutoMoveReasons.MovedByPerson, (await Decision(rig, run))?.Reason);
     }
 
     // A binding like 'model' written straight to the ledger, past the checks of a save.
