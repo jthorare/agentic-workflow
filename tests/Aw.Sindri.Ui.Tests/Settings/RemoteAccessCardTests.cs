@@ -73,7 +73,7 @@ public sealed class RemoteAccessCardTests
 
         card.AskRemove("dev_1");
 
-        Assert.Equal("Remove Phone? Its open connections end now. It can still sign in over ssh and pair again. If you lost it, also remove its key from ~/.ssh/authorized_keys on this computer, or change your password if it signs in with that.", card.RemoveQuestion);
+        Assert.Equal("Remove Phone? This ends its access to Sindri now. The phone can still sign in to this computer over ssh and pair again. If it's lost, also take its key out of ~/.ssh/authorized_keys on this computer (a phone's line ends in sindri-phone:), or change your password if it signed in with one.", card.RemoveQuestion);
         Assert.Empty(_server.RemoteWrites);
 
         card.KeepDevice();
@@ -87,6 +87,7 @@ public sealed class RemoteAccessCardTests
         Assert.Equal(["/sindri/remote/devices/dev_1/revoke"], _server.RemoteWrites);
         Assert.Empty(card.Devices);
         Assert.Empty(card.RemoveQuestion);
+        Assert.Equal("Phone was removed. It can still sign in to this computer over ssh and pair again. If it's lost, also take its key out of ~/.ssh/authorized_keys on this computer (a phone's line ends in sindri-phone:), or change your password if it signed in with one.", card.RemovedText);
     }
 
     [Fact]

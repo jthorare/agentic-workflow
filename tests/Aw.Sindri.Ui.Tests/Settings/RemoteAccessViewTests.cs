@@ -77,6 +77,26 @@ public sealed class RemoteAccessViewTests : FrameHost
     });
 
     [Fact]
+    public async Task After_a_removal_the_page_still_says_what_locks_a_lost_phone_out() => await OnUi(async () =>
+    {
+        Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served);
+        var (_, shell) = await Connected();
+        shell.GoTo(PageId.Settings);
+        using var settings = Page(shell.RemoteAccess);
+        var window = Show(settings);
+        await Until(window, () => shell.RemoteAccess.IsAvailable, "the card was never read");
+        shell.RemoteAccess.AskRemove("dev_1");
+
+        Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served[..Served.IndexOf("\"devices\"", StringComparison.Ordinal)] + "\"devices\":[]}");
+        Settle(window);
+        Named<Button>(window, "RemoteRemoveConfirm").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.RemoteAccess.HasNoDevices, "the removal never answered");
+
+        Assert.True(Visible(window, "RemoteRemovedText"));
+        Frame(window, "remote-access-removed", "remote-");
+    });
+
+    [Fact]
     public async Task On_a_Mac_the_card_says_to_switch_Remote_Login_on() => await OnUi(async () =>
     {
         Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served);
