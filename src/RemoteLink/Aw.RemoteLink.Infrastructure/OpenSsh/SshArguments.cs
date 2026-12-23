@@ -18,7 +18,10 @@ internal static class SshArguments
     [
         "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
         "-o", "ControlMaster=yes", "-o", "ControlPersist=no", "-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
-        "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "Tunnel=no", "-o", "LogLevel=DEBUG1", "-T",
+        "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "Tunnel=no", "-o", "LogLevel=INFO", "-T",
+
+        // Nothing of the config may send ssh to the background or change what runs. And a key that DNS vouches for would skip the command that hands it over.
+        "-o", "ForkAfterAuthentication=no", "-o", "StdinNull=no", "-o", "SessionType=default", "-o", "VerifyHostKeyDNS=no",
     ];
 
     // With no config file, so no LocalForward line of the person rides along. The failing proxy matters: without a master, ssh would sign in on a connection of its own.
@@ -28,9 +31,16 @@ internal static class SshArguments
     internal static bool Takes(SshEndpoint endpoint) =>
         Plain(endpoint.Host) && Plain(endpoint.User) && !endpoint.Host.Contains('@', StringComparison.Ordinal) && endpoint.Port is > 0 and <= 65535;
 
-    internal static IReadOnlyList<string> Master(SshEndpoint endpoint, string? config, string socket) =>
+    // ssh runs this itself, without a shell, and fills %I, %t and %f from the key exchange: nothing the server sends as text reaches it. It prints nothing, so it
+    // adds no key of its own to the known ones.
+    private const string HandOver = "KnownHostsCommand=/bin/sh -c 'if [ \"$1\" = HOSTNAME ]; then echo \"$2 $3\" > \"$4\"; fi' aw %I %t %f ";
+
+    /// <summary>Whether the path of the file for the host key can stand in the command.</summary>
+    internal static bool Quotable(string path) => !path.Contains('"', StringComparison.Ordinal) && !path.Contains('\\', StringComparison.Ordinal);
+
+    internal static IReadOnlyList<string> Master(SshEndpoint endpoint, string? config, string socket, string hostKey) =>
     [
-        .. config is null ? (string[])[] : ["-F", config], .. _master, "-o", Control(socket),
+        .. config is null ? (string[])[] : ["-F", config], .. _master, "-o", Control(socket), "-o", HandOver + "\"" + Percent(hostKey) + "\"",
         "-p", endpoint.Port.ToString(CultureInfo.InvariantCulture), "-l", endpoint.User, "--", endpoint.Host, UntilThePipeCloses,
     ];
 
@@ -46,8 +56,10 @@ internal static class SshArguments
 
     private static string Pair(int local, int remote) => string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{local}:127.0.0.1:{remote}");
 
-    // ssh expands '%' in a control path.
-    private static string Control(string socket) => "ControlPath=" + socket.Replace("%", "%%", StringComparison.Ordinal);
+    // ssh expands '%' in a control path and in a command.
+    private static string Control(string socket) => "ControlPath=" + Percent(socket);
+
+    private static string Percent(string path) => path.Replace("%", "%%", StringComparison.Ordinal);
 
     private static bool Plain(string text) => text is { Length: > 0 and <= 253 } && text[0] != '-' && !text.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c));
 }

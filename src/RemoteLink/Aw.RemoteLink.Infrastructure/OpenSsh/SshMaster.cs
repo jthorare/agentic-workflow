@@ -34,8 +34,8 @@ internal sealed class SshMaster : IAsyncDisposable
     /// <summary>Gets a task that completes with ssh's last words when the connection is gone. It never faults.</summary>
     internal Task<string> Ended { get; }
 
-    /// <summary>Gets the host key the computer showed, or null.</summary>
-    internal HostKeyOffer? Offered { get; private set; }
+    /// <summary>Gets the host key the computer showed, as ssh handed it over, or null.</summary>
+    internal HostKeyOffer? Offered => File.Exists(KeyIn(_folder)) ? SshTalk.HostKey(File.ReadAllText(KeyIn(_folder))) : null;
 
     /// <summary>Gets how many forwarded connections the computer forbade so far.</summary>
     internal int Forbidden => Volatile.Read(ref _forbidden);
@@ -52,7 +52,13 @@ internal sealed class SshMaster : IAsyncDisposable
             return (null, "the path of the temp folder is too long for an ssh control socket. Set TMPDIR to a shorter one");
         }
 
-        if (SshChild.Start(SshArguments.Master(endpoint, configFile, SocketIn(folder))) is { } process)
+        if (!SshArguments.Quotable(folder.FullName))
+        {
+            folder.Delete();
+            return (null, "the path of the temp folder has a quote or a backslash in it. Set TMPDIR to another one");
+        }
+
+        if (SshChild.Start(SshArguments.Master(endpoint, configFile, SocketIn(folder), KeyIn(folder))) is { } process)
         {
             return (new SshMaster(process, folder, clock), null);
         }
@@ -118,6 +124,8 @@ internal sealed class SshMaster : IAsyncDisposable
 
     private static string SocketIn(DirectoryInfo folder) => Path.Combine(folder.FullName, "s");
 
+    private static string KeyIn(DirectoryInfo folder) => Path.Combine(folder.FullName, "k");
+
     private async Task<string> End()
     {
         await _process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
@@ -132,11 +140,6 @@ internal sealed class SshMaster : IAsyncDisposable
         if (line is null)
         {
             return;
-        }
-
-        if (SshTalk.HostKey(line) is { } key)
-        {
-            Offered = key;
         }
 
         if (SshTalk.ForbidsForward(line))

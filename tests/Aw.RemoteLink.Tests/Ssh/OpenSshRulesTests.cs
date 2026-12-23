@@ -13,15 +13,16 @@ public sealed class OpenSshRulesTests
     [Fact]
     public void The_connection_keeps_the_host_key_check_on_and_names_the_host_after_two_dashes()
     {
-        var arguments = SshArguments.Master(_desk, config: null, "/tmp/a/s");
+        var arguments = SshArguments.Master(_desk, config: null, "/tmp/a/s", "/tmp/a/k");
 
-        Assert.Equal(["-o", "ControlPath=/tmp/a/s", "-p", "2222", "-l", "me", "--", "desk", "cat >/dev/null"], arguments.TakeLast(9), StringComparer.Ordinal);
+        Assert.Equal(["-p", "2222", "-l", "me", "--", "desk", "cat >/dev/null"], arguments.TakeLast(7), StringComparer.Ordinal);
         Assert.Contains("StrictHostKeyChecking=yes", arguments, StringComparer.Ordinal);
         Assert.Contains("BatchMode=yes", arguments, StringComparer.Ordinal);
         Assert.Contains("ForwardAgent=no", arguments, StringComparer.Ordinal);
-        Assert.DoesNotContain(arguments, static a => a.Contains("KnownHosts", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(arguments, static a => a.Contains("KnownHostsFile", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(arguments, static a => a.StartsWith("KnownHostsCommand=/bin/sh ", StringComparison.Ordinal) && a.EndsWith("aw %I %t %f \"/tmp/a/k\"", StringComparison.Ordinal));
         Assert.DoesNotContain("-F", arguments, StringComparer.Ordinal);
-        Assert.Equal(["-F", "/tmp/c"], SshArguments.Master(_desk, "/tmp/c", "/tmp/a/s").Take(2), StringComparer.Ordinal);
+        Assert.Equal(["-F", "/tmp/c"], SshArguments.Master(_desk, "/tmp/c", "/tmp/a/s", "/tmp/a/k").Take(2), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -89,18 +90,19 @@ public sealed class OpenSshRulesTests
     }
 
     [Theory]
-    [InlineData("debug1: Server host key: ssh-ed25519 SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA", "ssh-ed25519", 256)]
-    [InlineData("debug1: Server host key: ecdsa-sha2-nistp384 SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA", "ecdsa-sha2-nistp384", 384)]
-    [InlineData("debug1: Server host key: ssh-rsa SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA", "ssh-rsa", 0)]
-    [InlineData("debug1: Server host certificate: ssh-ed25519-cert-v01@openssh.com SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA, serial 0 ID \"x\"", "ssh-ed25519-cert-v01@openssh.com", 256)]
-    public void The_host_key_is_read_from_the_debug_line(string line, string type, int bits) =>
-        Assert.Equal(new HostKeyOffer(type, "rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA", bits), SshTalk.HostKey(line));
+    [InlineData("ssh-ed25519", 256)]
+    [InlineData("ecdsa-sha2-nistp384", 384)]
+    [InlineData("ssh-rsa", 0)]
+    [InlineData("ssh-ed25519-cert-v01@openssh.com", 256)]
+    public void The_host_key_is_read_from_what_ssh_handed_over(string type, int bits) =>
+        Assert.Equal(new HostKeyOffer(type, "rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA", bits), SshTalk.HostKey(type + " SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA\n"));
 
     [Theory]
-    [InlineData("Server host key: ssh-ed25519 SHA256:abc")]
-    [InlineData("debug1: Server host key: ssh-ed25519")]
-    [InlineData("debug1: Remote: Server host key: x SHA256:abc")]
-    public void Nothing_else_passes_for_a_host_key(string line) => Assert.Null(SshTalk.HostKey(line));
+    [InlineData("")]
+    [InlineData("ssh-ed25519")]
+    [InlineData("ssh-ed25519 abc")]
+    [InlineData("ssh-ed25519 SHA256:abc more")]
+    public void Nothing_else_passes_for_a_host_key(string written) => Assert.Null(SshTalk.HostKey(written));
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("debug1: Exit status -1", true)]
