@@ -256,20 +256,21 @@ public sealed class PhoneTerminalTypingTests
             await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
 
             var box = Named<TextBox>(terminal, "Terminal input");
-                Assert.InRange(box.TranslatePoint(default, window)!.Value.Y + box.Bounds.Height, 0, window.Height);   // what PhoneView keeps above the keyboard
-                var bar = Named<Button>(terminal, "Esc");
+            Assert.InRange(box.TranslatePoint(default, window)!.Value.Y + box.Bounds.Height, 0, window.Height);   // what PhoneView keeps above the keyboard
+            var bar = Named<Button>(terminal, "Esc");
             var at = bar.TranslatePoint(default, window)!.Value;
             Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
             Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
-            foreach (var button in terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null))
+            foreach (var action in _actions)
             {
-                var button = Named<Button>(terminal, name);
+                var button = Named<Button>(terminal, action);
                 Assert.True(button.IsEffectivelyVisible);
                 var corner = button.TranslatePoint(default, window)!.Value;
                 foreach (var face in button.GetVisualDescendants().OfType<TextBlock>())
                 {
                     Assert.True(face.TextLayout.Width <= face.Bounds.Width + 0.5, $"'{face.Text}' is cut");
                 }
+
                 Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
             }
 
