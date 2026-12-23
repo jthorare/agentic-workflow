@@ -242,6 +242,7 @@ public sealed class PhoneTerminalTypingTests
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
 
         window.Height = 678 * 0.6;   // the keyboard takes about 40% and PhoneView lifts the page by it
+        Dispatcher.UIThread.RunJobs();   // the wait below can already be true on the old layout
         await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
 
         var bar = Named<Button>(terminal, "Esc");
