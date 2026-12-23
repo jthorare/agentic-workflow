@@ -109,7 +109,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         Cards = _column is null ? [] : In(_column);
-        (Empty, EmptyHint) = Cards.Count == 0 ? ($"Nothing in {_column}", "Cards show here when they move to this column.") : (null, null);
+        (Empty, EmptyHint) = Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
     }
 
     private List<PhoneBoardCard> In(string column) =>
