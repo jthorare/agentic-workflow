@@ -19,9 +19,9 @@
           <DataTemplate x:DataType="vm:TabItem">
             <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Badge}">
               <StackPanel Spacing="3">
-                <Panel Width="40" Height="24" HorizontalAlignment="Center">
+                <Panel Height="24">
                   <Path Classes="tab-icon" Data="{Binding Icon, Converter={x:Static v:HomeView.Drawing}}" />
-                  <Border Classes="badge" Margin="24,0,0,0" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <Border Classes="badge" HorizontalAlignment="Center" Margin="24,0,0,0" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Text="{Binding Badge}" />
                   </Border>
                 </Panel>

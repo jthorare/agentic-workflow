@@ -108,6 +108,49 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
     }
 
     [Fact]
+    public async Task DisposeAsync_after_Resize_gives_the_window_its_old_size_back()
+    {
+        var logPath = Path.Combine(_scratch, "tmux-size.log");
+        var pane = await OpenFakePane(logPath, factsLine: "0 0 80 24 0 0 0 0 2000 12345 0 0");
+
+        Assert.True((await pane.Resize(new HostSize(45, 30), Token)).IsSuccess);
+        Assert.True((await pane.Resize(new HostSize(100, 40), Token)).IsSuccess);
+        await pane.DisposeAsync();
+
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.Equal(
+            [
+                "resize-window -t " + Session + " -x 45 -y 30",
+                "resize-window -t " + Session + " -x 100 -y 40",
+                "resize-window -t " + Session + " -x 200 -y 50",
+                "set-option -w -t " + Session + " window-size latest",
+            ],
+            SizeCalls(lines),
+            StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_leaves_a_size_another_viewer_gave_the_window()
+    {
+        var logPath = Path.Combine(_scratch, "tmux-other.log");
+        var pane = await OpenFakePane(logPath, factsLine: "0 0 80 24 0 0 0 0 2000 12345 0 0");
+
+        Assert.True((await pane.Resize(new HostSize(45, 30), Token)).IsSuccess);
+        await File.WriteAllTextAsync(logPath + ".size", "120 36\n", Token);
+        await pane.DisposeAsync();
+
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.Equal(
+            ["resize-window -t " + Session + " -x 45 -y 30", "set-option -w -t " + Session + " window-size latest"],
+            SizeCalls(lines),
+            StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<string> SizeCalls(IEnumerable<string> lines) =>
+        lines.Where(static line => line.Contains("resize-window", StringComparison.Ordinal) || line.Contains("set-option", StringComparison.Ordinal))
+            .Select(static line => line[line.IndexOf(line.Contains("resize-window", StringComparison.Ordinal) ? "resize-window" : "set-option", StringComparison.Ordinal)..]);
+
+    [Fact]
     public async Task Wheel_on_normal_screen_with_history_adjusts_scrollback_and_wakes_capture()
     {
         var logPath = Path.Combine(_scratch, "tmux-normal.log");
@@ -142,8 +185,8 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         Assert.True((await pane.Wheel(-6, col: 12, row: 8, Token)).IsSuccess);
 
         var lines = await File.ReadAllLinesAsync(logPath, Token);
-        Assert.Contains(lines, static line => line.Contains("send-keys -t %1 -l -- \u001b[<64;12;8M", StringComparison.Ordinal));
-        Assert.Contains(lines, static line => line.Contains("send-keys -t %1 -l -- \u001b[<65;12;8M\u001b[<65;12;8M", StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.Contains("#{pane_in_mode}  send-keys -t %1 -H 1b 5b 3c 36 34 3b 31 32 3b 38 4d", StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.Contains("#{pane_in_mode}  send-keys -t %1 -H 1b 5b 3c 36 35 3b 31 32 3b 38 4d 1b 5b 3c 36 35 3b 31 32 3b 38 4d", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -208,6 +251,14 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
             "\n",
             $"echo \"$*\" >> '{logPath}'",
             "case \" $* \" in",
+            "  *\" resize-window \"*)",
+            $"    while [ \"$1\" != -x ]; do shift; done; echo \"$2 $4\" > '{logPath}.size'",
+            "    exit 0",
+            "    ;;",
+            "  *window_width*)",
+            $"    if [ -f '{logPath}.size' ]; then echo \"$(cat '{logPath}.size') 12345\"; else echo '200 50 12345'; fi",
+            "    exit 0",
+            "    ;;",
             "  *\" display-message \"*)",
             $"    echo \"{factsLine}\"",
             "    exit 0",

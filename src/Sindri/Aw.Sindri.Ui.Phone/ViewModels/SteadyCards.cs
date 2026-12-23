@@ -25,6 +25,21 @@ internal sealed class SteadyCards(TimeProvider clock)
     /// <summary>Gets a value indicating whether the list moved a moment ago.</summary>
     internal bool JustMoved => _moved is { } at && clock.GetElapsedTime(at) < Settles;
 
+    /// <summary>A card grew where it stands, which pushes the ones under it down: a tap right after counts as one after a move.</summary>
+    internal void Grew() => _moved = clock.GetTimestamp();
+
+    /// <summary>An answer to a row was taken: what was typed for it is done with.</summary>
+    /// <param name="row">The row's id.</param>
+    /// <param name="key">The card the answer was tapped on.</param>
+    internal void Answered(string row, string key)
+    {
+        // why: a card drawn while the answer was on its way holds the same text, flagged, unless the person has typed in it since
+        foreach (var card in _shown.Where(c => string.Equals(c.Id, row, StringComparison.Ordinal) && (c.Draft.Changed || string.Equals(c.Key, key, StringComparison.Ordinal))))
+        {
+            card.Reply = string.Empty;
+        }
+    }
+
     /// <summary>Tells whether a card still waits, with nothing on it changed.</summary>
     /// <param name="key">The card's key.</param>
     /// <returns>True when the last read holds it.</returns>
@@ -65,8 +80,11 @@ internal sealed class SteadyCards(TimeProvider clock)
         var before = _shown.ToList();
         foreach (var card in _read.Where(c => !_shown.Contains(c, ReferenceEqualityComparer.Instance)))
         {
-            // What was typed while the card was held belongs to the same question in its new words.
-            card.Reply = Shows(card.Id)?.Reply ?? card.Reply;
+            // What was typed stays with the row. The card knows whether it still asks what it was typed for.
+            if (Shows(card.Id) is { } was)
+            {
+                card.TakeDraft(was);
+            }
         }
 
         _shown.Follow(_read, static c => c.Key);

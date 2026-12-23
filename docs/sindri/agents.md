@@ -20,6 +20,8 @@
 
 Key names (foreign list, spec §15.2): `Enter`, `Escape`, `Tab`, `BTab`, `BSpace`, `DC`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `F1` to `F12`, `C-a` to `C-z`, `M-a` to `M-z`. Any other name is dropped and gets no echo.
 
+In a tmux pane, `key`, `text` and `paste` first leave copy mode: typing in Sindri jumps back to the live end, so `q`, space and the arrows from Sindri do not steer copy mode. Scrolling, the wheel, resizing and looking never leave it. This needs tmux 3.2 or later.
+
 Each paste goes through a tmux buffer of its own, `sindri-paste-<12 random hex digits>`, so two pastes on one tmux server never mix, also when two sockets paste into one pane. tmux deletes the buffer when the paste went through. When the paste fails or is cancelled, Serve deletes it.
 
 A client message with a `t` outside this table, or text that is not JSON, is ignored: the socket stays open and nothing is echoed. A newer client can send a message an older Serve does not know without dropping to Reconnecting.

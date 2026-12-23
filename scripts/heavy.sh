@@ -26,7 +26,8 @@
 #      For a PR that touches one src project, a light build of that project alone is the compile check. Build the whole test
 #      project only when the PR edits tests: a test project compiles its full dependency graph and holds a light slot for 3 to 8
 #      minutes. On the owner's box, heavy-light-cap raised the cap to 6 on 2026-11-22; the default stays 4.
-#   4. Arrival order (#3819): a waiter takes a free slot only when no older live waiter of the same pool is queued. Older means
+#   4. Arrival order (#3819): a waiter takes a free slot only when no older live waiter of the same pool that could take that slot
+#      is queued. An older waiter whose own slot count ends below the slot holds no one back from it (#5786). Older means
 #      an earlier wait-file `since`, then a lower pid. Only wait files with "fifo":1 count (older heavy.sh copies don't write it
 #      and can't take every slot), and never one with "meta":1: AW_HEAVY_PRIORITY=meta jobs skip the queue both ways. The box-wide
 #      and light pools are shared by every waiter; the session pool only by waiters for the same session. A waiter is live when its
@@ -180,7 +181,7 @@ if [ -n "${AW_HEAVY_SESSION_PID:-}" ]; then session="$AW_HEAVY_SESSION_PID"; cla
 mkdir -p "$LOCKS/heavy-session" "$LOCKS/heavy-wait" "$(dirname "$LOCK")"
 # <locks>/heavy-wait/<pid>: one file per job that is waiting for a slot (pid = this wrapper's $$), one JSON line:
 # {"pid","session" (number),"lock":"session"|"box-wide"|"light","since" (UTC, when the first wait began),"start" (this wrapper's
-# process start token, pid_start),"argv":[...] (raw),"cwd",
+# process start token, pid_start),"slots" (this job's own slot count for that pool, before any cap file),"argv":[...] (raw),"cwd",
 # "fifo":1 (this copy orders waiters by arrival, rule 4), and "meta":1 for an AW_HEAVY_PRIORITY=meta job}.
 # "light" is a compiling light job waiting for the light pool or held back for a box-wide waiter (rule 3).
 # A waiter reads the other files to find older waiters (rule 4) and box-wide waiters (rule 3).
@@ -210,13 +211,14 @@ json_str() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\
 rm_wait() { rm -f "$WAITFILE" 2>/dev/null; return 0; }
 # write_wait <label> <argv...>
 write_wait() {
-  local label="$1" a first=1 argv="" meta=""; shift
+  local label="$1" a first=1 argv="" meta="" own; shift
   [ -n "$WAIT_SINCE" ] || WAIT_SINCE="$(date -u +%FT%TZ)"
   [ -n "$MY_START" ] || { pid_start "$$"; MY_START="$START"; }
   [ "$PRIORITY" = meta ] && meta=',"meta":1'
+  case $label in session) own=$SESSION_SLOTS ;; light) own=$LIGHT_GIVEN ;; *) own=$GIVEN_SLOTS ;; esac
   for a in "$@"; do if [ "$first" = 1 ]; then first=0; else argv="$argv,"; fi; argv="$argv$(json_str "$a")"; done
-  { printf '{"pid":%s,"session":%s,"lock":"%s","since":"%s","start":"%s","argv":[%s],"cwd":%s,"fifo":1%s}\n' \
-      "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
+  { printf '{"pid":%s,"session":%s,"lock":"%s","since":"%s","start":"%s","slots":%s,"argv":[%s],"cwd":%s,"fifo":1%s}\n' \
+      "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$((10#$own))" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
 }
 HELD=(); reason=""
 release() {
@@ -345,8 +347,11 @@ live_waiter() {
 boxwide_lane_line() { case $2 in *'"meta":1'*) return 1 ;; *'"lock":"box-wide"'*) return 0 ;; esac; return 1; }
 boxwide_meta_line() { case $2 in *'"meta":1'*) case $2 in *'"lock":"box-wide"'*) return 0 ;; esac ;; esac; return 1; }
 # older_peer <pid> <line>: the line is a rule-4 waiter of this pool (the caller's $label; for the session pool, this session)
-# that came first: an earlier since, or the same since and a lower pid. Before this job has a since, every such waiter came first.
+# that came first (an earlier since, or the same since and a lower pid; before this job has a since, every such waiter came first)
+# and that could take slot $k, the one the caller tries. PEER_SLOTS is then the highest slot it could take, empty when the file has
+# no count (an older heavy.sh wrote it): such a waiter holds every slot back.
 # json_str escapes every quote in argv and cwd, so none of these patterns can match inside them.
+PEER_SLOTS=""
 older_peer() {
   local pid="$1" line="$2" since
   case $line in *'"fifo":1'*) ;; *) return 1 ;; esac
@@ -354,9 +359,16 @@ older_peer() {
   case $line in *'"start":"'[!\"]*) ;; *) return 1 ;; esac   # no start token: live_waiter can't tell a reused pid
   case $line in *"\"lock\":\"$label\""*) ;; *) return 1 ;; esac
   if [ "$label" = session ]; then case $line in *"\"session\":$session,"*) ;; *) return 1 ;; esac; fi
-  [ -n "$WAIT_SINCE" ] || return 0
-  since="${line#*\"since\":\"}"; since="${since%%\"*}"
-  [[ "$since" < "$WAIT_SINCE" ]] || { [ "$since" = "$WAIT_SINCE" ] && [ "$pid" -lt "$$" ]; }
+  if [ -n "$WAIT_SINCE" ]; then
+    since="${line#*\"since\":\"}"; since="${since%%\"*}"
+    [[ "$since" < "$WAIT_SINCE" ]] || { [ "$since" = "$WAIT_SINCE" ] && [ "$pid" -lt "$$" ]; } || return 1
+  fi
+  PEER_SLOTS=""
+  case $line in *'"slots":'[1-9]*) PEER_SLOTS="${line#*\"slots\":}"; PEER_SLOTS="${PEER_SLOTS%%[!0-9]*}" ;; *) return 0 ;; esac
+  [ "$k" -gt "$PEER_SLOTS" ] || return 0
+  # A cap file wins over that waiter's own count, as it does over ours; read only for a slot above the count.
+  case $label in box-wide) PEER_SLOTS="$(heavy_cap "$PEER_SLOTS")" ;; light) PEER_SLOTS="$(heavy_light_cap "$PEER_SLOTS")" ;; esac
+  [ "$k" -le "$PEER_SLOTS" ]
 }
 
 # boxwide_starved: some live job waits for a box-wide slot (a heavy-wait file with "lock":"box-wide" whose pid is alive), and
@@ -448,15 +460,17 @@ acquire() {
       # Box-wide slots above 1 need the memory guard; the per-session and light pools don't.
       if [ "$label" = box-wide ] && [ "$PRIORITY" != meta ] && [ "$k" -le "$RESERVE" ]; then [ -d "$d" ] || free_wait=1; continue; fi
       if [ "$k" -gt 1 ] && [ "$label" = box-wide ] && ! mem_ok "$k"; then continue; fi
-      # Rule 4: stand back while an older waiter of this pool is queued (looked up once per pass, at the first slot we could
-      # try). No head-of-line deadlock while both jobs run with the same AW_HEAVY_MIN_FREE_MB and AW_HEAVY_MIN_FREE_HIGH_MB, and
-      # the same AW_HEAVY_SLOTS and AW_HEAVY_LIGHT_SLOTS when there is no cap file: the older waiter runs this version, is not
-      # meta and waits for the same pool, so the reserve, the floors, the light cap and the light hold bind it as they bind us;
-      # whatever it can't take, we can't either. Those variables are per process (no tool sets them per job today); an older
-      # waiter with a higher floor leaves a slot we could take, and only the valve below lets us through. A session slot is no
-      # difference: a box-wide or light waiter already holds its own. A dead holder's slot is still freed; the older waiter takes it.
+      # Rule 4: stand back while an older waiter of this pool that could take slot k is queued. One lookup covers every slot that
+      # waiter could take; a slot above its count needs another (#5786), and once none is found no higher slot has one either.
+      # No head-of-line deadlock while both jobs run with the same AW_HEAVY_MIN_FREE_MB and AW_HEAVY_MIN_FREE_HIGH_MB: the older
+      # waiter runs this version, is not meta and waits for the same pool, so the reserve, the floors, the caps and the light hold
+      # bind it as they bind us; a slot its count reaches and it still can't take, we can't take either. The floors are per process
+      # (no tool sets them per job today); an older waiter with a higher floor leaves a slot we could take, and only the valve
+      # below lets us through. A dead holder's slot is still freed; the older waiter takes it.
       if [ "$fifo" = 1 ]; then
-        [ -n "$older" ] || { if live_waiter older_peer; then older=y; else older=n; fi; }
+        if [ -z "$older" ] || { [ "$older" = y ] && [ -n "$PEER_SLOTS" ] && [ "$k" -gt "$PEER_SLOTS" ]; }; then
+          if live_waiter older_peer; then older=y; else older=n; fi
+        fi
         if [ "$older" = y ]; then { [ ! -d "$d" ] || reclaim_slot "$d"; } && stood=1; continue; fi
       fi
       if mkdir "$d" 2>/dev/null || { reclaim_slot "$d" && mkdir "$d" 2>/dev/null; }; then
