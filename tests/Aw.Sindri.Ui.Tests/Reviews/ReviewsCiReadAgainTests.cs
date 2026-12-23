@@ -26,6 +26,14 @@ public sealed class ReviewsCiReadAgainTests
 
     private static ReviewRowViewModel First(ReviewsPageViewModel page) => page.Groups[0].Sections[0].Rows[0];
 
+    private async Task Advance(ReviewsPageViewModel page, TimeSpan elapsed)
+    {
+        // Advancing the clock can complete this read and schedule the next one before Advance returns.
+        var pending = page.ReadAgain;
+        _f.Clock.Advance(elapsed);
+        await pending.WaitAsync(Token);
+    }
+
     [Theory]
     [InlineData("running", "running")]
     [InlineData("notRead", "not read")]
@@ -35,17 +43,14 @@ public sealed class ReviewsCiReadAgainTests
         var page = await _f.Shown(Token);
         Assert.Equal((1, shown), (_f.Server.ReviewsCalls, First(page).Ci));
 
-        _f.Clock.Advance(ReviewsPageViewModel.CiEvery);
-        await page.ReadAgain;
+        await Advance(page, ReviewsPageViewModel.CiEvery);
         Assert.Equal(2, _f.Server.ReviewsCalls);
 
         _f.Serve(With("pass"));
-        _f.Clock.Advance(ReviewsPageViewModel.CiEvery);
-        await page.ReadAgain;
+        await Advance(page, ReviewsPageViewModel.CiEvery);
         Assert.Equal((3, "passing"), (_f.Server.ReviewsCalls, First(page).Ci));
 
-        _f.Clock.Advance(ReviewsPageViewModel.CiEvery);
-        await page.ReadAgain;
+        await Advance(page, ReviewsPageViewModel.CiEvery);
         Assert.Equal(3, _f.Server.ReviewsCalls);
     }
 
@@ -56,8 +61,7 @@ public sealed class ReviewsCiReadAgainTests
         var page = await _f.Shown(Token);
 
         page.SetShown(shown: false);
-        _f.Clock.Advance(ReviewsPageViewModel.CiEvery);
-        await page.ReadAgain;
+        await Advance(page, ReviewsPageViewModel.CiEvery);
 
         Assert.Equal(1, _f.Server.ReviewsCalls);
     }
@@ -73,8 +77,7 @@ public sealed class ReviewsCiReadAgainTests
         _f.Clock.Advance(ReviewsPageViewModel.CiEvery / 2);
         Assert.Equal(2, _f.Server.ReviewsCalls);
 
-        _f.Clock.Advance(ReviewsPageViewModel.CiEvery / 2);
-        await page.ReadAgain;
+        await Advance(page, ReviewsPageViewModel.CiEvery / 2);
         Assert.Equal(3, _f.Server.ReviewsCalls);
     }
 }

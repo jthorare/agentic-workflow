@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 
-namespace Aw.Sindri.Ui.Views;
+namespace Aw.Sindri.Ui.Views.Layout;
 
 /// <summary>
 /// One answer to 'is the app in front' for both lifetimes (#5601). A desktop's window says it itself. A phone's top level is no window, so the head sets <see cref="AwayProperty"/>

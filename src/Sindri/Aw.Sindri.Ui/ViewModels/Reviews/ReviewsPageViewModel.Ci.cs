@@ -17,7 +17,8 @@ internal sealed partial class ReviewsPageViewModel
     // Each shown list replaces the wait before it: that one sees a newer read and ends.
     private void WaitForCi(ReviewList list)
     {
-        var moves = list.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows).Any(static r => r.Ci is "running" or "notRead");
+        var moves = list.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows).Any(static r =>
+            string.Equals(r.Ci, "running", StringComparison.Ordinal) || string.Equals(r.Ci, "notRead", StringComparison.Ordinal));
         if (IsActive && moves && _url is { } url)
         {
             _shown ??= new CancellationTokenSource();

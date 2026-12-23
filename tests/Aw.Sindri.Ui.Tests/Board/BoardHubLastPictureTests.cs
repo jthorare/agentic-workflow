@@ -75,10 +75,10 @@ public sealed class BoardHubLastPictureTests : IDisposable
         var live = await SeeLive(_hub.SelectCard);
 
         var other = DrawnAtOnce(() => _hub.SelectCard(Shown("crd_b")));
-        var again = DrawnAtOnce(() => _hub.SelectCard(Shown("crd_a")));
+        var (_, grid) = DrawnAtOnce(() => _hub.SelectCard(Shown("crd_a")));
 
         Assert.Equal((true, null), other);
-        Assert.Same(live, again.Grid);
+        Assert.Same(live, grid);
         Assert.True(_hub.DetailTerminal.IsDimmed);
     }
 
@@ -88,10 +88,10 @@ public sealed class BoardHubLastPictureTests : IDisposable
         var live = await SeeLive(_hub.OpenPeek);
 
         var other = DrawnAtOnce(() => _hub.OpenPeek(Shown("crd_b")));
-        var again = DrawnAtOnce(() => _hub.OpenPeek(Shown("crd_a")));
+        var (_, grid) = DrawnAtOnce(() => _hub.OpenPeek(Shown("crd_a")));
 
         Assert.Equal((true, null), other);
-        Assert.Same(live, again.Grid);
+        Assert.Same(live, grid);
         Assert.True(_hub.PeekTerminal.IsDimmed);
     }
 
