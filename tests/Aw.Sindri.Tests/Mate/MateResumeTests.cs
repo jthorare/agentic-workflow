@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
@@ -136,6 +137,19 @@ public sealed class MateResumeTests : IDisposable
         string[] expected = ["--resume", conversation.Value];
         Assert.Equal(expected, _host.Started[1].Argv.TakeLast(2).ToArray());
         Assert.Equal(new MateRecord(Wanted: true, AgentId.From("claude-code"), conversation), _records.Record);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_fresh_restart_reports_when_the_new_conversation_could_not_be_saved()
+    {
+        _records.Record = Ran("claude-code");
+        _records.SaveFails = SindriErrors.MateStartFailed.With("disk full");
+
+        var started = await Restart().Handle(new RestartMateRequest(Fresh: true), Token);
+
+        Assert.Equal(_records.SaveFails, started.Error);
+        Assert.Equal(Ran("claude-code"), _records.Record);
+        _ = Assert.Single(_host.Started);
     }
 
     [Fact, Trait("Lane", "unit")]

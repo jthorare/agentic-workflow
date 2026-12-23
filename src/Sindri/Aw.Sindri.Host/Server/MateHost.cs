@@ -104,14 +104,21 @@ internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease he
         {
             try
             {
-                await scope.ServiceProvider.GetRequiredService<MateKeeper>().Observe(ct).ConfigureAwait(false);
+                var observed = await scope.ServiceProvider.GetRequiredService<MateKeeper>().Observe(ct).ConfigureAwait(false);
+                if (observed.IsError)
+                {
+                    LogObservationFailed(log, observed.Error.Code, observed.Error.Message);
+                }
             }
             catch (Exception e) when (!ct.IsCancellationRequested)   // boundary: one failed look is tried again on the next
             {
-                LogFailed(log, SindriErrors.ServiceFailed.Code, e.GetType().Name);
+                LogObservationFailed(log, SindriErrors.ServiceFailed.Code, e.GetType().Name);
             }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Mate observation failed: {Code} {Detail}")]
+    private static partial void LogObservationFailed(ILogger logger, string code, string detail);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The Mate is back after the control plane restart: {State}, {Note}")]
     private static partial void LogRecovered(ILogger logger, string state, string note);

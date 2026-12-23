@@ -45,14 +45,14 @@ internal sealed class MateSeat(ISessionHost host, ISessionPanes panes, IMateRexH
         };
     }
 
-    // The tmux session: null when tmux can't say whether it exists. It is started with remain-on-exit, so it outlives its agent. Only a pane tmux calls
+    // The tmux session: null when tmux can't say whether it exists or its agent runs. It is started with remain-on-exit, so it outlives its agent. Only a pane tmux calls
     // dead counts as ended: an unanswered question about the pane does not.
     private async ValueTask<MateSeatState?> Tmux(CancellationToken cancellationToken)
     {
         if (await host.Exists(_session, cancellationToken).ConfigureAwait(false))
         {
-            var ended = await panes.Running(_session, cancellationToken).ConfigureAwait(false) is false;
-            return new MateSeatState(Exists: true, Alive: !ended);
+            var running = await panes.Running(_session, cancellationToken).ConfigureAwait(false);
+            return running is { } alive ? new MateSeatState(Exists: true, Alive: alive) : null;
         }
 
         return await host.PresenceOrNoHost(_session, cancellationToken).ConfigureAwait(false) is false ? MateSeatState.None : null;

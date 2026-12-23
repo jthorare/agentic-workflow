@@ -17,7 +17,7 @@ namespace Aw.Sindri.Tests.Mate;
 /// The Mate across a control plane restart (issue 5966): a Mate that ran comes back by itself on its last conversation with a new forwarder and secret,
 /// one that ended or that the owner ended stays stopped, and nothing is stopped while the forwarder can't listen.
 /// </summary>
-public sealed class MateKeeperTests : IDisposable
+public sealed partial class MateKeeperTests : IDisposable
 {
     private const string Last = "0a1b2c3d-0000-4000-8000-00000000000a";
     private const string Seen = "0a1b2c3d-0000-4000-8000-00000000000b";
@@ -142,7 +142,7 @@ public sealed class MateKeeperTests : IDisposable
         _records.Record = Ran();
         _host.ExistsAnswersFalse = true;   // 'has-session' passed its budget: Exists says false and Presence says nothing
 
-        await Keeper().Observe(Token);
+        _ = await Keeper().Observe(Token);
 
         Assert.Equal(0, _records.Saves);
     }
@@ -185,6 +185,48 @@ public sealed class MateKeeperTests : IDisposable
         _ = Assert.Single(_host.Started);
         Assert.True(await _host.Exists(_session, Token));
         Assert.False(_records.Record?.Wanted);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pane_timeout_preserves_an_ended_mate_until_tmux_can_confirm_it_ended()
+    {
+        await LeftRunning();
+        _host.End("snd-mate");
+        _host.PaneLookupFails = true;
+        _records.Record = Ran();
+        var keeper = Keeper();
+
+        var first = await keeper.Recover(Token);
+
+        Assert.Equal(SindriErrors.MateStandingUnknown.Code, first.Error.Code);
+        Assert.Equal(Ran(), _records.Record);
+        Assert.True(await _host.Exists(_session, Token));
+
+        _host.PaneLookupFails = false;
+        var retry = await keeper.Recover(Token);
+
+        Assert.Null(retry.Value);
+        Assert.False(_records.Record?.Wanted);
+        _ = Assert.Single(_host.Started);
+        Assert.True(await _host.Exists(_session, Token));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Recovery_and_observation_report_a_write_failure_when_the_agent_ended()
+    {
+        await LeftRunning();
+        _host.End("snd-mate");
+        _records.Record = Ran();
+        _records.SaveFails = SindriErrors.MateStartFailed.With("disk full");
+        var keeper = Keeper();
+
+        var recovered = await keeper.Recover(Token);
+        var observed = await keeper.Observe(Token);
+
+        Assert.Equal(_records.SaveFails, recovered.Error);
+        Assert.Equal(_records.SaveFails, observed.Error);
+        Assert.Equal(Ran(), _records.Record);
+        _ = Assert.Single(_host.Started);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -258,7 +300,7 @@ public sealed class MateKeeperTests : IDisposable
     {
         _records.Record = Ran();
 
-        await Keeper(rex: new QuietRex(presence: null)).Observe(Token);
+        _ = await Keeper(rex: new QuietRex(presence: null)).Observe(Token);
 
         Assert.Equal(Ran(), _records.Record);
     }
@@ -270,7 +312,7 @@ public sealed class MateKeeperTests : IDisposable
         _records.Record = Ran(conversation: null);
         CollectorSees(Seen, Path.Combine(_home, "mate") + "/");
 
-        await Keeper().Observe(Token);
+        _ = await Keeper().Observe(Token);
 
         Assert.Equal(Ran(Seen), _records.Record);
     }
@@ -283,7 +325,7 @@ public sealed class MateKeeperTests : IDisposable
         CollectorSees(Seen, Path.Combine(_home, "mate"));   // the pass ran at the epoch
         _starts.Last = DateTimeOffset.UnixEpoch.AddSeconds(1);
 
-        await Keeper().Observe(Token);
+        _ = await Keeper().Observe(Token);
 
         Assert.Equal(Ran(), _records.Record);
     }
@@ -301,7 +343,7 @@ public sealed class MateKeeperTests : IDisposable
         _host.End("snd-mate");
         _records.Record = Ran();
 
-        await Keeper().Observe(Token);
+        _ = await Keeper().Observe(Token);
 
         Assert.Equal(Ran() with { Wanted = false }, _records.Record);
     }
@@ -312,7 +354,7 @@ public sealed class MateKeeperTests : IDisposable
         await LeftRunning();
         _records.Record = Ran();
 
-        await Keeper().Observe(Token);
+        _ = await Keeper().Observe(Token);
 
         Assert.Equal(0, _records.Saves);
         _ = Assert.Single(_host.Started);

@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Mate;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Mate;
 
@@ -8,7 +9,7 @@ namespace Aw.Sindri.Features.Mate;
 /// A resume whose agent exits at once is followed by one start on a new conversation, never by a second resume. The record of what now runs is saved.
 /// The caller holds <see cref="MateStartGate"/>.
 /// </summary>
-internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, TimeProvider clock, MateStarts starts)
+internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, TimeProvider clock, MateStarts starts, ILogger<MateRunner>? log = null)
 {
     private const string ResumeEnded = "This is a new conversation: the last one could not be resumed, its agent ended at once.";
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(500);
@@ -57,9 +58,27 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
             at = await Started(cancellationToken).ConfigureAwait(false);
         }
 
-        _ = records.Save(record);   // wanted: only the keeper's look records an ended Mate, so one early read can't lose it for good
-        return seat.Status(at, port.Value) with { Note = at.Alive ? record.Note : null };
+        return SaveAndReport(record, at, port.Value);
     }
+
+    private Result<MateStatus> SaveAndReport(MateRecord record, MateSeatState at, int port)
+    {
+        var saved = records.Save(record);   // wanted: only the keeper's look records an ended Mate, so one early read can't lose it for good
+        if (saved.IsError)
+        {
+            if (log is not null)
+            {
+                LogSaveFailed(log, saved.Error.Code, saved.Error.Message);
+            }
+
+            return saved.Error;
+        }
+
+        return seat.Status(at, port) with { Note = at.Alive ? record.Note : null };
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Mate started but its record could not be saved: {Code} {Detail}")]
+    private static partial void LogSaveFailed(ILogger logger, string code, string detail);
 
     // An agent that refuses the conversation it was told to resume ends within a second or two of its start.
     private async ValueTask<MateSeatState> Settled(CancellationToken cancellationToken)

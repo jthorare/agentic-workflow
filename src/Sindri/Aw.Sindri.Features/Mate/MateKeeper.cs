@@ -42,8 +42,8 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
 
             if (!returns)
             {
-                _ = records.Save(record with { Wanted = false });
-                return Results.Success<MateStatus?>(value: null);
+                var saved = records.Save(record with { Wanted = false });
+                return saved.IsError ? saved.Error : Results.Success<MateStatus?>(value: null);
             }
 
             // A live session is replaced, not kept: its MCP config names the old forwarder's port, and its secret is gone.
@@ -58,28 +58,30 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
 
     /// <summary>Records what the running Mate's conversation is, or that the Mate ended. It starts and stops nothing.</summary>
     /// <param name="cancellationToken">Cancels the look.</param>
-    /// <returns>When the look finished.</returns>
-    internal async ValueTask Observe(CancellationToken cancellationToken)
+    /// <returns>Success or the error saving the record.</returns>
+    internal async ValueTask<Result<Unit>> Observe(CancellationToken cancellationToken)
     {
         await MateStartGate.One.WaitAsync(cancellationToken).ConfigureAwait(false);   // behind a start that runs, so its record is not overwritten
         try
         {
             if (runner.Last() is not { Wanted: true } record)
             {
-                return;
+                return Unit.Value;
             }
 
             if (Seen() is { } seen)
             {
                 if (record.Agent != seen.Provider || record.Conversation != seen.Id)
                 {
-                    _ = records.Save(record with { Agent = seen.Provider, Conversation = seen.Id });
+                    return records.Save(record with { Agent = seen.Provider, Conversation = seen.Id });
                 }
             }
             else if (await Returns(record with { Agent = null }, cancellationToken).ConfigureAwait(false) is false)
             {
-                _ = records.Save(record with { Wanted = false });   // the owner ended it, or its agent ended: it stays stopped
+                return records.Save(record with { Wanted = false });   // the owner ended it, or its agent ended: it stays stopped
             }
+
+            return Unit.Value;
         }
         finally
         {

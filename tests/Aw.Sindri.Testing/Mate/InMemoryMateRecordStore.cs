@@ -15,12 +15,20 @@ public sealed class InMemoryMateRecordStore : IMateRecordStore
     /// <summary>When set, every load answers this error, like a record file that can't be read.</summary>
     public Error? LoadFails { get; set; }
 
+    /// <summary>When set, a save returns this error and leaves the last record intact.</summary>
+    public Error? SaveFails { get; set; }
+
     /// <inheritdoc />
     public Result<MateRecord?> Load() => LoadFails is { } error ? error : Results.Success(Record);
 
     /// <inheritdoc />
     public Result<Unit> Save(MateRecord record)
     {
+        if (SaveFails is { } error)
+        {
+            return error;
+        }
+
         Record = record;
         Saves++;
         return Unit.Value;
