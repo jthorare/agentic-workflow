@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -37,6 +38,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly WallTarget _target;
     private readonly ScrollViewer _scroll;
     private TerminalGrid? _grid;
+    private bool _followPosted;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target)
@@ -249,13 +251,25 @@ internal sealed class PhoneTerminal : IWallTerminal
         }
     }
 
+    // why: posted, never done here: this is called while a layout pass reports a scroll, and laying out again from there never returns
     private void Follow()
     {
-        if (_follow)
+        if (_followPosted)
         {
-            _scroll.UpdateLayout();
-            _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
+            return;
         }
+
+        _followPosted = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _followPosted = false;
+                if (_follow)
+                {
+                    _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
+                }
+            },
+            DispatcherPriority.Background);   // after the layout the new size or picture asked for
     }
 
     // The offset nearest to the present one that shows the whole cursor line.
