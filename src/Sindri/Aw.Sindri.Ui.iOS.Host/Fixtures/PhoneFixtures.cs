@@ -41,6 +41,7 @@ internal static class PhoneFixtures
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
         ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", offers: true),
+        ["7d-needs-you-refused"] = () => Refused(Home(LinkState.Connected(7415), "Needs You", offers: true), "That question has changed. Read it again, then answer."),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
@@ -139,6 +140,17 @@ internal static class PhoneFixtures
         return home;
     }
 
+    // An answer Sindri refused, with its reason on the card of its question.
+    private static HomeViewModel Refused(HomeViewModel home, string why)
+    {
+        foreach (var needsYou in home.Pages.Select(static p => p.Model).OfType<NeedsYouViewModel>())
+        {
+            needsYou.Cards[0].Why.Text = why;
+        }
+
+        return home;
+    }
+
     // The wall with made-up sessions: no socket is opened and no secret is read.
     private static PhoneWallViewModel CannedWall(PhoneTabContext context) => new(
         _ => Task.FromResult<Result<SessionList>>(new SessionList(
@@ -197,12 +209,12 @@ internal static class PhoneFixtures
             _ => offers && string.Equals(path, "/sindri/needs-you", StringComparison.Ordinal) ? Offers() : Body(path),
         };
 
-        // Two workflow questions: three short choices, and four.
+        // Two workflow questions: three short choices, and four that also takes words.
         private static string Offers() =>
-            $$$"""{"rows":[{{{Asks("12", "Ship the release today?", """["yes","not yet","no"]""")}}},{{{Asks("13", "Which store gets the fix first?", """["The test store","One region","All regions, but only after the night run has passed twice in a row and the error rate stayed under one percent for a full day","None"]""")}}}],"empty":null,"asOf":{{{AsOf}}}}""";
+            $$$"""{"rows":[{{{Asks("12", "Ship the release today?", """["yes","not yet","no"]""")}}},{{{Asks("13", "Which store gets the fix first?", """["The test store","One region","All regions, but only after the night run has passed twice in a row and the error rate stayed under one percent for a full day","None"]""", takesText: true)}}}],"empty":null,"asOf":{{{AsOf}}}}""";
 
-        private static string Asks(string occurrence, string title, string choices) =>
-            $$$"""{"id":"question:release@3:{{{occurrence}}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"{{{title}}}","reason":"The workflow release asks.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x","choices":{{{choices}}}}""";
+        private static string Asks(string occurrence, string title, string choices, bool takesText = false) =>
+            $$$"""{"id":"question:release@3:{{{occurrence}}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"{{{title}}}","reason":"The workflow release asks.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x","takesText":{{{(takesText ? "true" : "false")}}},"choices":{{{choices}}}}""";
 
         private static string Card(string id, string title, string key, string pr, string ci) =>
             $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";
