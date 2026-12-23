@@ -133,17 +133,34 @@ public sealed class OpenDuoTests : IDisposable
     });
 
     [Fact]
-    public Task A_question_that_goes_during_a_touch_shows_as_gone_when_the_finger_lifts() => OnUi(async () =>
+    public Task A_finger_on_a_row_picks_it_when_the_list_is_read_before_it_lifts() => OnUi(async () =>
     {
         var (window, tab) = await NeedsYou(Open, Asked(1), Asked(2));
         var row = RowButtons(window)[1];
+        var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+
+        var finger = window.TouchBegin(at);
+        Dispatcher.UIThread.RunJobs();
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+        window.TouchEnd(finger, at);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([false, true], RowButtons(window).Select(static b => b.Classes.Contains("on")));
+        Assert.Contains("Ship 2?", Texts(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_question_that_goes_during_a_touch_shows_as_gone_when_the_finger_lifts() => OnUi(async () =>
+    {
+        var (window, tab) = await NeedsYou(Open, Asked(1), Asked(2));
 
         tab.Hold(on: true);
         Waiting(Asked(2));
         await tab.Load();
         Dispatcher.UIThread.RunJobs();
         _ = Assert.Single(Shown<TextBox>(window));
-        Assert.Same(row, RowButtons(window)[1]);
 
         tab.Hold(on: false);
         Dispatcher.UIThread.RunJobs();
