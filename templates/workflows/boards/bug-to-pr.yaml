@@ -52,6 +52,15 @@ nodes:
       kind: evidence
       reference: "{{bug_fix.pr}}#not-proven"
       from: bug-fix-orchestrator
+  # why: a run that just ends counts as succeeded and its card moves on, so an unresolved fix fails the run with the reason
+  - id: bug_unresolved
+    type: code
+    title: Stay in In Progress when unresolved
+    config:
+      input: "{{bug_fix.reason}}"
+      code: |
+        var reason = input is JsonValue v && v.TryGetValue<string>(out var s) ? s : (input?.ToJsonString() ?? "");
+        throw new System.InvalidOperationException("Bug fix ended unresolved, staying in In Progress: " + (string.IsNullOrWhiteSpace(reason) ? "the run gave no reason; open it for the summary" : reason));
   - id: review_r1
     type: run_skill
     title: Review round 1
@@ -134,7 +143,10 @@ edges:
     to: root_cause
   - from: root_cause
     to: bug_fix
-  # why: an unresolved fix has no pull request to review, so the run ends there
+  # why: an unresolved fix has no pull request to review
+  - from: bug_fix
+    to: bug_unresolved
+    output: unresolved
   - from: bug_fix
     to: review_r1
     output: resolved

@@ -140,6 +140,7 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
         Assert.Equal("evidence", mark.Config["kind"]?.GetValue<string>());
         Assert.Contains(bug.Edges, e => e.From.Value == "bug_fix" && e.To.Value == mark.Id.Value && string.Equals(e.Output, "partial", StringComparison.Ordinal));
         Assert.DoesNotContain(bug.Edges, static e => e.From.Value == "bug_fix" && e.Output is null);
+        Assert.Contains(bug.Edges, static e => e.From.Value == "bug_fix" && e.To.Value == "bug_unresolved" && string.Equals(e.Output, "unresolved", StringComparison.Ordinal));
 
         var when = settle.Nodes.Single(static n => n.Id.Value == "fully_fixed").Config["when"]!.GetValue<string>();
         Assert.True(ConditionExpression.TryParse(when, out var expression, out var error), error);
