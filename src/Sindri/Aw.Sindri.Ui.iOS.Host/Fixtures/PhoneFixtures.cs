@@ -40,6 +40,8 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
+        ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
+        ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", older: true),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
@@ -120,6 +122,23 @@ internal static class PhoneFixtures
         return home;
     }
 
+    // A tap that didn't count, with its reason under the cards.
+    private static HomeViewModel NotSent(HomeViewModel home, string why)
+    {
+        foreach (var page in home.Pages)
+        {
+            var note = page.Model switch
+            {
+                NeedsYouViewModel needsYou => needsYou.Refused,
+                BoardsViewModel boards => boards.Refused,
+                _ => null,
+            };
+            note?.Text = why;
+        }
+
+        return home;
+    }
+
     // The wall with made-up sessions: no socket is opened and no secret is read.
     private static PhoneWallViewModel CannedWall(PhoneTabContext context, bool older) => new(
         _ => Task.FromResult<Result<SessionList>>(new SessionList(
@@ -197,7 +216,7 @@ internal static class PhoneFixtures
     private static RemoveComputerViewModel Remove(string? problem, bool elsewhere = false)
     {
         var told = problem is null || elsewhere ? problem : PhoneLabels.KeyNotConfirmed(_studio, problem);
-        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), Wait, Wait);
+        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), static () => Task.FromResult<string?>(null), Wait);
         if (told is not null)
         {
             view.Remove.Execute(parameter: null);

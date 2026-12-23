@@ -1034,6 +1034,25 @@
       "confirm": null
     },
     {
+      "action": "ImportMission",
+      "class": "request",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session",
+        "service"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions",
+      "cli": "sindri mission import <dir>",
+      "ui": "pending:Missions",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ImportTodoNote",
       "class": "request",
       "allowedCallers": [

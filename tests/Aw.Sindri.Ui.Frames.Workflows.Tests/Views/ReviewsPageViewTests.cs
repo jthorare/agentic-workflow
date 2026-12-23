@@ -15,7 +15,7 @@ using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.Reviews;
+namespace Aw.Sindri.Ui.Frames.Workflows.Tests.Views;
 
 /// <summary>The Reviews page in the window (mockups list-main, list-state-nologin, list-state-empty): the two group headings, the login prompt and the empty lines.</summary>
 [Lane(TestLane.Integration)]
