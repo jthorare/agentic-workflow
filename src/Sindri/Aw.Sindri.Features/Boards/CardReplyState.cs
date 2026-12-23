@@ -25,4 +25,8 @@ public sealed record CardReplyState(string Availability, string? Route = null, s
 
     /// <summary>The whole last message of the agent the reply goes to, or null. Untrusted text.</summary>
     public string? LastMessage { get; init; }
+
+    /// <summary>True for a question an agent session asked, so its terminal answers it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool InTerminal { get; init; }
 }

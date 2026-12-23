@@ -83,6 +83,26 @@ internal sealed partial class HomePage : UserControl
 
     private void OnShowAllNeedsYou(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.OpenNeedsYouInbox();
 
+    private void OnClearAllNotices(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.Notices.ClearAll();
+
+    private void OnShowAllNotices(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Notices.ShowAll();
+
+    private void OnDismissNotice(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ShellViewModel shell && sender is Control { DataContext: ViewModels.NeedsYou.NoticeRow row })
+        {
+            _ = shell.Notices.Dismiss(row);
+        }
+    }
+
+    private void OnOpenNotice(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ViewModels.NeedsYou.NoticeRow row })
+        {
+            (DataContext as ShellViewModel)?.OpenNotice(row);
+        }
+    }
+
     private void OnOpenReviews(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.OpenReviews();
 
     private void OnOpenLinear(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.OpenLinear();
