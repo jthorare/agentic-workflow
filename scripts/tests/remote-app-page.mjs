@@ -427,21 +427,30 @@ const tests = {
     assert.equal(state.sockets.length, 1);
     assert.equal(byId('sessions').hidden, false);
   },
-  'a slow list read does not hang up a terminal that still gets pictures': async () => {
-    const { byId, state, advance, watch } = await page();
+  'a list read that hangs dims the list only, and the terminal goes on': async () => {
+    const { byId, state, advance, key, watch } = await page();
     const socket = await watch();
     state.hangs = true;
-    for (let i = 0; i < 15; i += 1) { await advance(1000); await socket.say(frame([`line ${i}`])); }
-    assert.match(byId('banner').textContent, /Not connected/);
-    assert.equal(byId('screen').stale, false);
-    assert.equal(state.sockets.length, 1);
-  },
-  'a slow list read hangs up a terminal that says nothing either': async () => {
-    const { byId, state, advance, watch } = await page();
-    await watch();
-    state.hangs = true;
     await advance(14000);
-    assert.equal(byId('screen').stale, true);
+    assert.equal(byId('sessions').stale, true);
+    assert.equal(byId('screen').stale, false);
+    assert.equal(byId('banner').textContent, '');
+    key('Esc').on.click();
+    assert.deepEqual(socket.keys(), ['Escape']);
+    assert.equal(state.sockets.length, 1);
+    byId('back').on.click();
+    assert.match(byId('banner').textContent, /Connecting/);
+    state.hangs = false;
+    await advance(14000);
+    assert.equal(byId('sessions').stale, false);
+    assert.equal(byId('banner').textContent, '');
+  },
+  'a program that ended while it filled the screen still says that it ended': async () => {
+    const { byId, key, watch } = await page();
+    const socket = await watch();
+    await socket.say(frame(['vim'], { alt: 1, dead: 1 }));
+    key('Older').on.click();
+    assert.match(byId('status').textContent, /has ended/);
   },
   'two quick taps on Older go back twice as far': async () => {
     const { key, watch } = await page();
