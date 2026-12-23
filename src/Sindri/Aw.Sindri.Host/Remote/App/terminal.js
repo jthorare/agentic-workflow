@@ -126,7 +126,6 @@
     var redial = null;
     var waiting = false;   // a dial that waits until someone looks at the page
     var watchdog = null;
-    var heardAt = 0;
     var drawn = [];
     var history = { back: 0, hist: 0 };
     var fills = false;   // a program that fills the screen (vim, less) keeps no older lines
@@ -171,7 +170,7 @@
 
     function listen(within) {
       clearTimeout(watchdog);
-      watchdog = setTimeout(function () { cut(); }, within);
+      watchdog = setTimeout(cut, within);
     }
 
     function draw(frame) {
@@ -208,7 +207,7 @@
       if (message.t !== 'frame' || !Array.isArray(message.rows)) { return; }
       tries = 0;
       history = { back: message.back || 0, hist: message.hist || 0 };
-      fills = message.alt === 1;
+      fills = message.alt === 1 && message.dead !== 1;
       told = told && fills;
       draw(message);
       readOnly = readOnly || message.dead === 1;
@@ -234,8 +233,7 @@
       }, Math.min(longestWait, 1000 * Math.pow(2, tries++)));
     }
 
-    // `since`: leave a socket alone that has said something after that time.
-    function cut(since) { if (socket && !(heardAt >= since)) { again(); } }
+    function cut() { if (socket) { again(); } }
 
     // why: a browser says nothing about a refusal before the socket opened, but the same address answers a plain read with the reason
     async function whyRefused(path) {
@@ -281,7 +279,6 @@
         var message;
         try { message = JSON.parse(event.data); } catch (error) { return; }
         if (!message) { return; }
-        heardAt = Date.now();
         if (isLive || message.t === 'frame') { listen(silence); }
         heard(message);
       };
@@ -294,6 +291,7 @@
     function close() {
       epoch++;
       hangUp();
+      live(false);
       target = null;
       drawn = [];
       told = false;
@@ -338,6 +336,6 @@
       if (looking() && waiting) { tries = 0; dial(); }
     });
 
-    return { open: open, close: close, cut: cut, isOpen: function () { return target !== null; } };
+    return { open: open, close: close, isLive: function () { return isLive; }, isOpen: function () { return target !== null; } };
   };
 }());

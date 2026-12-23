@@ -41,7 +41,9 @@
     });
   }
   function lost(text) { live(false); banner(text); cut = true; }
+  // why: an open terminal has its own connection and says itself when that is cut. A read that fails behind it dims the list only
   function old(text) {
+    if (terminal.isLive()) { lost(''); return; }
     lost(!readAt[tab] ? text : text + ' What you see is from ' + new Date(readAt[tab]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.');
   }
 
@@ -101,7 +103,7 @@
 
   function notPaired() { return moved ? 'A different computer answers at this address now, and this device is not paired with it.' : 'This device is not paired.'; }
 
-  function failed(error, began) {
+  function failed(error) {
     if (error && error.foreign) {
       old('Something other than Sindri answers at this address.');
     } else if (error && error.code === 'SND-REMOTE-004') {
@@ -110,8 +112,6 @@
       old('The computer answered with an error. Trying again.');
     } else {
       old('Not connected to the computer. Is the ssh tunnel up?');
-      // why: a read that ran out of time may only be slow. A terminal that heard something since the read began is still connected
-      terminal.cut(error && (error.name === 'TimeoutError' || error.name === 'AbortError') ? began : undefined);
     }
   }
 
@@ -128,7 +128,6 @@
   async function read() {
     var mine = ++turn;
     var credential = null;
-    var began = Date.now();
     busy = mine;
     try {
       var answers = await whoAnswers();
@@ -155,9 +154,9 @@
     } catch (error) {
       if (mine !== turn) { return; }
       if (error && error.status === 401 && credential) {
-        await refused(mine, credential).catch(function (again) { if (mine === turn) { failed(again, began); } });
+        await refused(mine, credential).catch(function (again) { if (mine === turn) { failed(again); } });
       } else {
-        failed(error, began);
+        failed(error);
       }
     } finally {
       if (busy === mine) { busy = 0; }
@@ -359,7 +358,7 @@
     if (send.disabled) { return; }
     var form = byId('pair');
     send.disabled = true;
-    pair(form.elements.code.value, form.elements.name.value).catch(function (error) { failed(error); }).finally(function () { send.disabled = false; });
+    pair(form.elements.code.value, form.elements.name.value).catch(failed).finally(function () { send.disabled = false; });
   });
 
   // why: a page that was in the background shows what it read before as old until the next read answers
@@ -372,7 +371,11 @@
   terminal = window.sindriTerminal({ ask: ask, credential: credentialNow, read: read });
   byId('tabBoards').addEventListener('click', function () { turnTo('boards'); });
   byId('tabSessions').addEventListener('click', function () { turnTo('sessions'); });
-  byId('back').addEventListener('click', function () { terminal.close(); place(); });
+  byId('back').addEventListener('click', function () {
+    terminal.close();
+    place();
+    if (cut) { lost('Connecting…'); tick(); }
+  });
 
   setInterval(tick, every);
   read();
