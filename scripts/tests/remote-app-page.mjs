@@ -427,6 +427,31 @@ const tests = {
     assert.equal(state.sockets.length, 1);
     assert.equal(byId('sessions').hidden, false);
   },
+  'a slow list read does not hang up a terminal that still gets pictures': async () => {
+    const { byId, state, advance, watch } = await page();
+    const socket = await watch();
+    state.hangs = true;
+    for (let i = 0; i < 15; i += 1) { await advance(1000); await socket.say(frame([`line ${i}`])); }
+    assert.match(byId('banner').textContent, /Not connected/);
+    assert.equal(byId('screen').stale, false);
+    assert.equal(state.sockets.length, 1);
+  },
+  'a slow list read hangs up a terminal that says nothing either': async () => {
+    const { byId, state, advance, watch } = await page();
+    await watch();
+    state.hangs = true;
+    await advance(14000);
+    assert.equal(byId('screen').stale, true);
+  },
+  'two quick taps on Older go back twice as far': async () => {
+    const { key, watch } = await page();
+    const socket = await watch();
+    await socket.say(frame(['$'], { hist: 50 }));
+    key('Older').on.click();
+    key('Older').on.click();
+    key('Older').on.click();
+    assert.deepEqual(socket.said.filter((m) => m.t === 'scroll').map((m) => m.back), [20, 40, 50]);
+  },
   'a program that fills the screen has no older lines, and Older says so': async () => {
     const { byId, key, watch } = await page();
     const socket = await watch();
