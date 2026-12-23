@@ -2591,7 +2591,7 @@ static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOn
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
-Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local", string! checks = "required", bool requireApproval = true) -> void
+Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local", string! checks = "required", bool requireApproval = true, bool localFallback = false) -> void
 Aw.Meta.Core.Config.GateConfig.Checks.get -> string!
 Aw.Meta.Core.Config.GateConfig.Checks.init -> void
 Aw.Meta.Core.Config.GateConfig.RequireApproval.get -> bool
@@ -3581,3 +3581,13 @@ Aw.Meta.Core.Coordination.CiGateReader
 Aw.Meta.Core.Coordination.CiGateReader.CiGateReader(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IGateStore! gates, System.TimeProvider! clock) -> void
 Aw.Meta.Core.Coordination.CiGateReader.Read(Aw.Meta.Core.Config.TeamConfig! team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Gate.GateRecord!>!>
 Aw.Meta.Core.Coordination.CiGateReader.ReadIfStale(int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Config.GateConfig.LocalFallback.get -> bool
+Aw.Meta.Core.Config.GateConfig.LocalFallback.init -> void
+Aw.Meta.Core.Coordination.RepoCommands.NotStarted(string! repo, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
+Aw.Meta.Core.Gate.CiStanding
+const Aw.Meta.Core.Gate.CiStanding.DraftMarker = "(skipped: draft)" -> string!
+static Aw.Meta.Core.Gate.CiStanding.NoVerdict(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, System.Collections.Generic.IReadOnlySet<string!>! notStarted) -> string?
+static Aw.Meta.Core.Github.GhJson.FailedCheckRuns(string! json) -> System.Collections.Generic.IReadOnlyList<(long Id, string! Name)>?
+static Aw.Meta.Core.Github.GhJson.SaysNotStarted(string! json) -> bool
+Aw.Meta.Core.Merge.MergeFacts.LocalReason.get -> string?
+Aw.Meta.Core.Merge.MergeFacts.LocalReason.init -> void

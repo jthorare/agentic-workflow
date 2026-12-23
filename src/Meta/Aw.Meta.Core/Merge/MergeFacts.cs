@@ -80,4 +80,7 @@ public sealed record MergeFacts
 
     /// <summary>For each red step whose log has a summary: the failures the summary counts and the failed lines that name a test. A difference is a failure with no name (a crash, a timeout).</summary>
     public IReadOnlyDictionary<string, (int Summarized, int Named)> FailureCounts { get; init; } = new Dictionary<string, (int Summarized, int Named)>(StringComparer.Ordinal);
+
+    /// <summary>Under gate.localFallback, why CI has no finished verdict; null when CI decides.</summary>
+    public string? LocalReason { get; init; }
 }
