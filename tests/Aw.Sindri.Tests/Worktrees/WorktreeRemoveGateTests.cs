@@ -1,6 +1,8 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.RemoveWorktree;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -90,7 +92,7 @@ public sealed class WorktreeRemoveGateTests
         using var rig = await WorktreeRig.Create();
         var slow = (await rig.Create(WorktreeRig.Human(), "feat/slow")).Value;
         var (reached, go) = HoldGit(rig, slow.Path);
-        Task<Aw.Kernel.Result<Aw.Sindri.Features.RemoveWorktree.RemovedManagedWorktree>>? removing = null;
+        Task<Result<RemovedManagedWorktree>>? removing = null;
         rig.ListInspector = new EndsAfterRead(rig.Inspector, async () =>
         {
             removing = rig.Remove(WorktreeRig.Human(), slow.WorktreeId!.Value.Value).AsTask();
