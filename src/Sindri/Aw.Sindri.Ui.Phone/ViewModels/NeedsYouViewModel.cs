@@ -16,6 +16,7 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
     private readonly SteadyCards _list;
+    private readonly Dictionary<string, TapNote> _why = new(StringComparer.Ordinal);
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
@@ -117,8 +118,42 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
+        Unseat(rows.Value.Rows);
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(Badge));
+    }
+
+    // The one note of a row, for every card that row has had.
+    private TapNote Why(string row)
+    {
+        if (!_why.TryGetValue(row, out var note))
+        {
+            _why[row] = note = new TapNote();
+        }
+
+        return note;
+    }
+
+    // Says why a sent answer didn't count: on the card of its row, or at the bottom when the row is gone.
+    private void Say(string row, string why)
+    {
+        if (!_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)))
+        {
+            Refused.Text = why;
+            return;
+        }
+
+        Why(row).Text = why;
+        _list.Grew();
+    }
+
+    // A reason whose row has gone would be on no card: it moves to the line at the bottom.
+    private void Unseat(IReadOnlyList<NeedsYouRowView> waiting)
+    {
+        foreach (var (row, note) in _why.Where(why => why.Value.Text is not null && !waiting.Any(w => string.Equals(w.Id, why.Key, StringComparison.Ordinal))).ToList())
+        {
+            (Refused.Text, note.Text) = (note.Text, null);
+        }
     }
 
     private NeedsYouCard Card(NeedsYouRowView row, DecisionView? decision)
@@ -132,15 +167,16 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
             row.Title,
             row.Reason,
             decision?.Question,
-            decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, new NeedsYouTap(key, row.Title, o.Label, highRisk && !o.RejectLike)))])
+            decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, new NeedsYouTap(row.Id, key, row.Title, o.Label, highRisk && !o.RejectLike)))])
         {
             Id = row.Id,
             Key = key,
+            Why = Why(row.Id),
         };
     }
 
-    // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. It is answered with one of its choices, or in words
-    // when it offers none. Either can be a yes, so each asks too.
+    // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. It is answered with one of its choices, in words, or
+    // either when the row says so. Any of them can be a yes, so each asks. The row's 'ask' goes back with the answer, so Sindri can tell a question that changed.
     private NeedsYouCard? Question(NeedsYouRowView row, Dictionary<string, NeedsYouCard> previous)
     {
         if (!string.Equals(row.AnswerKind, "text", StringComparison.Ordinal) || row.Id.Split(':') is not ["question", var at, var occurrence, var node, .. var rest])
@@ -151,48 +187,38 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         int? item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
         var offered = row.Choices ?? [];
         // why: as for a decision, the risk (Sindri sends none, so it is risky) comes before every text an agent wrote
-        var key = string.Join('\n', [row.Id, "risky", offered.Count.ToString(CultureInfo.InvariantCulture), .. offered, row.Title, row.Reason]);
+        var key = string.Join(
+            '\n',
+            [row.Id, "risky", row.Ask?.ToString(CultureInfo.InvariantCulture), row.TakesText ? "words" : "choices", offered.Count.ToString(CultureInfo.InvariantCulture), .. offered, row.Title, row.Reason]);
         if (previous.GetValueOrDefault(row.Id) is { } same && string.Equals(same.Key, key, StringComparison.Ordinal))
         {
             return _questions[row.Id] = same;
         }
 
         var run = $"{at}:{occurrence}";
-        if (offered.Count > 0)
-        {
-            return _questions[row.Id] = Offered(row, key, offered, (tap, choice) => Answer(tap, run, node, new AnswerQuestionBodyView(Text: null, item, choice)));
-        }
-
+        Task Say(string choiceShown, AnswerQuestionBodyView body) => Answer(new NeedsYouTap(row.Id, key, row.Title, choiceShown, AsksOwner: true), run, node, body);
         NeedsYouCard? card = null;
-        // why: the command runs only after this statement has set card
-        card = new NeedsYouCard(row.Title, row.Reason, Question: null, [])
+        // why: a command runs only after the statement below has set card
+        card = new NeedsYouCard(row.Title, row.Reason, Question: null, Buttons(offered, (label, choice) => Say(label, new AnswerQuestionBodyView(Text: null, item, choice, row.Ask))))
         {
             Id = row.Id,
             Key = key,
+            Why = Why(row.Id),
             Reply = previous.GetValueOrDefault(row.Id)?.Reply ?? string.Empty,
-            SendReply = new PhoneCommand(() => Reply(new NeedsYouTap(key, row.Title, PhoneLabels.SendAnswer, AsksOwner: true), run, node, item, card!.Reply)),
+            SendReply = offered.Count > 0 && !row.TakesText
+                ? null
+                : new PhoneCommand(() => string.IsNullOrWhiteSpace(card!.Reply) ? Task.CompletedTask : Say(PhoneLabels.SendAnswer, new AnswerQuestionBodyView(card.Reply, item, Ask: row.Ask))),
         };
         _questions[row.Id] = card;
         return card;
     }
 
     // One button for each choice, none of them marked: Sindri doesn't say which changes nothing. A button shows its choice on one line; the answer is the choice as it is.
-    private static NeedsYouCard Offered(NeedsYouRowView row, string key, IReadOnlyList<string> offered, Func<NeedsYouTap, string, Task> answer) => new(
-        row.Title,
-        row.Reason,
-        Question: null,
-        [.. offered.Select(choice =>
-        {
-            var label = string.Join(' ', choice.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
-            return new NeedsYouChoice(label, IsYes: false, new PhoneCommand(() => answer(new NeedsYouTap(key, row.Title, label, AsksOwner: true), choice)));
-        })])
+    private static IReadOnlyList<NeedsYouChoice> Buttons(IReadOnlyList<string> offered, Func<string, string, Task> answer) => [.. offered.Select(choice =>
     {
-        Id = row.Id,
-        Key = key,
-    };
-
-    private Task Reply(NeedsYouTap tap, string run, string node, int? item, string text) =>
-        string.IsNullOrWhiteSpace(text) ? Task.CompletedTask : Answer(tap, run, node, new AnswerQuestionBodyView(text, item));
+        var label = string.Join(' ', choice.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+        return new NeedsYouChoice(label, IsYes: false, new PhoneCommand(() => answer(label, choice)));
+    })];
 
     private Task Answer(NeedsYouTap tap, string run, string node, AnswerQuestionBodyView body) => Send(
         tap,
@@ -215,6 +241,11 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
 
         _answering = true;
         Refused.Text = null;
+        foreach (var note in _why.Values)
+        {
+            note.Text = null;
+        }
+
         try
         {
             if (!await Counts(tap).ConfigureAwait(true))
@@ -222,9 +253,13 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
                 return;
             }
 
-            Refused.Text = (await call().ConfigureAwait(true))?.Message;
+            var failed = await call().ConfigureAwait(true);
             Hold(on: false);
             await Load().ConfigureAwait(true);
+            if (failed is not null)
+            {
+                Say(tap.Row, failed.Message);
+            }
         }
         finally
         {

@@ -25,6 +25,9 @@ internal sealed class SteadyCards(TimeProvider clock)
     /// <summary>Gets a value indicating whether the list moved a moment ago.</summary>
     internal bool JustMoved => _moved is { } at && clock.GetElapsedTime(at) < Settles;
 
+    /// <summary>A card grew where it stands, which pushes the ones under it down: a tap right after counts as one after a move.</summary>
+    internal void Grew() => _moved = clock.GetTimestamp();
+
     /// <summary>Tells whether a card still waits, with nothing on it changed.</summary>
     /// <param name="key">The card's key.</param>
     /// <returns>True when the last read holds it.</returns>

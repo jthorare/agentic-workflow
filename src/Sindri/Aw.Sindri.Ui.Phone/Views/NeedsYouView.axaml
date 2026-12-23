@@ -30,6 +30,10 @@
                 <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />
                 <TextBlock Classes="phone-text" Text="{Binding Question}" TextWrapping="Wrap" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-caption" Text="Open Sindri on the computer to act on this." IsVisible="{Binding OnComputerOnly}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Why.Text, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="phone-problem" Margin="0" VerticalAlignment="Center" Text="{Binding Why.Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                  <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Close" Command="{Binding Why.Close}" />
+                </Grid>
                 <StackPanel Spacing="6" IsVisible="{Binding TakesReply}">
                   <TextBox x:Name="Typed" Text="{Binding Reply}" PlaceholderText="Your answer" TextWrapping="Wrap" />
                   <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Send answer" Command="{Binding SendReply}" IsEnabled="{Binding #Typed.Text, Converter={x:Static v:NeedsYouView.SaysSomething}}" />
