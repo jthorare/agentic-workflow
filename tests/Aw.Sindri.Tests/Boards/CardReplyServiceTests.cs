@@ -77,6 +77,23 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_send_whose_screen_cannot_be_read_needs_no_release_and_is_not_called_delivered()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Unchecked;
+
+        var first = await w.Reply(First);
+        var repeated = await w.Reply(First);
+        var next = await w.Reply(Second);
+
+        Assert.Equal("sent", first.Value.Outcome);
+        Assert.Equal("sent", repeated.Value.Outcome);
+        Assert.Equal("sent", next.Value.Outcome);
+        Assert.Equal(2, w.Terminal.Sent.Count);
+    }
+
+    [Fact]
     public async Task A_refusal_from_the_sender_is_recorded_and_frees_the_destination()
     {
         var w = await World.Start(_home.Path);

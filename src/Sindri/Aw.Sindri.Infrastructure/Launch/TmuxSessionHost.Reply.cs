@@ -35,25 +35,30 @@ internal sealed partial class TmuxSessionHost
         }
 
         var sent = await TypeThenEnter(host, line, cancellationToken).ConfigureAwait(false);
-        return sent == CardReplySend.Sent && !await LeftTheInputBox(host, line, cancellationToken).ConfigureAwait(false) ? CardReplySend.Unknown : sent;
+        return sent == CardReplySend.Sent ? await ReadBack(host, line, cancellationToken).ConfigureAwait(false) : sent;
     }
 
-    // True only on a screen that shows the input box without the text. Anything else (no box, a dialog, another agent's layout) is not proof.
-    private async ValueTask<bool> LeftTheInputBox(HostRef host, string line, CancellationToken cancellationToken)
+    // Sent: the input box shows without the text. Unknown: it still holds it. Unchecked: no screen or no box to read (a dialog, another agent's layout).
+    private async ValueTask<CardReplySend> ReadBack(HostRef host, string line, CancellationToken cancellationToken)
     {
         try
         {
             await Task.Delay(_submitPause, clock ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
             var shown = await Run(["capture-pane", "-p", "-t", OptionTarget(host)], cancellationToken, _callBudget).ConfigureAwait(false);
-            return shown.ExitCode == 0 && AgentInputBox.LetGoOf(shown.Output, line);
+            return (shown.ExitCode == 0 ? AgentInputBox.Holds(shown.Output, line) : null) switch
+            {
+                true => CardReplySend.Unknown,
+                false => CardReplySend.Sent,
+                null => CardReplySend.Unchecked,
+            };
         }
         catch (Win32Exception)
         {
-            return false;
+            return CardReplySend.Unchecked;
         }
         catch (OperationCanceledException)
         {
-            return false;
+            return CardReplySend.Unchecked;
         }
     }
 

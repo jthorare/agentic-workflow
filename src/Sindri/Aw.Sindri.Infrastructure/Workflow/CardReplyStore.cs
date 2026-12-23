@@ -41,7 +41,8 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
             {
                 var code = string.Equals(type, EventTypes.BoardCardReplyRejected, StringComparison.Ordinal) && events.Payload<BoardCardReplyRejected>(terminal) is { IsSuccess: true } rejected
                     ? rejected.Value.Code : null;
-                return Results.Success<SavedCardReply?>(new SavedCardReply(request.Value, type, code));
+                var unconfirmed = string.Equals(type, EventTypes.BoardCardReplied, StringComparison.Ordinal) && events.Payload<BoardCardReplied>(terminal) is { IsSuccess: true, Value.Unconfirmed: true };
+                return Results.Success<SavedCardReply?>(new SavedCardReply(request.Value, type, code) { Unconfirmed = unconfirmed });
             }
         }
 
@@ -77,7 +78,8 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
         public ValueTask<Result<LedgerAppend>> Claim(string canonical, string fingerprint, long resolvedThrough, LeaseGrant grant, CancellationToken cancellationToken) =>
             held.Claim(new ReplyDestination(canonical, fingerprint, resolvedThrough), grant, cancellationToken);
 
-        public ValueTask<Result<LedgerAppend>> Confirm(string text, LeaseGrant grant, CancellationToken cancellationToken) => held.Confirm(text, grant, cancellationToken);
+        public ValueTask<Result<LedgerAppend>> Confirm(string text, bool unconfirmed, LeaseGrant grant, CancellationToken cancellationToken) =>
+            held.Confirm(text, unconfirmed, grant, cancellationToken);
 
         public ValueTask<Result<LedgerAppend>> Reject(string code, LeaseGrant grant, CancellationToken cancellationToken) => held.Reject(code, grant, cancellationToken);
 

@@ -107,7 +107,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
 
         return saved.Outcome switch
         {
-            EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId, "delivered"),
+            EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId, saved.Unconfirmed ? "sent" : "delivered"),
             EventTypes.BoardCardReplyRejected => SindriErrors.InvalidInput.With($"{saved.Code}: this reply was refused; send it again with a new id"),
             EventTypes.BoardCardReplyReconciled => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
             _ => new ReplyToCardResponse(saved.Request.ReplyId, "uncertain"),
@@ -151,8 +151,11 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         switch (sent)
         {
             case CardReplySend.Sent:
-                var confirmed = await attempt.Confirm(text, grant, CancellationToken.None).ConfigureAwait(false);
-                return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, "delivered");
+            case CardReplySend.Unchecked:
+                // why: a screen with no box to read can't be checked by a person's release either, so it doesn't hold the destination
+                var unread = sent == CardReplySend.Unchecked;
+                var confirmed = await attempt.Confirm(text, unread, grant, CancellationToken.None).ConfigureAwait(false);
+                return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, unread ? "sent" : "delivered");
             case CardReplySend.Refused:
                 return await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false);
             case CardReplySend.Unknown:

@@ -6,11 +6,11 @@ internal static class AgentInputBox
     private const int ProbeLength = 30;
     private const char Rule = '─';
 
-    /// <summary>True when the screen shows the box and the box no longer holds <paramref name="line"/>.</summary>
+    /// <summary>Whether the box still holds <paramref name="line"/>.</summary>
     /// <param name="screen">The captured pane text.</param>
     /// <param name="line">The text that was typed.</param>
-    /// <returns>False also when no box can be read.</returns>
-    internal static bool LetGoOf(string screen, string line)
+    /// <returns>Null when no box can be read.</returns>
+    internal static bool? Holds(string screen, string line)
     {
         var rows = screen.Split('\n');
         var start = rows.Length - 1;
@@ -21,14 +21,14 @@ internal static class AgentInputBox
 
         if (start <= 0)
         {
-            return false;
+            return null;
         }
 
         var box = Squeeze(string.Concat(rows.Skip(start).TakeWhile(static row => !row.StartsWith(Rule)))[1..]);
         var probe = Squeeze(line);
 
         // why: an agent folds a long paste into a "[Pasted ...]" stand-in, which is still unsent text
-        return !box.Contains("[Pasted", StringComparison.Ordinal) && !box.Contains(probe[..Math.Min(ProbeLength, probe.Length)], StringComparison.Ordinal);
+        return box.Contains("[Pasted", StringComparison.Ordinal) || box.Contains(probe[..Math.Min(ProbeLength, probe.Length)], StringComparison.Ordinal);
     }
 
     // Claude Code draws '❯', Codex '›'.

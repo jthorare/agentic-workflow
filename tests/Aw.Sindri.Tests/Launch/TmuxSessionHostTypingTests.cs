@@ -56,7 +56,8 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     [InlineData("───\n› hello there\n\n───\n  model · dir\n", CardReplySend.Unknown)]
     [InlineData("───\n❯ hello\n  there\n───\n", CardReplySend.Unknown)]
     [InlineData("───\n› [Pasted Content 1500 chars]\n───\n", CardReplySend.Unknown)]
-    [InlineData("Allow this command?\n❯ 1. Yes\n  2. No\n", CardReplySend.Unknown)]
+    [InlineData("Allow this command?\n❯ 1. Yes\n  2. No\n", CardReplySend.Unchecked)]
+    [InlineData("│ > hello there │\n", CardReplySend.Unchecked)]
     public async Task A_reply_is_sent_only_when_the_input_box_let_go_of_it(string screen, CardReplySend expected)
     {
         var (host, _) = Recording(screen);

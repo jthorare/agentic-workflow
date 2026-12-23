@@ -11,4 +11,7 @@ public enum CardReplySend
 
     /// <summary>Some of it may have arrived.</summary>
     Unknown,
+
+    /// <summary>The line and Enter arrived, and no input box could be read to prove that the agent took it.</summary>
+    Unchecked,
 }
