@@ -8,29 +8,30 @@ using Aw.Sindri.Ui.Terminal;
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
 /// <summary>
-/// What a person sends into one terminal: keys, and a paste they may be asked about first. It all goes over the link that drew the picture on screen, in
-/// the order it was made. A link that drops takes its keys with it, so nothing typed here can reach the next one.
+/// What a person sends into one terminal: keys, and text of more than one line, which they are asked about first. It all goes over the link that drew the
+/// picture on screen, in the order it was made. A link that drops takes its keys with it, so nothing typed here can reach the next one.
 /// </summary>
 internal sealed class TerminalTyping
 {
     private readonly Action<string?> _say;
+    private readonly Action _typed;
     private readonly CancellationToken _whileOpen;
     private readonly TextBlock _question = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 8, 0) };
     private readonly DockPanel _ask = new() { IsVisible = false, Margin = new(0, 0, 0, 4) };
-    private (ITerminalLink Link, string Text)? _asked;
+    private (ITerminalLink Link, string Text)? _asked;   // kept only while the question is open
     private Task _sending = Task.CompletedTask;
 
-    internal TerminalTyping(Action<string?> say, CancellationToken whileOpen)
+    internal TerminalTyping(Action<string?> say, Action typed, CancellationToken whileOpen)
     {
-        (_say, _whileOpen) = (say, whileOpen);
-        Input = new TerminalInput(Send, () => _ = Paste()) { Enabled = false };
+        (_say, _typed, _whileOpen) = (say, typed, whileOpen);
+        Input = new TerminalInput(Type, Offer, () => _ = Paste()) { Enabled = false };
         BuildQuestion();
     }
 
     /// <summary>Gets the box and the key bar.</summary>
     internal TerminalInput Input { get; }
 
-    /// <summary>Gets the row that asks before a paste of more than one line.</summary>
+    /// <summary>Gets the row that asks before more than one line is sent.</summary>
     internal Control Question => _ask;
 
     /// <summary>Gets the link that takes what is typed, or null while nothing can be typed.</summary>
@@ -55,6 +56,12 @@ internal sealed class TerminalTyping
         }
     }
 
+    private void Type(string message)
+    {
+        _typed();
+        Send(message);
+    }
+
     private async Task After(Task before, ITerminalLink link, string message)
     {
         // why: one send that failed must not stop every key after it
@@ -71,6 +78,7 @@ internal sealed class TerminalTyping
 
     private async Task Paste()
     {
+        Ask(question: null);   // the tap is about what is on the clipboard now
         var link = Link;
         if (link is null || TopLevel.GetTopLevel(_ask)?.Clipboard is not { } clipboard)
         {
@@ -80,7 +88,17 @@ internal sealed class TerminalTyping
         var text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
 
         // why: iOS may ask first, and the link can drop meanwhile
-        if (text is not { Length: > 0 } || !ReferenceEquals(link, Link))
+        if (text is { Length: > 0 } && ReferenceEquals(link, Link))
+        {
+            Offer(text);
+        }
+    }
+
+    // Sends one line, and asks about more than one.
+    private void Offer(string text)
+    {
+        Ask(question: null);
+        if (Link is not { } link || text.Trim('\r', '\n').Length == 0)
         {
             return;
         }
@@ -91,16 +109,24 @@ internal sealed class TerminalTyping
             return;
         }
 
-        // why: the key shows nothing of what it sends, and a shell without bracketed paste runs every line. A lone line goes in without its end
-        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Length;
-        if (lines == 1)
+        // why: nothing shows what is about to be sent, and a shell without bracketed paste runs every line. A lone line goes in without its end
+        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+        if (lines.Length == 1)
         {
-            Send(TerminalSocketMessages.Paste(text.TrimEnd('\r', '\n')));
+            Type(TerminalSocketMessages.Paste(text.TrimEnd('\r', '\n')));
             return;
         }
 
         _asked = (link, text);
-        Ask(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Paste {lines} lines?"));
+        Ask(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Paste {lines.Length} lines? It starts with \"{Start(lines)}\"."));
+    }
+
+    // The first line that has something on it, cut to what fits beside the buttons.
+    private static string Start(string[] lines)
+    {
+        const int most = 40;
+        var line = new System.Globalization.StringInfo((lines.FirstOrDefault(static l => !string.IsNullOrWhiteSpace(l)) ?? string.Empty).Trim());
+        return line.LengthInTextElements > most ? line.SubstringByTextElements(0, most) + "\u2026" : line.String;
     }
 
     private void BuildQuestion()
@@ -112,12 +138,12 @@ internal sealed class TerminalTyping
         (yes.Focusable, no.Focusable) = (false, false);
         yes.Click += (_, _) =>
         {
-            if (_asked is { } asked && ReferenceEquals(asked.Link, Link))
+            var asked = _asked;
+            Ask(question: null);   // one tap sends once
+            if (asked is { } shown && ReferenceEquals(shown.Link, Link))
             {
-                Send(TerminalSocketMessages.Paste(asked.Text));
+                Type(TerminalSocketMessages.Paste(shown.Text));   // the text the question was about, whatever the clipboard holds now
             }
-
-            Ask(question: null);
         };
         no.Click += (_, _) => Ask(question: null);
         foreach (var button in new[] { no, yes })

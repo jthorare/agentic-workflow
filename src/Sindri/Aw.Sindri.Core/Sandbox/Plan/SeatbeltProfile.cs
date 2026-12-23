@@ -169,6 +169,7 @@ public static class SeatbeltProfile
                   + "(allow network-bind (local ip \"localhost:*\"))\n"
                   + "(allow network-inbound (local ip \"localhost:*\"))\n"
                   + "(allow network-outbound (remote ip \"localhost:*\"))"
+                  + (net.RemotePort is { } remote ? "\n" + string.Create(CultureInfo.InvariantCulture, $"(deny network-outbound (remote ip \"localhost:{remote}\"))") : string.Empty)
                 : Port(net.SindriPort) + "\n" + Port(net.ProxyPort) + (net.InferencePort is { } port ? "\n" + Port(port) : string.Empty);
 
     private static string Port(int port) => string.Create(CultureInfo.InvariantCulture, $"(allow network-outbound (remote ip \"localhost:{port}\"))");

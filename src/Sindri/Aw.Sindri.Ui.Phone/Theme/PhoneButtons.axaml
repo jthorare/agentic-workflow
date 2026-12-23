@@ -36,6 +36,11 @@
   <Style Selector="Button.phone /template/ ContentPresenter#PART_ContentPresenter > TextBlock">
     <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
   </Style>
+  <!-- The live terminal's buttons keep Fluent's look, which puts their words at the top of a button as high as a finger needs. -->
+  <Style Selector="DockPanel.terminal :is(Button)">
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
   <Style Selector="Button.phone:pressed"><Setter Property="Opacity" Value="0.7" /></Style>
   <Style Selector="Button.phone:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
   <Style Selector="Button.phone.primary">

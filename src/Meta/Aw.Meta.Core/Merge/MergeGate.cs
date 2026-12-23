@@ -4,7 +4,7 @@ using Aw.Meta.Core.Gate;
 namespace Aw.Meta.Core.Merge;
 
 /// <summary>The merge preconditions.</summary>
-public static class MergeGate
+public static partial class MergeGate
 {
     private const string NoGate = "no gate recorded for this pull request";
 
@@ -18,7 +18,7 @@ public static class MergeGate
         ArgumentNullException.ThrowIfNull(facts);
         if (facts.CiGate)
         {
-            return CiChecks(facts);
+            return facts.LocalReason is null ? CiChecks(facts) : LocalCiChecks(facts, facts.LocalReason);
         }
 
         var gate = facts.Gate;

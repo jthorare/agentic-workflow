@@ -17,11 +17,16 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 internal sealed class TerminalInput
 {
     private readonly Action<string> _send;
+    private readonly Action<string> _offer;
     private readonly ToggleButton _ctrl = new() { Content = "Ctrl" };
 
-    internal TerminalInput(Action<string> send, Action paste)
+    /// <summary>Makes the box and the bar.</summary>
+    /// <param name="send">Takes the message of one key or a short text.</param>
+    /// <param name="offer">Takes text that is too long for a key or has a line break, which a person may be asked about first.</param>
+    /// <param name="paste">Pastes the clipboard.</param>
+    internal TerminalInput(Action<string> send, Action<string> offer, Action paste)
     {
-        _send = send;
+        (_send, _offer) = (send, offer);
         // why: it lies under the terminal and is as big, unseen and untouched: a tap on the terminal gives it the keyboard
         Box = new TextBox { Opacity = 0, IsHitTestVisible = false };
         AutomationProperties.SetName(Box, "Terminal input");
@@ -94,15 +99,9 @@ internal sealed class TerminalInput
         where T : Button
     {
         (button.Focusable, button.MinHeight, button.MinWidth, button.Padding, button.Margin) = (false, 44, 0, new Thickness(0), new Thickness(1));
-        (button.HorizontalAlignment, button.HorizontalContentAlignment, button.VerticalContentAlignment) = (HorizontalAlignment.Stretch, HorizontalAlignment.Center, VerticalAlignment.Center);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
         AutomationProperties.SetName(button, name);
         return button;
-    }
-
-    private void Send(string message)
-    {
-        _ctrl.IsChecked = false;
-        _send(message);
     }
 
     // why: Ctrl with a key that has no chord would type that key alone, which is not what was asked for
@@ -125,26 +124,35 @@ internal sealed class TerminalInput
             return;
         }
 
-        if (string.Equals(text, "\n", StringComparison.Ordinal) || string.Equals(text, "\r", StringComparison.Ordinal))
+        if (string.Equals(text.ReplaceLineEndings("\n"), "\n", StringComparison.Ordinal))
         {
-            Send(TerminalSocketMessages.Key("Enter"));
+            Bare(TerminalSocketMessages.Key("Enter"));
         }
         else if (_ctrl.IsChecked == true)
         {
+            _ctrl.IsChecked = false;
             if (TerminalSocketMessages.FromKey("Ctrl+" + text, text: null) is { } chord)
             {
-                Send(chord);
+                _send(chord);
             }
-
-            _ctrl.IsChecked = false;
+        }
+        else if (text.Length > 1000 || text.AsSpan().ContainsAny('\r', '\n'))
+        {
+            // why: a line break typed as text runs the line at once, and dictation can hand over more than one key message holds
+            _offer(text);
         }
         else
         {
-            // why: a line break typed as text runs the line at once, and dictation can hand over more than one key message holds
-            var paste = text.Length > 1000 || (text.Length > 1 && text.AsSpan().ContainsAny('\r', '\n'));
-            Send(paste ? TerminalSocketMessages.Paste(text) : TerminalSocketMessages.Text(text));
+            _send(TerminalSocketMessages.Text(text));
         }
     }
+
+    // The key's name as TerminalSocketMessages reads it: "Ctrl+Alt+Shift+Tab".
+    private static string Name(KeyEventArgs e, bool ctrl) =>
+        (ctrl ? "Ctrl+" : string.Empty)
+        + (e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? "Alt+" : string.Empty)
+        + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? "Shift+" : string.Empty)
+        + e.Key;
 
     private void Pressed(KeyEventArgs e, Action paste)
     {
@@ -155,17 +163,20 @@ internal sealed class TerminalInput
             return;
         }
 
-        var name = (e.KeyModifiers.HasFlag(KeyModifiers.Control) || _ctrl.IsChecked == true ? "Ctrl+" : string.Empty)
-            + (e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? "Alt+" : string.Empty)
-            + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? "Shift+" : string.Empty)
-            + e.Key;
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || _ctrl.IsChecked == true;
 
         // why: with Ctrl on, a soft keyboard's letter arrives as text only, and is turned into the chord there
-        var chordFromTheBar = e.Key is >= Avalonia.Input.Key.A and <= Avalonia.Input.Key.Z && e.KeyModifiers == KeyModifiers.None;
-        if (!chordFromTheBar && TerminalSocketMessages.FromKey(name, text: null) is { } message)
+        var letter = e.Key is >= Avalonia.Input.Key.A and <= Avalonia.Input.Key.Z;
+        if ((letter && e.KeyModifiers == KeyModifiers.None) || TerminalSocketMessages.FromKey(Name(e, ctrl), text: null) is not { } message)
         {
-            e.Handled = true;
-            Send(message);
+            return;
+        }
+
+        e.Handled = true;
+        _ctrl.IsChecked = false;
+        if (letter || !ctrl)   // why: only a letter has a Ctrl chord; Ctrl+Return would go out as a plain Return, which nobody pressed
+        {
+            _send(message);
         }
     }
 }
