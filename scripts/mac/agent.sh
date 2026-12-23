@@ -304,8 +304,9 @@ agent_start() {
 agent_stop() {
   owner_only || return 1
   [ -d "$A" ] || { echo "the agent does not run"; return 0; }
+  agent_lock || { echo "the agent's state is locked; try again"; return 1; }
   rm -f "$A/on"; end_watch; tmux_ kill-server
-  aput state "off $(now_)"; ev "agent: stopped"; echo "stopped. The item in hand stays on disk: agent start goes on with it."
+  aput state "off $(now_)"; ev "agent: stopped"; agent_unlock; echo "stopped. The item in hand stays on disk: agent start goes on with it."
 }
 agent_status() {
   local s since
@@ -340,7 +341,9 @@ agent_tick() {
   local now last; now=$(now_); last=$(anum tick)
   [ $((now - last)) -ge "$poll" ] || [ "$last" -gt "$now" ] || return 0
   aput tick "$now"; agent_lock || return 0
-  tick_ "$now" $((now - last)); agent_unlock
+  # A stop can finish while this tick waits for the lock. Never relaunch after it.
+  if [ -f "$A/on" ]; then tick_ "$now" $((now - last)); fi
+  agent_unlock
 }
 tick_() {
   local now=$1 gap=$2 st input reset stamp idle=0 seen acc first n

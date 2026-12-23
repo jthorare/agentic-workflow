@@ -41,6 +41,15 @@ stop() { hook Stop "$(st session)"; }
 tick() { echo $(($(date +%s) - ${1:-120})) >"$A/tick"; box agent tick; }   # tick [SECONDS since the last one]
 idle_min() { local s; s=$(cut -d' ' -f1 "$A/idle"); echo "$s $(($1 * 60))" >"$A/idle"; }   # it sat idle for so long already
 crash() { touch "$C/exit"; sleep 0.6; rm "$C/exit"; }
+# tmux returns before fake-claude.py records its arguments. Wait for the expected launch, never start one here.
+wait_for_launch() {
+  local i
+  for i in $(seq 100); do
+    if [ -f "$C/args" ] && [ "$(wc -l <"$C/args")" -ge "$1" ]; then return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
 fresh() { # a running session with nothing to do
   if [ -n "$WAIT" ]; then kill "$WAIT" 2>/dev/null; wait "$WAIT" 2>/dev/null; WAIT=""; fi
   tm kill-server; rm -rf "$A" "$B/runs" "$B/STOP" "$B/events.log" "$C"; mkdir -p "$C"; echo '[]' >"$F/gh/issues.json"; rm -f "$F/api.exit"; calls_reset
@@ -148,6 +157,24 @@ fresh; red_run aaa; touch "$C/nobox"; screen above "Do you want to proceed?  1. 
 check "a question: never answered, not one key typed" test ! -e "$C/keys"; check "the owner hears it once" test "$(notes "question on screen")" -eq 1; box agent status; expect "status" 0 "asks-you"
 fresh; red_run aaa; screen status ""; tick; idle_min 11; tick; check "a state it can't read: not one key typed" test ! -e "$C/keys"; box agent status; expect "status" 0 "unclear"
 
+echo "== the recorded Claude limit strings in a tmux pane"
+fresh
+for i in 0 1 2; do
+  msg=$(jq -r ".claude[$i]" "$ROOT/tests/fixtures/judge/usage-limit/limit-strings.json")
+  screen above "  ⎿  $msg"; tick
+  check "recorded stop $i" test "$(st state | cut -d' ' -f1)" = limited
+  case $i in
+    0) zone=America/Los_Angeles; clock=02:50 ;;
+    1) zone=America/Los_Angeles; clock=22:00 ;;
+    2) zone=UTC; clock=17:00 ;;
+  esac
+  reset=$(st limit | cut -d' ' -f1)
+  check "reset clock $i" test "$(TZ=$zone python3 -c 'import sys,time; print(time.strftime("%H:%M", time.localtime(int(sys.argv[1]))))' "$reset")" = "$clock"
+  screen above "$msg
+⏺ back at work"; tick
+  check "a later turn clears stop $i" test ! -e "$A/limit"
+done
+
 echo "== a usage limit"
 fresh; red_run aaa; box next; R=$(($(date +%s) + 7200)); screen above "  You've hit your session limit · resets $(python3 -c "import time; print(time.strftime('%b %d, %I:%M%p', time.localtime($R)))")"; tick; tick; idle_min 30; tick
 check "waits" test "$(sent)" = 0; box agent status; expect "status" 0 "limited"; check "knows when it ends" test $((R - $(cut -d' ' -f1 "$A/limit"))) -lt 60
@@ -170,10 +197,11 @@ box agent show; expect "show: why, and the line marked" 0 "NU1301" '<untrusted s
 
 echo "== a crash"
 fresh; red_run aaa; box next; box agent step "half way"; ID=$(st session); crash; box agent status; expect "status" 0 "gone"
-tick; sleep 0.8; check "started again with its session" grep -qF -- "\"--resume\", \"$ID\"" "$C/args"; check "with the wake line, since there is work" test "$(tail -n 1 "$C/args" | grep -c "macbox.sh next")" = 1; hook SessionStart "$ID" resume; expect "which knows the item" 0 "runs/aaa" "half way"
-for _ in 1 2 3 4; do crash; tick; sleep 0.6; done; check "three restarts, then it stays down" test "$(wc -l <"$C/args")" -eq 4; check "one notification" test "$(notes "3 restarts")" -eq 1
+tick; wait_for_launch 2; check "started again with its session" grep -qF -- "\"--resume\", \"$ID\"" "$C/args"; check "with the wake line, since there is work" test "$(tail -n 1 "$C/args" | grep -c "macbox.sh next")" = 1; hook SessionStart "$ID" resume; expect "which knows the item" 0 "runs/aaa" "half way"
+for count in 3 4; do crash; tick; wait_for_launch "$count"; done
+for _ in 1 2; do crash; tick; sleep 0.6; done; check "three restarts, then it stays down" test "$(wc -l <"$C/args")" -eq 4; check "one notification" test "$(notes "3 restarts")" -eq 1
 fresh; watcher; crash; tick; sleep 1.5; check_not "the old process's watcher ends" kill -0 "$WAIT"; WAIT=""
-fresh; rm "$T/transcript"; crash; tick; sleep 0.8; check "no transcript to go on from: a new session" test "$(grep -c -- --session-id "$C/args")" = 2
+fresh; rm "$T/transcript"; crash; tick; wait_for_launch 2; check "no transcript to go on from: a new session" test "$(grep -c -- --session-id "$C/args")" = 2
 
 echo "== with the box"
 fresh; conf POLL 1; conf MAIN_EVERY_HOURS 0; conf AGENT_STUCK_MINUTES 0; red_run aaa; git init -q --bare "$T/gh.git"; echo "url.$T/gh.git.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"
@@ -181,4 +209,23 @@ crash; : >"$C/gitenv"; box pause; env -u GIT_CONFIG_GLOBAL HOME="$H" PATH="$MAC/
 for _ in $(seq 60); do [ "$(sent)" != 0 ] && break; sleep 0.25; done; check "the daemon's loop is the supervisor, also while the box is paused" test "$(sent)" -ge 1
 for _ in $(seq 40); do [ -s "$C/gitenv" ] && break; sleep 0.25; done; check "the session the box starts keeps your git config" test "$(sort -u "$C/gitenv")" = unset
 kill "$LOOP"; wait "$LOOP" 2>/dev/null; LOOP=""; box agent stop; expect "off" 0 "stopped"; check_not "no Claude left" tm has-session -t agent; check "the item stays on disk" test -s "$A/item"
+echo "== a tick waiting when the owner stops"
+(
+  MACBOX=$B; poll=1
+  # shellcheck source=scripts/mac/agent.sh
+  . "$ROOT/scripts/mac/agent.sh"
+  # Pause the tick at lock acquisition. Let stop take the lock first.
+  agent_lock() {
+    if [ -f "$A/stop-first" ]; then rm "$A/stop-first"; agent_stop >/dev/null; fi
+    mkdir "$A/lock"
+  }
+  end_watch() { [ -d "$A/lock" ] && touch "$A/stopped-under-lock"; }
+  tmux_() { :; }
+  ev() { :; }
+  tick_() { touch "$A/ticked"; }
+  rm -f "$A/tick"; touch "$A/on" "$A/stop-first"; agent_tick
+)
+check "stop holds the lock through shutdown" test -f "$A/stopped-under-lock"
+check "no restart after stop" test ! -e "$A/ticked"
+check "the tick released the lock" test ! -e "$A/lock"
 finish
