@@ -249,7 +249,7 @@ public sealed class PhoneTerminalTypingTests
             var link = _terminals.Add();
             using var terminal = Open();
             var window = await Live(terminal, link);
-            var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+            var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
 
             (window.Width, window.Height) = (width, height * 0.6);   // the keyboard takes about 40% and PhoneView lifts the page by it
             Dispatcher.UIThread.RunJobs();   // the wait below can already be true on the old layout
@@ -294,7 +294,7 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
         var box = Named<TextBox>(terminal, "Terminal input");
         _ = Named<Button>(terminal, "Esc").Focus();
         link.Say(Screen(80));
@@ -423,15 +423,15 @@ public sealed class PhoneTerminalTypingTests
         var link = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
         var times = new List<double>();
         for (var i = 0; i < 100; i++)
         {
-            var (before, rows) = (scroll.Extent.Height, 41 + (i % 2));
+            var (before, rows) = (pane.Bounds.Height, 41 + (i % 2));
             var watch = Stopwatch.StartNew();
             window.KeyTextInput("a");
             link.Say(Screen(rows));
-            while (scroll.Extent.Height == before)
+            while (pane.Bounds.Height == before)
             {
                 Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "no echo on screen");
                 Dispatcher.UIThread.RunJobs();
