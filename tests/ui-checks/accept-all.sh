@@ -75,13 +75,12 @@ d ready --wait-ms 120000 >/dev/null 2>&1 || setup_fail "the app's driver never a
 d window --width 1280 --height 900 >/dev/null 2>&1 || setup_fail "could not size the window"
 d click --type ListBoxItem --name Context >/dev/null 2>&1 || setup_fail "no Context tab"
 
-# Step 1: Self scheduling's Why drill lists the two suggested pages; its button opens the sheet over them, every row ticked.
+# Step 1: Self scheduling's Pages tab lists the two suggested pages; its button opens the sheet over them, every row ticked.
 d wait-for --type TextBlock --contains "Self scheduling" --state visible --wait-ms 60000 >/dev/null 2>&1 \
   || fail "step 1: the Context page did not open on the concept list (no 'Self scheduling' card)"
 click_card "Self scheduling" || fail "step 1: could not click the Self scheduling card"
-poll_vis Button "Open the Why band" || fail "step 1: no 'Open the Why band' button inside the concept"
-d click --type Button --name "Open the Why band" >/dev/null 2>&1 || fail "step 1: could not click 'Open the Why band'"
-poll_vis Button "Accept all suggested (2)" || fail "step 1: the Why drill shows no 'Accept all suggested (2)' button"
+open_pages_tab || fail "step 1: no Pages tab with pages inside the concept"
+poll_vis Button "Accept all suggested (2)" || fail "step 1: the Pages tab shows no 'Accept all suggested (2)' button"
 d click --type Button --name "Accept all suggested (2)" >/dev/null 2>&1 || fail "step 1: could not click 'Accept all suggested (2)'"
 poll_vis Button "Save all and approve" || fail "step 1: the sheet shows no 'Save all and approve' button"
 mapfile -t ticks < <(ids_of CheckBox "Add ")
@@ -126,4 +125,4 @@ mapfile -t billing < <(ids_of CheckBox "Add " "Billing")
 [ "${#billing[@]}" -eq 1 ] && checked "${billing[0]}" || fail "step 4: the Billing overview row is not ticked"
 text_vis "Not added: this page has no actions to link a concept to" || fail "step 4: the page with no actions does not say why it is not added"
 d screenshot --out "$OUT/accept-all-no-concept.png" >/dev/null 2>&1 || true
-echo "PASS: Why drill -> Accept all suggested -> Save all and approve (2 clicks) wrote and approved both pages; Pages in no concept -> Accept all suggested shows a picker per row, Billing overview pre-picked ($OUT)"
+echo "PASS: Pages tab -> Accept all suggested -> Save all and approve (2 clicks) wrote and approved both pages; Pages in no concept -> Accept all suggested shows a picker per row, Billing overview pre-picked ($OUT)"

@@ -153,3 +153,15 @@ ctx_geometry() {
 
 # lt A B: true when A < B (decimals).
 lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a < b) }'; }
+
+# open_pages_tab: the opened concept's "Pages N" tab, which holds the Pages and actions section (the tab is disabled at "Pages 0").
+# The Why drill that used to show the section beside the canvas is no longer reachable from a concept (#3674).
+open_pages_tab() {
+  local name
+  for _ in $(seq 1 30); do
+    name="$(timeout 120 "$DRIVER" search --type Button --limit 80 2>/dev/null | jq -r 'first(.matches[] | select(.visible and ((.name // "") | test("^Pages [1-9]"))) | .name) // empty')"
+    if [ -n "$name" ]; then timeout 120 "$DRIVER" click --type Button --name "$name" >/dev/null 2>&1; return; fi
+    sleep 1
+  done
+  return 1
+}

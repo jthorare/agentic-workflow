@@ -2,11 +2,11 @@
 # tests/ui-checks/gh-1701-proof.sh — #1701's pages proof in the real app: a named page whose action relates to two concepts, navigated
 # both ways, still there after a new map version. (The concept-list half, pin -> rebuild, needs a built map: a refresh replaces this
 # fixture's imported one.) Step 2 opens Self scheduling's
-# Why drill and names a page, "Week schedule", whose action "Submit a schedule" relates to Self scheduling and Billing (Save and
+# Pages tab and names a page, "Week schedule", whose action "Submit a schedule" relates to Self scheduling and Billing (Save and
 # approve; Billing is picked as the first visible item of "Relate to another concept", which assumes it is the only concept offered
 # there; step 2 fails on the "Relates to Billing" box if another concept gets picked). Step 3 opens the action from the Pages and
 # actions section: its panel's Relates to lists both concepts. Step 4 opens
-# Billing's Why drill: the same page is listed there. Step 5 imports a new map version (`context whole concepts`, then `pages` again)
+# Billing's Pages tab: the same page is listed there. Step 5 imports a new map version (`context whole concepts`, then `pages` again)
 # and checks the page is still under both concepts.
 # It drives the REAL sindri-ui (UI driver, docs/csharp/ui-driver.md) against a guarded fixture home (context-lib.sh: sindri-ui-fixture.sh
 # up + context up, then `context whole pages`). Every driver call has `timeout 120`; a timeout is a setup failure.
@@ -42,13 +42,12 @@ click_card() {
   [ -n "$id" ] || return 1
   d click --node-id "$id" >/dev/null 2>&1
 }
-# Back to the concept list (the crumb), then into concept $1's Why drill.
-open_why() {
+# Back to the concept list (the crumb), then into concept $1's Pages tab.
+open_pages() {
   { visible --type Button --name "Concepts" && d click --type Button --name "Concepts" >/dev/null 2>&1; } || click_card "Concepts" || true   # the crumb
   wait_visible 30 --type TextBlock --contains "$1" || return 1
   click_card "$1" || return 1
-  wait_visible 30 --type Button --name "Open the Why band" || return 1
-  d click --type Button --name "Open the Why band" >/dev/null 2>&1 || return 1
+  open_pages_tab || return 1
   wait_visible 30 --type Button --name "New page"
 }
 
@@ -69,8 +68,8 @@ d wait-for --type TextBlock --contains "Self scheduling" --state visible --wait-
   || setup_fail "the Context page did not open on the concept list (no 'Self scheduling' card)"
 frame 0-concepts
 
-# Step 2: Self scheduling's Why drill -> New page "Week schedule", action "Submit a schedule" relating to both concepts -> Save and approve.
-open_why "Self scheduling" || { frame 2-no-drill; fail "step 2: Self scheduling's Why drill shows no New page (texts in $OUT/2-no-drill-texts.txt)"; }
+# Step 2: Self scheduling's Pages tab -> New page "Week schedule", action "Submit a schedule" relating to both concepts -> Save and approve.
+open_pages "Self scheduling" || { frame 2-no-drill; fail "step 2: Self scheduling's Pages tab shows no New page (texts in $OUT/2-no-drill-texts.txt)"; }
 frame 2-drill
 d click --type Button --name "New page" >/dev/null 2>&1 || fail "step 2: could not click New page"
 d wait-for --type TextBox --name "Name" --state visible --wait-ms 30000 >/dev/null 2>&1 || fail "step 2: the page sheet has no Name field"
@@ -109,9 +108,9 @@ for c in "Self scheduling" "Billing"; do
 done
 d click --type Button --name "Close (Esc)" >/dev/null 2>&1 || true
 
-# Step 4: from the other concept: Billing's Why drill lists the same page.
-open_why "Billing" || { frame 4-no-drill; fail "step 4: Billing's Why drill did not open (texts in $OUT/4-no-drill-texts.txt)"; }
-wait_visible 30 --type Button --name "Edit page: Week schedule" || { frame 4-no-page; fail "step 4: Billing's Why drill does not list Week schedule (texts in $OUT/4-no-page-texts.txt)"; }
+# Step 4: from the other concept: Billing's Pages tab lists the same page.
+open_pages "Billing" || { frame 4-no-drill; fail "step 4: Billing's Pages tab did not open (texts in $OUT/4-no-drill-texts.txt)"; }
+wait_visible 30 --type Button --name "Edit page: Week schedule" || { frame 4-no-page; fail "step 4: Billing's Pages tab does not list Week schedule (texts in $OUT/4-no-page-texts.txt)"; }
 sleep 1
 frame 4-billing-drill
 
@@ -132,8 +131,8 @@ done
 echo "v$before -> v$now" >"$OUT/5-versions.txt"
 visible --type Button --name "Concepts" && d click --type Button --name "Concepts" >/dev/null 2>&1
 for c in "Self scheduling" "Billing"; do
-  open_why "$c" || { frame "5-no-drill"; fail "step 5: $c's Why drill did not open after the new map version"; }
-  wait_visible 30 --type Button --name "Edit page: Week schedule" || { frame 5-lost-page; fail "step 5: after the new map version $c's Why drill does not list Week schedule (texts in $OUT/5-lost-page-texts.txt)"; }
+  open_pages "$c" || { frame "5-no-drill"; fail "step 5: $c's Pages tab did not open after the new map version"; }
+  wait_visible 30 --type Button --name "Edit page: Week schedule" || { frame 5-lost-page; fail "step 5: after the new map version $c's Pages tab does not list Week schedule (texts in $OUT/5-lost-page-texts.txt)"; }
 done
 frame 5-after-rebuild
 echo "PASS: Week schedule's action relates to Self scheduling and Billing and is reached from both; the page survives a new map version (frames in $OUT)"
