@@ -169,6 +169,24 @@ public sealed class PhoneMateTests
         Assert.Equal((2, 0), (_starts, _restarts));
     }
 
+    [Fact]
+    public async Task A_mate_that_turns_out_stale_drops_cannot_tell_and_offers_restart()
+    {
+        _status = Status("stopped");
+        _restarted = new Kernel.Error("SND-MATE-008", Kernel.ErrorKind.Unavailable, "Sindri can't tell right now whether the Mate is running.");
+        using var mate = Mate();
+        mate.Shown(on: true);
+        await mate.Refresh(Cancel);
+        await mate.Act.Run();
+        await mate.Confirm.Run();
+
+        _status = Status("stale");
+        await mate.Refresh(Cancel);
+
+        Assert.Equal("Restart", mate.ActionLabel);
+        Assert.StartsWith("The Mate is left from before", mate.Message, StringComparison.Ordinal);
+    }
+
     // why: a button drawn from a state that couldn't be read would act on a guess
     [Theory]
     [InlineData(false)]
