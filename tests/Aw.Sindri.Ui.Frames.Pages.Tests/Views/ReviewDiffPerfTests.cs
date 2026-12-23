@@ -25,8 +25,11 @@ public sealed class ReviewDiffPerfTests : FrameHost
     private const int LinesPerFile = 100;
     private const int ScrollStep = 600;
 
-    // why: a step costs the same at any length of diff, so a whole walk of the unfolded page was 690 steps and over a minute on CI. Rows that are never cleared still pass 200 after a few jumps.
-    private const int Samples = 60;
+    // why: the walk of the whole unfolded page is 690 steps and took up to 85 s on CI in one test, so each test walks one stretch of it.
+    private const int Parts = 5;
+
+    /// <summary>One case per stretch of the walk.</summary>
+    public static TheoryData<int> EveryPart => new(Enumerable.Range(0, Parts));
 
     private static ScrollViewer PageScroller(Window window) => window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.GetVisualDescendants().OfType<Control>().Any(c => c.Name == "ReviewDiffRows"));
 
@@ -40,14 +43,18 @@ public sealed class ReviewDiffPerfTests : FrameHost
         }
     }
 
-    private static long Scroll(Window window, double by, out int steps, out int mostBuilt)
+    /// <summary>The stretches the scroll positions 0 to <paramref name="positions"/> are cut into, each from its first position up to, not including, the next one's.</summary>
+    private static (int From, int To)[] Stretches(int positions) => [.. Enumerable.Range(0, Parts).Select(i => (i * positions / Parts, (i + 1) * positions / Parts))];
+
+    // Scrolls the positions from "from" up to "to" (null: the page's end, as it is while scrolling), one step each.
+    private static long Scroll(Window window, int from, int? to, out int steps, out int mostBuilt)
     {
         var scroller = PageScroller(window);
         var timer = Stopwatch.StartNew();
         (steps, mostBuilt) = (0, 0);
-        for (var y = 0.0; y < scroller.Extent.Height; y += by)
+        for (var i = from; to is { } end ? i < end : i * (double)ScrollStep < scroller.Extent.Height; i++)
         {
-            scroller.Offset = new Vector(0, y);
+            scroller.Offset = new Vector(0, i * (double)ScrollStep);
             Settle(window);
             steps++;
             mostBuilt = Math.Max(mostBuilt, Built(window));
@@ -70,7 +77,7 @@ public sealed class ReviewDiffPerfTests : FrameHost
 
         var diff = shell.ReviewPage.Diff;
         var folded = diff.Groups.SelectMany(static g => g.Files).Count(static f => f.IsFolded);
-        var scroll = Scroll(window, ScrollStep, out var steps, out var mostBuilt);
+        var scroll = Scroll(window, 0, null, out var steps, out var mostBuilt);
         Report(string.Create(CultureInfo.InvariantCulture, $"folded-by-budget: {Files} files, {Files * LinesPerFile} lines; {folded} start folded, {diff.Rows.Count} rows; open {open} ms; scroll the whole page {scroll} ms in {steps} steps of {ScrollStep} px (most lines built at once {mostBuilt})"));
 
         Assert.Equal(Files - 15, folded);
@@ -78,8 +85,9 @@ public sealed class ReviewDiffPerfTests : FrameHost
         Assert.True(mostBuilt < 200, string.Create(CultureInfo.InvariantCulture, $"{mostBuilt} lines were built at once"));
     });
 
-    [Fact]
-    public Task Unfolding_every_file_of_the_same_diff_still_builds_only_the_rows_in_view() => OnUi(async () =>
+    [Theory]
+    [MemberData(nameof(EveryPart))]
+    public Task Unfolding_every_file_of_the_same_diff_still_builds_only_the_rows_in_view(int part) => OnUi(async () =>
     {
         Server.ReviewPageAnswer = new RouteAnswer(HttpStatusCode.OK, ReviewDiffFixture.BigDiff(Files, LinesPerFile));
         var (window, shell) = await Connected(width: 1440, height: 900);
@@ -95,9 +103,16 @@ public sealed class ReviewDiffPerfTests : FrameHost
 
         Settle(window);
         var unfold = timer.ElapsedMilliseconds;
-        var by = Math.Max(ScrollStep, PageScroller(window).Extent.Height / Samples);
-        var scroll = Scroll(window, by, out var steps, out var mostBuilt);
-        Report(string.Create(CultureInfo.InvariantCulture, $"all-unfolded: {shell.ReviewPage.Diff.Rows.Count} rows; unfold all {unfold} ms; scroll the whole page {scroll} ms in {steps} jumps of {by:F0} px (most lines built at once {mostBuilt})"));
+        var positions = (int)Math.Ceiling(PageScroller(window).Extent.Height / ScrollStep);
+        var stretches = Stretches(positions);
+        Assert.Equal(0, stretches[0].From);
+        Assert.All(stretches.Zip(stretches.Skip(1)), static pair => Assert.Equal(pair.First.To, pair.Second.From));
+        Assert.Equal(positions, stretches[^1].To);
+
+        // The last stretch runs to the page's end as it is by then, so a page that grew while scrolling is still walked to the bottom.
+        var (from, to) = stretches[part];
+        var scroll = Scroll(window, from, part == Parts - 1 ? null : to, out var steps, out var mostBuilt);
+        Report(string.Create(CultureInfo.InvariantCulture, $"all-unfolded part {part}: {shell.ReviewPage.Diff.Rows.Count} rows; unfold all {unfold} ms; positions {from} to {from + steps} of {positions} in {scroll} ms (most lines built at once {mostBuilt})"));
 
         Assert.True(mostBuilt < 200, string.Create(CultureInfo.InvariantCulture, $"{mostBuilt} lines were built at once"));
     });
