@@ -62,15 +62,6 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets a value indicating whether the button that opens the terminal shows.</summary>
     public bool OffersTerminal => Mate.IsRunning && !_opened;
 
-    /// <summary>Gets how many of the two columns the chat takes.</summary>
-    public int ChatSpan => ShowsTerminal ? 1 : 2;
-
-    /// <summary>Gets the column the terminal starts in.</summary>
-    public int TerminalColumn => IsWide ? 1 : 0;
-
-    /// <summary>Gets how many of the two columns the terminal takes.</summary>
-    public int TerminalSpan => IsWide ? 1 : 2;
-
     /// <summary>The tab of one computer.</summary>
     /// <param name="context">What it is made from.</param>
     /// <returns>The view model.</returns>
@@ -136,7 +127,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         Mate.WantsTerminal = _opened;
         Chat.IsOff = !Mate.IsRunning;
         Chat.Shown(_on && Mate.IsRunning && ShowsChat);
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal), nameof(ChatSpan), nameof(TerminalColumn), nameof(TerminalSpan)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal)])
         {
             OnChanged(name);
         }

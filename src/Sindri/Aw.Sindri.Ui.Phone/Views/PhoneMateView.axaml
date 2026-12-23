@@ -25,11 +25,11 @@
         </StackPanel>
       </Border>
     </StackPanel>
-    <Grid ColumnDefinitions="*,*">
+    <!-- One pane takes the whole width; two share it. -->
+    <UniformGrid Rows="1">
       <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                      Grid.ColumnSpan="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ChatSpan, FallbackValue=2}"
                       IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsChat, FallbackValue=True}" />
-      <ContentControl Content="{Binding Mate.Pane}" Grid.Column="{Binding TerminalColumn}" Grid.ColumnSpan="{Binding TerminalSpan}" IsVisible="{Binding ShowsTerminal}" />
-    </Grid>
+      <ContentControl Content="{Binding Mate.Pane}" IsVisible="{Binding ShowsTerminal}" />
+    </UniformGrid>
   </DockPanel>
 </UserControl>

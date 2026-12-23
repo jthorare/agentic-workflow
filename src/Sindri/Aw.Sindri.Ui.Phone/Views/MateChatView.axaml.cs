@@ -47,7 +47,7 @@ internal sealed partial class MateChatView : UserControl
     // why: under a keyboard little height is left, and the box takes at most half of it, so that the reason for a refusal shows too
     private void Fit(Size room)
     {
-        Resources["Mate.BubbleWidth"] = Math.Min(Widest, room.Width * Share);
+        Resources["Mate.BubbleWidth"] = Math.Min(Widest, Math.Floor(room.Width * Share));
         Message.MaxHeight = Math.Clamp(room.Height / 2, LowestBox, TallestBox);
     }
 

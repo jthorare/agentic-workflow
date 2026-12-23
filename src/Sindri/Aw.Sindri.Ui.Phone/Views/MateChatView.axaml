@@ -57,8 +57,9 @@
       </StackPanel>
     </ScrollViewer>
     <Panel>
-      <ScrollViewer x:Name="Scroll" Classes.off="{Binding IsOff}" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel>
+      <!-- The scroll bar stands in the page's edge, not on your messages. -->
+      <ScrollViewer x:Name="Scroll" Margin="0,0,-12,0" Classes.off="{Binding IsOff}" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,12,0">
           <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
           <ItemsControl x:Name="Talk" ItemsSource="{Binding Lines}">
             <ItemsControl.DataTemplates>
