@@ -17,7 +17,7 @@
         <TextBlock Classes="phone-text" Text="This phone's key may still be on the install it knew. The remove screen names that install until you remove this computer." />
         <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" Text="{Binding Detail}" /></Border>
         <!-- The safe answer is the filled one and comes first, as when a fingerprint changed. -->
-        <Button Classes="phone primary" Content="Cancel" Command="{Binding Cancel}" />
+        <Button Classes="phone primary" Content="Don't connect" Command="{Binding Cancel}" />
         <Button Classes="phone" Content="Use this install" Command="{Binding Use}" />
       </StackPanel>
     </ScrollViewer>
