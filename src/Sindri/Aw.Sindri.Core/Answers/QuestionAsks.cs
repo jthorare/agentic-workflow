@@ -75,7 +75,7 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
     /// <summary>The workflow that waits for the answer: null for a node outside a loop (the run's own workflow), else the batch child the item's question recorded.</summary>
     /// <param name="answer">The answer.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>The workflow's id or null, or SND-GRAPH-130 when the item asked nothing or is answered.</returns>
+    /// <returns>The workflow's id or null, or SND-GRAPH-130 when the item asked nothing. An answered item keeps its workflow: only that workflow can say whether this is the answer it took (issue 5659).</returns>
     public async ValueTask<Result<string?>> Batch(GraphAnswer answer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -99,18 +99,12 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
         var batch = row.Value is { } seen ? Results.Success(seen.BatchWorkflow) : await FromLedger(answer, cancellationToken).ConfigureAwait(false);
         return batch.IsError || batch.Value is not null
             ? batch
-            : SindriErrors.GraphNotWaiting.With($"'{answer.Node.Value}' asked nothing for item {item.ToString(CultureInfo.InvariantCulture)} (or it was answered already)");
+            : SindriErrors.GraphNotWaiting.With($"'{answer.Node.Value}' asked nothing for item {item.ToString(CultureInfo.InvariantCulture)}");
     }
 
-    // The batch workflow the item's 'workflow.question' names, or null when it asked nothing or its 'workflow.answered' is there.
+    // The batch workflow the item's 'workflow.question' names, or null when it asked nothing.
     private async ValueTask<Result<string?>> FromLedger(GraphAnswer answer, CancellationToken cancellationToken)
     {
-        var answered = await ledger.ByKey(Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
-        if (answered.IsError || answered.Value is not null)
-        {
-            return answered.IsError ? answered.Error : (string?)null;
-        }
-
         var asked = await ledger.ByKey(Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
         if (asked.IsError || asked.Value is null)
         {
