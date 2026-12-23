@@ -32852,3 +32852,19 @@ static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
+Aw.Sindri.Core.Reviews.ReviewCi.NotRead = 4 -> Aw.Sindri.Core.Reviews.ReviewCi
+const Aw.Sindri.Core.Events.EventTypes.ReviewCiChanged = "review.ci.changed" -> string!
+Aw.Sindri.Core.Events.ReviewCiChanged
+Aw.Sindri.Core.Events.ReviewCiChanged.<Clone>$() -> Aw.Sindri.Core.Events.ReviewCiChanged!
+Aw.Sindri.Core.Events.ReviewCiChanged.Pulls.get -> int
+Aw.Sindri.Core.Events.ReviewCiChanged.Pulls.init -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Events.ReviewCiChanged.At.init -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.ReviewCiChanged(int Pulls, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.Deconstruct(out int Pulls, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Events.ReviewCiChanged.Equals(Aw.Sindri.Core.Events.ReviewCiChanged? other) -> bool
+override Aw.Sindri.Core.Events.ReviewCiChanged.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.ReviewCiChanged.GetHashCode() -> int
+override Aw.Sindri.Core.Events.ReviewCiChanged.ToString() -> string!
+static Aw.Sindri.Core.Events.ReviewCiChanged.operator !=(Aw.Sindri.Core.Events.ReviewCiChanged? left, Aw.Sindri.Core.Events.ReviewCiChanged? right) -> bool
+static Aw.Sindri.Core.Events.ReviewCiChanged.operator ==(Aw.Sindri.Core.Events.ReviewCiChanged? left, Aw.Sindri.Core.Events.ReviewCiChanged? right) -> bool

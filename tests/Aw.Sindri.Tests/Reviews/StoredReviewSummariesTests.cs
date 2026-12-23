@@ -70,14 +70,13 @@ public sealed class StoredReviewSummariesTests : IDisposable
     }
 
     [Fact]
-    public async Task A_new_head_shows_the_older_heads_summary_and_asks_for_its_own()
+    public async Task A_new_head_shows_nothing_of_the_older_head_and_asks_for_its_own()   // the older commit's green under the new commit's row is a wrong answer
     {
-        var older = Summary(Old, ReviewCi.Fail);
-        await Store(older);
+        await Store(Summary(Old, ReviewCi.Pass));
 
         var read = await _stored.Read([Pull(url: Link)], review: null, Token);
 
-        Assert.Equal(older, read[("acme/api", 1)]);
+        Assert.Empty(read);
         Assert.Equal(Head, Assert.Single((await _behind.Next(Token)).Pulls).HeadSha);
     }
 
@@ -103,5 +102,19 @@ public sealed class StoredReviewSummariesTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(1));
         _ = await _stored.Read([Pull(url: Link)], review: null, Token);
         Assert.True(await HasAsk());
+    }
+
+    [Fact]
+    public async Task An_ask_made_too_early_is_taken_when_the_30_seconds_are_over_without_another_list()   // a push right after a read: on a quiet box no later list asks again
+    {
+        _ = await _stored.Read([Pull(url: Link)], review: null, Token);
+        _ = await _behind.Next(Token);
+        _ = await _stored.Read([Pull(number: 2, url: Link)], review: null, Token);
+
+        var next = _behind.Next(Token).AsTask();
+        Assert.False(next.IsCompleted);
+        _clock.Advance(ReviewHeadReads.Every);
+
+        Assert.Equal(2, Assert.Single((await next.WaitAsync(TimeSpan.FromSeconds(10), Token)).Pulls).Number);
     }
 }
