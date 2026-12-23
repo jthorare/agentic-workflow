@@ -184,6 +184,8 @@ check "a picture of each shot" test -s "$B/runs/$SHA/shots/walk-computers.png" -
 check "the driver is on for the walk only" grep -q "SIMCTL_CHILD_AW_UI_DRIVER=1" "$MAC/env/xcrun.launch"; check "its folder is in the app's own container" grep -q "SIMCTL_CHILD_AW_UI_DRIVER_DIR=$MAC/container/" "$MAC/env/xcrun.launch"
 walk "screen 1-computers" "click Add computer" "shot add-computer"; echo "Add computer" >"$F/driver-miss"; box once; rm "$F/driver-miss"
 check "a step that fails fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"; OUT=$(cat "$F/gh/posted/1"); expect "the report names the step, as code" 0 "Walk, line 2" '`click Add computer`: `' "no element matches"; check "with a picture of that moment" test -s "$B/runs/$SHA/shots/walk-stopped.png"
+walk "screen 1-computers" "shot computers"; echo walk-computers >"$F/shot-fails"; box once; rm "$F/shot-fails"
+check "a picture that fails in the walk fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"; OUT=$(cat "$F/gh/posted/1"); expect "the report says why" 0 "Walk, line 2" '`shot computers`: `Timeout waiting for screen surfaces`'
 walk 'screen $(touch '"$T"'/walked)' "shot ../../x"; box once; check_not "a walk file is data: nothing in it runs" test -e "$T/walked"; OUT=$(cat "$F/gh/posted/1"); expect "a name that is no name is refused" 0 "Walk, line 1"
 walk "screen 1-computers" "shot computers"; printf 'screen 1-computers\nshot swapped\n' >"$F/rewrite-walk"; box once; rm "$F/rewrite-walk"
 check "the walk's steps come from the commit, not from a file the build rewrote" test -s "$B/runs/$SHA/shots/walk-computers.png" -a ! -e "$B/runs/$SHA/shots/walk-swapped.png"

@@ -178,6 +178,7 @@ sandbox_tools() {
 
 # sim_shot UDID FILE: a picture of the simulator's lit screen. An iPhone Duo has two screens and simctl shoots the inner one, which is black
 # while the phone is closed. So with two screens it takes the first one that is not blank.
+# simctl's own words stay on stderr: the walk reports the last line when a picture fails.
 sim_shot() {
   local d all
   all=$(xcrun simctl io "$1" enumerate 2>/dev/null | awk '
@@ -186,9 +187,9 @@ sim_shot() {
     /Port Identifier: com.apple.framebuffer.display/ { fb = 1 }
     /Display class:/ { cls = $3 }
     END { if (fb && cls == "0") print u }')
-  if [ "$(echo "$all" | grep -c .)" -lt 2 ]; then xcrun simctl io "$1" screenshot "$2" >/dev/null 2>&1; return; fi
+  if [ "$(echo "$all" | grep -c .)" -lt 2 ]; then xcrun simctl io "$1" screenshot "$2" >/dev/null; return; fi
   for d in $all; do
-    xcrun simctl io "$1" screenshot --display="$d" "$2" >/dev/null 2>&1 || return 1
+    xcrun simctl io "$1" screenshot --display="$d" "$2" >/dev/null || return 1
     python3 -I "$HERE/report.py" blank "$2" || return 0
   done
 }

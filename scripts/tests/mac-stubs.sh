@@ -63,6 +63,7 @@ case "$1" in
   launch) env >"$S/env/xcrun.launch"; [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
   io) [ "$3" != enumerate ] || { cat "$F/displays" 2>/dev/null; exit 0; }
       for last; do :; done
+      case "$last" in *"$(cat "$F/shot-fails" 2>/dev/null || echo /no/such/)"*) echo "Timeout waiting for screen surfaces" >&2; exit 60 ;; esac
       case " $* " in *" --display=DARK "*) cp "$F/dark.png" "$last"; exit 0 ;; esac
       cp "$F/shot.png" "$last" 2>/dev/null || echo png >"$last" ;;
 esac
