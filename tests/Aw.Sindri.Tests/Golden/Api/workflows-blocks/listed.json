@@ -3418,6 +3418,7 @@
             "cardId": "string",
             "column": "string",
             "removedWorktrees": "array",
+            "keptWorktrees": "array",
             "changed": "boolean"
           },
           "branches": [
@@ -3566,6 +3567,84 @@
               {
                 "from": "make_board",
                 "to": "add_card"
+              }
+            ]
+          }
+        },
+        {
+          "type": "board_card_wake",
+          "title": "Wake the card's agent",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "pr",
+              "type": "text",
+              "required": true,
+              "caption": "Pull request",
+              "advanced": false
+            },
+            {
+              "name": "headSha",
+              "type": "text",
+              "required": true,
+              "caption": "Head commit",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "outcome": "string",
+            "cardId": "string",
+            "reason": "string"
+          },
+          "branches": [
+            "start",
+            "told",
+            "skip"
+          ],
+          "exampleConfig": {
+            "pr": "{{trigger.payload.pr}}",
+            "headSha": "{{trigger.payload.headSha}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Red pull request",
+            "concurrency": "unlimited",
+            "nodes": [
+              {
+                "id": "checks",
+                "type": "connection_event",
+                "config": {
+                  "connection": "github:work",
+                  "event": "github.pr.checks",
+                  "filter": "trigger.conclusion == \"red\""
+                }
+              },
+              {
+                "id": "wake",
+                "type": "board_card_wake",
+                "config": {
+                  "pr": "{{checks.repo}}#{{checks.number}}",
+                  "headSha": "{{checks.headSha}}"
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "Start an agent for {{checks.url}}",
+                  "body": "{{wake.reason}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "checks",
+                "to": "wake"
+              },
+              {
+                "from": "wake",
+                "output": "start",
+                "to": "tell"
               }
             ]
           }

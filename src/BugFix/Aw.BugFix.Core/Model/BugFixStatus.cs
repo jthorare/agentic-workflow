@@ -21,4 +21,8 @@ public enum BugFixStatus
     /// <summary>needs-human.</summary>
     [JsonStringEnumMemberName("needs-human")]
     NeedsHuman = 4,
+
+    /// <summary>The check passes and judge says partial: the fix is real, part of the report is not proven (issue 5960).</summary>
+    [JsonStringEnumMemberName("partial")]
+    Partial = 5,
 }

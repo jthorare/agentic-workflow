@@ -62,7 +62,11 @@ internal static class BoardSettleTrigger
         _ => false,
     };
 
-    private static bool SamePull(JsonObject trigger, string? primaryPr) =>
+    /// <summary>Whether a trigger's own fields name the PR, as the trigger of a GitHub event does.</summary>
+    /// <param name="trigger">The parsed trigger.</param>
+    /// <param name="primaryPr">The PR, 'owner/name#42', or null.</param>
+    /// <returns>True when both name the same PR.</returns>
+    internal static bool SamePull(JsonObject trigger, string? primaryPr) =>
         BoardPr.TryParse(primaryPr, out var repo, out var number)
         && string.Equals(JsonObjects.Text(trigger, "repo"), repo, StringComparison.OrdinalIgnoreCase)
         && trigger["number"] is JsonValue value && value.TryGetValue<long>(out var merged) && merged == number;

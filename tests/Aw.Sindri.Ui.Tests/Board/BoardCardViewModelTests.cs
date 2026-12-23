@@ -403,6 +403,37 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
+    public void A_done_card_says_stopped_for_a_run_from_before_and_failed_for_one_done_started()
+    {
+        var served = BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, ci: "fail", radar: "ci_failing_idle"));
+        var card = new BoardCardViewModel(
+            served with
+            {
+                Card = served.Card with { Priority = "Urgent" },
+                LatestRun = new BoardCardRunSummaryView(
+                    "stage-build@1:2", "stage-build", "failed", "SND-LAUNCH-016: fs-deny", BoardSamples.Noon, BoardSamples.Noon,
+                    Steps: [new BoardCardRunStepView("build", "Build", "failed", BoardSamples.Noon, BoardSamples.Noon.AddMinutes(2), 120)],
+                    BeforeDone: true),
+            },
+            Ports);
+
+        Assert.Equal(("\u25cb Stopped stage-build", "CI failing", false, true), (card.RunChipLabel, card.PrCiLabel, card.IsPrCiOk, card.IsLeftBehind));   // the PR is still open
+        Assert.DoesNotContain("fail", card.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
+        Assert.Contains(card.Chips, static c => string.Equals(c.Text, "urgent", StringComparison.Ordinal));
+        Assert.False(Assert.Single(card.RunSteps).IsFailed);
+
+        card.Update(served with { LatestRun = new BoardCardRunSummaryView("stage-done-gate@1:1", "stage-done-gate", "failed", "boom", BoardSamples.Noon, BoardSamples.Noon) });
+
+        Assert.Equal(("\u2715 Failed stage-done-gate", false, false), (card.RunChipLabel, card.IsRunChipFailed, card.IsFailed));   // the word, without the red
+        Assert.Contains("Failed stage-done-gate", card.Name, StringComparison.Ordinal);
+
+        card.ApplyColumn("In Progress");   // back in work, the same facts are failures again
+
+        Assert.Equal((true, true), (card.IsRunChipFailed, card.IsFailed));
+    }
+
+    [Fact]
     public void A_done_card_still_shows_a_question_its_live_session_asks()
     {
         var card = new BoardCardViewModel(

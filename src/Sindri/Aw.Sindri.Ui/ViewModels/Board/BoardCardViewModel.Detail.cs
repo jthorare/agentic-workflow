@@ -239,6 +239,7 @@ internal sealed partial class BoardCardViewModel
         {
             var tone = Priority.ToUpperInvariant() switch
             {
+                _ when IsDoneColumn => BoardTone.Neutral,
                 "URGENT" => BoardTone.Error,
                 "HIGH" => BoardTone.Waiting,
                 _ => BoardTone.Neutral,
