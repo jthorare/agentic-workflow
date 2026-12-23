@@ -22,7 +22,8 @@ internal sealed class TerminalInput
     internal TerminalInput(Action<string> send, Action paste)
     {
         _send = send;
-        Box = new TextBox { Width = 1, Height = 1, MinWidth = 0, MinHeight = 0, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+        // why: it lies under the terminal and is as big, unseen and untouched: a tap on the terminal gives it the keyboard
+        Box = new TextBox { Opacity = 0, IsHitTestVisible = false };
         AutomationProperties.SetName(Box, "Terminal input");
 
         // why: a terminal takes what was typed, not what the keyboard would rather it said

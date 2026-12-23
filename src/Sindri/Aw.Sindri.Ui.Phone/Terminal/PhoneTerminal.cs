@@ -59,11 +59,9 @@ internal sealed class PhoneTerminal : IWallTerminal
         layout.Children.Add(bar);
         DockPanel.SetDock(_input.Bar, Dock.Bottom);
         layout.Children.Add(_input.Bar);
-        DockPanel.SetDock(_input.Box, Dock.Bottom);
-        layout.Children.Add(_input.Box);
         _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
-        layout.Children.Add(_scroll);
+        layout.Children.Add(new Panel { Children = { _input.Box, _scroll } });
         _scroll.Tapped += (_, _) => _input.Box.Focus();
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
