@@ -114,13 +114,13 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         if (_board is null)
         {
             _cards.Clear();
-            (Columns, Pills, LeftBehind, Empty, EmptyHint) = ([], [], null, "No board yet. Make one in Sindri on the computer.", null);
+            (Columns, Pills, LeftBehind, SourceText, Empty, EmptyHint) = ([], [], null, null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
 
         var columns = _board.Board.Columns ?? [];
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : columns.FirstOrDefault(static c => string.Equals(c, "In Progress", StringComparison.Ordinal)) ?? (columns.Count > 0 ? columns[0] : null);
-        ShowPill(_board.LeftBehind);
+        ShowPill(_board);
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
@@ -130,13 +130,18 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private void ShowCards()
     {
         _cards.Follow(_radar ? Left() : _column is null ? [] : In(_column), static c => c.Key);
-        (Empty, EmptyHint) = !_radar && Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
+        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
     }
 
-    private void ShowPill(int count)
+    // Idle time is counted against the clock, so while GitHub doesn't sync a merged PR starts to look left behind: no pill then, as on the desktop.
+    // An open list stays when its last PR goes, so that no card of a column appears under the finger.
+    private void ShowPill(ComposedBoardView board)
     {
-        _radar &= count > 0;
-        LeftBehind = count > 0 ? new PhoneChoice(Labels.BoardLeftBehind(count), _radar, new PhoneCommand(ToggleRadar)) : null;
+        var stale = board.Github is { Usable: false };
+        SourceText = stale ? Labels.BoardGithubStale(board.Github!.LastCode) : null;
+        _radar &= !stale;
+        var count = board.LeftBehind;
+        LeftBehind = !stale && (count > 0 || _radar) ? new PhoneChoice(Labels.BoardLeftBehind(count), _radar, new PhoneCommand(ToggleRadar)) : null;
     }
 
     private List<PhoneBoardCard> In(string column) =>
