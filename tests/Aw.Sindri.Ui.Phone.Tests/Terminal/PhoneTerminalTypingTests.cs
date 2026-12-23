@@ -6,7 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -21,7 +20,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
 [Trait("Lane", "unit")]
-public sealed class PhoneTerminalTypingTests
+public sealed partial class PhoneTerminalTypingTests
 {
     private static readonly string[] _actions = ["Type", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
     private readonly FakeTerminals _terminals = new();
@@ -142,21 +141,6 @@ public sealed class PhoneTerminalTypingTests
     });
 
     [Fact]
-    public Task Paste_sends_the_clipboard_as_one_paste() => OnUi(async () =>
-    {
-        var link = _terminals.Add();
-        using var terminal = Open();
-        var window = await Live(terminal, link);
-        await window.Clipboard!.SetTextAsync("git status");
-
-        Tap(terminal, "Paste");
-        await Until(() => _terminals.Sent.Count > 0);
-
-        Assert.Equal(["""{"t":"paste","text":"git status"}"""], _terminals.Sent, StringComparer.Ordinal);
-        window.Close();
-    });
-
-    [Fact]
     public Task Nothing_typed_around_a_drop_reaches_the_next_connection() => OnUi(async () =>
     {
         var link = _terminals.Add();
@@ -207,7 +191,7 @@ public sealed class PhoneTerminalTypingTests
         await Until(() => _terminals.Sent.Count == 2);
         Assert.NotEqual(size, _terminals.Sent[1], StringComparer.Ordinal);
 
-        // why: only closing the socket gives the computer its size back
+        // why: no message takes a size back. The computer lets go of the window's size when the socket closes, so a new one is opened
         Tap(terminal, "Fit to phone");
         await Until(() => link.Disposed && _terminals.Opened.Count == 2);
         next.Say(Screen(40));
@@ -341,39 +325,6 @@ public sealed class PhoneTerminalTypingTests
         Assert.Equal(pane.HasPaneFocus, Named<Button>(terminal, "Type").Classes.Contains("primary"));
         return pane.HasPaneFocus;
     }
-
-    [Fact]
-    public Task Typed_text_with_a_line_break_in_it_goes_as_a_paste() => OnUi(async () =>
-    {
-        var link = _terminals.Add();
-        using var terminal = Open();
-        var window = await Live(terminal, link);
-
-        window.KeyTextInput("cd /tmp\nls\n");
-
-        Assert.Equal(["""{"t":"paste","text":"cd /tmp\nls\n"}"""], _terminals.Sent, StringComparer.Ordinal);
-        window.Close();
-    });
-
-    [Fact]
-    public Task Pasting_more_than_one_line_asks_first_and_one_line_goes_straight_in() => OnUi(async () =>
-    {
-        var link = _terminals.Add();
-        using var terminal = Open();
-        var window = await Live(terminal, link);
-        await window.Clipboard!.SetTextAsync("one\ntwo\nthree\n");
-
-        Tap(terminal, "Paste");
-        await Until(() => Words(terminal).Contains("Paste 3 lines?", StringComparer.Ordinal));
-        Assert.Empty(_terminals.Sent);
-        Tap(terminal, "Paste the lines");
-        await window.Clipboard!.SetTextAsync("ls\n");
-        Tap(terminal, "Paste");
-        await Until(() => _terminals.Sent.Count == 2);
-
-        Assert.Equal(["""{"t":"paste","text":"one\ntwo\nthree\n"}""", """{"t":"paste","text":"ls"}"""], _terminals.Sent, StringComparer.Ordinal);
-        window.Close();
-    });
 
     private static IEnumerable<string?> Words(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text);
 

@@ -26,7 +26,8 @@
 #   human <sindri args>        the CLI as the owner (sindri-prove.sh human), the last line of its output on stdout
 #   check <id> <title> <fn>    run one check function: "PASS <id> <title>" or "FAIL <id> <title>: <reason>" on stdout and in $OUT/results.txt.
 #                              A check function reports a failure with `miss <reason>` and returns 1; it never exits, so the checks after it still run
-#   e2e_finish                 print the tally "N passed, 0 skipped, M failed"; exit 0 when none failed, else 1
+#   e2e_skip <id> <title> <why>   "SKIP <id> <title>: <why>", for a step this box can't do; it counts as skipped, never as passed
+#   e2e_finish                 print the tally "N passed, K skipped, M failed"; exit 0 when none failed, else 1
 # Env: BOARD_E2E_FAIL_AT=<check id> fails that check on purpose after its steps (the cleanup proof's failed run).
 # Linux only: it reads /proc.
 # shellcheck source=context-lib.sh
@@ -38,6 +39,7 @@ E2E_PIDS=""
 E2E_RESULTS=""
 E2E_PASSED=0
 E2E_FAILED=0
+E2E_SKIPPED=0
 E2E_MISS=""
 
 # Nothing the run starts may reach a model, GitHub or Linear. The serve it starts inherits this shell's environment, and with a Jev key in it the
@@ -251,7 +253,12 @@ check() {
   printf '%s\n' "$line" | tee -a "$E2E_RESULTS"
 }
 
+e2e_skip() {
+  E2E_SKIPPED=$((E2E_SKIPPED + 1))
+  printf 'SKIP %s %s: %s\n' "$1" "$2" "$3" | tee -a "$E2E_RESULTS"
+}
+
 e2e_finish() {
-  printf '%s passed, 0 skipped, %s failed\n' "$E2E_PASSED" "$E2E_FAILED" | tee -a "$E2E_RESULTS"
+  printf '%s passed, %s skipped, %s failed\n' "$E2E_PASSED" "$E2E_SKIPPED" "$E2E_FAILED" | tee -a "$E2E_RESULTS"
   [ "$E2E_FAILED" -eq 0 ]
 }
