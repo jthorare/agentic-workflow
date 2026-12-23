@@ -101,6 +101,10 @@ internal sealed partial class LinkSession
     /// <returns>Ends when the link rests.</returns>
     internal Task PairAgain() => Call(static (link, token) => link.PairAgain(token));
 
+    /// <summary>Forgets the saved identity that can't be read, then connects as to a new computer.</summary>
+    /// <returns>Ends when the link rests.</returns>
+    internal Task CheckFingerprintAgain() => Call(static (link, token) => link.CheckFingerprintAgain(token));
+
     /// <summary>Takes the other Sindri install that answers, then connects.</summary>
     /// <returns>Ends when the link rests.</returns>
     internal Task UseNewInstall() => Call(static (link, token) => link.TrustComputerChange(token));

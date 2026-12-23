@@ -72,6 +72,7 @@ internal sealed partial class PhoneScreens
             FailureAction.UseKey => UseKey(computer),
             FailureAction.StartSindri => Start(computer, _session.StartSindri),
             FailureAction.PairAgain => Start(computer, _session.PairAgain),
+            FailureAction.CheckAgain => Start(computer, _session.CheckFingerprintAgain),
             FailureAction.CompareFingerprints => Compare(computer),
             FailureAction.DontConnect => Stop(),
             FailureAction.RemoveKey => TakeKeyOff(computer, _session.State.InstallChange?.Now),
