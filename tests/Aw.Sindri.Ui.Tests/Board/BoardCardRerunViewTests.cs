@@ -58,6 +58,17 @@ public sealed class BoardCardRerunViewTests
         Assert.False(Named<Button>(window, "DetailContinueStep").IsEffectivelyVisible);
     });
 
+    [Fact]
+    public Task A_failed_code_step_says_on_the_button_that_the_run_starts_over() => OnPanel("In Progress", "node 'missing_pr' failed: SND-CODE-004: boom", (window, _) =>
+    {
+        FrameFile.Save(window, "card-rerun-start");
+        var button = Named<Button>(window, "DetailRunAgain");
+
+        Assert.Equal("Run again from the start", button.Content);
+        Assert.Equal("Run again from the start, at Build proven PR", AutomationProperties.GetName(button));
+        Assert.Contains("Finished steps run again too", ToolTip.GetTip(button) as string, StringComparison.Ordinal);
+    });
+
     private static T Named<T>(Window window, string name)
         where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => string.Equals(c.Name, name, StringComparison.Ordinal));
 

@@ -17,6 +17,10 @@ public sealed class BoardCardRerunTests
     private const string Lost = "node 'build' failed: lost: snd-1 stopped heartbeating. Inspect wf/build before retrying. Answer the saved question: Which base branch?";
     private const string Interrupted = "node 'build' failed: interrupted: Sindri stopped before the skill wrote a finished result";
     private const string Threw = "node 'build' failed: SND-CODE-004: boom";
+    private const string NoPr = "node 'missing_pr' failed: SND-CODE-004: InvalidOperationException: Card has no linked primaryPr; link the PR before entering Drafts.";
+
+    // what the engine adds to the failure of a skill that pushes (GraphAgentLoop.KeptBranch)
+    private const string Kept = "; any commits stay on local branch wf/stage-build/2-7-build/work, and if git rejected a push its reason is in the session's output";
 
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
@@ -29,6 +33,22 @@ public sealed class BoardCardRerunTests
         {
             LatestRun = new BoardCardRunSummaryView(run, "stage-build", status, error, BoardSamples.Noon, BoardSamples.Noon, CurrentStepId: step, Steps: [new BoardCardRunStepView("build", "Build proven PR", status)]),
         };
+
+    private static BoardCardView Guarded(string error)
+    {
+        var card = Served(error);
+        BoardCardRunStepView[] steps = [new("card", "Read card", "succeeded"), new("has_pr", "Has PR?", "succeeded"), new("missing_pr", "PR required", "failed")];
+        return card with { LatestRun = card.LatestRun! with { Steps = steps } };
+    }
+
+    private void ServeLoop()
+    {
+        var workflow = JsonNode.Parse(GoldenFiles.Api("workflows-slug", "found"))!;
+        workflow["spec"] = JsonNode.Parse("""
+            {"version":1,"name":"Loop","nodes":[{"id":"start","type":"manual","config":{}},{"id":"each","type":"for_each","config":{}},{"id":"build","type":"transform","config":{}},{"id":"gather","type":"collect","config":{}}],"edges":[{"from":"start","to":"each"},{"from":"each","to":"build"},{"from":"build","to":"gather"}]}
+            """);
+        _server.WorkflowAtAnswers[("stage-build", 2)] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
+    }
 
     private async Task<BoardCardViewModel> Card(BoardCardView served)
     {
@@ -115,15 +135,46 @@ public sealed class BoardCardRerunTests
         Assert.Equal((canPress, note, line), (card.CanPressRerun, card.NoteText, card.RerunStatusText));
     }
 
-    [Fact]
-    public async Task A_failed_loop_step_runs_again_from_its_for_each()
+    [Theory]
+    [InlineData(NoPr)]
+    [InlineData("node 'missing_pr' failed on item 2: SND-CODE-004: boom")]
+    public async Task A_failed_code_step_runs_again_from_the_first_step_and_says_so(string error)
     {
-        var workflow = JsonNode.Parse(GoldenFiles.Api("workflows-slug", "found"))!;
-        workflow["spec"] = JsonNode.Parse("""
-            {"version":1,"name":"Loop","nodes":[{"id":"start","type":"manual","config":{}},{"id":"each","type":"for_each","config":{}},{"id":"build","type":"transform","config":{}},{"id":"gather","type":"collect","config":{}}],"edges":[{"from":"start","to":"each"},{"from":"each","to":"build"},{"from":"build","to":"gather"}]}
-            """);
-        _server.WorkflowAtAnswers[("stage-build", 2)] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
-        var card = await Card(Served("node 'build' failed on item 2: SND-CODE-004: boom"));
+        var card = await Card(Guarded(error));
+
+        Assert.Equal(("Run again from the start", "Run again from the start, at Read card"), (card.RerunText, card.RerunName));
+        Assert.Contains("from the start", card.StopNextStep, StringComparison.Ordinal);
+        await card.RerunFailedStep(carryOn: false, Token);
+
+        Assert.Equal([(Run, "card")], _server.RerunWorkflowRuns);
+    }
+
+    [Fact]
+    public async Task Another_failed_step_runs_again_from_itself()
+    {
+        var card = await Card(Guarded("node 'has_pr' failed: SND-GRAPH-102: a block could not finish"));
+
+        Assert.Equal(("Run again", "Run again from Has PR?"), (card.RerunText, card.RerunName));
+        await card.RerunFailedStep(carryOn: false, Token);
+
+        Assert.Equal([(Run, "has_pr")], _server.RerunWorkflowRuns);
+    }
+
+    [Fact]
+    public async Task A_failed_code_step_offers_nothing_while_the_first_step_is_unknown()
+    {
+        var card = Served(NoPr);
+
+        Assert.False((await Card(card with { LatestRun = card.LatestRun! with { Steps = [] } })).CanRerun);
+    }
+
+    [Theory]
+    [InlineData("node 'build' failed on item 2: SND-GRAPH-102: a block could not finish")]
+    [InlineData("node 'gather' failed: SND-GRAPH-102: a block could not finish")]   // the engine names no item for a collect
+    public async Task A_failed_loop_step_or_its_collect_runs_again_from_the_for_each(string error)
+    {
+        ServeLoop();
+        var card = await Card(Served(error));
 
         await card.RerunFailedStep(carryOn: false, Token);
 
@@ -134,6 +185,8 @@ public sealed class BoardCardRerunTests
     [InlineData(Lost, "The agent session stopped reporting before it finished. It was waiting on: Which base branch?", "Press Continue")]
     [InlineData("node 'build' failed: lost: gone. Answer the saved question: Which\nbase branch?", "The agent session stopped reporting before it finished. It was waiting on: Which base branch?", "Press Continue")]
     [InlineData("node 'build' failed: lost: the session stopped heartbeating", "The agent session stopped reporting before it finished.", "Press Continue")]
+    [InlineData("node 'build' failed: lost: LCH-1 stopped heartbeating. Inspect wf/stage-build/2-7-build/work before retrying. Answer the saved question: Which base; main or dev?" + Kept, "The agent session stopped reporting before it finished. It was waiting on: Which base; main or dev?", "Press Continue")]
+    [InlineData("node 'build' failed: interrupted: Sindri stopped while LCH-1 was working. Nothing was run again. Its work is kept on wf/stage-build/2-7-build/work; check it there before a rerun, which starts the step over. Answer the saved question: Which base branch?" + Kept, "Sindri stopped while the step was working. It was waiting on: Which base branch?", "Press Continue")]
     [InlineData(Interrupted, "Sindri stopped while the step was working.", "Press Continue")]
     [InlineData("node 'build' failed on item 2: lost: the session stopped heartbeating", "The agent session stopped reporting before it finished.", "Open run")]
     [InlineData("node 'build' failed: lost: gone. Answer the saved question: use token=abc" + "123?", "The agent session stopped reporting before it finished. It was waiting on: use token=[redacted]", "Press Continue")]   // why: split so the pre-commit secret scan reads no value
@@ -148,9 +201,10 @@ public sealed class BoardCardRerunTests
     [Fact]
     public async Task A_done_card_keeps_the_reason_and_names_no_next_step()
     {
-        var card = await Card(Served(Lost, "Done"));
+        var card = await Card(Served(Lost, "Done", step: "build"));
 
         Assert.Contains("Which base branch?", card.StopDetail, StringComparison.Ordinal);
         Assert.DoesNotContain("Continue", card.StopDetail, StringComparison.Ordinal);
+        Assert.DoesNotContain("Failed step", card.StopDetail, StringComparison.Ordinal);
     }
 }

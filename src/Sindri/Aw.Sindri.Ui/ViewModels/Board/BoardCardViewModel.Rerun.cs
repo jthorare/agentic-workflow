@@ -14,6 +14,9 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the panel also offers "Continue": the step's session was lost or interrupted.</summary>
     public bool CanContinue => CanRerun && FailedStep is { CanContinue: true };
 
+    /// <summary>What the button says.</summary>
+    public string RerunText => _ports.RerunStep is null ? string.Empty : "Run again";
+
     /// <summary>"Run again from Build", the button's accessible name.</summary>
     public string RerunName => $"Run again from {FailedStepLabel}";
 
