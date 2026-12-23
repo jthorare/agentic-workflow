@@ -17,6 +17,7 @@ public sealed class FailureLinesTests
     [InlineData("expected 1 cookie", "Error: Cannot find module 'left-pad'")]
     [InlineData("checking", "checking\nbash: jest: command not found")]
     [InlineData("expected 1", "expected 2")]
+    [InlineData("expected a wait of 5 s", "expected a wait of 9 s")]
     [InlineData("FAIL: cookie dropped", "./tools/probe: No such file or directory\nFAIL: cookie dropped")]
     public void Another_message_is_another_failure(string before, string after) =>
         Assert.False(FailureLines.Same(before, "/a", after, "/b"));

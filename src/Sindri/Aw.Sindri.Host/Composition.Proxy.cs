@@ -48,7 +48,8 @@ internal static partial class Composition
                 sp.GetRequiredService<ILogger<LlmProxyService>>(), static events => new ProxyUsage(events)))
             .AddSingleton(sp => new ProxyListener(sp.GetRequiredService<LlmProxyService>(),
                 sp.GetRequiredService<TelemetryDatabase>().InitializeAsync,
-                port => sp.GetRequiredService<LauncherOptions>().ProxyPort = provider => pointers.ContainsKey(provider) ? port : null))
+                port => sp.GetRequiredService<LauncherOptions>().ProxyPort = provider => pointers.ContainsKey(provider) ? port : null,
+                LoopbackBinding.CreateBuilder))
             .AddHostedService(static sp => sp.GetRequiredService<ProxyListener>());
         return null;
     }

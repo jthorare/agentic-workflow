@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -18,6 +19,10 @@ internal sealed class ExecutorMcp(HttpClient upstream, int controlPort)
     private const string Search = "search";
     private const string Describe = "describe";
     private const string CallTool = "call";
+
+    // why: read here, not from the MCP endpoint's property, so this folder doesn't depend on Host.Mcp at run time (ARCH-CYCLE-001)
+    private static string Build { get; } =
+        typeof(ExecutorMcp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
     /// <summary>The reply to <paramref name="frame"/> for a session bound to <paramref name="repo"/>; null for a notification.</summary>
     internal async Task<JsonObject?> Handle(JsonObject frame, string repo, CancellationToken cancellationToken)
@@ -57,7 +62,7 @@ internal sealed class ExecutorMcp(HttpClient upstream, int controlPort)
     {
         ["protocolVersion"] = Text(parameters, "protocolVersion") ?? "2025-06-18",
         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
-        ["serverInfo"] = new JsonObject { ["name"] = "executor", ["version"] = McpEndpoint.Build },
+        ["serverInfo"] = new JsonObject { ["name"] = "executor", ["version"] = Build },
     };
 
     private static JsonArray Tools() => new(

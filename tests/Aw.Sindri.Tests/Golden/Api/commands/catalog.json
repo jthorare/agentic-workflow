@@ -184,7 +184,7 @@
       "confirm": null
     },
     {
-      "action": "ArchiveBoardCard",
+      "action": "ArchiveBoardCard:remove",
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
@@ -195,6 +195,24 @@
       "method": "POST",
       "route": "/sindri/board-cards/archive",
       "cli": "sindri board card remove <card> [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ArchiveBoardCard:restore",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/archive",
+      "cli": "sindri board card restore <card> [--version <n>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

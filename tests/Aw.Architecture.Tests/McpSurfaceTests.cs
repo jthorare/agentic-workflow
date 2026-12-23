@@ -102,6 +102,8 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
         "Aw.Sindri.Features.Boards.SetBoardSettingsRequest",
         "Aw.Sindri.Features.Boards.ArchiveBoardRequest",
+        // why: any agent may do anything against Sindri (owner rule): board_card_reply sends a card's reply as the session that calls it
+        "Aw.Sindri.Features.Boards.ReplyToCardRequest",
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];
