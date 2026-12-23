@@ -24,8 +24,8 @@ internal static class GitHubEventMapper
         [EventKind.GitHubPrClosed.Key] = [.. _prBase, "draft"],
         [EventKind.GitHubPrMerged.Key] = [.. _prBase, "draft"],
         [EventKind.GitHubPrReviewRequested.Key] = [.. _prBase, "reviewer"],
-        [EventKind.GitHubPrReviewSubmitted.Key] = [.. _prBase, "reviewer", "state"],
-        [EventKind.GitHubPrComment.Key] = [.. _prBase, "commenter", "body", "threadId"],
+        [EventKind.GitHubPrReviewSubmitted.Key] = [.. _prBase, "reviewer", "state", "prState"],
+        [EventKind.GitHubPrComment.Key] = [.. _prBase, "commenter", "body", "threadId", "prState"],
         [EventKind.GitHubPrChecks.Key] = [.. _prBase, "conclusion", "failing"],
         [EventKind.GitHubPrConflict.Key] = _prBase,
         [EventKind.GitHubIssueOpened.Key] = _issue,
@@ -139,14 +139,18 @@ internal static class GitHubEventMapper
             }
         }
 
+        // why: only the read says what the pull request is now; the feed item holds it as it was when the event happened (#5825)
+        Set(fields, "prState", PollJson.Text(PollJson.Member(pull, "state")));
         return polled with { Fields = fields };
     }
 
-    /// <summary>Whether a pull request event still lacks the title the detail read fills.</summary>
+    /// <summary>Whether a pull request event still lacks what only the detail read fills: its title, or the state of a commented or reviewed pull request.</summary>
     /// <param name="polled">The event.</param>
-    /// <returns>True when its title is empty.</returns>
+    /// <returns>True when its title is empty, or its kind holds a 'prState' that is.</returns>
     internal static bool NeedsDetail(PolledEvent polled) =>
-        polled.Kind.Key.StartsWith("github.pr.", StringComparison.Ordinal) && polled.Fields.TryGetValue("title", out var title) && title.Length == 0;
+        polled.Kind.Key.StartsWith("github.pr.", StringComparison.Ordinal) && (Empty(polled, "title") || Empty(polled, "prState"));
+
+    private static bool Empty(PolledEvent polled, string name) => polled.Fields.TryGetValue(name, out var value) && value.Length == 0;
 
     private static EventKind? PullRequestKind(JsonElement payload, string? action) => action switch
     {
