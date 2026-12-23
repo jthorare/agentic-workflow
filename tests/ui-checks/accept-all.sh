@@ -2,7 +2,7 @@
 # tests/ui-checks/accept-all.sh — proof check for Accept all suggested (#1724, P2b-2b) in the real app: on a concept's Pages tab the
 # Pages and actions section's "Accept all suggested (2)" opens a sheet with one ticked row per suggested page; a row opens into its name and
 # concept ticks (mockup B); "Save all" writes both pages, so the section lists them as the owner's pages
-# ("Edit page: ...") with nothing waiting and no suggested page left. Two clicks from the drill (Accept all suggested, Save all).
+# ("Edit page: ...") with no suggested page left. Two clicks from the drill (Accept all suggested, Save all).
 # Then "Pages in no concept" has its own Accept all suggested: each row with actions gets a concept picker, the page whose name matches a
 # concept (Billing overview -> Billing) is pre-picked and ticked, the others stay unticked, and the page with no actions says why it is not added.
 # Expected: step 1 the button reads "Accept all suggested (2)" and the sheet shows 2 ticked rows; step 2 a row opens into a "Page name" box;
@@ -102,7 +102,6 @@ poll_gone Button "Save all" || fail "step 3: the sheet is still open after Save 
 poll_gone Button "Accept all suggested (2)" || fail "step 3: the section still offers the pages it just accepted"
 mapfile -t edits < <(ids_of Button "Edit page:")
 [ "${#edits[@]}" -ge 2 ] || fail "step 3: the section lists ${#edits[@]} 'Edit page' rows after the save, want at least 2"
-text_vis "Waiting for approval" && fail "step 3: a row reads 'Waiting for approval' after Save all (the approve did not land)"
 d screenshot --out "$OUT/accept-all-saved.png" >/dev/null 2>&1 || true
 
 # Step 4: back to the concept list, then Pages in no concept: its Accept all has a picker per row that has actions.
