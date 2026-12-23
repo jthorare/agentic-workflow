@@ -151,29 +151,6 @@ public sealed partial class ComputerLink
         return Finish(await _dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false), stored, cancellationToken).ConfigureAwait(false));
     }
 
-    private async ValueTask<Result<LinkState>> AcceptChange(CancellationToken cancellationToken)
-    {
-        if (_box.Current is not { Phase: LinkPhase.Failed, Failure: LinkFailure.ComputerChanged })
-        {
-            return RemoteLinkErrors.NotNow.With("no change of computer waits for an answer");
-        }
-
-        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
-        await _ports.Secrets.Save(Computer.Id, stored with { Credential = null, Paired = null }, cancellationToken).ConfigureAwait(false);
-        return await Begin(PendingCall.Connect, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<LinkState>> Forget(CancellationToken cancellationToken)
-    {
-        if (_box.Current is not { Phase: LinkPhase.Failed, Failure: LinkFailure.SavedIdentityUnreadable })
-        {
-            return RemoteLinkErrors.NotNow.With("what is saved about this computer reads fine");
-        }
-
-        await _ports.Secrets.Save(Computer.Id, StoredLink.Empty, cancellationToken).ConfigureAwait(false);
-        return await Begin(PendingCall.Connect, cancellationToken).ConfigureAwait(false);
-    }
-
     private async ValueTask<Result<LinkState>> Install(LinkPassword password, CancellationToken cancellationToken)
     {
         _pending = PendingCall.Install;

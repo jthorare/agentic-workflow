@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Worktrees;
@@ -92,6 +94,11 @@ public static class WorktreeNames
         var slug = new string(chars).TrimStart('-', '.').TrimEnd('-', '.');
         return slug.Length == 0 ? "worktree" : slug.Length > 100 ? slug[..100].TrimEnd('-', '.') : slug;
     }
+
+    /// <summary>The id of a path: 'wt_' and the first 12 hex digits of its SHA-256, so the same path always has the same id.</summary>
+    /// <param name="path">The worktree path.</param>
+    /// <returns>The id.</returns>
+    public static string IdOf(string path) => "wt_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..12];
 
     /// <summary>Whether a call names a path instead of a worktree id (a release takes only ids).</summary>
     /// <param name="idOrPath">What the caller sent.</param>
