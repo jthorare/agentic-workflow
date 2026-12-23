@@ -24,6 +24,9 @@ internal static class ArmWorkflowTimerEndpoint
         return group;
     }
 
-    private static ArmWorkflowTimerRequest Request(WorkflowRunId run, ArmWorkflowTimerBody? body, CallerContext? caller) =>
-        new(run, body?.Node, body?.Item, body?.Delay, body?.At, body?.Note ?? string.Empty, body?.Key ?? string.Empty, caller?.Actor ?? "owner", caller?.Launch);
+    private static ArmWorkflowTimerRequest Request(WorkflowRunId run, ArmWorkflowTimerBody? body, CallerContext? caller)
+    {
+        body ??= new ArmWorkflowTimerBody(Note: null, Key: null);
+        return new(run, body.Node, body.Item, body.Delay, body.At, body.Note ?? string.Empty, body.Key ?? string.Empty, caller?.Actor ?? "owner", caller?.Launch);
+    }
 }

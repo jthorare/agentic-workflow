@@ -162,19 +162,7 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
             return;
         }
 
-        JsonObject? reply;
-        try
-        {
-            var body = await JsonNode.ParseAsync(request.Body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }, cancellationToken: context.RequestAborted).ConfigureAwait(false);
-            reply = body is JsonObject frame
-                ? await mcp.Handle(frame, repo, context.RequestAborted).ConfigureAwait(false)
-                : ExecutorMcp.Error(id: null, -32600, "the request is not a JSON-RPC object");
-        }
-        catch (JsonException)
-        {
-            reply = ExecutorMcp.Error(id: null, -32700, "Invalid JSON");
-        }
-
+        var reply = await Reply(context, mcp, repo).ConfigureAwait(false);
         if (reply is null)
         {
             context.Response.StatusCode = StatusCodes.Status202Accepted;
@@ -183,6 +171,22 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
 
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsync(reply.ToJsonString(), context.RequestAborted).ConfigureAwait(false);
+    }
+
+    // null: a notification, which gets no body back
+    private static async Task<JsonObject?> Reply(HttpContext context, ExecutorMcp mcp, string repo)
+    {
+        try
+        {
+            var body = await JsonNode.ParseAsync(context.Request.Body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }, cancellationToken: context.RequestAborted).ConfigureAwait(false);
+            return body is JsonObject frame
+                ? await mcp.Handle(frame, repo, context.RequestAborted).ConfigureAwait(false)
+                : ExecutorMcp.Error(id: null, -32600, "the request is not a JSON-RPC object");
+        }
+        catch (JsonException)
+        {
+            return ExecutorMcp.Error(id: null, -32700, "Invalid JSON");
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The Executor listener is on 127.0.0.1:{Port}")]
