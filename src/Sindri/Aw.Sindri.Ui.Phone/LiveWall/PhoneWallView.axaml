@@ -30,12 +30,42 @@
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="w:WallPane">
+            <Border Classes="pane">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="12,8,12,4">
+                  <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                           Classes.ok="{Binding Tone, Converter={x:Static w:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static w:PhoneWallView.IsWarning}}" />
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="state" Text="{Binding State}" />
+                </StackPanel>
+                <ContentControl Content="{Binding View}" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
   </DockPanel>
   <UserControl.Styles>
     <Style Selector="Ellipse"><Setter Property="Fill" Value="{DynamicResource Brush.InkMuted}" /></Style>
     <Style Selector="Ellipse.ok"><Setter Property="Fill" Value="{DynamicResource Brush.Success}" /></Style>
-    <Style Selector="Ellipse.warning"><Setter Property="Fill" Value="{DynamicResource Brush.Warning}" /></Style>
+    <Style Selector="Ellipse.warning"><Setter Property="Fill" Value="{DynamicResource Brush.Attention}" /></Style>
+    <!-- The app's pill is always lit; here only the panes on the screen are. -->
+    <Style Selector="Button.phone.pill">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    </Style>
+    <Style Selector="Button.phone.pill.primary">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    </Style>
+    <Style Selector="Border.pane">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="0,1,1,0" />
+    </Style>
+    <Style Selector="TextBlock.state"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
   </UserControl.Styles>
 </UserControl>

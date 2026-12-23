@@ -54,7 +54,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
-    public ObservableCollection<Control?> Panes { get; } = [];
+    public ObservableCollection<WallPane> Panes { get; } = [];
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
@@ -164,9 +164,14 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     }
 
     // why: new pill buttons every few seconds would throw away how far the row is scrolled
-    private void Label()
+    private void Label(List<SessionRowView> wanted)
     {
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, s.State, string.Equals(s.Ref, _selected, StringComparison.Ordinal) ? "on" : string.Empty)));
+        // lit: the panes on the screen, or the picked one while the tab is away
+        bool Lit(SessionRowView s) => wanted.Count > 0
+            ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
+            : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
+
+        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, s.State, Lit(s) ? "on" : string.Empty)));
         if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
         {
             return;
@@ -174,16 +179,16 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 
         _pilled = pilled;
         Pills = [.. _sessions.Select(s => new WallPill(
-            s.Title is { Length: > 0 } title ? title : s.ProviderLabel,
+            NameOf(s),
             ToneOf(s.State),
-            string.Equals(s.Ref, _selected, StringComparison.Ordinal),
+            Lit(s),
             new PhoneCommand(() => Select(s.Ref))))];
     }
 
     private void Sync()
     {
-        Label();
         var wanted = Wanted();
+        Label(wanted);
         for (var i = _terminals.Count - 1; i >= 0; i--)
         {
             if (!wanted.Exists(s => string.Equals(s.Ref, _terminals[i].Ref, StringComparison.Ordinal)))
@@ -212,9 +217,18 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 
             var terminal = _open(new WallTarget(wanted[i].Provider, wanted[i].Id));
             _terminals.Insert(i, (wanted[i].Ref, terminal));
-            Panes.Insert(i, terminal.View);
+            Panes.Insert(i, new WallPane(terminal.View));
+        }
+
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            Panes[i].Say(NameOf(wanted[i]), WordOf(wanted[i].State), ToneOf(wanted[i].State));
         }
     }
+
+    private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
+
+    private static string NameOf(SessionRowView s) => s.Title is { Length: > 0 } title ? title : s.ProviderLabel;
 
     // why: whole pages of panes, so picking the neighbor that already shows moves nothing
     private List<SessionRowView> Wanted()
