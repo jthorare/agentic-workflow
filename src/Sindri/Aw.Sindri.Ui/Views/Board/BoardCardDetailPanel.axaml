@@ -136,7 +136,7 @@
       </StackPanel>
 
       <!-- Main Body: Live Agent Chat (default when card has a live session) -->
-      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
+      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
         <Border x:Name="DetailWaitingBanner" Grid.Row="0" Classes="board-detail-waiting" IsVisible="{Binding SelectedCard.HasWaitingQuestion}">
           <StackPanel Spacing="4">
             <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.Attention}" Text="⏳ WAITING FOR YOUR ANSWER" />
@@ -145,6 +145,9 @@
         </Border>
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
         <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" MinHeight="200" />
+        <ScrollViewer x:Name="DetailLastMessage" Grid.Row="3" MaxHeight="240" IsVisible="{Binding HasLastMessage}" HorizontalScrollBarVisibility="Disabled">
+          <SelectableTextBlock x:Name="DetailLastMessageText" Classes="body" Text="{Binding LastMessageText}" TextWrapping="Wrap" AutomationProperties.Name="The agent's last message" />
+        </ScrollViewer>
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->
@@ -196,6 +199,16 @@
               <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailHandsOffHelp}" TextWrapping="Wrap" />
             </StackPanel>
           </Border>
+
+          <!-- GITHUB ISSUE: only for a card that has no issue yet -->
+          <StackPanel x:Name="DetailIssueSection" Spacing="6" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="board:BoardHubViewModel" IsVisible="{Binding ShowLinkIssue}">
+            <TextBlock Classes="eyebrow subtle" Text="GITHUB ISSUE" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <TextBox x:Name="DetailIssueBox" Text="{Binding IssueDraft, Mode=TwoWay}" PlaceholderText="Issue link or #number" AutomationProperties.Name="GitHub issue" />
+              <Button x:Name="DetailIssueLink" Grid.Column="1" Content="Link issue" Click="OnLinkIssue" IsEnabled="{Binding CanLinkIssue}" />
+            </Grid>
+            <TextBlock Classes="caption subtle" Text="{Binding IssueNote}" IsVisible="{Binding HasIssueNote}" TextWrapping="Wrap" />
+          </StackPanel>
 
           <!-- NOTES Section -->
           <StackPanel Spacing="6">

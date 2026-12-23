@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.iOS;
 using Aw.Sindri.Ui.Phone.Views;
-using Foundation;
-using UIKit;
 
 namespace Aw.Sindri.Ui.iOS.Host;
 
@@ -52,6 +50,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
 #endif
     }
 
+#pragma warning disable MA0155 // why: iOS calls these and waits for no task; an error in them has to end the app, not vanish in a dropped task
     // iOS stops the app a few seconds after this call unless it asks for time: the links close and the password goes first.
     private async void Leave(UIApplication application)
     {
@@ -60,15 +59,24 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
             return;
         }
 
-        nint task = 0;
-        task = application.BeginBackgroundTask(() => application.EndBackgroundTask(task));
+        var task = UIApplication.BackgroundTaskInvalid;
+        task = application.BeginBackgroundTask(EndTask);
         try
         {
             await _app.Leave().ConfigureAwait(true);
         }
         finally
         {
-            application.EndBackgroundTask(task);
+            EndTask();
+        }
+
+        void EndTask()
+        {
+            var id = Interlocked.Exchange(ref task, UIApplication.BackgroundTaskInvalid);
+            if (id != UIApplication.BackgroundTaskInvalid)
+            {
+                application.EndBackgroundTask(id);
+            }
         }
     }
 
@@ -79,6 +87,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
             await _app.Return().ConfigureAwait(true);
         }
     }
+#pragma warning restore MA0155
 
     private void ScaleText() => _app?.ScaleText(UIFontMetrics.DefaultMetrics.GetScaledValue((nfloat)BodySize) / BodySize);
 }

@@ -1,6 +1,6 @@
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -44,7 +44,7 @@ internal sealed partial class PhoneScreens
     {
         var context = new PhoneTabContext(
             computer, RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
-        return [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View))];
+        return [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon })];
     }
 
     /// <summary>Gets or sets who is told that another screen shows.</summary>
