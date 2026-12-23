@@ -258,6 +258,19 @@ step_needs_you_choice() {
     { miss "the question with choices 'yes' / 'no' shows no button to pick one"; return 1; }
 }
 
+# Half an answer, then an event on that computer. The last part is typed without naming a box, so it only lands if the box kept the focus.
+step_typing_survives_event() {
+  local spec='{"slug":"phone-second","spec":{"version":1,"name":"Phone second","nodes":[{"id":"start","type":"manual","config":{}},{"id":"ask","type":"ask_owner","config":{"question":"Which day do we ship?"}}],"edges":[{"from":"start","to":"ask"}]}}'
+  d type --type TextBox --value "Half an ans" --replace > /dev/null 2>&1 || { miss "can't type in the answer box"; return 1; }
+  prove_post /sindri/workflows "$spec" > "$OUT/wf-second.json"
+  cli wf activate phone-second >> "$OUT/wf-run.log" 2>&1
+  cli wf run phone-second --json >> "$OUT/wf-run.log" 2>&1
+  see "Which day do we ship?" 30000 || return 1
+  d type --value "wer" > /dev/null 2>&1 || { snap 19-focus-lost; miss "after the second question arrived the answer box no longer has the focus"; return 1; }
+  snap 19-typed-across-event
+  d search --type TextBox --contains "Half an answer" 2> /dev/null | jq -e '.total > 0' > /dev/null || { miss "the answer box doesn't hold 'Half an answer' after the second question arrived"; return 1; }
+}
+
 # --- a second computer -------------------------------------------------------------------------------------------
 # connected <name> [<ms>]: the tabs of that computer are on the screen (its pill), not the Connecting screen.
 connected() { d wait-for --name "$1, computers" --wait-ms "${2:-30000}" > /dev/null 2>&1; }
@@ -363,7 +376,9 @@ step_cut() {
 }
 
 # Sindri's half: the revoke ends what the phone has open.
+# The walk revokes right after the cut test, so the phone's event stream is only seconds old. PHONE_E2E_SETTLE=<seconds> lets it age first.
 step_revoke_server() {
+  sleep "${PHONE_E2E_SETTLE:-0}"
   REVOKED_AT="$(now_ms)"
   cli remote revoke "$DEVICE" > "$OUT/revoke.log" 2>&1 || { miss "sindri remote revoke failed (see $OUT/revoke.log)"; return 1; }
   grep -q '[1-9][0-9]* open connection(s) ended' "$OUT/revoke.log" || { miss "the revoke ended no open connection (see $OUT/revoke.log)"; return 1; }
@@ -394,6 +409,7 @@ check S7 "pair" step_pair
 check S8 "Boards" step_boards
 check S9 "answer a question in Needs You" step_needs_you
 check S10 "answer a question that has choices" step_needs_you_choice
+check S18 "a half-typed answer keeps its text and focus when a second question arrives" step_typing_survives_event
 if d search --text "Live Wall" 2> /dev/null | jq -e '.total > 0' > /dev/null; then
   check S11 "open a session's terminal" false
 else
