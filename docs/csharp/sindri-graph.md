@@ -166,6 +166,20 @@ One node run settles one card whose pull request merged; the page is [`board_set
 
 **Test runs.** `IBoardSettlePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardSettle` records `would have: settle card '<id>'` and calls nothing.
 
+## The `board_card_wake` block (issue 5979)
+
+One node run decides who works on one red pull request; the page is [`board_card_wake`](../workflows/blocks/board_card_wake.md). `BoardCardWakeBlock` (Core) reads `pr` and `headSha` and calls `IBoardWakePort`. The live port is `BoardCardWaker` (`Features/Boards`), behind `ScopedBoardWakePort`, which opens a scope per call.
+
+**Order.** `BoardSettleLookup.FindByPr` finds the card. The rest runs inside `ICardAutomationGate.Automated`, so a hands-off card is refused before any read and a hands-off write waits.
+
+1. `BoardWakeRuns` reads the run rows. An earlier run of the workflow that acted on the same commit, another open run about the pull request, or a run of the card at a `pr-champion` or `pr_wait` node ends in `skip`.
+2. `BoardWakeMessenger` asks `CardReplyTargets` whether an agent of the card runs. If one does, it sends one line through `ReplyToCardService`, the path of `sindri board card reply`. The reply id comes from the run id, so a retried node never sends twice.
+3. With no agent, an open run of the card ends in `skip`. Otherwise the node leaves by `start`.
+
+**Limit.** The lock ends with the node. The agent a `start` branch launches is a run of the event workflow, so a stage run that starts later does not see it. `event-pr-conflict` and `event-pr-review-comment` do not use the block, so they can start an agent beside this one.
+
+**Test runs.** `IBoardWakePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardWake` records `would have: wake the agent` and calls nothing.
+
 ## The `linear_move_state` block (#4917)
 
 The page is [`linear_move_state`](../workflows/blocks/linear_move_state.md). `LinearMoveStateBlock` (Core) asks `ILinearStatePort`. `ScopedLinearStatePort` opens a scope per move, and `LinearStateMover` (Features) makes it.

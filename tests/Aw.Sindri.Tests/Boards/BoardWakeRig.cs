@@ -1,0 +1,162 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>The live waker over the real card gate, the in-memory ledger, views and run rows, with a stand-in for the send. A test records the cards, runs and agents it is about.</summary>
+internal sealed class BoardWakeRig : IDisposable
+{
+    internal const string Pr = "acme/api#42";
+    internal const string Sha = "abc1234def";
+    internal const string OtherSha = "fed4321cba";
+
+    private static readonly WorkflowId _events = WorkflowId.From("WF-00000000000000000000000000000002");
+    private static readonly WorkflowSlug _eventSlug = WorkflowSlug.From("event-pr-ci-failed");
+    private static readonly WorkflowId _stages = WorkflowId.From("WF-00000000000000000000000000000003");
+    private static readonly WorkflowSlug _stageSlug = WorkflowSlug.From("stage-in-review");
+    private static readonly NodeId _wake = NodeId.From("wake");
+
+    private int _runs;
+
+    private BoardWakeRig(CardGateRig cards)
+    {
+        Cards = cards;
+    }
+
+    internal CardGateRig Cards { get; }
+
+    internal RecordedReplies Replies { get; } = new();
+
+    internal OneTerminal Terminal { get; } = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    internal static async Task<BoardWakeRig> Start()
+    {
+        var rig = new BoardWakeRig(await CardGateRig.Start());
+        await rig.Workflow(_events, _eventSlug, Node("checks", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
+        await rig.Workflow(_stages, _stageSlug, Skill("build", "spec-to-proven-pr"), Skill("champion", "pr-champion"), Node("wait_ci", PrWaitBlock.TypeName));
+        return rig;
+    }
+
+    internal BoardCardWaker Waker()
+    {
+        var slice = Cards.H.Boards.Slice;
+        var views = Cards.H.Boards.Views.Views;
+        return new BoardCardWaker(
+            Cards.Gate,
+            new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
+            new BoardWakeRuns(Cards.Runs, Cards.Workflows),
+            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal), Replies, slice.Callers));
+    }
+
+    /// <summary>One event run of the workflow and what its wake node decides.</summary>
+    internal async Task<Result<BoardWoken>> Red(string sha = Sha) => await Wake(await EventRun(sha), sha);
+
+    internal ValueTask<Result<BoardWoken>> Wake(WorkflowRunId run, string sha = Sha) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, sha), Token);
+
+    /// <summary>A card on the Work board, bound to the pull request.</summary>
+    internal async Task<BoardCardId> Card()
+    {
+        var card = await Cards.Card("a");
+        var row = await Cards.Row(card);
+        await Cards.H.Record(EventTypes.BoardCardPrBound, new BoardCardPrBound(card, Pr, row.Version + 1), "test.pr-bound:" + card.Value);
+        return card;
+    }
+
+    internal async Task HandsOff(BoardCardId card) => _ = (await Cards.H.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token)).Value;
+
+    /// <summary>A running run a red event of the pull request started.</summary>
+    internal Task<WorkflowRunId> EventRun(string sha = Sha) =>
+        Run(_events, _eventSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["headSha"] = sha, ["kind"] = "connection_event", ["event"] = "github.pr.checks" });
+
+    /// <summary>Ends an event run whose wake node left by <paramref name="branch"/>.</summary>
+    internal async Task End(WorkflowRunId run, BoardWakeBranch branch)
+    {
+        var output = new JsonObject { [BoardCardWakeBlock.OutcomeField] = BoardCardWakeBlock.Name(branch) }.ToJsonString();
+        _ = (await Cards.Runs.RecordNodeRun(new NodeRun(run, _wake, 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+        _ = (await Cards.Runs.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value;
+    }
+
+    /// <summary>A running stage run of the card, at one of its steps: 'build', 'champion' or 'wait_ci'.</summary>
+    internal async Task<WorkflowRunId> StageRun(BoardCardId card, string step)
+    {
+        var trigger = new JsonObject { ["kind"] = "board_binding", ["payload"] = new JsonObject { ["cardId"] = card.Value } };
+        var run = await Run(_stages, _stageSlug, trigger);
+        _ = (await Cards.Runs.RecordNodeRun(new NodeRun(run, NodeId.From(step), 0, NodeRunStatus.Running, Input: null, Output: null, Truncated: false, Error: null, Usage: null), Token)).Value;
+        await Cards.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, _stages, 1, trigger.ToJsonString(), "service:boards", WorkflowRunMode.Live), "workflow.run.started:" + run.Value);
+        return run;
+    }
+
+    /// <summary>A live agent of a run's step.</summary>
+    internal Task Agent(WorkflowRunId run, string step) => Launched(run.Value, step);
+
+    /// <summary>A live agent linked to the card, with no run.</summary>
+    internal async Task LinkedAgent(BoardCardId card)
+    {
+        await Launched(run: null, step: null);
+        _ = (await Cards.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(A.FirstLaunchId)), Token)).Value;
+    }
+
+    public void Dispose() => Cards.Gate.Dispose();
+
+    private Task Launched(string? run, string? step)
+    {
+        var started = new LaunchStarted(
+            A.FirstLaunchId, A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), SessionId: null, "sindri ITM-1",
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux", "attach"], CatalogSource.Builtin, "hash")
+        { Run = run, Node = step };
+        return Cards.H.Record(EventTypes.LaunchStarted, started, "launch.outcome:" + A.FirstLaunchId.Value);
+    }
+
+    private async Task<WorkflowRunId> Run(WorkflowId workflow, WorkflowSlug slug, JsonObject trigger)
+    {
+        var id = WorkflowRunId.Of(slug, 1, ++_runs);
+        var run = new WorkflowRun(id, workflow, 1, trigger.ToJsonString(), WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, Cards.H.Boards.Slice.Clock.GetUtcNow(), EndedAt: null);
+        return (await Cards.Runs.Insert(run, Token)).Value.Id;
+    }
+
+    private async Task Workflow(WorkflowId id, WorkflowSlug slug, params GraphNode[] nodes)
+    {
+        var spec = new GraphSpec(Version: 1, Name: slug.Value, Description: null, Concurrency: "unlimited", Resources: null, Nodes: nodes, Edges: []);
+        _ = (await Cards.Workflows.Create(id, slug, spec, "owner", Token)).Value;
+    }
+
+    private static GraphNode Node(string id, string type) => new(NodeId.From(id), type, Title: null, []);
+
+    private static GraphNode Skill(string id, string skill) => new(NodeId.From(id), "run_skill", Title: null, new JsonObject { ["skill"] = skill });
+
+    /// <summary>Stands in for the reply path: it keeps what it is asked to send.</summary>
+    internal sealed class RecordedReplies : IService<ReplyToCardRequest, ReplyToCardResponse>
+    {
+        internal List<ReplyToCardRequest> Sent { get; } = [];
+
+        public ValueTask<Result<ReplyToCardResponse>> Handle(ReplyToCardRequest request, CancellationToken cancellationToken)
+        {
+            Sent.Add(request);
+            return ValueTask.FromResult<Result<ReplyToCardResponse>>(new ReplyToCardResponse(BoardReplyId.From(request.Reply), "delivered"));
+        }
+    }
+
+    /// <summary>A terminal that takes input unless a test says it does not.</summary>
+    internal sealed class OneTerminal : ICardReplyTerminal
+    {
+        internal bool TakesInput { get; set; } = true;
+
+        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TakesInput);
+
+        public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}

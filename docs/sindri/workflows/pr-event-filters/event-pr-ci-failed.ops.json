@@ -3,6 +3,16 @@
     "op": "set_config",
     "node": "checks",
     "path": "filter",
-    "value": "trigger.repo == \"jthorare/agentic-workflow\" and trigger.author == \"jthorare\" and trigger.conclusion == \"failure\""
-  }
+    "value": "trigger.repo == \"jthorare/agentic-workflow\" and trigger.author == \"jthorare\" and trigger.conclusion == \"red\""
+  },
+  {
+    "op": "add_node",
+    "id": "wake",
+    "type": "board_card_wake",
+    "title": "Wake the card's agent",
+    "config": { "pr": "{{checks.repo}}#{{checks.number}}", "headSha": "{{checks.headSha}}" }
+  },
+  { "op": "disconnect", "from": "checks", "to": "fix" },
+  { "op": "connect", "from": "checks", "to": "wake" },
+  { "op": "connect", "from": "wake", "output": "start", "to": "fix" }
 ]

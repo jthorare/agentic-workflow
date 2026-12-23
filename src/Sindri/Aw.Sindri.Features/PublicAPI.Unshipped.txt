@@ -7105,3 +7105,5 @@ static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator !=(Aw.Sind
 static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator ==(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? left, Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? right) -> bool
 Aw.Sindri.Features.Boards.CardReplyState.InTerminal.get -> bool
 Aw.Sindri.Features.Boards.CardReplyState.InTerminal.init -> void
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
