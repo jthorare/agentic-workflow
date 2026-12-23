@@ -24,6 +24,7 @@
         "route": "workflow-run/phone-ask@1:1",
         "label": "Answer the question"
       },
+      "highRisk": true,
       "decision": null,
       "choices": [
         "yes",
