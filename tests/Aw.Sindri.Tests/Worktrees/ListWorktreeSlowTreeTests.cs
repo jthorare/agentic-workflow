@@ -25,17 +25,17 @@ public sealed class ListWorktreeSlowTreeTests
         rig.Clock = new CountingClock();
         await rig.SeedTrackedWorktrees(12);
         var stuck = Path.Combine(rig.Root, "feat-seed-7");
-        var stall = new Stall();
+        var stall = new Stall((CountingClock)rig.Clock);
         // Spawning real Git for the other eleven would only make them slow; they answer at once.
         rig.ListInspector = new SlowInspector(
             rig.Inspector,
-            (path, token) => string.Equals(path, stuck, StringComparison.Ordinal) ? stall.Never(token) : stall.Answer(rig),
-            untracked: _ => stall.Answer(rig),
+            (path, token) => string.Equals(path, stuck, StringComparison.Ordinal) ? stall.Never(token) : stall.Answer(),
+            untracked: _ => stall.Answer(),
             ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
         rig.Limits = new WorktreeReadLimits(TimeSpan.FromMilliseconds(300), Whole: TimeSpan.FromHours(1), Parallel: 4);
         var listing = rig.List(WorktreeRig.Human()).AsTask();
 
-        var listed = await stall.LetTheLimitPass(rig, listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 12);
+        var listed = await stall.LetTheLimitPass(listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 12);
 
         var rows = listed.Value.Worktrees.Where(static w => w.Tracked).ToList();
         Assert.Equal(12, rows.Count);
@@ -68,11 +68,11 @@ public sealed class ListWorktreeSlowTreeTests
         using var rig = await WorktreeRig.Create();
         rig.Clock = new CountingClock();
         await rig.SeedTrackedWorktrees(12);
-        var stall = new Stall();
+        var stall = new Stall((CountingClock)rig.Clock);
         rig.ListInspector = new SlowInspector(rig.Inspector, (_, token) => stall.Never(token));
         rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromHours(1), Whole: TimeSpan.FromSeconds(2), Parallel: 4);
 
-        var listed = await stall.LetTheLimitPass(rig, rig.List(WorktreeRig.Human()).AsTask(), rig.Limits.Whole, stuckReads: 4);
+        var listed = await stall.LetTheLimitPass(rig.List(WorktreeRig.Human()).AsTask(), rig.Limits.Whole, stuckReads: 4);
 
         Assert.Equal(12, listed.Value.Worktrees.Count(static w => w is { Tracked: true, NotRead: true, Dirty: true, Reclaimable: false }));
     }
@@ -84,18 +84,18 @@ public sealed class ListWorktreeSlowTreeTests
         rig.Clock = new CountingClock();
         await rig.SeedTrackedWorktrees(12);
         await rig.SeedTrackedWorktrees(2, "other");
-        var stall = new Stall();
+        var stall = new Stall((CountingClock)rig.Clock);
         rig.ListInspector = new SlowInspector(
             rig.Inspector,
-            (path, token) => path.Contains("feat-seed-", StringComparison.Ordinal) ? stall.Never(token) : stall.Answer(rig),
-            untracked: _ => stall.Answer(rig),
+            (path, token) => path.Contains("feat-seed-", StringComparison.Ordinal) ? stall.Never(token) : stall.Answer(),
+            untracked: _ => stall.Answer(),
             ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
         rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromHours(1), Whole: TimeSpan.FromSeconds(5), Parallel: 4);
 
         var listing = rig.List(new CallerContextBuilder().Human().Build()).AsTask();
 
         // other's two trees and both repos' scans answer while demo's reads are stuck and before any of the limit has passed
-        var listed = await stall.LetTheLimitPass(rig, listing, rig.Limits.Whole, stuckReads: 2, quickReads: 4);
+        var listed = await stall.LetTheLimitPass(listing, rig.Limits.Whole, stuckReads: 2, quickReads: 4);
 
         var rows = listed.Value.Worktrees.Where(static w => w.Tracked).ToList();
         Assert.Equal(14, rows.Count);
@@ -108,12 +108,12 @@ public sealed class ListWorktreeSlowTreeTests
         using var rig = await WorktreeRig.Create();
         rig.Clock = new CountingClock();
         await rig.SeedTrackedWorktrees(3);
-        var stall = new Stall();
-        rig.ListInspector = new SlowInspector(rig.Inspector, (_, _) => stall.Answer(rig), untracked: stall.Never, ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
+        var stall = new Stall((CountingClock)rig.Clock);
+        rig.ListInspector = new SlowInspector(rig.Inspector, (_, _) => stall.Answer(), untracked: stall.Never, ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
         rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromSeconds(5), Whole: TimeSpan.FromSeconds(5), Parallel: 4);
         var listing = rig.List(WorktreeRig.Human()).AsTask();
 
-        var listed = await stall.LetTheLimitPass(rig, listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 3);
+        var listed = await stall.LetTheLimitPass(listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 3);
 
         Assert.Equal(3, listed.Value.Worktrees.Count);
         Assert.Equal("demo", Assert.Single(listed.Value.UnreadRepos!));
@@ -127,17 +127,17 @@ public sealed class ListWorktreeSlowTreeTests
         rig.Clock = new CountingClock();
         await rig.SeedTrackedWorktrees(3);
         var stuck = Path.Combine(rig.Root, "feat-seed-2");
-        var stall = new Stall();
+        var stall = new Stall((CountingClock)rig.Clock);
         rig.ListInspector = new SlowInspector(
             rig.Inspector,
-            (path, token) => string.Equals(path, stuck, StringComparison.Ordinal) ? stall.Never(token) : stall.Answer(rig),
-            untracked: _ => stall.Answer(rig),
+            (path, token) => string.Equals(path, stuck, StringComparison.Ordinal) ? stall.Never(token) : stall.Answer(),
+            untracked: _ => stall.Answer(),
             ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
         rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromSeconds(3), Whole: TimeSpan.FromHours(1), Parallel: 4);
 
         var listing = rig.List(WorktreeRig.Human(), stale: true).AsTask();
 
-        var listed = await stall.LetTheLimitPass(rig, listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 3);
+        var listed = await stall.LetTheLimitPass(listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 3);
 
         var unread = Assert.Single(listed.Value.Worktrees, static w => w.Tracked);   // whether it can go is unknown, and the list must not hide that
         Assert.Equal((stuck, true), (unread.Path, unread.NotRead));
@@ -150,7 +150,7 @@ public sealed class ListWorktreeSlowTreeTests
         rig.Clock = new CountingClock();
         await rig.SeedTrackedWorktrees(3);
         var stuck = Path.Combine(rig.Root, "feat-seed-2");
-        var stall = new Stall();
+        var stall = new Stall((CountingClock)rig.Clock);
         rig.ListInspector = new SlowInspector(
             rig.Inspector,
             async (path, token) =>
@@ -160,16 +160,16 @@ public sealed class ListWorktreeSlowTreeTests
                     await stall.Never(token);
                 }
 
-                await stall.Answer(rig);
+                await stall.Answer();
                 await Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, TestContext.Current.CancellationToken);   // a loaded box: the read has been called and has not returned
             },
-            untracked: _ => stall.Answer(rig),
+            untracked: _ => stall.Answer(),
             ready: new WorktreeState(Exists: true, Dirty: false, Merged: false));
         rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromSeconds(3), Whole: TimeSpan.FromHours(1), Parallel: 4);
 
         var listing = rig.List(WorktreeRig.Human()).AsTask();
 
-        var listed = await stall.LetTheLimitPass(rig, listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 3);
+        var listed = await stall.LetTheLimitPass(listing, rig.Limits.PerTree, stuckReads: 1, quickReads: 3);
 
         Assert.Equal(stuck, Assert.Single(listed.Value.Worktrees, static w => w.NotRead).Path);
     }
@@ -188,10 +188,10 @@ public sealed class ListWorktreeSlowTreeTests
             await File.WriteAllTextAsync(note, "work nobody saved", TestContext.Current.CancellationToken);
         }
 
-        var stall = new Stall();
-        rig.ListInspector = new SlowInspector(rig.Inspector, (_, token) => stall.Never(token), untracked: _ => stall.Answer(rig));
+        var stall = new Stall((CountingClock)rig.Clock);
+        rig.ListInspector = new SlowInspector(rig.Inspector, (_, token) => stall.Never(token), untracked: _ => stall.Answer());
         rig.Limits = new WorktreeReadLimits(TimeSpan.FromMilliseconds(300), Whole: TimeSpan.FromHours(1), Parallel: 4);
-        var listed = await stall.LetTheLimitPass(rig, rig.List(WorktreeRig.Human()).AsTask(), rig.Limits.PerTree, stuckReads: 1, quickReads: 1);
+        var listed = await stall.LetTheLimitPass(rig.List(WorktreeRig.Human()).AsTask(), rig.Limits.PerTree, stuckReads: 1, quickReads: 1);
         Assert.True(Assert.Single(listed.Value.Worktrees, static w => w.Tracked).NotRead);
 
         var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
@@ -233,7 +233,7 @@ public sealed class ListWorktreeSlowTreeTests
     // Reads that never answer, and reads that answer. The list's limit runs on the rig's fake clock. A read that answers returns only once every read
     // that has started has its timer on that clock, and the limit passes only once the timers of the reads that answer are gone: a quick read
     // that has been called but has not returned would otherwise run out of time with the stuck ones.
-    private sealed class Stall
+    private sealed class Stall(CountingClock clock)
     {
         private readonly ConcurrentQueue<CancellationToken> _stuck = new();
         private int _started;
@@ -245,9 +245,8 @@ public sealed class ListWorktreeSlowTreeTests
             return new TaskCompletionSource().Task;
         }
 
-        internal async Task Answer(WorktreeRig rig)
+        internal async Task Answer()
         {
-            var clock = (CountingClock)rig.Clock;
             _ = Interlocked.Increment(ref _started);
             using var patience = new CancellationTokenSource(_patience, TimeProvider.System);
             while (clock.Made < Volatile.Read(ref _started))
@@ -256,9 +255,8 @@ public sealed class ListWorktreeSlowTreeTests
             }
         }
 
-        internal async Task<T> LetTheLimitPass<T>(WorktreeRig rig, Task<T> listing, TimeSpan limit, int stuckReads, int quickReads = 0)
+        internal async Task<T> LetTheLimitPass<T>(Task<T> listing, TimeSpan limit, int stuckReads, int quickReads = 0)
         {
-            var clock = (CountingClock)rig.Clock;
             using var patience = new CancellationTokenSource(_patience, TimeProvider.System);
             while (_stuck.Count < stuckReads || (quickReads > 0 && (clock.Made < quickReads + stuckReads || clock.Gone < quickReads)))
             {
@@ -304,6 +302,8 @@ public sealed class ListWorktreeSlowTreeTests
 
         internal void Advance(TimeSpan by) => _fake.Advance(by);
 
+        private void Threw() => _ = Interlocked.Increment(ref _gone);
+
         private sealed class Counted(CountingClock clock, ITimer timer) : ITimer
         {
             private int _over;
@@ -326,7 +326,7 @@ public sealed class ListWorktreeSlowTreeTests
             {
                 if (Interlocked.Exchange(ref _over, 1) == 0)
                 {
-                    _ = Interlocked.Increment(ref clock._gone);
+                    clock.Threw();
                 }
             }
         }
