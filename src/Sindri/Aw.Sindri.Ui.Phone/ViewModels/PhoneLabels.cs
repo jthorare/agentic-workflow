@@ -41,7 +41,7 @@ internal static class PhoneLabels
 
     internal const string SendAnswer = "Send your answer";
 
-    internal const string NotSent = "Your answer wasn't sent";
+    internal const string NotSent = "Your answer didn't go through";
 
     internal const string QuestionChanged = "The question changed. Check your answer.";
 

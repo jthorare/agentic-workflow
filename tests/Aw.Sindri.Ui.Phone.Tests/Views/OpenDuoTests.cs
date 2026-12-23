@@ -414,7 +414,7 @@ public sealed class OpenDuoTests : IDisposable
 
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal([true, false], RowButtons(window).Select(static b => b.GetVisualDescendants().OfType<TextBlock>().Any(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Your answer wasn't sent", StringComparison.Ordinal))));
+        Assert.Equal([true, false], RowButtons(window).Select(static b => b.GetVisualDescendants().OfType<TextBlock>().Any(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Your answer didn't go through", StringComparison.Ordinal))));
         Assert.Contains("Ship 2?", Texts(window), StringComparer.Ordinal);
         Assert.DoesNotContain("It changed.", Texts(window), StringComparer.Ordinal);
         Assert.Null(tab.Refused.Text);
