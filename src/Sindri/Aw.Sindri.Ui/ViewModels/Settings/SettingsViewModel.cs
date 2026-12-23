@@ -1,6 +1,6 @@
 using Aw.Sindri.Ui.Platform;
-using Aw.Sindri.Ui.ViewModels.Remote;
 using Aw.Sindri.Ui.ViewModels.Linear;
+using Aw.Sindri.Ui.ViewModels.Remote;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Sandbox;
 using Aw.Sindri.Ui.ViewModels.Setup;
