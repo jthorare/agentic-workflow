@@ -3,7 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core.Text;
 
-namespace Aw.Sindri.Host;
+namespace Aw.Sindri.Host.Wire;
 
 /// <summary>
 /// An error with extension members (RFC 9457 §3.2) as a ProblemDetails answer: each member is a top-level member after the

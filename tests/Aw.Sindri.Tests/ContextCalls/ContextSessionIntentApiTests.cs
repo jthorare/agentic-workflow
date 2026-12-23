@@ -6,7 +6,6 @@ using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Extract;
 using Aw.Context.Testing.Fixtures;
 using Aw.Context.Testing.Map;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.ApiGoldens;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;

@@ -144,6 +144,23 @@ public sealed class BoardAssigneeSyncTests
     }
 
     [Fact]
+    public async Task A_launched_sessions_opt_in_is_recorded_under_that_session()
+    {
+        var w = await World.Start(Issue(A, "ENG-1", "Mine", "Todo", "unstarted"));
+        var session = Testing.A.Caller().Launched().Build();
+        var before = (await w.H.Boards.Slice.Store.ReadAfter(0, 1000, Token)).Value.Count;
+        using var caller = w.H.Boards.Slice.Callers.Enter(session);
+
+        var opted = await w.OptIn.Handle(new SetBoardAssigneeRequest(BoardCardsHarness.Work.Value), Token);
+
+        Assert.True(opted.IsSuccess, opted.IsError ? opted.Error.Message : "");
+        var events = (await w.H.Boards.Slice.Store.ReadAfter(0, 1000, Token)).Value.Skip(before).ToList();
+        Assert.Contains(events, static e => e.Envelope.Type == EventTypes.BoardAssigneeSet);
+        Assert.All(events, e => Assert.Equal(session.Actor, e.Envelope.Actor));
+        Assert.StartsWith("session:launch:", session.Actor, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_manual_card_with_the_same_issue_key_is_reused_with_its_links()
     {
         var w = await World.Start(Issue(A, "ENG-1", "Mine", "Todo", "unstarted"));
