@@ -27,7 +27,7 @@ internal sealed class LinearProjectFencing(JsonSerializerOptions json) : ILinear
 
     public CreateLinearProjectRequest? Unfenced(CreateLinearProjectRequest request)
     {
-        var plain = request with { Name = Inside(request.Name), Description = request.Description is { } text ? Inside(text) : null };
+        var plain = request with { Name = request.Name is { } name ? Inside(name) : request.Name!, Description = request.Description is { } text ? Inside(text) : null };
         return Marked(plain.Name) || Marked(plain.Description) ? null : plain;
     }
 
