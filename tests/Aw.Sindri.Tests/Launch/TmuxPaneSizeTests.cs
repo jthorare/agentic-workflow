@@ -148,6 +148,20 @@ public sealed class TmuxPaneSizeTests : IDisposable
         Assert.Equal(string.Empty, _tmux.Run("show-options", "-w", "-v", "-t", Session, "window-size")?.Trim());
     }
 
+    [Fact]
+    public async Task Closing_gives_the_size_back_while_the_control_client_stays_attached()
+    {
+        var pane = await Open();
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane).WaitAsync(TimeSpan.FromSeconds(10), Token));
+
+        Assert.True((await pane.Resize(new HostSize(45, 30), Token)).IsSuccess);
+        Assert.Equal("45 30", Size());
+        await pane.DisposeAsync();
+
+        Assert.Equal("1", _tmux.Run("display-message", "-p", "-t", Session, "#{session_attached}")?.Trim());   // the client outlives the stream
+        Assert.Equal("120 36", Size());
+    }
+
     private string? Size() => _tmux.Run("display-message", "-p", "-t", Session, "#{window_width} #{window_height}")?.Trim();
 
     private async Task<IOpenTerminalPane> Open()

@@ -162,6 +162,39 @@ public sealed class CardRunProgressTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_question_the_agent_was_prompted_past_leaves_the_card_until_it_asks_again()   // GH-5917
+    {
+        var cardId = BoardCardId.From("crd-answered-1");
+        await SeedBoardAndWorkflow(cardId);
+        var runId = WorkflowRunId.From("stage-build@1:6");
+        const string trigger = """{"kind":"board_binding","payload":{"cardId":"crd-answered-1"}}""";
+        var t0 = _h.Slice.Clock.GetUtcNow();
+        _ = await _runStore.Insert(new WorkflowRun(runId, _wfId, Revision: 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, t0, EndedAt: null), Token);
+        _ = await RecordStep(runId, "bugfix", NodeRunStatus.Running, t0);
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, trigger, "owner", WorkflowRunMode.Live));
+        await FoldLaunch(A.FirstLaunchId, runId, "bugfix");
+        async Task<BoardCardRunSummary> Card() => Assert.Single((await Service().Handle(new GetBoardsRequest(_board.Value), Token)).Value.Board!.Cards).LatestRun!;
+        Task Asks(string question) => _h.Fold(EventTypes.LaunchOwnerWaiting, new LaunchOwnerWaiting(A.FirstLaunchId, A.FirstItemId, "question", question, "/tmp/result.json"));
+
+        _launchFiles.EndTurn(A.FirstLaunchId, t0);
+        _launchFiles.MarkOwnerWaiting(A.FirstLaunchId, waiting: true);
+        await Asks("Pick option A or B?");
+        Assert.Equal(("waiting", "Pick option A or B?"), ((await Card()).Status, (await Card()).WaitingQuestion));
+
+        // the answer reaches the agent (the prompt hook), and the agent ends its turn before the engine reads its result
+        _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        _launchFiles.Prompt(A.FirstLaunchId, _h.Slice.Clock.GetUtcNow());
+        _launchFiles.EndTurn(A.FirstLaunchId, _h.Slice.Clock.GetUtcNow().AddSeconds(5));
+        var answered = await Card();
+        Assert.Equal(("running", null), (answered.Status, answered.WaitingQuestion));
+
+        _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        await Asks("Squash or merge?");
+        var again = await Card();
+        Assert.Equal(("waiting", "Squash or merge?"), (again.Status, again.WaitingQuestion));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_queued_test_run_shows_the_lock_it_waits_for_while_its_wait_file_is_fresh()
     {
         var cardId = BoardCardId.From("crd-queued-1");

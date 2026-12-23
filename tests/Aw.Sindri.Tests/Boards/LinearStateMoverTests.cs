@@ -206,4 +206,21 @@ public sealed class LinearStateMoverTests
         Assert.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
         Assert.Equal(1, rig.Sent);
     }
+
+    // board_settle archives the card right before the move, so the move must still find it (issue 5849)
+    [Fact]
+    public async Task A_pr_merged_trigger_moves_the_issue_of_a_card_that_was_just_archived()
+    {
+        var rig = await LinearStateRig.Start();
+        var card = await rig.Card();
+        _ = (await rig.Cards.H.Cards().Link(new Core.Boards.BoardCardLinking(card, Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
+        _ = (await rig.Cards.H.Cards().Move(new Core.Boards.BoardCardMoving(card, "Done", Automated: true) { Archive = true }, TestContext.Current.CancellationToken)).Value;
+        await rig.Cards.H.Boards.CatchUp();
+
+        var run = await rig.Run(1, """{"kind":"connection_event","event":"github.pr.merged","repo":"jthorare/agentic-workflow","number":5526}""");
+        var moved = await rig.Move(run, "Done");
+
+        Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
+        Assert.Equal((LinearStateRig.Done, 1), (rig.InLinear, rig.Sent));
+    }
 }

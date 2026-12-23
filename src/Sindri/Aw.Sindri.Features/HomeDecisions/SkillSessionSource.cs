@@ -136,9 +136,9 @@ internal sealed class SkillSessionSource(ILaunchFiles files, ILaunchViews launch
         return read;
     }
 
-    // Whether the session sits at its prompt: a turn ended, none runs since, and no person holds the session already.
+    // Whether the session sits at its prompt over this ask: a turn ended, none runs since, no prompt answered it, and no person holds the session already.
     private bool Sits(LaunchId id, LaunchOwnerWait wait, DateTimeOffset now) =>
-        !files.TakenOver(id) && files.TurnEndedAt(id) is { } turn && (turn <= wait.At || now - turn >= Settle);
+        !files.TakenOver(id) && !wait.PromptedPast(files.PromptedAt(id)) && files.TurnEndedAt(id) is { } turn && (turn <= wait.At || now - turn >= Settle);
 
     // The item the launch works for; null when it can't be read: the session shows all the same, without a card.
     private async ValueTask<ItemRow?> ItemOf(ItemId item, CancellationToken cancellationToken)

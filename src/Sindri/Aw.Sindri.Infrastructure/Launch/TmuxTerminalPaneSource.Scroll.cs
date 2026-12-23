@@ -70,7 +70,7 @@ internal sealed partial class TmuxTerminalPaneSource
             var r = row > 0 ? Math.Clamp(row, 1, Math.Max(1, state.Height)) : Math.Max(1, state.Height / 2);
             var ticks = Math.Clamp((Math.Abs(delta) + 2) / 3, 1, 5);
             var payload = EncodeMouseWheel(up: delta > 0, c, r, ticks, state.MouseSgr);
-            var sent = await Typed(["send-keys", "-t", target.Pane, "-l", "--", EscapeTrailingSemicolon(payload)], stdin: null, cancellationToken).ConfigureAwait(false);
+            var sent = await Typed(TmuxControlCommand.WhileLive(TmuxControlCommand.Type(target.Pane, payload)[0]), stdin: null, cancellationToken).ConfigureAwait(false);
             if (sent.IsSuccess)
             {
                 WakeCapture();
@@ -86,7 +86,7 @@ internal sealed partial class TmuxTerminalPaneSource
             Result<Unit> last = Unit.Value;
             for (var i = 0; i < steps; i++)
             {
-                last = await Typed(["send-keys", "-t", target.Pane, key], stdin: null, cancellationToken).ConfigureAwait(false);
+                last = await Typed(TmuxControlCommand.WhileLive(["send-keys", "-t", target.Pane, key]), stdin: null, cancellationToken).ConfigureAwait(false);
                 if (last.IsError)
                 {
                     return last;
