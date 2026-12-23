@@ -22,9 +22,10 @@ public static class GraphJson
         GraphSpec? spec;
         try
         {
-            if (Missing(JsonNode.Parse(json)) is { } missing)
+            var root = JsonNode.Parse(json);
+            if ((Missing(root) ?? BadMaxRuns(root)) is { } wrong)
             {
-                return SindriErrors.GraphInvalid.With(missing);
+                return SindriErrors.GraphInvalid.With(wrong);
             }
 
             spec = JsonSerializer.Deserialize(json, GraphJsonContext.Default.GraphSpec);
@@ -44,6 +45,12 @@ public static class GraphJson
             ? spec with { Edges = spec.Edges ?? [] }
             : SindriErrors.GraphInvalid.With($"version {spec.Version.ToString(CultureInfo.InvariantCulture)} is not a graph version this build reads; use 1");
     }
+
+    // why: the typed read's own message names a .NET type; a 'maxRuns' of "2" or 1.5 is named in the author's words
+    private static string? BadMaxRuns(JsonNode? root) =>
+        root is JsonObject doc && doc["maxRuns"] is { } max && !(max is JsonValue value && value.TryGetValue<int>(out _))
+            ? "maxRuns must be a whole number above 0, such as 2"
+            : null;
 
     // why: the typed read gives a null or default value for a missing member and throws later, far from the JSON; name the path here instead.
     private static string? Missing(JsonNode? root)
