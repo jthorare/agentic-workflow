@@ -16,6 +16,7 @@
   };
   var keyNames = [['Esc', 'Escape'], ['Tab', 'Tab'], ['←', 'Left', 'Left'], ['↑', 'Up', 'Up'], ['↓', 'Down', 'Down'], ['→', 'Right', 'Right'], ['Ctrl-C', 'C-c']];
   var palette = ['#3b3d42', '#eb5757', '#2eb75b', '#f2994a', '#6c8cff', '#b87be0', '#3fb8c4', '#d0d6e0', '#8a8f98', '#ff7b7b', '#5bd88a', '#ffc078', '#93abff', '#d3a2f2', '#74dbe5', '#f7f8f8'];
+  var fillsText = 'This program fills the screen. Scroll it on the computer.';
   var ink = '#f7f8f8';
   var ground = '#08090a';
   var wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
@@ -127,6 +128,8 @@
     var watchdog = null;
     var drawn = [];
     var history = { back: 0, hist: 0 };
+    var fills = false;   // a program that fills the screen (vim, less) keeps no older lines
+    var told = false;
     var scrolledTo = 0;
     var buttons = [];
 
@@ -204,10 +207,12 @@
       if (message.t !== 'frame' || !Array.isArray(message.rows)) { return; }
       tries = 0;
       history = { back: message.back || 0, hist: message.hist || 0 };
+      fills = message.alt === 1;
+      told = told && fills;
       draw(message);
       readOnly = readOnly || message.dead === 1;
       live(true);
-      say(message.dead ? 'The program in this terminal has ended.' : history.back ? 'You are looking ' + history.back + ' lines back.' : '');
+      say(message.dead ? 'The program in this terminal has ended.' : history.back ? 'You are looking ' + history.back + ' lines back.' : told ? fillsText : '');
     }
 
     function stop(text) {
@@ -288,6 +293,7 @@
       hangUp();
       target = null;
       drawn = [];
+      told = false;
       scrolledTo = 0;
       byId('screen').replaceChildren();
       byId('whose').textContent = '';
@@ -309,7 +315,10 @@
     byId('keys').append.apply(byId('keys'), keyNames.map(function (key) {
       return button(key[0], key[2], typing, function () { send({ t: 'key', key: key[1] }); });
     }).concat([
-      button('Older', 'Older lines', function () { return history.back < history.hist; }, function () { send({ t: 'scroll', back: Math.min(history.hist, history.back + historyStep) }); }),
+      button('Older', 'Older lines', function () { return fills || history.back < history.hist; }, function () {
+        if (fills) { told = true; say(fillsText); return; }
+        send({ t: 'scroll', back: Math.min(history.hist, history.back + historyStep) });
+      }),
       button('Newer', 'Newer lines', function () { return history.back > 0; }, function () { send({ t: 'scroll', back: Math.max(0, history.back - historyStep) }); })
     ]));
     byId('retry').addEventListener('click', function () { if (target) { tries = 0; dial(); } });

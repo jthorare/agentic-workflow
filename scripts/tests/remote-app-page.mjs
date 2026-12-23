@@ -427,6 +427,20 @@ const tests = {
     assert.equal(state.sockets.length, 1);
     assert.equal(byId('sessions').hidden, false);
   },
+  'a program that fills the screen has no older lines, and Older says so': async () => {
+    const { byId, key, watch } = await page();
+    const socket = await watch();
+    await socket.say(frame(['vim'], { alt: 1, hist: 50 }));
+    assert.equal(byId('status').textContent, '');
+    key('Older').on.click();
+    await socket.say(frame(['vim'], { alt: 1, hist: 50 }));
+    assert.equal(byId('status').textContent, 'This program fills the screen. Scroll it on the computer.');
+    assert.equal(socket.said.filter((m) => m.t === 'scroll').length, 0);
+    await socket.say(frame(['$'], { hist: 50 }));
+    assert.equal(byId('status').textContent, '');
+    key('Older').on.click();
+    assert.deepEqual(socket.said.at(-1), { t: 'scroll', back: 20 });
+  },
   'every id is there once, and an open terminal says whose it is': async () => {
     const all = [...html.matchAll(/\bid="(\w+)"/g)].map(([, id]) => id);
     assert.deepEqual(all.filter((id, at) => all.indexOf(id) !== at), []);
