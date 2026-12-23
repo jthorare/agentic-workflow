@@ -141,7 +141,7 @@ public static class PlatformSandboxServiceCollectionExtensions
     private static SandboxExec ExecMac(IServiceProvider sp)
     {
         var pgroups = ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory);
-        return ExecWith(sp, new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups)));
+        return ExecWith(sp, new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups), sp.GetRequiredService<LaunchSandboxRegistry>()));
     }
 
     private static SandboxLaunchOptions LaunchOptions(IServiceProvider sp, Func<string, string?> environment)

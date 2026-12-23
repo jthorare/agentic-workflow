@@ -1,0 +1,105 @@
+# TestFlight from your Mac
+
+`scripts/ios-release.sh` publishes the newest green commit of main to TestFlight. `scripts/ios-release-agent.sh` runs it every hour. Both run on your Mac only.
+
+## See it first, with no key
+
+```bash
+bash scripts/ios-release.sh --dry-run
+```
+
+It shows every step, builds the app and stops before the upload. It needs no Apple account, never calls Apple and keeps no state. If main's CI is red, it says a real run would stop there.
+
+## One-time setup
+
+First make the simulator build work: `bash scripts/ios-sim.sh` (`docs/ios/mac-box.md`). Then do these steps once:
+
+1. Pay for the Apple Developer Program. TestFlight needs it.
+2. Register the app's bundle id: developer.apple.com > Account > Identifiers.
+3. Make the app: App Store Connect > Apps > + > New App, with that bundle id.
+4. Add yourself as a tester: the app > TestFlight > Internal Testing > +. Keep automatic distribution on.
+5. Make the key: App Store Connect > Users and Access > Integrations > App Store Connect API > Team Keys. The key downloads only once.
+6. Put the key and the config in a folder only you can read:
+
+```bash
+mkdir -m 700 ~/.aw-ios-release
+mv ~/Downloads/AuthKey_*.p8 ~/.aw-ios-release/AuthKey.p8
+cp scripts/ios-release.conf.example ~/.aw-ios-release/release.conf
+chmod 600 ~/.aw-ios-release/*
+```
+
+7. Fill in the four ids in `~/.aw-ios-release/release.conf`:
+
+| Name | What it is | Where |
+|---|---|---|
+| `APPLE_TEAM_ID` | The id of your team, 10 characters | developer.apple.com > Account > Membership details |
+| `ASC_KEY_ID` | The id of the key | Next to the key in Team Keys |
+| `ASC_ISSUER_ID` | The id of your account for keys | Above the Team Keys table |
+| `BUNDLE_ID` | The app's bundle id from step 2 | Identifiers |
+
+8. Answer Apple's export compliance question yourself. Set `ITSAppUsesNonExemptEncryption` in `release.conf` to `true` or `false`.
+9. Publish once by hand: `bash scripts/ios-release.sh`.
+10. Install the hourly run: `bash scripts/ios-release-agent.sh install`.
+
+`AuthKey.p8` is the one real secret here. Anyone who has it can upload apps as your team. Never put it or `release.conf` in a repo, an issue or a chat. If it leaks, revoke it under Team Keys.
+
+The signing happens with a certificate Apple keeps for the team ("cloud signing"), so the key needs the Admin role. This part is not proven yet.
+
+## What one run does
+
+1. It takes a lock. A second run at the same time does nothing.
+2. It fetches main into its own clone. Your checkout is never touched.
+3. It picks the newest commit whose CI is green on GitHub. `REQUIRED_CHECKS` names the checks; the default is `CI result`, which is green only when every other job is. A newer commit that is red, cancelled or still runs is skipped, and the log says which and why. When none is green: `not published: CI is red at <newest commit>`. It never goes back to the last published commit or one before it. If GitHub does not answer, nothing is published.
+4. It stops if nothing the phone app ships changed since the last build. The list is the phone project, every project it refers to and the shared build files.
+5. It takes the next build number from App Store Connect. The number is always above the last one used here.
+6. It builds the app without signing it, under a Seatbelt profile. See "What can reach the key".
+7. It signs and uploads the app. Only this command gets the key. It counts as done only when Xcode's log says `Upload succeeded`.
+8. It writes down the commit. One commit is one build.
+
+By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `release.conf` changes that.
+
+## Every hour
+
+| Command | What it does |
+|---|---|
+| `ios-release-agent.sh install --interval 7200` | Another time between runs, at least 300 seconds |
+| `ios-release-agent.sh status` | The last outcome, the last build, failures in a row |
+| `ios-release-agent.sh uninstall` | Stops it and removes the agent; your key and state stay |
+
+The agent always runs main's copy of the release script, so a change to it needs no reinstall. That also means it trusts main: whoever can merge to main can change the script that uses your signing key. Install again only when a tool moved, such as `dotnet` or `gh`. It does not run while you are logged out. A run the Mac slept through starts when it wakes.
+
+## When it does not publish
+
+- **A failure:** the next hour tries the same commit again. After 3 failures it sends one notification and waits for a new commit. `ios-release.sh --force` tries the same one again.
+- **Red CI:** one notification when nothing newer than the last build is green, then quiet until something is. `--force` does not skip this check.
+- **Logs:** `~/.aw-ios-release/logs/`, the last 10 runs. The team id, key id and issuer id are masked.
+- **The app has the UI driver in it**: the release stops and says so. The driver is a debug tool that presses buttons in the app, so the project may refer to it in Debug builds only.
+- **The app gets entitlements** (push messages, for example): the release stops and says so. Signing an unsigned app at the upload would drop them.
+
+## What can reach the key
+
+The build runs the code of main and the packages it uses. These things hold it back:
+
+- The build's environment has no key and no id.
+- A Seatbelt profile denies it the signing folder, but for the copy of the code and a package cache of its own. It also denies your keychain and the other logins of your account, the same list the Mac box denies its jobs.
+- The release tries the profile first. It builds nothing when the build could still read the signing folder.
+- Signing and uploading run outside the profile. Only they get the key.
+
+**What this does not stop.** The profile limits accidents and is no barrier against hostile code: it allows what it does not name. The release script itself comes from main, so whoever can merge to main can use your key. The build also shares `~/.dotnet`, the folders on your `PATH` and your shell's files with everything else in your account. With one macOS account for the Mac box and the release, the key is only as safe as every pull request the box has run. Use a separate account for the box ([first-run.md](first-run.md)). `ios-release-agent.sh install` refuses in an account that runs the box, unless `release.conf` has `LET_PR_APPS_READ_MY_RELEASE_KEY=1`.
+
+Only a Mac can show that the build works under this profile, and that Seatbelt keeps each rule.
+
+## The encryption question
+
+Apple asks whether the app uses encryption that is not exempt from US export rules. The app uses ssh, and the answer is a legal statement about your app, so only you give it. Apple's page "Complying with Encryption Export Regulations" says what counts as exempt.
+
+Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only exempt encryption, `true` otherwise. While it is empty, nothing is built or uploaded, and no flag skips this. The release writes your answer into the app's `Info.plist`. If the project's own `Info.plist` gives a different answer, the release stops.
+
+## Not proven yet
+
+The test suite uses stand-ins for Xcode, launchd and App Store Connect. Only your Mac and your Apple account can prove these:
+
+- The real build for a phone.
+- The signing of an unsigned archive at the upload, with cloud signing.
+- That Apple takes the upload and TestFlight shows it.
+- The hourly agent on a real Mac.

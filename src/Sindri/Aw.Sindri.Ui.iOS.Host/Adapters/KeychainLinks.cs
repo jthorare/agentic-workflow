@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Storage;
-using Foundation;
 using Security;
 
 namespace Aw.Sindri.Ui.iOS.Host.Adapters;
@@ -16,21 +15,43 @@ internal sealed class KeychainLinks : ILinkSecrets, ILinkKeys
     private readonly Lock _gate = new();
 
     /// <inheritdoc />
-    public ValueTask<StoredLink> Load(ComputerId computer, CancellationToken cancellationToken)
-    {
-        using var query = Entry(computer);
-        using var found = SecKeyChain.QueryAsData(query, wantPersistentReference: false, out var status);
-        return status switch
-        {
-            SecStatusCode.Success when found is not null => ValueTask.FromResult(PhoneStorage.ReadLink(found.ToArray())),
-            SecStatusCode.ItemNotFound => ValueTask.FromResult(StoredLink.Empty),
-            // Not "empty": that would ask about the fingerprint again as if the computer were new.
-            _ => throw Failed("read", status),
-        };
-    }
+    public ValueTask<StoredLink> Load(ComputerId computer, CancellationToken cancellationToken) => ValueTask.FromResult(Read(computer));
 
     /// <inheritdoc />
     public ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken)
+    {
+        Write(computer, stored);
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public ValueTask Remove(ComputerId computer, CancellationToken cancellationToken)
+    {
+        using var entry = Entry(computer);
+        Removed(SecKeyChain.Remove(entry));
+        using var key = KeyEntry(computer);
+        Removed(SecKeyChain.Remove(key));
+        return ValueTask.CompletedTask;
+    }
+
+#pragma warning disable CA2000 // why: the signer keeps the key's handle for as long as a link signs with it; it goes with the signer
+    /// <inheritdoc />
+    public ValueTask<IKeySigner> KeyFor(ComputerId computer, CancellationToken cancellationToken) => ValueTask.FromResult<IKeySigner>(Key(computer));
+
+    private EnclaveKey Key(ComputerId computer)
+    {
+        lock (_gate)
+        {
+            using var query = KeyEntry(computer);
+            var found = SecKeyChain.QueryAsConcreteType(query, out var status) as SecKey;
+            return status is SecStatusCode.Success or SecStatusCode.ItemNotFound
+                ? new EnclaveKey(found ?? EnclaveKey.Make(Tag(computer)))
+                : throw Failed("read", status);
+        }
+    }
+#pragma warning restore CA2000
+
+    private void Write(ComputerId computer, StoredLink stored)
     {
         var bytes = PhoneStorage.Write(stored);
         try
@@ -48,7 +69,10 @@ internal sealed class KeychainLinks : ILinkSecrets, ILinkKeys
                     status = SecKeyChain.Add(entry);
                 }
 
-                return status == SecStatusCode.Success ? ValueTask.CompletedTask : throw Failed("saved", status);
+                if (status != SecStatusCode.Success)
+                {
+                    throw Failed("saved", status);
+                }
             }
         }
         finally
@@ -57,30 +81,18 @@ internal sealed class KeychainLinks : ILinkSecrets, ILinkKeys
         }
     }
 
-    /// <inheritdoc />
-    public ValueTask Remove(ComputerId computer, CancellationToken cancellationToken)
+    private static StoredLink Read(ComputerId computer)
     {
-        using var entry = Entry(computer);
-        Removed(SecKeyChain.Remove(entry));
-        using var key = KeyEntry(computer);
-        Removed(SecKeyChain.Remove(key));
-        return ValueTask.CompletedTask;
-    }
-
-#pragma warning disable CA2000 // why: the signer keeps the key's handle for as long as a link signs with it; it goes with the signer
-    /// <inheritdoc />
-    public ValueTask<IKeySigner> KeyFor(ComputerId computer, CancellationToken cancellationToken)
-    {
-        lock (_gate)
+        using var query = Entry(computer);
+        using var found = SecKeyChain.QueryAsData(query, wantPersistentReference: false, out var status);
+        if (status == SecStatusCode.Success && found is not null)
         {
-            using var query = KeyEntry(computer);
-            var found = SecKeyChain.QueryAsConcreteType(query, out var status) as SecKey;
-            return status is SecStatusCode.Success or SecStatusCode.ItemNotFound
-                ? ValueTask.FromResult<IKeySigner>(new EnclaveKey(found ?? EnclaveKey.Make(Tag(computer))))
-                : throw Failed("read", status);
+            return PhoneStorage.ReadLink(found.ToArray());
         }
+
+        // Any other answer is not "empty": that would ask about the fingerprint again as if the computer were new.
+        return status == SecStatusCode.ItemNotFound ? StoredLink.Empty : throw Failed("read", status);
     }
-#pragma warning restore CA2000
 
     private static SecRecord Entry(ComputerId computer) => new(SecKind.GenericPassword) { Service = Service, Account = computer.Value };
 

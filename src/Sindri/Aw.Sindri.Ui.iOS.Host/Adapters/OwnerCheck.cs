@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Phone.Platform;
-using Foundation;
 using LocalAuthentication;
 
 namespace Aw.Sindri.Ui.iOS.Host.Adapters;

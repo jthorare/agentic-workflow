@@ -58,8 +58,8 @@ internal static class PhoneFixtures
         ["11c-remove-key-elsewhere"] = () => Remove(PhoneLabels.KeysElsewhere(_studio, [new KeyLeft("dev", "studio-mac.local", "fedcba9876543210fedcba9876543210")]), elsewhere: true),
         ["11d-other-install-key-off"] = () => Told(KeyRemovalText.OffOther(_studio)),
         ["11e-other-install-key-maybe"] = () => Told(KeyRemovalText.MaybeOnOther(_studio, KeyRemovalText.Stopped)),
-        ["L1-locked"] = () => new LockViewModel("Face ID", asks: true, static _ => Task.CompletedTask),
-        ["L2-cover"] = () => new LockViewModel("Face ID", asks: false, static _ => Task.CompletedTask),
+        ["L1-locked"] = () => new LockViewModel("Touch ID", asks: true, static _ => Task.CompletedTask),
+        ["L2-cover"] = () => new LockViewModel("Touch ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
     };
 
