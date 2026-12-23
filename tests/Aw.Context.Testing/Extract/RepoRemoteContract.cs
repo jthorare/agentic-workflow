@@ -9,7 +9,7 @@ namespace Aw.Context.Testing.Extract;
 public abstract class RepoRemoteContract
 {
     /// <summary>The origin the contract sets on a repo that has one.</summary>
-    protected const string OriginUrl = "git@github.com:acme/aw-split-panes.git";
+    protected const string OriginUrl = "git@git.example.test:acme/aw-split-panes.git";   // a host no personal url.insteadOf rewrites
 
     private static CancellationToken None => TestContext.Current.CancellationToken;
 

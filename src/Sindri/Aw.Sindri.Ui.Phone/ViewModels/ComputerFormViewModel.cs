@@ -135,7 +135,7 @@ internal sealed class ComputerFormViewModel : ObservableObject
     private static string? Wrong(Computer computer) => computer switch
     {
         _ when computer.Name.Length == 0 => PhoneLabels.NameMissing,
-        _ when !HostText.IsHost(computer.Host) => PhoneLabels.HostInvalid,
+        _ when !HostText.IsHost(computer.Host) || (computer with { Name = "a", User = "a", Port = 1 }).Check().IsError => PhoneLabels.HostInvalid,
         _ when (computer with { Name = "a", Port = 1 }).Check().IsError => PhoneLabels.UserInvalid,
         { Port: 0 } => PhoneLabels.PortInvalid,
         _ when computer.Check().IsError => PhoneLabels.NameInvalid,

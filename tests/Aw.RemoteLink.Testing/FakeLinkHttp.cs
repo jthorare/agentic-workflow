@@ -120,6 +120,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     public async ValueTask<CheckAnswer> Check(int localPort, DeviceCredential credential, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(credential);
+        await gate.Pass(FakeStep.HttpCheckInFlight, CancellationToken.None).ConfigureAwait(false);
         await gate.Pass(FakeStep.HttpCheck, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
