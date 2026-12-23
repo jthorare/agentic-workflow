@@ -21,9 +21,12 @@ public static class CycleRules
     {
         var inSet = types.Select(TypeNames.NamespaceOf).ToHashSet(StringComparer.Ordinal);
         var graph = inSet.ToDictionary(n => n, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
-        foreach (var (from, to) in types.SelectMany(t => t.Dependencies
+        // The model's dependencies (signatures, attributes, base types) and, for what it misses in method bodies, the IL's.
+        var declared = types.SelectMany(t => t.Dependencies
             .Where(d => d.Target is not GenericParameter)
-            .Select(d => (TypeNames.NamespaceOf(t), TypeNames.NamespaceOf(d.Target)))))
+            .Select(d => (TypeNames.NamespaceOf(t), TypeNames.NamespaceOf(d.Target))));
+        var called = types.SelectMany(t => IlReferences.Of(TypeNames.AssemblyOf(t))[TypeNames.Qualified(t)].Select(to => (TypeNames.NamespaceOf(t), to)));
+        foreach (var (from, to) in declared.Concat(called))
         {
             // The global namespace (Program, <PrivateImplementationDetails>) isn't a feature folder; it joins no cycle.
             if (from != to && from.Length > 0 && to.Length > 0 && inSet.Contains(to))

@@ -68,22 +68,26 @@ public sealed class FailureTextTests
     public void A_home_only_host_gets_the_away_from_home_line()
     {
         Assert.Contains(Card(LinkFailure.Unreachable).Lines, static l => l.Contains("Away from home? studio-mac.local only answers on your home network", StringComparison.Ordinal));
-        var abroad = FailureText.For(LinkFailure.Unreachable, PhoneRig.Studio with { Host = "mac.example.com" }, detail: null, localNetworkDenied: false);
+        var abroad = FailureText.For(LinkFailure.Unreachable, PhoneRig.Studio with { Host = "mac.example.com" }, detail: null, asksForLocalNetwork: false);
         Assert.DoesNotContain(abroad.Lines, static l => l.Contains("Away from home", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void A_phone_that_blocks_the_local_network_says_so_and_opens_settings()
+    public void A_phone_that_asks_for_the_local_network_names_it_as_one_possible_cause()
     {
-        var card = FailureText.For(LinkFailure.Unreachable, PhoneRig.Studio, detail: null, localNetworkDenied: true);
-        Assert.Equal("Sindri can't use the local network", card.Title);
-        Assert.Equal(FailureAction.OpenSettings, Assert.Single(card.Buttons).Action);
+        var card = FailureText.For(LinkFailure.Unreachable, PhoneRig.Studio, detail: null, asksForLocalNetwork: true);
+        Assert.Equal("Can't reach studio-mac", card.Title);
+        Assert.Contains(
+            "If it is awake, iPhone may be keeping Sindri off your network. Turn on Sindri in Settings › Privacy & Security › Local Network.", card.Lines, StringComparer.Ordinal);
+        Assert.Equal([FailureAction.TryAgain, FailureAction.OpenSettings], card.Buttons.Select(static b => b.Action));
+        var abroad = FailureText.For(LinkFailure.Unreachable, PhoneRig.Studio with { Host = "mac.example.com" }, detail: null, asksForLocalNetwork: true);
+        Assert.DoesNotContain(abroad.Lines, static l => l.Contains("Local Network", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Only_a_failure_without_words_of_its_own_shows_the_links_line()
     {
-        Assert.Contains("odd answer", FailureText.For(LinkFailure.Other, PhoneRig.Studio, "odd answer", localNetworkDenied: false).Lines, StringComparer.Ordinal);
+        Assert.Contains("odd answer", FailureText.For(LinkFailure.Other, PhoneRig.Studio, "odd answer", asksForLocalNetwork: false).Lines, StringComparer.Ordinal);
         Assert.DoesNotContain("odd answer", Card(LinkFailure.WrongPassword, "odd answer").Lines, StringComparer.Ordinal);
     }
 
@@ -104,5 +108,5 @@ public sealed class FailureTextTests
     public void No_failure_claims_that_nothing_was_sent(LinkFailure failure) =>
         Assert.DoesNotContain(Card(failure).Lines, static l => l.Contains("nothing was sent", StringComparison.OrdinalIgnoreCase));
 
-    private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, localNetworkDenied: false);
+    private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, asksForLocalNetwork: false);
 }

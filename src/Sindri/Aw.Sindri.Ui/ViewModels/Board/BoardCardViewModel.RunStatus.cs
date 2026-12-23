@@ -11,7 +11,7 @@ internal sealed partial class BoardCardViewModel
         nameof(HasActiveRun), nameof(IsRunChipRunning), nameof(IsRunChipStale), nameof(IsRunChipWaiting),
         nameof(LatestRunId), nameof(CanOpenWorkflowRun), nameof(OpenWorkflowRunTip), nameof(OpenWorkflowRunName),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
-        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(StopDetail), nameof(HasStopDetail),
+        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
     ];
@@ -54,13 +54,16 @@ internal sealed partial class BoardCardViewModel
     public bool IsRunChipRunning => IsRunRunning && !IsRunWaiting && !IsRunChipStale;
 
     /// <summary>True when the inline run chip draws in amber (Needs you).</summary>
-    public bool IsRunChipWaiting => IsRunWaiting;
+    public bool IsRunChipWaiting => IsRunWaiting && (!IsDoneColumn || IsSessionAsking);
+
+    // why: an agent that stopped in its live session to ask is in no Needs You list, so even a done card keeps showing it
+    private bool IsSessionAsking => IsRunWaiting && _latestRun?.LaunchSession is { Length: > 0 };
 
     /// <summary>True when the inline run chip warns in amber because the live session has gone quiet past the heartbeat threshold.</summary>
-    public bool IsRunChipStale => IsActivityStale;
+    public bool IsRunChipStale => IsActivityStale && !IsDoneColumn;
 
     /// <summary>True when the inline run chip draws in red (failed).</summary>
-    public bool IsRunChipFailed => IsRunFailed;
+    public bool IsRunChipFailed => IsRunFailed && !IsDoneColumn;
 
     /// <summary>True when the inline run chip draws in green (succeeded).</summary>
     public bool IsRunChipSucceeded => IsRunSucceeded;
@@ -83,7 +86,7 @@ internal sealed partial class BoardCardViewModel
     public string OpenWorkflowRunName => CanOpenWorkflowRun ? $"Open workflow run {LatestRunId}" : "Open workflow run";
 
     /// <summary>Compact inline workflow run status text (e.g. "⚡ Running bugfix · 14m · active 8s ago" or "⚠ Running bugfix · 14m · quiet 4m").</summary>
-    public string LatestRunText => IsRunFailed ? $"{RunChipLabel}: {StopReasonText}" : RunChipLabel;
+    public string LatestRunText => IsRunChipFailed ? $"{RunChipLabel}: {StopReasonText}" : RunChipLabel;
 
     /// <summary>Compact label. The failure reason wraps separately so a long step cannot hide it.</summary>
     public string RunChipLabel => BuildLatestRunText();
