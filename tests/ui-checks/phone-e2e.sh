@@ -431,9 +431,10 @@ step_needs_you_choice() {
   local yes posts
   see "$Q_SHIP" 5000 || return 1
   yes="$(in_card "$Q_SHIP" --type Button --text yes)" || { miss "the question with choices 'yes' / 'no' shows no button to pick one"; return 1; }
+  snap 20-choices
   posts="$(answer_posts)"
   d click --node-id "$yes" > /dev/null 2>&1 || { miss "can't tap 'yes'"; return 1; }
-  wait_answered phone-choice "$posts"
+  wait_answered phone-choice "$posts" && snap 20-choice-answered
 }
 
 # Half an answer, then an event on that computer. The last part is typed without naming a box, so it only lands if the box kept the focus.
@@ -446,6 +447,48 @@ step_typing_survives_event() {
   d type --value "wer" > /dev/null 2>&1 || { snap 19-focus-lost; miss "after the second question arrived the answer box no longer has the focus"; return 1; }
   snap 19-typed-across-event
   d search --type TextBox --contains "Half an answer" 2> /dev/null | jq -e '.total > 0' > /dev/null || { miss "the answer box doesn't hold 'Half an answer' after the second question arrived"; return 1; }
+}
+
+# --- the open Duo -------------------------------------------------------------------------------------------------
+# From 700 points on, a tab with a list shows the list and only the picked item. 866 x 669 is what the open phone leaves for the app.
+duo_open() { d window --width 866 --height 669 > /dev/null 2>&1 || { miss "can't open the phone (window size)"; return 1; }; }
+duo_close() { d window --width 390 --height 844 > /dev/null 2>&1 || { miss "can't close the phone (window size)"; return 1; }; }
+# The row of a question in the list: a button whose spoken name begins with the question.
+row_of() { d search --type Button --limit 100 2> /dev/null | jq -er --arg q "$1," 'first(.matches[] | select(.visible and ((.name // "") | startswith($q)))) | .id'; }
+row_is_on() { d search --type Button --limit 100 2> /dev/null | jq -e --arg q "$1," 'any(.matches[]; .visible and ((.name // "") | (startswith($q) and endswith(", selected"))))' > /dev/null; }
+boxes() { d search --type TextBox --limit 50 2> /dev/null | jq -r '[.matches[] | select(.visible)] | length'; }
+one_box() { [ "$(boxes)" = 1 ]; }
+note_kept() { d search --type TextBox --contains "Half an answer" 2> /dev/null | jq -e 'any(.matches[]; .visible)' > /dev/null; }
+# Runs right after the half-typed answer: opening, picking another question and closing must not lose it.
+duo_needs_you() {
+  local row
+  duo_open || return 1
+  wait_until 10 row_is_on "$Q_NOTE" || { miss "opened, the question being answered isn't the picked one"; return 1; }
+  wait_until 5 one_box || { miss "opened, $(boxes) answer boxes show instead of the picked question's one"; return 1; }
+  note_kept || { miss "opening the phone lost the half-typed answer"; return 1; }
+  snap 32-open-needs-you
+  row="$(row_of "Which day do we ship?")" && d click --node-id "$row" > /dev/null 2>&1 || { miss "can't pick another question in the list"; return 1; }
+  wait_until 10 row_is_on "Which day do we ship?" || { miss "the tapped question isn't the picked one"; return 1; }
+  ! note_kept || { miss "the other question shows the first one's text"; return 1; }
+  snap 32-open-other-question
+  row="$(row_of "$Q_NOTE")" && d click --node-id "$row" > /dev/null 2>&1 || { miss "can't go back to the first question"; return 1; }
+  wait_until 10 note_kept || { miss "picking another question lost the half-typed answer"; return 1; }
+}
+duo_boards() {
+  local row
+  tap "Boards" && see "Backlog 1" 20000 && tap "To Do 2" || return 1
+  row="$(row_of "ShellView split")" && d click --node-id "$row" > /dev/null 2>&1 || { miss "no row for 'ShellView split' in the open Boards list"; return 1; }
+  wait_until 10 row_is_on "ShellView split" || { miss "the tapped card isn't the picked one"; return 1; }
+  snap 33-open-boards
+}
+step_duo() {
+  local rc=0
+  { duo_needs_you && duo_boards; } || { rc=1; snap 34-open-failed; }
+  duo_close || return 1
+  tap "Needs You" || return 1
+  [ "$rc" = 0 ] || return 1
+  wait_until 10 note_kept || { miss "closing the phone lost the half-typed answer"; return 1; }
+  snap 35-closed-again
 }
 
 # --- the Wall --------------------------------------------------------------------------------------------------------
@@ -513,6 +556,42 @@ step_wall() {
   tap "Wall" && see "Claude Code" 20000 && see "Codex" 20000 || return 1
   tap "Claude Code" && terminal_follows shop 30 && snap 18-wall-first || return 1
   tap "Codex" && terminal_follows site 30 && snap 18-wall-second
+}
+
+# Text with a line break asks first, typed or from the clipboard. The walk types it, so it needs no clipboard program. The session's own echo shows what arrived.
+in_session() { tmux -L walk capture-pane -p -t "$1" | grep -qF "$2"; }
+offer_lines() {
+  d type --value "$1"$'\n'"$2" > /dev/null 2>&1 || { miss "can't type into the terminal"; return 1; }
+  see "Paste 2 lines? It starts with \"$1\"." 10000 || return 1
+  sleep 1
+  ! in_session site "$1" || { miss "the lines went to the computer before the answer"; return 1; }
+}
+step_paste() {
+  tap "Wall" && see "Codex" 20000 && tap "Codex" || return 1
+  wait_until 30 pane_live || { miss "no live terminal to type into"; return 1; }
+  tap "Type" && d type --value "typed-one" > /dev/null 2>&1 || { miss "can't type into the terminal"; return 1; }
+  wait_until 10 in_session site typed-one || { miss "a typed word didn't reach the session"; return 1; }
+  offer_lines paste-no-1 paste-no-2 && snap 36-paste-question && tap "Cancel the paste" || return 1
+  sleep 2
+  ! in_session site paste-no || { miss "cancelled lines reached the session"; return 1; }
+  offer_lines paste-yes-1 paste-yes-2 && tap "Paste the lines" || return 1
+  { wait_until 10 in_session site paste-yes-1 && wait_until 10 in_session site paste-yes-2; } || { miss "the pasted lines didn't reach the session"; return 1; }
+  snap 37-pasted
+}
+
+# What the tab says must be what this Sindri knows: nobody is out, or it can't see usage. No agent runs here, so nobody is ever out.
+step_usage() {
+  local state want
+  tap "Usage" && see "Sindri doesn't know yet how much is left." 20000 || return 1
+  state="$(prove_get /sindri/home | tee "$OUT/home.json" | jq -r 'first(.sources[]? | select(.name == "home-lanes")) | .state // empty')"
+  case "$state" in
+    ok) want="Nobody is out of usage" ;;
+    stale) want="Not read lately." ;;
+    *) want="Sindri can't see agent usage on this computer" ;;
+  esac
+  see "$want" 20000 || { miss "Sindri says '${state:-no such source}', and the Usage tab doesn't say '$want'"; return 1; }
+  [ -z "$(phone_problem)" ] || { miss "the Usage tab shows a problem: $(phone_problem)"; return 1; }
+  snap 38-usage
 }
 
 # --- a second computer -------------------------------------------------------------------------------------------
@@ -673,7 +752,10 @@ check S8 "Boards" step_boards
 check S9 "answer a question in Needs You" step_needs_you
 check S10 "answer a question that has choices" step_needs_you_choice
 check S18 "a half-typed answer keeps its text and focus when a second question arrives" step_typing_survives_event
+check S21 "the open Duo: list and picked item side by side, a half-typed answer stays" step_duo
 check S11 "open two sessions' terminals, live" step_wall
+check S22 "several lines ask before they go to the terminal" step_paste
+check S23 "Usage says what Sindri knows" step_usage
 check S15 "add a second computer while connected to the first" step_second_add
 check S16 "the second computer's screens show only its own things" step_second_screens
 check S17 "switch between the two computers" step_switch
