@@ -33,6 +33,9 @@ public static partial class TmuxAllowlist
         {
             "capture-pane" => CapturePane(rest),
             "send-keys" => SendKeys(rest),
+            "copy-mode" or "if-shell" => LiveScreen(args[0], rest),
+            "-u" => ControlAttach(rest),
+            "refresh-client" => rest is ["-A", { } resume] && Resume.IsMatch(resume) ? null : "refresh-client takes only '-A %N:continue'",
             "display-message" => DisplayMessage(rest),
             "list-clients" => Flags(rest, valued: ["-t", "-F"], bare: [], mustHave: ["-t"], target: "-t"),
             "list-panes" => ListPanes(rest, launch),
@@ -99,11 +102,29 @@ public static partial class TmuxAllowlist
         return tail switch
         {
             ["-l", "--", _] => null,
+            ["-H", _, ..] when tail.Skip(1).All(HexByte.IsMatch) => null,
             [{ } key] when IsKey(key) => null,
             [{ } key] => $"'{key}' is not a key on the list",
             _ => "send-keys takes '-l -- <text>' or one key name",
         };
     }
+
+    // The two calls about a pane somebody scrolled up: leaving copy mode, and sending a key only when it is not in it.
+    private static string? LiveScreen(string verb, string[] args) =>
+        string.Equals(verb, "if-shell", StringComparison.Ordinal) ? WhileLive(args)
+        : args is ["-q", "-t", { } target] ? Target(target)
+        : "copy-mode takes only '-q -t <target>', which leaves it";
+
+    // Never a shell: '-F' only reads a format, and the one command it may run sends a key or hex bytes to the pane it asked about.
+    private static string? WhileLive(string[] args) =>
+        args is ["-F", "-t", { } target, "#{pane_in_mode}", "", { } send] && send.Split(' ') is ["send-keys", "-t", { } to, .. var tail]
+        && string.Equals(to, target, StringComparison.Ordinal) && tail is not ["-l", ..] && SendKeys(["-t", to, .. tail]) is null
+            ? null
+            : "if-shell takes only the send that leaves copy mode alone";
+
+    // A control client that leaves the window's size and the session's environment (-E) alone, on one session named exactly.
+    private static string? ControlAttach(string[] args) =>
+        args is ["-C", "attach-session", "-E", "-f", "ignore-size,pause-after=5", "-t", ['=', ..] target] ? Target(target) : "-u takes only the control attach that keeps the size";
 
     private static bool IsKey(string key) => _keys.Contains(key) || ModifiedKey.IsMatch(key);
 
@@ -260,6 +281,12 @@ public static partial class TmuxAllowlist
 
     [GeneratedRegex(@"^(C|M)-[a-z]\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ModifiedKey { get; }
+
+    [GeneratedRegex(@"^[0-9a-f]{2}\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HexByte { get; }
+
+    [GeneratedRegex(@"^%[0-9]+:continue\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Resume { get; }
 
     [GeneratedRegex(@"^-?[0-9]+\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Number { get; }

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Aw.Sindri.Ui.ViewModels.Workflows;
+namespace Aw.Sindri.Ui.Api.Workflows;
 
 /// <summary>The graph of the revision a run walked, as far as "Re-run from here" needs it: which for_each a step repeats under and what comes before a step. Mirrors the engine's LoopBody.Enclosing and RerunPlan.Before.</summary>
 internal sealed class RunSpecRules

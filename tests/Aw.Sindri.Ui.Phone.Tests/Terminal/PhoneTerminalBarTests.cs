@@ -1,0 +1,137 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
+
+/// <summary>The row above the phone's terminal: its buttons' words sit in the middle, and a problem gets the width.</summary>
+[Trait("Lane", "unit")]
+public sealed class PhoneTerminalBarTests
+{
+    private const int Closed = 381;
+
+    [Fact]
+    public Task Type_and_Fit_have_their_words_in_the_middle() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
+        () =>
+        {
+            var terminals = new FakeTerminals();
+            _ = terminals.Add();   // a link that stays open: the buttons show only while the stream runs
+            using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+            var window = Show(terminal);
+            var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string face && (string.Equals(face, "Type", StringComparison.Ordinal) || string.Equals(face, "Fit to phone", StringComparison.Ordinal))).ToList();
+            Assert.Equal(2, buttons.Count);
+            foreach (var button in buttons)
+            {
+                InTheMiddle(button, most: 1);
+            }
+
+            window.Close();
+            return Task.CompletedTask;
+        },
+        TestContext.Current.CancellationToken);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task Every_button_has_its_words_in_the_middle(double text) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
+        async () =>
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, text);
+            try
+            {
+                var terminals = new FakeTerminals();
+                var link = terminals.Add();
+                using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+                var window = Show(terminal);
+                link.Say("""{"t":"frame","seq":1,"rows":["older"],"cursor":{"x":0,"y":0},"w":40,"h":1,"back":3,"hist":3,"inMode":0,"alt":0,"dead":0}""");
+                await Until(() => Words(window).Exists(static b => string.Equals((string)b.Content!, "Latest", StringComparison.Ordinal)));
+                _ = window.GetVisualDescendants().OfType<TextBox>().Single().Focus();
+                window.KeyTextInput("one\ntwo\n");   // two lines: the question's buttons show too
+                Dispatcher.UIThread.RunJobs();
+
+                var buttons = Words(window);
+                string[] all = ["Cancel", "Ctrl", "Esc", "Fit to phone", "Latest", "Paste", "Paste", "Tab", "Type", "\u2190", "\u2191", "\u2192", "\u2193"];
+                Assert.Equal(all, buttons.Select(static b => (string)b.Content!).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+                Assert.All(buttons, static b => InTheMiddle(b, most: 2));
+                window.Close();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(Application.Current!.Resources, 1);
+            }
+
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task A_problem_takes_the_width_beside_Retry() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
+        async () =>
+        {
+            using var terminal = new PhoneTerminal(RemoteSindri.Terminals(new Locked(), ComputerId.Create("studio").Value), static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+            var window = Show(terminal);
+            await terminal.Streaming;
+            Dispatcher.UIThread.RunJobs();
+
+            var problem = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Text is { } text && text.Contains("keychain is locked", StringComparison.Ordinal));
+            Assert.True(problem.Bounds.Width >= Closed * 2 / 3, string.Create(CultureInfo.InvariantCulture, $"the message is {problem.Bounds.Width} wide"));
+            Assert.True(problem.TranslatePoint(default, window)!.Value.Y >= 8, "the message touches the top edge");
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    private static List<Button> Words(Window window) =>
+        [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string && b.IsEffectivelyVisible)];
+
+    // Measures the text as it is drawn. The TextBlock's own box can fill the button, with the text at its top.
+    private static void InTheMiddle(Button button, double most)
+    {
+        var words = button.GetVisualDescendants().OfType<TextBlock>().Single();
+        var text = words.TextLayout.HitTestTextRange(0, ((string)button.Content!).Length).Aggregate(static (all, part) => all.Union(part));
+        var drawn = new Rect(words.TranslatePoint(text.Position + new Point(words.Padding.Left, words.Padding.Top), button)!.Value, text.Size);
+        var (x, y) = (drawn.Center.X - (button.Bounds.Width / 2), drawn.Center.Y - (button.Bounds.Height / 2));
+        Assert.True(Math.Abs(x) <= most && Math.Abs(y) <= most, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is {x:0.0} right of and {y:0.0} below the middle"));
+        Assert.True(text.Width <= words.Bounds.Width + 0.5 && text.Height <= words.Bounds.Height + 0.5, $"\"{button.Content}\" is cut off by its own box");
+        Assert.True(new Rect(button.Bounds.Size).Inflate(0.5).Contains(drawn), $"\"{button.Content}\" is cut off by the button");
+    }
+
+    private static async Task Until(Func<bool> seen)
+    {
+        for (var i = 0; i < 500 && !seen(); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(seen(), "it never showed");
+    }
+
+    private static Window Show(PhoneTerminal terminal)
+    {
+        var window = new Window { Width = Closed, Height = 678, Content = terminal.View };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private sealed class Locked : ILinkSecrets
+    {
+        public ValueTask<StoredLink> Load(ComputerId computer, CancellationToken cancellationToken) =>
+            ValueTask.FromException<StoredLink>(new CryptographicException("The keychain is locked."));
+
+        public ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask Remove(ComputerId computer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+}

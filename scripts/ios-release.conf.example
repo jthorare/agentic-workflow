@@ -5,7 +5,8 @@ ASC_KEY_ID=
 ASC_ISSUER_ID=
 BUNDLE_ID=
 
-# Your answer to Apple's export compliance question: true or false. The release writes it into the app. Nothing is published
+# Your answer to Apple's export compliance question: true, false or ask. The release writes true or false into the app. With
+# ask it writes nothing, and App Store Connect asks you about each build before testers get it. Nothing is published
 # while it is empty. docs/ios/testflight.md says what the question is.
 ITSAppUsesNonExemptEncryption=
 

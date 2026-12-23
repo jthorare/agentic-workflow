@@ -2,12 +2,12 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Tests.Views;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Reviews;
 
@@ -17,14 +17,15 @@ public sealed class ListReviewsServiceTests
 {
     private readonly ViewsHarness _v = new();
     private readonly FakeGitHubAccount _account = new() { State = GitHubAccountState.Connected, Connection = "github:work", Login = "joi-example" };
+    private readonly FakePullRequests _forge = new(["github.com"]);
+    private readonly FakeReviewFacts _facts = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private ListReviewsService Service()
     {
-        var forge = new FakePullRequests(["github.com"]);
-        var summaries = new ReviewSummaryReader(new NoSummaries(), forge, _v.Slice.Clock, NullLogger<ReviewSummaryReader>.Instance);
-        return new ListReviewsService(_v.Slice.Profiles, new FakeReviewFacts(), new FakeReviewProjects(), summaries, new ReviewAccountReader(_account, forge), _v.Progress, _v.Slice.Clock);
+        var summaries = new StoredReviewSummaries(new NoSummaries(), new ReviewHeadReads(_v.Slice.Clock));
+        return new ListReviewsService(_v.Slice.Profiles, _facts, new FakeReviewProjects(), summaries, new ReviewAccountReader(_account, _forge), _v.Progress, _v.Slice.Clock);
     }
 
     [Fact]
@@ -37,6 +38,18 @@ public sealed class ListReviewsServiceTests
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal("joi-example", result.Value.Login);
         Assert.Null(result.Value.Connect);
+    }
+
+    [Fact]
+    public async Task The_list_answers_without_asking_the_forge()   // the app waits for this answer on every page, so a PR with unread CI must not cost a GitHub call here (#5996)
+    {
+        var pull = _forge.Add(new PullRepo("github.com", "acme", "api"), "feat/x", ReviewPulls.Head);
+        _ = _facts.With(new ReviewFactsSnapshot([ReviewPulls.Pull(author: "joi-example", url: pull.Link)], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
+
+        var result = await Service().Handle(new ListReviewsRequest(), Token);
+
+        _ = Assert.Single(result.Value.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows));
+        Assert.Empty(_forge.Calls);
     }
 
     private sealed class NoSummaries : IReviewSummaries

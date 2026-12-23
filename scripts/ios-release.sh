@@ -59,7 +59,7 @@ umask 077; mkdir -p "$HOME_DIR"; [ -n "$dry" ] || mkdir -p "$STATE"
 # by its real path from here on: a sandbox profile compares those
 HOME_DIR=$(aw_key_folder) || { echo "error: AW_IOS_RELEASE_HOME is no folder a sandbox profile can name"; exit 1; }
 CONF=$HOME_DIR/release.conf KEY=$HOME_DIR/AuthKey.p8 CLONE=$HOME_DIR/repo.git SRC=$HOME_DIR/src STATE=$HOME_DIR/state LOCK=$HOME_DIR/lock
-NUGET=$HOME_DIR/nuget PROFILE=$HOME_DIR/build.sb
+NUGET=$HOME_DIR/nuget PROFILE=$HOME_DIR/build.sb RESTORE_PROFILE=$HOME_DIR/restore.sb
 gaps=""
 aw_private "$HOME_DIR" || failed "others can read $HOME_DIR: chmod 700 $HOME_DIR"
 for f in "$CONF" "$KEY"; do
@@ -68,9 +68,9 @@ done
 # Apple's export compliance question is the owner's to answer. No default, and only release.conf counts: it is outside the repo.
 encryption=$(aw_conf "$CONF" ITSAppUsesNonExemptEncryption)
 case "$encryption" in
-  true | false) ;;
+  true | false | ask) ;;   # ask: the app says nothing, and App Store Connect asks the owner about each build
   "") gaps="$gaps ITSAppUsesNonExemptEncryption is not set in $CONF: answer Apple's encryption question first (docs/ios/testflight.md)." ;;
-  *) failed "ITSAppUsesNonExemptEncryption in $CONF must be true or false" ;;
+  *) failed "ITSAppUsesNonExemptEncryption in $CONF must be true, false or ask" ;;
 esac
 [ -z "$gaps" ] || [ -n "$dry" ] || failed "${gaps# }"
 setting() { # setting KEY PATTERN DEFAULT FILL: the value, checked; FILL stands in for a missing one in a dry run
@@ -82,7 +82,7 @@ setting() { # setting KEY PATTERN DEFAULT FILL: the value, checked; FILL stands 
 team=$(setting APPLE_TEAM_ID '[A-Za-z0-9]+' "" dryrun) || failed "$team"
 key_id=$(setting ASC_KEY_ID '[A-Za-z0-9]+' "" dryrun) || failed "$key_id"
 issuer=$(setting ASC_ISSUER_ID '[A-Za-z0-9-]+' "" dryrun) || failed "$issuer"
-bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+' "" com.example.phone) || failed "$bundle"
+bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*' "" com.example.phone) || failed "$bundle"
 repo=$(setting REPO '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' jthorare/agentic-workflow "") || failed "$repo"
 max=$(setting MAX_FAILURES '[1-9][0-9]?' 3 "") || failed "$max"
 internal=$(setting INTERNAL_ONLY '[01]' 1 "") || failed "$internal"
@@ -185,29 +185,36 @@ rm -rf "$SRC"; mkdir -p "$SRC"
 m=$(aw_unpack "$CLONE" "$sha" "$SRC") || failed "could not write the files of $sha to $SRC: $m"
 # The build runs main's code and its packages, third parties' included. It gets no key: a profile denies it the signing folder
 # but for the copy of the code and a package cache of its own, and what the Mac box's jobs are kept from too (aw_sb_common): the
-# keychain and the account's other logins. Signing runs outside the profile.
+# keychain and the account's other logins. Signing runs outside the profile. The package restore has a profile of its own: the
+# same, but for the one service .NET needs to open a TLS connection.
+# write_build_profile FILE [restore]
 write_build_profile() {
   local d h; h=$(aw_real "$HOME")
   {
     echo "(version 1)"; echo "(allow default)"
-    aw_sb_common "$h"
+    aw_sb_common "$h" "${2:-}"
     echo "(deny file-read* file-write* (subpath \"$HOME_DIR\"))"
     echo "(allow file-read-metadata (literal \"$HOME_DIR\"))"
     for d in "$SRC" "$NUGET"; do echo "(allow file-read* file-write* (subpath \"$d\"))"; done
-  } >"$PROFILE"
+  } >"$1"
 }
-clean() {
-  local e
+# under PROFILE COMMAND...
+under() {
+  local e profile=$1; shift
   e=(env -i "HOME=$HOME" "PATH=$PATH" "TMPDIR=${TMPDIR:-/tmp}" "NUGET_PACKAGES=$NUGET" LANG=en_US.UTF-8 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
     MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false)
   if [ -n "${DEVELOPER_DIR:-}" ]; then e+=("DEVELOPER_DIR=$DEVELOPER_DIR"); fi
   if [ -n "${DOTNET_ROOT:-}" ]; then e+=("DOTNET_ROOT=$DOTNET_ROOT"); fi
-  "${e[@]}" sandbox-exec -f "$PROFILE" "$@"
+  "${e[@]}" sandbox-exec -f "$profile" "$@"
 }
+clean() { under "$PROFILE" "$@"; }
 aw_dotnet() { clean dotnet "$@"; }
-mkdir -p "$NUGET"; write_build_profile; echo "the build must not read this" >"$HOME_DIR/probe"
-clean /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
-! clean /bin/cat "$HOME_DIR/probe" >/dev/null 2>&1 || failed "Seatbelt does not keep the build from the signing folder: nothing is built"
+mkdir -p "$NUGET"; write_build_profile "$PROFILE"; write_build_profile "$RESTORE_PROFILE" restore; echo "the build must not read this" >"$HOME_DIR/probe"
+for p in "$PROFILE" "$RESTORE_PROFILE"; do
+  under "$p" /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
+  ! under "$p" /bin/cat "$HOME_DIR/probe" >/dev/null 2>&1 || failed "Seatbelt does not keep the build from the signing folder: nothing is built"
+  aw_sb_keychains_closed under "$p" || failed "Seatbelt does not keep the build from the keychains: nothing is built"
+done
 missing=$(aw_ios_missing "$SRC" "$project") || failed "this Mac lacks something the build needs: $(echo "$missing" | sed 's/^- //' | tr '\n' ' ')"
 cd "$SRC" || failed "no $SRC"
 # an unsigned archive has no entitlements, so the signing at the upload would drop them without a word
@@ -222,7 +229,9 @@ masked() {
   sed -e "s/$team/***/g" -e "s/$key_id/***/g" -e "s/$issuer/***/g" "$raw" >"$log"; rm -f "$raw"; raw=""
   return $rc
 }
-masked "$logs/build.log" clean dotnet build "$project" -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
+masked "$logs/restore.log" under "$RESTORE_PROFILE" dotnet restore "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false \
+  || failed "the packages did not restore: $(aw_build_errors "$logs/restore.log" 3 | tr '\n' ' ')($logs/restore.log)"
+masked "$logs/build.log" clean dotnet build "$project" --no-restore -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
   || failed "the build failed: $(aw_build_errors "$logs/build.log" 3 | tr '\n' ' ')($logs/build.log)"
 app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ -n "$app" ] || failed "the build made no .app ($logs/build.log)"
@@ -259,7 +268,8 @@ with open("%s/Products/Applications/%s/Info.plist" % (archive, app), "rb") as f:
     f.seek(0)
     info = plistlib.load(f)
 # the owner's answer goes into the app, which is not signed yet
-info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
+if encryption != "ask":
+    info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
 with open("%s/Products/Applications/%s/Info.plist" % (archive, app), "wb") as f:
     plistlib.dump(info, f, fmt=plistlib.FMT_BINARY if head == b"bplist00" else plistlib.FMT_XML)
 props = {k: info[k] for k in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")}
@@ -292,3 +302,4 @@ grep "Upload succeeded" "$logs/upload.log" >/dev/null || failed "xcodebuild ende
 put last-published-sha "$sha"; rm -f "$STATE/failures" "$STATE/reason"
 cd / && rm -rf "$SRC"
 say "uploaded $sha as build $build. TestFlight shows it once Apple has processed it."
+[ "$encryption" != ask ] || echo "Now answer Apple's encryption questions about build $build: App Store Connect > the app > TestFlight. Testers get it after that."

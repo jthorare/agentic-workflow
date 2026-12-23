@@ -3,6 +3,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -24,6 +25,25 @@ internal static class MateFixtures
 
     // longer than the phone shows at once
     private static readonly MateMessageView _report = new(5, "mate", _morning.AddMinutes(9), string.Join("\n\n", Enumerable.Repeat("The checks passed on the push for acme/shop. The cart total now adds the tax once, and the test that failed before passes.", 20)));
+
+    /// <summary>The Mate tab's sample screens by name.</summary>
+    /// <param name="home">The home screen on the Mate tab, with one of the sample chats.</param>
+    /// <returns>The screens.</returns>
+    internal static Dictionary<string, Func<object>> Screens(Func<string, HomeViewModel> home) => new(StringComparer.Ordinal)
+    {
+        ["9-mate"] = () => home("talk"),
+        ["9b-mate-restart"] = () => Tapped(home("talk"), static tab => tab.Mate.Act),
+        ["9c-mate-terminal"] = () => Tapped(home("talk"), static tab => tab.OpenTerminal),
+        ["9d-mate-working"] = () => home("working"),
+        ["9e-mate-asks"] = () => home("asking"),
+        ["9f-mate-not-arrived"] = () => Tapped(home("lost"), static tab => Say(tab, "and close the old branch")),
+        ["9g-mate-new-conversation"] = () => home("new"),
+        ["9h-mate-stopped"] = () => home("stopped"),
+        ["9i-mate-no-chat"] = () => home("none"),
+        ["9j-mate-command"] = () => Tapped(home("command"), static tab => Say(tab, "/clear")),
+        ["9k-mate-long-message"] = () => home("long"),
+        ["9l-mate-older-messages"] = () => home("older"),
+    };
 
     /// <summary>The tab with one of the sample chats.</summary>
     /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'none', 'long' or 'older'.</param>
@@ -54,6 +74,18 @@ internal static class MateFixtures
         {
             mate?.Dispose();
         }
+    }
+
+    private static HomeViewModel Tapped(HomeViewModel home, Func<MateTab, PhoneCommand> tap)
+    {
+        tap((MateTab)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Execute(parameter: null);
+        return home;
+    }
+
+    private static PhoneCommand Say(MateTab tab, string text)
+    {
+        tab.Chat.Draft = text;
+        return tab.Chat.Send;
     }
 
     private static bool Is(string sample, string name) => string.Equals(sample, name, StringComparison.Ordinal);

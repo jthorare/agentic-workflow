@@ -101,6 +101,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> BoardSettleBlocks(IBoardSettlePort boards) => [new BoardSettleBlock(boards)];
 
+    /// <summary>The 'board_card_wake' block (issue 5979): tells the running agent of a red pull request's card, or says that the workflow has to start one.</summary>
+    /// <param name="boards">Finds the card and tells its agent (fenced by <see cref="GraphFence.BoardWake"/> during test runs).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardWakeBlocks(IBoardWakePort boards) => [new BoardCardWakeBlock(boards)];
+
     /// <summary>The 'triage_answer' block (Boards PR 7): answers a low-risk question for the owner, or holds it.</summary>
     /// <param name="triage">Answers or holds the question.</param>
     /// <returns>The block.</returns>
@@ -118,10 +123,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
 
     /// <summary>The deterministic gate and timer blocks: invariant_gate (assertions on a command's output), command_gate (one command, once, behind a person's yes when risky) and schedule_once (one durable timer).</summary>
     /// <param name="commands">Where 'command_gate' runs its command (fenced by <see cref="GraphFence.CommandGate"/> during test runs).</param>
+    /// <param name="devices">Looks up the paired device that approved a high-risk command; read-only, so no fence.</param>
     /// <param name="clock">The clock 'schedule_once' reads.</param>
     /// <returns>The three blocks.</returns>
-    public static IReadOnlyList<IGraphBlock> GateBlocks(ICommandGatePort commands, TimeProvider clock) =>
-        [new InvariantGateBlock(), new CommandGateBlock(commands), new ScheduleOnceBlock(clock)];
+    public static IReadOnlyList<IGraphBlock> GateBlocks(ICommandGatePort commands, Remote.IOwnerDevices devices, TimeProvider clock) =>
+        [new InvariantGateBlock(), new CommandGateBlock(commands, devices), new ScheduleOnceBlock(clock)];
 
     /// <summary>Finds the block of a type.</summary>
     /// <param name="type">The type name, such as 'condition'.</param>

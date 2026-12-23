@@ -24,7 +24,7 @@ internal sealed class PostLinearProjectUpdateService(ICallerContextAccessor call
     public async ValueTask<Result<PostLinearProjectUpdateResponse>> Handle(PostLinearProjectUpdateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Posting a Linear project update") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "Posting a Linear project update") is { } refused)
         {
             return refused;
         }

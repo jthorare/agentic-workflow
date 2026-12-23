@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>The reply box under the Card Detail Panel (<see cref="BoardHubViewModel"/>, continued). A send is never retried by the app.</summary>
+/// <summary>The answer box under the Card Detail Panel, for a card or a question with no live terminal (<see cref="BoardHubViewModel"/>, continued). A send is never retried by the app.</summary>
 internal sealed partial class BoardHubViewModel
 {
     private readonly Dictionary<string, string> _replyDrafts = new(StringComparer.Ordinal);
@@ -15,8 +15,11 @@ internal sealed partial class BoardHubViewModel
 
     private string ReplyNote { get; set; } = string.Empty;
 
-    /// <summary>True for a stored card: only it has somewhere durable to reply.</summary>
-    public bool ShowReply => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
+    // only a stored card has somewhere durable to reply
+    private bool IsStoredCard => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
+
+    /// <summary>True when the box is offered: a card with no live terminal, or with a question its terminal can't answer (issue 5956).</summary>
+    public bool ShowReply => IsStoredCard && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
 
     /// <summary>The text being written, kept per card.</summary>
     public string ReplyDraft
@@ -37,14 +40,7 @@ internal sealed partial class BoardHubViewModel
         $"{r.At.ToLocalTime():HH:mm}  {(r.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(r.Caller))}: {BoardText.Clean(r.Text)}")));
 
     /// <summary>True when there is history to show.</summary>
-    public bool HasReplyHistory => _replyDetail?.Replies is { Count: > 0 };
-
-    // why: Clean folds all white space into one space, so it runs on each line and the message keeps its lines
-    /// <summary>The agent's whole last message, which the terminal pane may cut off.</summary>
-    public string LastMessageText => string.Join('\n', (_replyDetail?.Reply?.LastMessage ?? string.Empty).Split('\n').Select(BoardText.Clean)).Trim();
-
-    /// <summary>True when there is a last message to show.</summary>
-    public bool HasLastMessage => LastMessageText.Length > 0;
+    public bool HasReplyHistory => !HasLiveTerminal && _replyDetail?.Replies is { Count: > 0 };
 
     /// <summary>Where the reply goes, or why it cannot.</summary>
     public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
@@ -65,7 +61,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Reads the selected card's replies and destination.</summary>
     internal async Task LoadReplies(CancellationToken cancellationToken)
     {
-        var card = ShowReply ? SelectedCard?.Id : null;
+        var card = IsStoredCard ? SelectedCard?.Id : null;
         if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
             (_replyCard, _replyDetail, ReplyNote, _noteAbout) = (card, null, string.Empty, null);
@@ -196,5 +192,5 @@ internal sealed partial class BoardHubViewModel
     }
 
     private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
-        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput), nameof(LastMessageText), nameof(HasLastMessage));
+        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));
 }

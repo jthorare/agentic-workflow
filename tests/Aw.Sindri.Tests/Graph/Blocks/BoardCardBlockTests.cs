@@ -86,7 +86,7 @@ public sealed class BoardCardBlockTests
 
         _ = await _h.Views.Reset([], 1, _h.Slice.Clock.GetUtcNow(), 2, Token);
 
-        Assert.True((await block.Execute(context, Token)).IsError);
+        Assert.Equal("SND-API-010", (await block.Execute(context, Token)).Error.Code);   // why: the engine waits for this code and runs the step again
     }
 
     [Fact]

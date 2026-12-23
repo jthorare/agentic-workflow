@@ -161,7 +161,7 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
             new FakeTimeProvider(A.Noon),
             isMac: true,
             connector: null,
-            (_, _) => Task.FromResult(true))
+            (_, _) => Task.FromResult<string?>(null))
         {
             QuotaAlertText = "\u25B2 Extra-usage",
         };
@@ -184,6 +184,34 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
         Assert.NotNull(alert.BorderBrush);
         Assert.DoesNotContain("\u202E", cardVm.Title, StringComparison.Ordinal);
         Assert.DoesNotContain("\x1B", cardVm.Title, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_second_press_on_a_wall_pane_while_rex_opens_asks_once()
+    {
+        var answer = new TaskCompletionSource<string?>();
+        var asked = 0;
+        var pane = new WallPaneCardViewModel(
+            Session("claude-code", "s1", "one", pane: null, rexBlock: "block:1"),
+            1,
+            new FakeTimeProvider(A.Noon),
+            isMac: true,
+            connector: null,
+            (_, _) =>
+            {
+                asked++;
+                return answer.Task;
+            });
+
+        var first = pane.OpenInRex(Token);
+        Assert.Equal("Opening Rex...", pane.RexNote);
+        var second = pane.OpenInRex(Token);
+        answer.SetResult(null);
+
+        Assert.True(await first);
+        Assert.False(await second);
+        Assert.Equal(1, asked);
+        Assert.Empty(pane.RexNote);
     }
 
     private sealed class CountingTerminalConnector : ITerminalConnector

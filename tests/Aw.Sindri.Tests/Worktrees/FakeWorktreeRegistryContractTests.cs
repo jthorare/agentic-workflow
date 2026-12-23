@@ -35,7 +35,7 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         var inspector = new AllReclaimableInspector();
         var tracking = new NoOpTracking();
         using var gate = new Features.Commands.CommandGateLock();
-        var removal = new TrackedWorktreeRemoval(worktrees, registry, inspector, tracking, new Features.Commands.CommandGateAccess(gate, TimeProvider.System), new WorktreeRemovals(TimeProvider.System));
+        var removal = new TrackedWorktreeRemoval(worktrees, registry, inspector, tracking, new Features.Commands.CommandGateAccess(gate, TimeProvider.System), new WorktreeRemovals(TimeProvider.System), new WorktreeCreations(TimeProvider.System));
         var service = new SweepWorktreesService(access, removal, registry, inspector, new NoOpPulls(), NullLogger<SweepWorktreesService>.Instance);
 
         var result = await service.Handle(new SweepWorktreesRequest(Repo: null, Apply: true), ct);

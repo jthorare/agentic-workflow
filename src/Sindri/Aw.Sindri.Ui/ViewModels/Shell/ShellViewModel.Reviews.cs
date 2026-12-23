@@ -156,7 +156,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        if (await Reviews.TryRefresh(url, cancellationToken).ConfigureAwait(true))
+        if (await Health.InTurn(() => Reviews.TryRefresh(url, cancellationToken), IsReviews).ConfigureAwait(true))
         {
             _reviewsInitialized = true;
             _reviewsSeen = heard;

@@ -53,6 +53,28 @@ public sealed class ShellReviewsTests
     }, Token);
 
     [Fact]
+    public Task An_open_page_shows_the_new_CI_after_the_servers_signal_and_no_other_event() => UiThread.Run(async () =>
+    {
+        _server.ReviewsAnswer = WithFirstCi("running");
+        var shell = await Shell();
+        shell.GoTo(PageId.Reviews);
+        await ShellWait.Until(shell, () => !shell.Reviews.IsLoading, Token);
+        Assert.Equal("running", shell.Reviews.Groups[0].Sections[0].Rows[0].Ci);
+
+        _server.ReviewsAnswer = WithFirstCi("pass");
+        _server.Push(A.Event(58, "review.ci.changed"));
+
+        await ShellWait.Until(shell, () => string.Equals(shell.Reviews.Groups[0].Sections[0].Rows[0].Ci, "passing", StringComparison.Ordinal), Token);
+    }, Token);
+
+    private static RouteAnswer WithFirstCi(string ci)
+    {
+        var list = ReviewsFixture.Golden("some");
+        list["groups"]![0]!["sections"]![0]!["rows"]![0]!["ci"] = ci;   // why: the golden's shape
+        return new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
+    }
+
+    [Fact]
     public Task Connect_GitHub_lands_on_the_Connections_page() => UiThread.Run(async () =>
     {
         _server.ReviewsAnswer = RouteAnswer.Api("reviews", "connect-github");

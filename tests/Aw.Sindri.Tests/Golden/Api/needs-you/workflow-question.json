@@ -24,6 +24,7 @@
         "route": "workflow-run/phone-ask@1:1",
         "label": "Answer the question"
       },
+      "highRisk": true,
       "decision": null,
       "choices": [
         "yes",
@@ -68,5 +69,5 @@
     "rebuilding": false,
     "stalled": false
   },
-  "tag": "f2764d75cb8aa925ba366ae04fcebbf1"
+  "tag": "45535f2d7cbf4e7a5944bdf70138a16e"
 }
