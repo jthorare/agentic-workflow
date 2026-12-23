@@ -65,6 +65,24 @@ public sealed class HomeFlowTests
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Idle);
     });
 
+    // A change is drawn from where the link stands when it arrives, which can be past what the change said. Here the old computer's change arrives when the
+    // new one is already connected and has not yet said so.
+    [Fact]
+    public void A_connection_that_is_drawn_before_it_is_announced_still_shows_its_tabs() => Flow(async home =>
+    {
+        await _rig.Known(PhoneRig.Work);
+        await home.OpenComputers.Run();
+        _rig.Gate.PauseAt(FakeStep.Open);
+        var second = _rig.Tap(row: 1);
+        await _rig.Gate.Reached(FakeStep.Open);
+        _rig.Gate.Release(FakeStep.Open);
+        // why: the UI thread is held, so the link's own changes queue up behind this one
+        Assert.True(SpinWait.SpinUntil(() => _rig.LinkPhaseOf(1) == LinkPhase.Connected, TimeSpan.FromSeconds(10)));
+        _rig.App.Session.Listener!(PhoneRig.Studio.Id);
+        await second;
+        await _rig.Until(() => _rig.App.Screen is HomeViewModel home && home.Computer == PhoneRig.Work);
+    });
+
     [Fact]
     public void The_connected_row_opens_the_tabs_again_without_a_new_connection() => Flow(async home =>
     {

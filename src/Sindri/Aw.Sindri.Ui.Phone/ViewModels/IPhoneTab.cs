@@ -8,6 +8,15 @@ internal interface IPhoneTab : INotifyPropertyChanged
     /// <summary>Gets what reads again. It runs when the tab comes up with the link up.</summary>
     public PhoneCommand Reload { get; }
 
+    /// <summary>
+    /// The page came onto the screen or left it. On means: it is the page a person sees, the link is up and the app is in front. It is called only on a change.
+    /// What streams starts and stops here; a page that was taken off for good is disposed afterwards, when it is <see cref="IDisposable"/>.
+    /// </summary>
+    /// <param name="on">Whether it is seen and live.</param>
+    public void Shown(bool on)
+    {
+    }
+
     /// <summary>Gets the mark on the tab, or null. Raise a change of 'Badge' when it moves.</summary>
     public string? Badge => null;
 
