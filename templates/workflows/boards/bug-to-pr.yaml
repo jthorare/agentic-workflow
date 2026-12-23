@@ -139,11 +139,10 @@ edges:
     to: review_r1
     output: resolved
   - from: bug_fix
-    to: review_r1
-    output: partial
-  - from: bug_fix
     to: mark_partial
     output: partial
+  - from: mark_partial
+    to: review_r1
   - from: review_r1
     to: move_in_review
     output: pass
