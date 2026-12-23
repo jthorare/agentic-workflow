@@ -11,7 +11,7 @@ public sealed class TempGitRepo : IDisposable
 
     private TempGitRepo()
     {
-        Path = System.IO.Path.Combine(_temp.Path, "repo");
+        Path = System.IO.Path.Combine(_temp.RealPath, "repo");
         _ = Directory.CreateDirectory(Path);
     }
 

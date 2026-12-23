@@ -433,6 +433,7 @@ public sealed class WorktreeManagerFlowTests
         var orphan = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "left-behind");
         _ = Directory.CreateDirectory(orphan);
         var byHand = Path.Combine(Path.GetDirectoryName(rig.Root)!, "by-hand");
+        byHand = OperatingSystem.IsMacOS() && byHand.StartsWith("/var/", StringComparison.Ordinal) ? "/private" + byHand : byHand;   // an untracked tree is listed by the real path git reports
         _ = await rig.Repo.Git("worktree", "add", "-b", "by-hand", byHand);
 
         var all = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
