@@ -7,7 +7,7 @@ Two tools use your Mac, so GitHub never builds for iOS:
 - `scripts/ios-sim.sh` opens the phone app in a simulator. One command, for you.
 - The Mac box (`scripts/mac/macbox.sh`) checks pull requests in the simulator and reports on GitHub.
 
-Neither one signs anything or needs an Apple account.
+Neither one signs anything or needs an Apple account. The TestFlight release has its own page: `docs/ios/testflight.md`.
 
 ## Try the app in a simulator
 

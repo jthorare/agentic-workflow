@@ -45,7 +45,7 @@ public sealed class BoardCardHttpHostTests
         var headBefore = (await host.App.Services.GetRequiredService<ILedgerStore>().Head(ct)).Value;
 
         var forged = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Forged","localKey":"forged"}""",
-            (Host.SindriHeaders.Caller, "session"), (Host.SindriHeaders.Launch, "LCH-0000000000000000000000000000dead")));
+            (SindriHeaders.Caller, "session"), (SindriHeaders.Launch, "LCH-0000000000000000000000000000dead")));
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-003"), (forged.Status, forged.Code));
 
         using var launched = AsLaunchedSession(launch.Value);

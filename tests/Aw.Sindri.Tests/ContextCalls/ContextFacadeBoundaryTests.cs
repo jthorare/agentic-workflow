@@ -13,7 +13,7 @@ public sealed class ContextFacadeBoundaryTests
         typeof(Core.SindriErrors).Assembly,
         typeof(Features.ContextCalls.ImportContextMapRequest).Assembly,
         typeof(Infrastructure.Registration.SindriInfrastructureServiceCollectionExtensions).Assembly,
-        typeof(Host.SindriHeaders).Assembly,
+        typeof(SindriHeaders).Assembly,
     ];
 
     [Fact, Trait("Lane", "unit")]

@@ -15,3 +15,8 @@ For the Mac box and the TestFlight release, follow [setup.md](setup.md).
 ## A separate account for the Mac box (recommended)
 
 The Mac box runs code from pull requests. In your own account, that code is one macOS user away from your signing key, your keychain and your files. A second account keeps them apart. The steps are in [setup.md](setup.md), part B.
+
+## Before the first TestFlight upload
+
+1. Do the one-time setup in `docs/ios/testflight.md`.
+2. Answer Apple's export compliance question: set `ITSAppUsesNonExemptEncryption=true` or `false` in `~/.aw-ios-release/release.conf`. The release refuses to publish while it is empty.
