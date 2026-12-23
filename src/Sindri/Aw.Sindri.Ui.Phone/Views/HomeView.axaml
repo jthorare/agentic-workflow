@@ -5,15 +5,15 @@
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="{DynamicResource Edge.Banner.Inset}">
         <TextBlock VerticalAlignment="Center" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
         <Button Grid.Column="1" Classes="phone small" Content="Retry" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" />
       </Grid>
     </Border>
-    <Border DockPanel.Dock="Bottom" Classes="tab-bar" IsVisible="{Binding !HasSheet}">
+    <Border DockPanel.Dock="Bottom" Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
       <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
-      <ItemsControl ItemsSource="{Binding Tabs}" UseLayoutRounding="False">
+      <ItemsControl ItemsSource="{Binding Tabs}" UseLayoutRounding="False" Margin="{DynamicResource Edge.Tabs.Inset}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TabItem">
