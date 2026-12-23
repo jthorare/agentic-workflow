@@ -89,7 +89,7 @@ internal sealed partial class HealthViewModel
 
     // The view's read for this round, or a finished task when it is still reading for an earlier one: that read then runs once more for this round.
     // A read left over from an earlier round that threw after its round had ended comes out here.
-    private Task Start(Followed view, Uri url, CancellationToken cancellationToken)
+    private static Task Start(Followed view, Uri url, CancellationToken cancellationToken)
     {
         if (view.Reading is { IsCompleted: false })
         {
