@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Sindri;
@@ -162,6 +163,70 @@ public sealed class TerminalHistoryTests
         window.Close();
     });
 
+    // why: on a slow link the picture for the first rows of a swipe can arrive after its last ask
+    [Fact]
+    public Task A_second_swipe_goes_on_from_the_last_ask_not_from_a_late_picture() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal);
+        _ = await Showing(terminal, Screen(20, back: 0, hist: 100), link);
+        Swipe(window, _start, right: 0, down: 200);
+        var asked = Back(_terminals.Sent[^1]);
+        Assert.True(asked > 5, "the first swipe asked for too little");
+
+        link.Say(Screen(20, back: 1, hist: 100));
+        await Until(() => Latest(terminal) is not null);
+        _terminals.Sent.Clear();
+        Swipe(window, _start, right: 0, down: 80);
+
+        Assert.NotEmpty(_terminals.Sent);
+        Assert.All(_terminals.Sent, s => Assert.True(Back(s) > asked, $"asked for {s} after {asked}"));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_glide_that_a_key_ended_asks_for_no_older_lines() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal, 381, 500);
+        _ = await Showing(terminal, Screen(60, back: 0, hist: 100), link);
+        await Until(() => Scroll(terminal).Offset.Y > 150);
+        void Glide(double down) => Pane(terminal).RaiseEvent(new ScrollGestureEventArgs(id: 4242, new Vector(0, -down)));
+        Glide(10);   // it still pans the live picture
+        Tap(terminal, window, "Tab");
+
+        Scroll(terminal).Offset = default;
+        Dispatcher.UIThread.RunJobs();
+        Glide(100);
+
+        Assert.Equal(["""{"t":"key","key":"Tab"}"""], _terminals.Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_view_only_terminal_still_says_so_after_a_swipe() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal);
+        link.Say("""{"t":"ready","readOnly":true}""");
+        _ = await Showing(terminal, Screen(20, back: 0, hist: 0), link);
+
+        Swipe(window, _start, right: 0, down: 200);
+
+        Assert.Contains("View only. No older lines here.", Words(terminal), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    private static void Tap(PhoneTerminal terminal, Window window, string name)
+    {
+        var button = terminal.View.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
+        var middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        window.TouchEnd(window.TouchBegin(middle), middle);
+    }
+
     [Fact]
     public Task Latest_shows_only_over_older_lines_and_goes_back_to_live() => OnUi(async () =>
     {
@@ -227,9 +292,7 @@ public sealed class TerminalHistoryTests
         link.Say(Screen(60, back: 12, hist: 100));
         await Until(() => Latest(terminal) is not null);
 
-        var tab = terminal.View.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(AutomationProperties.GetName(b), "Tab", StringComparison.Ordinal));
-        var middle = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), window)!.Value;
-        window.TouchEnd(window.TouchBegin(middle), middle);
+        Tap(terminal, window, "Tab");
         link.Say(Screen(60, back: 0, hist: 100));
 
         await Until(() => Latest(terminal) is null && AtBottom(Scroll(terminal)));
