@@ -17,7 +17,7 @@ public sealed class BoardsFlowTests : IDisposable
     private const string List = $$"""{"boards":[{{Row}}]}""";
     private const string Board = $$$"""
         {"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","issueKey":"AW-1","version":3},
-        "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"failing","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}],"prOnly":[],"leftBehind":0}}
+        "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"fail","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}],"prOnly":[],"leftBehind":0}}
         """;
 
     private readonly CannedSindri _sindri = new();
@@ -42,8 +42,25 @@ public sealed class BoardsFlowTests : IDisposable
         await _tab.Load();
 
         var card = Assert.Single(_tab.Cards);
-        Assert.Equal(["AW-1", "o/r#2", "checks failing"], card.Chips, StringComparer.Ordinal);
+        Assert.Equal([new("AW-1", PhoneTone.Neutral), new("o/r#2", PhoneTone.Neutral), new PhoneChip("checks fail", PhoneTone.Error)], card.Chips);
         Assert.Equal(["To Do 0", "In Progress 1"], _tab.Columns.Select(static c => c.Label), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("running", "pass", "approved", "agent running:Ok", "checks pass:Ok", "Approved:Ok")]
+    [InlineData("failed", "running", "changes_requested", "run failed:Error", "checks running:Primary", "Changes requested:Warning")]
+    public async Task Checks_reviews_and_the_agent_are_coloured_labels(string run, string ci, string review, string agent, string checks, string reviewed)
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Board
+            .Replace("\"review\":null,\"ci\":\"fail\"", $"\"review\":\"{review}\",\"ci\":\"{ci}\"", StringComparison.Ordinal)
+            .Replace("\"updatedAt\":\"2026-01-01T00:00:00Z\"}", $"\"updatedAt\":\"2026-01-01T00:00:00Z\"}},\"latestRun\":{{\"runId\":\"r1\",\"workflow\":\"w\",\"status\":\"{run}\"}}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Null(_tab.Problem);
+        var chips = Assert.Single(_tab.Cards).Chips;
+        var coloured = chips.Where(static c => c.Tone != PhoneTone.Neutral).Select(static c => $"{c.Text}:{c.Tone}");
+        Assert.Equal([agent, checks, reviewed], coloured, StringComparer.Ordinal);
     }
 
     [Fact]

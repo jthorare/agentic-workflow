@@ -50,7 +50,7 @@
                 <ItemsControl ItemsSource="{Binding Chips}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String"><TextBlock Classes="phone-caption" Margin="0,0,10,0" Text="{Binding}" /></DataTemplate>
+                    <DataTemplate x:DataType="vm:PhoneChip"><TextBlock Classes="phone-caption" Margin="0,0,10,0" Text="{Binding Text}" /></DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Expander Header="Move to" IsVisible="{Binding CanMove}">

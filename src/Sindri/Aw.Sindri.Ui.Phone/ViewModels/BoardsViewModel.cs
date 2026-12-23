@@ -101,18 +101,20 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private List<PhoneBoardCard> In(string column) =>
     [
         .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Card),
-        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
+        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, Plain(PrChips(c.Pr)), [])),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new PhoneBoardCard(c.Title, Some(c.IssueKey, c.State), [])),
+            .Select(static c => new PhoneBoardCard(c.Title, Plain(Some(c.IssueKey, c.State)), [])),
     ];
 
     private PhoneBoardCard Card(BoardCardView card) => new(
         card.Card.Title,
-        [.. Some(card.Card.IssueKey, card.LatestRun?.Status, card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? null : "needs you"), .. card.Pr is { } pr ? PrChips(pr) : Some(card.Card.PrimaryPr)],
+        Plain([.. Some(card.Card.IssueKey, card.LatestRun?.Status, card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? null : "needs you"), .. card.Pr is { } pr ? PrChips(pr) : Some(card.Card.PrimaryPr)]),
         [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
             .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))]);
 
     private static List<string> PrChips(BoardPrStatusView pr) => Some(pr.Pr, pr.Draft ? "draft" : null, pr.Ci is null ? null : "checks " + pr.Ci, pr.Review, pr.Conflict is true ? "conflict" : null);
+
+    private static List<PhoneChip> Plain(List<string> texts) => [.. texts.Select(static t => new PhoneChip(t, PhoneTone.Neutral))];
 
     private static List<string> Some(params string?[] values) => [.. values.OfType<string>().Where(static v => v.Length > 0)];
 
