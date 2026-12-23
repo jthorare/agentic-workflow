@@ -50,6 +50,13 @@
       ]
     },
     {
+      "type": "board.card.details.set",
+      "keyShape": "board.card.details.set:<card>:<commandId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.flags.set",
       "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
