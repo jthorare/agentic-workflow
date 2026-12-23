@@ -3,8 +3,8 @@ using Aw.Sindri.Core.Remote;
 namespace Aw.Sindri.Host.Remote;
 
 /// <summary>
-/// The page the remote port serves to a paired phone's browser: it pairs with the code from 'sindri remote pair' and then shows the boards and the PRs left
-/// behind. Three files embedded from App/, no inline script or style, so the page's content policy is 'self' only.
+/// The page the remote port serves to a paired phone's browser: it pairs with the code from 'sindri remote pair' and then shows the boards, the PRs left
+/// behind and the sessions with their live terminals. Four files embedded from App/, no inline script or style, so the page's content policy is 'self' only.
 /// </summary>
 internal sealed class BuiltInRemoteApp : IRemoteAppAssets
 {
@@ -14,6 +14,7 @@ internal sealed class BuiltInRemoteApp : IRemoteAppAssets
         [string.Empty] = Embedded("index.html", "text/html; charset=utf-8"),
         ["index.html"] = Embedded("index.html", "text/html; charset=utf-8"),
         ["app.css"] = Embedded("app.css", "text/css; charset=utf-8"),
+        ["terminal.js"] = Embedded("terminal.js", "text/javascript; charset=utf-8"),
         ["app.js"] = Embedded("app.js", "text/javascript; charset=utf-8"),
     };
 
