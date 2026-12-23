@@ -22,6 +22,28 @@ public sealed class TerminalLatencyTests
         Assert.StartsWith("1 here ", Assert.Single(lines), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_failed_write_disables_the_probe(bool denied)
+    {
+        var attempts = 0;
+        var probe = new TerminalLatency(TimeProvider.System, _ =>
+        {
+            attempts++;
+            throw denied ? new UnauthorizedAccessException() : new DirectoryNotFoundException();
+        });
+        var grid = TerminalFrameParser.Parse("a", string.Empty);
+
+        probe.Framed(grid, probe.Stamp() ?? 0);
+        probe.Painted(grid, static () => "here");
+        probe.Framed(grid, 0);
+        probe.Painted(grid, static () => "here");
+
+        Assert.Null(probe.Stamp());
+        Assert.Equal(1, attempts);
+    }
+
     [Fact]
     public void A_probe_with_no_file_takes_no_stamp() => Assert.Null(new TerminalLatency(TimeProvider.System, write: null).Stamp());
 }

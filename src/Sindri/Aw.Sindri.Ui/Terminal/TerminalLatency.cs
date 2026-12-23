@@ -10,20 +10,23 @@ namespace Aw.Sindri.Ui.Terminal;
 /// </summary>
 /// <param name="clock">Times the samples.</param>
 /// <param name="write">Takes one line; null turns the probe off.</param>
-internal sealed class TerminalLatency(TimeProvider clock, Action<string>? write)
+/// <param name="background">Keep file IO off the render thread.</param>
+internal sealed class TerminalLatency(TimeProvider clock, Action<string>? write, bool background = false)
 {
     /// <summary>The variable that names the sample file.</summary>
     public const string PathVariable = "AW_SINDRI_TERMINAL_LATENCY";
 
     private readonly ConditionalWeakTable<TerminalGrid, StrongBox<long>> _waiting = [];
+    private readonly Lock _gate = new();
+    private volatile Action<string>? _write = write;
     private int _samples;
 
     /// <summary>The app's probe.</summary>
-    public static TerminalLatency Shared { get; } = new(TimeProvider.System, To(Environment.GetEnvironmentVariable(PathVariable)));
+    public static TerminalLatency Shared { get; } = new(TimeProvider.System, To(Environment.GetEnvironmentVariable(PathVariable)), background: true);
 
     /// <summary>The time a key left, or null when the probe is off.</summary>
     /// <returns>The timestamp.</returns>
-    public long? Stamp() => write is null ? null : clock.GetTimestamp();
+    public long? Stamp() => _write is null ? null : clock.GetTimestamp();
 
     /// <summary>Marks the first frame after a key.</summary>
     /// <param name="grid">The frame's grid.</param>
@@ -35,22 +38,38 @@ internal sealed class TerminalLatency(TimeProvider clock, Action<string>? write)
     /// <param name="surface">Names where the pane sits; asked only when there is a sample.</param>
     public void Painted(TerminalGrid grid, Func<string> surface)
     {
-        if (write is not null && _waiting.TryGetValue(grid, out var sent) && _waiting.Remove(grid))
+        if (_write is not null && _waiting.TryGetValue(grid, out var sent) && _waiting.Remove(grid))
         {
             var milliseconds = clock.GetElapsedTime(sent.Value).TotalMilliseconds;
-            write(string.Create(CultureInfo.InvariantCulture, $"{++_samples} {surface()} {milliseconds:0.0}"));
+            var line = string.Create(CultureInfo.InvariantCulture, $"{++_samples} {surface()} {milliseconds:0.0}");
+            if (background)
+            {
+                ThreadPool.QueueUserWorkItem(_ => Append(line));
+            }
+            else
+            {
+                Append(line);
+            }
         }
     }
 
-    // why: appended on the pool so the probe adds nothing to the render it times
     private static Action<string>? To(string? path) =>
-        string.IsNullOrEmpty(path) ? null : line => ThreadPool.QueueUserWorkItem(_ => Append(path, line));
+        string.IsNullOrEmpty(path) ? null : line => File.AppendAllText(path, line + "\n");
 
-    private static void Append(string path, string line)
+    private void Append(string line)
     {
-        lock (PathVariable)
+        lock (_gate)
         {
-            File.AppendAllText(path, line + "\n");
+            try
+            {
+                _write?.Invoke(line);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Already queued samples also see the disabled writer under the lock.
+                _write = null;
+                System.Diagnostics.Trace.TraceWarning("Terminal latency probe disabled after a sample write failed ({0}).", e.GetType().Name);
+            }
         }
     }
 }
