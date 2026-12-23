@@ -26,10 +26,10 @@ If the workload wants another Xcode than yours, put that Xcode next to the first
 
 ## Set up the Mac box
 
-1. Sign in to GitHub: `gh auth login`.
+1. Sign in to GitHub with a fine-grained token that can only read this repo (code, pull requests, issues): `gh auth login`.
 2. Run `bash scripts/mac/macbox.sh install`. It copies the scripts and an example config to `~/.aw-macbox`. It starts nothing.
 3. Put your GitHub login in `ALLOWED_AUTHORS` in `~/.aw-macbox/config`. An empty list runs nothing.
-4. Create the labels once: `gh label create for:mac`, `gh label create mac:pass` and `gh label create mac:fail`.
+4. Create the label once, from your own login: `gh label create for:mac`. With `POST_REPORTS=1`, also `mac:pass` and `mac:fail`.
 5. Run `bash scripts/mac/macbox.sh selftest`. It names what is wrong and the fix.
 6. Run `bash scripts/mac/macbox.sh start`. The box now runs in the background, and again after each login.
 
@@ -49,7 +49,7 @@ gh issue create --label for:mac --body "" --title "[validate] #<PR> $(gh pr view
 
 `[validate] main` checks the newest commit of main. That run also becomes the list of reds main already has, so a PR is not blamed for them.
 
-A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. With `WALK=1` it also taps through the app with the steps in `scripts/mac/walk.txt`. Then the box comments the report, adds `mac:pass` or `mac:fail` and closes the issue, in that order. The pictures stay in `~/.aw-macbox/runs/<commit>/shots`.
+A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. With `WALK=1` it also taps through the app with the steps in `scripts/mac/walk.txt`. The report and the pictures stay on the Mac, in `~/.aw-macbox/runs/<commit>` (`report.md` and `shots`). `macbox.sh status` says when a job finished. Close the issue yourself.
 
 A problem of the Mac itself posts and labels nothing. The box pauses, and `status` says what to fix. Examples are a wrong Xcode, no network or a full disk. After a full disk it goes on by itself.
 
@@ -112,12 +112,12 @@ If you moved the signing folder with `AW_IOS_RELEASE_HOME`, set the same variabl
 
 The test suite checks the profile's text. Only a Mac can show that Seatbelt keeps each rule, the keychain and tmux rules first of all.
 
-**Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps. The box refuses to start in an account that holds the TestFlight release. `LET_PR_APPS_READ_MY_RELEASE_KEY=1` in the config allows it anyway. `selftest` warns about ssh keys, a git credentials file and a `gh` account in `ALLOWED_AUTHORS`.
+**Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps. The box refuses to start in an account that holds the TestFlight release. `LET_PR_APPS_READ_MY_RELEASE_KEY=1` in the config allows it anyway. `selftest` warns about ssh keys, a git credentials file and a `gh` token that can push code.
 
 ## Off by default
 
 - `AGENT_REVIEW=1` lets a headless `claude -p` look at the pictures after each run. It can only read. It writes `review.txt` next to the pictures. It uses your Claude plan.
-- `POST_REPORTS=0` keeps every report on the Mac.
+- `POST_REPORTS=1` puts each report on its issue, adds `mac:pass` or `mac:fail` and closes it. It needs a token with write access to issues. A stolen token can then open issues in your name.
 
 ## Not proven yet
 
