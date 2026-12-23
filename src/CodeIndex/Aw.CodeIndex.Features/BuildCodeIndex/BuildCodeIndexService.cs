@@ -64,20 +64,26 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
 
         await using (begun.Value.ConfigureAwait(false))
         {
-            var keeps = false;
-            try
+            return await BuildOrKeep(new BuildContext(begun.Value, request, inventory.Value, onMain.Value.DefaultBranch, stamp, started), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // Builds, and leaves the file for the next build when this one is stopped or fails while its file is good.
+    private async Task<Result<BuildReport>> BuildOrKeep(BuildContext context, CancellationToken cancellationToken)
+    {
+        var keeps = false;
+        try
+        {
+            var report = await Build(context, cancellationToken).ConfigureAwait(false);
+            keeps = report.IsError && FileHolds(report.Error);
+            return report;
+        }
+        finally
+        {
+            // a stop can end the git child first, so the build may end with any error or exception
+            if (keeps || cancellationToken.IsCancellationRequested)
             {
-                var report = await Build(new BuildContext(begun.Value, request, inventory.Value, onMain.Value.DefaultBranch, stamp, started), cancellationToken).ConfigureAwait(false);
-                keeps = report.IsError && FileHolds(report.Error);
-                return report;
-            }
-            finally
-            {
-                // a stop can end the git child first, so the build may end with any error or exception
-                if (keeps || cancellationToken.IsCancellationRequested)
-                {
-                    begun.Value.Keep();
-                }
+                context.Build.Keep();
             }
         }
     }
@@ -126,14 +132,14 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
     }
 
     // A resumed build's files are all read under this stamp or have no blob, so its structure layer holds although no row says so yet.
+    private IReadOnlyList<LayerRecord> CurrentLayers(BuildContext context) => context.Build.Resumed
+        ? [new LayerRecord(LayerName.Structure, context.Stamp, LayerState.Ok, Code: null, "resumed", clock.GetUtcNow())]
+        : context.Build.Previous?.Layers ?? [];
+
     private BuildPlan Plan(BuildContext context, List<SnapshotFile> code, IReadOnlyList<StoredFile> stored)
     {
-        var build = context.Build;
-        IReadOnlyList<LayerRecord> layers = build.Resumed
-            ? [new LayerRecord(LayerName.Structure, context.Stamp, LayerState.Ok, Code: null, "resumed", clock.GetUtcNow())]
-            : build.Previous?.Layers ?? [];
-        var plan = BuildPlanner.Plan(new BuildPlanInput(code, stored, layers, new Dictionary<LayerName, string> { [LayerName.Structure] = context.Stamp }));
-        if (build.Resumed)
+        var plan = BuildPlanner.Plan(new BuildPlanInput(code, stored, CurrentLayers(context), new Dictionary<LayerName, string> { [LayerName.Structure] = context.Stamp }));
+        if (context.Build.Resumed)
         {
             context.Request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"resuming the interrupted build: {code.Count - plan.ToParse.Count:N0} of {code.Count:N0} files are already read"));
         }

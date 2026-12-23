@@ -53,7 +53,7 @@ internal sealed partial class SqliteIndexStore
         try
         {
             resumes = await SqliteIndexBuild.CanResume(opened.Value, stamp, _files.LiveUlid(repo), cancellationToken).ConfigureAwait(false);
-            return resumes ? opened.Value : (SqliteConnection?)null;
+            return resumes ? opened.Value : null;
         }
         catch (SqliteException exception) when (SqliteFailure.Map(exception, "Reading the interrupted build") is not { } error || !SqliteFailure.Passes(error))
         {
