@@ -53,7 +53,7 @@ internal sealed partial class PhoneView : UserControl
         Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
 
         // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.
-        var below = keyboard > 0 ? 0 : edges.Bottom;
+        var below = keyboard >= edges.Bottom ? 0 : edges.Bottom;
         Resources["Edge.Banner.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, 0);
         Resources["Edge.Banner.Inset"] = new Thickness(edges.Left, 0, edges.Right, 0);
         Resources["Edge.Tabs.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, -below);

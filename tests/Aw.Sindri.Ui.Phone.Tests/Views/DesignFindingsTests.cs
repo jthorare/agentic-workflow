@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -43,7 +44,7 @@ public sealed class DesignFindingsTests
             }
         }
 
-        FrameFile.Save(window, $"findings-{name}-{width}");
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"findings-{name}-{width}"));
         window.Close();
     });
 
@@ -88,7 +89,7 @@ public sealed class DesignFindingsTests
         Dispatcher.UIThread.RunJobs();
 
         var bottom = add.TranslatePoint(new Point(0, add.Bounds.Height), window)!.Value.Y;
-        Assert.True(bottom <= height - keyboard + 1, $"the button ends at {bottom}, the keyboard starts at {height - keyboard}");
+        Assert.True(bottom <= height - keyboard + 1, string.Create(CultureInfo.InvariantCulture, $"the button ends at {bottom}, the keyboard starts at {height - keyboard}"));
         window.Close();
     });
 
