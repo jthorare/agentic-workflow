@@ -15,4 +15,8 @@ internal sealed record CardReplyTarget(string Route, string Canonical, string To
     internal string? Question { get; init; }
 
     internal IReadOnlyList<string> Choices { get; init; } = [];
+
+    internal string? Observed { get; init; }
+
+    internal string? Recommended { get; init; }
 }
