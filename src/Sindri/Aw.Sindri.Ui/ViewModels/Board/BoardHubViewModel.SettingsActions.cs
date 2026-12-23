@@ -31,7 +31,7 @@ internal sealed partial class BoardHubViewModel
 
         if (_board is { Length: > 0 } boardId)
         {
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
 
         await LoadAvailableWorkflowsAsync(url, cancellationToken).ConfigureAwait(true);
@@ -110,7 +110,7 @@ internal sealed partial class BoardHubViewModel
             SettingsStatus = $"Bound {slug} to {column} ({DraftTrigger.ToLowerInvariant()}).";
             DraftWorkflowSlug = string.Empty;
             SelectedWorkflowSlug = null;
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
@@ -144,7 +144,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             SettingsStatus = nextPaused ? $"Paused {item.Workflow} on {item.Column}." : $"Resumed {item.Workflow} on {item.Column}.";
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
@@ -176,7 +176,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             SettingsStatus = $"Removed {item.Workflow} from {item.Column}.";
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
@@ -190,15 +190,15 @@ internal sealed partial class BoardHubViewModel
         return Task.CompletedTask;
     }
 
-    private async Task LoadBoardBindingsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
+    private async Task LoadBoardBindingsAsync(Uri url, string boardId, int asked, CancellationToken cancellationToken)
     {
         var listed = await _api.ListBoardBindings(url, boardId, cancellationToken).ConfigureAwait(true);
-        ApplyLoadedBindings(boardId, read, listed);
+        ApplyLoadedBindings(boardId, asked, listed);
     }
 
-    private void ApplyLoadedBindings(string boardId, int read, Result<BoardBindingsListView> listed)
+    private void ApplyLoadedBindings(string boardId, int asked, Result<BoardBindingsListView> listed)
     {
-        if (read < _answered || !string.Equals(_board, boardId, StringComparison.Ordinal))
+        if (asked < _bound || !string.Equals(_board, boardId, StringComparison.Ordinal))
         {
             return;
         }
@@ -213,6 +213,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        _bound = asked;
         var rows = listed.Value.Bindings ?? [];
         _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;

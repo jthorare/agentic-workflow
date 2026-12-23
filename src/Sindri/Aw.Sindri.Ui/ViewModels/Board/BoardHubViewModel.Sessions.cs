@@ -50,10 +50,11 @@ internal sealed partial class BoardHubViewModel
     // Only the board itself, and only a good answer for the board still drawn: a failed beat leaves the page to the event reads.
     private async Task ReadSessions(Uri url, string board, CancellationToken cancellationToken)
     {
-        var answered = _answered;
+        var asked = ++_asked;
         var one = await _api.GetBoard(url, board, cancellationToken).ConfigureAwait(true);
-        if (answered == _answered && one.IsSuccess && one.Value.Board is { } composed && string.Equals(board, _board, StringComparison.Ordinal))
+        if (asked > _answered && one.IsSuccess && one.Value.Board is { } composed && string.Equals(board, _board, StringComparison.Ordinal))
         {
+            _answered = asked;   // an event's read asked for earlier holds older data
             _boardCache[composed.Board.Id] = composed;
             Show(composed);
         }

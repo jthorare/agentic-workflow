@@ -27,7 +27,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
     private string _layout = UiPreferences.ListLayout;
     private int _reads;   // counts the reads asked for
-    private int _answered;   // the newest read whose answer was shown: a read up to it is dropped
     private CancellationTokenSource? _shownCts;
     private CancellationTokenSource? _followUpCts;
 

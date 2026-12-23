@@ -6,6 +6,10 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The board's reads (<see cref="BoardHubViewModel"/>, continued): the list of boards, then the picked one with its cards and radar, drawn only when it changed.</summary>
 internal sealed partial class BoardHubViewModel
 {
+    private int _asked;   // counts the board answers asked for, by a read or by the session beat, in the order they were asked
+    private int _answered;   // the newest of them that was shown: an answer up to it is dropped
+    private int _bound;   // the same for the bindings, which the session beat doesn't read
+
     /// <summary>Reads the boards, then the picked one (the first one until a pick, or when the picked one is gone) with its cards and radar. An answer asked for before this call never shows after it, so the owner's own write stays.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -17,7 +21,11 @@ internal sealed partial class BoardHubViewModel
         return Read(url, cancellationToken);
     }
 
-    private void DropOlderAnswers() => _answered = ++_reads;
+    private void DropOlderAnswers()
+    {
+        _reads++;
+        _answered = _bound = ++_asked;
+    }
 
     private async Task Read(Uri url, CancellationToken cancellationToken)
     {
@@ -45,6 +53,7 @@ internal sealed partial class BoardHubViewModel
 
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
+        var asked = ++_asked;
         var boardTask = _api.GetBoard(url, board, cancellationToken);
         var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
         var workflowsTask = LoadAvailableWorkflowsForQuickActionsAsync(url, cancellationToken);
@@ -52,14 +61,14 @@ internal sealed partial class BoardHubViewModel
         if (one.IsSuccess && one.Value.Board is { } composed)
         {
             // why: every event asks for a new read, so a good answer shows even when a newer one is on its way (issue 5997)
-            if (read > _answered && string.Equals(board, _board, StringComparison.Ordinal))
+            if (asked > _answered && string.Equals(board, _board, StringComparison.Ordinal))
             {
-                _answered = read;
+                _answered = asked;
                 _boardCache[composed.Board.Id] = composed;
                 Show(composed);
-                ApplyLoadedBindings(board, read, await bindingsTask.ConfigureAwait(true));
             }
 
+            ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));
             await workflowsTask.ConfigureAwait(true);
             return;
         }
