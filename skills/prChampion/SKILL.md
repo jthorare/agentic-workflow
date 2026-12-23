@@ -78,7 +78,7 @@ WT=$("$SHARED_DIR/worktree-path.sh" pr-<n>) && git worktree add "$WT" <head> && 
 ```
 
    It prints the path, which is `WT`.
-5. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), `flake_reruns` (item keys already rerun once) and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
+5. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), `flake_reruns` (item keys already rerun once), `cancel_reruns` (a count per cancelled check and SHA) and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
 
 ## Repo config
 
@@ -145,7 +145,7 @@ These `jq` lines print the check gate and the bot gate:
 
 ```bash
 [ -n "$BOTS" ] || BOTS="$(jq -c '[.[].login | select(endswith("[bot]"))] | unique' "$OUT/$PR-reviews.json")"
-jq -r '"checks: \(length) total, \(map(select(.bucket=="pass" or .bucket=="skipping"))|length) green, \(map(select(.bucket=="pending"))|length) pending (\(map(select(.bucket=="pending").name)|join(", "))), \(map(select(.bucket=="fail" or .bucket=="cancel"))|length) red (\(map(select(.bucket=="fail" or .bucket=="cancel").name)|join(", ")))"' "$OUT/$PR-checks.json"
+jq -r '"checks: \(length) total, \(map(select(.bucket=="pass" or .bucket=="skipping"))|length) green, \(map(select(.bucket=="pending"))|length) pending (\(map(select(.bucket=="pending").name)|join(", "))), \(map(select(.bucket=="fail"))|length) red (\(map(select(.bucket=="fail").name)|join(", "))), \(map(select(.bucket=="cancel"))|length) cancelled (\(map(select(.bucket=="cancel").name)|join(", ")))"' "$OUT/$PR-checks.json"
 jq -r --arg head "$HEAD" --argjson bots "$BOTS" '$bots[] as $b | ([.[] | select(.login==$b and .state!="PENDING")] | last) as $r
   | if $r == null then "bot \($b): no review yet"
     elif $r.commit_id != $head then "bot \($b): stale, last review on \($r.commit_id[0:7]), head is \($head[0:7])"
@@ -162,6 +162,14 @@ The readiness line is Sindri's decision (`readiness (observe): held at <sha>: <c
 Each failure gets its own fixer. Fixers push to the same branch, so run them one at a time: conflicts first, then threads, then red checks. Thread fixes land before CI is touched, so one push restarts CI once. After a fixer pushes, go straight back to Step 3; a push restarts every check.
 
 A pending check or a bot that has not reviewed yet is not a failure. Do nothing for it and go to Step 5.
+
+**A cancelled check is not a red check.** Nothing ran to the end, for example because no runner was free. Start no fixer for it. Run it again, then treat it as pending:
+
+1. GitHub Actions: `gh run rerun <run-id> --failed`. When that refuses, `gh run rerun <run-id>`. Buildkite: retry the job.
+2. Count it in `cancel_reruns` in the state file, keyed `check:<name>@<sha>`.
+3. A check cancelled a third time on the same SHA is a blocker: report "cancelled 3 times on `<sha>`" with the run link.
+
+`gh run rerun` waits for nothing: when the run has other jobs still going, it refuses, so leave the check for the next pass.
 
 Every fixer brief has these lines, and asks for the `thin-orchestrator.md` answer shape:
 
@@ -238,7 +246,7 @@ The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the ch
 
 ## Under Sindri
 
-When the environment has `AW_RESULT_SKILL` (a Sindri Step, for this skill or for a caller), run Steps 0 to 2, one Step 3 pass, and **one Step 4 fix pass** for any failing gate (conflicts, open threads, or already-red checks; commit and push fixes, or edit PR metadata for PR-description checks), then one fresh Step 3 check of `HEAD`. Skip only **Step 5**: a Step must not wait for hours, and Sindri's `pr_wait` workflow block owns the durable watch. Report `merge-ready at <sha>` only when all four gates hold on that final Step 3 pass; otherwise report `waiting-on-ci` (after pushing fixes or when checks/bots are still pending) or `blocked` (if a fixer hit a blocker or needs a human decision). Put "watch skipped: running as a Sindri Step" in the summary. A question goes in `waiting` (a non-empty string), never **Ask the user**.
+When the environment has `AW_RESULT_SKILL` (a Sindri Step, for this skill or for a caller), run Steps 0 to 2, one Step 3 pass, and **one Step 4 fix pass** for any failing gate (conflicts, open threads, already-red checks, or a rerun of cancelled checks; commit and push fixes, or edit PR metadata for PR-description checks), then one fresh Step 3 check of `HEAD`. Skip only **Step 5**: a Step must not wait for hours, and Sindri's `pr_wait` workflow block owns the durable watch. Report `merge-ready at <sha>` only when all four gates hold on that final Step 3 pass; otherwise report `waiting-on-ci` (after pushing fixes, after rerunning a cancelled check, or when checks/bots are still pending) or `blocked` (if a fixer hit a blocker or needs a human decision). Put "watch skipped: running as a Sindri Step" in the summary. A question goes in `waiting` (a non-empty string), never **Ask the user**.
 
 Under Sindri (`AW_SINDRI_WORKTREE` or `AW_SANDBOX=1`):
 - **Stay in `$AW_SINDRI_WORKTREE`.** Never `cd` into another worktree from `git worktree list` and never create a worktree; Sindri starts `$AW_SINDRI_WORKTREE` at the PR head commit on `$AW_SINDRI_BRANCH`.

@@ -76,18 +76,28 @@ public sealed class PhoneWallViewTests
         {
             SessionRowView[] sessions = [Session("a", "running"), Session("b", "running")];
             var opened = new List<string>();
+            var panes = new List<ScrollViewer>();
             using var wall = new PhoneWallViewModel(
                 _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
                 target =>
                 {
                     opened.Add(target.Id);
-                    return new WideTerminal(381 + hidden);
+                    var terminal = new WideTerminal(681);
+                    panes.Add((ScrollViewer)terminal.View);
+                    return terminal;
                 });
             var window = new Window { Width = 381, Height = 678, Content = new PhoneWallView { DataContext = wall } };
             window.Show();
             wall.Show();
             await wall.Refresh(TestContext.Current.CancellationToken);
             Dispatcher.UIThread.RunJobs();
+
+            // Set the remaining distance from the actual viewport, which excludes the pane margins.
+            var pane = Assert.Single(panes);
+            var end = pane.Extent.Width - pane.Viewport.Width;
+            pane.Offset = new Vector(end - hidden, 0);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(hidden, end - pane.Offset.X);
 
             window.MouseDown(new Point(300, 400), MouseButton.Left);
             window.MouseUp(new Point(100, 400), MouseButton.Left);
