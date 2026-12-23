@@ -65,7 +65,7 @@ async function page(over = {}) {
     '/app/ready': { service: 'sindri-remote', installId: state.install },
     '/app/session': { name: 'phone' },
     '/app/pair': { token: 'fresh', name: 'phone' },
-    '/sindri/boards': { boards: [state.board.board] },
+    '/sindri/boards': { boards: [state.board.board, ...(state.more ?? [])] },
     '/sindri/boards/brd_1': { board: state.board },
   });
   const reply = (path, init) => {
@@ -239,6 +239,15 @@ const tests = {
     assert.equal(state.sent.filter((s) => s.path === '/app/pair').length, 0);
     assert.match(byId('why').textContent, /different computer/);
     assert.equal(byId('pair').resets, 2);
+  },
+  'a tap on the open board leaves the PRs left behind': async () => {
+    const { byId, advance } = await page({ more: [{ id: 'brd_2', name: 'Other', columns: [] }] });
+    byId('columns').kids.at(-1).on.click();
+    assert.equal(byId('columns').kids.at(-1).attributes['aria-pressed'], 'true');
+    byId('boards').kids[0].on.click();
+    await advance(0);
+    assert.equal(byId('columns').kids.at(-1).attributes['aria-pressed'], 'false');
+    assert.equal(byId('cards').all('b')[0].textContent, title);
   },
   'the page holds no inline script or style and loads nothing from elsewhere': async () => {
     assert.doesNotMatch(html, /<script(?![^>]*src="\/app\/)|<style|\son\w+=|\sstyle=|https?:\/\//);
