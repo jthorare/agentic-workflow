@@ -13,13 +13,22 @@ public sealed class FileCorpusTests : IDisposable
     private readonly TempRoots _roots = new();
 
     [Fact]
-    public async Task An_agent_session_id_lists_only_that_sessions_file()
+    public async Task The_last_reply_of_a_session_is_found_by_its_id()
     {
-        var refOf = StandardFiles.Write(_roots);
+        _ = StandardFiles.Write(_roots);
 
-        var listed = (await _roots.Corpus().ListSessions(new SessionQuery(DateTimeOffset.MinValue) { AgentSession = "fork" }, CancellationToken.None)).Value;
+        Assert.Equal("Shipped.", await _roots.Corpus().Of("fork", CancellationToken.None));
+        Assert.Null(await _roots.Corpus().Of("no-such-session", CancellationToken.None));
+    }
 
-        Assert.Equal(refOf("fork"), Assert.Single(listed).Ref);
+    [Fact]
+    public async Task A_file_longer_than_the_tail_still_gives_its_last_reply()
+    {
+        var filler = ClaudeLines.ToolResult(_t, new string('x', 1024 * 1024));
+        _ = _roots.Write("claude/projects/-work-long/long.jsonl", _t,
+            [filler, filler, filler, filler, filler, ClaudeLines.Assistant(_t, "Which one do you want?")]);
+
+        Assert.Equal("Which one do you want?", await _roots.Corpus().Of("long", CancellationToken.None));
     }
 
     [Fact]

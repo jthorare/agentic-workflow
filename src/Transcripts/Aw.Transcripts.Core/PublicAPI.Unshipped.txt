@@ -228,5 +228,5 @@ static readonly Aw.Transcripts.Core.TranscriptsErrors.AmbiguousRef -> Aw.Kernel.
 static readonly Aw.Transcripts.Core.TranscriptsErrors.Invalid -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Transcripts.Core.TranscriptsErrors.SessionNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Transcripts.Core.TranscriptsErrors.Unreadable -> Aw.Kernel.ErrorDefinition!
-Aw.Transcripts.Core.Sessions.SessionQuery.AgentSession.get -> string?
-Aw.Transcripts.Core.Sessions.SessionQuery.AgentSession.init -> void
+Aw.Transcripts.Core.Ports.ILastAgentReply
+Aw.Transcripts.Core.Ports.ILastAgentReply.Of(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
