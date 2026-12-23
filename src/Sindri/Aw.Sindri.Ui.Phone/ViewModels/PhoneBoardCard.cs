@@ -1,22 +1,169 @@
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.ViewModels;
+
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>One card of a column. Its texts come from issues and pull requests, and are shown as plain text.</summary>
-/// <param name="Title">The title.</param>
-/// <param name="Chips">What Sindri says about it: the issue, the pull request, its checks, a run. Nothing is guessed.</param>
-/// <param name="Moves">The columns it can move to; none for a card that Sindri only shows.</param>
-internal sealed record PhoneBoardCard(string Title, IReadOnlyList<PhoneChip> Chips, IReadOnlyList<PhoneChoice> Moves) : IListed
+/// <summary>
+/// One card of a board. Its texts come from issues, pull requests and agents, and are shown as plain text. It stays the same object, and so the same drawing with
+/// its focus and cursor, while what Sindri says about it changes.
+/// </summary>
+internal sealed class PhoneBoardCard : ObservableObject, IListed
 {
-    /// <summary>Gets which card it is. It stays the same while its texts change.</summary>
-    public required string Id { get; init; }
+    private readonly CardTaps _taps;
+    private CardFacts _facts;
+    private Uri? _issuePage;
+    private string? _waits;
+
+    /// <summary>A card.</summary>
+    /// <param name="facts">What Sindri says about it.</param>
+    /// <param name="talk">Its replies, or null for a card that Sindri only shows.</param>
+    /// <param name="taps">What its buttons do.</param>
+    internal PhoneBoardCard(CardFacts facts, CardTalk? talk, CardTaps taps)
+    {
+        (_facts, Talk, _taps) = (facts, talk, taps);
+        (Moves, Links) = (MovesOf(facts), LinksOf());
+        OpenTerminal = new PhoneCommand(() => _taps.Terminal(this));
+        AnswerThere = new PhoneCommand(() => _taps.NeedsYou(_waits));
+        talk?.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(CardTalk.Question), StringComparison.Ordinal))
+            {
+                Asks();
+            }
+        };
+    }
+
+    /// <inheritdoc />
+    public string Id => _facts.Id;
+
+    /// <inheritdoc />
+    public string Title => _facts.Title;
+
+    /// <summary>Gets the issue, the pull request, its checks and a run.</summary>
+    public IReadOnlyList<PhoneChip> Chips => _facts.Chips;
 
     string IListed.Summary => string.Join(" · ", Chips.Select(static c => c.Text));
 
-    /// <summary>Gets everything it shows and does, as one text: a read that gives the same leaves the card on the screen alone.</summary>
-    internal string Key => string.Join('\n', [Of, Title, .. Chips.Select(static c => $"{c.Tone}:{c.Text}"), .. Moves.Select(static m => m.Label)]);
+    /// <summary>Gets where its run stands, or null.</summary>
+    public string? Line => _facts.Line;
 
-    /// <summary>Gets which version of which card it is, for one that can be moved: a move names both.</summary>
-    internal string Of { get; init; } = string.Empty;
+    /// <summary>Gets the columns it can move to; none for a card that Sindri only shows.</summary>
+    public IReadOnlyList<PhoneChoice> Moves { get; private set; }
 
     /// <summary>Gets a value indicating whether the card can be moved.</summary>
     public bool CanMove => Moves.Count > 0;
+
+    /// <summary>Gets its replies, or null.</summary>
+    public CardTalk? Talk { get; }
+
+    /// <summary>Gets a value indicating whether it takes replies.</summary>
+    public bool HasTalk => Talk is not null;
+
+    /// <summary>Gets its web pages.</summary>
+    public IReadOnlyList<CardLink> Links { get; private set; }
+
+    /// <summary>Gets what its agent waits for an answer to, or null.</summary>
+    public string? Question => Talk?.Question ?? _facts.Question;
+
+    /// <summary>Gets a value indicating whether Needs You has its question.</summary>
+    public bool IsInNeedsYou => _waits is not null || Talk?.Question is not null;
+
+    /// <summary>Gets a value indicating whether an agent works on it now, with a terminal to open.</summary>
+    public bool HasTerminal => Session is not null;
+
+    /// <summary>Gets a value indicating whether there is anything to open.</summary>
+    public bool HasActions => HasTerminal || Links.Count > 0;
+
+    /// <summary>Gets what shows that terminal.</summary>
+    public PhoneCommand OpenTerminal { get; }
+
+    /// <summary>Gets what shows its question in Needs You.</summary>
+    public PhoneCommand AnswerThere { get; }
+
+    /// <summary>Gets what the last read said.</summary>
+    internal CardFacts Facts => _facts;
+
+    /// <summary>Gets the live session of its agent, or null.</summary>
+    internal WallTarget? Session { get; private set; }
+
+    /// <summary>Takes over what a read says. What reads the same keeps its drawing.</summary>
+    /// <param name="facts">The read.</param>
+    internal void Show(CardFacts facts)
+    {
+        var old = _facts;
+        _facts = facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts;
+        if (!facts.MoveTo.SequenceEqual(old.MoveTo, StringComparer.Ordinal))
+        {
+            Moves = MovesOf(facts);
+            Tell(nameof(Moves), nameof(CanMove));
+        }
+
+        if (!string.Equals(facts.Issue, old.Issue, StringComparison.Ordinal))
+        {
+            _issuePage = null;
+        }
+
+        ShowLinks();
+        Tell(nameof(Title), nameof(Line));
+        if (!ReferenceEquals(_facts.Chips, old.Chips))
+        {
+            Tell(nameof(Chips));
+        }
+
+        Asks();
+    }
+
+    /// <summary>The issue's web page was found.</summary>
+    /// <param name="page">The page.</param>
+    internal void ShowIssue(Uri page)
+    {
+        _issuePage = page;
+        ShowLinks();
+    }
+
+    /// <summary>Its live session was found, or it has none.</summary>
+    /// <param name="session">The session.</param>
+    internal void ShowSession(WallTarget? session)
+    {
+        Session = session;
+        Tell(nameof(HasTerminal), nameof(HasActions));
+    }
+
+    /// <summary>Needs You was read.</summary>
+    /// <param name="row">Its row about this card, or null.</param>
+    internal void ShowWaiting(string? row)
+    {
+        _waits = row;
+        Asks();
+    }
+
+    private void Asks() => Tell(nameof(Question), nameof(IsInNeedsYou));
+
+    // why: a move names the version of the card as it is shown when the finger lifts, so the buttons don't change with each version
+    private IReadOnlyList<PhoneChoice> MovesOf(CardFacts facts) =>
+        [.. facts.MoveTo.Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => _taps.Move(this, c))))];
+
+    private void ShowLinks()
+    {
+        var links = LinksOf();
+        if (!links.SequenceEqual(Links))
+        {
+            Links = links;
+            Tell(nameof(Links), nameof(HasActions));
+        }
+    }
+
+    private List<CardLink> LinksOf() =>
+    [
+        .. (_issuePage ?? CardRefs.GitHubIssue(_facts.Issue)) is { } issue ? (CardLink[])[new("Open issue", issue)] : [],
+        .. _facts.PullRequest is { } pr ? (CardLink[])[new("Open pull request", pr)] : [],
+    ];
+
+    private void Tell(params ReadOnlySpan<string> names)
+    {
+        foreach (var name in names)
+        {
+            OnChanged(name);
+        }
+    }
 }

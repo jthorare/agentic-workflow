@@ -9,9 +9,9 @@ internal static class PhoneTabs
 {
     internal static IReadOnlyList<PhoneTabKind> All { get; } =
     [
-        new("Boards", static c => new BoardsViewModel(c.Api, c.Address), static () => new BoardsView(), PhoneIcons.Boards),
+        new("Boards", BoardsViewModel.For, static () => new BoardsView(), PhoneIcons.Boards),
         new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
-        new("Needs You", static c => new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
+        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
         new("Mate", PhoneMateViewModel.For, static () => new PhoneMateView(), PhoneIcons.Mate),
     ];
 }
