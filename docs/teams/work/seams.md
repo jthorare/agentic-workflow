@@ -1,0 +1,121 @@
+# Seams of the work team
+
+Version 2, 2026-12-23. Written against `main` at 451af9508d. `work` owns this file.
+`linux/seams.md` comes first: it holds the wake contract, the seat of a card and the shared files table. This file adds only what `work` builds and others read.
+To change a seam here: message `t5-packet-work` now, or later open an issue titled `[seam] <name>` with the label `team:work`.
+Everything here is an agent default unless it says "owner decision".
+
+| # | Seam | Built by | Used by |
+|---|---|---|---|
+| A | The status line of a card | work W6 | mac (phone board and card page), work (board, panel, sidebar) |
+| B | The permission to merge | work W11 | work (card's Mate, merge step), mac (shows it) |
+| C | The shared board: file format and settings | work W1, W3 | linux (runs the same board), all (improvements) |
+| D | The result of a stage | work W12 | templates, the card's Mate, linux (run page may show it) |
+| E | The check for public text | work W1 | all three teams may run it; `work` must |
+
+## A. The status line of a card
+
+One field on every card of `GET /sindri/boards/{board}` and `GET /sindri/board-cards/{card}`: `status`. Screens draw it and work nothing out themselves.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `word` | one of the words below | what the chip says |
+| `tone` | `quiet`, `active`, `waiting`, `failed`, `ok` | the colour |
+| `line` | text, 90 characters at most | the one small line, for example `Build · step 3 of 6 · 12 min` |
+| `since` | UTC time | the screen counts the minutes from it |
+| `needsYou` | boolean | true only when a person must act |
+| `stage`, `step`, `steps` | text, number, number, or null | the place in the workflow |
+
+The server takes the first row that fits:
+
+| # | When | `word` | `tone` |
+|---|---|---|---|
+| 1 | hands-off | `Hands-off` | quiet |
+| 2 | a question is open, or the seat is `asking` | `Needs you` | waiting |
+| 3 | `recovery.state` is `needs-check` | `Needs you` | waiting |
+| 4 | `recovery.state` is `reconnecting` or `continuing` | `Running` | active |
+| 5 | the seat is `working` or `starting`, by a step | `Running` | active |
+| 6 | the seat is `working` or `starting`, by the card's Mate | `Mate` | active |
+| 7 | a run waits on something outside, such as checks | `Waiting` | quiet |
+| 8 | the card is in the last column and shipped | `Shipped` | ok |
+| 9 | the card is in the last column | `Merged` when its pull request merged, else `Done` | quiet |
+| 10 | the last run failed, or `recovery.state` is `failed` | `Stopped` | failed |
+| 11 | anything else | `Idle` | quiet |
+
+Row 4 uses the texts of seam 4 in `linux/seams.md`. A card in the last column is never `failed`, because rows 8 and 9 come before row 10.
+Text from outside (a title, a question) in `line` goes through the same fence as the title of the card.
+
+The words of this table are settled by W6. What the panel shows for each state of the seat is settled by W10. Both only add fields to the board routes (`status`, `setup`, `merge`, `stages`); none is renamed or removed.
+
+## B. The permission to merge
+
+Owner decision: a card's Mate merges on its own only where the owner allowed it for that board or card.
+
+- Board: `merge` is `ask` (default) or `alone`. Card: `inherit` (default), `ask` or `alone`. The card wins.
+- `POST /sindri/boards/{board}/merge-permission` and `POST /sindri/board-cards/merge-permission`. Class `owner`: an agent session gets `SND-AUTH-002`. A paired phone may read it, not change it.
+- `POST /sindri/board-cards/merge` with `{card, head, requestId}` is the only way a Sindri agent merges from a card. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
+
+It merges when all of these hold at that moment. Otherwise it answers `409` with every reason, each with a plain sentence:
+
+| Code | Reason |
+|---|---|
+| `SND-MERGE-001` | The permission is `ask` and the caller is not the owner. |
+| `SND-MERGE-002` | `head` is not the head of the pull request now. |
+| `SND-MERGE-003` | The review readiness decision for this head is `held`. Holds its reasons. |
+| `SND-MERGE-004` | The card has an open question. |
+| `SND-BOARD-003` | Hands-off or removed (exists today). |
+
+The permission is read at the merge and never copied into a prompt as the truth.
+
+## C. The shared board
+
+A folder `templates/boards/<id>/`: `board.yaml`, `workflows/<slug>.yaml`, `CHANGES.md`. The full format is in `prs/pr-01.md`.
+- `version` is a whole number. It grows by 1 with every change of the folder, and the merger takes the next number at the merge, as for a ledger migration.
+- A place that differs per repo is written `@board.<setting>@`. Sindri replaces it when the board is applied, before the workflow is saved. The engine never sees it, so no engine change is needed.
+- Settings are saved in the ledger of that computer. They never go into this repo.
+- `linux` runs the same board for this repo, with its own settings.
+
+## D. The result of a stage
+
+`board.card.stage.finished` (`card`, `stage`, `run`, `outcome`, `values`, `by`) is public without `values`.
+`GET /sindri/board-cards/{card}` gives `stages[]`: the newest result per stage. `board_card` gives the same as `stages`.
+`values` holds only declared names: `design` (path or link), `approvedBy`, `branch`, `commit`, `pull`, `notProven[]`, `openPoints[]`. Each text is 2,000 characters at most.
+
+## E. The check for public text
+
+`sindri public check <file or folder>... [--board <id>] [--json]`: exit 0 clean, 1 hits, 2 could not check. Exit 2 stops a push, like a hit.
+It prints the file, the line and the rule. It never prints the text it found.
+
+## Shared files
+
+The table of `linux/seams.md`, part 8, copied as it is. The original counts.
+
+| File | Owner | Rule |
+|---|---|---|
+| `Infrastructure/Ledger/Migrations/00NN_*.sql` | the merger | Work with the name `00NN_<topic>.sql` in the PR text. Take the next free number only in the last commit before the merge. After the merge the file never changes, comments included. |
+| `Core/Views/ViewSchema.cs`, `ViewRowShapeTests.cs` | the merger | Take main's number plus 1 at the merge. Never two version steps in one PR. |
+| `*/PublicAPI.Unshipped.txt` | nobody | Merged by union. After a merge of main, build and fix what the analyzer names. |
+| `Host/SindriJsonContext.cs` | linux | Closed for new types from L0 on. New types go in the context of your area: `SindriJsonContext.Boards.cs` (work), `.Remote.cs` (mac), `.Engine.cs` (linux). Until L0 is merged: linux only. |
+| `Core/Events/EventCatalog.cs`, `Core/SindriErrors.cs`, `Host/Mcp/FencePlan.cs`, `Ui/ViewModels/Labels.Actions.cs`, `Host/Commands/Usage.cs` | linux | Add your lines in a partial file of your area. If the class has none, make one. Touch the main file only with one line. |
+| `SindriApiContract.cs` | the merger | Take main's version plus 1 at the merge. |
+| Goldens (`commands/catalog.json`, `workflows-blocks/listed.json`, `tools-list/default.json`, `allowed-routes.txt`) | the merger | Never merge by hand. Take main's file, run with `AW_GOLDEN_UPDATE=1`, read the diff. |
+| `src/Sindri/aot-smoke/expected.txt` | linux | Others change only the line their PR causes, and say so in the PR. |
+| `docs/csharp/sindri.md`, `sindri-graph.md`, `sindri-launcher.md` | linux | Others put new text in their own page and add one link. |
+| `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
+| `docs/ios/**`, `Ui.Phone/**`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
+| `Ui/**/Mate/**`, `Ui/**/Terminal/**`, `Workflows/**`, `Features/Launching/**`, `Infrastructure/Launch/**` | linux | - |
+| `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |
+| Service registration files | nobody | One new line at the end of your area's block. |
+| `deps.yaml`, `packages.lock.json` | the merger | Take main's file and generate again. |
+| `global.json`, `Directory.Packages.props`, `.editorconfig` | linux | Ask first. |
+| `scripts/install-cs.sh`, `setup.sh`, `.github/workflows/**` | linux | Ask first. `ios-*.yml` is mac's. |
+
+When two PRs meet in a file of this table, the one that is merged second does the work.
+
+## Wishes to `linux/seams.md`
+
+1. Settled in `linux/seams.md`: one block, `board_card_wake`. It exists on the branch `fix/pr-ci-failed-filter`. `linux` changes the block, `work` changes the workflows that use it.
+2. Settled: the block leaves by `skip` when no card holds the pull request. So two computers never answer the same event: only the one whose board holds the card acts.
+3. Settled: while a question is open and no agent runs, `route` is `wake` and the seat carries `question {id, choices}`. Buttons call `reply`, typing calls `wake`.
+4. Settled: the seat carries `ownerPrompt` with an id and a time, for a Mate's launch too. An answer passes only when it is later than the question. It never allows a merge or spend.
+5. Settled: the list of trusted keys is a file outside the repo, `$AW_STATE_DIR/good-version/allowed-signers` (seam 6), at the same path on each computer. It holds public keys only. It is put on the work computer once by hand. W12 needs it there, else a card stays on "Merged".

@@ -1,5 +1,7 @@
 # Mac and Linux handoff
 
+Three teams now build Sindri, and [docs/teams/protocol.md](../teams/protocol.md) holds the rules between them: claims, checks, faults, merging and questions for the owner. Read it first. Where the two pages differ, the protocol wins. This page stays for what is special to the Mac: who may build there, the Mac box and its labels, pictures and the design review.
+
 The agent sessions that write code run on a Linux box with no Xcode. Claude sessions on the owner's Mac use the same GitHub account. No workflow builds the iPhone app on GitHub. The two sides hand work to each other through GitHub issues and labels, with plain `gh issue` commands. A direct message between sessions is for quick questions.
 
 ## This repo is public

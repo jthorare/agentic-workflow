@@ -1,0 +1,16 @@
+# Three teams for Sindri
+
+Three computers build Sindri: `linux`, `mac` and `work`. This folder holds the rules they share and the design of each team.
+
+- **Start here, at every start:** [protocol.md](protocol.md) says how to claim work, ask for a check, merge, and ask the owner.
+- **What to do next:** the [main issue](https://github.com/jthorare/agentic-workflow/issues/6033) has the order of the work and the weekly numbers.
+- **Before you merge or install:** read [State of main](https://github.com/jthorare/agentic-workflow/issues/6031).
+- **Who owns an issue:** [ownership.md](ownership.md) explains [ownership.tsv](ownership.tsv). `python3 -I check-ownership.py` checks it against GitHub.
+
+| Team | Builds | Starts with |
+|---|---|---|
+| linux | engine, restarts, speed, updates, tests, a healthy main | [linux/doc.md](linux/doc.md), then [linux/seams.md](linux/seams.md) |
+| mac | iPhone app, TestFlight, everything a phone shows | [mac/doc.md](mac/doc.md) |
+| work | boards, cards, the card's Mate, setup screens, Home, Reviews, Linear | [work/doc.md](work/doc.md), then [work/seams.md](work/seams.md) |
+
+Each team folder has one page per planned PR in `prs/`, its issues in `issues.md` and the pictures in `mockups/`. A picture is a proposal until the owner says yes to it.

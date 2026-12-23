@@ -1,0 +1,666 @@
+issue	team	wave	size	in_flight	why	blocks_use
+5634	close	1	S	-	fixed on main by #5643: the namespace cycle is gone	-
+5622	close	1	S	-	fixed by #5638; link is at skills/attach-diagram-to-pr/SKILL.md:43	-
+5387	close	1	S	bugfix/gh-5387	fixed on main: PlanPolicy.cs drops the push refusals after approval	-
+3092	close	1	S	old:bugfix/gh-3092-review-page-leak	fixed by #5532: ShellViewModel.Reviews.cs:24 draws it only on Reviews	-
+6030	linux	1	M	-	one call that reaches a card's agent; #5979, #6003 wait	yes
+6026	linux	1	M	-	all tests on main, passing versions get a signed mark	-
+6025	linux	1	L	-	steps continue by themselves after a restart	yes
+6009	linux	1	S	-	plain rerun starts two agents; do it with "no step runs twice"	-
+6005	linux	1	M	-	Worktrees list takes 27 s	yes
+6004	linux	1	M	-	opening a PR in Reviews takes up to 43 s	yes
+6000	linux	1	M	#6019	board read takes 1.2 s; work reviews (board files)	yes
+5997	linux	1	M	#6013	slow board, card and terminal opening; work reviews (board files)	yes
+5996	linux	1	M	#6015	three slow reads hold back every page	yes
+5994	linux	1	S	-	as #5955 but for a Rex Mate; #6001 leaves it open	yes
+5991	linux	1	S	-	map step reads failed after a restart; needs #5680	-
+5981	linux	1	M	perf/5981-graph-scope	graphify reads the whole repo each build	yes
+5978	linux	1	S	-	poller calls a passing PR red after a cancelled check	yes
+5977	linux	1	S	#5987	step fails when views lag one event	yes
+5975	linux	1	M	#6002	worktree create blocks every command for over a minute	yes
+5966	linux	1	L	#6001	Mate loses conversation and tools at every restart	yes
+5960	linux	1	M	#5992	bug-fix engine drops a working fix when judge says partial	yes
+5955	linux	1	S	#6001	Mate reads running after its agent ended	yes
+5954	linux	1	S	#6001	two Sindris take one Rex Mate	yes
+5929	linux	1	M	-	879 MB per view rebuild; part of #5852	-
+5896	linux	1	M	#5988	index build runs 16 to 130 minutes per merge	yes
+5852	linux	1	M	-	serve grows to 6.9 GB; memory	yes
+5843	linux	1	M	-	editor can't connect named exits; work's board definitions need it	-
+5792	linux	1	S	#6001	two Sindris share one tmux server; one stops the other's Mate	yes
+5770	linux	1	S	-	cleanup deletes untracked files; data loss, small fix	-
+5769	linux	1	S	#5788	Open in Rex must show the session; mac checks real Rex	yes
+5742	linux	1	M	-	typing lag in terminals (Wall, Mate)	yes
+5680	linux	1	M	#5995	install stops a running index build	yes
+5666	linux	1	M	-	map build holds every file's text in memory	-
+5664	linux	1	S	-	full JSON context file blocks every team's new route	-
+5615	linux	1	S	#5569	flaky board test, fixed in the same PR	-
+5593	linux	1	S	-	validate passes graphs that fail when run	-
+5576	linux	1	M	#5569	33 tests fail on main; needed for marked versions	-
+5561	linux	1	L	#5569,#5806,#5888,#5933	team 5 handoff; its open PRs pass to linux	-
+5403	linux	1	M	-	skill step may be refused its own commands	-
+4363	linux	1	S	-	fix merged (#4433); needs the big-map check on work's Mac	-
+4050	linux	1	S	-	shared PublicAPI files make every team's PRs conflict	-
+3802	linux	1	S	-	Reviews page parses every patch on the UI thread	-
+3080	linux	1	S	old:bugfix/gh-3080-run-ended-live	ended run still shows Running	-
+3075	linux	1	M	-	editor can't change a trigger	-
+2862	linux	1	S	old:bugfix/gh-2862-queue-if-none-match	queue is downloaded whole at every refresh	-
+2776	linux	1	M	old:perf/gh-2776-workflows-cand	long lists build every row; partly done (#3929)	-
+2775	linux	1	M	#6014	each event re-reads about 10 views; parent of #5996	-
+6035	mac	1	?	-	design findings of the check at 4e27e631	-
+6008	mac	1	S	-	Fit to phone looks on for foreign sessions; needs a linux flag	-
+5962	mac	1	S	-	phone design findings, third check	-
+5959	mac	1	S	-	phone stand-in isn't built, so it breaks unseen	-
+5946	mac	1	S	-	phone terminal buttons ignore text size	-
+5935	mac	1	S	-	phone design findings, second check	-
+5883	mac	1	S	-	phone design findings, first check	-
+5866	mac	1	S	-	flaky phone test on macOS	-
+5668	mac	1	M	#5873,#5874	Mate on the phone; needs linux routes (#5873)	yes
+5601	mac	1	S	#5870	rows never read as seen on a phone; linux merges #5870	-
+4921	mac	1	L	#5885,#5891,#5902,#5920,#5937,#5980,#5993,#6006	phone and TestFlight are what is left; remote PRs: linux	yes
+6029	work	1	L	-	the card's own Mate and its merge setting; needs #6030	yes
+6028	work	1	M	-	the real board in this repo, settings per repo	-
+6003	work	1	M	-	same for conflicts and comments; needs linux wake contract	yes
+5999	work	1	S	-	archived card can't be found	-
+5983	work	1	M	-	project sync adds a second card	-
+5982	work	1	S	-	sidebar says Running for idle agents	-
+5979	work	1	M	-	red PR wakes the card's agent; needs linux wake contract	yes
+5976	work	1	M	#5989	continue a lost step from the card	yes
+5974	work	1	S	-	definition filters on failure, event says red	yes
+5972	work	1	S	-	left-behind list goes stale silently; mac: same check, phone	-
+5956	work	1	M	#5998	card panel: terminal only (settled); typed answer moves the run	yes
+5952	work	1	S	#5985	add box takes an issue key	yes
+5951	work	1	S	#5971	merged card still offers Merge	-
+5942	work	1	S	-	reply goes to the wrong agent; #5956 may remove the box	yes
+5849	work	1	M	#5990	merge cleanup always fails; definition and settle step	yes
+5814	work	1	M	#5970	old notices bury what needs you on Home	yes
+5790	work	1	S	#5986	done cards draw red and stay	-
+5741	work	1	L	-	workflow position in the card; own chat dropped, see #5956	yes
+5670	work	1	S	-	review page shows UTC as local time	-
+5605	work	1	S	-	Reviews reads Offline when only comments fail	-
+5489	work	1	S	#5596	Linear project edit compares with a stored copy	-
+5453	work	1	S	-	Home note doesn't name its workflow	-
+5379	work	1	M	-	PR event isn't tied to its card	yes
+5340	work	1	S	#5470	agent Linear edits always refused	-
+5317	work	1	S	#5469	Linear names drawn raw	-
+5259	work	1	S	#5319	Linear page doesn't say why it is empty	-
+5257	work	1	M	#5323	Linear filter choices depend on visible issues	-
+5256	work	1	S	-	layout merged (#5318); Initiative filter left, needs #5257	-
+5251	work	1	M	-	answer a decision on the card; server merged (#5474)	-
+5046	work	1	M	-	Hands-off works now; Start babysitter still does nothing	-
+4019	work	1	S	old:bugfix/gh-4019	Home's failed-run row doesn't open the run	-
+3094	work	1	M	-	Linear lists issues twice, failure three times	-
+3086	work	1	S	-	agent sheet stays open on other pages	-
+2792	work	1	S	-	item sheet follows to other pages	-
+2954	close	2	S	-	fixed by #4004: SqliteDoctorStores.cs:51 turns the crash into a row	-
+6016	linux	2	S	-	a stop kills git mid-create; a broken tree is handed out	-
+6012	linux	2	S	-	three installs in one index build raise an alarm; follow-up to 5995	-
+5702	linux	2	M	-	Linux parity tracker; install and smoke test first	-
+5701	linux	2	M	-	install and start test on Linux	-
+5677	linux	2	L	#5806	31 of 58 UI checks red; needed for marked versions	-
+5669	linux	2	S	-	UI checks can spend a paid Jev call	-
+5662	linux	2	S	-	stale UI check, part of #5677; test repair	-
+5650	linux	2	S	#5655	UI checks can spend real model calls	-
+5640	linux	2	S	-	18 sandbox tests never run in the full test run	-
+5193	linux	2	M	-	Mac bash suites red; mac runs the proof	-
+5130	linux	2	L	-	the automatic updates themselves; needs resume first	-
+3703	linux	2	S	-	System card says Not running while starting	-
+3688	linux	2	S	-	Home tab loses its selected look after an outage	-
+3672	linux	2	S	-	starting Sindri reads as Not running; seen at each update	-
+3663	linux	2	S	old:fix/gh-3663-waiting-starting	show the wait while Sindri starts; same card as #3672	-
+3645	linux	2	S	-	no test runs the real process starter; with #3644	-
+3644	linux	2	S	old:wip/gh-3644-leftover-2026-11-22	serve started by the app can die without perl	-
+3183	linux	2	S	old:bugfix/gh-3183-health-first-run	fresh install shows a warning for normal first work	-
+3055	linux	2	S	-	Start button exists; Unreadable and Not responding still lack one	-
+3052	linux	2	M	old:feat/gh-3052-restart	running build older than installed: one-click restart	-
+3051	linux	2	S	-	first-run time measured; the record is left	-
+6027	mac	2	S	-	TestFlight takes the newest marked version; needs #6026	-
+6021	work	2	S	-	settle can remove a tree somebody else uses; follow-up to #5849	-
+3115	work	2	S	old:fix/gh-3115-setup-copy	setup text names things that no longer exist	-
+3054	work	2	M	-	setup steps without a fix button	-
+3050	work	2	M	-	one sign-in button per account in setup	-
+3049	work	2	M	-	setup finds repos by scan (CLI scan exists)	-
+3019	work	2	L	-	direction: setup without reading a doc	-
+5696	linux	3	L	feat/gh5696-ph2b	any step on any subscription; phase 2 branch open	-
+5511	linux	3	L	-	control plane hardening; rest of the packet	-
+5510	linux	3	L	-	executor tool layer; merged but off by default	-
+5266	linux	3	L	-	instruction sources and retirement: context and memory	-
+5265	linux	3	L	-	plans to graphs and preview: engine; card view: needs work	-
+5263	linux	3	L	-	verification engine; can start, #5247 is closed	-
+5262	linux	3	L	-	counting in the engine; card view: needs work	-
+5261	linux	3	L	-	roadmap umbrella; projects split between linux and work	-
+5222	linux	3	L	-	PR readiness and self-evolution; owner questions open	-
+4920	linux	3	L	-	usage limits, proxy, shared memory; live wall	-
+5690	work	3	L	-	Linear replacement; needs linux for sync-engine speed	-
+5267	work	3	L	-	release evidence on the card; needs linux ledger events	-
+5264	work	3	L	-	compares project plans on the card; needs linux index facts	-
+5258	work	3	M	-	issues of mine and my projects; part of #5690	-
+5254	work	3	M	-	batch small decisions; needs #5251	-
+5253	work	3	M	-	group cards under their Linear project	-
+4912	work	3	L	-	boards epic; M6 is #4920, M7 is #4921	-
+4984	close	4	S	-	that outside pull request merged 2026-12-16	-
+6033	linux	4	S	-	stays open: the main issue	-
+6032	linux	4	S	-	stays open: Questions for the owner	-
+6031	linux	4	S	-	stays open: State of main	-
+6024	linux	4	S	-	board shows old runs after a views rebuild	-
+6018	linux	4	S	-	five ledger readers walk the whole log; follow-up to #5996	-
+6017	linux	4	S	-	worktree spec misses the create claim; follow-up to #5975	-
+6011	linux	4	S	-	rare: sweep deletes a resumed build file; follow-up to PR 5995	-
+5927	linux	4	?	-	Needs You row for a paired device; remote access server	-
+5797	linux	4	?	-	serve, views, jobs, doctor and secrets scan	-
+5700	linux	4	?	-	serve, views, jobs, doctor and secrets scan	-
+5691	linux	4	?	-	skills, judge and agent cost	-
+5681	linux	4	S	-	skills, judge and agent cost	-
+5674	linux	4	?	-	sandbox and permissions	-
+5660	linux	4	S	#5888	flaky engine test; PR open	-
+5658	linux	4	?	-	context map, index and search	-
+5654	linux	4	?	-	workflow engine, blocks and runs	-
+5620	linux	4	?	-	sandbox and permissions	-
+5612	linux	4	?	-	launches, sessions and terminals	-
+5592	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+5588	linux	4	?	-	sandbox and permissions	-
+5500	linux	4	?	-	context map, index and search	-
+5497	linux	4	S	-	remove half fixed (#5587); hanging list left	-
+5478	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+5464	linux	4	S	test/run-item-linker-guards-5464	workflow engine, blocks and runs	-
+5438	linux	4	?	-	sandbox and permissions	-
+5430	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+5423	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+5421	linux	4	S	-	context map, index and search	-
+5407	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+5405	linux	4	?	-	sandbox and permissions	-
+5402	linux	4	?	bugfix/gh-5402	sandbox and permissions	-
+5388	linux	4	S	skills/5388-worktree-nits	skills, judge and agent cost	-
+5381	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+5375	linux	4	?	bugfix/gh-5375	serve, views, jobs, doctor and secrets scan	-
+5367	linux	4	?	-	sandbox and permissions	-
+5366	linux	4	?	-	sandbox and permissions	-
+5360	linux	4	S	fix/rerun-nits-5360	workflow engine, blocks and runs	-
+5351	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+5331	linux	4	S	-	skills, judge and agent cost	-
+5330	linux	4	?	-	workflow engine, blocks and runs	-
+5329	linux	4	?	-	serve, views, jobs, doctor and secrets scan	-
+5325	linux	4	?	bugfix/gh-5325	serve, views, jobs, doctor and secrets scan	-
+5320	linux	4	S	tools/5320-nits	git output cap in aw-meta; branch written, unproven	-
+5316	linux	4	?	bugfix/gh-5316-a1	serve, views, jobs, doctor and secrets scan	-
+5313	linux	4	?	-	skills, judge and agent cost	-
+5283	linux	4	?	bugfix/gh-5283-a1	serve, views, jobs, doctor and secrets scan	-
+5282	linux	4	S	tools/5282-nits	serve, views, jobs, doctor and secrets scan	-
+5278	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+5274	linux	4	S	-	sandbox and permissions	-
+5232	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+5211	linux	4	S	-	skills, judge and agent cost	-
+5205	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+5191	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+5178	linux	4	S	-	launches, sessions and terminals	-
+5176	linux	4	S	-	sandbox and permissions	-
+5163	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+5159	linux	4	S	-	workflow engine, blocks and runs	-
+5155	linux	4	S	-	tests, fixtures and checks	-
+5149	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+5148	linux	4	S	-	skills, judge and agent cost	-
+5143	linux	4	S	-	skills, judge and agent cost	-
+5141	linux	4	S	-	skills, judge and agent cost	-
+5135	linux	4	S	-	index diff reader; same gaps as the fixed scrub	-
+5128	linux	4	S	-	skills, judge and agent cost	-
+5124	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+5122	linux	4	S	-	skills, judge and agent cost	-
+5121	linux	4	S	-	skills, judge and agent cost	-
+5120	linux	4	S	-	tests, fixtures and checks	-
+5119	linux	4	S	-	skills, judge and agent cost	-
+5117	linux	4	S	-	skills, judge and agent cost	-
+5111	linux	4	S	-	skills, judge and agent cost	-
+5110	linux	4	?	-	skills, judge and agent cost	-
+5108	linux	4	S	-	skills, judge and agent cost	-
+5104	linux	4	S	-	skills, judge and agent cost	-
+5102	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+5094	linux	4	S	-	skills, judge and agent cost	-
+5092	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+5090	linux	4	S	-	skills, judge and agent cost	-
+5085	linux	4	S	-	skills, judge and agent cost	-
+5078	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+5065	linux	4	S	-	workflow editor and run pages	-
+5056	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+5039	linux	4	S	-	context map, index and search	-
+5018	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+4997	linux	4	S	-	skills, judge and agent cost	-
+4967	linux	4	?	-	workflow engine, blocks and runs	-
+4965	linux	4	?	-	workflow engine, blocks and runs	-
+4964	linux	4	M	#5260	main has push approval per repo; compare before merging #5260	-
+4901	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4899	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4898	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4896	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4895	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4888	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4877	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4876	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4875	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4874	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+4872	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4861	linux	4	S	-	workflow editor and run pages	-
+4858	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4857	linux	4	S	-	tests, fixtures and checks	-
+4856	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4855	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4853	linux	4	S	-	tests, fixtures and checks	-
+4852	linux	4	S	-	workflow editor and run pages	-
+4849	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+4846	linux	4	?	-	context map, index and search	-
+4844	linux	4	?	-	workflow editor and run pages	-
+4842	linux	4	?	old:fix/gh-4842	context map, index and search	-
+4840	linux	4	?	old:fix/gh-4840	context map, index and search	-
+4838	linux	4	S	-	workflow engine, blocks and runs	-
+4837	linux	4	?	old:feat/gh-4837-a	context map, index and search	-
+4836	linux	4	?	old:feat/gh-4836-ui	context map, index and search	-
+4834	linux	4	?	old:fix/gh-4834-tmux-socket-key	launches, sessions and terminals	-
+4832	linux	4	?	-	workflow engine, blocks and runs	-
+4831	linux	4	S	old:feat/gh-4831	tests, fixtures and checks	-
+4830	linux	4	?	old:feat/gh-4830-p3b	context map, index and search	-
+4823	linux	4	?	-	workflow engine, blocks and runs	-
+4810	linux	4	?	-	workflow editor and run pages	-
+4809	linux	4	?	-	workflow editor and run pages	-
+4798	linux	4	?	old:fix/gh-4798	context map, index and search	-
+4778	linux	4	?	-	workflow engine, blocks and runs	-
+4776	linux	4	S	-	workflow editor and run pages	-
+4775	linux	4	?	-	workflow editor and run pages	-
+4774	linux	4	?	old:feat/gh-4774-picker-slash	workflow editor and run pages	-
+4770	linux	4	?	-	workflow editor and run pages	-
+4769	linux	4	S	-	workflow editor and run pages	-
+4768	linux	4	?	-	workflow editor and run pages	-
+4732	linux	4	S	old:fix/gh-4732-connectors-ivt	tests, fixtures and checks	-
+4712	linux	4	?	-	sandbox and permissions	-
+4706	linux	4	?	old:bugfix/gh-4706	context map, index and search	-
+4677	linux	4	?	old:feat/gh-4677-p3	context map, index and search	-
+4674	linux	4	S	old:test/gh-4674-api	context map, index and search	-
+4669	linux	4	?	old:fix/gh-4669	context map, index and search	-
+4666	linux	4	?	old:bugfix/gh-4666	context map, index and search	-
+4665	linux	4	S	old:test/gh-4665	context map, index and search	-
+4664	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+4654	linux	4	?	old:fix/gh-4654	context map, index and search	-
+4653	linux	4	S	old:test/gh-4653	context map, index and search	-
+4643	linux	4	?	old:bugfix/gh-4643-a1	context map, index and search	-
+4639	linux	4	?	old:bugfix/gh-4639	context map, index and search	-
+4618	linux	4	?	old:fix/gh-4618	context map, index and search	-
+4599	linux	4	?	old:bugfix/gh-4599	context map, index and search	-
+4589	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4583	linux	4	?	old:fix/gh-4583	context map, index and search	-
+4527	linux	4	S	-	workflow editor and run pages	-
+4524	linux	4	?	-	workflow editor and run pages	-
+4523	linux	4	?	-	workflow editor and run pages	-
+4522	linux	4	?	-	workflow editor and run pages	-
+4502	linux	4	S	-	workflow engine, blocks and runs	-
+4489	linux	4	?	-	workflow editor and run pages	-
+4484	linux	4	?	-	workflow editor and run pages	-
+4478	linux	4	?	-	workflow editor and run pages	-
+4474	linux	4	?	-	tests, fixtures and checks	-
+4469	linux	4	?	-	workflow editor and run pages	-
+4461	linux	4	?	-	workflow editor and run pages	-
+4458	linux	4	?	-	workflow editor and run pages	-
+4457	linux	4	?	-	workflow editor and run pages	-
+4456	linux	4	?	-	workflow editor and run pages	-
+4455	linux	4	?	-	workflow editor and run pages	-
+4454	linux	4	?	-	workflow editor and run pages	-
+4452	linux	4	?	-	workflow editor and run pages	-
+4434	linux	4	?	old:fix/gh-4434	context map, index and search	-
+4432	linux	4	?	-	context map, index and search	-
+4420	linux	4	?	old:fix/gh-4420	context map, index and search	-
+4383	linux	4	S	-	tests, fixtures and checks	-
+4382	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+4352	linux	4	?	-	workflow editor and run pages	-
+4328	linux	4	?	-	workflow editor and run pages	-
+4326	linux	4	?	-	workflow editor and run pages	-
+4273	linux	4	S	-	workflow editor and run pages	-
+4263	linux	4	?	-	skills, judge and agent cost	-
+4262	linux	4	?	-	skills, judge and agent cost	-
+4261	linux	4	?	-	skills, judge and agent cost	-
+4260	linux	4	?	-	skills, judge and agent cost	-
+4259	linux	4	?	-	skills, judge and agent cost	-
+4248	linux	4	?	-	skills, judge and agent cost	-
+4240	linux	4	?	-	skills, judge and agent cost	-
+4239	linux	4	?	-	skills, judge and agent cost	-
+4238	linux	4	?	-	skills, judge and agent cost	-
+4237	linux	4	?	-	skills, judge and agent cost	-
+4236	linux	4	?	-	skills, judge and agent cost	-
+4235	linux	4	?	-	skills, judge and agent cost	-
+4223	linux	4	?	-	skills, judge and agent cost	-
+4221	linux	4	?	-	skills, judge and agent cost	-
+4219	linux	4	?	-	skills, judge and agent cost	-
+4184	linux	4	?	old:fix/gh-4184-coverage-reason-frame-b	context map, index and search	-
+4161	linux	4	S	-	context map, index and search	-
+4151	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+4148	linux	4	S	-	skills, judge and agent cost	-
+4137	linux	4	S	-	tests, fixtures and checks	-
+4133	linux	4	S	-	tests, fixtures and checks	-
+4126	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+4115	linux	4	?	-	serve, views, jobs, doctor and secrets scan	-
+4111	linux	4	S	-	System, Connections and Settings screens (setup area)	-
+4107	linux	4	S	-	skills, judge and agent cost	-
+4104	linux	4	?	-	serve, views, jobs, doctor and secrets scan	-
+4099	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+4098	linux	4	?	-	context map, index and search	-
+4091	linux	4	S	old:fix/gh-4091-unbuildable-nits	context map, index and search	-
+4079	linux	4	S	-	workflow engine, blocks and runs	-
+4047	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+4044	linux	4	S	old:fix/gh-4044	context map, index and search	-
+4041	linux	4	S	-	tests, fixtures and checks	-
+4020	linux	4	?	-	workflow editor and run pages	-
+4014	linux	4	?	-	skills, judge and agent cost	-
+4010	linux	4	?	old:fix/gh-4010	System, Connections and Settings screens (setup area)	-
+4003	linux	4	S	-	skills, judge and agent cost	-
+3998	linux	4	?	-	context map, index and search	-
+3982	linux	4	?	-	skills, judge and agent cost	-
+3975	linux	4	?	-	tests, fixtures and checks	-
+3974	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+3886	linux	4	S	-	context map, index and search	-
+3863	linux	4	?	old:fix/gh-3863-no-files-coverage-sentence	context map, index and search	-
+3860	linux	4	?	-	launches, sessions and terminals	-
+3859	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+3855	linux	4	?	-	workflow editor and run pages	-
+3812	linux	4	?	-	context map, index and search	-
+3773	linux	4	S	-	tests, fixtures and checks	-
+3709	linux	4	?	old:fix/gh-3709-adopted-phantom	launches, sessions and terminals	-
+3705	linux	4	?	-	workflow editor and run pages	-
+3704	linux	4	?	-	workflow editor and run pages	-
+3690	linux	4	?	old:fix/gh-3690-connection-picker	workflow editor and run pages	-
+3682	linux	4	?	-	workflow editor and run pages	-
+3676	linux	4	S	old:fix/gh-3676	concepts part done (#3881); rest of the list left	-
+3675	linux	4	?	old:fix/gh-3675-filter	context map, index and search	-
+3674	linux	4	?	-	context map, index and search	-
+3673	linux	4	?	old:fix/gh-3673-ranked-query	context map, index and search	-
+3670	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+3456	linux	4	?	-	tests, fixtures and checks	-
+3438	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+3413	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+3364	linux	4	?	old:fix/gh-3364-linear-one-connection	System, Connections and Settings screens (setup area)	-
+3312	linux	4	S	-	delete half merged (#4544); editing an active workflow left	-
+3311	linux	4	S	old:feat/gh-3311-delete-run-revision	delete half merged (#4540); Run now revision check left	-
+3262	linux	4	S	-	tests, fixtures and checks	-
+3246	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+3234	linux	4	?	old:design/gh-3234-edges-red	workflow editor and run pages	-
+3215	linux	4	?	old:fix/gh-3215-thing	context map, index and search	-
+3167	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+3135	linux	4	S	-	tests, fixtures and checks	-
+3133	linux	4	S	-	tests, fixtures and checks	-
+3124	linux	4	?	old:fix/gh-3124-b	context map, index and search	-
+3116	linux	4	?	old:bugfix/gh-3116	System, Connections and Settings screens (setup area)	-
+3111	linux	4	?	-	workflow editor and run pages	-
+3084	linux	4	?	old:fix/gh-3084	context map, index and search	-
+3076	linux	4	?	-	workflow engine, blocks and runs	-
+3074	linux	4	?	-	workflow editor and run pages	-
+3073	linux	4	?	-	workflow editor and run pages	-
+3066	linux	4	?	-	workflow editor and run pages	-
+3060	linux	4	?	old:feat/gh-3060-p5	context map, index and search	-
+3059	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+3057	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+3046	linux	4	?	old:fix/gh-3046	context map, index and search	-
+3032	linux	4	?	old:feat/gh-3032-trigger-events	workflow engine, blocks and runs	-
+3015	linux	4	?	old:fix/gh-3015-index-stage-in-building	context map, index and search	-
+2984	linux	4	?	-	context map, index and search	-
+2983	linux	4	?	old:feat/gh-2983-p4	context map, index and search	-
+2977	linux	4	?	old:feat/gh-2977-revision-diff	workflow engine, blocks and runs	-
+2976	linux	4	?	old:feat/gh-2976-p5	context map, index and search	-
+2975	linux	4	?	old:feat/gh-2975-p2	context map, index and search	-
+2974	linux	4	S	old:feat/gh-2974-p6	context map, index and search	-
+2968	linux	4	?	-	workflow editor and run pages	-
+2963	linux	4	L	-	team tooling: aw-meta, hooks, build queue	-
+2960	linux	4	L	-	workflow engine, blocks and runs	-
+2959	linux	4	L	-	context map, index and search	-
+2958	linux	4	?	-	workflow editor and run pages	-
+2957	linux	4	?	-	workflow editor and run pages	-
+2956	linux	4	?	old:bugfix/gh-2956-workflows-run-row-keys	workflow editor and run pages	-
+2955	linux	4	?	-	workflow editor and run pages	-
+2948	linux	4	S	old:bugfix/gh-2948-ui-thread-flake	tests, fixtures and checks	-
+2945	linux	4	?	old:bugfix/gh-2945-status	context map, index and search	-
+2944	linux	4	?	old:bugfix/gh-2944	serve, views, jobs, doctor and secrets scan	-
+2941	linux	4	?	old:bugfix/gh-2941	serve, views, jobs, doctor and secrets scan	-
+2928	linux	4	?	-	workflow editor and run pages	-
+2919	linux	4	?	-	skills, judge and agent cost	-
+2918	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+2917	linux	4	?	-	skills, judge and agent cost	-
+2915	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+2914	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+2913	linux	4	?	-	skills, judge and agent cost	-
+2912	linux	4	?	-	skills, judge and agent cost	-
+2911	linux	4	?	-	skills, judge and agent cost	-
+2910	linux	4	?	-	skills, judge and agent cost	-
+2909	linux	4	?	old:feat/gh-2909-schemas	skills, judge and agent cost	-
+2900	linux	4	?	old:perf/gh-2900-redactor-scrub	serve, views, jobs, doctor and secrets scan	-
+2898	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+2890	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+2853	linux	4	S	-	tests, fixtures and checks	-
+2841	linux	4	S	-	budgets and speed changed (#5445); re-measure, then close	-
+2830	linux	4	?	-	tests, fixtures and checks	-
+2828	linux	4	S	-	tests, fixtures and checks	-
+2816	linux	4	S	-	System, Connections and Settings screens (setup area)	-
+2809	linux	4	?	-	context map, index and search	-
+2802	linux	4	S	-	serve, views, jobs, doctor and secrets scan	-
+2797	linux	4	?	-	workflow editor and run pages	-
+2790	linux	4	?	-	workflow engine, blocks and runs	-
+2784	linux	4	?	old:bugfix/gh-2784-connections-columns	System, Connections and Settings screens (setup area)	-
+2779	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+2766	linux	4	?	-	context map, index and search	-
+2742	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+2728	linux	4	?	-	workflow engine, blocks and runs	-
+2686	linux	4	?	-	workflow editor and run pages	-
+2675	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+2604	linux	4	S	-	System, Connections and Settings screens (setup area)	-
+2554	linux	4	?	old:bugfix/gh-2554-system-page	System, Connections and Settings screens (setup area)	-
+2498	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+2494	linux	4	?	-	tests, fixtures and checks	-
+2434	linux	4	?	old:feat/gh-2434-write-goldens	workflow engine, blocks and runs	-
+2431	linux	4	?	-	launches, sessions and terminals	-
+2430	linux	4	?	-	launches, sessions and terminals	-
+2427	linux	4	?	-	workflow engine, blocks and runs	-
+2423	linux	4	?	-	workflow engine, blocks and runs	-
+2375	linux	4	?	-	serve, views, jobs, doctor and secrets scan	-
+2373	linux	4	?	-	partly built; compare with today's profile before more work	-
+2371	linux	4	?	-	serve, views, jobs, doctor and secrets scan	-
+2370	linux	4	S	-	team tooling: aw-meta, hooks, build queue	-
+2272	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+2246	linux	4	?	-	System, Connections and Settings screens (setup area)	-
+2191	linux	4	S	old:test/gh-2191-watch	workflow engine, blocks and runs	-
+2190	linux	4	?	-	launches, sessions and terminals	-
+2169	linux	4	?	-	launches, sessions and terminals	-
+2150	linux	4	?	-	launches, sessions and terminals	-
+2130	linux	4	?	-	skills, judge and agent cost	-
+2112	linux	4	?	-	context map, index and search	-
+2111	linux	4	?	-	context map, index and search	-
+2064	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
+1428	linux	4	?	-	launches, sessions and terminals	-
+1099	linux	4	?	-	sandbox and permissions	-
+5953	mac	4	M	-	phone Usage tab misses Sindri's own sessions; needs linux route	-
+5944	mac	4	S	-	phone reads refusal words; needs an error code from work	-
+5879	mac	4	S	-	green validate issues have no taker; new protocol replaces it	-
+5342	mac	4	S	-	fix merged (#5385); one Mac test run, then close	-
+4202	parked	4	?	old:fix/gh-4202-port	Messages, parked by the owner (#3290)	-
+4201	parked	4	?	old:fix/gh-4201-port	Messages, parked by the owner (#3290)	-
+4200	parked	4	?	old:fix/gh-4200-port	Messages, parked by the owner (#3290)	-
+4199	parked	4	?	-	Messages, parked by the owner (#3290)	-
+4198	parked	4	?	old:fix/gh-4198-port	Messages, parked by the owner (#3290)	-
+4178	parked	4	S	-	Messages, parked by the owner (#3290)	-
+4177	parked	4	?	-	Messages, parked by the owner (#3290)	-
+4171	parked	4	?	-	Messages, parked by the owner (#3290)	-
+4170	parked	4	S	-	Messages, parked by the owner (#3290)	-
+4169	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3976	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3964	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3963	parked	4	S	-	Messages, parked by the owner (#3290)	-
+3962	parked	4	S	-	Messages, parked by the owner (#3290)	-
+3961	parked	4	S	-	Messages, parked by the owner (#3290)	-
+3960	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3959	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3958	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3957	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3956	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3955	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3954	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3953	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3952	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3950	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3949	parked	4	?	old:fix/gh-3949-thread-state	Messages, parked by the owner (#3290)	-
+3300	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3290	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3021	parked	4	?	-	Messages, parked by the owner (#3290)	-
+3020	parked	4	?	-	Messages, parked by the owner (#3290)	-
+2979	parked	4	L	-	Messages, parked by the owner (#3290)	-
+6023	work	4	S	-	rare: an ignored file is deleted at settle; follow-up to #5849	-
+6022	work	4	M	-	kept worktrees are never tried again; follow-up to #5849	-
+6020	work	4	S	-	settle says kept for a removed tree; follow-up to #5849	-
+5886	work	4	?	-	Agents and Worktrees pages	-
+5661	work	4	?	-	Agents and Worktrees pages	-
+5603	work	4	?	-	Linear work pages	-
+5602	work	4	?	-	Linear work pages	-
+5492	work	4	S	-	Linear work pages	-
+5487	work	4	S	-	Home, Queue and Needs You	-
+5486	work	4	S	-	boards and cards	-
+5481	work	4	S	-	other desktop screens and shared controls	-
+5480	work	4	S	-	Linear work pages	-
+5479	work	4	S	-	Home, Queue and Needs You	-
+5471	work	4	?	-	Home, Queue and Needs You	-
+5417	work	4	?	skills/5417-toast-edge	other desktop screens and shared controls	-
+5376	work	4	?	-	Linear work pages	-
+5305	work	4	?	-	Linear work pages	-
+5289	work	4	S	bugfix/gh-5289-a1	fix written, unproven; Reviews shows a GitHub refusal	-
+5234	work	4	S	-	boards and cards	-
+5214	work	4	S	-	Agents and Worktrees pages	-
+5197	work	4	S	-	boards and cards	-
+5189	work	4	S	-	Reviews page	-
+5184	work	4	S	-	Agents and Worktrees pages	-
+5167	work	4	S	-	boards and cards	-
+5166	work	4	S	-	Reviews page	-
+5157	work	4	S	fix/linear-5157-feed-nits	Linear work pages	-
+5151	work	4	?	-	other desktop screens and shared controls	-
+5146	work	4	S	-	Reviews page	-
+5132	work	4	S	-	Reviews page	-
+5107	work	4	S	-	Reviews page	-
+5106	work	4	?	-	Reviews page	-
+5069	work	4	S	-	Reviews page	-
+5062	work	4	?	-	other desktop screens and shared controls	-
+5060	work	4	?	-	Reviews page	-
+5033	work	4	S	-	Linear work pages	-
+5032	work	4	S	-	boards and cards	-
+5027	work	4	S	-	Agents and Worktrees pages	-
+5024	work	4	S	-	Home, Queue and Needs You	-
+5017	work	4	S	-	Reviews page	-
+4869	work	4	?	-	Reviews page	-
+4862	work	4	?	-	Reviews page	-
+4859	work	4	?	old:tools/gh-4859	Reviews page	-
+4851	work	4	?	old:tools/gh-4851	Reviews page	-
+4815	work	4	S	-	Projects page	-
+4730	work	4	S	-	left: try it on work's Mac; faults need linux	-
+4569	work	4	?	-	Projects page	-
+4564	work	4	?	-	Projects page	-
+4468	work	4	?	-	Agents and Worktrees pages	-
+4286	work	4	?	-	Home, Queue and Needs You	-
+4229	work	4	?	-	Home, Queue and Needs You	-
+4228	work	4	?	-	Home, Queue and Needs You	-
+4226	work	4	S	-	Home, Queue and Needs You	-
+4162	work	4	?	old:fix/gh-4162-narrow-row-title	Agents and Worktrees pages	-
+4153	work	4	S	old:fix/gh-4153-sticky-group-head	Projects page	-
+4124	work	4	S	old:refactor/gh-4124-count-tabs	Projects page	-
+4113	work	4	?	-	Projects page	-
+4085	work	4	?	old:fix/gh-4085-never-connected	Projects page	-
+4001	work	4	?	old:fix/gh-4001-count-start-hint	Agents and Worktrees pages	-
+3930	work	4	S	old:perf/gh-3930-diff-nits	Reviews page	-
+3913	work	4	S	old:fix/gh-3913-needs-you-nits	Agents and Worktrees pages	-
+3888	work	4	S	-	Agents and Worktrees pages	-
+3878	work	4	S	-	Projects page	-
+3849	work	4	?	-	Projects page	-
+3721	work	4	?	-	Projects page	-
+3720	work	4	?	-	Projects page	-
+3717	work	4	?	-	Projects page	-
+3414	work	4	?	-	other desktop screens and shared controls	-
+3365	work	4	?	-	other desktop screens and shared controls	-
+3360	work	4	?	-	other desktop screens and shared controls	-
+3359	work	4	?	-	other desktop screens and shared controls	-
+3353	work	4	?	-	other desktop screens and shared controls	-
+3347	work	4	?	old:bugfix/gh-3347-ages-tick	other desktop screens and shared controls	-
+3309	work	4	?	-	other desktop screens and shared controls	-
+3263	work	4	?	-	Notes page	-
+3255	work	4	?	-	Notes page	-
+3245	work	4	?	old:design/gh-3245-rowring	other desktop screens and shared controls	-
+3244	work	4	?	-	Projects page	-
+3240	work	4	?	old:bugfix/gh-3240-add-by-hand	Projects page	-
+3239	work	4	?	old:bugfix/gh-3239-grid-tab	Projects page	-
+3207	work	4	?	-	Notes page	-
+3172	work	4	?	-	Projects page	-
+3171	work	4	?	-	Projects page	-
+3170	work	4	?	-	Linear work pages	-
+3169	work	4	?	-	Linear work pages	-
+3168	work	4	?	old:feat/gh-3168-peek-burnup	Projects page	-
+3165	work	4	?	old:feat/gh-3165-review-verbs	Reviews page	-
+3136	work	4	?	old:bugfix/gh-3136-item-sheet-words	Home, Queue and Needs You	-
+3132	work	4	S	-	core fixed on main (#3446); small rest	-
+3127	work	4	?	old:bugfix/gh-3127	Home, Queue and Needs You	-
+3108	work	4	?	old:bugfix/gh-3108-ago-ticks	other desktop screens and shared controls	-
+3100	work	4	?	old:bugfix/gh-3100-reviews-list	Reviews page	-
+3099	work	4	?	old:tools/gh-3099	Reviews page	-
+3096	work	4	S	-	other desktop screens and shared controls	-
+3093	work	4	?	-	Linear work pages	-
+3082	work	4	?	-	Agents and Worktrees pages	-
+3064	work	4	?	-	Home, Queue and Needs You	-
+3063	work	4	?	old:fix/gh-3063-projects-retry	Projects page	-
+3062	work	4	?	-	Home, Queue and Needs You	-
+3061	work	4	?	-	other desktop screens and shared controls	-
+3058	work	4	?	-	Agents and Worktrees pages	-
+3056	work	4	?	old:bugfix/gh-3056-r2	Home, Queue and Needs You	-
+3039	work	4	?	-	Notes page	-
+3038	work	4	?	old:tools/gh-3038	Notes page	-
+3037	work	4	?	-	Notes page	-
+3036	work	4	?	old:tools/gh-3036	Notes page	-
+3035	work	4	?	old:tools/gh-3035-path	Notes page	-
+3034	work	4	?	old:tools/gh-3034	Notes page	-
+3031	work	4	?	old:feat/gh-3031-p3	Home, Queue and Needs You	-
+3030	work	4	?	old:feat/gh-3030-p5	Home, Queue and Needs You	-
+3026	work	4	?	-	Agents and Worktrees pages	-
+3025	work	4	?	-	Agents and Worktrees pages	-
+3024	work	4	?	old:bugfix/gh-3024-agents-filter-tokens	Agents and Worktrees pages	-
+3023	work	4	?	-	Agents and Worktrees pages	-
+3022	work	4	?	-	Agents and Worktrees pages	-
+3018	work	4	L	-	Agents and Worktrees pages	-
+3017	work	4	?	-	PR facts on project rows; much merged with #3717	-
+3006	work	4	S	-	Linear work pages	-
+3004	work	4	?	-	Linear work pages	-
+3002	work	4	?	-	Linear work pages	-
+3000	work	4	?	-	Linear work pages	-
+2998	work	4	?	-	Linear work pages	-
+2997	work	4	?	-	Linear work pages	-
+2996	work	4	?	-	Linear work pages	-
+2995	work	4	?	-	Linear work pages	-
+2994	work	4	?	-	Linear work pages	-
+2993	work	4	?	-	Linear work pages	-
+2992	work	4	?	-	Linear work pages	-
+2991	work	4	?	-	Linear work pages	-
+2981	work	4	L	-	Notes page	-
+2980	work	4	L	-	Reviews page	-
+2978	work	4	L	-	Home, Queue and Needs You	-
+2973	work	4	?	-	Projects page	-
+2972	work	4	?	-	Projects page	-
+2971	work	4	?	-	Projects page	-
+2967	work	4	?	-	Projects page	-
+2966	work	4	?	old:bugfix/gh-2966-projects-grid-keys	Projects page	-
+2965	work	4	?	-	Projects page	-
+2964	work	4	?	-	Projects page	-
+2962	work	4	?	-	Projects page	-
+2961	work	4	L	-	Projects page	-
+2953	work	4	?	-	Home, Queue and Needs You	-
+2951	work	4	?	-	Home, Queue and Needs You	-
+2865	work	4	?	-	Projects page	-
+2827	work	4	?	-	Home, Queue and Needs You	-
+2821	work	4	?	-	Agents and Worktrees pages	-
+2820	work	4	?	-	Agents and Worktrees pages	-
+2817	work	4	?	-	other desktop screens and shared controls	-
+2811	work	4	?	-	Agents and Worktrees pages	-
+2806	work	4	?	-	Projects page	-
+2805	work	4	?	-	Projects page	-
+2795	work	4	?	-	Reviews page	-
+2793	work	4	?	-	Reviews page	-
+2791	work	4	?	old:tools/gh-2791-layout	Reviews page	-
+2782	work	4	?	-	Home, Queue and Needs You	-
+2756	work	4	?	-	other desktop screens and shared controls	-
+2746	work	4	?	-	other desktop screens and shared controls	-
+2737	work	4	?	-	Linear work pages	-
+2608	work	4	S	-	Linear work pages	-
+2592	work	4	?	-	Home, Queue and Needs You	-
+2555	work	4	?	-	Reviews page	-
+2536	work	4	?	-	Linear work pages	-
