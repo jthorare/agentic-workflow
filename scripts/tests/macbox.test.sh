@@ -241,7 +241,7 @@ done
 : >"$R/AuthKey.p8"; conf "$L" 1; box start; expect "the owner may allow it" 0 "started"; box status; expect "and it stays said" 0 "WARNING" "$L=1"; box once; check "a pass runs" built; conf "$L" 0; rm "$R/AuthKey.p8"
 box selftest; lacks "no warning in a clean user" "WARNING"
 mkdir -p "$H/.ssh"; printf -- '-----BEGIN OPENSSH %s KEY-----\n' PRIVATE >"$H/.ssh/aw_test"
-box selftest; expect "a private ssh key is only a warning" 0 "WARNING" "~/.ssh"; box status; expect "status too" 0 "WARNING" "~/.ssh"; box start; expect "it still starts" 0 "started"; rm "$H/.ssh/aw_test"
+box selftest; expect "a private ssh key is only a warning" 0 "WARNING" ".ssh holds a private key"; box status; expect "status too" 0 "WARNING" ".ssh holds a private key"; box start; expect "it still starts" 0 "started"; rm "$H/.ssh/aw_test"
 echo x >"$H/.git-credentials"; box selftest; expect "a git credentials file is only a warning" 0 "WARNING" "git credentials"; rm "$H/.git-credentials"
 scopes() { printf 'HTTP/2.0 200 OK\nX-Oauth-Scopes: %s\n\n{}\n' "$1" >"$F/gh/headers"; }
 scopes "gist, read:org, repo"; box selftest; expect "a token that can push code is a warning" 0 "WARNING" "can push code"

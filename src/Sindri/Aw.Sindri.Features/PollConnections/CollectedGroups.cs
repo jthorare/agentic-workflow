@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Connections;
 
 namespace Aw.Sindri.Features.PollConnections;
 

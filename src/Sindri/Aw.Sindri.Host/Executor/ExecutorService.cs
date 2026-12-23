@@ -64,7 +64,15 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
         }
     }
 
-    public void Dispose()
+    public void Dispose() => Release();
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        Release();
+    }
+
+    private void Release()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1)
         {
@@ -75,12 +83,6 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
         (_app as IDisposable)?.Dispose();
         _server?.Dispose();
         _stop.Dispose();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-        Dispose();
     }
 
     private async Task Start()
@@ -102,19 +104,25 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
 
             // the socket comes last: a connection to it means the listener is up too
             var broker = new ExecutorBroker(authority, sessions, services.GetRequiredService<IRepoLocator>(), services.GetRequiredService<IApprovedProfile>());
-            _ = Directory.CreateDirectory(settings.Folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            File.Delete(settings.SocketPath);
-            _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            _listener.Bind(new UnixDomainSocketEndPoint(settings.SocketPath));
-            File.SetUnixFileMode(settings.SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            _listener.Listen();
-            _ = broker.Accept(_listener, _stop.Token);
+            OpenBrokerSocket(broker);
             LogOn(log, settings.Port);
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or SocketException or UnauthorizedAccessException or OperationCanceledException or CryptographicException)
         {
             LogOff(log, e.Message);
         }
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private void OpenBrokerSocket(ExecutorBroker broker)
+    {
+        _ = Directory.CreateDirectory(settings.Folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.Delete(settings.SocketPath);
+        _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        _listener.Bind(new UnixDomainSocketEndPoint(settings.SocketPath));
+        File.SetUnixFileMode(settings.SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        _listener.Listen();
+        _ = broker.Accept(_listener, _stop.Token);
     }
 
     private async Task Listen(X509Certificate2 server, ExecutorSessions sessions, ExecutorMcp mcp)
@@ -154,19 +162,7 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
             return;
         }
 
-        JsonObject? reply;
-        try
-        {
-            var body = await JsonNode.ParseAsync(request.Body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }, cancellationToken: context.RequestAborted).ConfigureAwait(false);
-            reply = body is JsonObject frame
-                ? await mcp.Handle(frame, repo, context.RequestAborted).ConfigureAwait(false)
-                : ExecutorMcp.Error(id: null, -32600, "the request is not a JSON-RPC object");
-        }
-        catch (JsonException)
-        {
-            reply = ExecutorMcp.Error(id: null, -32700, "Invalid JSON");
-        }
-
+        var reply = await Reply(context, mcp, repo).ConfigureAwait(false);
         if (reply is null)
         {
             context.Response.StatusCode = StatusCodes.Status202Accepted;
@@ -175,6 +171,22 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
 
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsync(reply.ToJsonString(), context.RequestAborted).ConfigureAwait(false);
+    }
+
+    // null: a notification, which gets no body back
+    private static async Task<JsonObject?> Reply(HttpContext context, ExecutorMcp mcp, string repo)
+    {
+        try
+        {
+            var body = await JsonNode.ParseAsync(context.Request.Body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }, cancellationToken: context.RequestAborted).ConfigureAwait(false);
+            return body is JsonObject frame
+                ? await mcp.Handle(frame, repo, context.RequestAborted).ConfigureAwait(false)
+                : ExecutorMcp.Error(id: null, -32600, "the request is not a JSON-RPC object");
+        }
+        catch (JsonException)
+        {
+            return ExecutorMcp.Error(id: null, -32700, "Invalid JSON");
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The Executor listener is on 127.0.0.1:{Port}")]

@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Launch;
 using Temporalio.Workflows;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -14,17 +13,16 @@ internal sealed partial class GraphAgentLoop
     // why: the wait is bounded so a fix that never arrives can't hold a one-at-a-time workflow for good
     private static readonly TimeSpan _publicationCap = TimeSpan.FromMinutes(30);
 
-    private async Task<PublicationEnd> Published(PrPublication publication, AgentLaunched launched, AgentNodeClosed closed, string branch, NodeAgentRecorder events)
+    private async Task<PublicationEnd> Published(PrPublication publication, AgentNodeLaunched started, AgentNodeClosed closed, string branch, NodeAgentRecorder events)
     {
         if (closed.Commit is not { Length: > 0 } commit)
         {
             return new(Failure: "publication: the fix commit can't be read from the run's worktree, so the PR can't be checked for it");
         }
 
-        var unchanged = launched.StartHead is { } start ? string.Equals(start, commit, StringComparison.OrdinalIgnoreCase) : closed.EmptyDiff;
-        var ask = publication with { Commit = commit, Unchanged = unchanged };
+        var ask = publication with { Commit = commit, Unchanged = PrPublication.MadeNothing(started, commit, closed.EmptyDiff) };
         var state = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CheckPublicationAsync(ask), _agentRead).ConfigureAwait(true);
-        if (!ask.SettledBy(state))
+        if (!state.Settled())
         {
             state = await WaitForPublication(ask, state, branch, events).ConfigureAwait(true);
         }

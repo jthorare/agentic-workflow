@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Temporalio.Workflows;
 
@@ -61,32 +62,16 @@ internal sealed partial class GraphAgentLoop
                 return new Parked(new AgentNodeEnding(report.Outputs, Failure: null), Resumed: null);
             }
 
-            var timer = Due(wait, typing: false)!;
+            var timer = Due(wait, typing: false) ?? throw new InvalidOperationException("the wait ended with no report and no fired timer");
             Delivered(timer);
 
             // why: the wait names the follow-up before it is launched, so a cancel closes the session being started and not the ended one
             var ended = wait.Launch;
-            wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(timer).Value;
-            TimerResumed resumed;
-            do
-            {
-                await Workflow.WaitConditionAsync(() => !wait.TakenOver).ConfigureAwait(true);   // a takeover while the session cap is full holds the next try
-                resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, ended), _agentLaunch).ConfigureAwait(true);
-                Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: as for a launch, the catch in Run closes the session
-            }
-            while (resumed.Launched.Launched.Waiting);
-
+            wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(WorkflowTimerId.From(timer)).Value;
+            var resumed = await Resume(wait, reference, timer, ended).ConfigureAwait(true);
             if (resumed.Launched.Launched.Failure is not { } failure)
             {
-                if (wait.TakenOver)
-                {
-                    await Hold(wait, held: true).ConfigureAwait(true);   // why: the takeover landed during the resume, so the idle sweep must leave the new launch alone
-                    if (!wait.TakenOver)
-                    {
-                        await Hold(wait, held: false).ConfigureAwait(true);
-                    }
-                }
-
+                await KeepHeld(wait).ConfigureAwait(true);
                 return new Parked(Ending: null, resumed);
             }
 
@@ -95,6 +80,35 @@ internal sealed partial class GraphAgentLoop
             {
                 return new Parked(new AgentNodeEnding(Outputs: null, $"a timer fired but the agent could not be started again: {failure.Text}"), Resumed: null);
             }
+        }
+    }
+
+    private static async Task<TimerResumed> Resume(AgentWait wait, AgentNodeRef reference, string timer, string ended)
+    {
+        TimerResumed resumed;
+        do
+        {
+            await Workflow.WaitConditionAsync(() => !wait.TakenOver).ConfigureAwait(true);   // a takeover while the session cap is full holds the next try
+            resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, ended), _agentLaunch).ConfigureAwait(true);
+            Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: as for a launch, the catch in Run closes the session
+        }
+        while (resumed.Launched.Launched.Waiting);
+
+        return resumed;
+    }
+
+    // why: a takeover that landed during the resume must keep the idle sweep off the new launch
+    private static async Task KeepHeld(AgentWait wait)
+    {
+        if (!wait.TakenOver)
+        {
+            return;
+        }
+
+        await Hold(wait, held: true).ConfigureAwait(true);
+        if (!wait.TakenOver)
+        {
+            await Hold(wait, held: false).ConfigureAwait(true);
         }
     }
 

@@ -253,12 +253,6 @@ public sealed class RunWorkflowServiceTests
         Assert.True(again.IsSuccess);
     }
 
-    private sealed class FailingLaunches(Error error) : IGraphLaunchRuns
-    {
-        public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<WorkflowRunId?>>(error);
-    }
-
     private async Task Create(string? concurrency, bool activate, WorkflowSlug? slug = null, string createdBy = "owner")
     {
         var spec = new GraphSpec(Version: 1, Name: "Morning check", Description: null, Concurrency: concurrency, Resources: null,

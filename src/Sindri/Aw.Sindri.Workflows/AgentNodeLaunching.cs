@@ -65,24 +65,34 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), input.Text, parsed.Value.Timeout, InputCut: input.Cut, TestOutput: GraphTestWalk.AgentOutput(parsed.Value, address.WorkBranch));
         }
 
-        var run = parsed.Value;
-        if (node.Pivot)
-        {
-            if (await StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running)
-            {
-                return Failed(input, running);
-            }
+        var run = await ForNode(parsed.Value, node, address, cancellationToken).ConfigureAwait(false);
+        return run.IsError ? Failed(input, run.Error) : await Start(read, node, run.Value, input, cancellationToken).ConfigureAwait(false);
+    }
 
-            run = run with { Agent = PivotAgent(node.From) };   // why: the model is picked again for this agent; the first agent's model and account never carry over
+    // A continuation first stops the earlier session and takes the other agent.
+    private async Task<Result<RunAgentConfig>> ForNode(RunAgentConfig run, AgentNodeRef node, NodeRunAddress address, CancellationToken cancellationToken)
+    {
+        if (!node.Pivot)
+        {
+            return run;
         }
 
+        return await StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running
+            ? running
+            : run with { Agent = PivotAgent(node.From) };   // why: the model is picked again for this agent; the first agent's model and account never carry over
+    }
+
+    // Places the session, checks the Terraform claims and asks the launcher for it.
+    private async Task<AgentNodeLaunched> Start(AgentNodeRead read, AgentNodeRef node, RunAgentConfig run, Fitted input, CancellationToken cancellationToken)
+    {
+        var row = read.Run;
         var placed = await Place(run, row, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
         {
             return Failed(input, placed.Error);
         }
 
-        var request = BuildRequest(read, node, address, run, placed.Value);
+        var request = BuildRequest(read, node, NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex), run, placed.Value);
         var continued = ContinuedStep.Of(row.Trigger, node.Node, node.ItemIndex);
         request = continued?.Apply(request) ?? request;
         if (await TerraformClaimed(request, cancellationToken).ConfigureAwait(false) is { } claimed)
@@ -92,7 +102,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
         var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
-        return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
+        return new AgentNodeLaunched(launched, input.Text, run.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 
     /// <summary>Starts an ended node's agent again with its saved context (issue 5555): the same worktree, policy and model as its launch, under the follow-up launch id.</summary>

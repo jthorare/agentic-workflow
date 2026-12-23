@@ -8,7 +8,6 @@ using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflows;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.Time.Testing;
 using Temporalio.Testing;
@@ -43,7 +42,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task The_receipt_is_started_before_the_process_runs_and_a_second_execution_runs_nothing()
     {
-        var inner = new Probe(async () => await Status());
+        var inner = new Probe(Status);
         var gate = new ReceiptedCommandGate(inner, _receipts);
         CommandReceiptScope.Enter(_run, _node, 0);
         var ask = new CommandGateAsk(["true"], "/tmp", TimeSpan.FromSeconds(5));
@@ -61,7 +60,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task A_started_receipt_left_behind_becomes_unknown_interrupted()
     {
-        Assert.True((await _receipts.Begin(_run, _node, 0, "true", "/tmp", Token)).Value);
+        Assert.True((await _receipts.Begin(new CommandStep(_run, _node, 0), "true", "/tmp", Token)).Value);
 
         Assert.Equal(1, (await _receipts.InterruptAll(Token)).Value);
 
@@ -77,7 +76,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
         Assert.Equal("one", again.Note);
         Assert.Equal(first.FireAt, again.FireAt);
         Assert.True((await _timers.IsArmedFor(first.Launch, Token)).Value);
-        Assert.True((await _timers.SetState(first.Id, WorkflowTimer.Fired, null, Token)).IsSuccess);
+        Assert.True((await _timers.SetState(first.Id, WorkflowTimer.Fired, detail: null, Token)).IsSuccess);
         Assert.False((await _timers.IsArmedFor(first.Launch, Token)).Value);
     }
 
@@ -88,7 +87,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
         var nudges = new Typed();
         var activities = new AgentTimerActivities(_timers, null!, null!, nudges, null!, null!);
 
-        var typed = await new ActivityEnvironment().RunAsync(() => activities.PromptAsync(timer.Id, timer.Launch.Value));
+        var typed = await new ActivityEnvironment().RunAsync(() => activities.PromptAsync(timer.Id.Value, timer.Launch.Value));
 
         Assert.True(typed);
         Assert.Equal(["Sindri timer fired: check CI Continue your step."], nudges.Lines);
@@ -100,20 +99,20 @@ public sealed class ReceiptsAndTimersTests : IDisposable
     {
         var address = NodeRunAddress.Of(_run, _node);
 
-        Assert.Equal(address.FollowUp("tmr_a"), address.FollowUp("tmr_a"));
-        Assert.NotEqual(address.FollowUp("tmr_a"), address.FollowUp("tmr_b"));
-        Assert.NotEqual(address.Launch(), address.FollowUp("tmr_a"));
+        Assert.Equal(address.FollowUp(WorkflowTimerId.From("tmr_a")), address.FollowUp(WorkflowTimerId.From("tmr_a")));
+        Assert.NotEqual(address.FollowUp(WorkflowTimerId.From("tmr_a")), address.FollowUp(WorkflowTimerId.From("tmr_b")));
+        Assert.NotEqual(address.Launch(), address.FollowUp(WorkflowTimerId.From("tmr_a")));
     }
 
-    private async Task<string?> Status() => (await RecipeSessions.Read(_database, LedgerDatabase.ReceiptsAndTimersVersion, (string?)null, async ValueTask<Result<string?>> (session, token) =>
+    private async Task<string?> Status() => (await RecipeSessions.Read(_database, LedgerDatabase.ReceiptsAndTimersVersion, empty: null, async ValueTask<Result<string?>> (session, token) =>
     {
         var found = await RecipeSessions.List(session, new SqlStatement("SELECT status FROM command_gate_receipts"), Text.Instance, token);
-        return found.IsError ? found.Error : Results.Success<string?>(found.Value.Count == 0 ? null : found.Value[0]);
+        return found.IsError ? found.Error : Results.Success(found.Value.Count == 0 ? null : found.Value[0]);
     }, Token)).Value;
 
     private static WorkflowTimer Timer(string note) => new()
     {
-        Id = "tmr_1",
+        Id = WorkflowTimerId.From("tmr_1"),
         Run = _run,
         Node = _node,
         ItemIndex = 0,

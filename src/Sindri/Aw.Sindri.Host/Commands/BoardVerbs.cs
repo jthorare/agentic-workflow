@@ -18,7 +18,7 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--json] [--fence | --no-fence] [--no-start]"
-        + " | board create <name> [--repo <repo>] [--project <key> | --assigned-to-me] [--json] [--no-start]"
+        + " | board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--json] [--no-start]"
         + " | board archive <board> [--restore] [--json] [--no-start]"
         + " | board assign <board> [--json] [--no-start]"
         + " | board sync <board> [--json] [--no-start]"
