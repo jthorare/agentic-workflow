@@ -81,7 +81,7 @@ async function page(over = {}) {
     state.onReply?.(path, init);
     return { ok: status === 200, status, json: async () => (status === 200 ? answers()[path] : refused) };
   };
-  const document = { getElementById: (id) => ids.get(id), createElement: (tag) => new Node(tag), addEventListener: (name, run) => { document[name] = run; }, visibilityState: 'visible' };
+  const document = { getElementById: (id) => ids.get(id), createElement: (tag) => new Node(tag), addEventListener: (name, run) => { const before = document[name]; document[name] = () => { before?.(); run(); }; }, visibilityState: 'visible' };
   class WebSocket {
     constructor(url, protocols) { Object.assign(this, { url, protocols, readyState: 0, said: [], to: state.install }); state.sockets.push(this); }
     send(text) { if (this.readyState !== 1) { throw new Error('the socket is not open'); } this.said.push(JSON.parse(text)); }
@@ -93,6 +93,7 @@ async function page(over = {}) {
   }
   const context = {
     WebSocket,
+    window: {},
     location: { protocol: 'http:', host: '127.0.0.1:7000' },
     document,
     localStorage: { getItem: (k) => state.stored.get(k) ?? null, setItem: (k, v) => state.stored.set(k, v), removeItem: (k) => state.stored.delete(k) },
@@ -399,7 +400,7 @@ const tests = {
     await socket.drop();
     await advance(1000);
     assert.equal(byId('terminal').hidden, true);
-    assert.equal(byId('screen').textContent + byId('name').textContent + byId('rows').textContent, '');
+    assert.equal(byId('screen').textContent + byId('whose').textContent + byId('rows').textContent, '');
     assert.equal(byId('pair').hidden, false);
     assert.equal(state.stored.size, 0);
     await advance(60000);
@@ -425,6 +426,13 @@ const tests = {
     await advance(30000);
     assert.equal(state.sockets.length, 1);
     assert.equal(byId('sessions').hidden, false);
+  },
+  'every id is there once, and an open terminal says whose it is': async () => {
+    const all = [...html.matchAll(/\bid="(\w+)"/g)].map(([, id]) => id);
+    assert.deepEqual(all.filter((id, at) => all.indexOf(id) !== at), []);
+    const { byId, watch } = await page();
+    await watch();
+    assert.equal(byId('whose').textContent, 'Session s1');
   },
   'the page holds no inline script or style and loads nothing from elsewhere': async () => {
     assert.doesNotMatch(html, /<script(?![^>]*src="\/app\/)|<style|\son\w+=|\sstyle=|https?:\/\//);
