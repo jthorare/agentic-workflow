@@ -78,7 +78,10 @@ unset_answer() { sed -i.bak '/^ITSApp/d' "$R/release.conf"; rm -f "$R/release.co
 fresh; green "$A"; unset_answer; rel; expect "not answered: nothing is published" 1 "ITSAppUsesNonExemptEncryption is not set"; none "no answer"
 check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; check_not "no App Store Connect" test -e "$F/asc.calls"; rel --force --build 50; expect "no flag skips it" 1 "is not set"; none "with flags"
 rel --dry-run; expect "a dry run goes on and names it" 0 "would upload" "ITSAppUsesNonExemptEncryption is not set"
-fresh; green "$A"; conf ITSAppUsesNonExemptEncryption maybe; rel; expect "only true or false" 1 "must be true or false"; none "bad answer"
+fresh; green "$A"; conf ITSAppUsesNonExemptEncryption ask; rel; expect "ask: published, and it says where to answer" 0 "uploaded $A" "App Store Connect"
+check "the app then holds no answer of its own" test -z "$(grep -a ITSAppUsesNonExemptEncryption "$F/last-app.plist" 2>/dev/null)"; check "it looked at the uploaded app" test -s "$F/last-app.plist"
+fresh; green "$A"; echo '<key>ITSAppUsesNonExemptEncryption</key><true/>' >"$F/app-plist"; conf ITSAppUsesNonExemptEncryption ask; rel; expect "ask, but the project answers: stops" 1 "say different things"; none "ask and an answer"; rm "$F/app-plist"
+fresh; green "$A"; conf ITSAppUsesNonExemptEncryption maybe; rel; expect "only true, false or ask" 1 "must be true, false or ask"; none "bad answer"
 fresh; green "$A"; echo '<key>ITSAppUsesNonExemptEncryption</key><true/>' >"$F/app-plist"; rel; expect "the project says otherwise: stops" 1 "say different things"; none "two answers"; rm "$F/app-plist"
 
 echo "== the build gets no key"
