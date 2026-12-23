@@ -7,16 +7,16 @@ namespace Aw.Sindri.Testing.Workflow;
 public sealed partial class InMemoryWorkflowRunStore
 {
     /// <summary>Gets the workflows that set 'maxRuns', and the number each set.</summary>
-    public Dictionary<WorkflowId, int> MaxRuns { get; } = [];
+    public IDictionary<WorkflowId, int> MaxRuns { get; } = new Dictionary<WorkflowId, int>();
 
     /// <summary>Gets each step's newest question: the session that asked it, and whether it has an answer.</summary>
-    public Dictionary<RunStep, (string? Launch, bool Answered)> Questions { get; } = [];
+    public IDictionary<RunStep, (string? Launch, bool Answered)> Questions { get; } = new Dictionary<RunStep, (string? Launch, bool Answered)>();
 
     /// <summary>Gets each step's agent session.</summary>
-    public Dictionary<RunStep, string> Sessions { get; } = [];
+    public IDictionary<RunStep, string> Sessions { get; } = new Dictionary<RunStep, string>();
 
     private bool Full(WorkflowId workflow, List<WorkflowRun> counted) =>
-        MaxRuns.TryGetValue(workflow, out var max) ? counted.Count(r => !Stopped(r.Id)) >= max : counted.Count > 0;
+        MaxRuns.TryGetValue(workflow, out var max) ? counted.Where(r => !Stopped(r.Id)).Take(max).Count() >= max : counted.Count > 0;
 
     // Whether every step of the run that has not ended waits for a person.
     private bool Stopped(WorkflowRunId run)
@@ -25,6 +25,6 @@ public sealed partial class InMemoryWorkflowRunStore
             .Select(static n => new RunStep(n.RunId, n.NodeId, n.ItemIndex)).ToList();
         return going.Count > 0 && going.TrueForAll(step =>
             Questions.TryGetValue(step, out var asked) && !asked.Answered
-            && (asked.Launch is null || string.Equals(Sessions.GetValueOrDefault(step, asked.Launch), asked.Launch, StringComparison.Ordinal)));
+            && (asked.Launch is null || !Sessions.TryGetValue(step, out var session) || string.Equals(session, asked.Launch, StringComparison.Ordinal)));
     }
 }
