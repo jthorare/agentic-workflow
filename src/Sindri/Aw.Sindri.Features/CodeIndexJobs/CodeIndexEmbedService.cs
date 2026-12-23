@@ -112,10 +112,10 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
     private static bool Retryable(LayerStatus layer) =>
         layer.State == LayerState.Pending || (layer.State == LayerState.Unavailable && layer.Code == "SND-CODEIDX-006");
 
-    // The ended jobs a restart did not interrupt, newest first, each read as an attempt: a pending job is "no progress" when it ended with no more vectors than the job before it.
+    // The ended jobs that count as tries, newest first, each read as an attempt: a pending job is "no progress" when it ended with no more vectors than the job before it.
     private static List<EmbedAttempt> Attempts(List<JobRow> mine)
     {
-        var finished = mine.Where(static j => j.State is JobState.Failed or JobState.Succeeded && j.EndedAt is not null && !IndexJobs.Interrupted(j)).OrderByDescending(static j => j.EndedAt).Take(RecentRuns + 1).ToList();
+        var finished = IndexJobs.Tries(mine.Where(static j => j.State is JobState.Failed or JobState.Succeeded)).Take(RecentRuns + 1).ToList();
         var attempts = new List<EmbedAttempt>();
         for (var i = 0; i < Math.Min(finished.Count, RecentRuns); i++)
         {
