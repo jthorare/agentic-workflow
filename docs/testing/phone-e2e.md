@@ -61,6 +61,7 @@ The steps run in this order. The ids are fixed, so a step keeps its id when the 
 | `S9`, `S10` | An answer typed in Needs You reaches Sindri after a Face ID check; a tap on "yes" answers a question with choices |
 | `S18` | A half-typed answer keeps its text and focus when another question arrives |
 | `S21` | The open Duo (866 x 669 points) shows the list and the picked item side by side on Needs You and Boards; a half-typed answer survives opening, another pick and closing |
+| `S28` | A card opens as its own page, and a move from there reaches Sindri |
 | `S11` | The Wall opens the terminals of two sessions, and each shows what its session prints next. The walk finds it by a bar in a colour of its own. The step doesn't scroll back: the phone shows only the live screen |
 | `S22` | A typed word reaches the session. Two lines ask first: Cancel sends nothing, Paste sends both |
 | `S23` | The Usage tab names the one made-up agent that is out of usage, and when it resets. The walk gives Sindri a stand-in for `aw-meta`, so it never reads the real one |

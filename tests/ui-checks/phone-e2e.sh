@@ -452,8 +452,45 @@ wait_answered() {
   fi
 }
 
+# press <node id>: a real pointer press on that element, through the scratch display. The driver's own click runs the command and leaves the focus where it
+# was, so a box being typed in would keep it. The app's window stands at 0,0: there is no window manager.
+press() {
+  local at
+  at="$(d props --node-id "$1" 2> /dev/null | jq -er '.node // . | "\((.x + .width / 2) | floor) \((.y + .height / 2) | floor)"')" || return 1
+  # shellcheck disable=SC2086 # two numbers
+  python3 -I - $at <<'PRESS'
+import ctypes, os, sys, time
+x11, xtst = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXtst.so.6")
+x11.XOpenDisplay.restype = ctypes.c_void_p
+display = ctypes.c_void_p(x11.XOpenDisplay(os.environ["DISPLAY"].encode()))
+if not display:
+    sys.exit(1)
+xtst.XTestFakeMotionEvent(display, -1, int(sys.argv[1]), int(sys.argv[2]), 0)
+x11.XSync(display, 0)
+time.sleep(0.2)
+for down in (1, 0):
+    xtst.XTestFakeButtonEvent(display, 1, down, 0)
+    x11.XSync(display, 0)
+    time.sleep(0.08)
+xtst.XTestFakeMotionEvent(display, -1, 1300, 950, 0)
+x11.XSync(display, 0)
+PRESS
+}
+# card_gone <question>: a read of the screen worked and the question is not on it.
+card_gone() { d search --contains "$1" --limit 50 2> /dev/null | jq -e '(.matches | type == "array") and all(.matches[]; .visible | not)' > /dev/null 2>&1; }
+# answered_card_goes <ms when Sindri had the answer>: the card must leave by itself. If it stays 20 s, leaving the tab says whether that frees it.
+answered_card_goes() {
+  if wait_until 20 card_gone "$Q_PORT"; then
+    echo "the answered card left $(($(now_ms) - $1)) ms after Sindri had the answer (load $(load))" | tee -a "$E2E_RESULTS"
+    return 0
+  fi
+  snap 13-answered-card-stays
+  tap "Boards"; sleep 1; tap "Needs You"; sleep 1
+  if card_gone "$Q_PORT"; then miss "the answered card was still there after 20 s; it left once the tab was changed"; else miss "the answered card was still there after 20 s and after a change of tab"; fi
+}
+
 step_needs_you() {
-  local box send posts
+  local box send posts rc=0
   ask phone-ask "$Q_PORT"
   ask phone-choice "$Q_SHIP" '["yes","no"]'
   ask phone-note "$Q_NOTE"
@@ -465,17 +502,19 @@ step_needs_you() {
   snap 12-needs-you-typed
   posts="$(answer_posts)"
   send="$(in_card "$Q_PORT" --type Button --text "Send answer")" || { miss "no 'Send answer' under '$Q_PORT'"; return 1; }
-  d click --node-id "$send" > /dev/null 2>&1 || { miss "can't tap 'Send answer'"; return 1; }
+  press "$send" || { miss "can't tap 'Send answer'"; return 1; }
   wait_answered phone-ask "$posts" || return 1
+  answered_card_goes "$(now_ms)" || rc=1
   { waits phone-choice && waits phone-note; } || { miss "another question was answered too"; return 1; }
   snap 13-needs-you-answered
   grep -q '^owner-check' <(tail -n 3 "$PHONE_HOST_LOG") || { miss "a yes-capable answer didn't ask for the owner"; return 1; }
+  return "$rc"
 }
 
 step_needs_you_choice() {
   local yes posts
   see "$Q_SHIP" 5000 || return 1
-  yes="$(in_card "$Q_SHIP" --type Button --text yes)" || { miss "the question with choices 'yes' / 'no' shows no button to pick one"; return 1; }
+  yes="$(in_card "$Q_SHIP" --type TextBlock --text yes)" || { miss "the question with choices 'yes' / 'no' shows no button to pick one"; return 1; }
   snap 20-choices
   posts="$(answer_posts)"
   d click --node-id "$yes" > /dev/null 2>&1 || { miss "can't tap 'yes'"; return 1; }
@@ -534,6 +573,17 @@ step_duo() {
   [ "$rc" = 0 ] || return 1
   wait_until 10 note_kept || { miss "closing the phone lost the half-typed answer"; return 1; }
   snap 35-closed-again
+}
+
+# A card opens as its own page; a move from there reaches Sindri. After S21, which counts the cards of both columns.
+card_in() { prove_get /sindri/boards | jq -r '.boards[]?.id // .[]?.id' 2> /dev/null | while read -r b; do prove_get "/sindri/boards/$b"; done | jq -se --arg t "$1" --arg c "$2" 'any(.. | objects | select(.title? == $t); .column == $c)' > /dev/null 2>&1; }
+step_card() {
+  tap "Boards" && see "ShellView split" 20000 || return 1
+  d search --contains "Move to" 2> /dev/null | jq -e 'any(.matches[]; .visible)' > /dev/null || tap "ShellView split" || return 1
+  see "Move to" && snap 36-card-page && tap "Move to" || return 1
+  snap 36-card-moves
+  tap "Backlog" && wait_until 15 card_in "ShellView split" Backlog || { miss "Sindri doesn't have the card in Backlog"; return 1; }
+  see "Moved to Backlog" && snap 37-card-moved
 }
 
 # --- the Wall --------------------------------------------------------------------------------------------------------
@@ -865,6 +915,7 @@ check S9 "answer a question in Needs You" step_needs_you
 check S10 "answer a question that has choices" step_needs_you_choice
 check S18 "a half-typed answer keeps its text and focus when a second question arrives" step_typing_survives_event
 check S21 "the open Duo: list and picked item side by side, a half-typed answer stays" step_duo
+check S28 "open a card and move it" step_card
 check S11 "open two sessions' terminals, live" step_wall
 check S22 "several lines ask before they go to the terminal" step_paste
 check S23 "Usage names the agent that is out of usage" step_usage
