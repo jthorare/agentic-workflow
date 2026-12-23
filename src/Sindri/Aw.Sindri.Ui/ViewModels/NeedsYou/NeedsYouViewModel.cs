@@ -271,10 +271,27 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
         }
     }
 
+    // The served order keeps a workflow's failed runs together; the first of each gets the heading, counted over the listed and the capped ones alike.
+    private void HeadFailedRuns()
+    {
+        static string Workflow(NeedsYouRowViewModel row) =>
+            string.Equals(row.Entry.Kind, NeedsYouKinds.RunFailed, StringComparison.Ordinal) ? NeedsYouGrouping.WorkflowOf(row.Entry) : "";
+
+        var counts = Seen.Rows.Select(Workflow).Where(static w => w.Length > 0).CountBy(static w => w, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+        var previous = "";
+        foreach (var row in Rows)
+        {
+            var workflow = Workflow(row);
+            row.GroupHeading = workflow.Length > 0 && !string.Equals(workflow, previous, StringComparison.Ordinal) ? Labels.FailedRunsHeading(workflow, counts[workflow]) : "";
+            previous = workflow;
+        }
+    }
+
     private void Changed(string[] names)
     {
         Patch.To(Rows, [.. IsExpanded ? Seen.Rows : Seen.Rows.Take(CurrentCap)]);
         MarkLeadAction();
+        HeadFailedRuns();
         foreach (var name in names)
         {
             OnChanged(name);

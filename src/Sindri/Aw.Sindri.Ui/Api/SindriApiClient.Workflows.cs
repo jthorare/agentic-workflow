@@ -61,12 +61,16 @@ internal sealed partial class SindriApiClient
         Call<WorkflowRunCancelled>(api, HttpMethod.Post, WorkflowRoutes.Cancel(runId), cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken) =>
-        Call<WorkflowRerunStarted>(api, HttpMethod.Post, WorkflowRoutes.Rerun(runId), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RerunRunBody(fromNode), Json)));
+    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, bool carryOn, CancellationToken cancellationToken) =>
+        Call<WorkflowRerunStarted>(api, HttpMethod.Post, WorkflowRoutes.Rerun(runId), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RerunRunBody(fromNode, carryOn), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken) =>
         Call<WorkflowRunSeen>(api, HttpMethod.Post, WorkflowRoutes.Seen(runId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Notices.ShownNotice> notices, CancellationToken cancellationToken) =>
+        Call<Notices.NoticesCleared>(api, HttpMethod.Post, "/sindri/needs-you/notices/clear", cancellationToken, new CallOptions(Content: AwJson.Serialize(new Notices.ClearNoticesBody(notices), Json)));
 
     /// <inheritdoc />
     public Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>

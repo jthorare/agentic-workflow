@@ -17,6 +17,10 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
     private const string CodeThrew = "SND-CODE-004: InvalidOperationException: ";
     private const string Inspect = "Open run in card details and inspect the failed step.";
     private const string Retry = "Open run in card details, check what the step left, then run it again.";
+    private const string Carry = "Press Continue in card details to pick up on its saved branch, or open run to see what it left.";
+    private const string SavedQuestion = "Answer the saved question: ";
+    private const string KeptCommits = "; any commits stay on local branch ";   // the engine ends the failure of a skill that pushes with it
+    private const string Restart = "Open run in card details, fix the cause, then run it again from the start.";
     private const string Fix = "Open run in card details, fix the cause, then run the step again.";
     private const string Raise = "Open run in card details, raise the limit or make the step smaller, then run it again.";
 
@@ -42,15 +46,20 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
             return new(Sentence(text["limit: ".Length..]), Raise);
         }
 
-        return Diagnosed(text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text);
+        return Diagnosed(text.StartsWith("exit: ", StringComparison.Ordinal) ? text["exit: ".Length..] : text, error);
     }
 
     // the engine's failure kinds after the launch and exit heads are off
-    private static BoardStopReason Diagnosed(string text)
+    private static BoardStopReason Diagnosed(string text, string? error)
     {
         if (text.StartsWith("lost", StringComparison.Ordinal))
         {
-            return new("The agent session stopped reporting before it finished.", Retry);
+            return CutOff("The agent session stopped reporting before it finished.", error);
+        }
+
+        if (text.StartsWith("interrupted:", StringComparison.Ordinal))
+        {
+            return CutOff("Sindri stopped while the step was working.", error);
         }
 
         if (text.StartsWith("idle:", StringComparison.Ordinal))
@@ -75,7 +84,19 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
         }
 
         // why: a code step's InvalidOperationException is the sentence its author wrote; the type name says nothing to the owner
-        return new(text.Replace(CodeThrew, "SND-CODE-004: ", StringComparison.Ordinal), Fix);
+        return new(text.Replace(CodeThrew, "SND-CODE-004: ", StringComparison.Ordinal), text.StartsWith("SND-CODE-", StringComparison.Ordinal) ? Restart : Fix);
+    }
+
+    // A session that ended from outside: what it was waiting on, when the engine saved its question. The question can span lines, so it is read from the whole error.
+    private static BoardStopReason CutOff(string what, string? error)
+    {
+        var whole = Redact(error);
+        var kept = whole.LastIndexOf(KeptCommits, StringComparison.Ordinal);
+        whole = kept < 0 ? whole : whole[..kept];
+        var at = whole.IndexOf(SavedQuestion, StringComparison.Ordinal);
+        return new(
+            at < 0 ? what : $"{what} It was waiting on: {whole[(at + SavedQuestion.Length)..]}",
+            BoardFailedStep.Of(error, stoppedAt: null).CanContinue ? Carry : Retry);
     }
 
     /// <summary>A served error as it may be drawn: cleaned, on one line, with secret shapes masked.</summary>

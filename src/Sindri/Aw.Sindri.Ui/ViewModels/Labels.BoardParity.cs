@@ -157,7 +157,7 @@ internal static partial class Labels
     internal const string BoardAddCard = "+ Add card";
 
     /// <summary>Quick-add card title placeholder.</summary>
-    internal const string BoardAddCardPrompt = "Card title…";
+    internal const string BoardAddCardPrompt = "Title, issue key or link…";
 
     /// <summary>Column collapse button tooltip.</summary>
     internal const string BoardCollapseColumn = "Collapse column";

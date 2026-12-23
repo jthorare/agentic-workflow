@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Queue;
 
@@ -32,6 +33,28 @@ internal sealed partial class ShellViewModel
         if (Health.ApiUrl() is { } url)
         {
             await ReadNeedsYou(url, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async Task<string> ClearNotices(IReadOnlyList<Api.Notices.ShownNotice> shown)
+    {
+        if (Health.ApiUrl() is not { } url)
+        {
+            return Labels.NeedsYouReadFailed;
+        }
+
+        var cleared = await _api.ClearNotices(url, shown, CancellationToken.None).ConfigureAwait(true);
+        await ReadNeedsYou(url, CancellationToken.None).ConfigureAwait(true);
+        return cleared.IsError ? cleared.Error.Message : "";
+    }
+
+    /// <summary>Opens where a notice points.</summary>
+    /// <param name="row">The notice.</param>
+    internal void OpenNotice(NoticeRow row)
+    {
+        if (DeepLink.TryParse(row.Route, out var link))
+        {
+            Navigate(link);
         }
     }
 

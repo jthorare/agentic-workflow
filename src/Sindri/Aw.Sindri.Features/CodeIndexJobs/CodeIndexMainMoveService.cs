@@ -151,7 +151,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
     private async ValueTask<Result<RepoStep>> Step(IndexRepoHead head, Reads reads, CancellationToken cancellationToken)
     {
         var stored = reads.Recorded.FirstOrDefault(h => h.Repo == head.Repo)?.Commit;
-        if (BuildCommit(head) is not { } commit)
+        if (IndexJobs.BuildCommit(head) is not { } commit)
         {
             return new RepoStep(Elsewhere: true);
         }
@@ -171,11 +171,6 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
 
         return new RepoStep(Started: true, Failing: failing);
     }
-
-    // The commit to build at: the default branch's tip (the checkout isn't touched, #3181), else the head on the default branch. The index answers for main, not the checkout, so the same commit
-    // decides on and off the default branch and a branch switch never alternates builds (#5614).
-    private static CommitSha? BuildCommit(IndexRepoHead head) =>
-        head.Head is null ? null : head.DefaultTip ?? (head.OnDefaultBranch ? head.Head : null);
 
     // The repo's own decision: the stored index against the head, the key's running and ended builds.
     private (MainMoveAction Action, bool Failing) Decide(string repo, CommitSha commit, CommitSha? stored, List<JobRow> mine, Due due)

@@ -1,6 +1,9 @@
 namespace Aw.Sindri.Core.NeedsYou;
 
-/// <summary>The order of the human's list: urgency (pulse, colour, calm), then since, then id.</summary>
+/// <summary>
+/// The order of the human's list: urgency (pulse, colour, calm), then since, then id. Among the colour rows the questions come first, newest first,
+/// and the failed runs last, grouped by workflow.
+/// </summary>
 public static class NeedsYouOrder
 {
     /// <summary>Compares two rows.</summary>
@@ -29,8 +32,24 @@ public static class NeedsYouOrder
         ArgumentNullException.ThrowIfNull(rows);
         var sorted = rows.ToList();
         sorted.Sort(Compare);
-        return sorted;
+        var colour = sorted.Where(static r => r.Urgency == Urgency.Colour).ToList();
+        return
+        [
+            .. sorted.Where(static r => r.Urgency == Urgency.Pulse),
+            .. colour.Where(static r => r.Kind == NeedsYouKind.Question).Reverse(),   // why: a question waits for an answer, so the newest one is on top
+            .. colour.Where(static r => r.Kind is not (NeedsYouKind.Question or NeedsYouKind.RunFailed)),
+            .. FailedRuns(colour),
+            .. sorted.Where(static r => r.Urgency == Urgency.Calm),
+        ];
     }
+
+    // why: one broken schedule fails many times, so a workflow's failed runs sit together: the workflow that failed last first, newest run first.
+    // A run's subject is '<slug>.<revision>:<occurrence>' (NeedsYouRows.RunSubject), and a slug holds no '.'.
+    private static IEnumerable<NeedsYouRow> FailedRuns(IEnumerable<NeedsYouRow> rows) =>
+        rows.Where(static r => r.Kind == NeedsYouKind.RunFailed)
+            .Reverse()
+            .GroupBy(static r => r.Subject.Id.Value.Split('.')[0], StringComparer.Ordinal)
+            .SelectMany(static workflow => workflow);
 
     private static int Rank(Urgency urgency) => urgency switch
     {
