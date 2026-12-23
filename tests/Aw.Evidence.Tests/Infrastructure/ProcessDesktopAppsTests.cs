@@ -22,7 +22,7 @@ public sealed class ProcessDesktopAppsTests : IDisposable
         await using var app = started.Value;
         var ended = await EndedWithAsync(app, "/scratch/home|arg");
         Assert.StartsWith("exited 3: ", ended, StringComparison.Ordinal);
-        Assert.Equal("display: DISPLAY=:0 (the user's)", app.Display);
+        Assert.Equal(OperatingSystem.IsLinux() ? "display: DISPLAY=:0 (the user's)" : "display: the desktop session", app.Display);   // DISPLAY is a Linux matter
     }
 
     [Fact]

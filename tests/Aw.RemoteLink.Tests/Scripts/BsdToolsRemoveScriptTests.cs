@@ -60,7 +60,7 @@ public sealed class BsdToolsRemoveScriptTests
         _ = world.Stub(
             "stat",
             "[ \"$1\" = -c ] && { echo 'stat: illegal option -- c' >&2; exit 1; }\n[ \"$1\" = -f ] || exit 1\n" +
-            $"case \"$2\" in %Lp) exec {stat} -c %a \"$3\";; %u:%g) exec {stat} -c %u:%g \"$3\";; *) exit 1;; esac\n");
+            $"case \"$2\" in %Lp) {stat} -c %a \"$3\" 2>/dev/null || exec {stat} -f %Lp \"$3\";; %u:%g) {stat} -c %u:%g \"$3\" 2>/dev/null || exec {stat} -f %u:%g \"$3\";; *) exit 1;; esac\n");   // the real stat is GNU on Linux and BSD on macOS
         return world;
     }
 }
