@@ -1,0 +1,34 @@
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>The question the card's run waits on (<see cref="BoardHubViewModel"/>, continued): its text, what was seen, and one answer per choice (issue 5813).</summary>
+internal sealed partial class BoardHubViewModel
+{
+    /// <summary>True when a reply would answer a question of the card's run.</summary>
+    public bool HasReplyQuestion => _replyDetail?.Reply is { } reply && string.Equals(reply.Availability, "ready", StringComparison.Ordinal) && string.Equals(reply.Route, "question", StringComparison.Ordinal);
+
+    /// <summary>The question.</summary>
+    public string ReplyQuestionText => HasReplyQuestion ? BoardText.Clean(_replyDetail?.Reply?.Question ?? string.Empty) : string.Empty;
+
+    /// <summary>What was seen that led to the question.</summary>
+    public string ReplyObservedText => HasReplyQuestion ? BoardText.Clean(_replyDetail?.Reply?.Observed ?? string.Empty) : string.Empty;
+
+    /// <summary>True when there is something seen to show.</summary>
+    public bool HasReplyObserved => ReplyObservedText.Length > 0;
+
+    /// <summary>One per answer the question takes; empty when it takes any text.</summary>
+    public IReadOnlyList<CardReplyChoice> ReplyChoices => HasReplyQuestion && _replyDetail?.Reply is { Choices: { } choices } reply
+        ? [.. choices.Select(c => new CardReplyChoice(c, BoardText.Clean(c), string.Equals(c, reply.Recommended, StringComparison.Ordinal), !_replySending))]
+        : [];
+
+    /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
+    public bool ShowReplyInput => ReplyChoices.Count == 0;
+
+    /// <summary>Answers the question with one of its choices.</summary>
+    internal async Task ChooseReply(CardReplyChoice choice, CancellationToken cancellationToken)
+    {
+        if (!_replySending && ReplyChoices.Any(c => string.Equals(c.Value, choice.Value, StringComparison.Ordinal)))
+        {
+            await Deliver(choice.Value, cancellationToken).ConfigureAwait(true);
+        }
+    }
+}

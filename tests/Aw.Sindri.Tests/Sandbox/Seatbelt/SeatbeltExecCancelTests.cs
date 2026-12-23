@@ -32,7 +32,6 @@ public sealed class SeatbeltExecCancelTests : IDisposable
     public async Task A_cancelled_exec_leaves_no_live_group_without_its_file()
     {
         Assert.SkipUnless(File.Exists("/usr/bin/perl") && File.Exists("/bin/sh"), "needs /usr/bin/perl and /bin/sh");
-        Assert.SkipUnless(new SandboxProcesses().Run("socat", ["-V"], TimeSpan.FromSeconds(10)).Succeeded, "socat is not installed (the exec's egress needs it)");
         using var area = new TempRunArea();
         var launches = Path.Combine(area.Root, "launches");
         var pgroups = ProcessGroupFiles.Directory(launches);
@@ -69,9 +68,13 @@ public sealed class SeatbeltExecCancelTests : IDisposable
     private static SandboxExec Exec(TempRunArea area, string launches, string pgroups)
     {
         var network = new SystemEgressNetwork();
+        var egress = new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress"));
+#pragma warning disable CA2000 // every exec releases its own entry; the registry holds nothing after a run
+        var registry = new LaunchSandboxRegistry(egress, loopback: true);   // as the macOS registration builds it: a loopback proxy, no socat
+#pragma warning restore CA2000
         return new SandboxExec(
-            new PassThroughSandbox(), new InlineCap(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
-            new NoApprovedProfile(), new BoxFacts(8L << 30, 4), new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups)), () => launches);
+            new PassThroughSandbox(), new InlineCap(), egress,
+            new NoApprovedProfile(), new BoxFacts(8L << 30, 4), new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups), registry), () => launches);
     }
 
     private static async Task<string?> WaitFor(Func<string?> probe, TimeSpan limit)
