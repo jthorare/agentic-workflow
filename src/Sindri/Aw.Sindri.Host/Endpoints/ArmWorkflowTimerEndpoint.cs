@@ -19,9 +19,11 @@ internal static class ArmWorkflowTimerEndpoint
                 return ((Result<ArmWorkflowTimerResponse>)SindriErrors.InvalidInput.With($"'{run}' is not a run id ('<slug>@<revision>:<occurrence>')")).ToHttpResult();
             }
 
-            var request = new ArmWorkflowTimerRequest(parsed, body?.Node, body?.Item, body?.Delay, body?.At, body?.Note ?? string.Empty, body?.Key ?? string.Empty, callers.Current?.Actor ?? "owner", callers.Current?.Launch);
-            return (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult();
+            return (await service.Handle(Request(parsed, body, callers.Current), ct).ConfigureAwait(false)).ToHttpResult();
         });
         return group;
     }
+
+    private static ArmWorkflowTimerRequest Request(WorkflowRunId run, ArmWorkflowTimerBody? body, CallerContext? caller) =>
+        new(run, body?.Node, body?.Item, body?.Delay, body?.At, body?.Note ?? string.Empty, body?.Key ?? string.Empty, caller?.Actor ?? "owner", caller?.Launch);
 }

@@ -64,7 +64,15 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
         }
     }
 
-    public void Dispose()
+    public void Dispose() => Release();
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        Release();
+    }
+
+    private void Release()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1)
         {
@@ -75,12 +83,6 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
         (_app as IDisposable)?.Dispose();
         _server?.Dispose();
         _stop.Dispose();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-        Dispose();
     }
 
     private async Task Start()
@@ -102,19 +104,25 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
 
             // the socket comes last: a connection to it means the listener is up too
             var broker = new ExecutorBroker(authority, sessions, services.GetRequiredService<IRepoLocator>(), services.GetRequiredService<IApprovedProfile>());
-            _ = Directory.CreateDirectory(settings.Folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            File.Delete(settings.SocketPath);
-            _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            _listener.Bind(new UnixDomainSocketEndPoint(settings.SocketPath));
-            File.SetUnixFileMode(settings.SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            _listener.Listen();
-            _ = broker.Accept(_listener, _stop.Token);
+            OpenBrokerSocket(broker);
             LogOn(log, settings.Port);
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or SocketException or UnauthorizedAccessException or OperationCanceledException or CryptographicException)
         {
             LogOff(log, e.Message);
         }
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private void OpenBrokerSocket(ExecutorBroker broker)
+    {
+        _ = Directory.CreateDirectory(settings.Folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.Delete(settings.SocketPath);
+        _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        _listener.Bind(new UnixDomainSocketEndPoint(settings.SocketPath));
+        File.SetUnixFileMode(settings.SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        _listener.Listen();
+        _ = broker.Accept(_listener, _stop.Token);
     }
 
     private async Task Listen(X509Certificate2 server, ExecutorSessions sessions, ExecutorMcp mcp)

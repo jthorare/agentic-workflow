@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Commands;
@@ -91,6 +90,18 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
 
     private static (string Query, bool Json)? Parse(string[] args)
     {
+        var query = new List<string>();
+        if (Flags(args) is not { } values || !values.ContainsKey("--until-event") || !AddAfter(values, query) || !AddFor(values, query))
+        {
+            return null;
+        }
+
+        return (query.Count == 0 ? string.Empty : "?" + string.Join('&', query), values.ContainsKey("--json"));
+    }
+
+    // each flag once, with its value when it takes one; null on anything else
+    private static Dictionary<string, string>? Flags(string[] args)
+    {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < args.Length; i++)
         {
@@ -102,13 +113,7 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             }
         }
 
-        var query = new List<string>();
-        if (!values.ContainsKey("--until-event") || !AddAfter(values, query) || !AddFor(values, query))
-        {
-            return null;
-        }
-
-        return (query.Count == 0 ? string.Empty : "?" + string.Join('&', query), values.ContainsKey("--json"));
+        return values;
     }
 
     private static bool AddAfter(Dictionary<string, string> values, List<string> query)

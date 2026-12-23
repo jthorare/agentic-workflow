@@ -54,29 +54,35 @@ internal static class ServeCommand
             }
 
             _ = Pipeline.Configure(app);
-            var port = app.Services.GetRequiredService<ServePort>();
-            _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);
-            if (port.Chosen is null)   // checked before the lease is taken; ServeListenerCheck is the backstop at start
-            {
-                await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} serve chose no port, so it has no loopback listener and won't start "
-                    + "(fix: report it; it is a bug)").ConfigureAwait(false);
-                return 2;
-            }
-
-            var started = await Call<StartProcessRequest, StartProcessResponse>(app, new StartProcessRequest()).ConfigureAwait(false);
-            if (started.IsError)
-            {
-                await error.WriteLineAsync($"{started.Error.Code} {started.Error.Message}").ConfigureAwait(false);
-                return started.Error.Code == SindriErrors.LeaseHeld.Code ? 1 : 2;
-            }
-
-            if (!await MintToken(app, error).ConfigureAwait(false) || !await Listen(app, error).ConfigureAwait(false))
-            {
-                return 2;
-            }
-
-            return await RunUntilStopped(app, started.Value).ConfigureAwait(false);
+            return await Serve(app, environment, error).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Picks the port, takes the lease, mints the token, listens and runs until stopped.</summary>
+    private static async Task<int> Serve(WebApplication app, Func<string, string?> environment, TextWriter error)
+    {
+        var port = app.Services.GetRequiredService<ServePort>();
+        _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);
+        if (port.Chosen is null)   // checked before the lease is taken; ServeListenerCheck is the backstop at start
+        {
+            await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} serve chose no port, so it has no loopback listener and won't start "
+                + "(fix: report it; it is a bug)").ConfigureAwait(false);
+            return 2;
+        }
+
+        var started = await Call<StartProcessRequest, StartProcessResponse>(app, new StartProcessRequest()).ConfigureAwait(false);
+        if (started.IsError)
+        {
+            await error.WriteLineAsync($"{started.Error.Code} {started.Error.Message}").ConfigureAwait(false);
+            return started.Error.Code == SindriErrors.LeaseHeld.Code ? 1 : 2;
+        }
+
+        if (!await MintToken(app, error).ConfigureAwait(false) || !await Listen(app, error).ConfigureAwait(false))
+        {
+            return 2;
+        }
+
+        return await RunUntilStopped(app, started.Value).ConfigureAwait(false);
     }
 
     /// <summary>Removes the old approved-snapshot folder once, after its ledger note (#2258 PR 1); best effort, since a leftover folder harms nothing.</summary>
