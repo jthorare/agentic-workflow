@@ -117,7 +117,7 @@ public static partial class GhJson
         }
     }
 
-    /// <summary>Reads `gh pr view --json headRefOid,baseRefName,reviewDecision,mergeStateStatus`.</summary>
+    /// <summary>Reads `gh pr view --json headRefOid,baseRefName,reviewDecision,mergeStateStatus`, with `reviews` when asked for.</summary>
     /// <param name="json">The output.</param>
     /// <returns>What a CI gate reads, or null when the output is not a JSON object.</returns>
     public static PrCiState? CiView(string json)
@@ -128,13 +128,71 @@ public static partial class GhJson
             using var document = JsonDocument.Parse(json);
             var item = document.RootElement;
             return item.ValueKind == JsonValueKind.Object
-                ? new PrCiState(Text(item, "headRefOid"), Text(item, "baseRefName"), Text(item, "reviewDecision"), Text(item, "mergeStateStatus"))
+                ? new PrCiState(Text(item, "headRefOid"), Text(item, "baseRefName"), Text(item, "reviewDecision"), Text(item, "mergeStateStatus")) { ChangesRequestedBy = ChangesRequested(item) }
                 : null;
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    // GitHub lists reviews oldest first. A comment after a change request does not withdraw it, so comments are not counted.
+    private static string[]? ChangesRequested(JsonElement pull)
+    {
+        if (!pull.TryGetProperty("reviews", out var reviews) || reviews.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var latest = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var review in reviews.EnumerateArray())
+        {
+            var state = Text(review, "state");
+            if (state is "APPROVED" or "CHANGES_REQUESTED" or "DISMISSED")
+            {
+                latest[Child(review, "author") is { } author ? Text(author, "login") : string.Empty] = state;
+            }
+        }
+
+        return [.. latest.Where(one => one.Value == "CHANGES_REQUESTED").Select(one => one.Key.Length == 0 ? "a reviewer" : one.Key)];
+    }
+
+    /// <summary>Reads the Actions runs of a commit (`gh api repos/{owner}/{repo}/actions/runs?head_sha=...`) and keeps the newest run per workflow and event.</summary>
+    /// <param name="json">The output.</param>
+    /// <returns>The newest runs that are not finished and green, as checks named "workflow NAME"; null when the output is not that answer or does not hold every run.</returns>
+    public static IReadOnlyList<RequiredCheck>? OpenWorkflowRuns(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("workflow_runs", out var runs) || runs.ValueKind != JsonValueKind.Array
+                || Whole(root, "total_count") is not { } total || total > runs.GetArrayLength())
+            {
+                return null;
+            }
+
+            return [.. runs.EnumerateArray()
+                .GroupBy(run => (Workflow: Whole(run, "workflow_id"), Event: Text(run, "event")))
+                .Select(group => group.MaxBy(run => Whole(run, "run_number")))
+                .Select(Open)
+                .OfType<RequiredCheck>()];
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static RequiredCheck? Open(JsonElement run)
+    {
+        var finished = Text(run, "status") == "completed";
+        var conclusion = Text(run, "conclusion");
+        return finished && conclusion is "success" or "skipped" or "neutral"
+            ? null
+            : new RequiredCheck("workflow " + Text(run, "name"), finished ? conclusion : Text(run, "status"), finished ? "fail" : "pending");
     }
 
     /// <summary>Reads `gh pr checks --required --json name,state,bucket`.</summary>

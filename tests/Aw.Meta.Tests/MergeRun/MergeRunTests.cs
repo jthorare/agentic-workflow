@@ -466,4 +466,20 @@ public sealed class MergeRunTests
         Assert.True(result.IsSuccess && result.Value.Merged, result.IsError ? result.Error.Message : string.Join("; ", result.Value.Checks.Where(c => !c.Ok).Select(c => c.Name + ": " + c.Detail)));
         Assert.Equal(["gh pr merge 190 --merge --match-head-commit headsha"], _world.Runner.Lines.Where(l => l.StartsWith("gh pr merge", StringComparison.Ordinal)), StringComparer.Ordinal);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stacked_pull_request_is_not_merged_where_the_ci_gate_stands_in_for_branch_protection()
+    {
+        await Ready(gated: false, queue: QueueAnswers.Stacked(), extensions: StackInstalled);
+        var team = (await _world.Config.Load(CancellationToken.None)).Value;
+        _ = await _world.Config.Save(team with { Gate = GateConfig.Empty with { Mode = "ci", RequireApproval = false } }, CancellationToken.None);
+        _ = await _world.Gates.Save(new GateRecord(190, "headsha", string.Empty, ["ci"], [], GateVerdict.Pass, A.At(5)), CancellationToken.None);
+        _ = _world.Runner.When("gh pr view 190 --json headRefOid,baseRefName,reviewDecision,mergeStateStatus", """{"headRefOid":"headsha","baseRefName":"main","reviewDecision":"","mergeStateStatus":"CLEAN","reviews":[]}""");
+
+        var result = await Service().Handle(new MergeRunRequest(190), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Contains("stack", result.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_world.Runner.Lines, l => l.StartsWith("gh stack merge", StringComparison.Ordinal) || l.StartsWith("gh pr merge", StringComparison.Ordinal));
+    }
 }

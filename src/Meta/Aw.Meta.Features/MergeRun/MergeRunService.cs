@@ -64,7 +64,9 @@ internal sealed class MergeRunService(MergeReadiness readiness, RepoCommands rep
             return await recorder.Enqueue(request.Pr, assessed, pull, cancellationToken).ConfigureAwait(false);
         }
 
-        var merged = await Merge(repoDirectory, request.Pr, view.Value.Stacked).ConfigureAwait(false);
+        // Where the ci gate stands in for branch protection, GitHub would accept a push made after the checks were read: merge that head or nothing.
+        var pinned = assessed.Team.Gate is { IsCi: true } gate && (gate.UsesAllChecks || !gate.RequireApproval) ? pull.Head : null;
+        var merged = await Merge(repoDirectory, request.Pr, view.Value.Stacked, pinned).ConfigureAwait(false);
         if (merged.IsError)
         {
             return merged.Error;
@@ -103,12 +105,18 @@ internal sealed class MergeRunService(MergeReadiness readiness, RepoCommands rep
     }
 
     // GitHub refuses a stacked pull request on the plain merge call: "gh stack merge" merges the stack up to it (or enqueues it behind a merge queue). Without the extension a stacked pull request is refused before anything runs.
-    private async ValueTask<Result<string>> Merge(string repoDirectory, int pr, bool stacked)
+    private async ValueTask<Result<string>> Merge(string repoDirectory, int pr, bool stacked, string? pinned)
     {
         var number = pr.ToString(CultureInfo.InvariantCulture);
         if (!stacked)
         {
-            return await repo.Gh(repoDirectory, "pr", "merge", number, "--merge").ConfigureAwait(false);
+            string[] match = pinned is null ? [] : ["--match-head-commit", pinned];
+            return await repo.Gh(repoDirectory, ["pr", "merge", number, "--merge", .. match]).ConfigureAwait(false);
+        }
+
+        if (pinned is not null)
+        {
+            return MetaErrors.CommandFailed.With($"#{number} is part of a stack; gh stack merge also merges the pull requests under it, which this gate did not check, so merge it by hand");
         }
 
         return await StackExtensionMissing(repoDirectory).ConfigureAwait(false) is { } missing

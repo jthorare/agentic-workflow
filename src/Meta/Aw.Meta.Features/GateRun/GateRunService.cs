@@ -59,11 +59,25 @@ internal sealed class GateRunService(IMetaConfig config, GateWorkspace workspace
         return ran.IsError ? ran.Error : await Record(plan.Value, ran.Value, reserved.IsSuccess ? reserved.Value : null, cancellationToken).ConfigureAwait(false);
     }
 
-    // gate.mode ci: no gate tree, no git fetch and no main (the record's Main is empty: GitHub judged the checks, not a merge onto main), no step, no heavy slot. The record is GitHub's answer for this head: every required check green, the review approved, the merge state clean.
+    // gate.mode ci: no gate tree, no git fetch and no main (the record's Main is empty: GitHub judged the checks, not a merge onto main), no step, no heavy slot. The record is GitHub's answer for this head: every check that counts green, the review allowing it, the merge state clean.
     private async ValueTask<Result<GateRunResponse>> RunCi(TeamConfig team, int pr, CancellationToken cancellationToken)
     {
         var github = repo.Cancelling(cancellationToken);
-        var view = await github.CiView(team.Repo, pr).ConfigureAwait(false);
+        var read = team.Gate.UsesAllChecks ? await ReadEveryCheck(github, team, pr).ConfigureAwait(false) : await ReadRequiredChecks(github, team, pr).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        var (head, steps) = read.Value;
+        var record = new GateRecord(pr, head, string.Empty, [GateConfig.CiScope], steps, CiGate.Overall(steps), clock.GetUtcNow()) { Stack = [] };
+        var saved = await gates.Save(record, cancellationToken).ConfigureAwait(false);
+        return saved.IsError ? saved.Error : new GateRunResponse(saved.Value);
+    }
+
+    private static async ValueTask<Result<(string Head, IReadOnlyList<GateStep> Steps)>> ReadRequiredChecks(RepoCommands github, TeamConfig team, int pr)
+    {
+        var view = await github.CiView(team.Repo, pr, reviews: !team.Gate.RequireApproval).ConfigureAwait(false);
         var required = view.IsError ? Results.Failure<IReadOnlyList<RequiredCheck>>(view.Error) : await github.RequiredChecks(team.Repo, pr).ConfigureAwait(false);
         if (required.IsError)
         {
@@ -75,10 +89,33 @@ internal sealed class GateRunService(IMetaConfig config, GateWorkspace workspace
             return MetaErrors.NoRequiredChecks.With($"no required checks on {(view.Value.Base.Length == 0 ? "the base branch" : view.Value.Base)}; a repo with no branch protection must not merge on a CI gate, so nothing was recorded");
         }
 
-        var read = CiGate.Steps(view.Value, required.Value);
-        var record = new GateRecord(pr, view.Value.Head, string.Empty, [GateConfig.CiScope], read, CiGate.Overall(read), clock.GetUtcNow()) { Stack = [] };
-        var saved = await gates.Save(record, cancellationToken).ConfigureAwait(false);
-        return saved.IsError ? saved.Error : new GateRunResponse(saved.Value);
+        return (view.Value.Head, CiGate.Steps(view.Value, required.Value, team.Gate));
+    }
+
+    // The head is read before and after the checks: gh reads the checks of whatever head there is then, so a push in between fails the record.
+    private static async ValueTask<Result<(string Head, IReadOnlyList<GateStep> Steps)>> ReadEveryCheck(RepoCommands github, TeamConfig team, int pr)
+    {
+        var before = await github.CiView(team.Repo, pr, reviews: !team.Gate.RequireApproval).ConfigureAwait(false);
+        if (before.IsError)
+        {
+            return before.Error;
+        }
+
+        var checks = await github.AllChecks(team.Repo, pr, before.Value.Head).ConfigureAwait(false);
+        var after = checks.IsError ? Results.Failure<PrCiState>(checks.Error) : await github.CiView(team.Repo, pr, reviews: !team.Gate.RequireApproval).ConfigureAwait(false);
+        if (after.IsError)
+        {
+            return after.Error;
+        }
+
+        var head = before.Value.Head;
+        IReadOnlyList<GateStep> steps = CiGate.Steps(after.Value, checks.Value, team.Gate);
+        if (!string.Equals(after.Value.Head, head, StringComparison.Ordinal))
+        {
+            steps = [.. steps, new GateStep("head", GateVerdict.Fail, $"the head moved from {head} to {after.Value.Head} while the checks were read; run gate-run again")];
+        }
+
+        return (head, steps);
     }
 
     private async ValueTask<Result<GatePlan>> Plan(TeamConfig team, GateRunRequest request, CancellationToken cancellationToken)

@@ -2613,7 +2613,7 @@ Aw.Meta.Core.Merge.MergeFacts.LiveReviewDecision.init -> void
 const Aw.Meta.Core.Config.GateConfig.CiMode = "ci" -> string!
 const Aw.Meta.Core.Config.GateConfig.CiScope = "ci" -> string!
 const Aw.Meta.Core.Config.GateConfig.LocalMode = "local" -> string!
-Aw.Meta.Core.Coordination.RepoCommands.CiView(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Github.PrCiState!>!>
+Aw.Meta.Core.Coordination.RepoCommands.CiView(string! repo, int pr, bool reviews = false) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Github.PrCiState!>!>
 Aw.Meta.Core.Coordination.RepoCommands.RequiredChecks(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>!>
 Aw.Meta.Core.Gate.CiGate
 Aw.Meta.Core.Github.PrCiState
@@ -2650,7 +2650,7 @@ override Aw.Meta.Core.Github.RequiredCheck.GetHashCode() -> int
 override Aw.Meta.Core.Github.RequiredCheck.ToString() -> string!
 static Aw.Meta.Core.Gate.CiGate.IsCiRecord(Aw.Meta.Core.Gate.GateRecord! gate) -> bool
 static Aw.Meta.Core.Gate.CiGate.Overall(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>! steps) -> Aw.Meta.Core.Gate.GateVerdict
-static Aw.Meta.Core.Gate.CiGate.Steps(Aw.Meta.Core.Github.PrCiState! pull, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
+static Aw.Meta.Core.Gate.CiGate.Steps(Aw.Meta.Core.Github.PrCiState! pull, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, Aw.Meta.Core.Config.GateConfig? rules = null) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
 static Aw.Meta.Core.Github.GhJson.Checks(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
 static Aw.Meta.Core.Github.GhJson.ChecksFromText(string! text) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
 static Aw.Meta.Core.Github.GhJson.CiView(string! json) -> Aw.Meta.Core.Github.PrCiState?
@@ -3564,3 +3564,16 @@ static Aw.Meta.Core.Watch.PrComments.operator !=(Aw.Meta.Core.Watch.PrComments? 
 static Aw.Meta.Core.Watch.PrComments.operator ==(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
 Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
 Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, string! typed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
+Aw.Meta.Core.Coordination.RepoCommands.AllChecks(string! repo, int pr, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>>
+const Aw.Meta.Core.Gate.CiGate.ChecksStep = "checks" -> string!
+static Aw.Meta.Core.Gate.CiGate.CheckSteps(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, bool all) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
+static Aw.Meta.Core.Gate.CiGate.Review(string! decision, System.Collections.Generic.IReadOnlyList<string!>? changesRequestedBy, bool requireApproval) -> (bool Ok, string! Detail)
+static Aw.Meta.Core.Github.GhJson.OpenWorkflowRuns(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
+Aw.Meta.Core.Github.PrCiState.ChangesRequestedBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Github.PrCiState.ChangesRequestedBy.init -> void
+Aw.Meta.Core.Merge.MergeFacts.RequireApproval.get -> bool
+Aw.Meta.Core.Merge.MergeFacts.RequireApproval.init -> void
+Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.init -> void
+Aw.Meta.Core.Merge.MergeFacts.LiveChecks.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>?
+Aw.Meta.Core.Merge.MergeFacts.LiveChecks.init -> void
