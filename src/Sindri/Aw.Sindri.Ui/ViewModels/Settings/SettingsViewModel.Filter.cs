@@ -41,9 +41,6 @@ internal sealed partial class SettingsViewModel
     /// <summary>True when the page has a Connections card and the filter keeps the group.</summary>
     public bool ShowsConnections => Shows(SettingsSection.Connections);
 
-    /// <summary>True when Sindri serves remote access and the filter keeps the card.</summary>
-    public bool ShowsRemoteAccess => Shows(SettingsSection.RemoteAccess);
-
     /// <summary>The filter box's placeholder.</summary>
     public string FilterPlaceholder { get; } = Labels.SettingsFilterPlaceholder;
 
@@ -67,7 +64,6 @@ internal sealed partial class SettingsViewModel
         SettingsSection.Sandbox => HasSandbox,
         SettingsSection.Library => HasLibrary,
         SettingsSection.Connections => HasConnections,
-        SettingsSection.RemoteAccess => RemoteAccess is { IsAvailable: true },
         SettingsSection.ThisApp => true,
         _ => false,
     } && SettingsFilter.Matches(section, Filter, _shown[(int)section]);
@@ -89,7 +85,6 @@ internal sealed partial class SettingsViewModel
         OnChanged(nameof(ShowsSandbox));
         OnChanged(nameof(ShowsLibrary));
         OnChanged(nameof(ShowsConnections));
-        OnChanged(nameof(ShowsRemoteAccess));
         OnChanged(nameof(ShowsThisApp));
         OnChanged(nameof(HasNoMatch));
         OnChanged(nameof(NoMatchText));

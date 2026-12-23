@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Controls;
 using Aw.Sindri.Ui.ViewModels.Item;
 using Aw.Sindri.Ui.Views.Controls;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Item;
 
@@ -66,8 +67,7 @@ internal sealed partial class ItemSheet : UserControl
     }
 
     // The decision is answered in Needs you (F3 spec work §1 Q8): the link goes to that page.
-    private void OnOpenNeedsYou(object? sender, RoutedEventArgs e) =>
-        (this.FindAncestorOfType<Shell.ShellView>()?.DataContext as ViewModels.Shell.ShellViewModel)?.Navigate(Navigation.DeepLink.HomeNeedsYou);
+    private void OnOpenNeedsYou(object? sender, RoutedEventArgs e) => SheetHost.Shell(this)?.Navigate(Navigation.DeepLink.HomeNeedsYou);
 
     // Allow is sent once per press; the button keeps the focus through Sending and "Needs your approval" (the row object survives every re-read).
     private void OnAllow(object? sender, RoutedEventArgs e)
@@ -115,11 +115,10 @@ internal sealed partial class ItemSheet : UserControl
         }
     }
 
-    // The shell view's own title: a phone's top level does not share the view's names, as the shell window does.
-    private Control? SheetTitle() => this.FindAncestorOfType<Shell.ShellView>()?.FindControl<Control>("SheetTitle");
+    private Control? SheetTitle() => SheetHost.Title(this);
 
     // Back (the 404 state) is Esc on the sheet: the shell closes it and moves focus to the opener or the page.
-    private void OnBack(object? sender, RoutedEventArgs e) => (this.FindAncestorOfType<Shell.ShellView>()?.DataContext as ViewModels.Shell.ShellViewModel)?.CloseSheet();
+    private void OnBack(object? sender, RoutedEventArgs e) => SheetHost.Shell(this)?.CloseSheet();
 
     private void OnLoadMore(object? sender, RoutedEventArgs e)
     {

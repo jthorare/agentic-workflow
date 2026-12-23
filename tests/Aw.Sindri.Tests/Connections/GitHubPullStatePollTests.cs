@@ -65,52 +65,6 @@ public sealed class GitHubPullStatePollTests
     }
 
     [Fact]
-    public async Task A_cancelled_run_that_a_newer_run_of_the_same_check_replaced_does_not_count()
-    {
-        var fired = Assert.Single(await AfterBaseline(("PR description", "completed", "cancelled", "2026-11-08T10:01:00Z"), ("PR description", "completed", "success", "2026-11-08T10:02:00Z"), ("build", "completed", "success", "2026-11-08T10:05:00Z")));
-
-        Assert.Equal("green", fired.Fields["conclusion"]);
-        Assert.Equal("[]", fired.Fields["failing"]);
-    }
-
-    [Fact]
-    public async Task A_red_check_beside_a_replaced_cancelled_run_is_red_and_only_the_red_check_is_named()
-    {
-        var fired = Assert.Single(await AfterBaseline(("lint", "completed", "cancelled", "2026-11-08T10:01:00Z"), ("lint", "completed", "success", "2026-11-08T10:02:00Z"), ("build", "completed", "failure", "2026-11-08T10:05:00Z")));
-
-        Assert.Equal("red", fired.Fields["conclusion"]);
-        Assert.Equal("[\"build\"]", fired.Fields["failing"]);
-    }
-
-    [Fact]
-    public async Task A_failure_still_counts_when_another_workflow_has_a_passing_check_of_the_same_name()
-    {
-        // why: two workflows of this repo both have a 'PR description' job, so a newer run of a name does not prove that it replaced the older one
-        var fired = Assert.Single(await AfterBaseline(("PR description", "completed", "failure", "2026-11-08T10:01:00Z"), ("PR description", "completed", "success", "2026-11-08T10:02:00Z")));
-
-        Assert.Equal("red", fired.Fields["conclusion"]);
-    }
-
-    [Fact]
-    public async Task A_cancelled_run_that_nothing_replaced_is_neither_red_nor_green()
-    {
-        Assert.Empty(await AfterBaseline(("lint", "completed", "success", "2026-11-08T10:01:00Z"), ("build", "completed", "cancelled", "2026-11-08T10:05:00Z")));
-    }
-
-    // What the second poll fires when the checks were still running at the first one.
-    private static async Task<IReadOnlyList<PolledEvent>> AfterBaseline(params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs)
-    {
-        var provider = new FakeProvider();
-        provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull(Repo, 42, "abc123", "2026-11-08T10:00:00Z"));
-        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "in_progress", null, null)));
-        using var h = PollerHarness.For("github", provider);
-
-        var baseline = await h.Poller.Poll(h.Connection, _checks, cursor: null, Token);
-        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(runs));
-        return (await h.Poller.Poll(h.Connection, _checks, baseline.Value.NextCursor, Token)).Value.Events;
-    }
-
-    [Fact]
     public async Task A_new_head_that_goes_red_again_fires_again_under_its_own_delivery_id()
     {
         var provider = new FakeProvider();

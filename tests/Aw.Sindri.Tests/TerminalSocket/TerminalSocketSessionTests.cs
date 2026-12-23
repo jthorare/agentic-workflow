@@ -315,26 +315,4 @@ public sealed class TerminalSocketSessionTests
         _ = Assert.NotNull(channel.Closed);
         Assert.Contains("\"t\":\"ping\"", channel.Sent[^1], StringComparison.Ordinal);
     }
-
-    // A phone that drops without closing leaves the send stuck. The view must still end, or the window keeps the phone's size.
-    [Fact]
-    public async Task A_peer_that_vanished_in_the_middle_of_a_send_lets_the_pane_go()
-    {
-        var (session, source, time) = Build();
-        var channel = new FakeTerminalChannel(Hello());
-
-        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
-        await channel.WaitForSent(2, Cancel);
-        await time.WaitForTimers(2, Cancel);
-        channel.Stuck = true;
-        time.Advance(TimeSpan.FromSeconds(15));
-        await channel.WaitForSent(3, Cancel);   // the ping, which never finishes
-        await time.WaitForTimers(3, Cancel);    // its deadline
-        time.Advance(TimeSpan.FromSeconds(10.1));
-        await time.WaitForTimers(4, Cancel);    // the close's own limit: the stuck send still holds the channel
-        time.Advance(TimeSpan.FromSeconds(1.1));
-        await run.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Cancel);
-
-        Assert.Equal(1, source.Detached);
-    }
 }

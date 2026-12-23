@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
