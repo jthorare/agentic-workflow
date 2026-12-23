@@ -155,6 +155,23 @@ public sealed class CardReplyTests : IDisposable
         Assert.NotEqual(IdOf(0), IdOf(2));
     }
 
+    [Theory]
+    [InlineData("drain_unverified")]
+    [InlineData("reply_not_active")]
+    public async Task A_refused_release_reads_as_a_sentence(string detail)
+    {
+        Says(Uncertain(Pending));
+        await _talk.Read();
+        _sindri.On(Release, $$"""{"title":"SND-INPUT-001","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
+
+        await _talk.AskRelease.Run();
+        await _talk.Release.Run();
+
+        Assert.NotNull(_talk.Note);
+        Assert.DoesNotContain('_', _talk.Note);
+        Assert.True(_talk.CanRelease);
+    }
+
     [Fact]
     public async Task Releasing_somebody_else_s_reply_keeps_the_id_of_the_lost_one()
     {

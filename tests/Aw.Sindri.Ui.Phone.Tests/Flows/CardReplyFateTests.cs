@@ -137,7 +137,7 @@ public sealed class CardReplyFateTests : IDisposable
     }
 
     [Fact]
-    public async Task A_lost_reply_gets_a_new_id_once_a_refusal_and_a_read_say_that_it_never_arrived()
+    public async Task A_lost_reply_gets_a_new_id_once_Sindri_has_ruled_on_the_old_one()
     {
         await Type("Ship it");
         await _talk.Send.Run();
@@ -148,6 +148,42 @@ public sealed class CardReplyFateTests : IDisposable
 
         Assert.Equal(Sent(0, "replyId"), Sent(1, "replyId"));
         Assert.NotEqual(Sent(1, "replyId"), Sent(2, "replyId"));
+    }
+
+    [Theory]
+    [InlineData("SND-INPUT-001", "stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)")]
+    [InlineData("SND-INPUT-001", "reply_conflict: this reply id was used for another reply; nothing was sent")]
+    [InlineData("PHONE-KEY-UNREAD", "This phone couldn't read its key, so nothing was sent.")]
+    public async Task A_lost_reply_keeps_its_id_through_a_refusal_and_a_read_without_it(string code, string detail)
+    {
+        await Type("Ship it");
+        await _talk.Send.Run();
+        Refuses(detail, code);
+        await _talk.Send.Run();
+        await _talk.Read();
+
+        await _talk.Send.Run();
+
+        Assert.Equal(3, _sindri.Sent.Count);
+        Assert.Equal([Sent(0, "replyId"), Sent(0, "replyId")], [Sent(1, "replyId"), Sent(2, "replyId")]);
+    }
+
+    [Fact]
+    public async Task A_lost_reply_that_is_rejected_gets_its_new_id_only_after_Sindri_says_so()
+    {
+        await Type("Ship it");
+        await _talk.Send.Run();
+        Refuses("The agent's terminal took no input.");
+        await _talk.Send.Run();
+        Refuses("SND-X-001: this reply was refused; send it again with a new id");
+        await _talk.Send.Run();
+        Answers("delivered");
+
+        await _talk.Send.Run();
+
+        Assert.Equal([Sent(0, "replyId"), Sent(0, "replyId")], [Sent(1, "replyId"), Sent(2, "replyId")]);
+        Assert.NotEqual(Sent(0, "replyId"), Sent(3, "replyId"));
+        Assert.Empty(_talk.Draft);
     }
 
     [Fact]
@@ -249,6 +285,8 @@ public sealed class CardReplyFateTests : IDisposable
         """.ReplaceLineEndings(string.Empty));
 
     private void Answers(string outcome) => _sindri.On(Reply, $$"""{"replyId":"x","outcome":"{{outcome}}"}""");
+
+    private void Refuses(string detail, string code = "SND-INPUT-001") => _sindri.On(Reply, $$"""{"title":"{{code}}","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
 
     private async Task Type(string text)
     {
