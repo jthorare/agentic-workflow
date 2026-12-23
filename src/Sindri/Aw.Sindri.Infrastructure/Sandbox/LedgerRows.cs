@@ -15,7 +15,7 @@ internal static class LedgerRows
     /// <returns>The rows, or the ledger's error.</returns>
     internal static async ValueTask<Result<List<LedgerEvent>>> Of(ILedgerReader ledger, string type, CancellationToken cancellationToken)
     {
-        var filter = new LedgerFilter(TypeFilter.Parse(type).Value, Item: null);
+        var filter = new LedgerFilter(TypeFilter.Parse(type).Value, Item: null, ScanLimit: int.MaxValue);   // why: 'events_type_seq' finds the type's rows; a row window would walk the log in 5,000-row steps (#5996)
         var rows = new List<LedgerEvent>();
         var cursor = 0L;
         while (true)

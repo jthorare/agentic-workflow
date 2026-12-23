@@ -20,9 +20,9 @@ public sealed class HomeScopeTests
     [Fact, Trait("Lane", "unit")]
     public void The_default_home_keeps_the_names_that_ran_before()
     {
-        Assert.Equal(string.Empty, HomeScope.Suffix(Default, Default));
-        Assert.Equal(string.Empty, HomeScope.Suffix(Default + "/", Default));
-        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome(HomeScope.DefaultHome).Socket);
+        Assert.Equal(string.Empty, HomeScope.Suffix(Default, Default), StringComparer.Ordinal);
+        Assert.Equal(string.Empty, HomeScope.Suffix(Default + "/", Default), StringComparer.Ordinal);
+        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome(HomeScope.DefaultHome).Socket, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

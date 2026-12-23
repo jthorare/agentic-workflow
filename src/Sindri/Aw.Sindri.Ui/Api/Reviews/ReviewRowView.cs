@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Api.Reviews;
 /// <param name="Waiting">"requested" or "newCommits" in the Waiting on you group; null in Yours.</param>
 /// <param name="WaitingText">"review requested", "reviewed, 2 new commits" or "reviewed, new commits"; null in Yours.</param>
 /// <param name="NewCommits">Commits since the owner's latest review; null when unknown or not waiting on one.</param>
-/// <param name="Ci">"pass", "fail", "running" or "none".</param>
+/// <param name="Ci">"pass", "fail", "running", "none" (no CI ran) or "notRead" (nobody has read CI on this commit yet).</param>
 /// <param name="RequiredOpen">Open required checks; null when the project has none decided.</param>
 /// <param name="RequiredText">"2 open", "none open"; null with <paramref name="RequiredOpen"/>.</param>
 /// <param name="ClaimsDoc">True when the PR names a design doc (a Covers: line).</param>

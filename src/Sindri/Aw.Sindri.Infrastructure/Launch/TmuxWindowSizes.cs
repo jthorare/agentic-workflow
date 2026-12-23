@@ -17,9 +17,7 @@ internal sealed class TmuxWindowSizes
         lock (_gate)
         {
             var key = (target.Socket, target.SocketIsPath, target.Session, server);
-#pragma warning disable CA2000 // The registry owns the shared window until Leave disposes it after the last view.
             var (window, views) = _windows.TryGetValue(key, out var held) ? held : (new TmuxWindowSize(), 0);
-#pragma warning restore CA2000
             _windows[key] = (window, views + 1);
             return window;
         }
@@ -45,7 +43,7 @@ internal sealed class TmuxWindowSizes
             }
 
             _ = _windows.Remove(key);
-            held.Window.Dispose();
+            held.Window.Turn.Dispose();
         }
     }
 }

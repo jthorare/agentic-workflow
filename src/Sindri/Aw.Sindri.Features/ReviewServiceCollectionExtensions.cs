@@ -46,7 +46,7 @@ internal static class ReviewServiceCollectionExtensions
             .AddScoped<IReviewFacts, ContextReviewFacts>()
             .AddScoped<IReviewLibraryState, ContextLibraryState>()
             .AddScoped<IReviewProjects, ProjectReviewNames>()
-            .AddScoped<ReviewSummaryReader>()
+            .AddSingleton<ReviewSummaryReader>().AddSingleton<ReviewHeadReads>().AddSingleton<ReviewCiSignal>().AddSingleton<StoredReviewSummaries>()   // the list reads what is stored; serve's ReviewHeadHost reads the rest from the forge (#5996)
             .AddScoped<IValidator<GetLibraryRequest>, AcceptAllValidator<GetLibraryRequest>>().AddQuery<GetLibraryRequest, GetLibraryResponse, GetLibraryService>()
             .AddScoped<ILibraryPageFacts, ContextLibraryPageFacts>()
             .AddScoped<IValidator<GetLibraryDocRequest>, AcceptAllValidator<GetLibraryDocRequest>>().AddQuery<GetLibraryDocRequest, GetLibraryDocResponse, GetLibraryDocService>()

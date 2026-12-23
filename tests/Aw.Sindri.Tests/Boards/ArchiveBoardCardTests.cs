@@ -204,9 +204,8 @@ public sealed class ArchiveBoardCardTests
 
         Assert.Equal(SindriErrors.InvalidInput.Code, refused.Error.Code);
         Assert.True(restore.Value.Changed);
-        var restored = await rig.Stored(settled.Id);
-        Assert.True(restored is { Archived: false, Removed: false });
-        Assert.Equal("Done", restored.Column);
+        var stored = await rig.Stored(settled.Id);
+        Assert.True(stored is { Archived: false, Removed: false } && string.Equals(stored.Column, "Done", StringComparison.Ordinal));
         Assert.True((await rig.Stored(gone.Id)) is { Archived: true, Removed: true });
     }
 }

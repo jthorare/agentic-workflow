@@ -10,9 +10,7 @@ internal sealed partial class TmuxTerminalPaneSource
 {
     private sealed partial class PaneStream
     {
-#pragma warning disable CA2213 // The stream borrows the window. TmuxWindowSizes.Leave disposes it after the last stream releases it.
         private TmuxWindowSize? _window;   // set at the first resize; a stream that never resizes changes nothing
-#pragma warning restore CA2213
         private int _windowServer;
 
         public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)

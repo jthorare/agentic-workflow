@@ -13,7 +13,7 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 /// that is the only thing ever replaced, so a reader sees the old index or the new one and a killed build leaves the live
 /// index alone.
 /// </summary>
-internal sealed class SqliteIndexStore(string directory, TimeProvider time, IRepoIndexLock locks) : IIndexStore
+internal sealed partial class SqliteIndexStore(string directory, TimeProvider time, IRepoIndexLock locks) : IIndexStore
 {
     private readonly IndexFiles _files = new(directory);
 
@@ -51,7 +51,10 @@ internal sealed class SqliteIndexStore(string directory, TimeProvider time, IRep
 
     // A build holds the repo's index lock from the copy of the live index to its dispose, so an embed run's chunk and a build never
     // interleave and neither publishes over the other's work; the build releases it, and a build that fails to start releases it here.
-    public async ValueTask<Result<IIndexBuild>> BeginBuild(RepoName repo, bool incremental, CancellationToken cancellationToken)
+    public ValueTask<Result<IIndexBuild>> BeginBuild(RepoName repo, bool incremental, CancellationToken cancellationToken)
+        => Locked(repo, async hold => await StartBuild(repo, incremental, hold, cancellationToken).ConfigureAwait(false), cancellationToken);
+
+    private async ValueTask<Result<IIndexBuild>> Locked(RepoName repo, Func<IAsyncDisposable, ValueTask<Result<SqliteIndexBuild>>> start, CancellationToken cancellationToken)
     {
         var hold = await locks.Take(repo, CodeIndexRules.IndexLockWait, cancellationToken).ConfigureAwait(false);
         if (hold.IsError)
@@ -59,13 +62,25 @@ internal sealed class SqliteIndexStore(string directory, TimeProvider time, IRep
             return hold.Error;
         }
 
-        var begun = await SqliteFailure.Guard("Starting a build", async () => await StartBuild(repo, incremental, hold.Value, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
-        if (begun.IsError)
+        var handedOver = false;
+        try
         {
-            await hold.Value.DisposeAsync().ConfigureAwait(false);
-        }
+            var begun = await SqliteFailure.Guard("Starting a build", () => start(hold.Value)).ConfigureAwait(false);
+            if (begun.IsError)
+            {
+                return begun.Error;
+            }
 
-        return begun;
+            handedOver = true;
+            return begun.Value;
+        }
+        finally
+        {
+            if (!handedOver)
+            {
+                await hold.Value.DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 
     public ValueTask<Result<Unit>> Sweep(RepoName repo, CancellationToken cancellationToken)
@@ -91,7 +106,7 @@ internal sealed class SqliteIndexStore(string directory, TimeProvider time, IRep
         return reader.IsError ? reader.Error : reader.Value;
     }
 
-    private async ValueTask<Result<IIndexBuild>> StartBuild(RepoName repo, bool incremental, IAsyncDisposable hold, CancellationToken cancellationToken)
+    private async ValueTask<Result<SqliteIndexBuild>> StartBuild(RepoName repo, bool incremental, IAsyncDisposable hold, CancellationToken cancellationToken)
     {
         _files.EnsureDirectory();
         var previous = incremental ? await UsableLive(repo, cancellationToken).ConfigureAwait(false) : null;

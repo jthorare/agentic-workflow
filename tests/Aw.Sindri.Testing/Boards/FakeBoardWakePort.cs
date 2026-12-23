@@ -23,6 +23,9 @@ public sealed class FakeBoardWakePort : IBoardWakePort
         }
     }
 
+    /// <summary>Gets or sets how many of the next calls answer that nobody can be woken yet.</summary>
+    public int BusyFor { get; set; }
+
     /// <summary>Gives a pull request a card.</summary>
     /// <param name="pr">The pull request ('owner/repo#42').</param>
     /// <param name="card">The card.</param>
@@ -43,6 +46,12 @@ public sealed class FakeBoardWakePort : IBoardWakePort
         lock (_gate)
         {
             _asked.Add(ask);
+            if (BusyFor > 0)
+            {
+                BusyFor--;
+                return ValueTask.FromResult<Result<BoardWoken>>(new BoardWoken(BoardWakeBranch.Skip, Card: null, "a reviewer reads the code") { AskAgain = true });
+            }
+
             return ValueTask.FromResult<Result<BoardWoken>>(_cards.TryGetValue(ask.Pr, out var held)
                 ? new BoardWoken(Branch(held.Seed), held.Card, "the test's card")
                 : new BoardWoken(BoardWakeBranch.Skip, Card: null, "no card holds it"));

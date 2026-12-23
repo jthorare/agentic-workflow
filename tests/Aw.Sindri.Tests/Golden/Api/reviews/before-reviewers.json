@@ -81,7 +81,7 @@
               "waiting": null,
               "waitingText": null,
               "newCommits": null,
-              "ci": "none",
+              "ci": "notRead",
               "requiredOpen": null,
               "requiredState": "notRead",
               "requiredText": null,
