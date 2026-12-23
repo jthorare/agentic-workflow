@@ -36,7 +36,7 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         var host = plain.Host;
         await using var stream = await EventStreamClient.Open(host, "/sindri/events", _session);
 
-        var token = host.Services.GetRequiredService<HeldHumanToken>().Current!;   // a session outside a sandbox reads it and sends it beside a mint
+        var token = host.Token;   // a session outside a sandbox reads it and sends it beside a mint
         var minted = await host.Http.Ask(CallerRequests.Post("/sindri/remote/pair-codes", json: null, [.. _session, (SindriHeaders.Token, token.Value)]));
         Assert.Equal(HttpStatusCode.OK, minted.Status);
         var code = JsonDocument.Parse(minted.Body).RootElement.GetProperty("code").GetString() ?? string.Empty;
