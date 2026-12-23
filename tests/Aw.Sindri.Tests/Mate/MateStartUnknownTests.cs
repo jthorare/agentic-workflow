@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
@@ -47,6 +48,30 @@ public sealed class MateStartUnknownTests : IDisposable
         Assert.Equal((0, 0), (starter.Starts, rex.Stops));
         sessions.ExistsAnswersFalse = false;
         Assert.Equal(!rexIsSilent, await sessions.Exists(new HostRef(HostKind.Tmux, MateSession.Name), ct));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_computer_without_tmux_still_starts_the_mate()
+    {
+        var sessions = new FakeSessionHost { TmuxMissing = true };
+        var starter = new CountingStarter();
+        var run = new RestartMateRun(new MateSessionTests.NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance);
+        var service = new RestartMateService(sessions, sessions, new FakeMateForwarder(port: 4242), starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), run, new QuietRex(false));
+
+        var answer = await service.Handle(new RestartMateRequest(OnlyIfStopped: true), TestContext.Current.CancellationToken);
+
+        Assert.False(answer.IsError);
+        Assert.Equal(1, starter.Starts);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_tmux_that_is_not_installed_holds_no_session()
+    {
+        var tmux = new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_folder, "no-tmux")));
+        var mate = new HostRef(HostKind.Tmux, MateSession.Name);
+
+        Assert.False(await tmux.PresenceOrNoHost(mate, TestContext.Current.CancellationToken));
+        Assert.Null(await tmux.Presence(mate, TestContext.Current.CancellationToken));
     }
 
     [Theory, Trait("Lane", "unit")]

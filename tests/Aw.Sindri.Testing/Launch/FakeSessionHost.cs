@@ -97,6 +97,10 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     }
 
     /// <inheritdoc/>
+    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) =>
+        TmuxMissing ? ValueTask.FromResult<bool?>(false) : Presence(host, cancellationToken);
+
+    /// <inheritdoc/>
     public ValueTask<int> AttachedClients(HostRef host, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
