@@ -43,6 +43,10 @@ internal sealed class RawHttpServer : IDisposable
         {
             // disposed
         }
+        catch (InvalidOperationException) when (_stop.IsCancellationRequested)
+        {
+            // stopped between the loop's look and its accept: "Not listening"
+        }
     }
 
     private async Task ServeAsync(TcpClient client)

@@ -11,7 +11,7 @@
 #     --runs N         run the whole check N times in a row (default 1); each run has its own home, display and output folder
 #     --timeout SECS   the guard's wall-clock limit for one run (default 900): at the limit the guard stops the run, exit 124
 #     --out DIR        where each run's folder goes (run-1, run-2, ...: screenshots, logs, pids.txt, results.txt); default a new temp dir
-#     -- <command...>  run this instead of the check (the cleanup proofs use it); it gets the same environment and the same pid report
+#     -- <command...>  run this instead of the check (phone-e2e.sh and the cleanup proofs use it); it gets the same environment and the same pid report
 # After each run it prints one line per process the run recorded, "gone <pid> <what>" or "ALIVE <pid> <what>", and the run's result line.
 # Exit: 0 every run passed and left nothing; 1 a check failed; 2 the setup broke or usage; 3 a recorded process outlived its run; 124 a timeout; 137 the check was killed;
 # 130, 143 or 129 when INT, TERM or HUP stopped it (the run is stopped, its pids are still listed, and no further run starts).

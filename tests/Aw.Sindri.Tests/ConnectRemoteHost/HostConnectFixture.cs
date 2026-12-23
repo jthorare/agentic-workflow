@@ -110,7 +110,7 @@ internal sealed class HostConnectFixture
             await Clock.Armed(done);
             if (!done())
             {
-                await Clock.Step(TimeSpan.FromSeconds(1));
+                await Clock.Step(TimeSpan.FromSeconds(1), done);
             }
         }
     }
