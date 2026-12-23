@@ -7,4 +7,5 @@ namespace Aw.Sindri.Ui.Phone.Http;
 [JsonSerializable(typeof(PairAsk))]
 [JsonSerializable(typeof(PairedWire))]
 [JsonSerializable(typeof(PingWire))]
+[JsonSerializable(typeof(ProblemWire))]
 internal sealed partial class ForwardedJsonContext : JsonSerializerContext;

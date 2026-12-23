@@ -140,3 +140,9 @@ Not simulated: macOS itself (`stat` and `readlink` are stubbed), a file owner ot
 - Extra-forward calls on `ComputerLink`. The transport already allows several forwards.
 - A run on iOS or macOS, and a NativeAOT build for iOS.
 - `mlkem768x25519-sha256`: the sshd on the test box is OpenSSH 9.6, which doesn't have it.
+
+## A saved identity that can't be read
+
+A store that has something for a computer and can't read it returns `StoredLink.Unreadable`, never `StoredLink.Empty`.
+The link then ends in `SavedIdentityUnreadable` before it dials, so no password and no credential goes out.
+`CheckFingerprintAgain` is the one way out, and it is the person's tap: it asks about the fingerprint as for a new computer, then pairs.

@@ -184,7 +184,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             CheckKind.Ok => ProbeResult.Good,
             CheckKind.Lost => ProbeResult.AccessEnded,
             CheckKind.NoAnswer => ProbeResult.Bad,
-            CheckKind.Other => ProbeResult.Bad,
+            CheckKind.Other or CheckKind.DataUnreadable => ProbeResult.Bad,
             _ => ProbeResult.Bad,
         };
     }

@@ -18,6 +18,7 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
     private const string Service = "sindri-remote";
     private const string MarkerHeader = "X-Sindri-Remote";
     private const string TokenHeader = "X-Sindri-Token";
+    private const string DataUnreadable = "SND-REMOTE-009";
     private const int BodyLimit = 64 * 1024;
     private const int FirstServerError = 500;
     private static readonly TimeSpan _within = TimeSpan.FromSeconds(10);
@@ -79,6 +80,7 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
             null => new CheckAnswer(CheckKind.NoAnswer),
             { Status: HttpStatusCode.Unauthorized } => new CheckAnswer(CheckKind.Lost),
             var answer when Read<PingWire>(answer) is { Pid: > 0 } ping => new CheckAnswer(CheckKind.Ok, ping.Pid, ping.Epoch),
+            { Status: HttpStatusCode.ServiceUnavailable } failed when Title(failed) == DataUnreadable => new CheckAnswer(CheckKind.DataUnreadable),
             _ => new CheckAnswer(CheckKind.Other),
         };
     }
@@ -88,6 +90,8 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
 
     private static HttpRequestMessage Ask(HttpMethod method, int localPort, string path) =>
         new(method, new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort, path).Uri);
+
+    private static string? Title(HttpAnswer answer) => AwJson.Deserialize<ProblemWire>(answer.Body, _json) is { IsSuccess: true } read ? read.Value.Title : null;
 
     private static T? Read<T>(HttpAnswer answer)
         where T : class =>
