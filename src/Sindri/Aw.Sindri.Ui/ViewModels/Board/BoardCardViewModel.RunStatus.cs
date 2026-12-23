@@ -54,7 +54,10 @@ internal sealed partial class BoardCardViewModel
     public bool IsRunChipRunning => IsRunRunning && !IsRunWaiting && !IsRunChipStale;
 
     /// <summary>True when the inline run chip draws in amber (Needs you).</summary>
-    public bool IsRunChipWaiting => IsRunWaiting && !IsDoneColumn;
+    public bool IsRunChipWaiting => IsRunWaiting && (!IsDoneColumn || IsSessionAsking);
+
+    // why: an agent that stopped in its live session to ask is in no Needs You list, so even a done card keeps showing it
+    private bool IsSessionAsking => IsRunWaiting && _latestRun?.LaunchSession is { Length: > 0 };
 
     /// <summary>True when the inline run chip warns in amber because the live session has gone quiet past the heartbeat threshold.</summary>
     public bool IsRunChipStale => IsActivityStale && !IsDoneColumn;

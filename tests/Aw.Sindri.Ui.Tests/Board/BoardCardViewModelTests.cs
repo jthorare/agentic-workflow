@@ -368,6 +368,23 @@ public sealed class BoardCardViewModelTests
         Assert.Equal((true, false), (card.HasStopReason, card.HasCardStopReason));
     }
 
+    [Fact]
+    public void A_done_card_still_shows_a_question_its_live_session_asks()
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build") with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "waiting", Error: null, BoardSamples.Noon)
+                {
+                    LaunchSession = "claude-code/sess-1",
+                    WaitingQuestion = "Ship it?",
+                },
+            },
+            Ports);
+
+        Assert.Equal((true, true, true), (card.IsWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
+    }
+
     [Theory]
     [InlineData("waiting", "succeeded")]
     [InlineData("changes_requested", "succeeded")]

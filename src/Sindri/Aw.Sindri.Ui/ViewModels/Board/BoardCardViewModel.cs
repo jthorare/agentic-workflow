@@ -157,6 +157,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border). A done card waits only on a live session that asks.</summary>
     public bool IsWaiting => !IsFailed && (
         (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
+        || IsSessionAsking
         || (!IsDoneColumn && (IsRunWaiting
             || (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))))));
 
