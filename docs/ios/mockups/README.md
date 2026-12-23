@@ -20,12 +20,13 @@ The number above a screen in the mockups leads to the name that `bash scripts/io
 | 5.11, 5.12 | `5.11-another-install`, `5.12-no-tunnels` |
 | 5.13, 5.14 | `5.13-local-network`, `5.14-remote-off` |
 | 6, 7, 8 | `6-home`, `7-needs-you`, `8-live-wall` |
+| 9 | `9-mate`, `9b-mate-restart` |
 | 10, 11 | `10-usage`, `11-remove` |
 | E1, E2 | `E1-boards-empty`, `E2-needs-you-empty` |
 | L1 | `L1-locked` |
 
-Screen 9 (Mate) and screen E3 (Live Wall with no session) have no screen name yet. Some screen names have no mockup. The full list is in `src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs`.
+Screen E3 (Live Wall with no session) has no screen name yet. Some screen names have no mockup. The full list is in `src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs`.
 
 ## Tabs
 
-The approved order is Boards, Needs You, Live Wall, Mate, Usage. The mockups label the last tab "Quota", and the app calls it "Usage" on purpose, so that is not a bug. The app on `main` has another tab order and no Mate tab yet. The team knows, so don't report it.
+The approved order is Boards, Needs You, Live Wall, Mate, Usage. The mockups label the last tab "Quota", and the app calls it "Usage" on purpose, so that is not a bug.

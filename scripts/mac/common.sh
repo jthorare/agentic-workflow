@@ -37,9 +37,21 @@ aw_key_folder() {
   printf '%s\n' "$r"
 }
 
-# aw_sb_no_keychain: the profile lines that keep a sandboxed command away from the services that hand out keychain items
+# aw_sb_no_keychain [restore]: the profile line that keeps a sandboxed command away from the services that hand out keychain items.
+# "restore" leaves com.apple.SecurityServer open: without it .NET opens no TLS connection ("bad certificate format"), so no
+# package downloads. That service unlocks keychains, the System keychain by itself, and can ask for a password. What holds then
+# is that the command can't read a keychain's file: aw_sb_common denies both folders. Only the release's restore uses it.
 aw_sb_no_keychain() {
-  echo '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))'
+  local server=' (global-name "com.apple.SecurityServer")'
+  [ "${1:-}" != restore ] || server=""
+  echo "(deny mach-lookup$server (global-name \"com.apple.securityd\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.secd\"))"
+}
+
+# aw_sb_keychains_closed COMMAND...: 0 when neither keychain folder can be listed through COMMAND, which runs its arguments
+# under a profile. Seatbelt is asked each time, because a profile that reads well can still hold nothing back.
+aw_sb_keychains_closed() {
+  local d
+  for d in /Library/Keychains "$(aw_real "$HOME")/Library/Keychains"; do ! "$@" /bin/ls "$d" >/dev/null 2>&1 || return 1; done
 }
 
 # aw_sb_deny OPERATIONS: a profile line for each path on stdin, by the path as named and by where its links lead
@@ -54,14 +66,14 @@ aw_sb_deny() {
   done
 }
 
-# aw_sb_common HOME: what every sandboxed command of these scripts is kept from, the box's jobs and the release's build alike:
+# aw_sb_common HOME [restore]: what every sandboxed command of these scripts is kept from, the box's jobs and the release's build alike:
 # the account's logins and keys, writing its git config and launch agents, the keychain, tmux and the ssh agent.
 aw_sb_common() {
   local h=$1
   printf '%s\n' "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.claude.json" "$h/.codex" \
-    "$h/Library/Keychains" "$h/.git-credentials" "$h/.netrc" "$h/.config/git/credentials" | aw_sb_deny "file-read* file-write*"
+    "$h/Library/Keychains" /Library/Keychains "$h/.git-credentials" "$h/.netrc" "$h/.config/git/credentials" | aw_sb_deny "file-read* file-write*"
   printf '%s\n' "$h/Library/LaunchAgents" "$h/.gitconfig" "$h/.config/git" "$h/.config/git/config" | aw_sb_deny "file-write*"
-  aw_sb_no_keychain
+  aw_sb_no_keychain "${2:-}"
   echo "(deny network-outbound (remote unix-socket (subpath \"/private/tmp/tmux-$(id -u)\")))"
   echo '(deny network-outbound (remote unix-socket (regex #"/com\.apple\.launchd\.[^/]*/Listeners$")))'   # your ssh agent
 }

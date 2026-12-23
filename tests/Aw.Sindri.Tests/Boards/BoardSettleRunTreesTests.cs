@@ -236,17 +236,8 @@ public sealed class BoardSettleRunTreesTests
             case "a lock set by hand":
                 _ = await rig.Trees.Repo.Git("worktree", "lock", path);
                 break;
-            case "an agent in a folder of it":
-                rig.Sessions = rig.Seen(Path.Combine(path, "src"));
-                break;
             case "a branch somebody took it for":
                 _ = await rig.Trees.Repo.Git("-C", path, "checkout", "-q", "-b", "feat/else");
-                break;
-            case "no look at the agents yet":
-                rig.Sessions = new InMemorySessionSnapshot();
-                break;
-            case "a look at the agents two minutes ago":
-                rig.Sessions = rig.Seen(age: TimeSpan.FromMinutes(2));
                 break;
             case "an agent's report":
                 await Ignore(rig, "out/");
@@ -255,6 +246,25 @@ public sealed class BoardSettleRunTreesTests
             case "a file of secrets":
                 await Ignore(rig, ".env");
                 await Write(path, ".env");
+                break;
+            default:
+                HoldByAgents(rig, path, held);
+                break;
+        }
+    }
+
+    private static void HoldByAgents(BoardSettleRig rig, string path, string held)
+    {
+        switch (held)
+        {
+            case "an agent in a folder of it":
+                rig.Sessions = rig.Seen(Path.Combine(path, "src"));
+                break;
+            case "no look at the agents yet":
+                rig.Sessions = new InMemorySessionSnapshot();
+                break;
+            case "a look at the agents two minutes ago":
+                rig.Sessions = rig.Seen(age: TimeSpan.FromMinutes(2));
                 break;
             default:
                 break;   // the run that goes on is set up by the caller

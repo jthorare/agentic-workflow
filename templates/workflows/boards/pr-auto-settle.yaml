@@ -1,6 +1,6 @@
 version: 1
 name: PR Auto-Settle
-description: Single-trigger graph on github.pr.merged that runs an optional aw-meta post-merge check, settles the card and removes worktrees (never forced) via board_settle, and moves Linear to Done.
+description: Single-trigger graph on github.pr.merged that runs an optional aw-meta post-merge check, settles the card and removes worktrees (never forced) via board_settle, and moves Linear to Done unless the pull request is a partial fix.
 concurrency: queue
 nodes:
   - id: pr_merged
@@ -37,6 +37,22 @@ nodes:
     title: The card has a Linear issue
     config:
       when: "exists(read_card.issueKey)"
+  # why: bug-to-pr links "<pull request URL>#not-proven" as evidence when the judge called the fix partial; merging that pull request must not close the issue (issue 5960)
+  - id: partial_fix
+    type: code
+    title: Is this the pull request of a partial fix
+    config:
+      input: '{"pr": "{{pr_merged.repo}}#{{pr_merged.number}}", "links": {{read_card.links}}}'
+      code: |
+        // why: 'input' mixes text and references, so it arrives as one JSON string, not an object
+        var root = JsonNode.Parse(input!.GetValue<string>())!.AsObject();
+        var mark = "/" + root["pr"]!.GetValue<string>().Replace("#", "/pull/") + "#not-proven";
+        return root["links"]!.AsArray().Any(l => l?["kind"]?.GetValue<string>() == "evidence" && (l?["reference"]?.GetValue<string>() ?? "").EndsWith(mark, StringComparison.OrdinalIgnoreCase));
+  - id: fully_fixed
+    type: condition
+    title: The fix is not partial
+    config:
+      when: "not partial_fix.result"
   - id: move_done
     type: linear_move_state
     title: Move Linear issue to Done
@@ -68,5 +84,10 @@ edges:
   - from: read_card
     to: has_issue
   - from: has_issue
+    to: partial_fix
+    output: "true"
+  - from: partial_fix
+    to: fully_fixed
+  - from: fully_fixed
     to: move_done
     output: "true"

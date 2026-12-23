@@ -57,6 +57,11 @@ public sealed record SindriProfile(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McpProfileSettings? Mcp = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HarnessProfileSettings? Harness = null)
 {
+    /// <summary>The top-level 'remote:' block (issue 5561): whether Sindri keeps the computer awake while remote access is on. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</summary>
+    // why a property: a new positional member changes the public constructor
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RemoteSettings? Remote { get; init; }
+
     /// <summary>The tenant key until team mode.</summary>
     public const string DefaultTenant = "local";
 

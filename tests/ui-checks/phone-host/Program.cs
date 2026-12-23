@@ -98,9 +98,9 @@ internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPho
 
     public void OpenSettings() => say("open-settings");
 
-    public Task<bool> Unlock(UnlockMethod method, CancellationToken cancellationToken)
+    public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken)
     {
-        say("owner-check " + method);
+        say($"owner-check {method}: {reason}");
         return Task.FromResult(true);
     }
 
