@@ -92,7 +92,7 @@ public sealed class LinearConnectionViewTests : FrameHost
     [Fact]
     public Task An_agent_session_gets_no_Linear_row() => OnUi(async () =>
     {
-        Server.LinearConnectionAnswer = RouteAnswer.Problem("library-roots", "session-refused")   // any served 403: the app still hides the row on one;
+        Server.LinearConnectionAnswer = RouteAnswer.Problem("library-roots", "session-refused");   // any served 403: the app still hides the row on one
         var card = Card();
         var (window, _) = ShowSettings(card);
         Assert.True(Find<Control>(window, "LinearSettingsSlot").IsEffectivelyVisible);
