@@ -7,44 +7,150 @@ using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Connections.GitHub;
+using Aw.Sindri.Testing;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
 [Lane(TestLane.Unit)]
 public sealed class BoardClosedIssueSweepTests
 {
+    private static readonly DateTimeOffset _now = KnownInstants.Epoch;
+    private static readonly BoardId _board = BoardId.From("brd_roadmap");
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Archives_closed_github_and_linear_cards_while_leaving_open_handsoff_and_active_run_cards_alone()
+    public async Task Moves_closed_github_and_linear_cards_to_done_while_leaving_open_handsoff_and_active_run_cards_alone()
     {
-        var board = new BoardRow(BoardId.From("brd_roadmap"), "Roadmap", ["Backlog", "To Do", "In Progress", "Done"], "jthorare/agentic-workflow", DateTimeOffset.UnixEpoch);
-        BoardCardRow[] cards =
-        [
-            Card(board.Id, "crd_gh_closed", "Backlog", "GH-5512", handsOff: false),
-            Card(board.Id, "crd_gh_open", "To Do", "GH-5430", handsOff: false),
-            Card(board.Id, "crd_lin_closed", "In Progress", "FRN-8949", handsOff: false),
-            Card(board.Id, "crd_handsoff", "Backlog", "GH-5513", handsOff: true),
-            Card(board.Id, "crd_running", "To Do", "GH-5514", handsOff: false),
-            Card(board.Id, "crd_archived", "Done", "GH-5515", handsOff: false) with { Archived = true },
-        ];
-        var views = new StubViewReader([board], cards, [ActiveRun("crd_running")]);
-        var index = new FakeClosedIssueIndex(["GH-5512", "FRN-8949", "GH-5513", "GH-5514", "GH-5515"]);
-        var writer = new RecordingBoardCards();
+        var rig = new Rig(
+            Card("crd_gh_closed", "Backlog", "GH-5512"),
+            Card("crd_gh_open", "To Do", "GH-5430"),
+            Card("crd_lin_closed", "In Progress", "FRN-8949"),
+            Card("crd_handsoff", "Backlog", "GH-5513") with { HandsOff = true },
+            Card("crd_running", "To Do", "GH-5514"),
+            Card("crd_archived", "Done", "GH-5515") with { Archived = true })
+        {
+            Closed = ["GH-5512", "FRN-8949", "GH-5513", "GH-5514", "GH-5515"],
+            Runs = [ActiveRun("crd_running")],
+        };
 
-        var result = await new BoardClosedIssueSweep(views, index, writer, new PassThroughGate()).Run(Token);
+        Assert.Equal(2, await rig.Run());
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(2, result.Value);
-        Assert.Equal(
-            [("crd_gh_closed", "Done", true, true), ("crd_lin_closed", "Done", true, true)],
-            writer.Moves.Select(static m => (m.Card.Value, m.Column, m.Archive, m.Automated)).OrderBy(static x => x.Value, StringComparer.Ordinal));
-        Assert.DoesNotContain(index.Asked, static r => string.Equals(r.Key, "GH-5513", StringComparison.Ordinal));
-        Assert.DoesNotContain(index.Asked, static r => string.Equals(r.Key, "GH-5514", StringComparison.Ordinal));
-        Assert.DoesNotContain(index.Asked, static r => string.Equals(r.Key, "GH-5515", StringComparison.Ordinal));
+        // why: not archived yet, so the owner sees them in Done for a day
+        Assert.Equal([("crd_gh_closed", "Done", false), ("crd_lin_closed", "Done", false)], rig.Moved);
+        Assert.All(rig.Writer.Moves, static m => Assert.True(m.Automated));
+        Assert.Equal(["FRN-8949", "GH-5430", "GH-5512"], rig.Index.Asked.Select(static r => r.Key).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]          // a card a person made has no issue to close
+    [InlineData("FRN-8949")]    // its issue is still open
+    public async Task A_card_that_stood_in_done_for_a_day_is_archived_where_it_stands(string? issueKey)
+    {
+        var rig = new Rig(Card("crd_done", "done", issueKey));
+
+        Assert.Equal(1, await rig.Run());
+
+        Assert.Equal([("crd_done", "Done", true)], rig.Moved);
+        Assert.Empty(rig.Index.Asked);   // Done says enough: the tracker isn't asked
+    }
+
+    [Fact]
+    public async Task A_card_in_done_for_less_than_a_day_stays()
+    {
+        var rig = new Rig(
+            Card("crd_fresh", "Done", issueKey: null) with { UpdatedAt = _now - BoardClosedIssueSweep.Visible + TimeSpan.FromMinutes(1) },
+            Card("crd_rested", "Done", issueKey: null) with { UpdatedAt = _now - BoardClosedIssueSweep.Visible });
+
+        Assert.Equal(1, await rig.Run());
+
+        Assert.Equal([("crd_rested", "Done", true)], rig.Moved);
+    }
+
+    [Fact]
+    public async Task A_done_card_the_owner_took_over_or_a_run_works_on_stays()
+    {
+        var rig = new Rig(Card("crd_handsoff", "Done", issueKey: null) with { HandsOff = true }, Card("crd_running", "Done", issueKey: null)) { Runs = [ActiveRun("crd_running")] };
+
+        Assert.Equal(0, await rig.Run());
+
+        Assert.Empty(rig.Writer.Moves);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Running, 0)]
+    [InlineData(SessionState.Asking, 0)]
+    [InlineData(SessionState.Idle, 1)]    // the agent's turn ended; a link outlives its session
+    public async Task A_done_card_stays_while_an_agent_works_on_it_or_asks(SessionState state, int archived)
+    {
+        var rig = new Rig(Card("crd_done", "Done", issueKey: null)) { Links = [Link("crd_done")] };
+        rig.Sessions.Publish(new SessionSnapshot([Session(state)], [], [], _now));
+
+        Assert.Equal(archived, await rig.Run());
+    }
+
+    [Fact]
+    public async Task A_done_card_stays_while_an_agent_named_after_its_issue_runs()
+    {
+        var rig = new Rig(Card("crd_named", "Done", "FRN-8949"), Card("crd_other", "Done", "FRN-1"));
+        rig.Sessions.Publish(new SessionSnapshot([Session(SessionState.Running) with { Title = "FRN-8949 census cap" }], [], [], _now));
+
+        Assert.Equal(1, await rig.Run());
+
+        Assert.Equal([("crd_other", "Done", true)], rig.Moved);
+    }
+
+    [Fact]
+    public async Task Without_a_fresh_look_at_the_sessions_a_linked_one_counts_as_working()
+    {
+        var rig = new Rig(Card("crd_linked", "Done", issueKey: null), Card("crd_free", "Done", issueKey: null)) { Links = [Link("crd_linked")] };
+        rig.Sessions.Publish(new SessionSnapshot([Session(SessionState.Idle)], [], [], _now.AddMinutes(-5)));
+
+        Assert.Equal(1, await rig.Run());
+
+        Assert.Equal([("crd_free", "Done", true)], rig.Moved);
+    }
+
+    [Fact]
+    public async Task A_done_card_stays_while_its_pr_is_open_or_nobody_can_say()
+    {
+        var card = Card("crd_done", "Done", issueKey: null) with { PrimaryPr = "acme/app#7" };
+        var open = new Rig(card) { Open = [new OpenPrHead("Acme/app", 7, HeadRepo: null, HeadRef: null)] };
+        var unknown = new Rig(card, Card("crd_no_pr", "Done", issueKey: null)) { Open = null };
+        var merged = new Rig(card) { Open = [new OpenPrHead("acme/app", 8, HeadRepo: null, HeadRef: null)] };
+
+        Assert.Equal((0, 1, 1), (await open.Run(), await unknown.Run(), await merged.Run()));
+        Assert.Equal([("crd_no_pr", "Done", true)], unknown.Moved);
+    }
+
+    [Fact]
+    public async Task A_card_that_changed_since_the_read_stays()
+    {
+        var rig = new Rig(Card("crd_moved", "Done", issueKey: null) with { Version = 0 });   // the gate hands out version 1
+
+        Assert.Equal(0, await rig.Run());
+
+        Assert.Empty(rig.Writer.Moves);
+    }
+
+    [Fact]
+    public async Task A_last_column_with_another_name_is_cleared_only_of_closed_issues()
+    {
+        var rig = new Rig(Card("crd_open", "Live", "GH-1"), Card("crd_no_key", "Live", issueKey: null), Card("crd_closed", "Live", "GH-2"))
+        {
+            Columns = ["To Do", "Live"],
+            Closed = ["GH-2"],
+        };
+
+        Assert.Equal(1, await rig.Run());
+
+        Assert.Equal([("crd_closed", "Live", true)], rig.Moved);
     }
 
     [Fact]
@@ -75,8 +181,12 @@ public sealed class BoardClosedIssueSweepTests
         Assert.Equal(["GH-5512"], result.Value.Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
-    private static BoardCardRow Card(BoardId board, string id, string column, string issueKey, bool handsOff) =>
-        new(BoardCardId.From(id), board, column, $"Title {issueKey}", issueKey, PrimaryPr: null, handsOff, Version: 1, DateTimeOffset.UnixEpoch, BoardCardIds.Local(id));
+    private static BoardCardRow Card(string id, string column, string? issueKey) =>
+        new(BoardCardId.From(id), _board, column, $"Title {id}", issueKey, PrimaryPr: null, HandsOff: false, Version: 1, _now.AddDays(-2), BoardCardIds.Local(id));
+
+    private static SessionLinkRow Link(string card) => new(SessionId.From("s1"), ProjectId: null, IssueKey: null, PrimaryPr: null, BoardCardId.From(card), _now);
+
+    private static ObservedSession Session(SessionState state) => new(new SessionRef(AgentId.From("claude-code"), SessionId.From("s1")), 1, 1, state, default, _now);
 
     private static WorkflowRunRow ActiveRun(string cardId) =>
         new(
@@ -109,10 +219,37 @@ public sealed class BoardClosedIssueSweepTests
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string json) =>
         new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
+    /// <summary>One pass of the sweep over a board, its cards and what the box knows about them.</summary>
+    private sealed class Rig(params BoardCardRow[] cards)
+    {
+        public IReadOnlyList<string> Columns { get; init; } = ["Backlog", "To Do", "In Progress", "Done"];
+        public IReadOnlyList<string> Closed { get; init; } = [];
+        public IReadOnlyList<WorkflowRunRow> Runs { get; init; } = [];
+        public IReadOnlyList<SessionLinkRow> Links { get; init; } = [];
+        public IReadOnlyList<OpenPrHead>? Open { get; init; } = [];
+        public InMemorySessionSnapshot Sessions { get; } = new();
+        public FakeClosedIssueIndex Index => field ??= new FakeClosedIssueIndex(Closed);
+        public RecordingBoardCards Writer { get; } = new();
+        public IEnumerable<(string Card, string Column, bool Archive)> Moved => Writer.Moves.Select(static m => (m.Card.Value, m.Column, m.Archive)).OrderBy(static m => m.Value, StringComparer.Ordinal);
+
+        public async Task<int> Run()
+        {
+            var board = new BoardRow(_board, "Roadmap", Columns, "jthorare/agentic-workflow", DateTimeOffset.UnixEpoch);
+            var views = new StubViewReader([board], cards, Runs, Links);
+            return (await new BoardClosedIssueSweep(views, Index, Writer, new PassThroughGate(), new Heads(Open), Sessions, new FakeTimeProvider(_now)).Run(Token)).Value;
+        }
+    }
+
+    private sealed class Heads(IReadOnlyList<OpenPrHead>? open) : IOpenPrHeads
+    {
+        public ValueTask<Result<IReadOnlyList<OpenPrHead>?>> Open(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(open));
+    }
+
     private sealed class StubViewReader(
         IReadOnlyList<BoardRow> boards,
         IReadOnlyList<BoardCardRow> cards,
-        IReadOnlyList<WorkflowRunRow> runs) : IViewReader
+        IReadOnlyList<WorkflowRunRow> runs,
+        IReadOnlyList<SessionLinkRow> links) : IViewReader
     {
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class =>
@@ -121,6 +258,7 @@ public sealed class BoardClosedIssueSweepTests
                 ViewNames.Boards => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)boards)),
                 ViewNames.BoardCards => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)cards)),
                 ViewNames.WorkflowRuns => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)runs)),
+                ViewNames.SessionLinks => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)links)),
                 _ => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([])),
             };
 
