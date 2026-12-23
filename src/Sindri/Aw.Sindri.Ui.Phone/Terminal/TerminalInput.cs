@@ -147,6 +147,13 @@ internal sealed class TerminalInput
         }
     }
 
+    // The key's name as TerminalSocketMessages reads it: "Ctrl+Alt+Shift+Tab".
+    private static string Name(KeyEventArgs e, bool ctrl) =>
+        (ctrl ? "Ctrl+" : string.Empty)
+        + (e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? "Alt+" : string.Empty)
+        + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? "Shift+" : string.Empty)
+        + e.Key;
+
     private void Pressed(KeyEventArgs e, Action paste)
     {
         if (e.Key == Avalonia.Input.Key.V && e.KeyModifiers.HasFlag(KeyModifiers.Meta))
@@ -157,14 +164,10 @@ internal sealed class TerminalInput
         }
 
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || _ctrl.IsChecked == true;
-        var name = (ctrl ? "Ctrl+" : string.Empty)
-            + (e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? "Alt+" : string.Empty)
-            + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? "Shift+" : string.Empty)
-            + e.Key;
 
         // why: with Ctrl on, a soft keyboard's letter arrives as text only, and is turned into the chord there
         var letter = e.Key is >= Avalonia.Input.Key.A and <= Avalonia.Input.Key.Z;
-        if ((letter && e.KeyModifiers == KeyModifiers.None) || TerminalSocketMessages.FromKey(name, text: null) is not { } message)
+        if ((letter && e.KeyModifiers == KeyModifiers.None) || TerminalSocketMessages.FromKey(Name(e, ctrl), text: null) is not { } message)
         {
             return;
         }
