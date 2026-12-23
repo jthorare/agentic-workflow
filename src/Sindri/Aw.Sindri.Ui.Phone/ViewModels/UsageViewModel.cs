@@ -31,7 +31,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets a value indicating whether Sindri was read and nobody is out.</summary>
     public bool IsEmpty { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    /// <summary>Gets why the last read failed or was incomplete, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what reads again.</summary>
@@ -49,7 +49,13 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             var home = await _api.Home(_address(), after, CancellationToken.None).ConfigureAwait(true);
             if (home.IsError)
             {
-                (IsLoading, Problem) = (false, home.Error.Message);
+                (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
+                return;
+            }
+
+            if (LaneProblem(home.Value) is { } problem)
+            {
+                (IsLoading, IsEmpty, Problem) = (false, false, problem);
                 return;
             }
 
@@ -61,6 +67,17 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
         _read = true;
         Stops = stops;
-        (IsLoading, IsEmpty, Problem) = (false, stops.Count == 0, null);
+        Problem = after is null ? null : "Only the first five pages of Home were checked. More agents may be out of usage.";
+        IsEmpty = stops.Count == 0 && Problem is null;
+        IsLoading = false;
+    }
+
+    private static string? LaneProblem(HomeView home)
+    {
+        var lanes = home.Sources?.FirstOrDefault(static source => string.Equals(source.Name, "home-lanes", StringComparison.Ordinal));
+        return lanes is not null && (string.Equals(lanes.State, "unavailable", StringComparison.Ordinal)
+            || string.Equals(lanes.State, "stale", StringComparison.Ordinal))
+            ? lanes.Reason ?? "Sindri couldn't refresh agent usage."
+            : null;
     }
 }
