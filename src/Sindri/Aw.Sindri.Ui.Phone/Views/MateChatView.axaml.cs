@@ -63,7 +63,9 @@ internal sealed partial class MateChatView : UserControl
     {
         if (e.Action == NotifyCollectionChangedAction.Add && !_follows)
         {
-            _chat?.HasNew = true;
+            // why: the new line isn't laid out yet, so this is about the place before it
+            _follows = IsAtEnd;
+            _chat?.HasNew = !_follows;
         }
     }
 
@@ -81,7 +83,6 @@ internal sealed partial class MateChatView : UserControl
 
         if (IsAtEnd)
         {
-            _follows = true;
             _chat?.HasNew = false;
         }
     }
