@@ -108,9 +108,9 @@ public static partial class TmuxAllowlist
         };
     }
 
-    // A control client that leaves the window's size alone, on one session named exactly.
+    // A control client that leaves the window's size and the session's environment (-E) alone, on one session named exactly.
     private static string? ControlAttach(string[] args) =>
-        args is ["-C", "attach-session", "-f", "ignore-size,pause-after=5", "-t", ['=', ..] target] ? Target(target) : "-u takes only the control attach that keeps the size";
+        args is ["-C", "attach-session", "-E", "-f", "ignore-size,pause-after=5", "-t", ['=', ..] target] ? Target(target) : "-u takes only the control attach that keeps the size";
 
     private static bool IsKey(string key) => _keys.Contains(key) || ModifiedKey.IsMatch(key);
 

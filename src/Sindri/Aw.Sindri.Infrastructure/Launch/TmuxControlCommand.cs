@@ -11,10 +11,10 @@ internal static class TmuxControlCommand
 {
     private const int BytesPerLine = 256;
 
-    /// <summary>The arguments after 'tmux -L &lt;socket&gt;' that attach a control client which leaves the window's size alone.</summary>
+    /// <summary>The arguments after 'tmux -L &lt;socket&gt;' that attach a control client which leaves the window's size and, with '-E', the session's environment alone.</summary>
     /// <param name="session">The session name.</param>
     /// <returns>The arguments.</returns>
-    public static IReadOnlyList<string> Attach(string session) => ["-u", "-C", "attach-session", "-f", "ignore-size,pause-after=5", "-t", "=" + session];
+    public static IReadOnlyList<string> Attach(string session) => ["-u", "-C", "attach-session", "-E", "-f", "ignore-size,pause-after=5", "-t", "=" + session];
 
     /// <summary>The calls that type <paramref name="text"/> as its UTF-8 bytes, in order.</summary>
     /// <param name="pane">The pane id.</param>

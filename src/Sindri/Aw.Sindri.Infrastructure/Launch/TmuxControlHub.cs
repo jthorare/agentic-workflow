@@ -77,7 +77,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
             }
 
             // one that stayed up for a minute was healthy: its loss starts the pauses again
-            var healthy = viewed.Pause > TimeSpan.Zero && time.GetElapsedTime(viewed.TriedAt) >= _longestPause;
+            var healthy = viewed.Attachment is { UpAt: { } up } last && time.GetElapsedTime(up, last.LostAt ?? time.GetTimestamp()) >= _longestPause;
             var doubled = viewed.Pause + viewed.Pause;
             viewed.Pause = viewed.Pause == TimeSpan.Zero || healthy ? _firstPause : doubled < _longestPause ? doubled : _longestPause;
             viewed.TriedAt = time.GetTimestamp();
@@ -88,7 +88,24 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     // Too soon after the last try, or as many clients as may run already do.
     private bool Waits(Viewed viewed) =>
         (viewed.Pause > TimeSpan.Zero && time.GetElapsedTime(viewed.TriedAt) < viewed.Pause)
-        || _viewed.Values.Where(static v => v.Attachment is { Client.Closed: false }).Take(cap).Count() >= cap;
+        || (_viewed.Values.Where(static v => v.Attachment is { Client.Closed: false }).Take(cap).Count() >= cap && !EndAnUnwatched());
+
+    // A client nobody views gives its place to a session somebody opens.
+    private bool EndAnUnwatched()
+    {
+        foreach (var (key, viewed) in _viewed)
+        {
+            if (viewed is { Leases.Count: 0, Attachment: { Client.Closed: false } attachment })
+            {
+                viewed.Unwatched?.Dispose();
+                _ = _viewed.Remove(key);
+                attachment.End();
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Ends every client's process: Sindri is stopping.</summary>
     public void Dispose()
@@ -186,7 +203,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     {
         var errors = process.StandardError.ReadToEndAsync();
         var attached = await attachment.Client.Ready.ConfigureAwait(false);
-        attachment.Up = attached;
+        attachment.UpAt = attached ? time.GetTimestamp() : null;
         if (!attached)
         {
             var why = (await errors.ConfigureAwait(false)).Trim();
@@ -202,6 +219,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     private async Task Finish(Attachment attachment, Process process, (string Socket, bool IsPath, string Session) key)
     {
         await attachment.Client.Ended.ConfigureAwait(false);
+        attachment.LostAt = time.GetTimestamp();
         Tell(key, pane: null);
         _ = await attachment.Attached.ConfigureAwait(false);
         await process.WaitForExitAsync().ConfigureAwait(false);
@@ -237,18 +255,18 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     /// <summary>One client process and what reads it.</summary>
     internal sealed class Attachment(Process process, TmuxControlClient client)
     {
-        private volatile bool _up;
-
         public TmuxControlClient Client { get; } = client;
 
         public Task<bool> Attached { get; set; } = Task.FromResult(false);
 
-        /// <summary>Gets or sets a value indicating whether tmux took the attach.</summary>
-        public bool Up
-        {
-            get => _up;
-            set => _up = value;
-        }
+        /// <summary>Gets or sets when tmux took the attach, or null while it has not.</summary>
+        public long? UpAt { get; set; }
+
+        /// <summary>Gets or sets when the client was gone, or null while it lives.</summary>
+        public long? LostAt { get; set; }
+
+        /// <summary>Gets a value indicating whether tmux took the attach.</summary>
+        public bool Up => UpAt is not null;
 
         public void End() => Kill(process);
     }
