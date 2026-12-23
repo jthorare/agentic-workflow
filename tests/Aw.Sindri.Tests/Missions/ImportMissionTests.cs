@@ -11,11 +11,11 @@ namespace Aw.Sindri.Tests.Missions;
 [Lane(TestLane.Unit)]
 public sealed class ImportMissionTests
 {
-    private static async System.Threading.Tasks.Task<Aw.Kernel.Result<MissionImported>> Import(ImportMissionRequest request) =>
+    private static async Task<Aw.Kernel.Result<MissionImported>> Import(ImportMissionRequest request) =>
         await new ImportMissionService(new MissionPlanReader(), new FakeMissionStore()).Handle(request, TestContext.Current.CancellationToken);
 
     [Fact]
-    public async System.Threading.Tasks.Task Hand_written_packet_imports()
+    public async Task Hand_written_packet_imports()
     {
         var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\"")));
 
@@ -25,7 +25,7 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Import_never_sets_merge()
+    public async Task Import_never_sets_merge()
     {
         var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), mergeSuggest: "auto"));
 
@@ -33,7 +33,7 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Import_refuses_cycle()
+    public async Task Import_refuses_cycle()
     {
         var result = await Import(Request(Task("S1", "\"S2\"", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\"")));
 
@@ -43,7 +43,7 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Two_tasks_with_one_id_are_refused_and_named()
+    public async Task Two_tasks_with_one_id_are_refused_and_named()
     {
         var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S1", "", "\"src/b.cs\"")));
 
@@ -53,7 +53,7 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Import_allows_a_listed_shared_file()
+    public async Task Import_allows_a_listed_shared_file()
     {
         var both = "\"src/Usage.cs\"";
 
@@ -63,7 +63,7 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Overlap_refusal_names_both_stages_file_and_key()
+    public async Task Overlap_refusal_names_both_stages_file_and_key()
     {
         var both = "\"src/a.cs\"";
 
@@ -74,7 +74,7 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Missing_plan_files_are_named()
+    public async Task Missing_plan_files_are_named()
     {
         var request = Valid() with { PlanFiles = new Dictionary<string, string>(StringComparer.Ordinal) };
 
@@ -82,24 +82,24 @@ public sealed class ImportMissionTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Wrong_field_is_refused_with_its_file_and_path() =>
+    public async Task Wrong_field_is_refused_with_its_file_and_path() =>
         await Refused(With("plan/mission.json", """{"schemaVersion":1,"cards":{}}"""), "SND-MISSION-015", "plan/mission.json", "goal");
 
     // schemas/packets/mission-decisions.schema.json, not the unrelated decisions.schema.json.
     [Fact]
-    public async System.Threading.Tasks.Task Wrong_decisions_file_names_the_mission_decisions_schema() =>
+    public async Task Wrong_decisions_file_names_the_mission_decisions_schema() =>
         await Refused(With("plan/decisions.json", """{"schemaVersion":1}"""), "SND-MISSION-015", "plan/decisions.json", "mission-decisions.schema.json");
 
     [Fact]
-    public async System.Threading.Tasks.Task Stage_without_a_card_is_refused() =>
+    public async Task Stage_without_a_card_is_refused() =>
         await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md"}}"""), "SND-MISSION-015", "S2", "cards.S2");
 
     [Fact]
-    public async System.Threading.Tasks.Task Card_path_outside_the_packet_is_refused() =>
+    public async Task Card_path_outside_the_packet_is_refused() =>
         await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md","S2":"../secret.md"}}"""), "SND-MISSION-015", "S2");
 
     [Fact]
-    public async System.Threading.Tasks.Task Null_task_is_refused_before_graph_checks() =>
+    public async Task Null_task_is_refused_before_graph_checks() =>
         await Refused(With("plan/tasks.json", """{"schemaVersion":1,"workstreams":[],"tasks":[null]}"""),
             "SND-MISSION-015", "plan/tasks.json");
 
@@ -107,24 +107,24 @@ public sealed class ImportMissionTests
     [InlineData("null")]
     [InlineData("""{"id":" ","text":"ok"}""")]
     [InlineData("""{"id":"D1","text":" "}""")]
-    public async System.Threading.Tasks.Task Invalid_decision_is_refused(string decision) =>
+    public async Task Invalid_decision_is_refused(string decision) =>
         await Refused(With("plan/decisions.json", $$"""{"schemaVersion":1,"decisions":[{{decision}}]}"""),
             "SND-MISSION-015", "plan/decisions.json", "decisions[0]");
 
     [Theory]
     [InlineData("""{"S1":null,"S2":"prs/pr-02.md"}""", "cards.S1")]
     [InlineData("""{"S1":"prs/pr-01.md","S2":"prs/pr-02.md","bad":"extra.md"}""", "cards.bad")]
-    public async System.Threading.Tasks.Task Invalid_card_entry_is_refused(string cards, string field) =>
+    public async Task Invalid_card_entry_is_refused(string cards, string field) =>
         await Refused(With("plan/mission.json", $$"""{"schemaVersion":1,"goal":"g","cards":{{cards}}}"""),
             "SND-MISSION-015", "plan/mission.json", field);
 
     [Fact]
-    public async System.Threading.Tasks.Task Invalid_unused_merge_suggestion_is_refused() =>
+    public async Task Invalid_unused_merge_suggestion_is_refused() =>
         await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{},"mergeSuggest":{"S3":"yes"}}"""),
             "SND-MISSION-015", "mergeSuggest.S3");
 
     [Fact]
-    public async System.Threading.Tasks.Task Card_limit_counts_utf8_bytes()
+    public async Task Card_limit_counts_utf8_bytes()
     {
         var atLimit = new string('é', 32 * 1024);
 
@@ -142,7 +142,7 @@ public sealed class ImportMissionTests
         return request with { PlanFiles = new Dictionary<string, string>(request.PlanFiles, StringComparer.Ordinal) { [file] = text } };
     }
 
-    private static async System.Threading.Tasks.Task Refused(ImportMissionRequest request, string code, params string[] parts)
+    private static async Task Refused(ImportMissionRequest request, string code, params string[] parts)
     {
         var result = await Import(request);
 
