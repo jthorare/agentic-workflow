@@ -89,14 +89,10 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     {
         var config = prepared.Config;
         var agentConfig = new RunAgentConfig(config.Repo, [], config.Agent, Prompt: string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), config.Timeout, config.Connections, Wall: null);
-        if (prepared.Node.Pivot)
+        agentConfig = prepared.Node.Pivot ? agentConfig with { Agent = AgentNodeLaunching.PivotAgent(prepared.Node.From) } : agentConfig;
+        if (prepared.Node.Pivot && await StillRunning(prepared.Node, address, cancellationToken).ConfigureAwait(false) is { } running)
         {
-            if (await placing.StopFirst(prepared.Node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running)
-            {
-                return Failed(input, running);
-            }
-
-            agentConfig = agentConfig with { Agent = AgentNodeLaunching.PivotAgent(prepared.Node.From) };
+            return Failed(input, running);
         }
 
         var placed = await placing.Place(agentConfig, read.Run, cancellationToken).ConfigureAwait(false);
@@ -107,34 +103,52 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
         var target = SkillLaunches.TargetOf(placed.Value.Target.Agent);
         var launch = prepared.Loaded.LaunchWith(target, prepared.Text) with { FileOnly = prepared.FileOnly };
-        var pushApproved = prepared.Loaded.Manifest.Pushes && !launch.Trial && placed.Value.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
+        var pushApproved = MayPush(prepared, launch, placed.Value.RepoAllowsPush, read.Run.Mode);
         var branch = await Resolver.ResolveForLaunch(placed.Value.Target.RepoPath, prepared.Text, cancellationToken).ConfigureAwait(false);
         if (branch.IsError)
         {
             return Failed(input, branch.Error);
         }
 
-        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved) with { PrHeadBranch = branch.Value };
         var continued = ContinuedStep.Of(read.Run.Trigger, address.Node, address.ItemIndex);
-        request = continued?.Apply(request) ?? request;
-        if (prepared.Node.Pivot)
-        {
-            var handoff = "\n\n" + AgentNodeLaunching.Handoff(prepared.Node).Render();
-            // why: RunSkillLaunches.RequestFor always sets the Step and the Task
-            request = request with
-            {
-                Launch = address.PivotLaunch(),
-                Step = request.Step! with { Brief = request.Step.Brief + handoff },
-                Task = request.Task! with { Brief = request.Task.Brief + handoff },
-            };
-        }
-
+        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved) with { PrHeadBranch = branch.Value };
+        request = Handed(continued?.Apply(request) ?? request, prepared.Node, address);
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
-        var watch = launched.Failure is null && !launched.Waiting
-            ? new SkillWatch(request.Launch.Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt) { ReportVersion = config.ReportVersion }
-            : null;
+        var watch = WatchOf(read.Run, prepared, request, launched, placed.Value.Target);
         return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch, Publication: pushApproved ? PublicationOf(prepared, placed.Value.Target.RepoPath) : null);
     }
+
+    // a trial, a test run and a repo that forbids pushes never push
+    private static bool MayPush(Prepared prepared, SkillLaunch launch, bool repoAllows, string mode) =>
+        prepared.Loaded.Manifest.Pushes && !launch.Trial && repoAllows && !string.Equals(mode, WorkflowRunMode.Test, StringComparison.Ordinal);
+
+    // the earlier session is stopped before a continuation takes its worktree; why it could not be, or null
+    private ValueTask<Error?> StillRunning(AgentNodeRef node, NodeRunAddress address, CancellationToken cancellationToken) =>
+        placing.StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken);
+
+    // a continuation on another agent gets its own launch id and is told what the first one did
+    private static LaunchRequest Handed(LaunchRequest request, AgentNodeRef node, NodeRunAddress address)
+    {
+        if (!node.Pivot)
+        {
+            return request;
+        }
+
+        var handoff = "\n\n" + AgentNodeLaunching.Handoff(node).Render();
+        // why: RunSkillLaunches.RequestFor always sets the Step and the Task
+        return request with
+        {
+            Launch = address.PivotLaunch(),
+            Step = request.Step! with { Brief = request.Step.Brief + handoff },
+            Task = request.Task! with { Brief = request.Task.Brief + handoff },
+        };
+    }
+
+    // only a session that started has a result to watch
+    private static SkillWatch? WatchOf(WorkflowRun run, Prepared prepared, LaunchRequest request, AgentLaunched launched, AgentStepTarget target) =>
+        launched.Failure is null && !launched.Waiting
+            ? new(request.Launch.Value, target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? target.RepoPath, run.StartedAt) { ReportVersion = prepared.Config.ReportVersion }
+            : null;
 
     // The one skill whose success claims a change to the PR. Asked only of a launch that may push: a trial, a test run and a repo that forbids pushes have no push to wait for.
     private static PrPublication? PublicationOf(Prepared prepared, string repoPath) =>

@@ -39,32 +39,24 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         {
             heartbeat();
             prompted = LastPrompt(id, prompted);
-            var state = await sessions.Watch(id, cancellationToken).ConfigureAwait(false);
-            if (state.IsError)
+            var state = await State(id, cancellationToken).ConfigureAwait(false);
+            if (!state.IsLive)
             {
-                throw new InvalidOperationException($"{state.Error.Code}: {state.Error.Message}");   // retried: the facts could not be read this time
-            }
-
-            if (!state.Value.IsLive)
-            {
-                var ended = first ? state.Value with { FoundEnded = true } : state.Value;
+                var ended = first ? state with { FoundEnded = true } : state;
                 return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block, watch.Launch);
             }
 
             first = false;
             if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
             {
-                var written = FinalResult(watch, resultFile, handled, prompted);   // why: a finished result stands, whatever stopped the session
-                return written.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed
-                    ? Ended(state.Value, written, watch.Block)
-                    : new SkillNodeEnded(new AgentSessionState(why), Outcome: null, Outputs: null, Failure: null);
+                return Switched(why, state, FinalResult(watch, resultFile, handled, prompted), watch.Block);
             }
 
-            if (files.TurnEndedAt(id) is { } turn && turn != handled && !files.ToolRunning(id) && clock.GetUtcNow() - turn >= SkillStepWatching.Settle)
+            if (SettledTurn(id, handled) is { } turn)
             {
                 if (await TurnEnded(watch, resultFile, turn, handled, cancellationToken).ConfigureAwait(false) is { } decision)
                 {
-                    return Ended(state.Value, decision, watch.Block, watch.Launch);
+                    return Ended(state, decision, watch.Block, watch.Launch);
                 }
 
                 handled = turn;
@@ -73,6 +65,24 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private async ValueTask<AgentSessionState> State(LaunchId id, CancellationToken cancellationToken)
+    {
+        var state = await sessions.Watch(id, cancellationToken).ConfigureAwait(false);
+        return state.IsError
+            ? throw new InvalidOperationException($"{state.Error.Code}: {state.Error.Message}")   // retried: the facts could not be read this time
+            : state.Value;
+    }
+
+    // why: a finished result stands, whatever stopped the session
+    private static SkillNodeEnded Switched(AgentSessionEnd why, AgentSessionState state, SkillResultDecision written, SkillBlockManifest block) =>
+        written.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed
+            ? Ended(state, written, block)
+            : new SkillNodeEnded(new AgentSessionState(why), Outcome: null, Outputs: null, Failure: null);
+
+    // a turn end not yet read, with no tool running, that has had time to settle
+    private DateTimeOffset? SettledTurn(LaunchId id, DateTimeOffset? handled) =>
+        files.TurnEndedAt(id) is { } turn && turn != handled && !files.ToolRunning(id) && clock.GetUtcNow() - turn >= SkillStepWatching.Settle ? turn : null;
 
     // The session's end deletes the launch's marker files, so the last prompt is kept from while it lived.
     private DateTimeOffset? LastPrompt(LaunchId launch, DateTimeOffset? seen) => files.PromptedAt(launch) ?? seen;

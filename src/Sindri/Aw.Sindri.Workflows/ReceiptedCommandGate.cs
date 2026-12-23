@@ -38,9 +38,7 @@ internal sealed class ReceiptedCommandGate(ICommandGatePort live, ICommandReceip
         try
         {
             var run = await live.Run(ask, cancellationToken).ConfigureAwait(false);
-            var (status, exit) = run.IsError ? ("failed", (int?)null)
-                : run.Value.TimedOut ? ("timed_out", run.Value.ExitCode)
-                : (run.Value.ExitCode == 0 ? "succeeded" : "failed", run.Value.ExitCode);
+            var (status, exit) = Ended(run);
             _ = await receipts.Finish(step, status, exit, CancellationToken.None).ConfigureAwait(false);   // why: a receipt left 'started' reads as interrupted, never as done
             finished = true;
             return run;
@@ -53,4 +51,9 @@ internal sealed class ReceiptedCommandGate(ICommandGatePort live, ICommandReceip
             }
         }
     }
+
+    private static (string Status, int? Exit) Ended(Result<CommandGateRun> run) =>
+        run.IsError ? ("failed", null)
+        : run.Value.TimedOut ? ("timed_out", run.Value.ExitCode)
+        : (run.Value.ExitCode == 0 ? "succeeded" : "failed", run.Value.ExitCode);
 }

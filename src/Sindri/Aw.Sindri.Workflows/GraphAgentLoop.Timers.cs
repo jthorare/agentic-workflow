@@ -69,15 +69,7 @@ internal sealed partial class GraphAgentLoop
             // why: the wait names the follow-up before it is launched, so a cancel closes the session being started and not the ended one
             var ended = wait.Launch;
             wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(WorkflowTimerId.From(timer)).Value;
-            TimerResumed resumed;
-            do
-            {
-                await Workflow.WaitConditionAsync(() => !wait.TakenOver).ConfigureAwait(true);   // a takeover while the session cap is full holds the next try
-                resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, ended), _agentLaunch).ConfigureAwait(true);
-                Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: as for a launch, the catch in Run closes the session
-            }
-            while (resumed.Launched.Launched.Waiting);
-
+            var resumed = await Resume(wait, reference, timer, ended).ConfigureAwait(true);
             if (resumed.Launched.Launched.Failure is not { } failure)
             {
                 if (wait.TakenOver)
@@ -98,6 +90,20 @@ internal sealed partial class GraphAgentLoop
                 return new Parked(new AgentNodeEnding(Outputs: null, $"a timer fired but the agent could not be started again: {failure.Text}"), Resumed: null);
             }
         }
+    }
+
+    private static async Task<TimerResumed> Resume(AgentWait wait, AgentNodeRef reference, string timer, string ended)
+    {
+        TimerResumed resumed;
+        do
+        {
+            await Workflow.WaitConditionAsync(() => !wait.TakenOver).ConfigureAwait(true);   // a takeover while the session cap is full holds the next try
+            resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, ended), _agentLaunch).ConfigureAwait(true);
+            Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: as for a launch, the catch in Run closes the session
+        }
+        while (resumed.Launched.Launched.Waiting);
+
+        return resumed;
     }
 
     private sealed record Parked(AgentNodeEnding? Ending, TimerResumed? Resumed);

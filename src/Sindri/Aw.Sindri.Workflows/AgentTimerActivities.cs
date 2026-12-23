@@ -88,7 +88,7 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
         var launched = await launching.StopFirst(LaunchId.From(previousLaunch), cancel).ConfigureAwait(false) is { } running
             ? NotStarted(running.Code, running.Message)
             : previous?.ResumableId is { } session
-                ? await ResumeUnlessHandsOff(node, found.Run, launch, session, Line(found), cancel).ConfigureAwait(false)
+                ? await ResumeUnlessHandsOff(found, node, launch, session, cancel).ConfigureAwait(false)
                 : NotStarted(SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started");
         if (launched.Failure is { } failure)
         {
@@ -104,9 +104,10 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
     }
 
     // The card's lock is held over the check and the launch, as for a run's start. Any other card error retries the activity.
-    private async Task<AgentLaunched> ResumeUnlessHandsOff(AgentNodeRef node, WorkflowRunId run, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
+    private async Task<AgentLaunched> ResumeUnlessHandsOff(WorkflowTimer timer, AgentNodeRef node, LaunchId launch, SessionId session, CancellationToken cancellationToken)
     {
-        var row = GraphFailures.Value(await runs.Get(run, cancellationToken).ConfigureAwait(false));
+        var line = Line(timer);
+        var row = GraphFailures.Value(await runs.Get(timer.Run, cancellationToken).ConfigureAwait(false));
         if (cards is null || CardBoundRun.CardOf(row.Trigger) is not { } card)
         {
             return await launching.Resume(node, launch, session, line, cancellationToken).ConfigureAwait(false);

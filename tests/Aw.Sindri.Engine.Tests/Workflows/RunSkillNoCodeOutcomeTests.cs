@@ -48,7 +48,7 @@ public sealed class RunSkillNoCodeOutcomeTests
         var address = NodeRunAddress.Of(WorkflowRunId.From("fix@1:1"), NodeId.From("fix"), 0);
         var closed = new AgentNodeClosed(Tokens: 1, EmptyDiff: false, Commit: "abc", AgentSession: null) { Unpublished = true };
 
-        var outcome = GraphAgentLoop.FinishSkill(input: null, new AgentNodeEnding("{}", Failure: null), "no_code", address, closed, pushes: false, branch: "work/x");
+        var outcome = GraphAgentLoop.FinishSkill(new GraphAgentLoop.SkillFinish(Input: null, new AgentNodeEnding("{}", Failure: null), "no_code", address, closed) { Branch = "work/x" });
 
         Assert.Equal(NodeRunStatus.Failed, outcome.Status);
         Assert.Contains("ready to publish, not finished", outcome.Error, StringComparison.Ordinal);

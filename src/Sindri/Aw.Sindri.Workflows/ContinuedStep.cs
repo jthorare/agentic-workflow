@@ -20,19 +20,20 @@ internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
     {
         try
         {
-            return itemIndex == 0
-                && JsonNode.Parse(trigger) is JsonObject parsed
-                && parsed["continue"] is JsonObject saved
-                && string.Equals(parsed["fromNode"]?.ToString(), node.Value, StringComparison.Ordinal)
-                && WorkflowRunId.TryFrom(saved["origin"]?.ToString() ?? string.Empty, out var origin)
-                    ? new ContinuedStep(NodeRunAddress.Of(origin, node), saved["previous"]?.ToString() ?? string.Empty)
-                    : null;
+            return itemIndex == 0 && JsonNode.Parse(trigger) is JsonObject parsed ? From(parsed, node) : null;
         }
         catch (JsonException)   // boundary: a stored trigger that is not JSON continues nothing
         {
             return null;
         }
     }
+
+    private static ContinuedStep? From(JsonObject trigger, NodeId node) =>
+        trigger["continue"] is JsonObject saved
+        && string.Equals(trigger["fromNode"]?.ToString(), node.Value, StringComparison.Ordinal)
+        && WorkflowRunId.TryFrom(saved["origin"]?.ToString() ?? string.Empty, out var origin)
+            ? new ContinuedStep(NodeRunAddress.Of(origin, node), saved["previous"]?.ToString() ?? string.Empty)
+            : null;
 
     /// <summary>The same launch on the earlier worktree and branch, told to finish and not to start over.</summary>
     /// <param name="request">The launch a fresh run of the step would make.</param>

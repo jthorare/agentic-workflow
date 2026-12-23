@@ -28,8 +28,7 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             return AgentSessionEnd.SwitchRequested;
         }
 
-        var limited = files.TurnLimitAt(launch) is not null
-            || (codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since));
+        var limited = Limited(launch);
         if (!limited)
         {
             return null;
@@ -41,4 +40,8 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             ? AgentSessionEnd.UsageLimit
             : null;
     }
+
+    private bool Limited(LaunchId launch) =>
+        files.TurnLimitAt(launch) is not null
+        || (codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since));
 }

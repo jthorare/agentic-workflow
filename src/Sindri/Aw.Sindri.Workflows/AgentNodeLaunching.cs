@@ -65,7 +65,15 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), input.Text, parsed.Value.Timeout, InputCut: input.Cut, TestOutput: GraphTestWalk.AgentOutput(parsed.Value, address.WorkBranch));
         }
 
-        var run = parsed.Value;
+        return await Start(read, node, parsed.Value, input, cancellationToken).ConfigureAwait(false);
+    }
+
+    // places and launches a node run whose config was read
+    private async Task<AgentNodeLaunched> Start(AgentNodeRead read, AgentNodeRef node, RunAgentConfig config, Fitted input, CancellationToken cancellationToken)
+    {
+        var row = read.Run;
+        var address = NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex);
+        var run = config;
         if (node.Pivot)
         {
             if (await StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running)
@@ -92,7 +100,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
         var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
-        return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
+        return new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 
     /// <summary>Starts an ended node's agent again with its saved context (issue 5555): the same worktree, policy and model as its launch, under the follow-up launch id.</summary>

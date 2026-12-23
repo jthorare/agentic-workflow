@@ -80,7 +80,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton(static provider => new GraphRunItemRepair(provider.GetService<IRunItemRepair>(), provider.GetRequiredService<ILogger<GraphRunItemRepair>>()))
             .AddSingleton(static provider => new GraphRunBoardOutcome(provider.GetService<IBoardRunOutcomes>(), provider.GetRequiredService<ILogger<GraphRunBoardOutcome>>()))
             .AddSingleton<GraphRunAftermath>()
-            .AddSingleton<GraphRunActivities>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
+            .AddSingleton<RunBudgets>().AddSingleton<GraphRunActivities>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
     }
 
     // why: a test run walks these same blocks through ports that record their writes (spec 2026-11-12 §5.1), so the live registry is never a second copy; a read-only port (the clock, the code runner, the result reader, the loop limits) is passed as it is

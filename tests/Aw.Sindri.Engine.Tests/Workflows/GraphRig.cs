@@ -69,7 +69,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log }
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
-            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunAftermath(new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), new GraphRunBoardOutcome(BoardOutcomes, NullLogger<GraphRunBoardOutcome>.Instance)), Budgets, FrozenBudgets))
+            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunAftermath(new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), new GraphRunBoardOutcome(BoardOutcomes, NullLogger<GraphRunBoardOutcome>.Instance)), new RunBudgets(Budgets, FrozenBudgets)))
             .AddAllActivities(new GraphBlockActivities(registry, Runs, Workflows));
         if (agents is not null)
         {
