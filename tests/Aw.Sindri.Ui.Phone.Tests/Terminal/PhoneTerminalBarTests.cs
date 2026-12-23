@@ -98,10 +98,11 @@ public sealed class PhoneTerminalBarTests
     {
         var words = button.GetVisualDescendants().OfType<TextBlock>().Single();
         var text = words.TextLayout.HitTestTextRange(0, ((string)button.Content!).Length).Aggregate(static (all, part) => all.Union(part));
-        var middle = words.TranslatePoint(text.Center + new Point(words.Padding.Left, words.Padding.Top), button)!.Value;
-        var (x, y) = (middle.X - (button.Bounds.Width / 2), middle.Y - (button.Bounds.Height / 2));
+        var drawn = new Rect(words.TranslatePoint(text.Position + new Point(words.Padding.Left, words.Padding.Top), button)!.Value, text.Size);
+        var (x, y) = (drawn.Center.X - (button.Bounds.Width / 2), drawn.Center.Y - (button.Bounds.Height / 2));
         Assert.True(Math.Abs(x) <= most && Math.Abs(y) <= most, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is {x:0.0} right of and {y:0.0} below the middle"));
-        Assert.True(text.Width <= words.Bounds.Width + 0.5 && text.Height <= words.Bounds.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is cut off"));
+        Assert.True(text.Width <= words.Bounds.Width + 0.5 && text.Height <= words.Bounds.Height + 0.5, $"\"{button.Content}\" is cut off by its own box");
+        Assert.True(new Rect(button.Bounds.Size).Inflate(0.5).Contains(drawn), $"\"{button.Content}\" is cut off by the button");
     }
 
     private static async Task Until(Func<bool> seen)
