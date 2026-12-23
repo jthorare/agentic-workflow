@@ -184,6 +184,31 @@ public sealed class McpGatewayBridgeTests
         Assert.Equal(-32603, (int)reply["error"]!["code"]!);
     }
 
+    [Fact]
+    public async Task The_output_of_a_running_bridge_can_be_read_while_it_is_written()
+    {
+        using var output = new SharedWriter();
+        var line = new string('x', 100);
+        var writing = Task.Run(
+            async () =>
+            {
+                for (var i = 0; i < 20_000; i++)
+                {
+                    await output.WriteLineAsync(line);
+                }
+            },
+            Token);
+
+        do
+        {
+            _ = output.ToString();
+        }
+        while (!writing.IsCompleted);
+
+        await writing;
+        Assert.Equal(20_000, Lines(output.ToString()).Length);
+    }
+
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -209,6 +234,8 @@ public sealed class McpGatewayBridgeTests
 
         Assert.True(done(), "the bridge did not reach the expected output in 4 s");
     }
+
+    private sealed class SharedWriter : StringWriter;
 
     private sealed record Seen(string Path, string? Repo, string Method);
 
