@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Missions;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Tests.Missions;
 [Lane(TestLane.Unit)]
 public sealed class ImportMissionTests
 {
-    private static async Task<Aw.Kernel.Result<MissionImported>> Import(ImportMissionRequest request) =>
+    private static async Task<Result<MissionImported>> Import(ImportMissionRequest request) =>
         await new ImportMissionService(new MissionPlanReader(), new FakeMissionStore()).Handle(request, TestContext.Current.CancellationToken);
 
     [Fact]

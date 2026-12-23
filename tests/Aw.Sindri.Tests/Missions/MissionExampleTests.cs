@@ -9,7 +9,7 @@ namespace Aw.Sindri.Tests.Missions;
 public sealed class MissionExampleTests
 {
     [Fact]
-    public async System.Threading.Tasks.Task Example_packet_imports()
+    public async Task Example_packet_imports()
     {
         var root = Path.Combine(RepoRoot(), "tests", "fixtures", "missions", "example");
         var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
