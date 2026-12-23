@@ -16,12 +16,16 @@ public sealed class FakeCodeIndex : ICodeIndex
     private readonly Dictionary<RepoName, Repo> _repos = [];
     private readonly List<CodeIndexScope> _scopes = [];
     private readonly List<RepoName> _embeds = [];
+    private readonly List<(RepoName Repo, CommitSha Commit)> _builds = [];
     private readonly HashSet<RepoName> _buildable = [];
     private readonly HashSet<RepoName> _stampFailing = [];
     private readonly Dictionary<RepoName, (string Stored, string Current)> _stamps = [];
 
     /// <summary>The scopes the calls came with, in order (a test asserts a session's scope held only its repo).</summary>
     public IReadOnlyList<CodeIndexScope> Scopes => _scopes;
+
+    /// <summary>The builds asked for, in order: the repo and the commit (a test counts them and reads which commit a build indexed).</summary>
+    public IReadOnlyList<(RepoName Repo, CommitSha Commit)> Builds => _builds;
 
     /// <summary>Adds a repo with a readable index.</summary>
     /// <param name="repo">The repo.</param>
@@ -114,7 +118,10 @@ public sealed class FakeCodeIndex : ICodeIndex
     }
 
     public ValueTask<Result<BuildReport>> Build(CodeIndexScope scope, RepoName repo, CommitSha commit, IProgress<string> progress, CancellationToken cancellationToken)
-        => Fail<BuildReport>(scope, CodeIndexErrors.IndexNotBuilt);
+    {
+        _builds.Add((repo, commit));
+        return Fail<BuildReport>(scope, CodeIndexErrors.IndexNotBuilt);
+    }
 
     public ValueTask<Result<EmbedReport>> Embed(CodeIndexScope scope, RepoName repo, IProgress<string> progress, CancellationToken cancellationToken)
     {
