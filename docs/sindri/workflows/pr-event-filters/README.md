@@ -10,7 +10,7 @@ Each JSON file contains the operations applied with Sindri's `workflow_apply_ops
 
 Each workflow keeps its existing checkout mapping to `agentic-workflow`. The filters admit PRs by `jthorare` in `jthorare/agentic-workflow` before placement. The checks trigger also requires a failure.
 The comment trigger also skips a pull request that was closed or merged when the poll read the comment (`prState`, #5825).
-That clause is in the file but not yet in revision 2: apply it with `--base 2`.
+That clause is in the file but not yet live: once this build is installed, apply it with `--base` set to the current revision.
 
 ## Equivalent CLI commands
 
