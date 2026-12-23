@@ -157,7 +157,7 @@ public sealed class BoardAssigneeSyncTests
         var events = (await w.H.Boards.Slice.Store.ReadAfter(0, 1000, Token)).Value.Skip(before).ToList();
         Assert.Contains(events, static e => e.Envelope.Type == EventTypes.BoardAssigneeSet);
         Assert.All(events, e => Assert.Equal(session.Actor, e.Envelope.Actor));
-        Assert.StartsWith("session:launch:", session.Actor.Value, StringComparison.Ordinal);
+        Assert.StartsWith("session:launch:", session.Actor, StringComparison.Ordinal);
     }
 
     [Fact]
