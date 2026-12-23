@@ -1,0 +1,28 @@
+using System.ComponentModel;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>What the frame needs of a tab's (or a sheet's) view model.</summary>
+internal interface IPhoneTab : INotifyPropertyChanged
+{
+    /// <summary>Gets what reads again. It runs when the tab comes up with the link up.</summary>
+    public PhoneCommand Reload { get; }
+
+    /// <summary>
+    /// The page came onto the screen or left it. On means: it is the page a person sees, the link is up and the app is in front. It is called only on a change.
+    /// What streams starts and stops here; a page that was taken off for good is disposed afterwards, when it is <see cref="IDisposable"/>.
+    /// </summary>
+    /// <param name="on">Whether it is seen and live.</param>
+    public void Shown(bool on)
+    {
+    }
+
+    /// <summary>Gets the mark on the tab, or null. Raise a change of 'Badge' when it moves.</summary>
+    public string? Badge => null;
+
+    /// <summary>Gets why the last read or call failed, or null.</summary>
+    public string? Problem => null;
+
+    /// <summary>Gets how far into Sindri's history the last read reaches, for the one tab that the live reads follow. Null on every other.</summary>
+    public long? Head => null;
+}
