@@ -22,14 +22,14 @@ public sealed class RowsStayPutTests : IDisposable
 {
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly NeedsYouViewModel _tab;
 
     public RowsStayPutTests()
     {
         _http = new HttpClient(_sindri);
-        var clock = new FakeTimeProvider(KnownInstants.Epoch);
-        var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
-        _tab = new NeedsYouViewModel(api, static () => RemoteSindri.Address(5000), new FakeAppLock(), clock);
+        var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock);
+        _tab = new NeedsYouViewModel(api, static () => RemoteSindri.Address(5000), new FakeAppLock(), _clock);
     }
 
     public void Dispose() => _http.Dispose();
@@ -66,6 +66,28 @@ public sealed class RowsStayPutTests : IDisposable
 
         await Until(() => Sent.Any());
         await Until(() => _tab.Cards.Count == 1);
+        Assert.Equal([Waits.Answer("DEC-2")], Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_finger_that_landed_right_after_the_list_moved_answers_nothing_however_late_it_lifts() => OnUi(async () =>
+    {
+        var window = await Open("DEC-1", "DEC-2");
+        Waits.Decisions(_sindri, risky: false, "DEC-2");
+        await _tab.Load();
+        Dispatcher.UIThread.RunJobs();
+        var at = Middle(Approve(window, 0), window);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(400));
+        var finger = window.TouchBegin(at);
+        _clock.Advance(TimeSpan.FromMilliseconds(200));
+        window.TouchEnd(finger, at);
+        await Until(() => _tab.Refused.Text is not null);
+        Assert.Empty(Sent);
+
+        window.TouchEnd(window.TouchBegin(at), at);
+        await Until(() => Sent.Any());
         Assert.Equal([Waits.Answer("DEC-2")], Sent, StringComparer.Ordinal);
         window.Close();
     });

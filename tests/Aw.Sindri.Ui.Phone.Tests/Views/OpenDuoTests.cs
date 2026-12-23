@@ -267,6 +267,70 @@ public sealed class OpenDuoTests : IDisposable
         window.Close();
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Opening_the_phone_keeps_the_question_in_front_of_you_with_long_ones_above(bool typing) => OnUi(async () =>
+    {
+        var (window, _) = await NeedsYou(Closed, [.. Enumerable.Range(1, 8).Select(static n => Asked(n, _long))]);
+        var box = Shown<TextBox>(window)[3];
+        box.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        if (typing)
+        {
+            Assert.True(box.Focus());
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var question = Assert.IsType<NeedsYouCard>(box.DataContext);
+        for (var time = 0; time < 2; time++)
+        {
+            Resize(window, Open);
+            Assert.Equal(3, RowButtons(window).FindIndex(static b => b.Classes.Contains("on")));
+            Assert.Same(question, Assert.Single(Shown<TextBox>(window)).DataContext);
+            Assert.Same(question.SendReply, Assert.Single(Shown<Button>(window), static b => string.Equals(b.Content as string, "Send answer", StringComparison.Ordinal)).Command);
+            Resize(window, Closed);
+        }
+
+        window.Close();
+    });
+
+    [Fact]
+    public Task Approve_belongs_to_the_question_that_was_at_the_top_before_the_phone_opened() => OnUi(async () =>
+    {
+        _sindri.On("GET /sindri/decisions", $$"""{"decisions":[{{Waits.Decision("DEC-9")}}],"empty":null,"asOf":{{AsOf}}}""");
+        var (window, _) = await NeedsYou(Closed, Asked(1, _long), Asked(2, _long), Waits.Row("DEC-9", risky: false), Asked(3, _long));
+        var approve = Approve(window);
+        var list = approve.FindAncestorOfType<ScrollViewer>()!;
+        list.Offset += new Vector(0, Top("Title of DEC-9", window) - 20);
+        Dispatcher.UIThread.RunJobs();
+
+        for (var time = 0; time < 2; time++)
+        {
+            Resize(window, Open);
+            Assert.Same(approve.Command, Approve(window).Command);
+            Resize(window, Closed);
+        }
+
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_row_picked_on_the_open_phone_wins_over_what_was_scrolled_to_before() => OnUi(async () =>
+    {
+        var (window, _) = await NeedsYou(Closed, Asked(1), Asked(2), Asked(3), Asked(4), Asked(5), Asked(6), Asked(7), Asked(8));
+        Shown<TextBox>(window)[7].BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        Resize(window, Open);
+        Tap(RowButtons(window)[6]);
+
+        Resize(window, Closed);
+        Resize(window, Open);
+
+        Assert.Equal(6, RowButtons(window).FindIndex(static b => b.Classes.Contains("on")));
+        window.Close();
+    });
+
     [Fact]
     public Task The_first_card_follows_the_pills_closely_on_the_closed_phone() => OnUi(async () =>
     {
@@ -334,6 +398,8 @@ public sealed class OpenDuoTests : IDisposable
     private static List<string?> Texts(Window window) => [.. Shown<TextBlock>(window).Where(static t => t.FindAncestorOfType<Button>() is null).Select(static t => t.Text)];
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
+
+    private static Button Approve(Window window) => Assert.Single(Shown<Button>(window), static b => string.Equals(b.Content as string, "Approve", StringComparison.Ordinal));
 
     private static double Top(string text, Window window) => Shown<TextBlock>(window).Single(t => string.Equals(t.Text, text, StringComparison.Ordinal)).TranslatePoint(default, window)!.Value.Y;
 
