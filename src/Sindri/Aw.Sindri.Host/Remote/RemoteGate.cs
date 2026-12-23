@@ -157,7 +157,7 @@ internal static partial class RemoteGate
         var services = context.RequestServices;
         if (credential is null)
         {
-            return Results.Success(Ticket(context, services.GetRequiredService<RemoteTickets>()));
+            return Aw.Kernel.Results.Success(Ticket(context, services.GetRequiredService<RemoteTickets>()));
         }
 
         var found = await services.GetRequiredService<IPairedDeviceStore>().FindByToken(RemoteSecrets.Hash(credential), context.RequestAborted).ConfigureAwait(false);
@@ -166,7 +166,7 @@ internal static partial class RemoteGate
             return found.Error;
         }
 
-        return Results.Success<DeviceId?>(found.Value is { } row && row.LiveAt(services.GetRequiredService<TimeProvider>().GetUtcNow()) ? row.Id : null);
+        return Aw.Kernel.Results.Success<DeviceId?>(found.Value is { } row && row.LiveAt(services.GetRequiredService<TimeProvider>().GetUtcNow()) ? row.Id : null);
     }
 
     // A page's WebSocket: the ticket is one of the subprotocols it offers. It is used up here, taken off the request (the route behind knows no subprotocol), and the

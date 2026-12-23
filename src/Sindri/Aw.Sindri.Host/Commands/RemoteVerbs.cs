@@ -3,7 +3,6 @@ using System.Text;
 using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.RemoteAccess;
 
@@ -100,7 +99,7 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
         return text.ToString();
     }
 
-    private static void DeviceLine(StringBuilder text, PairedDevice device, bool fence) =>
+    private static void DeviceLine(StringBuilder text, RemoteDeviceView device, bool fence) =>
         _ = text.Append(device.Id.Value).Append("  ").Append(Name(device.Name, fence)).Append("  paired ").Append(At(device.PairedAt))
             .Append(device.PairedBy is { } by ? "  let in by " + SafeText.Line(SafeText.Escape(by), 80) : string.Empty)
             .Append(device.LastSeenAt is { } seen ? "  last seen " + At(seen) : "  never seen")
