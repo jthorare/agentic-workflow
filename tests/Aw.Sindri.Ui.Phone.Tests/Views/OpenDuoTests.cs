@@ -127,7 +127,7 @@ public sealed class OpenDuoTests : IDisposable
         Assert.Empty(Shown<TextBox>(window));
 
         Tap(RowButtons(window)[1]);
-        Assert.Single(Shown<TextBox>(window));
+        _ = Assert.Single(Shown<TextBox>(window));
         Assert.Contains("Ship 3?", Texts(window), StringComparer.Ordinal);
         window.Close();
     });
@@ -145,7 +145,7 @@ public sealed class OpenDuoTests : IDisposable
         Assert.Contains("This card left the column. Pick another from the list.", Texts(window), StringComparer.Ordinal);
 
         Resize(window, Closed);
-        Assert.Single(Shown<Expander>(window));
+        _ = Assert.Single(Shown<Expander>(window));
         window.Close();
     });
 
