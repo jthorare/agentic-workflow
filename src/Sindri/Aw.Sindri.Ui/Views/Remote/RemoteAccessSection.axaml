@@ -12,7 +12,7 @@
           <TextBlock x:Name="RemoteStatusText" Classes="body-strong" Text="{Binding StatusLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StatusLine}" />
           <TextBlock Classes="caption subtle" Text="{Binding Intro}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Intro}" />
         </StackPanel>
-        <Button x:Name="RemoteToggle" Grid.Column="1" Classes="command-control" VerticalAlignment="Top" Content="{Binding ToggleText}" IsEnabled="{Binding !IsBusy}" Click="OnToggle"
+        <Button x:Name="RemoteToggle" Grid.Column="1" Classes="command-control" VerticalAlignment="Top" IsVisible="{Binding HasStatus}" Content="{Binding ToggleText}" IsEnabled="{Binding !IsBusy}" Click="OnToggle"
                 AutomationProperties.Name="{Binding ToggleText}" />
       </Grid>
       <SelectableTextBlock x:Name="RemoteTunnelText" Classes="caption" Text="{Binding TunnelText}" IsVisible="{Binding HasTunnel}" TextWrapping="Wrap" AutomationProperties.Name="{Binding TunnelText}" />
@@ -20,9 +20,9 @@
       <TextBlock x:Name="RemoteErrorText" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
                  AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding ErrorText}" />
 
-      <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+      <Border Height="1" Background="{DynamicResource Brush.Hairline}" IsVisible="{Binding HasStatus}" />
 
-      <StackPanel Spacing="{StaticResource Space.XS}">
+      <StackPanel x:Name="RemoteDeviceList" Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasStatus}">
         <TextBlock Classes="body-strong" Text="{Binding DevicesTitle}" AutomationProperties.Name="{Binding DevicesTitle}" />
         <TextBlock x:Name="RemoteNoDevices" Classes="caption subtle" Text="{Binding NoDevicesText}" IsVisible="{Binding HasNoDevices}" TextWrapping="Wrap" AutomationProperties.Name="{Binding NoDevicesText}" />
         <ItemsControl x:Name="RemoteDevices" ItemsSource="{Binding Devices}">

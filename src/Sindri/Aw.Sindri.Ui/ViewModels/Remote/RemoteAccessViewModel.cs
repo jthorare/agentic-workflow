@@ -27,10 +27,15 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
     public string DevicesTitle { get; } = "Paired devices";
 
     /// <summary>The line shown with no device.</summary>
-    public string NoDevicesText { get; } = "No device is paired. 'sindri remote pair' makes a code.";
+    public string NoDevicesText => _status is { Enabled: true, Listening: true }
+        ? "No device is paired. 'sindri remote pair' makes a code."
+        : "No device is paired. 'sindri remote pair' makes a code once remote access is on and the port is open.";
 
-    /// <summary>False until a status was read, and on a Sindri without the routes: the card is not drawn.</summary>
-    public bool IsAvailable => _status is not null;
+    /// <summary>False until Sindri answered, and on a Sindri without the routes: the card is not drawn.</summary>
+    public bool IsAvailable => HasStatus || HasError;
+
+    /// <summary>False while no status was read (a refused read): no switch and no devices, only the reason.</summary>
+    public bool HasStatus => _status is not null;
 
     /// <summary>Whether remote access is on.</summary>
     public bool IsOn => _status?.Enabled ?? false;
