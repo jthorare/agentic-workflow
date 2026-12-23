@@ -121,6 +121,7 @@ public sealed class BoardsFlowTests : IDisposable
 
         Assert.Equal(["Fix the thing", "Old one"], _tab.Cards.Select(static c => c.Title), StringComparer.Ordinal);
         Assert.Contains(_tab.Cards[0].Chips, static c => c.Tone == PhoneTone.Error && string.Equals(c.Text, Labels.BoardBucketCi, StringComparison.Ordinal));
+        Assert.All(_tab.Cards, static c => Assert.Equal(new PhoneChip("In Progress", PhoneTone.Neutral), c.Chips[0]));
         Assert.True(_tab.LeftBehind!.IsOn);
         Assert.DoesNotContain(_tab.Columns, static c => c.IsOn);
 
@@ -128,6 +129,10 @@ public sealed class BoardsFlowTests : IDisposable
 
         Assert.False(_tab.LeftBehind!.IsOn);
         Assert.Equal("Nothing in To Do", _tab.Empty);
+
+        await _tab.Columns[1].Open.Run();
+
+        Assert.All(_tab.Cards, static c => Assert.DoesNotContain(c.Chips, static chip => string.Equals(chip.Text, "In Progress", StringComparison.Ordinal)));
     }
 
     [Fact]
