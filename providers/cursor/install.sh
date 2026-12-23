@@ -55,9 +55,12 @@ cursor_register_mcp() {
       if aw_dry; then echo "  [dry-run] would remove $name from $mcp_file (retired)"; else echo "  $name: removed (retired)"; fi
     fi
   done
-  jq --argjson ours "$servers" --argjson retired "$retired" \
+  if ! jq --argjson ours "$servers" --argjson retired "$retired" \
     '.mcpServers = (((.mcpServers // {}) | with_entries(select(.key as $k | $retired | index($k) | not))) + $ours)' \
-    "$tmp" > "$tmp.next"
+    "$tmp" > "$tmp.next" || ! jq -es 'length == 1 and (.[0] | type == "object")' "$tmp.next" >/dev/null 2>&1; then
+    echo "  WARN: could not merge into $mcp_file (is mcpServers an object?) — leaving it alone"
+    rm -f "$tmp" "$tmp.next"; return 0
+  fi
   mv "$tmp.next" "$tmp"
 
   if [ -f "$mcp_file" ] && cmp -s "$tmp" "$mcp_file"; then
@@ -66,7 +69,10 @@ cursor_register_mcp() {
     echo "  [dry-run] would upsert into $mcp_file: $(printf '%s' "$servers" | jq -r 'keys | join(", ")')"
   else
     mkdir -p "$CURSOR_DIR"
-    mv "$tmp" "$mcp_file"
+    if ! aw_replace_json "$mcp_file" "$tmp"; then
+      echo "  WARN: could not write $mcp_file — leaving it alone"
+      rm -f "$tmp"; return 0
+    fi
     chmod 600 "$mcp_file"
     echo "  mcp.json: upserted $(printf '%s' "$servers" | jq -r 'keys | join(", ")')"
   fi

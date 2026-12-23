@@ -21,8 +21,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  # Only superseded PR runs are cancelled; every main commit keeps its own result.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A superseded PR run is cancelled. On main the running run finishes and only the newest waiting one is kept, so a
+  # replaced commit shows "cancelled" and gets no verdict of its own. One run per commit held every runner for hours
+  # and hid a main that didn't build (#5561). main-build.yml reports a broken build sooner.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:

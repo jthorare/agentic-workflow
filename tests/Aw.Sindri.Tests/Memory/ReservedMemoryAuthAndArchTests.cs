@@ -9,7 +9,7 @@ using Aw.Sindri.Testing.Memory;
 
 namespace Aw.Sindri.Tests.Memory;
 
-/// <summary>The owner-only memories (Boards PR 7): only the owner creates, writes to or forgets 'standing-instructions' and 'router-corrections'; a session, a workflow node and the host get SND-AUTH-002.</summary>
+/// <summary>The reserved memories (Boards PR 7): the owner and agent sessions create, write to and forget 'standing-instructions' and 'router-corrections'; a workflow node and the host get SND-AUTH-002.</summary>
 [Lane(TestLane.Unit)]
 public sealed class ReservedMemoryAuthAndArchTests
 {
@@ -17,8 +17,6 @@ public sealed class ReservedMemoryAuthAndArchTests
 
     public static TheoryData<string, string> Reserved => new()
     {
-        { "standing-instructions", "session" }, { "router-corrections", "session" },
-        { "standing-instructions", "launched" }, { "router-corrections", "launched" },
         { "standing-instructions", "service" }, { "router-corrections", "service" },
         { "standing-instructions", "none" }, { "router-corrections", "none" },
     };
@@ -27,8 +25,6 @@ public sealed class ReservedMemoryAuthAndArchTests
     {
         entered = who switch
         {
-            "session" => h.Callers.Enter(A.Caller().Session().Build()),
-            "launched" => h.Callers.Enter(A.Caller().Launched().Build()),
             "service" => h.Callers.Enter(A.Caller().Service("workflow").Build()),
             _ => null,
         };
@@ -96,6 +92,19 @@ public sealed class ReservedMemoryAuthAndArchTests
         Assert.True(created.IsSuccess);
         Assert.True(written.IsSuccess);
         Assert.Equal(1, forgot.Value.Deleted);
+    }
+
+    [Theory]
+    [InlineData("standing-instructions")]
+    [InlineData("router-corrections")]
+    public async Task A_session_writes_a_reserved_memory(string name)
+    {
+        var h = new MemoryHarness();
+        using var session = h.Callers.Enter(A.Caller().Launched().Build());
+
+        var created = await h.Create().Handle(new CreateMemoryRequest(name, Description: null), Token);
+
+        Assert.True(created.IsSuccess);
     }
 
     [Fact]

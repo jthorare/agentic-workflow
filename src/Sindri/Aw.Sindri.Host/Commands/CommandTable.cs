@@ -148,9 +148,11 @@ internal static partial class CommandTable
         ["wf", "validate", .. var rest] => await WfValidateCommand.Run(rest, services, output, ct).ConfigureAwait(false),   // in process: reads the graph file, never starts or contacts serve
         ["wf", "run", .. var rest] => await WfRunCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "test", .. var rest] => await WfTestCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
+        ["wf", "timer", .. var rest] => await WfTimerCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "cancel", .. var rest] => await WfRunCommand.Cancel(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "rerun", .. var rerunArgs] => await WfRerunCommand.Run(rerunArgs, desk, output, ct).ConfigureAwait(false),
         ["wf", "seen", .. var rest] => await WfSeenCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
+        ["wf", "switch", .. var rest] => await WfSwitchCommand.Run(rest, services, output).ConfigureAwait(false),   // in process: writes the launch's marker file
         ["wf", "takeover", .. var rest] => await WfAgentNodeCommand.TakeOver(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "handback", .. var rest] => await WfAgentNodeCommand.HandBack(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "list", .. var rest] => await new WfReadVerbs(desk.Client, output).List(rest, ct).ConfigureAwait(false),   // the reads go to the routes and never start the control plane
@@ -250,44 +252,6 @@ internal static partial class CommandTable
     /// <summary>What bare 'sindri' does to open the app; 'sindri --headless' opens nothing.</summary>
     internal static Func<string>? UiOpener(bool headless, Func<string, string?> environment) =>
         headless ? null : () => UiLauncher.Open(UiLauncher.Locate(environment, AppContext.BaseDirectory));
-
-    /// <summary>'status --follow [--json]': whether it asks for JSON, or null when it isn't a follow.</summary>
-    private static bool? Follow(string[] rest) => rest switch
-    {
-        ["--follow"] => false,
-        ["--follow", "--json"] or ["--json", "--follow"] => true,
-        _ => null,
-    };
-
-    /// <summary>'sindri doctor' arguments without '--dev', and whether it was there.</summary>
-    private static (bool Dev, string[] Args) WithoutDev(string[] rest) =>
-        rest.Contains("--dev", StringComparer.Ordinal) ? (true, [.. rest.Where(a => !string.Equals(a, "--dev", StringComparison.Ordinal))]) : (false, rest);
-
-    private static bool? Json(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--json"] => true,
-        _ => null,
-    };
-
-    /// <summary>'views rebuild [--no-start]'.</summary>
-    private static bool? NoStart(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--no-start"] => true,
-        _ => null,
-    };
-
-    /// <summary>'profile approve [--no-start] [&lt;hash&gt;]', the flag on either side of the hash.</summary>
-    private static (string? Hash, bool NoStart)? Approval(string[] rest) => rest switch
-    {
-        [] => (null, false),
-        ["--no-start"] => (null, true),
-        ["--no-start", var hash] => (hash, true),
-        [var hash, "--no-start"] => (hash, true),
-        [var hash] when !hash.StartsWith("--", StringComparison.Ordinal) => (hash, false),
-        _ => null,
-    };
 
     private static bool Interactive() => !Console.IsInputRedirected && !Console.IsOutputRedirected;
 
