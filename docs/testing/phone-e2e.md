@@ -60,7 +60,7 @@ The steps run in this order. The ids are fixed, so a step keeps its id when the 
 | `S8` | Boards shows a new board's cards and columns |
 | `S9`, `S10` | An answer typed in Needs You reaches Sindri after a Face ID check; a tap on "yes" answers a question with choices |
 | `S18` | A half-typed answer keeps its text and focus when another question arrives |
-| `S11` | The Wall opens the terminals of two sessions, and each shows new lines while they are printed |
+| `S11` | The Wall opens the terminals of two sessions, and each shows what its session prints next. The walk finds it by a bar in a colour of its own. The step doesn't scroll back: the phone shows only the live screen |
 | `S15`, `S16` | A second computer is added while the first is connected; its tabs show only its own things |
 | `S17` | The app switches between the two computers 10 times and always gets to the tabs |
 | `S19`, `S12` | The ssh server dies and comes back, once with a terminal open and once on Needs You; the app reconnects by itself |

@@ -223,7 +223,7 @@ load() { cut -d' ' -f1 /proc/loadavg; }
 
 # Two agent sessions on the first computer, in a tmux server of this run (its socket is in the scratch Sindri's own tmux folder).
 # No agent runs: a shell loop carries the agent's process name and reports itself through the toolkit's real fleet hook.
-# It prints 30 more lines each time the file <name>.more appears.
+# Each time the file <name>.more appears it prints 30 lines and a bar in the colour the file names ("R;G;B").
 write_session_script() {
   cat > "$E2E_SCRATCH/session.sh" <<'SESSION'
 name="$1" provider="$2" hook="$3" more="$4"
@@ -236,8 +236,10 @@ printf '\033[2J\033[H\033[1;32m%s\033[0m is working\n' "$name"
 n=0
 while :; do
   if [ -e "$more" ]; then
+    colour="$(cat "$more")"
     rm -f -- "$more"
     for _ in $(seq 1 30); do n=$((n + 1)); printf '\033[36m%s\033[0m line %s\n' "$name" "$n"; done
+    printf '\033[48;2;%sm%30s\033[0m\n' "$colour" ""
   fi
   sleep 0.2
 done
@@ -447,26 +449,64 @@ step_typing_survives_event() {
 }
 
 # --- the Wall --------------------------------------------------------------------------------------------------------
-# pane_height: the drawn height of the terminal on the screen, whole pixels; nothing while there is no picture from the computer.
-# The control is one pixel wide until the first picture and dimmed while its stream is away. It grows with each line of history.
-pane_height() {
+# The terminal is one picture to the driver, so the walk reads its content by colour: each print ends in a bar whose colour is used once in the walk.
+# A pane without a picture is one pixel wide, and one whose stream is away is dimmed, so its colours are other ones.
+pane_node() { d search --type TerminalPaneControl 2> /dev/null | jq -er 'first(.matches[] | select(.visible and .width > 50)) | .id'; }
+pane_live() {
   local pane
-  pane="$(d search --type TerminalPaneControl 2> /dev/null | jq -c 'first(.matches[] | select(.visible and .width > 50)) // empty')"
-  [ -n "$pane" ] || return 1
-  [ "$(d props --node-id "$(jq -r .id <<< "$pane")" 2> /dev/null | jq -r '.properties.Dimmed | tostring | ascii_downcase')" = false ] || return 1
-  jq -r '.height | floor' <<< "$pane"
+  pane="$(pane_node)" && [ "$(d props --node-id "$pane" 2> /dev/null | jq -r '.properties.Dimmed | tostring | ascii_downcase')" = false ]
 }
-pane_live() { pane_height > /dev/null; }
-pane_taller_than() { local now; now="$(pane_height)" && [ "$now" -gt "$1" ]; }
-# terminal_follows <session> <seconds>: the terminal shows, and grows when that session prints 30 more lines.
+# pane_shows <R;G;B>: the terminal's own picture has at least 500 pixels of exactly that colour.
+pane_shows() {
+  local pane
+  pane="$(pane_node)" || return 1
+  d screenshot --node-id "$pane" --out "$E2E_SCRATCH/pane.png" > /dev/null 2>&1 || return 1
+  python3 -I - "$E2E_SCRATCH/pane.png" "$1" <<'COUNT'
+import struct, sys, zlib
+data = open(sys.argv[1], "rb").read()
+want = bytes(int(v) for v in sys.argv[2].split(";"))
+at, packed = 8, b""
+while at < len(data):
+    size, kind = struct.unpack(">I4s", data[at:at + 8])
+    body = data[at + 8:at + 8 + size]
+    if kind == b"IHDR":
+        width, height, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", body)
+    elif kind == b"IDAT":
+        packed += body
+    at += size + 12
+if depth != 8 or colour not in (2, 6) or interlace:
+    sys.exit("the picture's PNG kind is not one this reads")
+step = 4 if colour == 6 else 3
+raw, stride, before, hits = zlib.decompress(packed), width * step, bytearray(width * step), 0
+for y in range(height):
+    mode, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+    for x in range(stride):
+        left = line[x - step] if x >= step else 0
+        up, corner = before[x], before[x - step] if x >= step else 0
+        if mode == 1: add = left
+        elif mode == 2: add = up
+        elif mode == 3: add = (left + up) // 2
+        elif mode == 4:
+            guess = left + up - corner
+            add = min((left, up, corner), key=lambda v: abs(guess - v))
+        else: add = 0
+        line[x] = (line[x] + add) & 255
+    hits += sum(1 for x in range(0, stride, step) if line[x:x + 3] == want)
+    before = line
+sys.exit(0 if hits >= 500 else 1)
+COUNT
+}
+# terminal_follows <session> <seconds>: the terminal comes up, and shows what that session prints after that.
+PRINTS=0
 terminal_follows() {
-  local before began
+  local began colour
   wait_until "$2" pane_live || { miss "no live picture of a terminal within $2 s"; return 1; }
-  before="$(pane_height)" || { miss "the terminal's picture went away"; return 1; }
-  began="$(now_ms)"
-  : > "$E2E_SCRATCH/$1.more"
-  wait_until 15 pane_taller_than "$before" || { miss "'$1' printed 30 lines and the terminal on the phone didn't change in 15 s"; return 1; }
-  echo "the terminal of '$1' showed new lines after $(($(now_ms) - began)) ms (load $(load))" | tee -a "$E2E_RESULTS"
+  PRINTS=$((PRINTS + 1))
+  colour="201;$((40 + PRINTS * 20));77"
+  ! pane_shows "$colour" || { miss "the colour $colour is on the terminal before '$1' printed it"; return 1; }
+  printf '%s' "$colour" > "$E2E_SCRATCH/$1.next" && began="$(now_ms)" && mv -f -- "$E2E_SCRATCH/$1.next" "$E2E_SCRATCH/$1.more"
+  wait_until 15 pane_shows "$colour" || { miss "what '$1' printed didn't show in the terminal on the phone within 15 s"; return 1; }
+  echo "the terminal showed what '$1' printed after $(($(now_ms) - began)) ms (load $(load))" | tee -a "$E2E_RESULTS"
 }
 
 step_wall() {
@@ -584,7 +624,7 @@ cut_and_return() {
 }
 step_cut() { tap "Needs You" && cut_and_return 14 && snap 15-back; }
 step_cut_wall() {
-  tap "Wall" || return 1
+  tap "Wall" && see "Codex" 20000 && tap "Codex" || return 1
   wait_until 30 pane_live || { miss "no live terminal before the cut"; return 1; }
   cut_and_return 30 && terminal_follows site 30 && snap 30-wall-back
 }
