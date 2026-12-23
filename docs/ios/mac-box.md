@@ -116,6 +116,8 @@ The test suite checks the profile's text. Only a Mac can show that Seatbelt keep
 
 **Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps. The box refuses to start in an account that holds the TestFlight release. `LET_PR_APPS_READ_MY_RELEASE_KEY=1` in the config allows it anyway. `selftest` warns about ssh keys, a git credentials file and a `gh` token that can push code.
 
+**One account for everything** means this: the app of every pull request the box runs can read your files and keys. That includes the signing key, your ssh keys and your git login. With them it can upload a build as you, or push to `main`, and the box and the hourly release run what is on `main`. The owner lets sessions started by hand build in the normal account ([mac-handoff.md](mac-handoff.md)). That choice does not set the switch above.
+
 ## Off by default
 
 - `AGENT_REVIEW=1` lets a headless `claude -p` look at the pictures after each run. It can only read. It writes `review.txt` next to the pictures. It uses your Claude plan.

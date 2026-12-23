@@ -26,6 +26,11 @@ internal static class LinearConnectionRules
     /// <returns>True for a human or a service.</returns>
     internal static bool IsOwner(ICallerContextAccessor callers) => callers.Current?.Class is CallerClass.Human or CallerClass.Session or CallerClass.Service;
 
+    /// <summary>Whether the current caller may read where the connection stands: the owner, also on a paired device. Every change stays <see cref="IsOwner"/>'s.</summary>
+    /// <param name="callers">The current caller.</param>
+    /// <returns>True for a human, a service or a paired device.</returns>
+    internal static bool MayRead(ICallerContextAccessor callers) => IsOwner(callers) || callers.Current is { Class: CallerClass.RemoteHuman, RemoteDevice: not null };
+
     /// <summary>Words Linear's refusal and silence as the page shows them; anything else passes as it is. The key is never in a message.</summary>
     /// <param name="error">What Context's check answered.</param>
     /// <param name="write">Whether the key was pasted as the write key.</param>

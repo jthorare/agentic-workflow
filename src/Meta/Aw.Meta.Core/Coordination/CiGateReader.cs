@@ -58,8 +58,11 @@ public sealed class CiGateReader(IMetaConfig config, RepoCommands repo, IGateSto
         }
 
         var read = await Read(team.Value, pr, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? read.Error : Results.Ok();
+        return Refreshed(team.Value, read);
     }
+
+    // With a local stand-in a failed read is no reason to stop: the assessment says what CI lacks.
+    private static Result<Unit> Refreshed(TeamConfig team, Result<GateRecord> read) => read.IsError && !team.Gate.LocalFallback ? read.Error : Results.Ok();
 
     private static bool PassesAt(GateRecord? latest, string head) =>
         latest is { Verdict: GateVerdict.Pass } gate && CiGate.IsCiRecord(gate) && string.Equals(gate.Head, head, StringComparison.Ordinal);
