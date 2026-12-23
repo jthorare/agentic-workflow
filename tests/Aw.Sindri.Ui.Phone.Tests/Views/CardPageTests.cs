@@ -104,6 +104,27 @@ public sealed class CardPageTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task Release_asks_first_and_not_yet_takes_it_back() => OnUi(async () =>
+    {
+        _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"6f1c1e0e-0000-4000-8000-000000000001"}}""");
+        var window = await Show(Closed);
+        Tap(Rows(window)[0]);
+        await _tab.Reading;
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain("Yes, release", Shown<Button>(window).Select(static b => b.Content));
+
+        Tap(Button(window, "Release"));
+        _ = Button(window, "Yes, release");
+        Assert.DoesNotContain("Release", Shown<Button>(window).Select(static b => b.Content));
+        Tap(Button(window, "Not yet"));
+
+        _ = Button(window, "Release");
+        Assert.DoesNotContain("Yes, release", Shown<Button>(window).Select(static b => b.Content));
+        Assert.DoesNotContain(_sindri.Calls, static c => c.StartsWith("POST", StringComparison.Ordinal));
+        window.Close();
+    });
+
     private static List<T> Shown<T>(Window window)
         where T : Control => [.. window.GetVisualDescendants().OfType<T>().Where(static c => c.IsEffectivelyVisible)];
 

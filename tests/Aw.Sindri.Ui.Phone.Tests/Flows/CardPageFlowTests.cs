@@ -50,6 +50,23 @@ public sealed class CardPageFlowTests : IDisposable
         Assert.Contains("GET /sindri/linear/issues/AW-1", _sindri.Calls);
     }
 
+    [Fact]
+    public async Task An_issue_whose_page_was_refused_is_asked_for_again_when_the_card_is_opened_again()
+    {
+        const string Issue = "GET /sindri/linear/issues/AW-1";
+        _sindri.On(Issue, """{"title":"PHONE-KEY-UNREAD","detail":"locked"}""", System.Net.HttpStatusCode.Forbidden);
+        _ = await Open(card: "\"issueKey\":\"AW-1\"");
+        await _tab.Load();
+        await _tab.Reading;
+        Assert.Equal(1, _sindri.Calls.Count(static c => string.Equals(c, Issue, StringComparison.Ordinal)));
+
+        await _tab.Panes.Back.Run();
+        _tab.Panes.Pick("card_1");
+        await _tab.Reading;
+
+        Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, Issue, StringComparison.Ordinal)));
+    }
+
     [Theory]
     [InlineData("\"primaryPr\":\"o/r#2\"", "https://github.com/o/r/pull/2")]
     [InlineData("\"issueKey\":\"o/r#7\"", "https://github.com/o/r/issues/7")]
