@@ -217,11 +217,20 @@ internal sealed partial class FakeSindriApi
 
     private readonly List<(string Run, string FromNode)> _rerunWorkflowRuns = [];
 
-    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken)
+    /// <summary>The re-runs of <see cref="RerunWorkflowRuns"/> that asked to continue the step instead of starting it over.</summary>
+    public IReadOnlyList<(string Run, string FromNode)> ContinuedWorkflowRuns { get { lock (_gate) { return [.. _continuedWorkflowRuns]; } } }
+
+    private readonly List<(string Run, string FromNode)> _continuedWorkflowRuns = [];
+
+    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, bool carryOn, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _rerunWorkflowRuns.Add((runId, fromNode));
+            if (carryOn)
+            {
+                _continuedWorkflowRuns.Add((runId, fromNode));
+            }
         }
 
         await WaitFor(RerunWorkflowRunGate, cancellationToken).ConfigureAwait(false);

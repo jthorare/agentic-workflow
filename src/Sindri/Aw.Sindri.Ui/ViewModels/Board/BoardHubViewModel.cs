@@ -52,7 +52,8 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             FocusRexSession,
             RequestOpenWorkflowRun,
             _clock,
-            RemoveCardAsync);
+            RemoveCardAsync,
+            RerunFailedStepAsync);
         WirePeekTerminal();
         WireDetailTerminal();
     }
