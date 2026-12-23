@@ -600,6 +600,16 @@ edges:
     status: current
     note: "Result and AwJson for the API client's source-generated JSON"
   - from: SindriUi
+    to: RemoteLink
+    kind: project
+    status: current
+    note: "the phone app's screens (Aw.Sindri.Ui.Phone) over the ssh link's Core: they read where a link stands and make its calls. The desktop app doesn't reference it"
+  - from: SindriUi
+    to: RemoteLink
+    kind: compose
+    status: current
+    note: "the iPhone head (Aw.Sindri.Ui.iOS.Host) registers the ssh link's Features and Infrastructure"
+  - from: SindriUi
     to: KernelTelemetry
     kind: project
     status: current
@@ -759,11 +769,6 @@ edges:
     kind: project
     status: current
     note: "Result, IService, ports (scaffolded by /new-package)"
-  - from: RemoteLink
-    to: Sindri
-    kind: http
-    status: current
-    note: "GET /app/ready, POST /app/pair and GET /sindri/ping through the ssh forward, only to 127.0.0.1 (ForwardedHttp)"
 
 exceptions:
   - rule: DEPS-CYCLE-001

@@ -52,7 +52,7 @@ internal sealed partial class ListWorktreesService(
             DiskBytes = v.Missing ? null : sizes.Read(v.Path),
             PrState = states.GetValueOrDefault(v.Path),
             Session = live.GetValueOrDefault(v.Path),
-            RemovingSince = folders.RemovingSince(v),
+            RemovingSince = v.RemovingSince ?? folders.RemovingSince(v),
         })];
     }
 
@@ -77,12 +77,14 @@ internal sealed partial class ListWorktreesService(
     private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos)> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
+        // why before the reads: a remove that ends while they run leaves a row read half deleted; it must still say so, or nothing makes a page read again
+        var removing = tracked.Select(folders.RemovingSince).ToList();
         var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
         var untracked = Orphans(roots, tracked, cancellationToken).AsTask();   // why beside the states: both share the list's limit, and neither may use it up before the other starts
         var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
         var (orphans, unreadRepos) = await untracked.ConfigureAwait(false);
-        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i])).ToList();
+        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i]) with { RemovingSince = removing[i] }).ToList();
         views.AddRange(orphans);
         return (stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views, unreadRepos);
     }

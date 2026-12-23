@@ -130,6 +130,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Workflows.WorkflowRerunStarted))]
 [JsonSerializable(typeof(Workflows.AgentNodeControlled))]
 [JsonSerializable(typeof(Workflows.AgentNodeBody))]
+[JsonSerializable(typeof(Workflows.AnswerStepBody))]
+[JsonSerializable(typeof(Workflows.StepAnswered))]
 [JsonSerializable(typeof(Workflows.WorkflowCreated))]
 [JsonSerializable(typeof(Workflows.CreateWorkflowBody))]
 [JsonSerializable(typeof(Workflows.WorkflowPaused))]
