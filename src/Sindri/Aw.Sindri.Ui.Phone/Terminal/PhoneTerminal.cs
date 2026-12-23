@@ -82,9 +82,10 @@ internal sealed class PhoneTerminal : IWallTerminal
         return target => new PhoneTerminal(connector, context.Address, target, context.Clock);
     }
 
-    // Cancelled first: the running stream holds the token, and a cancelled token stays readable after the dispose.
+    // Cancelled before the dispose: the running stream holds the token, and a cancelled token stays readable after it.
     public void Dispose()
     {
+        _typing.Use(link: null);   // a paste question, or a clipboard still being read, ends with the view
         _closed.Cancel();
         _closed.Dispose();
     }
@@ -152,7 +153,7 @@ internal sealed class PhoneTerminal : IWallTerminal
             return;
         }
 
-        // why: closing the socket is what gives the computer its old size back
+        // why: no message takes a size back. The computer lets go of the window's size when the socket closes, so a new one is opened
         _hangUp();
         Streaming = Stream();
     }
