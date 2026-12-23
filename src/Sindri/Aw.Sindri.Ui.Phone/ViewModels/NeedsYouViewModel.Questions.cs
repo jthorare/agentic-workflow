@@ -24,7 +24,6 @@ internal sealed partial class NeedsYouViewModel
 
         var run = $"{at}:{occurrence}";
         var card = Asked(row, key, offered, (shown, body) => Answer(new NeedsYouTap(row.Id, key, row.Title, shown, AsksOwner: true), run, node, body with { Item = item, Ask = row.Ask }));
-        card.Reply = previous.GetValueOrDefault(row.Id)?.Reply ?? string.Empty;
         return _questions[row.Id] = card;
     }
 
@@ -43,10 +42,11 @@ internal sealed partial class NeedsYouViewModel
         {
             Id = row.Id,
             Key = key,
+            Asks = row.Ask is { } ask ? $"ask {ask.ToString(CultureInfo.InvariantCulture)}" : $"title {row.Title}",
             Why = Why(row.Id),
             SendReply = offered.Count > 0 && !row.TakesText
                 ? null
-                : new PhoneCommand(() => string.IsNullOrWhiteSpace(card!.Reply) ? Task.CompletedTask : answer(PhoneLabels.SendAnswer, new AnswerQuestionBodyView(card.Reply))),
+                : new PhoneCommand(() => !card!.Draft.CanSend ? Task.CompletedTask : answer(PhoneLabels.SendAnswer, new AnswerQuestionBodyView(card.Reply))),
         };
         return card;
     }

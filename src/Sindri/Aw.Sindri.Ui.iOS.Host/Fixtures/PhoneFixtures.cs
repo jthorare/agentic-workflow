@@ -42,6 +42,7 @@ internal static class PhoneFixtures
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
         ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", offers: true),
         ["7d-needs-you-refused"] = () => Refused(Home(LinkState.Connected(7415), "Needs You", offers: true), "That question has changed. Read it again, then answer."),
+        ["7e-needs-you-changed"] = () => Changed(Home(LinkState.Connected(7415), "Needs You", offers: true)),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
@@ -146,6 +147,18 @@ internal static class PhoneFixtures
         foreach (var needsYou in home.Pages.Select(static p => p.Model).OfType<NeedsYouViewModel>())
         {
             needsYou.Cards[0].Why.Text = why;
+        }
+
+        return home;
+    }
+
+    // Words typed for a question that changed since.
+    private static HomeViewModel Changed(HomeViewModel home)
+    {
+        foreach (var needsYou in home.Pages.Select(static p => p.Model).OfType<NeedsYouViewModel>())
+        {
+            needsYou.Cards[1].Reply = "The test store, then wait a day";
+            needsYou.Cards[1].Draft.Flag(changed: true);
         }
 
         return home;
