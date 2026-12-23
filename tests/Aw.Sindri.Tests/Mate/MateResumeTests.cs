@@ -167,13 +167,13 @@ public sealed class MateResumeTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_mate_whose_agent_is_gone_right_after_a_new_start_is_not_wanted_at_the_next_restart()
+    public async Task A_mate_whose_agent_is_gone_right_after_a_new_start_reads_stopped_and_the_start_does_not_end_its_record()
     {
         var started = await Restart(new AllEnd(_host)).Handle(new RestartMateRequest(Fresh: true), Token);
 
         _ = Assert.Single(_host.Started);
         Assert.Equal("stopped", started.Value.State);
-        Assert.False(_records.Record?.Wanted);
+        Assert.True(_records.Record?.Wanted);   // only the keeper's look records an ended Mate (review B2)
     }
 
     [Fact, Trait("Lane", "unit")]

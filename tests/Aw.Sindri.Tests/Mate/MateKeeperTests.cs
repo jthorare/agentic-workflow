@@ -104,6 +104,63 @@ public sealed class MateKeeperTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task An_agent_opened_in_the_mates_folder_on_another_tmux_session_is_not_the_mates_conversation()
+    {
+        await LeftRunning();
+        _records.Record = Ran();
+        var other = new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(Seen)), 1, 1, SessionState.Running, StateSource.Record, DateTimeOffset.UnixEpoch)
+        {
+            IdKnown = true,
+            Cwd = Path.Combine(_home, "mate"),
+            Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts(Socket: null, "sindri", "work-1", Pane: null) },
+        };
+        _snapshot.Publish(new SessionSnapshot([other], [], [], DateTimeOffset.UnixEpoch));
+
+        _ = await Keeper().Recover(Token);
+
+        string[] expected = ["--resume", Last];
+        Assert.Equal(expected, _host.Started[1].Argv.TakeLast(2).ToArray());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_record_that_cannot_be_read_is_reported_and_nothing_is_started_or_stopped()
+    {
+        await LeftRunning();
+        _records.LoadFails = SindriErrors.MateStartFailed.With("the Mate's record can't be read: bad json");
+
+        var back = await Keeper().Recover(Token);
+
+        Assert.Equal("SND-MATE-002", back.Error.Code);
+        _ = Assert.Single(_host.Started);
+        Assert.True(await _host.Exists(_session, Token));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_look_that_tmux_does_not_answer_keeps_the_mate_wanted()
+    {
+        await LeftRunning();
+        _records.Record = Ran();
+        _host.ExistsAnswersFalse = true;   // 'has-session' passed its budget: Exists says false and Presence says nothing
+
+        await Keeper().Observe(Token);
+
+        Assert.Equal(0, _records.Saves);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_first_restart_after_the_upgrade_keeps_the_record_while_tmux_does_not_answer()
+    {
+        await LeftRunning();
+        _records.Record = new MateRecord(Wanted: true);   // a home from before the record: no agent
+        _host.ExistsAnswersFalse = true;
+
+        var back = await Keeper().Recover(Token);
+
+        Assert.Equal("SND-MATE-008", back.Error.Code);
+        Assert.Equal(0, _records.Saves);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_mate_with_no_session_left_comes_back_when_a_start_recorded_it()
     {
         _records.Record = Ran();   // the computer restarted: tmux is gone too
