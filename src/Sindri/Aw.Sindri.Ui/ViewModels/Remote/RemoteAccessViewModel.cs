@@ -8,6 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Remote;
 
 /// <summary>
 /// Settings' Remote access card: on or off, what listens, the paired devices (each removable, after a question) and whether the computer stays awake.
+/// The phone app builds its own ssh tunnel, so the command is only for another computer.
 /// Pairing appends no event, so a phone that pairs while the page is open shows on the next read.
 /// </summary>
 /// <param name="url">The API's base URL, or null while it isn't known.</param>
@@ -15,7 +16,6 @@ namespace Aw.Sindri.Ui.ViewModels.Remote;
 /// <param name="clock">The clock; times are worded in its time zone.</param>
 /// <param name="clipboard">Where Copy puts the ssh command.</param>
 /// <param name="mac">Whether this computer is a Mac, where ssh is off until a person turns it on.</param>
-#pragma warning disable
 internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock, IClipboard clipboard, bool mac) : ObservableObject
 {
     private RemoteStatusView? _status;
@@ -32,9 +32,7 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
     public string DevicesTitle { get; } = "Paired devices";
 
     /// <summary>The line shown with no device.</summary>
-    public string NoDevicesText => _status is { Enabled: true, Listening: true }
-        ? "No device is paired. 'sindri remote pair' makes a code."
-        : "No device is paired. 'sindri remote pair' makes a code once remote access is on and the port is open.";
+    public string NoDevicesText => HasHowTo ? "No device is paired yet. A phone shows up here once it has connected." : "No device is paired yet.";
 
     /// <summary>False until Sindri answered, and on a Sindri without the routes: the card is not drawn.</summary>
     public bool IsAvailable => HasStatus || HasError;
@@ -48,28 +46,47 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
     /// <summary>The switch button's label.</summary>
     public string ToggleText => IsOn ? "Turn off" : "Turn on";
 
-    /// <summary>What listens.</summary>
+    /// <summary>On, off, or why the port isn't open.</summary>
     public string StatusLine => _status switch
     {
         null => string.Empty,
         { Enabled: false } => "Remote access is off.",
-        { Listening: true } s => string.Create(CultureInfo.InvariantCulture, $"Listening on 127.0.0.1:{s.RemotePort}, for ssh tunnels only."),
-        { ClosedReason: { } why } => "The port is closed: " + OneLine(why),
-        _ => "The port is still opening.",
+        { Listening: true } => "Remote access is on.",
+        { ClosedReason: { } why } => "Remote access is on, but the port is closed: " + OneLine(why),
+        _ => "Remote access is on. The port is still opening.",
     };
 
-    public string PortText => string.Empty;
-    public bool HasHowTo => false;
-    public string PhoneText => string.Empty;
-    public string MacText => string.Empty;
-    public string OtherTitle => string.Empty;
-    public string OtherText => string.Empty;
-    public string TargetText => string.Empty;
-    public CopyAction Copy { get; } = new(clipboard, clock, "Copy the ssh command");
-    public Task CopyTunnel(CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <summary>What listens, as detail; empty while nothing does.</summary>
+    public string PortText => _status is { Enabled: true, Listening: true } s ? string.Create(CultureInfo.InvariantCulture, $"Listening on 127.0.0.1:{s.RemotePort}, for ssh tunnels only.") : string.Empty;
+
+    /// <summary>True while the port is open: only then does the card say how to connect.</summary>
+    public bool HasHowTo => _status is { Enabled: true, Listening: true };
+
+    /// <summary>What a person does on the phone.</summary>
+    public string PhoneText { get; } = "In the iPhone app, add this computer: a name, its address, your user name and your password. The phone makes the ssh tunnel itself.";
+
+    /// <summary>On a Mac, the setting ssh needs; empty elsewhere. The page only says it and switches nothing.</summary>
+    public string MacText { get; } = mac ? "On this Mac, ssh needs Remote Login switched on: System Settings, General, Sharing." : string.Empty;
+
+    /// <summary>True when the Mac line is drawn.</summary>
+    public bool HasMacText => MacText.Length > 0;
+
+    /// <summary>The heading over the ssh command.</summary>
+    public string OtherTitle { get; } = "From another computer";
+
+    /// <summary>What a person does with the command.</summary>
+    public string OtherText => _status is { } s
+        ? string.Create(CultureInfo.InvariantCulture, $"Run this there, open http://127.0.0.1:{s.RemotePort}/app in its browser, and enter a code from 'sindri remote pair' run on this computer.")
+        : string.Empty;
 
     /// <summary>The ssh command that reaches the port; empty while it is closed.</summary>
     public string TunnelText => _status is { Enabled: true, Listening: true } s ? s.Tunnel : string.Empty;
+
+    /// <summary>Which part of the command to change: its target is this computer's own idea of its name.</summary>
+    public string TargetText => TunnelText.Length == 0 ? string.Empty : "Change " + TunnelText[(TunnelText.LastIndexOf(' ') + 1)..] + " if the other computer reaches this one by another name.";
+
+    /// <summary>The command's copy button.</summary>
+    public CopyAction Copy { get; } = new(clipboard, clock, "Copy the ssh command");
 
     /// <summary>True when the command is drawn.</summary>
     public bool HasTunnel => TunnelText.Length > 0;
@@ -149,15 +166,19 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
             return string.Empty;
         });
 
+    internal Task CopyTunnel(CancellationToken cancellationToken) => Copy.Run(TunnelText, cancellationToken);
+
     internal void AskRemove(string device)
     {
         _asked = device;
+        MarkAsked();
         Notify();
     }
 
     internal void KeepDevice()
     {
         _asked = null;
+        MarkAsked();
         Notify();
     }
 
@@ -210,8 +231,12 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
         _status = status;
         var now = clock.GetUtcNow();
         Devices = [.. status.Devices.Where(d => d.RevokedAt is null).Select(d => new RemoteDeviceItem(d.Id, OneLine(d.Name), Detail(d, now)))];
+        MarkAsked();
         Notify();
     }
+
+    // The row whose removal is being asked about hides its own Remove button.
+    private void MarkAsked() => Devices = [.. Devices.Select(d => d with { IsAsked = string.Equals(d.Id, _asked, StringComparison.Ordinal) })];
 
     private string Detail(RemoteDeviceRowView device, DateTimeOffset now)
     {

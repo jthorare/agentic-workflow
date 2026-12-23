@@ -22,6 +22,8 @@ internal sealed partial class RemoteAccessSection : UserControl
         }
     }
 
+    private void OnCopy(object? sender, RoutedEventArgs e) => Run(c => c.CopyTunnel(CancellationToken.None));
+
     private void OnKeep(object? sender, RoutedEventArgs e) => Card?.KeepDevice();
 
     private void OnToggle(object? sender, RoutedEventArgs e) => Run(c => c.Toggle(CancellationToken.None));

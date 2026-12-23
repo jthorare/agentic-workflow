@@ -6,6 +6,9 @@ namespace Aw.Sindri.Ui.ViewModels.Remote;
 /// <param name="Detail">When it paired and was last used.</param>
 internal sealed record RemoteDeviceItem(string Id, string Name, string Detail)
 {
+    /// <summary>True while the card asks about removing this device.</summary>
+    public bool IsAsked { get; init; }
+
     /// <summary>The remove button's accessible name.</summary>
     public string RemoveName => "Remove " + Name;
 }
