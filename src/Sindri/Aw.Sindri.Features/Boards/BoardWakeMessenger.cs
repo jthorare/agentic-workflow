@@ -44,7 +44,7 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, CardReplyTargets tar
 
         // why: a reply answers the open question first, and this message is no answer to a question for the owner
         return target.Value.Terminal is null
-            ? new BoardWoken(BoardWakeBranch.Skip, card, "the card's run waits for the owner's answer")
+            ? new BoardWoken(BoardWakeBranch.Skip, card, "the card's run waits for the owner's answer") { AskAgain = true }
             : await Send(ask, detail.Card, target.Value.Token, cancellationToken).ConfigureAwait(false);
     }
 

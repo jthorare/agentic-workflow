@@ -81,7 +81,7 @@ internal sealed partial class GitHubPullStates(PollerClient client)
     private ValueTask<Result<Step>> Observe(Walk walk, EventKind kind, JsonElement pull, CancellationToken cancellationToken) =>
         kind == EventKind.GitHubPrChecks ? Checks(walk, pull, cancellationToken) : Conflict(walk, pull, cancellationToken);
 
-    // The head's check runs: any still running is pending; else any red conclusion is red; else a cancelled run nothing replaced is pending; else green. No check runs at all is pending.
+    // The head's check runs: any still running is pending; else any red conclusion is red; else a cancelled run nothing replaced is read on its own (GitHubPullStates.Cancelled.cs); else green. No check runs at all is pending.
     private async ValueTask<Result<Step>> Checks(Walk walk, JsonElement pull, CancellationToken cancellationToken)
     {
         var head = PollJson.Text(PollJson.Path(pull, "head", "sha"));
@@ -98,15 +98,20 @@ internal sealed partial class GitHubPullStates(PollerClient client)
 
         var runs = PollJson.Member(read.Value.Body, "check_runs") is { ValueKind: JsonValueKind.Array } list ? Current([.. list.EnumerateArray()]) : [];
         var conclusion = Conclusion(runs);
-        if (string.Equals(conclusion, Pending, StringComparison.Ordinal))
+        return conclusion switch
         {
-            return new Step(head + ":" + Pending, Event: null, Limited: null);
-        }
+            Pending => new Step(head + ":" + Pending, Event: null, Limited: null),
+            Cancelled => await Stopped(walk, pull, head, runs, cancellationToken).ConfigureAwait(false),
+            _ => Finished(walk, pull, runs, conclusion, runs.FindAll(IsRed)),
+        };
+    }
 
-        var failing = runs.Where(IsRed).Select(static r => PollJson.Text(PollJson.Member(r, "name")) ?? string.Empty).ToList();
+    private static Step Finished(Walk walk, JsonElement pull, List<JsonElement> runs, string conclusion, List<JsonElement> red)
+    {
+        var failing = red.ConvertAll(static r => PollJson.Text(PollJson.Member(r, "name")) ?? string.Empty);
         var at = runs.Max(static r => PollJson.Time(PollJson.Text(PollJson.Member(r, "completed_at")))) ?? UpdatedAt(walk, pull);   // the last check that finished
         var runId = runs.Max(RunId);   // in the delivery id: a re-run gets a new run id, so one that ends the same is a new event
-        return new Step(head + ":" + conclusion, GitHubEventMapper.Checks(pull, walk.Repo, new CheckRunOutcome(conclusion, failing, at, runId)), Limited: null);
+        return new Step(PollJson.Text(PollJson.Path(pull, "head", "sha")) + ":" + conclusion, GitHubEventMapper.Checks(pull, walk.Repo, new CheckRunOutcome(conclusion, failing, at, runId)), Limited: null);
     }
 
     // The detail's mergeable state: 'dirty' is a conflict, 'unknown' (or none) is not worked out yet, anything else is clean.
@@ -136,10 +141,10 @@ internal sealed partial class GitHubPullStates(PollerClient client)
 
         if (runs.Exists(IsRed))
         {
-            return "red";
+            return Red;
         }
 
-        return runs.Exists(IsCancelled) ? Pending : "green";
+        return runs.Exists(IsCancelled) ? Cancelled : "green";
     }
 
     // The runs without each cancelled one that a newer run of the same check replaced.
@@ -152,7 +157,7 @@ internal sealed partial class GitHubPullStates(PollerClient client)
     private static long RunId(JsonElement run) =>
         long.TryParse(PollJson.Text(PollJson.Member(run, "id")), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0;
 
-    private static bool IsCancelled(JsonElement run) => string.Equals(PollJson.Text(PollJson.Member(run, "conclusion")), "cancelled", StringComparison.Ordinal);
+    private static bool IsCancelled(JsonElement run) => string.Equals(PollJson.Text(PollJson.Member(run, "conclusion")), Cancelled, StringComparison.Ordinal);
 
     private static bool IsRed(JsonElement run) => PollJson.Text(PollJson.Member(run, "conclusion")) is { } conclusion && _red.Contains(conclusion);
 

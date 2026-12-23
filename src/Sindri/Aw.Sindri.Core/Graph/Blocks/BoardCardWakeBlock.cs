@@ -7,6 +7,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <summary>
 /// The 'board_card_wake' block (issue 5979): a red pull request wakes the agent of its card. It leaves by 'told' when the card's running agent got the message, by 'start' when the card has no agent
 /// and the workflow has to start one, and by 'skip' when nobody has to be woken. A branch with no edge ends the run as succeeded.
+/// While its answer says <see cref="AskAgainField"/>, the workflow parks on a Temporal timer and runs the block again, as it does for 'pr_wait'.
 /// </summary>
 /// <param name="boards">Finds the card and tells its agent.</param>
 public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
@@ -17,6 +18,15 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     /// <summary>The output that holds the branch taken; a later run reads it to wake once per commit.</summary>
     public const string OutcomeField = "outcome";
 
+    /// <summary>The output that says nobody can be woken now and the run has to ask again.</summary>
+    public const string AskAgainField = "askAgain";
+
+    /// <summary>The seconds between two asks.</summary>
+    public const int AskEverySeconds = 300;
+
+    /// <summary>How long a run asks: 12 hours, which is at most 144 asks, so the run's history stays small.</summary>
+    public const int AskForSeconds = 43200;
+
     private const string PrProblem = "Use a pull request as 'owner/repo#number' or a reference to one";
     private const string ShaProblem = "Use the pull request's head commit (7 to 64 hex characters) or a reference to one";
 
@@ -26,6 +36,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             [OutcomeField] = "string",
             ["cardId"] = "string",
             ["reason"] = "string",
+            [AskAgainField] = "boolean",
         },
         [Name(BoardWakeBranch.Start), Name(BoardWakeBranch.Told), Name(BoardWakeBranch.Skip)]);
 
@@ -108,6 +119,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
                 [OutcomeField] = branch,
                 ["cardId"] = woken.Value.Card?.Value ?? string.Empty,
                 ["reason"] = woken.Value.Reason,
+                [AskAgainField] = woken.Value.AskAgain,
             },
             [branch]);
     }

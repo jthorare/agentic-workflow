@@ -32705,3 +32705,8 @@ const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.OutcomeField = "outcome" ->
 static Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.Name(Aw.Sindri.Core.Graph.Blocks.BoardWakeBranch branch) -> string!
 static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.BoardWakeBlocks(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! boards) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
 static Aw.Sindri.Core.Graph.Blocks.GraphFence.BoardWake(Aw.Sindri.Core.Graph.Blocks.IBoardWakePort! live) -> Aw.Sindri.Core.Graph.Blocks.IBoardWakePort!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.init -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskAgainField = "askAgain" -> string!
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskEverySeconds = 300 -> int
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> int
