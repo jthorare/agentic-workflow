@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Linking;
+using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Graph;
 
@@ -90,13 +92,13 @@ public sealed class RulesLinkerAliasMatchTests
     [Fact, Trait("Lane", "unit")]
     public void Looking_for_more_aliases_in_a_long_text_allocates_next_to_nothing_more()
     {
-        var text = string.Join(' ', Enumerable.Range(0, 5000).Select(i => "word" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var text = string.Join(' ', Enumerable.Range(0, 5000).Select(i => "word" + i.ToString(CultureInfo.InvariantCulture)));
         string[] one = ["absent phrase0"];
-        var many = Enumerable.Range(0, 50).Select(i => "absent phrase" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var many = Enumerable.Range(0, 50).Select(i => "absent phrase" + i.ToString(CultureInfo.InvariantCulture)).ToArray();
 
         var extra = Allocated(text, many) - Allocated(text, one);
 
-        Assert.True(extra < 64 * 1024, $"49 more aliases over 5000 words allocated {extra} bytes more");
+        Assert.True(extra < 64 * 1024, string.Create(CultureInfo.InvariantCulture, $"49 more aliases over 5000 words allocated {extra} bytes more"));
     }
 
     // The second call of the same words: whatever is kept per alias is there already.
