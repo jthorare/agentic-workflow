@@ -4,6 +4,7 @@ using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
@@ -18,6 +19,16 @@ public sealed class BoardsFlowTests : IDisposable
     private const string Board = $$$"""
         {"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","issueKey":"AW-1","version":3},
         "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"fail","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}],"prOnly":[],"leftBehind":0}}
+        """;
+
+    // one stored card and one PR with no card are left behind; the card the owner took out of automation isn't listed
+    private const string Radar = $$$"""
+        {"boards":null,"board":{"board":{{{Row}}},"cards":[
+        {"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","version":3},
+        "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"fail","conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"ci_failing_idle"}},
+        {"card":{"id":"card_2","column":"In Progress","title":"Mine to watch","handsOff":true,"version":1},
+        "pr":{"pr":"o/r#3","title":"y","author":null,"url":null,"draft":false,"review":null,"ci":null,"conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"stale_idle"}}],
+        "prOnly":[{"column":"In Progress","pr":{"pr":"o/r#4","title":"Old one","author":null,"url":null,"draft":false,"review":null,"ci":null,"conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"stale_idle"}}],"leftBehind":2}}
         """;
 
     private readonly CannedSindri _sindri = new();
@@ -87,6 +98,34 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.True(_tab.Boards[1].IsOn);
         Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
         Assert.Null(_tab.Problem);
+    }
+
+    [Fact]
+    public async Task With_nothing_left_behind_there_is_no_pill()
+    {
+        await _tab.Load();
+
+        Assert.Null(_tab.LeftBehind);
+    }
+
+    [Fact]
+    public async Task The_left_behind_pill_lists_those_PRs_from_every_column_and_a_column_tap_goes_back()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        Assert.Equal("PRs left behind (2)", _tab.LeftBehind!.Label);
+
+        await _tab.LeftBehind.Open.Run();
+
+        Assert.Equal(["Fix the thing", "Old one"], _tab.Cards.Select(static c => c.Title), StringComparer.Ordinal);
+        Assert.Contains(_tab.Cards[0].Chips, static c => c.Tone == PhoneTone.Error && string.Equals(c.Text, Labels.BoardBucketCi, StringComparison.Ordinal));
+        Assert.True(_tab.LeftBehind!.IsOn);
+        Assert.DoesNotContain(_tab.Columns, static c => c.IsOn);
+
+        await _tab.Columns[0].Open.Run();
+
+        Assert.False(_tab.LeftBehind!.IsOn);
+        Assert.Equal("Nothing in To Do", _tab.Empty);
     }
 
     [Fact]

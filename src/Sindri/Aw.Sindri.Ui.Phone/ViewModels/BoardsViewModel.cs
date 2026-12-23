@@ -29,6 +29,9 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the boards to pick from, empty with one board.</summary>
     public IReadOnlyList<PhoneChoice> Boards { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>Gets the pill that lists the PRs left behind, or null when there are none.</summary>
+    public PhoneChoice? LeftBehind { get; private set => Set(ref field, value); }
+
     /// <summary>Gets the columns of the board.</summary>
     public IReadOnlyList<PhoneChoice> Columns { get; private set => Set(ref field, value); } = [];
 
