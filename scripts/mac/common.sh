@@ -32,6 +32,30 @@ aw_sb_no_keychain() {
   echo '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))'
 }
 
+# aw_sb_deny OPERATIONS: a profile line for each path on stdin, by the path as named and by where its links lead
+aw_sb_deny() {
+  local d
+  while IFS= read -r d; do
+    case "$d" in "" | *[\"\\]*) continue ;; esac
+    printf '%s\n' "$d"; aw_real "$d"
+  done | sort -u | while IFS= read -r d; do
+    case "$d" in "" | *[\"\\]*) continue ;; esac
+    echo "(deny $1 (subpath \"$d\"))"
+  done
+}
+
+# aw_sb_common HOME: what every sandboxed command of these scripts is kept from, the box's jobs and the release's build alike:
+# the account's logins and keys, writing its git config and launch agents, the keychain, tmux and the ssh agent.
+aw_sb_common() {
+  local h=$1
+  printf '%s\n' "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.claude.json" "$h/.codex" \
+    "$h/Library/Keychains" "$h/.git-credentials" "$h/.netrc" "$h/.config/git/credentials" | aw_sb_deny "file-read* file-write*"
+  printf '%s\n' "$h/Library/LaunchAgents" "$h/.gitconfig" "$h/.config/git" "$h/.config/git/config" | aw_sb_deny "file-write*"
+  aw_sb_no_keychain
+  echo "(deny network-outbound (remote unix-socket (subpath \"/private/tmp/tmux-$(id -u)\")))"
+  echo '(deny network-outbound (remote unix-socket (regex #"/com\.apple\.launchd\.[^/]*/Listeners$")))'   # your ssh agent
+}
+
 # aw_fenced SOURCE: stdin is text a PR's code may have written. It comes out marked the way Sindri marks such text, cut, and
 # unable to close its own mark. A Claude session reads it as data.
 aw_fenced() {
