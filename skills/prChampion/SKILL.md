@@ -1,8 +1,8 @@
 ---
 name: prChampion
 description: "Use when an open pull request has to reach merge-ready: get CI green on GitHub Actions or Buildkite, clear merge conflicts, wait for review bots on the latest commit, close every open thread, then report merge-ready at the head sha. Never merges. Not for opening the PR (shipRelease), only fixing saved review findings (addressReview), or deploying after the merge (landAndDeploy)."
-argument-hint: "[pr-number-or-url] [--ready] [--label <csv>] [--skip-initial-review] [--interval <sec>] [--max-hours <n>]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(bash *), Bash(aw-pr-watch *), Bash(aw-run *), Bash(bk *), Bash(curl *), Bash(jq *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Bash(test *), Bash(date *), Bash(sleep *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Monitor
+argument-hint: "[pr-number-or-url] [--ready] [--label <csv>] [--skip-initial-review] [--interval <sec>] [--max-hours <n>] [--ci-wait <min>]"
+allowed-tools: Bash(git *), Bash(gh *), Bash(bash *), Bash(aw-pr-watch *), Bash(aw-meta *), Bash(aw-run *), Bash(bk *), Bash(curl *), Bash(jq *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Bash(test *), Bash(date *), Bash(sleep *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Monitor
 ---
 <!-- MEMORY: SKIP -->
 
@@ -36,6 +36,7 @@ This skill follows `thin-orchestrator.md` itself. CI logs, diffs and fixes go to
 | `--skip-initial-review` | skip Step 1 | off |
 | `--interval <sec>` | wait between passes | `AW_CHAMPION_INTERVAL`, else 300 |
 | `--max-hours <n>` | stop with a timeout report after this long | 8 |
+| `--ci-wait <min>` | how long CI may give no verdict on a head before the local gate stands in ([below](#when-ci-has-no-verdict)) | 30 |
 
 A caller that holds a PR as a draft (shipRelease's draft-only rule: evidence missing or failed) leaves out `--ready`. The PR stays a draft, and the final report says `held as draft` in place of `merge-ready`.
 
@@ -136,7 +137,7 @@ First check the head. `HEAD` is `headRefOid` from the view. Every gate holds onl
 
 Then the four gates, all on `HEAD`:
 
-1. **Checks done and green.** Every check sits in the `pass` or `skipping` bucket; none is `pending`, `fail` or `cancel`. Every required check is in the list. Zero checks is never green when CI exists for the repo: `.github/workflows/`, `.buildkite/` or a required check, or a check seen on an earlier pass. Zero checks counts as pending. Still zero 30 minutes after the push: stop as a blocker ("CI never started on `<sha>`").
+1. **Checks done and green.** Every check sits in the `pass` or `skipping` bucket; none is `pending`, `fail` or `cancel`. Every required check is in the list. Zero checks is never green when CI exists for the repo: `.github/workflows/`, `.buildkite/` or a required check, or a check seen on an earlier pass. Zero checks counts as pending. A check whose name has `(skipped: draft)` is not green. When CI gives no verdict, the [local gate](#when-ci-has-no-verdict) can hold this gate.
 2. **Review bots fresh on HEAD.** For each bot in the list, its latest review that is not `PENDING` has `commit_id` equal to `HEAD` and a state other than `CHANGES_REQUESTED`. A bot that reviewed an older commit and is silent on `HEAD` has not passed. Silence is not clean.
 3. **No open threads.** Zero review threads with `isResolved == false` in `$OUT/$PR-threads.json`, from people and bots alike. The file holds every page, past the first 100. No file means the read failed: this gate fails the pass.
 4. **No conflict.** `mergeable` is `MERGEABLE`. `UNKNOWN` means GitHub is still computing: read it again after 10 seconds, up to 3 times. Still `UNKNOWN` fails this pass.
@@ -156,6 +157,29 @@ jq -r --arg head "$HEAD" --argjson bots "$BOTS" '$bots[] as $b | ([.[] | select(
 Write the five lines (head match, checks, bots, threads, mergeable) to `$OUT/<n>-gates.txt`, then the line in `$OUT/<n>-readiness.txt`, and set `last_head` in the state file. A merged or closed `state` ends the run here.
 
 The readiness line is Sindri's decision (`readiness (observe): held at <sha>: <codes>`, `ready at <sha>` or `unavailable (...)`). It is observe only. It never changes a gate, Step 2's ready step or the report's verdict. Acting on it waits for the project proof reader and a pilot (issue 5222).
+
+## When CI has no verdict
+
+CI can sit queued for hours, never start, or be refused for quota. Don't report `waiting-on-ci` forever. Run the repo's own gate on the head, when nothing that ran is red and either holds:
+
+- **Waited.** Checks are pending, absent or skipped for a draft, and `--ci-wait` minutes have passed since the first pass that saw this head. Keep that time in the state file as `ci_waiting[<sha>]`.
+- **Refused.** Every red check is a job GitHub did not start. Its annotations say so: `gh api repos/{owner}/{repo}/check-runs/<id>/annotations` has "The job was not started because". No wait is needed, and no fixer starts for these checks.
+
+A check that ran and failed goes to Step 4 as before. A cancelled check is rerun first, as Step 4 says.
+
+**Run the gate at `HEAD`**, in `WT`, with the tree clean. Use the first that fits:
+
+1. An `aw-meta` team owns this repo (`aw-meta status` names it): `aw-meta gate-run <n>`, with `--local` when its `gate.mode` is `ci`. It needs `gate.localFallback` there; without it, use the next item. Never edit the team file.
+2. The commands the repo's `AGENTS.md` lists for its merge gate (else its build, lint and test commands), for the parts the diff touches. Follow that file's limits on heavy jobs.
+3. Neither exists: stop as a blocker ("CI gave no verdict on `<sha>` and the repo has no local gate").
+
+**Spawn a subagent** (tier: default) for the run. It writes the full output to `$AW_DIR/pr-champion/<n>-local-gate.log` and answers with each command, its exit code and its test counts.
+
+A test that fails here is checked alone on the base branch. When it fails there the same way, name it in the report and don't count it (under `aw-meta`, `gate-rerun` records this). Any other failure is a red check: Step 4 fixes it.
+
+With the local gate passing at `HEAD`, gate 1 holds. Write `checks: local gate passed at <sha>; CI: <pending, refused or absent>` in the gates file. A push makes the local run stale, like every other gate. CI that finishes before the report decides again: its red is red.
+
+Skip this in `readonly`. Under Sindri, a refused check runs the local gate at once, and a pending one stays `waiting-on-ci`, since a Step doesn't wait.
 
 ## Step 4: Fix what failed, in subagents
 
@@ -229,13 +253,13 @@ Stop only for one of these:
 | all four gates hold on one pass | `merge-ready at <sha>` |
 | the PR is a draft without `--ready`, and gates 1, 3 and 4 hold | `held as draft at <sha>` with the reason |
 | merged or closed by someone else | the final state and who did it |
-| a blocker (Step 4, a diverged head, CI never started, an unreadable log) | what is open, what the fixers tried, the decision needed |
+| a blocker (Step 4, a diverged head, no verdict and no local gate, an unreadable log) | what is open, what the fixers tried, the decision needed |
 | the time cap | everything still open, the last head sha |
 | `readonly` or a Sindri Step | the one pass, below |
 
 Read the sha from git at report time, never from memory: `git -C "$WT" rev-parse HEAD`. It must equal `headRefOid`.
 
-The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the check counts (`14 green, 0 pending, 0 red`). It also lists each bot with the sha it reviewed, the threads resolved during the run and the fixes pushed. It ends with the readiness line as it reads (observe only). Then stop for the human merge. A push after the report makes it stale: run Step 3 first.
+The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the check counts (`14 green, 0 pending, 0 red`). When the local gate stood in, its first lines say **"proof is local, not CI"**, with what CI showed, each command run, its test counts and any test that also fails on base. A branch protection rule that requires checks still stops the merge: say so when `--required` lists any. It also lists each bot with the sha it reviewed, the threads resolved during the run and the fixes pushed. It ends with the readiness line as it reads (observe only). Then stop for the human merge. A push after the report makes it stale: run Step 3 first.
 
 ## Git mode
 
