@@ -185,7 +185,7 @@ public sealed class OpenDuoTests : IDisposable
         Assert.Contains("This card left the column. Pick another from the list.", Texts(window), StringComparer.Ordinal);
 
         Resize(window, Closed);
-        _ = Assert.Single(Shown<Expander>(window));
+        _ = Assert.Single(RowButtons(window));
         window.Close();
     });
 
@@ -349,8 +349,8 @@ public sealed class OpenDuoTests : IDisposable
     });
 
     [Theory]
-    [InlineData(Closed, 0, 2)]
-    [InlineData(Upright, 0, 2)]
+    [InlineData(Closed, 2, 0)]
+    [InlineData(Upright, 2, 0)]
     [InlineData(Open, 2, 1)]
     public Task Boards_shows_one_card_beside_the_list_only_when_wide(double width, int rows, int cards) => OnUi(async () =>
     {
