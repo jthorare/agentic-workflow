@@ -17,6 +17,8 @@ unset TMUX TMUX_PANE
 export TMUX_TMPDIR="$run/tmux" AW_SINDRI_HOME="$run/sindri" AW_STATE_DIR="$run/state" AW_UI_DRIVER_DIR="$run/driver"
 export AW_SESSIONS_PROC_ROOT="$run/proc" AW_SESSIONS_CLAUDE_DIR="$run/claude" AW_FLEET_DIR="$run/fleet" AW_LAUNCHER_CONFIG="$run/launcher.json"
 mkdir -p "$TMUX_TMPDIR" "$AW_SINDRI_HOME/profile" "$AW_STATE_DIR" "$AW_UI_DRIVER_DIR" "$run/proc/net" "$run/claude" "$run/fleet" "$run/bin"
+# the pinned temporal CLI is read from the state dir, so the scratch one points at the box's download
+mkdir -p "$AW_STATE_DIR/cache"; ln -s "$HOME/.agentic-workflow/cache/bin" "$AW_STATE_DIR/cache/bin"
 chmod 700 "$run/fleet"; : > "$run/fleet/.aw-fleet"; printf '{"schema":1}\n' > "$AW_LAUNCHER_CONFIG"
 for agent in claude codex cursor-agent; do printf '#!/bin/sh\nexit 1\n' > "$run/bin/$agent"; chmod +x "$run/bin/$agent"; done
 export PATH="$run/bin:$PATH"
@@ -77,7 +79,7 @@ ui_pid=$!
 "$driver" ready >/dev/null
 private_tmux "$(jq -r '.pid' "$AW_UI_DRIVER_DIR/driver.json")"
 echo "run: $run  server pid: $server  ui pid: $ui_pid  keys: $keys  mode: $mode  load: $(cut -d' ' -f1-3 /proc/loadavg)"
-[ -z "${TERM_LATENCY_SETUP_ONLY:-}" ] || { echo "setup only: drive $AW_UI_DRIVER_DIR by hand, then press Enter"; read -r _; exit 0; }
+[ -z "${TERM_LATENCY_SETUP_ONLY:-}" ] || { "$driver" tree > "$run/tree.txt"; echo "setup only: the app tree is in $run/tree.txt; drive $AW_UI_DRIVER_DIR by hand, then press Enter"; read -r _ || true; exit 0; }
 "$driver" click --name "${TERM_LATENCY_NAV:-Agents}" >/dev/null
 "$driver" wait-for --contains echo >/dev/null
 "$driver" click --contains echo >/dev/null
