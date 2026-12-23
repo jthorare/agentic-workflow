@@ -15,17 +15,24 @@ internal sealed partial class LinkSession
     /// <returns>Null when the computer said that the line is gone, else why that isn't known and what to do.</returns>
     internal async Task<string?> RemoveKey(Computer computer)
     {
-        await Disconnect(computer.Id).ConfigureAwait(true);
-        var link = _links.For(computer);
-        if (link.IsError)
-        {
-            return link.Error.Message;
-        }
-
+        // Disconnect stops earlier removals synchronously. Register this one before yielding to Cancel.
+        var disconnecting = Disconnect(computer.Id);
         var removal = new Removal(computer);
         _removals.Add(removal);
         try
         {
+            await disconnecting.ConfigureAwait(true);
+            if (removal.Stopped)
+            {
+                return KeyRemovalText.Stopped;
+            }
+
+            var link = _links.For(computer);
+            if (link.IsError)
+            {
+                return link.Error.Message;
+            }
+
             var done = await link.Value.RemoveKeyFromComputer(CancellationToken.None).ConfigureAwait(true);
             return removal.Stopped ? KeyRemovalText.Stopped : done.Match(state => KeyRemovalText.WhyNot(computer, state), static error => error.Message);
         }
