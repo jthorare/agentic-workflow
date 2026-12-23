@@ -20,10 +20,11 @@
 <p id="hint">On the computer, run <code>sindri remote pair</code> and type the code it prints.</p>
 <label for="name">Device name</label>
 <input id="name" name="name" maxlength="64" autocomplete="off">
-<button type="submit">Pair this device</button>
+<button type="submit" id="send">Pair this device</button>
 </form>
 <div id="board" hidden>
 <nav id="boards" aria-label="Boards"></nav>
+<p id="source"></p>
 <nav id="columns" aria-label="Columns"></nav>
 <p id="empty"></p>
 <ul id="cards"></ul>

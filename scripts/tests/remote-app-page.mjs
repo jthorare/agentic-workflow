@@ -25,6 +25,7 @@ class Node {
   removeAttribute(name) { delete this.attributes[name]; }
   addEventListener(name, run) { this.on[name] = run; }
   focus() {}
+  reset() { this.resets = (this.resets ?? 0) + 1; }
   all(tag) { return this.kids.flatMap((k) => [...(k.tag === tag ? [k] : []), ...k.all(tag)]); }
 }
 
@@ -37,32 +38,69 @@ const board = {
   leftBehind: 1,
 };
 
-async function page() {
+const home = 'a'.repeat(32);
+const other = 'b'.repeat(32);
+const settle = async () => { for (let i = 0; i < 5; i += 1) { await new Promise((done) => setImmediate(done)); } };
+
+// The page on a clock that only moves when a test says so. `state` is what the computer at the far end does:
+// answer (0: refuses at once, else the status of a read), hangs (no answer until the page's own limit), delay (ms per request), install (who answers).
+async function page(over = {}) {
   const ids = new Map([...html.matchAll(/<(\w+)[^>]*\bid="(\w+)"([^>]*)>/g)].map(([, tag, id, rest]) => [id, Object.assign(new Node(tag), { hidden: /\shidden\b/.test(rest) })]));
-  const state = { answer: 200, ticks: [], stored: new Map([[`sindri.device.${'a'.repeat(32)}`, 'credential']]) };
-  const answers = {
-    '/app/ready': { service: 'sindri-remote', installId: 'a'.repeat(32) },
+  const state = { answer: 200, ready: 200, hangs: false, delay: 0, install: home, board, sent: [], stored: new Map([[`sindri.device.${home}`, 'credential']]), ...over };
+  let now = Date.UTC(2026, 0, 1);
+  let timers = [];
+  const later = (ms, run, repeat) => { const timer = { at: now + ms, run, ms, repeat }; timers.push(timer); return timer; };
+  const advance = async (ms) => {
+    const end = now + ms;
+    await settle();
+    for (let next; (next = timers.filter((t) => t.at <= end).sort((x, y) => x.at - y.at)[0]);) {
+      now = next.at;
+      if (next.repeat) { next.at += next.ms; } else { timers = timers.filter((t) => t !== next); }
+      next.run();
+      await settle();
+    }
+    now = end;
+  };
+  const answers = () => ({
+    '/app/ready': { service: 'sindri-remote', installId: state.install },
     '/app/session': { name: 'phone' },
-    '/sindri/boards': { boards: [board.board] },
-    '/sindri/boards/brd_1': { board },
+    '/app/pair': { token: 'fresh', name: 'phone' },
+    '/sindri/boards': { boards: [state.board.board, ...(state.more ?? [])] },
+    '/sindri/boards/brd_1': { board: state.board },
+  });
+  const reply = (path, init) => {
+    if (state.answer === 0) { throw new Error('no answer'); }
+    const status = path === '/app/ready' ? state.ready : path === '/app/pair' ? 200 : state.answer;
+    const refused = { title: status === 503 ? 'SND-REMOTE-004' : 'SND-REMOTE-001' };
+    state.onReply?.(path, init);
+    return { ok: status === 200, status, json: async () => (status === 200 ? answers()[path] : refused) };
   };
+  const document = { getElementById: (id) => ids.get(id), createElement: (tag) => new Node(tag), addEventListener: (name, run) => { document[name] = run; }, visibilityState: 'visible' };
   const context = {
-    document: { getElementById: (id) => ids.get(id), createElement: (tag) => new Node(tag), addEventListener: () => {}, visibilityState: 'visible' },
+    document,
     localStorage: { getItem: (k) => state.stored.get(k) ?? null, setItem: (k, v) => state.stored.set(k, v), removeItem: (k) => state.stored.delete(k) },
-    fetch: async (path) => {
-      if (state.answer === 0) { throw new Error('no answer'); }
-      const status = path === '/app/ready' ? 200 : await state.answer;
-      return { ok: status === 200, status, json: async () => (status === 200 ? answers[path] : { title: 'SND-REMOTE-001' }) };
-    },
-    AbortSignal: { timeout: () => undefined },
-    setInterval: (run) => { state.ticks.push(run); return 1; },
-    clearInterval: () => {},
-    setTimeout: () => 1,
+    fetch: (path, init) => new Promise((done, fail) => {
+      state.sent.push({ path, to: state.install, credential: init.headers?.Authorization });
+      init.signal?.stops.push(() => fail(Object.assign(new Error('timed out'), { name: 'TimeoutError' })));
+      if (state.hangs) { return; }
+      const answer = () => { try { done(reply(path, init)); } catch (error) { fail(error); } };
+      if (state.delay) { later(state.delay, answer); } else { answer(); }
+    }),
+    AbortSignal: { timeout: (ms) => { const signal = { stops: [] }; later(ms, () => signal.stops.forEach((stop) => stop())); return signal; } },
+    Date: class extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } },
+    setInterval: (run, ms) => later(ms, run, true),
+    clearInterval: (timer) => { timers = timers.filter((t) => t !== timer); },
+    setTimeout: (run, ms) => later(ms, run),
   };
-  const settle = () => new Promise((done) => setImmediate(done));
   vm.runInNewContext(script, context);
   await settle();
-  return { byId: (id) => ids.get(id), state, tick: async () => { state.ticks.at(-1)(); await settle(); } };
+  const byId = (id) => ids.get(id);
+  const pair = async (code) => {
+    byId('pair').elements = { code: { value: code }, name: { value: '' } };
+    byId('pair').on.submit({ preventDefault() {} });
+    await settle();
+  };
+  return { byId, state, advance, pair, tick: () => advance(5000), saysOld: () => byId('board').stale === true && byId('board').attributes.inert === '' };
 }
 
 const tests = {
@@ -90,22 +128,6 @@ const tests = {
     assert.equal(byId('board').stale, false);
     assert.equal(byId('banner').textContent, '');
   },
-  'a slow poll can time out after the next tick and recover': async () => {
-    const { byId, state, tick } = await page();
-    let timeout;
-    state.answer = new Promise((_, reject) => { timeout = reject; });
-    await tick();
-    state.answer = 200;
-    await tick();
-    timeout(new Error('tunnel timed out'));
-    await new Promise((done) => setImmediate(done));
-    assert.equal(byId('board').stale, true);
-    assert.equal(byId('board').attributes.inert, '');
-    assert.match(byId('banner').textContent, /Not connected/);
-    await tick();
-    assert.equal(byId('board').stale, false);
-    assert.equal(byId('banner').textContent, '');
-  },
   'a refused credential is forgotten and nothing of the board stays': async () => {
     const { byId, state, tick } = await page();
     state.answer = 401;
@@ -115,6 +137,117 @@ const tests = {
     assert.equal(byId('board').hidden, true);
     assert.equal(byId('cards').kids.length, 0);
     assert.match(byId('why').textContent, /access ended/);
+  },
+  'a connection that hangs dims the board and says why, and it recovers': async () => {
+    const { byId, state, advance, saysOld } = await page();
+    state.hangs = true;
+    await advance(14000);
+    assert.ok(saysOld());
+    assert.match(byId('banner').textContent, /Not connected.*from/);
+    await advance(60000);
+    assert.ok(saysOld());
+    state.hangs = false;
+    await advance(14000);
+    assert.ok(!saysOld());
+    assert.equal(byId('banner').textContent, '');
+  },
+  'a read that takes longer than a tick still shows': async () => {
+    const { byId, advance } = await page({ delay: 2000 });
+    await advance(8500);
+    assert.equal(byId('board').hidden, false);
+    assert.equal(byId('cards').all('b').length, 1);
+  },
+  'a read that drags on past fifteen seconds marks the board as old': async () => {
+    const { state, advance, saysOld } = await page();
+    state.delay = 7000;
+    await advance(21000);
+    assert.ok(saysOld());
+  },
+  'the page asks who answers before every read': async () => {
+    const { state, tick } = await page();
+    state.sent = [];
+    await tick();
+    assert.equal(state.sent[0].path, '/app/ready');
+    assert.equal(state.sent[0].credential, undefined);
+  },
+  'another computer on the same address gets no credential and costs no pairing': async () => {
+    const { byId, state, tick } = await page();
+    Object.assign(state, { install: other, answer: 401 });
+    await tick();
+    assert.equal(state.sent.filter((s) => s.to === other && s.credential).length, 0);
+    assert.equal(state.stored.get(`sindri.device.${home}`), 'credential');
+    assert.equal(byId('board').hidden, true);
+    assert.equal(byId('cards').kids.length, 0);
+    assert.equal(byId('pair').hidden, false);
+    assert.match(byId('why').textContent, /different computer/);
+    Object.assign(state, { install: home, answer: 200 });
+    await tick();
+    assert.equal(byId('board').hidden, false);
+    assert.equal(byId('pair').hidden, true);
+  },
+  'a refusal from a computer that changed in the middle of a read costs no pairing': async () => {
+    const { state, tick } = await page();
+    state.onReply = (path) => { if (path === '/app/ready') { Object.assign(state, { install: other, answer: 401 }); } };
+    await tick();
+    assert.equal(state.stored.get(`sindri.device.${home}`), 'credential');
+  },
+  'a late refusal does not forget what another tab just paired': async () => {
+    const { state, tick } = await page();
+    state.answer = 401;
+    state.onReply = (path) => { if (path === '/app/session') { state.stored.set(`sindri.device.${home}`, 'newer'); } };
+    await tick();
+    assert.equal(state.stored.get(`sindri.device.${home}`), 'newer');
+  },
+  'remote access that is off when the page opens is tried again': async () => {
+    const { byId, state, tick } = await page({ ready: 503 });
+    assert.match(byId('banner').textContent, /Remote access is off/);
+    state.ready = 200;
+    await tick();
+    assert.equal(byId('board').hidden, false);
+    assert.equal(byId('banner').textContent, '');
+  },
+  'GitHub data that is old, or that was never read, says so': async () => {
+    const github = (over) => ({ ...board, github: { source: 'github', usable: true, lastSync: '2026-01-01T00:00:00Z', lastCode: null, ...over } });
+    const { byId, state, tick } = await page({ board: github({}) });
+    assert.equal(byId('source').textContent, '');
+    for (const [answer, says] of [[github({ lastCode: 'SND-INDEX-401' }), /isn't syncing \(SND-INDEX-401\)/], [github({ usable: false, lastSync: null }), /hasn't synced yet/], [{ ...board, github: null }, /isn't connected/]]) {
+      state.board = answer;
+      await tick();
+      assert.match(byId('source').textContent, says);
+    }
+  },
+  'after access ended no board or column name stays in the page': async () => {
+    const { byId, state, tick } = await page();
+    state.answer = 401;
+    await tick();
+    assert.equal(['boards', 'columns', 'empty', 'source'].map((id) => byId(id).textContent).join(''), '');
+  },
+  'pairing asks who answers, sends the code once and shows the board': async () => {
+    const { byId, state, pair } = await page({ stored: new Map() });
+    state.sent = [];
+    await Promise.all([pair('ABCD'), pair('ABCD')]);
+    assert.equal(state.sent[0].path, '/app/ready');
+    assert.equal(state.sent.filter((s) => s.path === '/app/pair').length, 1);
+    assert.equal(state.stored.get(`sindri.device.${home}`), 'fresh');
+    assert.equal(byId('board').hidden, false);
+    assert.equal(byId('send').disabled, false);
+  },
+  'a code typed for one computer is not sent to another': async () => {
+    const { byId, state, pair } = await page({ stored: new Map() });
+    state.install = other;
+    await pair('ABCD');
+    assert.equal(state.sent.filter((s) => s.path === '/app/pair').length, 0);
+    assert.match(byId('why').textContent, /different computer/);
+    assert.equal(byId('pair').resets, 2);
+  },
+  'a tap on the open board leaves the PRs left behind': async () => {
+    const { byId, advance } = await page({ more: [{ id: 'brd_2', name: 'Other', columns: [] }] });
+    byId('columns').kids.at(-1).on.click();
+    assert.equal(byId('columns').kids.at(-1).attributes['aria-pressed'], 'true');
+    byId('boards').kids[0].on.click();
+    await advance(0);
+    assert.equal(byId('columns').kids.at(-1).attributes['aria-pressed'], 'false');
+    assert.equal(byId('cards').all('b')[0].textContent, title);
   },
   'the page holds no inline script or style and loads nothing from elsewhere': async () => {
     assert.doesNotMatch(html, /<script(?![^>]*src="\/app\/)|<style|\son\w+=|\sstyle=|https?:\/\//);
