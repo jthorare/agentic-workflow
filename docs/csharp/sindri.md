@@ -909,6 +909,26 @@ A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wai
 
 `restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
 
+### Cleanup of finished cards
+
+The `board-pr-sweep` service clears finished cards every 5 minutes (`BoardClosedIssueSweep`). A finished column is one named Done, Merged, Shipped or Closed.
+
+1. A card whose GitHub or Linear issue is closed moves to Done.
+2. A card that stood in a finished column for 24 hours without a change is archived there. It doesn't matter whether a person, a sync or a workflow moved it.
+
+The 24 hours are fixed; there is no setting. In a last column with another name, only a card with a closed issue is archived.
+
+These cards stay on the board:
+
+- a hands-off card, until `sindri board card hands-off <card> --off` or `remove`;
+- a card with a queued, running or waiting run;
+- a card with an agent that runs or asks (without a session scan from the last minute, any linked session counts);
+- a card with an open PR, or with any PR while the GitHub source can't say what is open.
+
+Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card reopen` brings it back.
+
+The same tick marks the failed runs of finished cards as seen (`BoardDoneRunsSweep`), so they leave Home and Needs you. A run that failed after the card's last change stays there.
+
 ### Hands-off
 
 While a card is hands-off, Sindri starts no run bound to it and moves it nowhere on its own. Both are refused with `SND-BOARD-003`. A run is bound to the card its trigger names in `payload.cardId`. A run started by a `run_workflow` step takes the card of the run that called it.
