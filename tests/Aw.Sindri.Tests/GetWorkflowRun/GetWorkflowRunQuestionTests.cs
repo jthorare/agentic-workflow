@@ -33,7 +33,10 @@ public sealed class GetWorkflowRunQuestionTests
         _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.WorkflowQuestion, asked, QuestionAsks.Key(EventTypes.WorkflowQuestion, _run, _ask)), grant, Token)).Value;
         var service = new GetWorkflowRunService(runs, new InMemoryWorkflowStore(clock), new FakeLaunchFiles(), new FakeAgentNodeControl(), asks: new QuestionAsks(new ViewsHarness().Views, slice.Store, slice.Events));
 
-        var open = Assert.Single((await service.Handle(new GetWorkflowRunRequest(_run), Token)).Value.Nodes).Question!;
+        var waiting = (await service.Handle(new GetWorkflowRunRequest(_run), Token)).Value;
+        var step = Assert.Single(waiting.Nodes);
+        Assert.Equal(("waiting", "waiting"), (waiting.Status, step.Status));
+        var open = step.Question!;
 
         Assert.Equal(("Ship?", "Green.", "yes"), (open.Question, open.Observed, open.Recommended));
         Assert.Equal(["yes", "no"], open.Choices);
