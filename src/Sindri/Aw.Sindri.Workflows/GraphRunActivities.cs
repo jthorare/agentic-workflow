@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Rerun;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Graph.Timers;
 using Temporalio.Activities;
 using Temporalio.Exceptions;
 
@@ -155,7 +156,7 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
             return nodeRun;
         }
 
-        var status = GraphFailures.Value(await receipts.Interrupt(nodeRun.RunId, nodeRun.NodeId, nodeRun.ItemIndex, cancellationToken).ConfigureAwait(false));
+        var status = GraphFailures.Value(await receipts.Interrupt(new CommandStep(nodeRun.RunId, nodeRun.NodeId, nodeRun.ItemIndex), cancellationToken).ConfigureAwait(false));
         return string.Equals(status, "unknown_interrupted", StringComparison.Ordinal)
             ? nodeRun with { Error = $"{nodeRun.Error} (command receipt: unknown_interrupted, the command may or may not have run)" }
             : nodeRun;

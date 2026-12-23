@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -40,9 +41,10 @@ internal sealed partial class BoardHubViewModel
     public string ReplyStatusText => _replyNote.Length > 0 ? _replyNote : _replyDetail?.Reply switch
     {
         null => "Checking destination…",
-        { Availability: "ready", Route: "question" } state => "Answers the run's question: " + BoardText.Clean(state.Question ?? string.Empty),
-        { Availability: "ready" } => "Goes to the live agent terminal (one line).",
-        { Availability: "busy" } => "Another reply is sending.",
+        var state when string.Equals(state.Availability, "ready", StringComparison.Ordinal) && string.Equals(state.Route, "question", StringComparison.Ordinal) =>
+            "Answers the run's question: " + BoardText.Clean(state.Question ?? string.Empty),
+        var state when string.Equals(state.Availability, "ready", StringComparison.Ordinal) => "Goes to the live agent terminal (one line).",
+        var state when string.Equals(state.Availability, "busy", StringComparison.Ordinal) => "Another reply is sending.",
         var state => BoardText.Clean(state.Reason ?? "No destination."),
     };
 
@@ -98,14 +100,7 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
         var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
         _replySending = false;
-        var note = sent.IsError ? BoardText.Clean(sent.Error.Message)
-            : string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal) ? "Reply delivered."
-            : "Delivery unknown. Check the agent's conversation.";
-        if (!sent.IsError && string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal) && string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
-        {
-            _replyDrafts[card] = string.Empty;
-        }
-
+        var note = Sent(card, text, sent);
         await LoadReplies(cancellationToken).ConfigureAwait(true);
         if (string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
@@ -113,6 +108,27 @@ internal sealed partial class BoardHubViewModel
         }
 
         ReplyChanged();
+    }
+
+    // what to say about a send; a delivered one clears the draft it was made from
+    private string Sent(string card, string text, Result<CardReplyResult> sent)
+    {
+        if (sent.IsError)
+        {
+            return BoardText.Clean(sent.Error.Message);
+        }
+
+        if (!string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal))
+        {
+            return "Delivery unknown. Check the agent's conversation.";
+        }
+
+        if (string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
+        {
+            _replyDrafts[card] = string.Empty;
+        }
+
+        return "Reply delivered.";
     }
 
     /// <summary>Frees an uncertain send after the person checked the conversation. Nothing is sent.</summary>

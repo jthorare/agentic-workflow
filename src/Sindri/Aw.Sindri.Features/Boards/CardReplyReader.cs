@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>What the card detail shows about replies: a page of history and where the next one would go.</summary>
 internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets)
 {
-    internal async ValueTask<Result<(BoardReplyHistory.Page Page, CardReplyState State)>> Read(BoardCardDetail detail, long? before, int limit, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(BoardReplyPage Page, CardReplyState State)>> Read(BoardCardDetail detail, long? before, int limit, CancellationToken cancellationToken)
     {
         var page = await history.Read(detail.Card.Id, human: true, cancellationToken, before, limit).ConfigureAwait(false);
         if (page.IsError)

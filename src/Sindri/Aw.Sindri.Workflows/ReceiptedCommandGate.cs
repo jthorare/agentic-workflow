@@ -22,7 +22,8 @@ internal sealed class ReceiptedCommandGate(ICommandGatePort live, ICommandReceip
 
         var scrubbed = (redactor ?? Redactor.Default).Scrub(string.Join(' ', ask.Command));
         var shown = scrubbed.IsBlocked ? StoredJson.BlockedMarker : scrubbed.Text;
-        var begun = await receipts.Begin(at.Run, at.Node, at.ItemIndex, shown, ask.Cwd, cancellationToken).ConfigureAwait(false);
+        var step = new CommandStep(at.Run, at.Node, at.ItemIndex);
+        var begun = await receipts.Begin(step, shown, ask.Cwd, cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
             return begun.Error;
@@ -40,7 +41,7 @@ internal sealed class ReceiptedCommandGate(ICommandGatePort live, ICommandReceip
             var (status, exit) = run.IsError ? ("failed", (int?)null)
                 : run.Value.TimedOut ? ("timed_out", run.Value.ExitCode)
                 : (run.Value.ExitCode == 0 ? "succeeded" : "failed", run.Value.ExitCode);
-            _ = await receipts.Finish(at.Run, at.Node, at.ItemIndex, status, exit, CancellationToken.None).ConfigureAwait(false);   // why: a receipt left 'started' reads as interrupted, never as done
+            _ = await receipts.Finish(step, status, exit, CancellationToken.None).ConfigureAwait(false);   // why: a receipt left 'started' reads as interrupted, never as done
             finished = true;
             return run;
         }
@@ -48,7 +49,7 @@ internal sealed class ReceiptedCommandGate(ICommandGatePort live, ICommandReceip
         {
             if (!finished)
             {
-                _ = await receipts.Interrupt(at.Run, at.Node, at.ItemIndex, CancellationToken.None).ConfigureAwait(false);
+                _ = await receipts.Interrupt(step, CancellationToken.None).ConfigureAwait(false);
             }
         }
     }

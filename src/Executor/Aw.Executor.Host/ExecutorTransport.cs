@@ -32,6 +32,13 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         await using var tls = new SslStream(socket.GetStream());
         await Authenticate(tls, cancellationToken).ConfigureAwait(false);
 
+        var token = await Authorize(cancellationToken).ConfigureAwait(false);
+        var (body, eventStream) = await Send(tls, frame, token, cancellationToken).ConfigureAwait(false);
+        return Reply(eventStream ? EventData(body) : [body], token);
+    }
+
+    private async Task<string> Authorize(CancellationToken cancellationToken)
+    {
         // A late answer to a timed-out exchange must never authorize a later frame.
         _suspended = true;
         await broker.WriteAsync("AUTHORIZE\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
@@ -42,10 +49,13 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         }
 
         _suspended = false;
-        var token = grant[7..];
-        var (body, eventStream) = await Send(tls, frame, token, cancellationToken).ConfigureAwait(false);
+        return grant[7..];
+    }
+
+    private string Reply(IEnumerable<string> messages, string token)
+    {
         var reply = string.Empty;
-        foreach (var message in eventStream ? EventData(body) : [body])
+        foreach (var message in messages)
         {
             if (message.Length == 0)
             {
@@ -153,7 +163,21 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
             },
         };
         using var client = new HttpClient(handler) { MaxResponseContentBufferSize = 16 * 1024 * 1024, Timeout = Timeout.InfiniteTimeSpan };
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("http://127.0.0.1:4312/mcp"))
+        using var request = Request(frame, token);
+        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        _ = response.EnsureSuccessStatusCode();
+        if (response.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
+        {
+            _sessionId = sessions.FirstOrDefault();
+        }
+
+        var eventStream = string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase);
+        return (await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false), eventStream);
+    }
+
+    private HttpRequestMessage Request(string frame, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri("http://127.0.0.1:4312/mcp"))
         {
             Content = new StringContent(frame, Encoding.UTF8, "application/json"),
         };
@@ -168,15 +192,6 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
         {
             request.Headers.Add("MCP-Protocol-Version", _protocolVersion);
         }
-
-        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        _ = response.EnsureSuccessStatusCode();
-        if (response.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
-        {
-            _sessionId = sessions.FirstOrDefault();
-        }
-
-        var eventStream = string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase);
-        return (await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false), eventStream);
+        return request;
     }
 }
