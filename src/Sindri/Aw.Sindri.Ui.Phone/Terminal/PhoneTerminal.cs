@@ -20,9 +20,9 @@ internal sealed class PhoneTerminal : IWallTerminal
 {
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
-    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
-    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
-    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
+    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
+    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
+    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
     private (int Cols, int Rows) _fitted;
@@ -56,7 +56,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         DockPanel.SetDock(bar, Dock.Top);
         _typing.Input.Box.GotFocus += (_, _) => Marked(on: true);
         _typing.Input.Box.LostFocus += (_, _) => Marked(on: false);
-        var layout = new DockPanel();
+        var layout = new DockPanel { Classes = { "terminal" } };   // the theme centers the words of every button in here
         layout.Children.Add(bar);
         DockPanel.SetDock(_typing.Input.Bar, Dock.Bottom);
         layout.Children.Add(_typing.Input.Bar);

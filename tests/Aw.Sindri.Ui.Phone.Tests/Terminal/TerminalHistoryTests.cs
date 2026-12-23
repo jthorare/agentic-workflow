@@ -301,6 +301,32 @@ public sealed class TerminalHistoryTests
     });
 
     [Fact]
+    public Task A_question_about_lines_keeps_the_place_and_pasting_them_goes_live() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal, 381, 500);
+        _ = await Showing(terminal, Screen(60, back: 0, hist: 100), link);
+        Scroll(terminal).Offset = default;
+        Dispatcher.UIThread.RunJobs();
+        link.Say(Screen(60, back: 12, hist: 100));
+        await Until(() => Latest(terminal) is not null);
+
+        _ = terminal.View.GetVisualDescendants().OfType<TextBox>().Single().Focus();
+        window.KeyTextInput("one\ntwo\n");
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Latest(terminal));
+        Assert.Empty(_terminals.Sent);
+
+        Tap(terminal, window, "Paste the lines");
+        link.Say(Screen(60, back: 0, hist: 100));
+
+        await Until(() => Latest(terminal) is null && AtBottom(Scroll(terminal)));
+        Assert.Equal(["""{"t":"paste","text":"one\ntwo\n"}"""], _terminals.Sent, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
     public Task A_new_link_starts_live() => OnUi(async () =>
     {
         var link = _terminals.Add();

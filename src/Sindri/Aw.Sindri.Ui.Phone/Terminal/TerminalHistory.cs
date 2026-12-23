@@ -60,7 +60,6 @@ internal sealed class TerminalHistory
         MinHeight = 44,
         MinWidth = 44,
         Margin = new Thickness(16),
-        VerticalContentAlignment = VerticalAlignment.Center,
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Bottom,
     };
