@@ -29,6 +29,22 @@ public static class MissionRules
             return Refused($"{MissionPath} is wrong at goal: it is blank.");
         }
 
+        foreach (var (name, path) in packet.Cards)
+        {
+            if (!StageId.TryFrom(name, out _) || string.IsNullOrWhiteSpace(path))
+            {
+                return Refused($"{MissionPath} is wrong at cards.{name}: use a stage id and a nonblank card path.");
+            }
+        }
+
+        foreach (var (name, suggestion) in packet.MergeSuggest)
+        {
+            if (!StageId.TryFrom(name, out _) || suggestion is not ("me" or "auto"))
+            {
+                return Refused($"{MissionPath} is wrong at mergeSuggest.{name}: use a stage id and \"me\" or \"auto\".");
+            }
+        }
+
         if (packet.Failure is { } failed)
         {
             var hint = string.Equals(failed.Rule, "PKT-SCOPE-002", StringComparison.Ordinal) ? " Or list the file in missions.sharedFiles." : "";
@@ -70,10 +86,6 @@ public static class MissionRules
         }
 
         var suggest = packet.MergeSuggest.GetValueOrDefault(name, "me");
-        if (suggest is not ("me" or "auto"))
-        {
-            return Refused($"{MissionPath} is wrong at mergeSuggest.{name}: it is \"me\" or \"auto\".");
-        }
 
         var needs = new List<StageId>();
         foreach (var need in read.Needs)

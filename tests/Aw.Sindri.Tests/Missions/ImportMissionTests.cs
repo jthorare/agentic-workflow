@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Missions;
 using Aw.Sindri.Features.Missions;
 using Aw.Sindri.Host.Missions;
+using Aw.Sindri.Testing;
 using static Aw.Sindri.Tests.Missions.MissionPacketFixture;
 
 namespace Aw.Sindri.Tests.Missions;
@@ -88,15 +89,39 @@ public sealed class ImportMissionTests
         await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{"S1":"prs/pr-01.md","S2":"../secret.md"}}"""), "SND-MISSION-015", "S2");
 
     [Fact]
-    public async System.Threading.Tasks.Task Example_packet_imports()
-    {
-        var root = Path.Combine(RepoRoot(), "tests", "fixtures", "missions", "example");
-        var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .ToDictionary(f => Path.GetRelativePath(root, f).Replace('\\', '/'), File.ReadAllText, StringComparer.Ordinal);
+    public async System.Threading.Tasks.Task Null_task_is_refused_before_graph_checks() =>
+        await Refused(With("plan/tasks.json", """{"schemaVersion":1,"workstreams":[],"tasks":[null]}"""),
+            "SND-MISSION-015", "plan/tasks.json");
 
-        var result = await Import(new("owner/repo", files, RepoFiles, []));
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"id":" ","text":"ok"}""")]
+    [InlineData("""{"id":"D1","text":" "}""")]
+    public async System.Threading.Tasks.Task Invalid_decision_is_refused(string decision) =>
+        await Refused(With("plan/decisions.json", $$"""{"schemaVersion":1,"decisions":[{{decision}}]}"""),
+            "SND-MISSION-015", "plan/decisions.json", "decisions[0]");
+
+    [Theory]
+    [InlineData("""{"S1":null,"S2":"prs/pr-02.md"}""", "cards.S1")]
+    [InlineData("""{"S1":"prs/pr-01.md","S2":"prs/pr-02.md","bad":"extra.md"}""", "cards.bad")]
+    public async System.Threading.Tasks.Task Invalid_card_entry_is_refused(string cards, string field) =>
+        await Refused(With("plan/mission.json", $$"""{"schemaVersion":1,"goal":"g","cards":{{cards}}}"""),
+            "SND-MISSION-015", "plan/mission.json", field);
+
+    [Fact]
+    public async System.Threading.Tasks.Task Invalid_unused_merge_suggestion_is_refused() =>
+        await Refused(With("plan/mission.json", """{"schemaVersion":1,"goal":"g","cards":{},"mergeSuggest":{"S3":"yes"}}"""),
+            "SND-MISSION-015", "mergeSuggest.S3");
+
+    [Fact]
+    public async System.Threading.Tasks.Task Card_limit_counts_utf8_bytes()
+    {
+        var atLimit = new string('é', 32 * 1024);
+
+        var result = await Import(With("prs/pr-01.md", atLimit));
 
         Assert.True(result.IsSuccess);
+        await Refused(With("prs/pr-01.md", atLimit + "a"), "SND-MISSION-015", "cards.S1", "64 KiB");
     }
 
     private static ImportMissionRequest Valid() => Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "", "\"src/b.cs\""));
@@ -114,16 +139,5 @@ public sealed class ImportMissionTests
         Assert.True(result.IsError);
         Assert.Equal(code, result.Error.Code);
         Assert.All(parts, part => Assert.Contains(part, result.Error.Message, StringComparison.Ordinal));
-    }
-
-    private static string RepoRoot()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder.FullName, "AgenticWorkflow.slnx")))
-        {
-            folder = folder.Parent!;
-        }
-
-        return folder.FullName;
     }
 }

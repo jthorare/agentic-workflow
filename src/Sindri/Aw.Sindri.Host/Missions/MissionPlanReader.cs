@@ -45,14 +45,40 @@ internal sealed class MissionPlanReader : IMissionPlanReader
             return decisions.Error;
         }
 
-        var failed = TaskPlanChecks.Run(tasks.Value, repoFiles.ToHashSet(StringComparer.Ordinal), sharedFiles)
+        for (var index = 0; index < decisions.Value.Decisions.Count; index++)
+        {
+            var decision = decisions.Value.Decisions[index];
+            if (decision is null || string.IsNullOrWhiteSpace(decision.Id) || string.IsNullOrWhiteSpace(decision.Text))
+            {
+                return MissionRules.Refused($"{DecisionsFile} is wrong at decisions[{index}]: id and text must be nonblank (schemas/packets/mission-decisions.schema.json).");
+            }
+        }
+
+        return Build(tasks.Value, mission.Value, planFiles, repoFiles, sharedFiles);
+    }
+
+    private static Result<ReadPacket> Build(
+        TaskPlan tasks,
+        MissionFile mission,
+        IReadOnlyDictionary<string, string> planFiles,
+        IReadOnlyList<string> repoFiles,
+        IReadOnlyList<string> sharedFiles)
+    {
+        if (tasks.Workstreams.Any(static w => w is null) || tasks.Tasks.Any(static t => t is null
+            || t.WriteScope.Any(static path => path is null) || t.ReadSeeds.Any(static seed => seed is null)
+            || t.Rules.Any(static rule => rule is null) || t.Acceptance.Any(static a => a is null || a.Evidence.Any(static e => e is null))))
+        {
+            return MissionRules.Refused($"{TasksFile} is wrong: list entries cannot be null (schemas/packets/tasks.schema.json).");
+        }
+
+        var failed = TaskPlanChecks.Run(tasks, repoFiles.ToHashSet(StringComparer.Ordinal), sharedFiles)
             .FirstOrDefault(static r => r.State == CheckState.Fail);
         var tasksJson = planFiles[TasksFile];
         return new ReadPacket(
-            mission.Value.Goal,
-            [.. tasks.Value.Tasks.Select(static t => new ReadStage(t.Id.Value, [.. t.Deps.Select(static d => d.Value)]))],
-            mission.Value.Cards,
-            mission.Value.MergeSuggest,
+            mission.Goal,
+            [.. tasks.Tasks.Select(static t => new ReadStage(t.Id.Value, [.. t.Deps.Select(static d => d.Value)]))],
+            mission.Cards,
+            mission.MergeSuggest,
             tasksJson,
             Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(tasksJson))),
             planFiles[DecisionsFile],
