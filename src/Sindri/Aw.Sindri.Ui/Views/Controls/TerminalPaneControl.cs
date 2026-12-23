@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Controls;
@@ -102,7 +103,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
         using var opacity = context.PushOpacity(Dimmed ? 0.5 : 1);
         var painter = new TerminalPainter(context, CellSize, Typeface(), TerminalFontSize, Brush("Brush.Ink"), Brush("Brush.Canvas"), _brushes);
         painter.Paint(grid, ScrollOffset, HasPaneFocus);
-        TerminalLatency.Shared.Painted(grid);
+        TerminalLatency.Shared.Painted(grid, Surface);
     }
 
     /// <inheritdoc/>
@@ -111,6 +112,9 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
         base.OnSizeChanged(e);
         ReportFit();
     }
+
+    // The two nearest views around the pane, as 'EmbeddedTerminalPane/AgentsPage'.
+    private string Surface() => string.Join('/', this.GetVisualAncestors().OfType<UserControl>().Take(2).Select(static v => v.GetType().Name));
 
     private void Remeasure()
     {

@@ -14,12 +14,12 @@ public sealed class TerminalLatencyTests
         var probe = new TerminalLatency(TimeProvider.System, lines.Add);
         var grid = TerminalFrameParser.Parse("a", string.Empty);
 
-        probe.Painted(grid);
+        probe.Painted(grid, static () => "here");
         probe.Framed(grid, probe.Stamp() ?? 0);
-        probe.Painted(grid);
-        probe.Painted(grid);
+        probe.Painted(grid, static () => "here");
+        probe.Painted(grid, static () => "here");
 
-        _ = Assert.Single(lines);
+        Assert.StartsWith("1 here ", Assert.Single(lines), StringComparison.Ordinal);
     }
 
     [Fact]

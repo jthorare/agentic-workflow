@@ -5,8 +5,8 @@ namespace Aw.Sindri.Ui.Terminal;
 
 /// <summary>
 /// Times key to paint in the running app: from a key leaving a pane to the render of the next frame that pane got. Off unless
-/// AW_SINDRI_TERMINAL_LATENCY names a file, which then gets one line per sample: milliseconds. Meant for a driver that waits between keys,
-/// in a pane that echoes them.
+/// AW_SINDRI_TERMINAL_LATENCY names a file, which then gets one line per sample: its number, the surface and the milliseconds. It is never
+/// given a key, a text or a pane's content. Meant for a driver that waits between keys, in a pane that echoes them.
 /// </summary>
 /// <param name="clock">Times the samples.</param>
 /// <param name="write">Takes one line; null turns the probe off.</param>
@@ -16,6 +16,7 @@ internal sealed class TerminalLatency(TimeProvider clock, Action<string>? write)
     public const string PathVariable = "AW_SINDRI_TERMINAL_LATENCY";
 
     private readonly ConditionalWeakTable<TerminalGrid, StrongBox<long>> _waiting = [];
+    private int _samples;
 
     /// <summary>The app's probe.</summary>
     public static TerminalLatency Shared { get; } = new(TimeProvider.System, To(Environment.GetEnvironmentVariable(PathVariable)));
@@ -31,11 +32,13 @@ internal sealed class TerminalLatency(TimeProvider clock, Action<string>? write)
 
     /// <summary>Writes the sample of a marked grid, once.</summary>
     /// <param name="grid">The grid just rendered.</param>
-    public void Painted(TerminalGrid grid)
+    /// <param name="surface">Names where the pane sits; asked only when there is a sample.</param>
+    public void Painted(TerminalGrid grid, Func<string> surface)
     {
         if (write is not null && _waiting.TryGetValue(grid, out var sent) && _waiting.Remove(grid))
         {
-            write(clock.GetElapsedTime(sent.Value).TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture));
+            var milliseconds = clock.GetElapsedTime(sent.Value).TotalMilliseconds;
+            write(string.Create(CultureInfo.InvariantCulture, $"{++_samples} {surface()} {milliseconds:0.0}"));
         }
     }
 

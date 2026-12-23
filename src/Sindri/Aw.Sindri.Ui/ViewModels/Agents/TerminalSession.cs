@@ -13,6 +13,8 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
     private bool _ready;
     private (int Cols, int Rows)? _sent;
     private (int Cols, int Rows)? _wanted;
+    internal TerminalLatency Latency { get; init; } = TerminalLatency.Shared;
+
     private long? _keyAt;   // the latency probe's stamp of the oldest key no frame has answered
 
     // The sizes the server accepts: a `size` outside them is refused. Mirrors TmuxTerminalPaneSource.Resize (src/Sindri/Aw.Sindri.Infrastructure/Launch/),
@@ -132,7 +134,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
 
         if (fate == TerminalKeyFate.Sent && _link is { } link)
         {
-            _keyAt ??= TerminalLatency.Shared.Stamp();
+            _keyAt ??= Latency.Stamp();
             return await link.Send(message, cancellationToken).ConfigureAwait(true) ? TerminalKeyFate.Sent : TerminalKeyFate.Dropped;
         }
 
@@ -143,7 +145,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
     {
         if (_keyAt is { } sent)
         {
-            TerminalLatency.Shared.Framed(grid, sent);
+            Latency.Framed(grid, sent);
             _keyAt = null;
         }
 
