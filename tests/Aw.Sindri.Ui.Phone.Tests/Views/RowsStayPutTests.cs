@@ -180,7 +180,7 @@ public sealed class RowsStayPutTests : IDisposable
 
     // Rounded to a hundredth of a point: the same place can come out as 281 and as 281.00000000000006.
     private static Point Middle(Button button, Window window) =>
-        button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window) is { } at ? new Point(Math.Round(at.X, 2), Math.Round(at.Y, 2)) : throw new InvalidOperationException("the button isn't in the window");
+        button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window) is { } at ? new Point(Math.Round(at.X, 2, MidpointRounding.AwayFromZero), Math.Round(at.Y, 2, MidpointRounding.AwayFromZero)) : throw new InvalidOperationException("the button isn't in the window");
 
     private async Task Until(Func<bool> there)
     {
