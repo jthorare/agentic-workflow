@@ -43,6 +43,15 @@ nodes:
       timeout: "8h"
       inputs:
         bug: "{{trigger.payload.bug}}"
+  # why: pr-auto-settle reads this link and leaves the issue open when the pull request of a partial fix merges (issue 5960)
+  - id: mark_partial
+    type: board_card_link
+    title: Mark the pull request as a partial fix
+    config:
+      cardId: "{{read_card.cardId}}"
+      kind: evidence
+      reference: "{{bug_fix.pr}}#not-proven"
+      from: bug-fix-orchestrator
   - id: review_r1
     type: run_skill
     title: Review round 1
@@ -125,8 +134,16 @@ edges:
     to: root_cause
   - from: root_cause
     to: bug_fix
+  # why: an unresolved fix has no pull request to review, so the run ends there
   - from: bug_fix
     to: review_r1
+    output: resolved
+  - from: bug_fix
+    to: review_r1
+    output: partial
+  - from: bug_fix
+    to: mark_partial
+    output: partial
   - from: review_r1
     to: move_in_review
     output: pass
