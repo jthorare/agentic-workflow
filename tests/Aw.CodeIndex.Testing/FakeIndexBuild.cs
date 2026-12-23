@@ -9,6 +9,8 @@ namespace Aw.CodeIndex.Testing;
 /// <summary>A build over a private copy of the fake index; <see cref="Publish"/> swaps it in, disposing without it discards it.</summary>
 internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, bool incremental, Action<FakeIndexData> publish) : IIndexBuild
 {
+    private bool _published;
+
     public bool Incremental { get; } = incremental;
 
     public IndexHeader? Previous { get; } = previous;
@@ -18,7 +20,13 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
     /// <summary>Puts the build back where the next <see cref="FakeIndexStore.ResumeOrBegin"/> finds it; null for a build that can't be resumed.</summary>
     public Action? OnKeep { get; init; }
 
-    public void Keep() => OnKeep?.Invoke();
+    public void Keep()
+    {
+        if (!_published)
+        {
+            OnKeep?.Invoke();
+        }
+    }
 
     public ValueTask<Result<IReadOnlyList<StoredFile>>> StoredFiles(CancellationToken cancellationToken)
         => Ok<IReadOnlyList<StoredFile>>([.. data.Files.Values.OrderBy(f => f.Path, StringComparer.Ordinal).Select(f => new StoredFile(f.Path, f.Blob, f.Parsed))]);
@@ -158,6 +166,7 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
         var counts = new IndexCounts(data.Files.Count, data.Symbols.Count(), data.Edges.Count);
         data.Header = new IndexHeader(meta with { Counts = counts, Schema = CodeIndexRules.SchemaVersion }, [.. data.Layers.Values.OrderBy(l => l.Layer)]);
         publish(data);
+        _published = true;
         return Ok(data.Header);
     }
 

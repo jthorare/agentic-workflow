@@ -19,6 +19,9 @@ public sealed class FakeRepoSnapshot : IRepoSnapshot
     private readonly Dictionary<string, byte[]> _blobs = new(StringComparer.Ordinal);
     private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
 
+    /// <summary>Called with the blob id before each blob read; an error it returns is the read's answer, as when the git child died.</summary>
+    public Func<string, Error?>? OnRead { get; set; }
+
     /// <summary>Adds a regular file to a commit's tree.</summary>
     /// <param name="commit">The commit.</param>
     /// <param name="path">The repo-relative path.</param>
@@ -94,7 +97,10 @@ public sealed class FakeRepoSnapshot : IRepoSnapshot
     private sealed class Reader(FakeRepoSnapshot owner) : IBlobReader
     {
         public ValueTask<Result<byte[]?>> Read(string blob, CancellationToken cancellationToken)
-            => ValueTask.FromResult<Result<byte[]?>>(!owner._missing.Contains(blob) && owner._blobs.TryGetValue(blob, out var bytes) ? bytes : null);
+            => ValueTask.FromResult<Result<byte[]?>>(
+                owner.OnRead?.Invoke(blob) is { } error ? error
+                : !owner._missing.Contains(blob) && owner._blobs.TryGetValue(blob, out var bytes) ? bytes
+                : (byte[]?)null);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
