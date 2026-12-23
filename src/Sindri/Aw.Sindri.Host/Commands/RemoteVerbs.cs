@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.RemoteAccess;
 
