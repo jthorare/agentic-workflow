@@ -107,6 +107,7 @@
     if (error && error.foreign) {
       old('Something other than Sindri answers at this address.');
     } else if (error && error.code === 'SND-REMOTE-004') {
+      terminal.cut();   // this answer is about every connection of this device, not only the list's
       old('Remote access is off on the computer.');
     } else if (error && error.status) {
       old('The computer answered with an error. Trying again.');

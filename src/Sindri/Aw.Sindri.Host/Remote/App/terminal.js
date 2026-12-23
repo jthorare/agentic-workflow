@@ -336,6 +336,6 @@
       if (looking() && waiting) { tries = 0; dial(); }
     });
 
-    return { open: open, close: close, isLive: function () { return isLive; }, isOpen: function () { return target !== null; } };
+    return { open: open, close: close, cut: cut, isLive: function () { return isLive; }, isOpen: function () { return target !== null; } };
   };
 }());
