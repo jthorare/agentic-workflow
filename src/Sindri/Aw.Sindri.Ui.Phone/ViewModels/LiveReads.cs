@@ -41,6 +41,7 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
     {
         try
         {
+            var pause = _soon;
             while (!stop.IsCancellationRequested)
             {
                 // What the read holds: an event up to there is already on the screen.
@@ -54,8 +55,15 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
                     }
                 }
 
-                // A stream that held and then ends says something: the computer may have removed this phone, and the next read tells. One that ends at once waits.
-                await Task.Delay(clock.GetElapsedTime(from) < Again ? Again : _soon, clock, stop).ConfigureAwait(true);
+                // An ended stream may mean that the computer removed this phone, and the next read tells: the first one is soon. Streams that keep ending early
+                // wait longer each time.
+                if (clock.GetElapsedTime(from) >= Again)
+                {
+                    pause = _soon;
+                }
+
+                await Task.Delay(pause, clock, stop).ConfigureAwait(true);
+                pause = Longer(pause);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -63,6 +71,8 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
             // The app left, or the link went.
         }
     }
+
+    private static TimeSpan Longer(TimeSpan wait) => wait + wait < Again ? wait + wait : Again;
 
     // Reads until what was read reaches the event, waiting longer each time it doesn't.
     private async Task<long> CatchUp(long to, CancellationToken stop)
@@ -77,7 +87,7 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
             }
 
             await Task.Delay(wait, clock, stop).ConfigureAwait(true);
-            wait = wait + wait < Again ? wait + wait : Again;
+            wait = Longer(wait);
         }
     }
 }
