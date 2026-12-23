@@ -37,5 +37,6 @@ Its input, its output and its error. Each of input and output is stored up to 64
 Sindri records each change first and updates its views (boards, cards) a moment later. A step that needs the views can start before they have the last change.
 
 - The step waits up to 2 seconds. If the views are still behind, rebuilding or briefly locked, Sindri waits and runs the step again, for up to 5 minutes in all.
-- The second try repeats no write: Sindri refuses the first one before the step writes.
+- The second try repeats no write. Most steps are refused before they write. `board_settle` may have removed the card's worktrees already, so its second try finds none left and moves the card.
+- If you cancel the run during the wait, the step does not run again.
 - The step fails with `SND-VIEW-001` when the views stopped on an event, or did not catch up in 5 minutes. Run `sindri views rebuild`, then run the workflow again.

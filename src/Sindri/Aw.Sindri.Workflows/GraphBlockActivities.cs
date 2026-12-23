@@ -108,7 +108,16 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
     }
 
     private Task<Kernel.Result<BlockResult>> Walk(IGraphBlock block, BlockContext context, bool test, CancellationToken cancel) =>
-        views is null ? GraphTestWalk.Execute(block, context, test, cancel).AsTask() : views.Run(ct => GraphTestWalk.Execute(block, context, test, ct), cancel);
+        views is null ? GraphTestWalk.Execute(block, context, test, cancel).AsTask() : views.Run(ct => GraphTestWalk.Execute(block, context, test, ct), ct => Ended(context.RunId, ct), cancel);
+
+    // why: a cancel reaches a waiting activity only with a heartbeat's answer, up to 30 s late, and the run's row says it at once; a run with a parked loop item is Waiting, so the end time is what counts
+    private async ValueTask<Kernel.Error?> Ended(WorkflowRunId run, CancellationToken cancel)
+    {
+        var row = await runs.Get(run, cancel).ConfigureAwait(false);
+        return row.IsError ? row.Error
+            : row.Value.EndedAt is null ? null
+            : SindriErrors.GraphRunEnded.With($"the run '{run.Value}' ended while this step waited for the views, so the step didn't run again");
+    }
 
     // why: the block's own text (an http body, a model answer) can hold a secret; it is scrubbed BEFORE Fit cuts it, so a secret the cut would split is gone first (#3225, #3196)
     private GraphBlockOutcome FailedBlock(JsonObject input, Kernel.Error error, JsonObject? output, string? raw)
