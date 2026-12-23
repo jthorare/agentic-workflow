@@ -252,44 +252,6 @@ internal static partial class CommandTable
     internal static Func<string>? UiOpener(bool headless, Func<string, string?> environment) =>
         headless ? null : () => UiLauncher.Open(UiLauncher.Locate(environment, AppContext.BaseDirectory));
 
-    /// <summary>'status --follow [--json]': whether it asks for JSON, or null when it isn't a follow.</summary>
-    private static bool? Follow(string[] rest) => rest switch
-    {
-        ["--follow"] => false,
-        ["--follow", "--json"] or ["--json", "--follow"] => true,
-        _ => null,
-    };
-
-    /// <summary>'sindri doctor' arguments without '--dev', and whether it was there.</summary>
-    private static (bool Dev, string[] Args) WithoutDev(string[] rest) =>
-        rest.Contains("--dev", StringComparer.Ordinal) ? (true, [.. rest.Where(a => !string.Equals(a, "--dev", StringComparison.Ordinal))]) : (false, rest);
-
-    private static bool? Json(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--json"] => true,
-        _ => null,
-    };
-
-    /// <summary>'views rebuild [--no-start]'.</summary>
-    private static bool? NoStart(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--no-start"] => true,
-        _ => null,
-    };
-
-    /// <summary>'profile approve [--no-start] [&lt;hash&gt;]', the flag on either side of the hash.</summary>
-    private static (string? Hash, bool NoStart)? Approval(string[] rest) => rest switch
-    {
-        [] => (null, false),
-        ["--no-start"] => (null, true),
-        ["--no-start", var hash] => (hash, true),
-        [var hash, "--no-start"] => (hash, true),
-        [var hash] when !hash.StartsWith("--", StringComparison.Ordinal) => (hash, false),
-        _ => null,
-    };
-
     private static bool Interactive() => !Console.IsInputRedirected && !Console.IsOutputRedirected;
 
     private static async Task<int> UnknownVerb(string[] args, Output output)
