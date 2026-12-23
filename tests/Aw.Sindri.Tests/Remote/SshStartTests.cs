@@ -203,7 +203,7 @@ public sealed class SshStartTests : IDisposable
 
     [Fact]
     public void Two_state_directories_have_two_jobs() =>
-        Assert.NotEqual(Start(isMacOs: true).Label, new SshStart(Tool, isMacOs: true, "/opt/sindri", "/another", static _ => null).Label);
+        Assert.NotEqual(Start(isMacOs: true).Label, new SshStart(Tool, isMacOs: true, "/opt/sindri", "/another", static _ => null).Label, StringComparer.Ordinal);
 
     private static DaemonToolResult Printed(string facts) => new(0, "gui/501/job = {\n\t" + facts + "\n}", string.Empty);
 
