@@ -17,6 +17,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private ComposedBoardView? _board;
     private string? _boardId;
     private string? _column;
+    private int _generation;
     private bool _moving;
 
     internal BoardsViewModel(ISindriApi api, Func<Uri> address)
@@ -50,8 +51,14 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <returns>The task.</returns>
     internal async Task Load()
     {
+        var generation = ++_generation;
         IsLoading = _board is null;
         var listed = await _api.ListBoards(_address(), CancellationToken.None).ConfigureAwait(true);
+        if (generation != _generation)
+        {
+            return;
+        }
+
         if (listed.IsError)
         {
             (IsLoading, Problem) = (false, listed.Error.Message);
@@ -62,13 +69,17 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         _boardId = _all.FirstOrDefault(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal))?.Id ?? (_all.Count > 0 ? _all[0].Id : null);
         if (_boardId is null)
         {
-            _board = null;
-            (IsLoading, Problem) = (false, null);
+            (_board, IsLoading, Problem) = (null, false, null);
             Show();
             return;
         }
 
         var read = await _api.GetBoard(_address(), _boardId, CancellationToken.None).ConfigureAwait(true);
+        if (generation != _generation)
+        {
+            return;
+        }
+
         IsLoading = false;
         if (read.IsError)
         {
@@ -83,7 +94,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
 
     private void Show()
     {
-        Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _boardId, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
+        Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
         if (_board is null)
         {
             (Columns, Cards, Empty) = ([], [], "No board yet. Make one in Sindri on the computer.");
