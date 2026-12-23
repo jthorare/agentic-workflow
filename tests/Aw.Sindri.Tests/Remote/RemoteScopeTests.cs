@@ -58,6 +58,16 @@ public sealed class RemoteScopeTests
         Assert.Equal(SindriErrors.AuthRefused.Code, Authorization.Decide(row.Class, _device, row).Refusal?.Code);
     }
 
+    // why: cutting a device off must not wait for the views, or be refused while they rebuild
+    [Fact]
+    public void Remote_off_and_revoke_never_read_the_views()
+    {
+        var rows = _catalog.Rows.Where(static r => r.Action.Value is "TurnRemoteOff" or "RevokeDevice").ToList();
+
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, static r => Assert.False(r.ReadsViews));
+    }
+
     [Fact]
     public void The_four_remote_admin_rows_exist_and_are_the_owners()
     {

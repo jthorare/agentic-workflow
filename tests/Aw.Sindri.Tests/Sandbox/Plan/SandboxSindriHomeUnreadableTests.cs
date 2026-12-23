@@ -56,7 +56,7 @@ public sealed class SandboxSindriHomeUnreadableTests
         Hidden(ProcessSandboxPlanner.Build(mechanism, code));
     }
 
-    private static void Hidden(Aw.Kernel.Result<SandboxPlan> plan)
+    private static void Hidden(Kernel.Result<SandboxPlan> plan)
     {
         Assert.True(plan.IsSuccess, plan.IsError ? plan.Error.Message : string.Empty);
         Hidden(plan.Value);

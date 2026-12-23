@@ -3,7 +3,9 @@ using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Tests.Callers;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Remote;
 
@@ -16,6 +18,29 @@ namespace Aw.Sindri.Tests.Remote;
 public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFixture<RemoteHost>
 {
     private const string Todo = """{"text":"from the phone"}""";
+
+    // why: the call a lost phone started can hold the command gate; the revoke that cuts that phone off must not queue behind it
+    [Fact(Timeout = 60_000)]
+    public async Task A_revoke_answers_while_another_command_holds_the_gate_and_the_device_is_refused_after_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _ = await host.On();
+        var (id, credential) = await host.Device("lost phone");
+        var gate = host.App.Services.GetRequiredService<CommandGateLock>();
+        Assert.True(await gate.Enter(TimeProvider.System, ct));
+        try
+        {
+            var revoked = await host.Revoke(id);
+            var next = await host.Remote.Ask(CallerRequests.Get("/app/session", RemoteHost.Bearer(credential)));
+
+            Assert.Equal(HttpStatusCode.OK, revoked.Status);
+            Assert.Equal((HttpStatusCode.Unauthorized, "SND-REMOTE-001"), (next.Status, next.Code));
+        }
+        finally
+        {
+            gate.Exit();
+        }
+    }
 
     [Fact]
     public async Task The_page_is_served_before_pairing_with_its_content_policy_and_no_cookie()
@@ -275,6 +300,7 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         Assert.Contains(id.Value, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(credential, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(RemoteSecrets.Hash(credential), status.Body, StringComparison.Ordinal);
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (session.Status, session.Code));   // who may connect is the owner's to read
+        Assert.Equal(HttpStatusCode.OK, session.Status);   // a session may read it too (owner decision), and still sees no credential
+        Assert.DoesNotContain(credential, session.Body, StringComparison.Ordinal);
     }
 }
