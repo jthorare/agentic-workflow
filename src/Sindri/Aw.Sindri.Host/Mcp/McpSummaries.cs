@@ -191,9 +191,14 @@ internal static class McpSummaries
     /// <summary>sindri_pending_decisions' summary: the ids and kinds, then who settles them.</summary>
     /// <param name="decisions">The decisions.</param>
     /// <returns>The text.</returns>
-    internal static string Decisions(ListDecisionsResponse decisions) => string.Create(CultureInfo.InvariantCulture,
-        $"{decisions.Decisions.Count} pending{(decisions.Decisions.Count == 0 ? string.Empty : ": " + string.Join(' ', decisions.Decisions.Select(d => $"{d.Id.Value} ({DecisionKindWord(d)})")))}\n"
-        + $"A human decides these: 'sindri decide …' in a terminal or the Sindri app. To ask for a change, file a sindri_request.\n{Fenced}");
+    internal static string Decisions(ListDecisionsResponse decisions)
+    {
+        var questions = decisions.Questions?.Count ?? 0;
+        var asked = questions == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{questions} workflow questions in 'questions': answer one with workflow_answer, unless it is held for the owner.\n");
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{decisions.Decisions.Count} pending{(decisions.Decisions.Count == 0 ? string.Empty : ": " + string.Join(' ', decisions.Decisions.Select(d => $"{d.Id.Value} ({DecisionKindWord(d)})")))}\n"
+            + $"A human decides these: 'sindri decide …' in a terminal or the Sindri app. To ask for a change, file a sindri_request.\n{asked}{Fenced}");
+    }
 
     /// <summary>sindri_job's summary: id, kind, state and the code of a failure.</summary>
     /// <param name="job">The job.</param>

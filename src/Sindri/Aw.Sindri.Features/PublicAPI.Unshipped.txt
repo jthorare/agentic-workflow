@@ -7071,3 +7071,35 @@ Aw.Sindri.Features.Boards.CardReplyState.Recommended.get -> string?
 Aw.Sindri.Features.Boards.CardReplyState.Recommended.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.FreeText.get -> bool
 Aw.Sindri.Features.Boards.CardReplyState.FreeText.init -> void
+Aw.Sindri.Features.ListDecisions.ListDecisionsResponse.Questions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListDecisions.WorkflowQuestionView!>?
+Aw.Sindri.Features.ListDecisions.ListDecisionsResponse.Questions.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.<Clone>$() -> Aw.Sindri.Features.ListDecisions.WorkflowQuestionView!
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Cli.get -> string!
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Cli.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? LoopItem, out Aw.Sindri.Core.Ids.ItemId? Item, out Aw.Sindri.Core.Ids.RepoName? Repo, out string! Question, out string! Details, out System.DateTimeOffset Since, out string! Cli) -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Details.get -> string!
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Details.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Equals(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? other) -> bool
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Item.get -> Aw.Sindri.Core.Ids.ItemId?
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Item.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.LoopItem.get -> int?
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.LoopItem.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Node.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Question.get -> string!
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Question.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Repo.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Run.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Since.get -> System.DateTimeOffset
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Since.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Workflow.get -> Aw.Sindri.Core.Graph.Ids.WorkflowSlug
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Workflow.init -> void
+Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.WorkflowQuestionView(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? LoopItem, Aw.Sindri.Core.Ids.ItemId? Item, Aw.Sindri.Core.Ids.RepoName? Repo, string! Question, string! Details, System.DateTimeOffset Since, string! Cli) -> void
+override Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.GetHashCode() -> int
+override Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.ToString() -> string!
+static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator !=(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? left, Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? right) -> bool
+static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator ==(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? left, Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? right) -> bool

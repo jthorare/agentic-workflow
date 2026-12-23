@@ -32399,3 +32399,24 @@ Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.get -> bool
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.init -> void
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.get -> bool
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.init -> void
+Aw.Sindri.Core.NeedsYou.RunItem
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.<Clone>$() -> Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef!
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? Item) -> void
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Equals(Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? other) -> bool
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Item.get -> int?
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Item.init -> void
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Node.init -> void
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Run.init -> void
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Workflow.get -> Aw.Sindri.Core.Graph.Ids.WorkflowSlug
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Workflow.init -> void
+Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.WorkflowQuestionRef(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? Item) -> void
+override Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Equals(object? obj) -> bool
+override Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.GetHashCode() -> int
+override Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.ToString() -> string!
+static Aw.Sindri.Core.NeedsYou.RunItem.Of(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Views.ItemRow?>
+static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.operator !=(Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? left, Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? right) -> bool
+static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.operator ==(Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? left, Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? right) -> bool
+static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef?

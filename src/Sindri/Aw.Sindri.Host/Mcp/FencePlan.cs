@@ -22,6 +22,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     [
         new("decisions[].question", "filedBy"), new("decisions[].note", "decidedBy"),
         new("decisions[].notice"), new("decisions[].cleared"),
+        new("questions[].question"), new("questions[].details"),
     ]);
 
     /// <summary>sindri_job: the summary, each progress line and every string inside the result (a service's result can carry text an agent wrote).</summary>
