@@ -28,7 +28,7 @@ public sealed class OpenDuoTests : IDisposable
     private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
     private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress"],"autoMove":false}""";
 
-    private static readonly string _long = string.Concat(Enumerable.Repeat("The checks pass and the change is small. ", 60));
+    private static readonly string _long = string.Concat(Enumerable.Repeat("The checks pass and the change is small. ", 120));
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
