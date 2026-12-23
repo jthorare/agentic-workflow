@@ -44,7 +44,7 @@ internal sealed class TerminalLatency(TimeProvider clock, Action<string>? write,
             var line = string.Create(CultureInfo.InvariantCulture, $"{++_samples} {surface()} {milliseconds:0.0}");
             if (background)
             {
-                ThreadPool.QueueUserWorkItem(_ => Append(line));
+                _ = ThreadPool.QueueUserWorkItem(_ => Append(line));
             }
             else
             {
