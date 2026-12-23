@@ -130,10 +130,83 @@ public sealed class QuestionAnswerTests : IDisposable
         Assert.DoesNotContain(Waits.Answer("DEC-1"), _sindri.Calls, StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData(""","ask":1""", ""","ask":2""")]
+    [InlineData("", "")]
+    public async Task A_question_that_changed_keeps_the_text_and_holds_Send_until_it_is_edited(string before, string after)
+    {
+        Waiting(Asked("first", before));
+        _sindri.On(Answer("first"), "{}");
+        await _tab.Load();
+        _tab.Cards[0].Reply = "yes";
+
+        // With no 'ask' (an older Sindri), another title is another question.
+        Waiting(Asked("first", after, "Which host?"));
+        await _tab.Load();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal(("yes", false, true), (card.Reply, card.Draft.CanSend, card.Draft.Changed));
+        await card.SendReply!.Run();
+        Assert.Empty(_sindri.Bodies);
+
+        card.Reply = "yes, that one";
+        Assert.Equal((true, false), (card.Draft.CanSend, card.Draft.Changed));
+    }
+
+    [Fact]
+    public async Task A_question_that_changed_under_a_refused_answer_holds_Send_too()
+    {
+        Waiting(Asked("first", ""","ask":1"""));
+        _sindri.On(Answer("first"), """{"title":"SND-HOME-018","detail":"gone"}""", HttpStatusCode.Conflict);
+        await _tab.Load();
+        _tab.Cards[0].Reply = "yes";
+        var sending = _sindri.Hold(Answer("first"));
+        var sent = _tab.Cards[0].SendReply!.Run();
+        Waiting(Asked("first", ""","ask":2"""));
+        sending.SetResult();
+        await sent;
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal(("yes", false, "gone"), (card.Reply, card.Draft.CanSend, card.Why.Text));
+    }
+
+    [Theory]
+    [InlineData(""","ask":1""")]
+    [InlineData("")]
+    public async Task The_same_question_read_again_keeps_Send_on(string fields)
+    {
+        Waiting(Asked("first", fields));
+        await _tab.Load();
+        _tab.Cards[0].Reply = "yes";
+
+        Waiting(Asked("first", fields, reason: "a run still asks"));
+        await _tab.Load();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal(("yes", true, false), (card.Reply, card.Draft.CanSend, card.Draft.Changed));
+    }
+
+    [Fact]
+    public async Task A_sent_answer_leaves_no_text_for_the_next_question()
+    {
+        Waiting(Asked("first", ""","ask":1"""));
+        _sindri.On(Answer("first"), "{}");
+        await _tab.Load();
+        _tab.Cards[0].Reply = "yes";
+        var sending = _sindri.Hold(Answer("first"));
+        var sent = _tab.Cards[0].SendReply!.Run();
+        Waiting(Asked("first", ""","ask":2"""));
+        sending.SetResult();
+        await sent;
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal((string.Empty, false), (card.Reply, card.Draft.Changed));
+    }
+
     private static string Answer(string node) => $"POST /sindri/workflow-runs/nightly%403%3A12/nodes/{node}/answer";
 
-    private static string Asked(string node, string fields = "") =>
-        $$"""{"id":"question:nightly@3:12:{{node}}","kind":"question","label":"workflow","subject":null,"item":null,"title":"Which port?","reason":"a run asks","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"{{fields.Trim()}}}""";
+    private static string Asked(string node, string fields = "", string title = "Which port?", string reason = "a run asks") =>
+        $$"""{"id":"question:nightly@3:12:{{node}}","kind":"question","label":"workflow","subject":null,"item":null,"title":"{{title}}","reason":"{{reason}}","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"{{fields.Trim()}}}""";
 
     private void Waiting(params string[] rows) => _sindri.On(Waits.Rows, $$"""{"rows":[{{string.Join(',', rows)}}],"empty":null,"asOf":{{AsOf}}}""");
 }

@@ -25,6 +25,13 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets why the last answer to this row didn't count, said on its own card. The cards of one row share it.</summary>
     public TapNote Why { get; init; } = new();
 
+    /// <summary>Gets what is typed for it.</summary>
+    public Draft Draft { get; } = new();
+
     /// <summary>Gets or sets the typed answer.</summary>
-    public string Reply { get; set; } = string.Empty;
+    public string Reply
+    {
+        get => Draft.Text;
+        set => Draft.Text = value;
+    }
 }
