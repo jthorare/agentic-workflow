@@ -10,7 +10,7 @@ iOS has no ssh program, so the link runs an ssh client inside the app: SSH.NET, 
 |------|-------|
 | `Aw.RemoteLink.Core` | Pure rules, the ports, and the link state machine (`ComputerLink`, `ComputerLinks`, `LinkDialer`, `LinkKeeper`). No I/O. |
 | `Aw.RemoteLink.Features` | One slice per call a view model makes. Each slice is a thin wrapper over `ComputerLinks`. Also the parser for the two JSON answers. |
-| `Aw.RemoteLink.Infrastructure` | The ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1) and the HTTP calls through the forward (`Http/ForwardedHttp`). |
+| `Aw.RemoteLink.Infrastructure` | The ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1). The HTTP calls through the forward are a port (`ILinkHttp`) that the app fills. |
 | `Aw.RemoteLink.Testing` | Fakes (`FakeSshTransport`, `FakeLinkHttp`, `InMemoryLinkSecrets`, `FakeLinkKeys`), `LinkRig`, and the abstract `SshTransportContract`. |
 
 ## The port for the head
@@ -107,7 +107,7 @@ SSH.NET has some habits that `Aw.RemoteLink.Infrastructure/Ssh` works around:
 
 A password goes out as `password`, and as the answer to a `keyboard-interactive` question that hides what is typed. A question that shows what is typed gets an empty answer.
 
-`ForwardedHttp` calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
+The phone app's adapter (`src/Sindri/Aw.Sindri.Ui.Phone/Http/ForwardedHttp`) calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
 
 ## Real ssh tests
 
@@ -140,3 +140,9 @@ Not simulated: macOS itself (`stat` and `readlink` are stubbed), a file owner ot
 - Extra-forward calls on `ComputerLink`. The transport already allows several forwards.
 - A run on iOS or macOS, and a NativeAOT build for iOS.
 - `mlkem768x25519-sha256`: the sshd on the test box is OpenSSH 9.6, which doesn't have it.
+
+## A saved identity that can't be read
+
+A store that has something for a computer and can't read it returns `StoredLink.Unreadable`, never `StoredLink.Empty`.
+The link then ends in `SavedIdentityUnreadable` before it dials, so no password and no credential goes out.
+`CheckFingerprintAgain` is the one way out, and it is the person's tap: it asks about the fingerprint as for a new computer, then pairs.

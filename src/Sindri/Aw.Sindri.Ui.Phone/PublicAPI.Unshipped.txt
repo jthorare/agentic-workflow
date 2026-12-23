@@ -1,0 +1,115 @@
+#nullable enable
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Check(int localPort, Aw.RemoteLink.Core.DeviceCredential! credential, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.CheckAnswer!>
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Dispose() -> void
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.ForwardedHttp(System.TimeProvider! clock) -> void
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Pair(int localPort, Aw.RemoteLink.Core.PairCode! code, string! deviceName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.PairedDevice!>!>
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Reached(int localPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.ReachedAnswer!>
+Aw.Sindri.Ui.Phone.Platform.IAppLock
+Aw.Sindri.Ui.Phone.Platform.IAppLock.IsAvailable.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IAppLock.Name.get -> string!
+Aw.Sindri.Ui.Phone.Platform.IAppLock.Unlock(Aw.Sindri.Ui.Phone.Platform.UnlockMethod method, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.LocalNetworkDenied.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.OpenSettings() -> void
+Aw.Sindri.Ui.Phone.Platform.KeyLeft
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.KeyLeft!
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Deconstruct(out string! User, out string! Host, out string? Install, out string? Fingerprint) -> void
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Equals(Aw.Sindri.Ui.Phone.Platform.KeyLeft? other) -> bool
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Fingerprint.get -> string?
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Fingerprint.init -> void
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Host.get -> string!
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Host.init -> void
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Install.get -> string?
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.Install.init -> void
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.KeyLeft(string! User, string! Host, string? Install = null, string? Fingerprint = null) -> void
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.User.get -> string!
+Aw.Sindri.Ui.Phone.Platform.KeyLeft.User.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhoneData
+Aw.Sindri.Ui.Phone.Platform.PhoneData.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
+Aw.Sindri.Ui.Phone.Platform.PhoneData.Computers.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Phone.Platform.SavedComputer!>!
+Aw.Sindri.Ui.Phone.Platform.PhoneData.Computers.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhoneData.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Phone.Platform.SavedComputer!>! Computers, out bool LockOn, out System.TimeSpan LockAfter) -> void
+Aw.Sindri.Ui.Phone.Platform.PhoneData.Equals(Aw.Sindri.Ui.Phone.Platform.PhoneData? other) -> bool
+Aw.Sindri.Ui.Phone.Platform.PhoneData.LockAfter.get -> System.TimeSpan
+Aw.Sindri.Ui.Phone.Platform.PhoneData.LockAfter.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhoneData.LockOn.get -> bool
+Aw.Sindri.Ui.Phone.Platform.PhoneData.LockOn.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhoneData.PhoneData(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Phone.Platform.SavedComputer!>! Computers, bool LockOn, System.TimeSpan LockAfter) -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.PhonePorts!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clipboard.get -> Aw.Sindri.Ui.Platform.IClipboard!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clipboard.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clock.get -> System.TimeProvider!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clock.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Deconstruct(out Aw.RemoteLink.Core.LinkPorts! Link, out string! DeviceName, out Aw.Sindri.Ui.Phone.Platform.IPhoneStore! Store, out Aw.Sindri.Ui.Phone.Platform.IAppLock! Lock, out Aw.Sindri.Ui.Phone.Platform.IPhoneSystem! System, out Aw.Sindri.Ui.Platform.IClipboard! Clipboard, out Aw.Kernel.Ids.IIdGenerator! Ids, out System.TimeProvider! Clock) -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.DeviceName.get -> string!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.DeviceName.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Equals(Aw.Sindri.Ui.Phone.Platform.PhonePorts? other) -> bool
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Ids.get -> Aw.Kernel.Ids.IIdGenerator!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Ids.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Link.get -> Aw.RemoteLink.Core.LinkPorts!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Link.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Lock.get -> Aw.Sindri.Ui.Phone.Platform.IAppLock!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Lock.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.PhonePorts(Aw.RemoteLink.Core.LinkPorts! Link, string! DeviceName, Aw.Sindri.Ui.Phone.Platform.IPhoneStore! Store, Aw.Sindri.Ui.Phone.Platform.IAppLock! Lock, Aw.Sindri.Ui.Phone.Platform.IPhoneSystem! System, Aw.Sindri.Ui.Platform.IClipboard! Clipboard, Aw.Kernel.Ids.IIdGenerator! Ids, System.TimeProvider! Clock) -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Store.get -> Aw.Sindri.Ui.Phone.Platform.IPhoneStore!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Store.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.System.get -> Aw.Sindri.Ui.Phone.Platform.IPhoneSystem!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.System.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.SavedComputer!
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.Computer.get -> Aw.RemoteLink.Core.Computer!
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.Computer.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.Deconstruct(out Aw.RemoteLink.Core.Computer! Computer, out bool HasKey, out System.DateTimeOffset? LastConnected) -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.Equals(Aw.Sindri.Ui.Phone.Platform.SavedComputer? other) -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.HasKey.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.HasKey.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.KeyMayBeThere.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.KeyMayBeThere.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.KeysElsewhere.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Phone.Platform.KeyLeft!>!
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.KeysElsewhere.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.get -> System.DateTimeOffset?
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PinnedHost.get -> string?
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PinnedHost.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.SavedComputer(Aw.RemoteLink.Core.Computer! Computer, bool HasKey = false, System.DateTimeOffset? LastConnected = null) -> void
+Aw.Sindri.Ui.Phone.Platform.UnlockMethod
+Aw.Sindri.Ui.Phone.Platform.UnlockMethod.Biometrics = 0 -> Aw.Sindri.Ui.Phone.Platform.UnlockMethod
+Aw.Sindri.Ui.Phone.Platform.UnlockMethod.Passcode = 1 -> Aw.Sindri.Ui.Phone.Platform.UnlockMethod
+Aw.Sindri.Ui.Phone.Views.PhoneApp
+Aw.Sindri.Ui.Phone.Views.PhoneApp.Leave() -> System.Threading.Tasks.Task!
+Aw.Sindri.Ui.Phone.Views.PhoneApp.PhoneApp() -> void
+Aw.Sindri.Ui.Phone.Views.PhoneApp.PhoneApp(Aw.Sindri.Ui.Phone.Platform.PhonePorts! ports) -> void
+Aw.Sindri.Ui.Phone.Views.PhoneApp.Return() -> System.Threading.Tasks.Task!
+Aw.Sindri.Ui.Phone.Views.PhoneApp.ScaleText(double scale) -> void
+override Aw.Sindri.Ui.Phone.Platform.KeyLeft.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Phone.Platform.KeyLeft.GetHashCode() -> int
+override Aw.Sindri.Ui.Phone.Platform.KeyLeft.ToString() -> string!
+override Aw.Sindri.Ui.Phone.Platform.PhoneData.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Phone.Platform.PhoneData.GetHashCode() -> int
+override Aw.Sindri.Ui.Phone.Platform.PhoneData.ToString() -> string!
+override Aw.Sindri.Ui.Phone.Platform.PhonePorts.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Phone.Platform.PhonePorts.GetHashCode() -> int
+override Aw.Sindri.Ui.Phone.Platform.PhonePorts.ToString() -> string!
+override Aw.Sindri.Ui.Phone.Platform.SavedComputer.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Phone.Platform.SavedComputer.GetHashCode() -> int
+override Aw.Sindri.Ui.Phone.Platform.SavedComputer.ToString() -> string!
+override Aw.Sindri.Ui.Phone.Views.PhoneApp.Initialize() -> void
+override Aw.Sindri.Ui.Phone.Views.PhoneApp.OnFrameworkInitializationCompleted() -> void
+static Aw.Sindri.Ui.Phone.Platform.KeyLeft.operator !=(Aw.Sindri.Ui.Phone.Platform.KeyLeft? left, Aw.Sindri.Ui.Phone.Platform.KeyLeft? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.KeyLeft.operator ==(Aw.Sindri.Ui.Phone.Platform.KeyLeft? left, Aw.Sindri.Ui.Phone.Platform.KeyLeft? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.PhoneData.New.get -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
+static Aw.Sindri.Ui.Phone.Platform.PhoneData.operator !=(Aw.Sindri.Ui.Phone.Platform.PhoneData? left, Aw.Sindri.Ui.Phone.Platform.PhoneData? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.PhoneData.operator ==(Aw.Sindri.Ui.Phone.Platform.PhoneData? left, Aw.Sindri.Ui.Phone.Platform.PhoneData? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.PhonePorts.operator !=(Aw.Sindri.Ui.Phone.Platform.PhonePorts? left, Aw.Sindri.Ui.Phone.Platform.PhonePorts? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.PhonePorts.operator ==(Aw.Sindri.Ui.Phone.Platform.PhonePorts? left, Aw.Sindri.Ui.Phone.Platform.PhonePorts? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator !=(Aw.Sindri.Ui.Phone.Platform.SavedComputer? left, Aw.Sindri.Ui.Phone.Platform.SavedComputer? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator ==(Aw.Sindri.Ui.Phone.Platform.SavedComputer? left, Aw.Sindri.Ui.Phone.Platform.SavedComputer? right) -> bool
+Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.get -> string?
+Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.init -> void

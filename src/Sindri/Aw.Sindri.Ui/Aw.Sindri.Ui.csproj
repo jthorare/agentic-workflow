@@ -31,6 +31,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The phone app's screens: they share the change notification and the UI context. -->
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.Phone" />
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Rendering.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.Tests" />

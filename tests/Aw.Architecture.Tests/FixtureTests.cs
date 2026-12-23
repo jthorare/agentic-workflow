@@ -286,7 +286,7 @@ public sealed class FixtureTests
 
     [Fact]
     public void The_real_ui_assemblies_the_toolkit_sdk_and_the_code_runner_are_unshaped_and_keep_the_global_rules() =>
-        Assert.Equal(["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner"], Production.Scope.Unshaped);
+        Assert.Equal(["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.Sindri.Ui.Phone", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner"], Production.Scope.Unshaped);
 
     [Fact]
     public void Ui_rule_reports_avalonia_in_view_models_and_views_in_heads() =>
