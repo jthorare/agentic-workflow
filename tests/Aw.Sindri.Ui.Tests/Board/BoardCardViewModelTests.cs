@@ -382,7 +382,8 @@ public sealed class BoardCardViewModelTests
             },
             Ports);
 
-        Assert.Equal((true, true, true), (card.IsWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
+        Assert.Equal((true, true, false), (card.IsWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
+        Assert.Equal("Waiting for you: Ship it?", card.StatusLine);
     }
 
     [Theory]

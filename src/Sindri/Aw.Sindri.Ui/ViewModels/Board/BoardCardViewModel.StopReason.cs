@@ -18,8 +18,8 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the run stopped and the card says why.</summary>
     public bool HasStopReason => StopReason is not null;
 
-    /// <summary>True when the card's face shows why the run stopped. A done card shows only a question its live session asks: the rest stays in its details.</summary>
-    public bool HasCardStopReason => HasStopReason && (!IsDoneColumn || IsSessionAsking);
+    /// <summary>True when the card's face shows why the run stopped. A done card doesn't: the reason stays in its details, and a question shows on the status line.</summary>
+    public bool HasCardStopReason => HasStopReason && !IsDoneColumn;
 
     /// <summary>The detail panel's selectable text: the whole reason, the failed step and the run.</summary>
     public string StopDetail => BuildStopDetail();
