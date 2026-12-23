@@ -21,8 +21,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
-/// A session Sindri started can't make a pair code, and can't read one the owner made (issue 5561): not over MCP, the CLI, the event stream or the ledger, and not
-/// from the ledger's files. <see cref="RemoteSessionRefusalTests"/> covers the HTTP routes and <see cref="RemotePortHistoryAndLogTests"/> the logs.
+/// A pair code is only in the answer to whoever minted it (issue 5561): not on the event stream, not in the ledger or its files, and no MCP tool reaches it.
+/// A session may mint one (<see cref="RemoteSessionTests"/>); <see cref="RemotePortHistoryAndLogTests"/> covers the logs.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixture<PlainMcpHost>
@@ -30,13 +30,13 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
     private static readonly (string Name, string Value)[] _session = [(SindriHeaders.Caller, "session"), (SindriHeaders.Repo, "alpha")];
 
     [Fact(Timeout = 60_000)]
-    public async Task A_session_reads_that_a_code_was_made_and_never_the_code()
+    public async Task A_code_a_session_minted_reaches_neither_the_event_stream_nor_the_ledger()
     {
         var ct = TestContext.Current.CancellationToken;
         var host = plain.Host;
         await using var stream = await EventStreamClient.Open(host, "/sindri/events", _session);
 
-        var minted = await host.Http.Ask(CallerRequests.Post("/sindri/remote/pair-codes", json: null, CallerRequests.Human(host.Token.Value)));
+        var minted = await host.Http.Ask(CallerRequests.Post("/sindri/remote/pair-codes", json: null, _session));
         Assert.Equal(HttpStatusCode.OK, minted.Status);
         var code = JsonDocument.Parse(minted.Body).RootElement.GetProperty("code").GetString() ?? string.Empty;
         var marker = new DateTimeOffset(2099, 12, 31, 0, 0, 0, TimeSpan.Zero);
@@ -80,32 +80,30 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         Assert.DoesNotContain(tools, static t => t.Name.Contains("remote", StringComparison.Ordinal) || t.Name.Contains("pair", StringComparison.Ordinal));
     }
 
-    // why: a session Sindri started runs as the owner's Unix user, so its CLI could read the token file; it must not use it
+    // why: the CLI of a session Sindri started calls as a session (no human token), and every remote verb takes that
     [Theory(Timeout = 60_000)]
     [InlineData("pair")]
     [InlineData("status")]
     [InlineData("on")]
     [InlineData("off")]
-    public async Task The_cli_of_a_session_sindri_started_is_refused_and_prints_nothing(string verb)
+    public async Task The_cli_of_a_session_sindri_started_runs_every_remote_verb(string verb)
     {
         var ct = TestContext.Current.CancellationToken;
         using var home = new TempHome();
         await using var app = await CliHost.Started(home, ct);
-        var (asSession, asOwner) = (await Run(app.Services, verb, oneOff: true, ct), await Run(app.Services, verb, oneOff: false, ct));
+        var asSession = await Run(app.Services, verb, ct);
         await app.StopAsync(ct);
 
-        Assert.Equal((2, string.Empty), (asSession.Exit, asSession.Out));
-        Assert.Contains("SND-AUTH-002", asSession.Error, StringComparison.Ordinal);
-        Assert.DoesNotContain("SND-AUTH-002", asOwner.Error, StringComparison.Ordinal);   // the same token file, read by a person's CLI, works
-        Assert.NotEmpty(asOwner.Out);
+        Assert.DoesNotContain("SND-AUTH-002", asSession.Error, StringComparison.Ordinal);
+        Assert.NotEmpty(asSession.Out);
     }
 
-    private static async Task<(int Exit, string Out, string Error)> Run(IServiceProvider services, string verb, bool oneOff, CancellationToken ct)
+    private static async Task<(int Exit, string Out, string Error)> Run(IServiceProvider services, string verb, CancellationToken ct)
     {
         using var stdout = new StringWriter();
         using var error = new StringWriter();
         using var client = new ControlPlaneClient(services.GetRequiredService<IControlPlaneProbe>(), SliceHarness.Json,
-            CallerHeaders.For(new AgentSession(Terminal: false, Prover: false, OneOff: oneOff), services.GetRequiredService<IHumanTokenStore>(), static _ => ValueTask.FromResult<RepoName?>(null)));
+            CallerHeaders.For(new AgentSession(Terminal: false, Prover: false, OneOff: true), services.GetRequiredService<IHumanTokenStore>(), static _ => ValueTask.FromResult<RepoName?>(null)));
         var exit = await new RemoteVerbs(client, new Output(stdout, error, SliceHarness.Json)).Run(["remote", verb, "--json"], ct);
         return (exit, stdout.ToString(), error.ToString());
     }

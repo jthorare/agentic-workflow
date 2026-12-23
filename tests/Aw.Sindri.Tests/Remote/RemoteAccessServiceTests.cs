@@ -260,23 +260,15 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
-    public async Task A_session_and_the_mate_cannot_turn_remote_access_on()
+    public async Task A_session_and_the_mate_may_turn_remote_access_on_and_mint_a_pair_code()
     {
         foreach (var caller in (FixedCallerContextAccessor[])[Session, Mate])
         {
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(Switch, Reader, caller).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
+            Assert.True((await new TurnRemoteOnService(Switch, Reader, caller).Handle(new TurnRemoteOnRequest(), Cancel)).IsSuccess);
+            Assert.True((await new MintPairCodeService(_store, _entropy, _listener, caller).Handle(new MintPairCodeRequest(), Cancel)).IsSuccess);
         }
 
-        Assert.False(_listener.Listening);
-    }
-
-    [Fact]
-    public async Task A_session_and_the_mate_cannot_mint_a_pair_code()
-    {
-        foreach (var caller in (FixedCallerContextAccessor[])[Session, Mate])
-        {
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, caller).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
-        }
+        Assert.True(_listener.Listening);
     }
 
     [Fact]
