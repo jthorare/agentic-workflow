@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -23,10 +24,55 @@ public sealed class PastedIssueCardTests
         return h;
     }
 
+    private static UpsertBoardCardService Service(BoardCardsHarness h)
+    {
+        var gate = h.Gate();
+        var cards = h.Cards(gate);
+        var restore = new ArchiveBoardCardService(cards, gate, new FakeCardRuns(), h.Boards.Views.Views, new NoneClosed(), h.Boards.Slice.Callers);
+        return new(cards, h.Boards.Slice.Callers, new PastedIssue(h.Boards.Views.Views, new Linear(), new GitHub()), new RemovedCardReturn(restore, cards, gate));
+    }
+
+    private static async Task Remove(BoardCardsHarness h, BoardCardId card)
+    {
+        var removed = await h.Cards().SetRemoved(new BoardCardArchiving(card, Archived: true, Version: null, Hold: null), Token);
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
+    }
+
+    [Theory]
+    [InlineData("AW-12", "AW-12")]
+    [InlineData("#34", "https://github.com/acme/app/issues/34")]
+    public async Task Pasting_the_issue_of_a_removed_card_brings_it_back_in_the_column_it_was_typed_in(string first, string again)
+    {
+        var h = await Start();
+        using var human = h.Boards.Human();
+        var card = await Add(h, first);
+        await Remove(h, card.Id);
+
+        var added = await Service(h).Handle(new UpsertBoardCardRequest(_repoBoard.Value, again) { TitleMayNameIssue = true, Column = "In Review" }, Token);
+
+        Assert.True(added.IsSuccess, added.IsError ? added.Error.ToString() : null);
+        var stored = (await h.Detail(card.Id)).Card;
+        Assert.Equal((card.Id, false, false, "In Review"), (added.Value.Card.Id, stored.Removed, stored.Archived, stored.Column));
+    }
+
+    [Fact]
+    public async Task A_sync_or_an_add_naming_the_work_leaves_a_removed_card_removed()
+    {
+        var h = await Start();
+        using var human = h.Boards.Human();
+        var card = await Add(h, "AW-12");
+        await Remove(h, card.Id);
+
+        var synced = await h.Cards().Upsert(new BoardCardUpsert(_repoBoard, _linearSource, "Fix the login timeout", "AW-12", Column: null, PrimaryPr: null) { Synced = true }, Token);
+        var named = await Service(h).Handle(new UpsertBoardCardRequest(_repoBoard.Value, "Fix the login timeout") { LinearIssue = BoardCardsHarness.Issue, IssueKey = "AW-12" }, Token);
+
+        Assert.True(synced.IsSuccess && named.IsSuccess);
+        Assert.True((await h.Detail(card.Id)).Card.Removed);
+    }
+
     private static async Task<BoardCardRow> Add(BoardCardsHarness h, string typed, BoardId? board = null)
     {
-        var service = new UpsertBoardCardService(h.Cards(), h.Boards.Slice.Callers, new PastedIssue(h.Boards.Views.Views, new Linear(), new GitHub()));
-        var added = await service.Handle(new UpsertBoardCardRequest((board ?? _repoBoard).Value, typed) { TitleMayNameIssue = true }, Token);
+        var added = await Service(h).Handle(new UpsertBoardCardRequest((board ?? _repoBoard).Value, typed) { TitleMayNameIssue = true }, Token);
         Assert.True(added.IsSuccess, added.IsError ? added.Error.ToString() : null);
         return added.Value.Card;
     }
@@ -107,6 +153,12 @@ public sealed class PastedIssueCardTests
     {
         public ValueTask<IssueTitleMatch?> Find(string issueKey, CancellationToken cancellationToken) =>
             ValueTask.FromResult(string.Equals(issueKey, "AW-12", StringComparison.Ordinal) ? new IssueTitleMatch("Fix the login timeout", _linearSource) : null);
+    }
+
+    private sealed class NoneClosed : IClosedIssueIndex
+    {
+        public ValueTask<Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Results.Success<IReadOnlySet<string>>(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
     }
 
     private sealed class GitHub : IGitHubIssueTitleReader

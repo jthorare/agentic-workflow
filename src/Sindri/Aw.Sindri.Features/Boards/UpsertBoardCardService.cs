@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The card writer.</param>
 /// <param name="callers">The caller.</param>
 /// <param name="pasted">Reads a title typed into the add box as an issue.</param>
-internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAccessor callers, PastedIssue? pasted = null) : IService<UpsertBoardCardRequest, BoardCardResponse>
+/// <param name="removed">Brings back the removed card the add box asked for.</param>
+internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAccessor callers, PastedIssue? pasted = null, RemovedCardReturn? removed = null) : IService<UpsertBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(UpsertBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -32,9 +33,15 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
         }
 
         var wanted = await Wanted(request, board, caller.Value, cancellationToken).ConfigureAwait(false);
-        return wanted.IsError
-            ? wanted.Error
-            : BoardCardCalls.Answer(caller.Value, await cards.Upsert(wanted.Value, cancellationToken).ConfigureAwait(false));
+        if (wanted.IsError)
+        {
+            return wanted.Error;
+        }
+
+        var written = await cards.Upsert(wanted.Value, cancellationToken).ConfigureAwait(false);
+        return removed is not null && request.TitleMayNameIssue && written is { IsError: false, Value.Card.Removed: true }
+            ? await removed.Bring(caller.Value, written.Value.Card.Id, request.Column, cancellationToken).ConfigureAwait(false)
+            : BoardCardCalls.Answer(caller.Value, written);
     }
 
     // The card to write: the issue a typed title names (issue 5952), else the work the request names.

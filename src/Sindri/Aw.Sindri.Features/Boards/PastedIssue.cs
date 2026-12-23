@@ -43,7 +43,7 @@ internal sealed partial class PastedIssue(IViewReader views, IIssueTitleLookup? 
             return cards.Error;
         }
 
-        var held = cards.Value.FirstOrDefault(c => c.Board == board && !c.Archived && c.Source is not null && string.Equals(c.IssueKey, issue.Key, StringComparison.OrdinalIgnoreCase));
+        var held = cards.Value.OrderBy(static c => c.Removed).FirstOrDefault(c => c.Board == board && (c.Removed || !c.Archived) && c.Source is not null && string.Equals(c.IssueKey, issue.Key, StringComparison.OrdinalIgnoreCase));
         return held is { Source: { } source }
             ? new Named(held.Title, issue.Key, source)
             : await Look(issue, typed, cancellationToken).ConfigureAwait(false);
