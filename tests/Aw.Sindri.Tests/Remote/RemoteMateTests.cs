@@ -29,14 +29,11 @@ public sealed class RemoteMateTests : IAsyncLifetime
     {
         _host = new RemoteHost
         {
-            More = services =>
-            {
-                _ = services.AddSingleton<IMateStarter>(_starter)
-                    .AddSingleton<ISessionHost>(_sessions)
-                    .AddSingleton<ISessionPanes>(_sessions)
-                    .AddSingleton<IMateForwarder>(new FakeMateForwarder(45_001))
-                    .AddSingleton<IMateRexHost>(new NoRex());
-            },
+            More = services => _ = services.AddSingleton<IMateStarter>(_starter)
+                .AddSingleton<ISessionHost>(_sessions)
+                .AddSingleton<ISessionPanes>(_sessions)
+                .AddSingleton<IMateForwarder>(new FakeMateForwarder(45_001))
+                .AddSingleton<IMateRexHost>(new NoRex()),
         };
     }
 

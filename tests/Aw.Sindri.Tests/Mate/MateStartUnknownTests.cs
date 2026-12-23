@@ -7,7 +7,6 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Mate;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -29,7 +28,7 @@ public sealed class MateStartUnknownTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         // a Mate runs: in Rex when Rex is the silent one, else in tmux. Neither answers in time
         var sessions = new FakeSessionHost { AnswersPresence = true };
-        await sessions.Start(new HostSession(MateSession.Name, _folder, ["claude"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(1), ct);
+        _ = await sessions.Start(new HostSession(MateSession.Name, _folder, ["claude"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(1), ct);
         sessions.ExistsAnswersFalse = !rexIsSilent;
         if (rexIsSilent)
         {
@@ -56,7 +55,7 @@ public sealed class MateStartUnknownTests : IDisposable
         var sessions = new FakeSessionHost { TmuxMissing = true };
         var starter = new CountingStarter();
         var run = new RestartMateRun(new MateSessionTests.NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance);
-        var service = new RestartMateService(sessions, sessions, new FakeMateForwarder(port: 4242), starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), run, new QuietRex(false));
+        var service = new RestartMateService(sessions, sessions, new FakeMateForwarder(port: 4242), starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), run, new QuietRex(presence: false));
 
         var answer = await service.Handle(new RestartMateRequest(OnlyIfStopped: true), TestContext.Current.CancellationToken);
 
