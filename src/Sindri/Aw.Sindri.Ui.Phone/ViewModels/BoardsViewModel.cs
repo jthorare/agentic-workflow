@@ -138,7 +138,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private void ShowPill(ComposedBoardView board)
     {
         var stale = board.Github is { Usable: false };
-        SourceText = stale ? Labels.BoardGithubStale(board.Github!.LastCode) : null;
+        SourceText = board.Github is { Usable: false } github ? Labels.BoardGithubStale(github.LastCode) : null;
         _radar &= !stale;
         var count = board.LeftBehind;
         LeftBehind = !stale && (count > 0 || _radar) ? new PhoneChoice(Labels.BoardLeftBehind(count), _radar, new PhoneCommand(ToggleRadar)) : null;

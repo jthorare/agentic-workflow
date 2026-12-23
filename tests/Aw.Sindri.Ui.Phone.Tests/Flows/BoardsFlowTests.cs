@@ -169,7 +169,7 @@ public sealed class BoardsFlowTests : IDisposable
         await _tab.LeftBehind.Open.Run();
 
         Assert.Null(_tab.LeftBehind);
-        Assert.Single(_tab.Cards);
+        _ = Assert.Single(_tab.Cards);
     }
 
     [Fact]
