@@ -27,6 +27,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     private readonly BoardCardPorts _ports;
     private BoardPrStatusView? _pr;
     private IReadOnlyList<string> _sessions = [];
+    private int _working;
     private IReadOnlyList<string> _worktrees = [];
     private bool _focusingRex;
     private bool _openingLink;
@@ -151,8 +152,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The 4-stage Clawban lifecycle rail: Todo · Agent · PR · Merged.</summary>
     public IReadOnlyList<BoardLifecycleStage> Stages { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border). Never for a done card: there is nothing left to fix.</summary>
-    public bool IsFailed => !IsDoneColumn && ((_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed);
+    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border). Never for a done card, where nothing is left to fix, or while a run waits on the owner.</summary>
+    public bool IsFailed => !IsDoneColumn && !IsRunWaiting && ((_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed);
 
     /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border). A done card waits only on a live session that asks.</summary>
     public bool IsWaiting => !IsFailed && (
@@ -164,7 +165,10 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when a session or workflow run works on it and nothing is in its way (the blue border).</summary>
     public bool IsActive => !IsFailed && !IsWaiting && (
         IsSessionOnly ? string.Equals(SessionState, "running", StringComparison.OrdinalIgnoreCase)
-        : (SessionCount > 0 || IsStarting || IsRunRunning));
+        : (IsAtWork || IsStarting));
+
+    // a linked session alone says nothing: its agent may be idle or gone
+    private bool IsAtWork => _working > 0 || IsRunRunning;
 
     /// <summary>True while a Start action is in flight.</summary>
     public bool IsStarting

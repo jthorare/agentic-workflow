@@ -14,6 +14,7 @@ public sealed class ReconnectTests
 
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting);
+        Assert.False(string.IsNullOrEmpty(f.Link.State.Detail));
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.NotEqual(first.LocalPort, f.Link.State.LocalPort);

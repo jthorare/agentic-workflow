@@ -15,6 +15,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         [SshOpenFailureKind.NameNotFound] = LinkFailure.Unreachable,
         [SshOpenFailureKind.WrongPassword] = LinkFailure.WrongPassword,
         [SshOpenFailureKind.PasswordsNotAllowed] = LinkFailure.PasswordsNotAllowed,
+        [SshOpenFailureKind.KnownHostsRefused] = LinkFailure.KnownHostsRefused,
     };
 
     // sshd (StrictModes) skips the file without a word in that case. The phone doesn't change the modes: that would bring keys back to life that others could write.

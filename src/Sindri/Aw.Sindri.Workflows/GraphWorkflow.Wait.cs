@@ -16,6 +16,7 @@ internal sealed partial class GraphWorkflow
     private readonly Dictionary<string, GraphAnswerInput> _answers = new(StringComparer.Ordinal);
     private string? _asking;
     private IReadOnlyList<string> _choices = [];
+    private bool _freeText;
 
     /// <summary>
     /// Takes the answer to the 'ask_owner' node now waiting. A node whose question is posted but whose wait has not started yet (the block activity is still returning) gets a short bounded wait first,
@@ -79,7 +80,7 @@ internal sealed partial class GraphWorkflow
             throw NotWaiting(input.Node);
         }
 
-        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice) is { } problem)
+        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice, _freeText) is { } problem)
         {
             throw new ApplicationFailureException(problem, errorType: AnswerRefusal.BadAnswer, nonRetryable: true);
         }
@@ -123,6 +124,7 @@ internal sealed partial class GraphWorkflow
         var id = node.Id.Value;
         _asking = id;
         _choices = AskOwnerBlock.ChoicesOf(config);
+        _freeText = AskOwnerBlock.FreeTextOf(config);
         try
         {
             if (AskOwnerBlock.TimeoutOf(config) is { } limit)
