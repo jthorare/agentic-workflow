@@ -1069,6 +1069,11 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
 | `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
 | `SND-MATE-007` | The saved watch progress can't be read, saved or matched to the ledger; it is never reset (503; CLI exit 5) |
+| `SND-MATE-009` | The Mate has no chat: it isn't running, Sindri has not seen its session yet, its agent has no transcript to follow, or its terminal takes no input; nothing was typed (503) |
+| `SND-MATE-010` | The message was written for the Mate's conversation before a restart or a cleared session; nothing was typed (409) |
+| `SND-MATE-011` | The Mate shows a list to pick from, so Enter would pick an option; nothing was typed (409; answer in its terminal) |
+| `SND-MATE-012` | The message id was used for another text, or it is older than every receipt Sindri keeps; nothing was typed (409; send with a new id) |
+| `SND-MATE-013` | The message receipts can't be read or saved; nothing was typed, and the file is never reset (503) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
 | `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
@@ -1281,6 +1286,18 @@ The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR
 4. On that route `tools/list` shows only the allowlist in `MateToolPolicy` (every tool is read-only), and `tools/call` for any other name is `SND-AUTH-002` before dispatch. Toolkit tools never show.
 5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session.
 6. The forwarder port and the secret live in memory: after a control plane restart, run `sindri mate restart`.
+
+### The chat with the Mate (issue 5668)
+
+`GET /sindri/mate/messages?after=&conversation=` reads what you and the Mate said, and `POST /sindri/mate/messages` with `{id, text, conversation}` types one line into its terminal. `sindri mate say <text>` does both from the command line.
+
+- **Who:** only the owner, at the computer or on a paired device. Both services refuse every agent session, the Mate too (`SND-AUTH-002`).
+- **Which session:** the observed Claude Code or Codex session in the Mate's Rex block, or in the tmux session `snd-mate` on Sindri's own server. Antigravity has no chat; its terminal stays.
+- **Reading:** the newest 50 messages, or up to 50 after the place `after`. `conversation` names the agent session without its id. When it changes, the Mate has a new conversation and `after` no longer counts.
+- **The text:** from the agent's transcript, as plain text. Control characters go first, then secrets, then the start of a text over 20,000 characters (`cut`).
+- **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome and types nothing.
+- **Outcomes:** `delivered` (the message left the input box), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived).
+- **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters.
 
 ### Watching for events (issue 5730)
 

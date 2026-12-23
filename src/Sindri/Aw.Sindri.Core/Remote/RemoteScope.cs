@@ -20,6 +20,8 @@ public static class RemoteScope
         "ActOnDecision", "Decide", "AnswerQuestion",
         // the Mate: a restart too (the phone asks "are you sure" first). Its terminal is a wall route
         "RestartMate",
+        // the owner's messages to the Mate (issue 5668), typed into its terminal
+        "MessageMate",
         // Linear edits
         "ActLinearTriage", "ChangeLinearIssue", "ChangeLinearProject", "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
     };
@@ -36,7 +38,7 @@ public static class RemoteScope
         // the wall: sessions and a session's terminal (a WebSocket; typing there is a shell on the host)
         "/sindri/sessions", "/sindri/sessions/last-start", "/sindri/sessions/{}/{}", "/sindri/sessions/{}/{}/terminal",
         // whether the Mate runs. Its watch (/sindri/mate/events) saves progress when read, so it stays closed
-        "/sindri/mate",
+        "/sindri/mate", "/sindri/mate/messages",
         // the open-PR radar
         "/sindri/reviews", "/sindri/reviews/{}/{}/{}",
         // Linear

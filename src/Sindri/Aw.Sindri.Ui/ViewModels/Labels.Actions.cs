@@ -88,6 +88,7 @@ internal static partial class Labels
         ["FocusRexSession"] = "Open in Rex",
         ["MintGatewayToken"] = "Mint a gateway token",
         ["BindAgent"] = "Bind this agent to its work",
+        ["MessageMate"] = "Send the Mate a message",
         ["RestartMate"] = "Start or restart the Centralized Mate",
         ["SyncRexWall"] = "Sync to Rex",
         ["RestoreRexWall"] = "Restore Rex windows",
