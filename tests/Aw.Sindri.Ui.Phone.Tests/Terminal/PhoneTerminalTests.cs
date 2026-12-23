@@ -62,7 +62,7 @@ public sealed class PhoneTerminalTests
         var link = _terminals.Add();
         using var terminal = Open();
         var window = Show(terminal, 866, 669);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
         link.Say(Screen(3, "first"));
         await Until(() => scroll.Extent.Height > 0);
         link.Say(Screen(60, "newest"));   // the cursor moves below the fold after the first picture
@@ -133,7 +133,7 @@ public sealed class PhoneTerminalTests
             using var terminal = Open();
             var window = Show(terminal, width, height);
             link.Say(Screen(40, "> waiting for your reply"));
-            await Until(() => terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl).Extent.Height > 400);
+            await Until(() => terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single().Height > 400);
             FrameFile.Save(window, "phone-terminal-" + name);
             window.Close();
         }
@@ -151,7 +151,7 @@ public sealed class PhoneTerminalTests
         var window = Show(terminal, 466, 678);
         link.Say("""{"t":"ping"}""");
         link.Say(_wide);
-        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
         await Until(() => scroll.Extent.Width > 1000);
         scroll.Offset = new Vector(120, 40);
         Dispatcher.UIThread.RunJobs();
