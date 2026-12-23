@@ -3,7 +3,7 @@ using Aw.Kernel;
 namespace Aw.Sindri.Core.Remote;
 
 /// <summary>
-/// The pair codes, the paired devices and the on/off state of remote access (ledger migration 32, boards PR 13). The store never sees a pair code or a device
+/// The pair codes, the paired devices and the on/off state of remote access (ledger migration 33, boards PR 13). The store never sees a pair code or a device
 /// token, only their SHA-256 (<see cref="RemoteSecrets.Hash"/>). A ledger older than the migration reads as on, with no devices.
 /// </summary>
 public interface IPairedDeviceStore

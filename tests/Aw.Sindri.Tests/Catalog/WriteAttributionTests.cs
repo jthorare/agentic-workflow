@@ -115,6 +115,7 @@ public sealed class WriteAttributionTests
     {
         ["POST /sindri/context/map/checks"] = NoGoldenReason,
         ["POST /sindri/workflow-runs/{run}/timers"] = NoGoldenReason,
+        ["POST /sindri/missions"] = "#2434: no scenario sends it; the route ships with the mission events (Missions PR 3)",
         ["POST /sindri/reviews/receipts"] = NoGoldenReason,   // a launched reviewer's receipt (#5222) is a file under $AW_SINDRI_HOME/reviews/receipts, not a ledger event; CliReviewReceiptVerbsTests covers the verb
         ["POST /sindri/context/map/import"] = NoGoldenReason,
         ["POST /sindri/index/purge"] = NoGoldenReason,

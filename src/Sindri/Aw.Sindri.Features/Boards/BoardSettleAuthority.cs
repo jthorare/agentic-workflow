@@ -24,8 +24,8 @@ internal sealed class BoardSettleAuthority(IWorkflowRunStore runs, IWorkflowStor
     /// <param name="run">The run.</param>
     /// <param name="card">The card as the views hold it.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>Null when the run may settle the card; else SND-AUTH-002, or why a record could not be read.</returns>
-    internal async ValueTask<Error?> Refusal(WorkflowRunId run, BoardCardRow card, CancellationToken cancellationToken)
+    /// <returns>The run's stored trigger when the run may settle the card; else SND-AUTH-002, or why a record could not be read.</returns>
+    internal async ValueTask<Result<string>> Allowed(WorkflowRunId run, BoardCardRow card, CancellationToken cancellationToken)
     {
         var found = await runs.Get(run, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
@@ -56,7 +56,7 @@ internal sealed class BoardSettleAuthority(IWorkflowRunStore runs, IWorkflowStor
         }
 
         return BoardSettleTrigger.Ties(found.Value.Trigger, card)
-            ? null
+            ? found.Value.Trigger
             : Refused($"nothing ties the run {run.Value} to the card {card.Id.Value}: it needs the merge of the card's own PR, or a start by the owner that names the card");
     }
 

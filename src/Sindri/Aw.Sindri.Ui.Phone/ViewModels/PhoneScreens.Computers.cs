@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -43,7 +44,17 @@ internal sealed partial class PhoneScreens
         _session.Password.Clear();
         _book.Put(computer);
         _book.NoteKeyMayBeThere(computer.Id);
-        var signer = await _ports.Link.Keys.KeyFor(computer.Id, CancellationToken.None).ConfigureAwait(true);
+        IKeySigner signer;
+        try
+        {
+            signer = await _ports.Link.Keys.KeyFor(computer.Id, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (CryptographicException refused)
+        {
+            Open(new FailureViewModel(computer.Name, FailureText.NoKey(refused.Message), _ => UseKey(computer), ShowComputers));
+            return;
+        }
+
         var line = AuthorizedKeyLine.Render(signer, computer.Id.Value).Value;
         Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers));
     }
