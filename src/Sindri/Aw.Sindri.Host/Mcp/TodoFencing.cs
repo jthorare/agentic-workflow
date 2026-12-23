@@ -41,11 +41,30 @@ internal sealed class TodoFencing(JsonSerializerOptions json) : ITodoFencing
 
     private static void FenceEvent(JsonObject @event)
     {
-        if (@event["type"]?.GetValue<string>() is { } type && type.StartsWith("todo.", StringComparison.Ordinal) && @event["payload"] is JsonObject payload
-            && FenceStrings(payload, payload["by"]?.GetValue<string>()))
+        if (@event["type"]?.GetValue<string>() is not { } type || @event["payload"] is not JsonObject payload)
+        {
+            return;
+        }
+
+        if (!type.StartsWith("todo.", StringComparison.Ordinal))
+        {
+            FencePlanned(@event, type, payload);
+        }
+        else if (FenceStrings(payload, payload["by"]?.GetValue<string>()))
         {
             payload[McpFencing.TrustMember] = McpFencing.Untrusted;
         }
+    }
+
+    private static void FencePlanned(JsonObject @event, string type, JsonObject payload)
+    {
+        if (!FencePlan.LedgerText.TryGetValue(type, out var plan))
+        {
+            return;
+        }
+
+        using var document = JsonDocument.Parse(payload.ToJsonString(_write));
+        @event["payload"] = JsonNode.Parse(McpFencing.Apply(document.RootElement, plan).GetRawText());
     }
 
     private static readonly JsonSerializerOptions _write = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

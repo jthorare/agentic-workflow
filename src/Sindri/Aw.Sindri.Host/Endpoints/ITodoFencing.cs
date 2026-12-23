@@ -20,8 +20,8 @@ internal interface ITodoFencing
     /// <returns>The JSON answer with the text fenced.</returns>
     public IResult One(GetTodoResponse todo);
 
-    /// <summary>A ledger page with every string of a 'todo.*' payload but the ids, hashes, enum values, dates, 'by' and 'via' fenced.</summary>
+    /// <summary>A ledger page with the outside text of its payloads fenced (FencePlan.LedgerText); a 'todo.*' payload has every string but the ids, hashes, enum values, dates, 'by' and 'via' fenced.</summary>
     /// <param name="page">The page.</param>
-    /// <returns>The JSON answer with the todo payloads fenced.</returns>
+    /// <returns>The JSON answer with those payloads fenced.</returns>
     public IResult Ledger(LedgerPage page);
 }

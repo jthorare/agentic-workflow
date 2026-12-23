@@ -3,7 +3,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <summary>The free-text fields of one tool's result and where the text comes from (context spec §7, API spec §8).</summary>
 /// <param name="Source">The fence's source id.</param>
 /// <param name="Fields">The fields to fence.</param>
-internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
+internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
 {
     /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
     internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
