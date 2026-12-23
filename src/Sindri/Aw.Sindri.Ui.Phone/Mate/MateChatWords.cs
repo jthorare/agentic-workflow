@@ -1,12 +1,15 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Mate;
 
 /// <summary>The words of the chat with the Mate, and its rules for text.</summary>
 internal static partial class MateChatWords
 {
+    private const string InvalidInput = "SND-CLI-003";
     internal const string Sending = "Sending…";
     internal const string Sent = "Sent";
     internal const string Lost = "May not have arrived";
@@ -20,6 +23,8 @@ internal static partial class MateChatWords
     internal const string Nothing = "Nothing said yet.";
 
     internal const string OnlyThere = "Commands that start with / or ! only work in the terminal.";
+
+    internal const string HelpOnlyThere = "A message that starts with ? only works in the terminal.";
 
     // more buttons than this would bury the message
     private const int MostLinks = 3;
@@ -40,6 +45,13 @@ internal static partial class MateChatWords
     /// <returns>The words; an outcome this app doesn't know sends the person to the terminal.</returns>
     internal static string After(string outcome) =>
         string.Equals(outcome, "delivered", StringComparison.Ordinal) || string.Equals(outcome, "sent", StringComparison.Ordinal) ? Sent : LookThere;
+
+    /// <summary>Why Sindri typed nothing.</summary>
+    /// <param name="refused">Its answer.</param>
+    /// <param name="text">The text.</param>
+    /// <returns>The line for the box.</returns>
+    internal static string WhyNot(Error refused, string text) =>
+        text.StartsWith('?') && string.Equals(refused.Code, InvalidInput, StringComparison.Ordinal) ? HelpOnlyThere : "Not sent: " + UntrustedText.Line(refused.Message);
 
     /// <summary>The web pages a message names, https only. Each shows its whole address, so nothing hides behind a word.</summary>
     /// <param name="text">The message.</param>
