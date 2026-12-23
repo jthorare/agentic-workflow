@@ -28,7 +28,7 @@ public sealed class NeedsYouOrderTests
     [Fact]
     public void Questions_come_first_newest_first_and_failed_runs_group_by_workflow()
     {
-        var connection = Waiting("connection:linear", NeedsYouKind.Connection, "linear", 1);
+        var connection = Waiting("connection:linear:work", NeedsYouKind.Connection, "linear", 1);
         var oldQuestion = Waiting("question:a@1:1:ask", NeedsYouKind.Question, "a.1:1", 2);
         var newQuestion = Waiting("question:a@1:2:ask", NeedsYouKind.Question, "a.1:2", 9);
         var digestOld = Waiting("run-failed:digest@1:1", NeedsYouKind.RunFailed, "digest.1:1", 3);

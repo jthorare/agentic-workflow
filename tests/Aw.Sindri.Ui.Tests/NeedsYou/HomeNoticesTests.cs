@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
@@ -63,26 +65,40 @@ public sealed class HomeNoticesTests
             new AsOfView(1, 1, A.Noon, Rebuilding: false, Stalled: false)),
         SindriApiClient.Json)));
 
-    private static Task WithHome(FakeSindriApi api, int notes, Func<ShellViewModel, ShellWindow, Task> check) => UiThread.Run(async () =>
+    private static async Task WithHome(FakeSindriApi api, int notes, Func<ShellViewModel, ShellWindow, Task> check)
     {
-        var records = new InMemoryEndpointRecords();
-        records.Write(A.Record());
-        var shell = new ShellViewModel(records, api, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
-        await shell.Restore(Token);
-        var window = new ShellWindow { DataContext = shell, Width = 1440, Height = 900 };
-        try
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(HomeNoticesTests).Assembly).Dispatch(async () =>
         {
-            window.Show();
-            _ = shell.Run(Token);
-            await ShellWait.Until(shell, () => shell.Notices.Count == notes, Token);
-            window.UpdateLayout();
-            await check(shell, window);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }, Token);
+            var records = new InMemoryEndpointRecords();
+            records.Write(A.Record());
+            var shell = new ShellViewModel(records, api, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+            await shell.Restore(Token);
+            var window = new ShellWindow { DataContext = shell, Width = 1440, Height = 900 };
+            try
+            {
+                window.Show();
+                _ = shell.Run(stop.Token);
+                for (var i = 0; i < 300 && shell.Notices.Count != notes; i++)
+                {
+                    await Task.Delay(10, Token);
+                    Dispatcher.UIThread.RunJobs();
+                }
+
+                Assert.Equal(notes, shell.Notices.Count);
+                window.UpdateLayout();
+                await check(shell, window);
+            }
+            finally
+            {
+                await stop.CancelAsync();
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+    }
 
     [Fact]
     public Task Clear_all_says_how_many_it_clears_and_is_named_so() =>
