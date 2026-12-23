@@ -64,12 +64,18 @@ The steps run in this order. The ids are fixed, so a step keeps its id when the 
 | `S11` | The Wall opens the terminals of two sessions, and each shows what its session prints next. The walk finds it by a bar in a colour of its own. The step doesn't scroll back: the phone shows only the live screen |
 | `S22` | A typed word reaches the session. Two lines ask first: Cancel sends nothing, Paste sends both |
 | `S23` | The Usage tab names the one made-up agent that is out of usage, and when it resets. The walk gives Sindri a stand-in for `aw-meta`, so it never reads the real one |
+| `S24`, `S25` | Start and Restart each ask first, and a no changes nothing. After a yes the tab shows the Mate's live terminal; a restart ends the old one |
+| `S26` | The Mate ends by itself, and the tab says so and offers Start |
+| `S27` | Somebody at the computer starts the Mate while the phone still asks "Start the Mate?"; a yes leaves that Mate alone |
 | `S15`, `S16` | A second computer is added while the first is connected; its tabs show only its own things |
 | `S17` | The app switches between the two computers 10 times and always gets to the tabs |
 | `S19`, `S12` | The ssh server dies and comes back, once with a terminal open and once on Needs You; the app reconnects by itself |
 | `S13` | `sindri remote revoke` ends the phone's open connections |
 | `S14` | The phone says "This phone's access ended" within 3 seconds of the revoke |
 | `S20` | No agent CLI and no `gh` was called, apart from serve's own model-list probes |
+
+The Mate of the walk is a shell loop, not an agent. It runs in the walk's own tmux, and a stand-in for `rex` keeps Sindri away from the Mate you use. The four
+Mate steps say `SKIP` when the phone app or `sindri` has no Mate for phones.
 
 Two variables change the walk. `PHONE_E2E_SWITCHES` sets how often `S17` switches. `PHONE_E2E_SETTLE` waits that many seconds before the revoke, so the
 phone's event stream is older when it ends.

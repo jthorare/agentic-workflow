@@ -183,6 +183,35 @@ META
 chmod +x "$BOX/aw-meta"
 export AW_SINDRI_AW_META="$BOX/aw-meta"
 
+# The Mate: Sindri starts `claude --mcp-config ...` for it. That one call gets a shell loop, which writes its pid down, prints on demand as the Wall's sessions do
+# and ends when the file mate.quit appears; every other call of `claude` still goes to the recording stub.
+mv -- "$OUT/stub-bin/claude" "$OUT/stub-bin/claude.record"
+cat > "$OUT/stub-bin/claude" <<STUB
+#!/bin/bash
+case " \$* " in *" --mcp-config "*) ;; *) exec "$OUT/stub-bin/claude.record" "\$@" ;; esac
+exec bash --noprofile --norc "$E2E_SCRATCH/mate.sh"
+STUB
+cat > "$E2E_SCRATCH/mate.sh" <<MATE
+dir='$E2E_SCRATCH'
+MATE
+cat >> "$E2E_SCRATCH/mate.sh" <<'MATE'
+echo "$$" >> "$dir/mate.pids"
+printf '\033[2J\033[HThe stand-in Mate, start %s\n' "$(wc -l < "$dir/mate.pids")"
+while [ ! -e "$dir/mate.quit" ]; do
+  if [ -e "$dir/mate.more" ]; then
+    colour="$(cat "$dir/mate.more")"
+    rm -f -- "$dir/mate.more"
+    printf 'the Mate says hello\n\033[48;2;%sm%30s\033[0m\n' "$colour" ""
+  fi
+  sleep 0.2
+done
+MATE
+chmod +x "$OUT/stub-bin/claude"
+# Sindri hosts its Mate in Rex when Rex answers, and a restart stops every Rex session named sindri-mate: on a real box that is the owner's Mate.
+# Sindri takes the first `rex` on PATH, so this one, which never answers, keeps the Mate in the walk's own tmux.
+printf '#!/bin/sh\nexit 1\n' > "$OUT/stub-bin/rex" && chmod +x "$OUT/stub-bin/rex"
+[ "$(command -v rex)" = "$OUT/stub-bin/rex" ] || setup_fail "the stand-in for rex isn't first on PATH"
+
 cli() { timeout 60 "$SINDRI" "$@"; }
 # on_second <command...>: the same as the person at the second computer.
 on_second() { (. "$BOX2/env" && "$@"); }
@@ -214,8 +243,10 @@ SSHD2_PID=""
 STARTED=""
 SECOND_UP=""
 WALL_TMUX_PID=""
+MATE_TMUX_PID=""
 phone_cleanup() {
   [ -z "$WALL_TMUX_PID" ] || kill "$WALL_TMUX_PID" 2> /dev/null || true
+  [ -z "$MATE_TMUX_PID" ] || kill "$MATE_TMUX_PID" 2> /dev/null || true
   sshd_stop "$SSHD_PID"
   sshd_stop "$SSHD2_PID"
   if [ -n "$SECOND_UP" ]; then on_second cli stop > /dev/null 2>&1 || true; fi
@@ -603,6 +634,78 @@ step_usage() {
   snap 38-usage
 }
 
+# --- the Mate -------------------------------------------------------------------------------------------------------
+mate_tmux() { tmux -S "$TMUX_TMPDIR/tmux-$(id -u)/sindri-launch" "$@"; }
+mate_starts() { cat "$E2E_SCRATCH/mate.pids" 2> /dev/null | wc -l; }
+mate_pid() { tail -n 1 "$E2E_SCRATCH/mate.pids" 2> /dev/null; }
+started_times() { [ "$(mate_starts)" = "$1" ]; }
+pid_gone() { ! kill -0 "$1" 2> /dev/null; }
+# After each start: its tmux server goes on the list of what the walk must stop.
+mate_record() {
+  local pid
+  pid="$(mate_tmux display-message -p '#{pid}' 2> /dev/null)" && [ -n "$pid" ] || { miss "the Mate doesn't run in the walk's own tmux"; return 1; }
+  [ "$pid" = "$MATE_TMUX_PID" ] || { MATE_TMUX_PID="$pid"; e2e_record "$pid" "tmux server of the Mate"; }
+}
+has_mate_tab() { d search --type Button --limit 100 2> /dev/null | jq -e 'any(.matches[]; .visible and ((.text // "") == "Mate" or ((.name // "") | startswith("Mate"))))' > /dev/null; }
+
+# 0: a phone may ask this Sindri about its Mate. 1: this Sindri keeps that route closed to phones.
+mate_route_open() {
+  tap "Mate" || return 0
+  ! d wait-for --contains "route isn't open to a paired device" --wait-ms 5000 > /dev/null 2>&1
+}
+
+step_mate_start() {
+  tap "Mate" && see "The Mate isn't running." 20000 && snap 40-mate-stopped && tap "Start the Mate" && see "Start the Mate?" || return 1
+  snap 41-mate-asks
+  tap "Not now" && sleep 2 || return 1
+  started_times 0 || { miss "the Mate started without a yes"; return 1; }
+  tap "Start the Mate" && see "Start the Mate?" && tap "Start" || return 1
+  wait_until 30 started_times 1 || { miss "a yes to 'Start the Mate?' started $(mate_starts) Mates"; return 1; }
+  mate_record && terminal_follows mate 30 && snap 42-mate-runs
+}
+step_mate_restart() {
+  local old
+  old="$(mate_pid)"
+  { [ -n "$old" ] && ! pid_gone "$old"; } || { miss "no Mate runs before the restart"; return 1; }
+  tap "Mate" && tap "Restart" && see "Restart the Mate?" && snap 43-mate-restart-asks && tap "Keep it" && sleep 2 || return 1
+  { started_times 1 && ! pid_gone "$old"; } || { miss "the Mate was replaced without a yes"; return 1; }
+  tap "Restart" && see "Restart the Mate?" && tap "Restart" || return 1
+  wait_until 30 started_times 2 || { miss "a yes to 'Restart the Mate?' started $(($(mate_starts) - 1)) new Mates"; return 1; }
+  wait_until 10 pid_gone "$old" || { miss "the old Mate still runs beside the new one"; return 1; }
+  mate_record && terminal_follows mate 30 && snap 44-mate-restarted
+}
+# The Mate's own process ends, as when it is told to exit. Its tmux session can outlive it.
+step_mate_ends() {
+  local old
+  old="$(mate_pid)"
+  { [ -n "$old" ] && ! pid_gone "$old"; } || { miss "no Mate runs that could end"; return 1; }
+  tap "Mate" && wait_until 30 pane_live || { miss "no live Mate on the screen before it ends"; return 1; }
+  : > "$E2E_SCRATCH/mate.quit"
+  wait_until 10 pid_gone "$old"
+  rm -f -- "$E2E_SCRATCH/mate.quit"
+  if see "The Mate isn't running." 30000 && see "Start the Mate" 2000; then snap 45-mate-ended; return 0; fi
+  snap 45-mate-ended
+  miss "30 s after the Mate ended the tab doesn't offer Start; Sindri says '$(prove_get /sindri/mate | jq -r '.state // empty')', the tab shows: $(d search --type TextBlock --limit 100 2> /dev/null | jq -r '[.matches[] | select(.visible and (.text // "") != "") | .text] | unique | join(" | ")' | cut -c1-300)"
+  return 1
+}
+# The phone still shows "Start" while somebody at the computer has started the Mate: a yes must leave that one alone.
+step_mate_start_running() {
+  local pid starts
+  mate_tmux kill-session -t snd-mate > /dev/null 2>&1
+  tap "Needs You" && tap "Mate" && see "The Mate isn't running." 20000 && tap "Start the Mate" && see "Start the Mate?" || return 1
+  cli mate restart > "$OUT/mate-restart.log" 2>&1 || { miss "sindri mate restart failed (see $OUT/mate-restart.log)"; return 1; }
+  pid="$(mate_pid)" starts="$(mate_starts)"
+  mate_record || return 1
+  if d click --type Button --text "Start" > /dev/null 2>&1; then
+    sleep 5
+  else
+    echo "S27: the tab saw the new Mate before the tap, so the yes could not be given" | tee -a "$E2E_RESULTS"
+  fi
+  { started_times "$starts" && ! pid_gone "$pid"; } || { miss "Start on the phone replaced the Mate that already ran"; return 1; }
+  terminal_follows mate 30 && snap 46-mate-left-alone
+}
+mate_done() { mate_tmux kill-session -t snd-mate > /dev/null 2>&1; }
+
 # --- a second computer -------------------------------------------------------------------------------------------
 # connected <name> [<ms>]: the tabs of that computer are on the screen (its pill), not the Connecting screen.
 connected() { d wait-for --name "$1, computers" --wait-ms "${2:-30000}" > /dev/null 2>&1; }
@@ -765,6 +868,17 @@ check S21 "the open Duo: list and picked item side by side, a half-typed answer 
 check S11 "open two sessions' terminals, live" step_wall
 check S22 "several lines ask before they go to the terminal" step_paste
 check S23 "Usage names the agent that is out of usage" step_usage
+mate_missing=""
+if ! has_mate_tab; then mate_missing="this phone app has no Mate tab"; elif ! mate_route_open; then mate_missing="this sindri doesn't let a phone reach the Mate"; fi
+if [ -z "$mate_missing" ]; then
+  check S24 "the Mate: Start asks first, then its terminal shows" step_mate_start
+  check S25 "the Mate: Restart asks first, then the new one shows" step_mate_restart
+  check S26 "the Mate ends: the tab says so and offers Start" step_mate_ends
+  check S27 "the Mate: Start leaves one that already runs alone" step_mate_start_running
+  mate_done
+else
+  for id in S24 S25 S26 S27; do e2e_skip "$id" "the Mate tab" "not run: $mate_missing"; done
+fi
 check S15 "add a second computer while connected to the first" step_second_add
 check S16 "the second computer's screens show only its own things" step_second_screens
 check S17 "switch between the two computers" step_switch
