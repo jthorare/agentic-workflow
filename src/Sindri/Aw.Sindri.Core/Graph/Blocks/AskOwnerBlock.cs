@@ -122,16 +122,11 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
             return "this question has no choices; answer with a text";
         }
 
-        if (hasText && freeText)
-        {
-            return null;
-        }
-
-        var given = (hasChoice ? choice : text) ?? string.Empty;
-        return choices.Count > 0 && !choices.Contains(given, StringComparer.Ordinal)
-            ? $"'{given}' is not one of the choices ({string.Join(", ", choices)})"
-            : null;
+        return hasText && freeText ? null : NotAChoice(choices, (hasChoice ? choice : text) ?? string.Empty);
     }
+
+    private static string? NotAChoice(IReadOnlyList<string> choices, string given) =>
+        choices.Count > 0 && !choices.Contains(given, StringComparer.Ordinal) ? $"'{given}' is not one of the choices ({string.Join(", ", choices)})" : null;
 
     /// <summary>What the node hands on once it is answered or has timed out.</summary>
     /// <param name="config">The node's config.</param>

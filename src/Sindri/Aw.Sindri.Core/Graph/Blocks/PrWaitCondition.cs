@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
@@ -8,6 +9,9 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// </summary>
 public static class PrWaitCondition
 {
+    // why: the conclusions that say a check ran and went wrong; 'cancelled' is the one red conclusion left out
+    private static readonly FrozenSet<string> _failedConclusions = FrozenSet.ToFrozenSet(["failure", "timed_out", "action_required", "startup_failure"], StringComparer.Ordinal);
+
     /// <summary>The checks on the head passed (the wait also ends early when they finished red: checks_failed, or checks_cancelled when none failed and some were cancelled).</summary>
     public const string ChecksPass = "checks_pass";
 
@@ -59,7 +63,7 @@ public static class PrWaitCondition
         }
 
         var runs = checks.Runs ?? [];
-        return runs.Any(static r => r.Conclusion == "cancelled") && !runs.Any(static r => r.Conclusion is "failure" or "timed_out" or "action_required" or "startup_failure")
+        return runs.Any(static r => string.Equals(r.Conclusion, "cancelled", StringComparison.Ordinal)) && !runs.Any(static r => _failedConclusions.Contains(r.Conclusion))
             ? "checks_cancelled"
             : "checks_failed";
     }
