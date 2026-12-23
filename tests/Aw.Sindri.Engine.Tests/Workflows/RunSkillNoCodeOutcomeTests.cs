@@ -1,8 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Workflows;
 
@@ -39,16 +37,15 @@ public sealed class RunSkillNoCodeOutcomeTests
         Assert.Equal(NodeRunStatus.Succeeded, rows["fix"].Status);
         Assert.Contains("Expected behavior.", rows["fix"].Output, StringComparison.Ordinal);
         Assert.Equal(NodeRunStatus.Skipped, rows["next"].Status);
-        Assert.Single(runtime.Launches);
+        _ = Assert.Single(runtime.Launches);
     }
 
     [Fact]
     public void A_done_report_over_unpublished_changes_is_ready_to_publish_and_not_finished()
     {
-        var address = NodeRunAddress.Of(WorkflowRunId.From("fix@1:1"), NodeId.From("fix"), 0);
         var closed = new AgentNodeClosed(Tokens: 1, EmptyDiff: false, Commit: "abc", AgentSession: null) { Unpublished = true };
 
-        var outcome = GraphAgentLoop.FinishSkill(input: null, new AgentNodeEnding("{}", Failure: null), "no_code", address, closed, pushes: false, branch: "work/x");
+        var outcome = GraphAgentLoop.FinishSkill(input: null, new AgentNodeEnding("{}", Failure: null), "no_code", "work/x", closed);
 
         Assert.Equal(NodeRunStatus.Failed, outcome.Status);
         Assert.Contains("ready to publish, not finished", outcome.Error, StringComparison.Ordinal);

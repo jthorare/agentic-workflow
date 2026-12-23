@@ -1,7 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
-using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Workflows;
@@ -109,11 +109,11 @@ public sealed class ContinuedStepTests : IDisposable
     private async Task<(TempGitRepo Repo, string Worktree)> Interrupted()
     {
         var repo = await Repo();
-        var request = A.LaunchRequest().Build() with { RepoPath = repo.Path, Node = _old, Worktree = Aw.Sindri.Core.Graph.Blocks.RunAgentLaunches.WorktreeFor(_old, repo.Path) };
+        var request = A.LaunchRequest().Build() with { RepoPath = repo.Path, Node = _old, Worktree = RunAgentLaunches.WorktreeFor(_old, repo.Path) };
         Assert.Null(await Ensure(request));
-        _ = await repo.Git("-C", request.Worktree!, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-m", "fix in progress");
-        await File.WriteAllTextAsync(Path.Combine(request.Worktree!, "uncommitted.txt"), "half done", TestContext.Current.CancellationToken);
-        return (repo, request.Worktree!);
+        _ = await repo.Git("-C", request.Worktree, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-m", "fix in progress");
+        await File.WriteAllTextAsync(Path.Combine(request.Worktree, "uncommitted.txt"), "half done", TestContext.Current.CancellationToken);
+        return (repo, request.Worktree);
     }
 
     private async Task<TempGitRepo> Repo()

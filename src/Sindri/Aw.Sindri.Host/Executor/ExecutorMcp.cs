@@ -110,7 +110,7 @@ internal sealed class ExecutorMcp(HttpClient upstream, int controlPort)
     {
         if (Text(arguments, "repo") is { } named && !Names(named, repo))
         {
-            return Result(id, Refusal(string.Create(CultureInfo.InvariantCulture, $"this session is bound to '{repo}', the call names '{named}' (fix: open a session in that repo's checkout)")));
+            return Result(id, Refusal($"this session is bound to '{repo}', the call names '{named}' (fix: open a session in that repo's checkout)"));
         }
 
         var call = new JsonObject { ["name"] = name, ["arguments"] = arguments?.DeepClone() ?? new JsonObject() };

@@ -17,7 +17,7 @@ public sealed class AgentUsageLimitTests
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
         using var home = new TempHome();
-        var start = new ProcessStartInfo("/bin/sh") { RedirectStandardInput = true };
+        var start = new ProcessStartInfo("/bin/sh") { RedirectStandardInput = true, UseShellExecute = false };
         start.ArgumentList.Add("-c");
         start.ArgumentList.Add(TurnHookCommands.StopFailure);
         start.Environment["AW_SINDRI_HOME"] = home.Path;

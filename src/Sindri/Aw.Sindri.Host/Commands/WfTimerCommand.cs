@@ -47,6 +47,6 @@ internal static class WfTimerCommand
         var timer = armed.Value.Value;
         return json
             ? await output.Raw(armed.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{timer.TimerId} {timer.State} {timer.FireAt:O}\n"), 0).ConfigureAwait(false);
+            : await output.Text($"{timer.TimerId} {timer.State} {timer.FireAt:O}\n", 0).ConfigureAwait(false);
     }
 }

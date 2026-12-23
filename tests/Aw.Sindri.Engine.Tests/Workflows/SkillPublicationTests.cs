@@ -69,7 +69,7 @@ public sealed class SkillPublicationTests
         Assert.Contains(Fix, reason, StringComparison.Ordinal);
         Assert.Contains(head, reason, StringComparison.Ordinal);
         Assert.Contains(NodeRunAddress.Of(run, NodeId.From("fix")).WorkBranch, reason, StringComparison.Ordinal);
-        Assert.DoesNotContain("again", (await rig.NodeStatuses(run)).Keys);
+        Assert.DoesNotContain("again", (await rig.NodeStatuses(run)).Keys, StringComparer.Ordinal);
 
         runtime.Head = new PrPublicationState(Fix, Holds: true);
         var final = await rig.Final(run);

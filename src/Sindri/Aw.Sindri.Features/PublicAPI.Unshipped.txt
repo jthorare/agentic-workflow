@@ -6881,10 +6881,12 @@ Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.ArchiveBoardCardRequest(string
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Archived.get -> bool
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Archived.init -> void
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.CarriesProtectedFields.get -> bool
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Card.init -> void
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Deconstruct(out string! Card, out bool Archived, out long? Version) -> void
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Equals(Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? other) -> bool
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Version.get -> long?
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Variant.get -> string!
 Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Version.init -> void
 override Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.GetHashCode() -> int
@@ -6928,5 +6930,3 @@ Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
-Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.CarriesProtectedFields.get -> bool
-Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Variant.get -> string!

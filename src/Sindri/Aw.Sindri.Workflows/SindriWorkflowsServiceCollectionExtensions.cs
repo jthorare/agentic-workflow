@@ -80,6 +80,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton(static provider => new GraphRunItemRepair(provider.GetService<IRunItemRepair>(), provider.GetRequiredService<ILogger<GraphRunItemRepair>>()))
             .AddSingleton(static provider => new GraphRunBoardOutcome(provider.GetService<IBoardRunOutcomes>(), provider.GetRequiredService<ILogger<GraphRunBoardOutcome>>()))
             .AddSingleton<GraphRunAftermath>()
+            .AddSingleton(static provider => new GraphRunBudget(provider.GetService<IRunBudgetSource>(), provider.GetService<IFrozenRunBudgets>()))
             .AddSingleton<GraphRunActivities>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
     }
 
@@ -126,7 +127,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
                 PrResolver = new SkillPrResolver(p.GetService<IPullRequests>(), p.GetService<IForgeRepos>()),
             },
             ActivatorUtilities.CreateInstance<SkillNodeWatching>(p),
-            new SkillPublicationWatching(p.GetRequiredService<Core.Launch.IPrHead>(), p.GetRequiredService<AgentRuntimeOptions>(), p.GetRequiredService<TimeProvider>(), p.GetService<IForgeRepos>(), p.GetService<IPullRequests>())))   // #4915: a 'run_skill' node's launch and result watch
+            new SkillPublicationWatching(p.GetRequiredService<IPrHead>(), p.GetRequiredService<AgentRuntimeOptions>(), p.GetRequiredService<TimeProvider>(), p.GetService<IForgeRepos>(), p.GetService<IPullRequests>())))   // #4915: a 'run_skill' node's launch and result watch
         .AddSingleton(static p => new AgentNodeFiles(p.GetRequiredService<ILaunchFiles>(), p.GetRequiredService<Core.Sandbox.Denials.IDenialFiles>()))
         .AddSingleton<IAgentNodeRuntime, AgentNodeRuntime>().AddSingleton<AgentNodeActivities>()
         .AddSingleton<AgentTimerActivities>()
