@@ -37,6 +37,14 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         }
 
         var origin = WorkflowRunId.From(RerunTrigger.OriginOf(source, fromNode));
+        return await Occupied(source, origin, fromNode, cancellationToken).ConfigureAwait(false) is { } refused
+            ? refused
+            : new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value };
+    }
+
+    // why: another run that continues the step, or the earlier session itself, may still hold the worktree
+    private async ValueTask<Error?> Occupied(WorkflowRun source, WorkflowRunId origin, string fromNode, CancellationToken cancellationToken)
+    {
         var inFlight = await runs.InFlight(source.WorkflowId, cancellationToken).ConfigureAwait(false);
         if (inFlight.IsError)
         {
@@ -48,10 +56,9 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
             return SindriErrors.GraphContinueRefused.With($"'{other.Id.Value}' already continues '{fromNode}'");
         }
 
-        var busy = guard is null ? "this build can't check for the earlier session" : await guard.Refusal(launch, NodeRunAddress.Of(origin, from), cancellationToken).ConfigureAwait(false);
-        return busy is null
-            ? new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value }
-            : SindriErrors.GraphContinueRefused.With(busy);
+        var from = NodeId.From(fromNode);
+        var busy = guard is null ? "this build can't check for the earlier session" : await guard.Refusal(NodeRunAddress.Of(source.Id, from).Launch(), NodeRunAddress.Of(origin, from), cancellationToken).ConfigureAwait(false);
+        return busy is null ? null : SindriErrors.GraphContinueRefused.With(busy);
     }
 
     // the step's error, when the step was stopped from outside

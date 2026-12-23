@@ -114,7 +114,11 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
             return parsed.IsError ? parsed.Error : clock.GetUtcNow() + parsed.Value;
         }
 
-        var at = (request.At ?? string.Empty).Trim();
+        return At((request.At ?? string.Empty).Trim());
+    }
+
+    private Result<DateTimeOffset> At(string at)
+    {
         var zoned = at.EndsWith('Z') || (at.Length > 6 && at[^6] is '+' or '-' && at[^3] == ':');
         if (!zoned || !DateTimeOffset.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time))
         {

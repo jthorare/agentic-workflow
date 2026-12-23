@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -52,20 +51,26 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return Replay(earlier, fingerprint, caller.Actor);
         }
 
+        return await Send(request, new Draft(card.Value, reply, caller.Actor, fingerprint), cancellationToken).ConfigureAwait(false);
+    }
+
+    // the first send under this id: resolve where it goes, then deliver it
+    private async ValueTask<Result<ReplyToCardResponse>> Send(ReplyToCardRequest request, Draft draft, CancellationToken cancellationToken)
+    {
         var head = await records.Ledger.Head(cancellationToken).ConfigureAwait(false);
         if (head.IsError)
         {
             return head.Error;
         }
 
-        var target = await Target(card.Value, request, cancellationToken).ConfigureAwait(false);
+        var target = await Target(draft.Card, request, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
             return target.Error;
         }
 
-        var intent = new BoardCardReplyRequested(card.Value, reply, caller.Actor, target.Value.Launch, target.Value.Route, target.Value.Canonical,
-            fingerprint, request.ExpectedVersion, request.ExpectedTarget);
+        var intent = new BoardCardReplyRequested(draft.Card, draft.Reply, draft.Caller, target.Value.Launch, target.Value.Route, target.Value.Canonical,
+            draft.Fingerprint, request.ExpectedVersion, request.ExpectedTarget);
         return await Deliver(intent, target.Value, request.Text, head.Value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -164,4 +169,6 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
                 return uncertain;
         }
     }
+
+    private sealed record Draft(BoardCardId Card, BoardReplyId Reply, string Caller, string Fingerprint);
 }
