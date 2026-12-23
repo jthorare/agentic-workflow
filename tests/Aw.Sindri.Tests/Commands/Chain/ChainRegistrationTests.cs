@@ -146,6 +146,7 @@ public sealed class ChainRegistrationTests : IDisposable
     }
 
     private static bool IsBoardCardGateCommand(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardHandsOffRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardDetailsRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.MoveBoardCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.LinkBoardCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest)
