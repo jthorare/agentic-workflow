@@ -1,0 +1,60 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.Views.Controls;
+
+namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
+
+/// <summary>The wall drawn at the iPhone Duo's two usable sizes, with its real terminal views.</summary>
+[Trait("Lane", "integration")]
+public sealed class PhoneWallViewTests
+{
+    private const string Frame = """{"t":"frame","seq":1,"rows":["$ dotnet test","  total: 42","  failed: 0","  succeeded: 42","","> Fix the login timeout","  Reading the retry code","  in the sample app"],"cursor":{"x":0,"y":7},"w":40,"h":8,"inMode":0,"alt":0,"dead":0}""";
+
+    [Theory]
+    [InlineData("closed", 381, 678, 1)]
+    [InlineData("open", 866, 669, 2)]
+    public Task The_wall_fits_the_phone(string name, int width, int height, int panes) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
+        async () =>
+        {
+            var terminals = new FakeTerminals();
+            var links = new[] { terminals.Add(), terminals.Add(), terminals.Add() };
+            SessionRowView[] sessions = [Session("sample-api", "running"), Session("sample-web", "asking"), Session("sample-docs", "idle")];
+            using var wall = new PhoneWallViewModel(
+                _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(sessions.Length, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                target => new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), target));
+            var window = new Window { Width = width, Height = height, Content = new PhoneWallView { DataContext = wall } };
+            window.Show();
+            wall.Show();
+            await wall.Refresh(TestContext.Current.CancellationToken);
+            foreach (var link in links)
+            {
+                link.Say(Frame);
+            }
+
+            for (var i = 0; i < 100; i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(2, TestContext.Current.CancellationToken);
+            }
+
+            Assert.Equal(panes, window.GetVisualDescendants().OfType<TerminalPaneControl>().Count(static p => p.IsEffectivelyVisible));
+            FrameFile.Save(window, "phone-wall-" + name);
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    private static SessionRowView Session(string id, string state) => new(
+        "claude-code/" + id, "claude-code", "Claude", id, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
+        new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch, new SessionFocusView("none", Possible: false, Why: null),
+        Title: id, Pid: null);
+}

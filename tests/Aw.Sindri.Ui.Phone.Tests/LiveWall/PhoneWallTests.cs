@@ -1,0 +1,152 @@
+using Avalonia.Controls;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
+
+/// <summary>The phone's Live Wall: one pane at a time, and only that pane has a terminal open.</summary>
+[Lane(TestLane.Unit)]
+public sealed class PhoneWallTests
+{
+    private readonly List<FakeTerminal> _opened = [];
+    private readonly List<SessionRowView> _sessions = [];
+    private Error? _refused;
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private PhoneWallViewModel Wall() => new(
+        _ => Task.FromResult<Result<SessionList>>(_refused is { } no ? no : new SessionList([.. _sessions], [], [], new SessionListCounts(_sessions.Count, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+        target =>
+        {
+            var terminal = new FakeTerminal(target.Id);
+            _opened.Add(terminal);
+            return terminal;
+        });
+
+    private IEnumerable<string> Streaming => _opened.Where(static t => !t.Closed).Select(static t => t.Id);
+
+    private static SessionRowView Session(string id, string state = "running") => new(
+        "claude-code/" + id, "claude-code", "Claude", id, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
+        new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch, new SessionFocusView("none", Possible: false, Why: null),
+        Title: "t-" + id, Pid: null);
+
+    [Fact]
+    public async Task Only_the_shown_pane_has_a_terminal_open()
+    {
+        _sessions.AddRange([Session("a"), Session("b", "asking")]);
+        using var wall = Wall();
+
+        await wall.Refresh(Cancel);
+        Assert.Empty(_opened);
+        wall.Show();
+
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        wall.Select("claude-code/b");
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        wall.Hide();
+        Assert.Empty(Streaming);
+    }
+
+    [Fact]
+    public async Task A_swipe_steps_to_the_next_pane_and_stops_at_the_ends()
+    {
+        _sessions.AddRange([Session("a"), Session("b")]);
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        wall.Step(-1);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        wall.Step(1);
+        wall.Step(1);
+
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal([false, true], wall.Pills.Select(static p => p.IsSelected));
+        Assert.Equal(2, _opened.Count);
+    }
+
+    [Fact]
+    public async Task A_refresh_keeps_the_open_terminal_and_moves_on_when_its_session_ended()
+    {
+        _sessions.AddRange([Session("a"), Session("b")]);
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        await wall.Refresh(Cancel);
+        _ = Assert.Single(_opened);
+
+        _sessions.RemoveAt(0);
+        await wall.Refresh(Cancel);
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+
+        _sessions.Clear();
+        await wall.Refresh(Cancel);
+        Assert.Empty(Streaming);
+        Assert.Empty(wall.Panes);
+        Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
+    }
+
+    [Fact]
+    public async Task A_failed_read_says_why_and_keeps_the_pane()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        _refused = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
+        await wall.Refresh(Cancel);
+
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Contains("not running", wall.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_wall_streams_only_while_its_tab_shows()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+
+        await wall.Reload.Run();
+        Assert.Empty(_opened);
+        wall.Shown(on: true);
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        wall.Shown(on: false);
+
+        Assert.Empty(Streaming);
+    }
+
+    [Fact]
+    public async Task An_opened_phone_shows_two_panes_and_keeps_the_one_already_open()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c")]);
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        wall.SetWidth(866);
+        Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
+        wall.SetWidth(466);
+
+        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(2, _opened.Count);
+    }
+
+    [Fact]
+    public void Live_Wall_is_a_tab_of_a_connected_computer() => Assert.Contains("Wall", PhoneTabs.All.Select(static t => t.Label), StringComparer.Ordinal);
+
+    private sealed class FakeTerminal(string id) : IWallTerminal
+    {
+        public string Id { get; } = id;
+
+        public bool Closed { get; private set; }
+
+        public Control View => null!;
+
+        public void Dispose() => Closed = true;
+    }
+}

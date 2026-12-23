@@ -24,6 +24,11 @@ public sealed class NeedsYouFlowTests : IDisposable
         "filedAt":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"actions":["Decide"],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
         """;
 
+    private const string Question = $$"""
+        {"rows":[{"id":"question:nightly@3:12:ask","kind":"question","label":"workflow","subject":{"kind":"workflowRun","id":"nightly.3:12"},"item":null,"title":"Ship it?","reason":"a run asks",
+        "repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
+        """;
+
     private readonly CannedSindri _sindri = new();
     private readonly FakeAppLock _owner = new();
     private readonly HttpClient _http;
@@ -92,13 +97,30 @@ public sealed class NeedsYouFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_draft_survives_refresh_only_while_its_question_stays_open()
+    {
+        const string Route = "GET /sindri/needs-you";
+        _sindri.On(Route, Question);
+        await _tab.Load();
+        Assert.Single(_tab.Cards).Reply = "still typing";
+
+        await _tab.Load();
+        Assert.Equal("still typing", Assert.Single(_tab.Cards).Reply);
+
+        _sindri.On(Route, Question.Replace(":12:ask", ":13:ask", StringComparison.Ordinal));
+        await _tab.Load();
+        Assert.Empty(Assert.Single(_tab.Cards).Reply);
+
+        _sindri.On(Route, Question);
+        await _tab.Load();
+        Assert.Empty(Assert.Single(_tab.Cards).Reply);
+    }
+
+    [Fact]
     public async Task A_workflow_question_is_answered_once_after_the_owner_confirms()
     {
         const string Answer = "POST /sindri/workflow-runs/nightly%403%3A12/nodes/ask/answer";
-        _sindri.On("GET /sindri/needs-you", $$"""
-            {"rows":[{"id":"question:nightly@3:12:ask","kind":"question","label":"workflow","subject":{"kind":"workflowRun","id":"nightly.3:12"},"item":null,"title":"Ship it?","reason":"a run asks",
-            "repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
-            """);
+        _sindri.On("GET /sindri/needs-you", Question);
         _sindri.On(Answer, """{"run":"nightly@3:12","node":"ask","answer":"yes","answeredBy":"device"}""");
         await _tab.Load();
         var card = Assert.Single(_tab.Cards);
