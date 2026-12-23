@@ -20891,7 +20891,7 @@ static Aw.Sindri.Core.Events.WorkflowAnsweredPayload.operator !=(Aw.Sindri.Core.
 static Aw.Sindri.Core.Events.WorkflowAnsweredPayload.operator ==(Aw.Sindri.Core.Events.WorkflowAnsweredPayload? left, Aw.Sindri.Core.Events.WorkflowAnsweredPayload? right) -> bool
 static Aw.Sindri.Core.Events.WorkflowQuestionPayload.operator !=(Aw.Sindri.Core.Events.WorkflowQuestionPayload? left, Aw.Sindri.Core.Events.WorkflowQuestionPayload? right) -> bool
 static Aw.Sindri.Core.Events.WorkflowQuestionPayload.operator ==(Aw.Sindri.Core.Events.WorkflowQuestionPayload? left, Aw.Sindri.Core.Events.WorkflowQuestionPayload? right) -> bool
-static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.CheckAnswer(System.Collections.Generic.IReadOnlyList<string!>! choices, string? text, string? choice) -> string?
+static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.CheckAnswer(System.Collections.Generic.IReadOnlyList<string!>! choices, string? text, string? choice, bool freeText) -> string?
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.ChoicesOf(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.Resolve(System.Text.Json.Nodes.JsonObject! config, string? answer, string! answeredBy) -> Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome!
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.TimeoutOf(System.Text.Json.Nodes.JsonObject! config) -> System.TimeSpan?
@@ -32231,3 +32231,8 @@ Aw.Sindri.Core.Boards.BoardCardView.WorkingSessions.get -> int
 Aw.Sindri.Core.Boards.BoardCardView.WorkingSessions.init -> void
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.WorkingSessions.get -> int
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.WorkingSessions.init -> void
+static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.FreeTextOf(System.Text.Json.Nodes.JsonObject! config) -> bool
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.get -> bool
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.FreeText.init -> void
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.get -> bool
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.init -> void

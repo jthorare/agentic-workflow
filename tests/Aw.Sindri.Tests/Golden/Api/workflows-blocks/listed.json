@@ -2607,6 +2607,13 @@
               "advanced": false
             },
             {
+              "name": "freeText",
+              "type": "boolean",
+              "required": false,
+              "caption": "Also take a typed answer",
+              "advanced": false
+            },
+            {
               "name": "timeout",
               "type": "text",
               "required": false,

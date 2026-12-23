@@ -59,6 +59,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
             : new CardReplyState("ready", target.Value.Route, target.Value.Token, Question: target.Value.Question)
             {
                 Choices = target.Value.Choices,
+                FreeText = target.Value.FreeText,
                 Observed = target.Value.Observed,
                 Recommended = target.Value.Recommended,
                 LastMessage = last,
