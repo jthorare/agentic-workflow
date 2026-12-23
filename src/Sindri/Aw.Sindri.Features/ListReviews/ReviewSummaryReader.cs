@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Aw.Sindri.Features.ListReviews;
 
 /// <summary>
-/// The per-head summary behind a row's CI and open required checks (PR review page spec §6.1, §6.2 "Cache"). A head with a stored summary costs nothing; one without is read from the forge
+/// The per-head summary behind a row's CI and open required checks (PR review page spec §6.1, §6.2 "Cache"), read by serve's background loop and never while the list is answered (#5996). A head with a stored summary costs nothing; one without is read from the forge
 /// (<see cref="IPullRequests.Get"/> for the check runs, <see cref="IPullRequests.Files"/> for the changed paths), at most <see cref="MaxHeadsAtOnce"/> at a time, decided and stored. A forge failure
 /// stops reading new heads for this call (a rate limit, a rejected credential or an unreachable forge), except a PR the forge doesn't have, which skips only itself, and a repo the forge refuses (SND-FORGE-005), which skips that repo's PRs; a stored summary whose CI is still running is read again;
 /// when a body: or manual: check applies after the <c language="text">when</c> globs, only the PR page can decide (the list has no PR body and no ticks), so the summary is undecided and keeps the head's stored count while CI still runs, or none (#5067); a stored summary with no known state (written before #5067) is read again;
@@ -120,7 +120,7 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
 
     // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit;
     // one stored before #5067 has no known state and may say "no required checks" for a manual or body check, so it is decided once more
-    private static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running, Known: not null } ? stored : null;
+    internal static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running, Known: not null } ? stored : null;
 
     private static IReadOnlyList<PrReviewCheck> Checks(PrReviewSettings? review, string repo)
     {

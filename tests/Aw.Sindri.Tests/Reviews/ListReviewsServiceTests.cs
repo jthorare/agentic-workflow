@@ -8,7 +8,6 @@ using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Tests.Views;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Reviews;
 
@@ -25,7 +24,7 @@ public sealed class ListReviewsServiceTests
 
     private ListReviewsService Service()
     {
-        var summaries = new ReviewSummaryReader(new NoSummaries(), _forge, _v.Slice.Clock, NullLogger<ReviewSummaryReader>.Instance);
+        var summaries = new StoredReviewSummaries(new NoSummaries(), new ReviewHeadReads(_v.Slice.Clock));
         return new ListReviewsService(_v.Slice.Profiles, _facts, new FakeReviewProjects(), summaries, new ReviewAccountReader(_account, _forge), _v.Progress, _v.Slice.Clock);
     }
 
