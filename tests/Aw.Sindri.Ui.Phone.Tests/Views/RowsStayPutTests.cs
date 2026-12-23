@@ -178,7 +178,9 @@ public sealed class RowsStayPutTests : IDisposable
     private static Button Approve(Window window, int card) =>
         window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Approve", StringComparison.Ordinal)).ElementAt(card);
 
-    private static Point Middle(Button button, Window window) => button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+    // Rounded to a hundredth of a point: the same place can come out as 281 and as 281.00000000000006.
+    private static Point Middle(Button button, Window window) =>
+        button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window) is { } at ? new Point(Math.Round(at.X, 2), Math.Round(at.Y, 2)) : throw new InvalidOperationException("the button isn't in the window");
 
     private async Task Until(Func<bool> there)
     {

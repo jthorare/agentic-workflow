@@ -25,11 +25,15 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     {
         (_api, _address, _owner) = (api, address, owner);
         _list = new SteadyCards(clock);
+        Panes = new ListDetail(_list.Shown);
         Reload = new PhoneCommand(Load);
     }
 
     /// <summary>Gets what waits.</summary>
     public IReadOnlyList<NeedsYouCard> Cards => _list.Shown;
+
+    /// <summary>Gets what waits as a list with the picked one beside it.</summary>
+    public ListDetail Panes { get; }
 
     /// <inheritdoc />
     public string? Badge => _list.Waiting > 0 ? _list.Waiting.ToString(CultureInfo.InvariantCulture) : null;
@@ -91,6 +95,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal void Hold(bool on)
     {
         _list.Hold(on);
+        Panes.Update();
         OnChanged(nameof(IsEmpty));
     }
 
@@ -123,6 +128,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
         Unseat(rows.Value.Rows);
+        Panes.Update();
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(Badge));
     }
