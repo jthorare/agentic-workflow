@@ -58,6 +58,6 @@ internal sealed partial class BoardHubViewModel
         Changed(nameof(ShowLinkIssue));
     }
 
-    [GeneratedRegex(@"^#?(?<number>\d{1,9})$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking)]
-    private static partial Regex TypedIssueNumber { get; }
+    // NonBacktracking with no clock (#5671)
+    private static Regex TypedIssueNumber { get; } = new(@"^#?(?<number>\d{1,9})$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }

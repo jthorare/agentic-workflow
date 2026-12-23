@@ -14,7 +14,7 @@ using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Frames.Pages.Tests.Views;
+namespace Aw.Sindri.Ui.Frames.Services.Tests.Views;
 
 /// <summary>
 /// The System page's Services card (#4027): "last run" starts Space.SM (12 px) after the widest cadence where the card has room
