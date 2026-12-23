@@ -70,6 +70,7 @@ Aw.BugFix.Core.Model.BugFixState.With(Aw.BugFix.Core.Model.Candidate! candidate)
 Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Active = 1 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.NeedsHuman = 4 -> Aw.BugFix.Core.Model.BugFixStatus
+Aw.BugFix.Core.Model.BugFixStatus.Partial = 5 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Resolved = 2 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Unresolved = 3 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.Candidate
