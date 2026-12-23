@@ -42,6 +42,28 @@ public sealed class OpenSshStandInTests : IDisposable
         Assert.Contains("handed over no host key", opened.Failure?.Text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_config_that_asks_for_md5_fingerprints_still_gives_a_session()
+    {
+        // It writes the key the way a config with 'FingerprintHash md5' would, unless the command line asks for SHA256.
+        await using var session = (await Open("""
+            hash='MD5:16:27:ac:a5:76:28:2d:36:63:1b:56:4d:eb:df:a6:48'
+            for a in "$@"; do
+              case "$a" in
+                -O) exit 0 ;;
+                FingerprintHash=sha256) hash='SHA256:rU0I5W4cAa4HVqLWj78E5pcFXv6Bwo5LJ2Pw8RKGbjA' ;;
+                ControlPath=*) socket="${a#ControlPath=}" ;;
+                KnownHostsCommand=*) key="${a##* \"}"; key="${key%\"}" ;;
+              esac
+            done
+            echo "ssh-ed25519 $hash" > "$key"
+            : > "$socket"
+            exec cat >/dev/null
+            """)).Session;
+
+        Assert.NotNull(session);
+    }
+
     private async Task<SshOpenResult> Open(string body)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "needs a shell");
