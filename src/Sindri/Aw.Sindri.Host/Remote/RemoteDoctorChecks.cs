@@ -43,15 +43,9 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
                     "start Sindri (open the app, or sindri --headless); when it runs, sindri remote status says why the port is closed"),
         };
         // why no row when it is kept awake: nothing to act on
-        var plan = await sleep.Plan(cancellationToken).ConfigureAwait(false);
-        if (plan != SleepPlan.KeptAwake)
+        if (Sleeping(await sleep.Plan(cancellationToken).ConfigureAwait(false)) is { } may)
         {
-            rows.Add(plan switch
-            {
-                SleepPlan.SwitchedOff => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle: 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)", Fix: null),
-                SleepPlan.OnBattery => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle, because it is on battery (or the power source can't be read)", Fix: null),
-                _ => new DoctorCheck(SleepRow, CheckState.Warn, "this system has no caffeinate or systemd-inhibit, so it may sleep while remote access is on", "install systemd-inhibit, or turn automatic suspend off in the system's power settings"),
-            });
+            rows.Add(may);
         }
 
         if (daemon is not null)
@@ -63,4 +57,13 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
 
         return rows;
     }
+
+    private static DoctorCheck? Sleeping(SleepPlan plan) => plan switch
+    {
+        SleepPlan.KeptAwake => null,
+        SleepPlan.SwitchedOff => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle: 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)", Fix: null),
+        SleepPlan.OnBattery => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle, because it is on battery (or the power source can't be read)", Fix: null),
+        SleepPlan.NoTool => new DoctorCheck(SleepRow, CheckState.Warn, "this system has no caffeinate or systemd-inhibit, so it may sleep while remote access is on", "install systemd-inhibit, or turn automatic suspend off in the system's power settings"),
+        _ => throw new ArgumentOutOfRangeException(nameof(plan), plan, message: null),
+    };
 }

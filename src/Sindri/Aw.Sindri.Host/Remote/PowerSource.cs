@@ -24,12 +24,12 @@ internal static class PowerSource
         foreach (var supply in Directory.Exists(folder) ? Directory.GetDirectories(folder) : [])
         {
             var type = Text(supply, "type");
-            if (type is "Mains" or "USB" && Text(supply, "online") == "1")
+            if ((string.Equals(type, "Mains", StringComparison.Ordinal) || string.Equals(type, "USB", StringComparison.Ordinal)) && string.Equals(Text(supply, "online"), "1", StringComparison.Ordinal))
             {
                 return true;
             }
 
-            battery |= type == "Battery" && Text(supply, "scope") != "Device";
+            battery |= string.Equals(type, "Battery", StringComparison.Ordinal) && !string.Equals(Text(supply, "scope"), "Device", StringComparison.Ordinal);
         }
 
         return !battery;
