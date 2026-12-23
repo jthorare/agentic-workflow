@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
-/// <summary>The answers of one question: side by side in equal columns when each one's words fit at the text size now, else one under the other. The order stays.</summary>
+/// <summary>The answers of one question: side by side in equal columns when there are at most three and each one's words fit at the text size now, else one under the other. The order stays.</summary>
 internal sealed class AnswerRow : Panel
 {
     private const double Gap = 8;
@@ -21,7 +21,7 @@ internal sealed class AnswerRow : Panel
         }
 
         var column = Column(availableSize.Width);
-        _side = widest <= column;
+        _side = Children.Count <= 3 && widest <= column;
         var (width, height) = (0.0, 0.0);
         foreach (var child in Children)
         {
