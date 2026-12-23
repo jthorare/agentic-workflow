@@ -12,6 +12,16 @@ git_() {
     -c core.fsmonitor=false -c core.attributesFile=/dev/null "$@"
 }
 
+# aw_unpack CLONE REF DIR: the files of REF into DIR. 1 and git's or tar's own words when not. The archive goes through a
+# file: through a pipe, tar can stop reading before git has written the padding, and git then dies of SIGPIPE (macOS).
+aw_unpack() {
+  local file=$3.tar m rc=0
+  m=$( { git_ -C "$1" archive --format=tar -o "$file" "$2" && tar -xf "$file" -C "$3"; } 2>&1 ) || rc=1
+  rm -f "$file"
+  [ "$rc" = 0 ] || printf '%s\n' "$m" | tail -n 3
+  return "$rc"
+}
+
 # aw_real PATH: the path with its links resolved, also when the file or folder is not there
 aw_real() { python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
 
