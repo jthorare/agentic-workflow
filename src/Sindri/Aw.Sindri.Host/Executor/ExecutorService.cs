@@ -102,18 +102,33 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
 
             // the socket comes last: a connection to it means the listener is up too
             var broker = new ExecutorBroker(authority, sessions, services.GetRequiredService<IRepoLocator>(), services.GetRequiredService<IApprovedProfile>());
-            _ = Directory.CreateDirectory(settings.Folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            File.Delete(settings.SocketPath);
-            _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            _listener.Bind(new UnixDomainSocketEndPoint(settings.SocketPath));
-            File.SetUnixFileMode(settings.SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            _listener.Listen();
+            _listener = OpenSocket();
             _ = broker.Accept(_listener, _stop.Token);
             LogOn(log, settings.Port);
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or SocketException or UnauthorizedAccessException or OperationCanceledException or CryptographicException)
         {
             LogOff(log, e.Message);
+        }
+    }
+
+    private Socket OpenSocket()
+    {
+        _ = Directory.CreateDirectory(settings.Folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.Delete(settings.SocketPath);
+        var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        try
+        {
+            listener.Bind(new UnixDomainSocketEndPoint(settings.SocketPath));
+            File.SetUnixFileMode(settings.SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            listener.Listen();
+            var open = listener;
+            listener = null;
+            return open;
+        }
+        finally
+        {
+            listener?.Dispose();
         }
     }
 

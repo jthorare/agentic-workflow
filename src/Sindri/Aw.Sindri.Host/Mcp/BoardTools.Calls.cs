@@ -168,7 +168,7 @@ internal static partial class BoardTools
 
         var sent = await services.GetRequiredService<IService<ReplyToCardRequest, ReplyToCardResponse>>()
             .Handle(new ReplyToCardRequest(card.Value, replyId.Value ?? Guid.NewGuid().ToString("D"), text.Value, read.Value.Card.Version, read.Value.Reply?.Target ?? "none"), ct).ConfigureAwait(false);
-        return McpResults.From(services, sent, static r => $"reply {r.ReplyId}: {r.Outcome}", FencePlan.BoardCard);
+        return McpResults.From(services, sent, static r => string.Create(CultureInfo.InvariantCulture, $"reply {r.ReplyId}: {r.Outcome}"), FencePlan.BoardCard);
     }
 
     private static async ValueTask<Error?> CatchUp(IServiceProvider services, long sequence, CancellationToken ct)

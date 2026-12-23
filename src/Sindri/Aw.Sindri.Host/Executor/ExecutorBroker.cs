@@ -55,12 +55,7 @@ internal sealed class ExecutorBroker(X509Certificate2 authority, ExecutorSession
 
                 session = new ExecutorSession(directory, repo);
                 await Write(stream, "CA " + Convert.ToBase64String(authority.RawData), cancellationToken).ConfigureAwait(false);
-                while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
-                {
-                    var granted = string.Equals(line, "AUTHORIZE", StringComparison.Ordinal)
-                        && string.Equals(await Repo(directory, cancellationToken).ConfigureAwait(false), repo, StringComparison.Ordinal);
-                    await Write(stream, granted ? "BEARER " + sessions.Authorize(session) : "DENIED", cancellationToken).ConfigureAwait(false);
-                }
+                await Grant(stream, reader, session, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or FormatException or ArgumentException)
@@ -73,6 +68,17 @@ internal sealed class ExecutorBroker(X509Certificate2 authority, ExecutorSession
             {
                 sessions.Close(session);
             }
+        }
+    }
+
+    // answers the worker's requests for a bearer until it closes
+    private async Task Grant(NetworkStream stream, StreamReader reader, ExecutorSession session, CancellationToken cancellationToken)
+    {
+        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        {
+            var granted = string.Equals(line, "AUTHORIZE", StringComparison.Ordinal)
+                && string.Equals(await Repo(session.Directory, cancellationToken).ConfigureAwait(false), session.Repo, StringComparison.Ordinal);
+            await Write(stream, granted ? "BEARER " + sessions.Authorize(session) : "DENIED", cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -165,10 +165,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var card = "/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/reply";
         if (parsed.Value("--release") is { } outstanding)
         {
-            var released = await client.Post<BoardEndpoints.ReleaseCardReplyBody, ReplyToCardResponse>(card + "/release", new BoardEndpoints.ReleaseCardReplyBody(outstanding), ct).ConfigureAwait(false);
-            return released.IsError
-                ? await output.Error(released.Error).ConfigureAwait(false)
-                : await Sent(released.Value.Body, released.Value.Value, parsed).ConfigureAwait(false);
+            return await Release(card, outstanding, parsed, ct).ConfigureAwait(false);
         }
 
         var text = parsed.Value("--text") ?? (await (stdin?.Invoke() ?? Console.In).ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
@@ -185,7 +182,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var target = detail.Reply?.Target ?? "replay";
         if (parsed.Value("--reply-id") is null && detail.Reply is not { Availability: "ready" })
         {
-            return await output.Error(SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId?.Value, ")")}")).ConfigureAwait(false);
+            return await output.Error(NoDestination(detail)).ConfigureAwait(false);
         }
 
         var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
@@ -195,13 +192,24 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
     }
 
+    private async Task<int> Release(string card, string outstanding, BoardCardArgs parsed, CancellationToken ct)
+    {
+        var released = await client.Post<BoardEndpoints.ReleaseCardReplyBody, ReplyToCardResponse>(card + "/release", new BoardEndpoints.ReleaseCardReplyBody(outstanding), ct).ConfigureAwait(false);
+        return released.IsError
+            ? await output.Error(released.Error).ConfigureAwait(false)
+            : await Sent(released.Value.Body, released.Value.Value, parsed).ConfigureAwait(false);
+    }
+
+    private static Error NoDestination(GetBoardCardResponse detail) =>
+        SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId?.Value, ")")}");
+
     // exit 3: the delivery could not be proven
     private async Task<int> Sent(ReadOnlyMemory<byte> body, ReplyToCardResponse sent, BoardCardArgs parsed)
     {
         var code = string.Equals(sent.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
         return parsed.Has("--json")
             ? await output.Raw(body, code).ConfigureAwait(false)
-            : await output.Text($"{sent.Outcome} {sent.ReplyId}\n", code).ConfigureAwait(false);
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{sent.Outcome} {sent.ReplyId}\n"), code).ConfigureAwait(false);
     }
 
     private async Task<int> Show(BoardCardArgs parsed, CancellationToken ct)

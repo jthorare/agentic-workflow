@@ -264,12 +264,7 @@ internal static partial class CommandTable
     private static (bool Dev, string[] Args) WithoutDev(string[] rest) =>
         rest.Contains("--dev", StringComparer.Ordinal) ? (true, [.. rest.Where(a => !string.Equals(a, "--dev", StringComparison.Ordinal))]) : (false, rest);
 
-    private static bool? Json(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--json"] => true,
-        _ => null,
-    };
+    private static bool? Json(string[] rest) => rest switch { [] => false, ["--json"] => true, _ => null };
 
     /// <summary>'views rebuild [--no-start]'.</summary>
     private static bool? NoStart(string[] rest) => rest switch

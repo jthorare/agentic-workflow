@@ -53,30 +53,36 @@ internal static class ServeCommand
                 return 2;
             }
 
-            _ = Pipeline.Configure(app);
-            var port = app.Services.GetRequiredService<ServePort>();
-            _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);
-            if (port.Chosen is null)   // checked before the lease is taken; ServeListenerCheck is the backstop at start
-            {
-                await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} serve chose no port, so it has no loopback listener and won't start "
-                    + "(fix: report it; it is a bug)").ConfigureAwait(false);
-                return 2;
-            }
-
-            var started = await Call<StartProcessRequest, StartProcessResponse>(app, new StartProcessRequest()).ConfigureAwait(false);
-            if (started.IsError)
-            {
-                await error.WriteLineAsync($"{started.Error.Code} {started.Error.Message}").ConfigureAwait(false);
-                return started.Error.Code == SindriErrors.LeaseHeld.Code ? 1 : 2;
-            }
-
-            if (!await MintToken(app, error).ConfigureAwait(false) || !await Listen(app, error).ConfigureAwait(false))
-            {
-                return 2;
-            }
-
-            return await RunUntilStopped(app, started.Value).ConfigureAwait(false);
+            return await Serve(app, environment, error).ConfigureAwait(false);
         }
+    }
+
+    // picks the port, takes the lease, listens and serves until the stop
+    private static async Task<int> Serve(WebApplication app, Func<string, string?> environment, TextWriter error)
+    {
+        _ = Pipeline.Configure(app);
+        var port = app.Services.GetRequiredService<ServePort>();
+        _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);
+        if (port.Chosen is null)   // checked before the lease is taken; ServeListenerCheck is the backstop at start
+        {
+            await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} serve chose no port, so it has no loopback listener and won't start "
+                + "(fix: report it; it is a bug)").ConfigureAwait(false);
+            return 2;
+        }
+
+        var started = await Call<StartProcessRequest, StartProcessResponse>(app, new StartProcessRequest()).ConfigureAwait(false);
+        if (started.IsError)
+        {
+            await error.WriteLineAsync($"{started.Error.Code} {started.Error.Message}").ConfigureAwait(false);
+            return started.Error.Code == SindriErrors.LeaseHeld.Code ? 1 : 2;
+        }
+
+        if (!await MintToken(app, error).ConfigureAwait(false) || !await Listen(app, error).ConfigureAwait(false))
+        {
+            return 2;
+        }
+
+        return await RunUntilStopped(app, started.Value).ConfigureAwait(false);
     }
 
     /// <summary>Removes the old approved-snapshot folder once, after its ledger note (#2258 PR 1); best effort, since a leftover folder harms nothing.</summary>
@@ -150,14 +156,7 @@ internal static class ServeCommand
         var url = new Uri(app.Urls.First());
         var endpoint = new ControlEndpoint(url, grant.Holder.Pid, grant.Epoch) { Temporal = started.Temporal };   // the dev server's pid and ports
         _ = await endpoints.Write(endpoint, CancellationToken.None).ConfigureAwait(false);
-        try
-        {
-            await Task.Delay(Timeout.Infinite, either.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // a stop request, a signal or a lost lease
-        }
+        await Stopped(either.Token).ConfigureAwait(false);
 
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
         await EndLaunchedSessions(app).ConfigureAwait(false);   // launched sessions end (each recorded) before the record and the lease go; a stop request has ended them already
@@ -172,6 +171,18 @@ internal static class ServeCommand
         await DropToken(app).ConfigureAwait(false);
         await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
         return app.Services.GetRequiredService<IExitCode>().Code;
+    }
+
+    private static async Task Stopped(CancellationToken stopping)
+    {
+        try
+        {
+            await Task.Delay(Timeout.Infinite, stopping).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // a stop request, a signal or a lost lease
+        }
     }
 
     /// <summary>Ends the sessions this serve launched on the sindri-launch tmux socket, so none outlives it (bounded; a failure is logged, never fatal).</summary>

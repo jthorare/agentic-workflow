@@ -222,8 +222,7 @@ internal static partial class BoardTools
         Name = CardHandsOff,
         Description = "Turn a Sindri board card's hands-off flag on (pauses background automation and cancels in-flight automated runs) or off. Pass on (true/false) or off (true).",
         InputSchema = ContextTools.Schema(new JsonObject
-        {
-            ["card"] = CardIdProp,
+        { ["card"] = CardIdProp,
             ["on"] = ContextTools.Property("boolean", "True turns hands-off on; false turns it off"),
             ["off"] = ContextTools.Property("boolean", "True turns hands-off off (alternative to on: false)"),
             ["version"] = VersionProp,
@@ -244,8 +243,7 @@ internal static partial class BoardTools
         Name = BindingSave,
         Description = "Create or update a board column-to-workflow binding, pinning the workflow's active revision and spec hash. Self-trigger loops and inactive workflows are refused.",
         InputSchema = ContextTools.Schema(new JsonObject
-        {
-            ["board"] = BoardIdProp,
+        { ["board"] = BoardIdProp,
             ["column"] = ContextTools.Property("string", "Board column name to watch (case-insensitive match)"),
             ["event"] = ContextTools.Property("string", "Trigger event kind: 'enter', 'exit' or 'action'", bounds: new ContextTools.PropertyBounds(Allowed: ["enter", "exit", "action"])),
             ["workflow"] = ContextTools.Property("string", "Active workflow slug to dispatch, e.g. bug-to-pr"),
@@ -266,8 +264,7 @@ internal static partial class BoardTools
         Name = BindingSetState,
         Description = "Pause, resume or disable (remove) a board column-to-workflow binding. Disabling preserves all cards, decisions and history.",
         InputSchema = ContextTools.Schema(new JsonObject
-        {
-            ["board"] = BoardIdProp,
+        { ["board"] = BoardIdProp,
             ["binding"] = ContextTools.Property("string", "The binding's id, e.g. bnd_0123456789abcdef"),
             ["paused"] = ContextTools.Property("boolean", "True pauses automatic dispatch; false resumes"),
             ["disabled"] = ContextTools.Property("boolean", "True disables (removes) the binding; false keeps it enabled"),
@@ -280,8 +277,7 @@ internal static partial class BoardTools
         Name = SettingsUpdate,
         Description = "Update board-level automation settings, such as turning auto-move on or off when bound workflows succeed.",
         InputSchema = ContextTools.Schema(new JsonObject
-        {
-            ["board"] = BoardIdProp,
+        { ["board"] = BoardIdProp,
             ["autoMove"] = ContextTools.Property("boolean", "True lets bound workflows move cards to their outcome destination on success; false disables auto-move"),
         }, required: ["board", "autoMove"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
@@ -292,8 +288,7 @@ internal static partial class BoardTools
         Name = Archive,
         Description = "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
         InputSchema = ContextTools.Schema(new JsonObject
-        {
-            ["board"] = BoardIdProp,
+        { ["board"] = BoardIdProp,
             ["archived"] = ContextTools.Property("boolean", "True (default) archives the board; false restores it"),
         }, required: ["board"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = true, IdempotentHint = true, OpenWorldHint = false },
