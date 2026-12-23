@@ -29,6 +29,8 @@ public sealed class MateChatCommandTests
     [InlineData("\n/clear")]
     [InlineData("\r\n !ls")]
     [InlineData("\ufeff/clear")]
+    [InlineData("\u200b/clear")]
+    [InlineData("\u2060!ls")]
     public void A_command_stays_in_the_box_and_points_to_the_terminal(string text) => UiPump.Run(async () =>
     {
         await Say(text);
