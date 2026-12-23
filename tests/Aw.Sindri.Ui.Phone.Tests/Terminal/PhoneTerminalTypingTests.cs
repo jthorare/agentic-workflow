@@ -10,7 +10,6 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -255,25 +254,7 @@ public sealed class PhoneTerminalTypingTests
             Dispatcher.UIThread.RunJobs();   // the wait below can already be true on the old layout
             await Until(() => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
 
-            var box = Named<TextBox>(terminal, "Terminal input");
-            Assert.InRange(box.TranslatePoint(default, window)!.Value.Y + box.Bounds.Height, 0, window.Height);   // what PhoneView keeps above the keyboard
-            var bar = Named<Button>(terminal, "Esc");
-            var at = bar.TranslatePoint(default, window)!.Value;
-            Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
-            Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
-            foreach (var action in _actions)
-            {
-                var button = Named<Button>(terminal, action);
-                Assert.True(button.IsEffectivelyVisible);
-                var corner = button.TranslatePoint(default, window)!.Value;
-                foreach (var face in button.GetVisualDescendants().OfType<TextBlock>())
-                {
-                    Assert.True(face.TextLayout.Width <= face.Bounds.Width + 0.5, $"'{face.Text}' is cut");
-                }
-
-                Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
-            }
-
+            AssertOnScreen(terminal, window, scroll);
             FrameFile.Save(window, "phone-terminal-keyboard-" + name);
             window.Close();
         }
@@ -281,6 +262,55 @@ public sealed class PhoneTerminalTypingTests
         {
             PhoneTextScale.Apply(Application.Current!.Resources, 1);
         }
+    });
+
+    private static void AssertOnScreen(PhoneTerminal terminal, Window window, ScrollViewer scroll)
+    {
+        var box = Named<TextBox>(terminal, "Terminal input");
+        Assert.InRange(box.TranslatePoint(default, window)!.Value.Y + box.Bounds.Height, 0, window.Height);   // what PhoneView keeps above the keyboard
+        var bar = Named<Button>(terminal, "Esc");
+        var at = bar.TranslatePoint(default, window)!.Value;
+        Assert.InRange(at.Y + bar.Bounds.Height, 0, window.Height);
+        Assert.True(scroll.Viewport.Height > 150, scroll.Viewport.Height.ToString(CultureInfo.InvariantCulture));
+        foreach (var action in _actions)
+        {
+            var button = Named<Button>(terminal, action);
+            Assert.True(button.IsEffectivelyVisible);
+            var corner = button.TranslatePoint(default, window)!.Value;
+            foreach (var face in button.GetVisualDescendants().OfType<TextBlock>())
+            {
+                Assert.True(face.TextLayout.Width <= face.Bounds.Width + 0.5, $"'{face.Text}' is cut");
+            }
+
+            Assert.True(corner.X >= 0 && corner.X + button.Bounds.Width <= window.Width + 0.5 && button.Bounds.Height >= 44, $"{AutomationProperties.GetName(button)} {corner} {button.Bounds}");
+        }
+    }
+
+    // why: the box that brings up the keyboard lies across the whole terminal, so it must not take the finger's taps or drags
+    [Fact]
+    public Task A_tap_on_the_terminal_brings_up_the_keyboard_and_it_still_scrolls() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
+        var box = Named<TextBox>(terminal, "Terminal input");
+        _ = Named<Button>(terminal, "Esc").Focus();
+        link.Say(Screen(80));
+        await Until(() => scroll.Offset.Y > 100);
+        var middle = scroll.TranslatePoint(new Point(scroll.Bounds.Width / 2, scroll.Bounds.Height / 2), window)!.Value;
+        window.FocusManager!.Focus(focused: null);
+
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(box.IsFocused);
+
+        var before = scroll.Offset.Y;
+        window.MouseWheel(middle, new Vector(0, 3));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(scroll.Offset.Y < before, string.Create(CultureInfo.InvariantCulture, $"{scroll.Offset.Y} of {before}"));
+        window.Close();
     });
 
     // Not a limit: it prints what the phone itself adds between a key and the echo on screen. The network and the computer come on top.
