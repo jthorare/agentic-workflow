@@ -7,6 +7,7 @@ internal sealed class RunningEgress : IAsyncDisposable
     private static readonly TimeSpan _warnEvery = TimeSpan.FromMinutes(1);
     private readonly EgressListener _proxy;
     private readonly EgressListener? _sindri;
+    internal EgressListener? Inference { get; init; }
     private readonly CancellationTokenSource _stopFlushing = new();
     private readonly Task _flushing;
     private readonly Action<string> _warn;
@@ -67,6 +68,11 @@ internal sealed class RunningEgress : IAsyncDisposable
     {
         // Every step runs and none throws: a cleanup problem must not replace the agent's real outcome.
         await Safely(() => _proxy.DisposeAsync().AsTask(), "stopping the proxy listener").ConfigureAwait(false);
+        if (Inference is { } inference)
+        {
+            await Safely(() => inference.DisposeAsync().AsTask(), "stopping the inference listener").ConfigureAwait(false);
+        }
+
         if (_sindri is { } sindri)
         {
             await Safely(() => sindri.DisposeAsync().AsTask(), "stopping the Sindri listener").ConfigureAwait(false);

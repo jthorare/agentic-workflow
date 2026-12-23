@@ -1,13 +1,12 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Launch;
 
-/// <summary>The refusing pre-push hook, against a real temp repo (LN-LCH1).</summary>
+/// <summary>The Step's pre-push hook, against a real temp repo: pushes pass, except to the default branch or past the secret scan (LN-LCH1).</summary>
 [Lane(TestLane.Integration)]
 public sealed class PrePushGuardTests : IDisposable
 {
@@ -22,17 +21,54 @@ public sealed class PrePushGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task A_missing_hook_is_installed_and_refuses_a_push_where_the_worktree_variable_is_set()
+    public async Task A_missing_hook_is_installed_and_lets_a_scanned_branch_push_through()
     {
         var repo = await Repo();
 
         var error = await PrePushGuard.Install(repo.Path, Token);
 
         Assert.Null(error);
+        var (exit, _) = await RunHook(HookPath(repo), worktree: "/work/wt", pushed: "refs/heads/work", scanExit: 0);
+        Assert.Equal(0, exit);
+    }
+
+    [Theory]
+    [InlineData("refs/heads/main")]
+    [InlineData("refs/heads/master")]
+    public async Task A_Step_does_not_push_straight_to_the_default_branch(string branch)
+    {
+        var repo = await Repo();
+        _ = await PrePushGuard.Install(repo.Path, Token);
+
+        var (exit, error) = await RunHook(HookPath(repo), worktree: "/work/wt", pushed: branch, scanExit: 0);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("push a branch and open a pull request", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_push_the_secret_scan_does_not_pass_is_refused()
+    {
+        var repo = await Repo();
+        _ = await PrePushGuard.Install(repo.Path, Token);
+
+        var (exit, error) = await RunHook(HookPath(repo), worktree: "/work/wt", pushed: "refs/heads/work", scanExit: 1);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("the secret scan did not pass", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_old_hook_that_refused_every_push_is_replaced()
+    {
+        var repo = await Repo();
         var hook = HookPath(repo);
-        var (Exit, Error) = await RunHook(hook, worktree: "/work/wt");
-        Assert.Equal(1, Exit);
-        Assert.Contains(SindriErrors.LaunchPushRefused.Code, Error, StringComparison.Ordinal);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
+        await File.WriteAllTextAsync(hook, "#!/bin/sh\n# aw-sindri pre-push guard (LN-LCH1)\nexit 1\n", Token);
+
+        _ = await PrePushGuard.Install(repo.Path, Token);
+
+        Assert.Equal(0, (await RunHook(hook, worktree: "/work/wt", pushed: "refs/heads/work", scanExit: 0)).Exit);
     }
 
     [Fact]
@@ -41,7 +77,17 @@ public sealed class PrePushGuardTests : IDisposable
         var repo = await Repo();
         _ = await PrePushGuard.Install(repo.Path, Token);
 
-        Assert.Equal(0, (await RunHook(HookPath(repo), worktree: null)).Exit);
+        Assert.Equal(0, (await RunHook(HookPath(repo), worktree: null, pushed: "refs/heads/main", scanExit: 1)).Exit);
+    }
+
+    // why: the hook exits without reading where no worktree variable is set; far more refs than a pipe holds make that write fail every time, not once in many runs
+    [Fact]
+    public async Task The_hook_that_reads_nothing_still_passes_a_push_of_very_many_refs()
+    {
+        var repo = await Repo();
+        _ = await PrePushGuard.Install(repo.Path, Token);
+
+        Assert.Equal(0, (await RunHook(HookPath(repo), worktree: null, pushed: "refs/heads/main", scanExit: 1, refs: 5000)).Exit);
     }
 
     [Fact]
@@ -54,7 +100,7 @@ public sealed class PrePushGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task A_foreign_hook_is_never_overwritten_and_refuses_the_launch()
+    public async Task A_foreign_hook_is_never_overwritten_and_the_Step_still_launches()
     {
         var repo = await Repo();
         var hook = HookPath(repo);
@@ -63,7 +109,7 @@ public sealed class PrePushGuardTests : IDisposable
 
         var error = await PrePushGuard.Install(repo.Path, Token);
 
-        Assert.Equal(SindriErrors.LaunchPrePushForeign.Code, error?.Code);
+        Assert.Null(error);
         Assert.Equal("#!/bin/sh\necho mine\n", await File.ReadAllTextAsync(hook, Token));
     }
 
@@ -89,7 +135,7 @@ public sealed class PrePushGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task An_empty_foreign_hook_is_refused_with_SND_LAUNCH_022_and_never_overwritten()
+    public async Task An_empty_foreign_hook_is_never_overwritten()
     {
         var repo = await Repo();
         var hook = HookPath(repo);
@@ -98,7 +144,7 @@ public sealed class PrePushGuardTests : IDisposable
 
         var error = await PrePushGuard.Install(repo.Path, Token);
 
-        Assert.Equal(SindriErrors.LaunchPrePushForeign.Code, error?.Code);
+        Assert.Null(error);
         Assert.Equal(string.Empty, await File.ReadAllTextAsync(hook, Token));
     }
 
@@ -117,7 +163,7 @@ public sealed class PrePushGuardTests : IDisposable
         Assert.All(results, Assert.Null);
         var hook = HookPath(repo);
         Assert.True(File.Exists(hook));
-        Assert.Equal(1, (await RunHook(hook, worktree: "/work/wt")).Exit);
+        Assert.Equal(1, (await RunHook(hook, worktree: "/work/wt", pushed: "refs/heads/main", scanExit: 0)).Exit);
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(hook)!, ".pre-push.*.tmp"));
     }
 
@@ -152,6 +198,20 @@ public sealed class PrePushGuardTests : IDisposable
         Assert.Empty(Directory.GetFiles(hooksDir, ".pre-push.*.tmp"));
     }
 
+    [Fact]
+    public async Task A_worktree_relative_hooks_path_is_git_excluded_so_git_status_stays_clean()
+    {
+        var repo = await Repo();
+        _ = await repo.Git("config", "core.hooksPath", ".husky/_");
+
+        var error = await PrePushGuard.Install(repo.Path, Token);
+
+        Assert.Null(error);
+        Assert.True(File.Exists(Path.Combine(repo.Path, ".husky", "_", "pre-push")));
+        var status = await repo.Git("status", "--porcelain");
+        Assert.Equal(string.Empty, status.Trim());
+    }
+
     private static Task WatchHook(string hook, Action onPartial, CancellationToken ct) => Task.Run(async () =>
     {
         try
@@ -175,10 +235,16 @@ public sealed class PrePushGuardTests : IDisposable
 
     private static string HookPath(TempGitRepo repo) => Path.Combine(repo.Path, ".git", "hooks", "pre-push");
 
-    private static async Task<(int Exit, string Error)> RunHook(string hook, string? worktree)
+    // Runs the hook as git does, with a stub 'sindri' on PATH that answers the scan with scanExit.
+    private static async Task<(int Exit, string Error)> RunHook(string hook, string? worktree, string pushed, int scanExit, int refs = 1)
     {
-        var start = new ProcessStartInfo("sh", [hook]) { UseShellExecute = false, RedirectStandardError = true };
+        using var bin = new TempHome();
+        var stub = Path.Combine(bin.Path, "sindri");
+        _ = ExecutableScript.Write(stub, "exit " + scanExit.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n");
+
+        var start = new ProcessStartInfo("sh", [hook, "origin", "url"]) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardError = true };
         _ = start.Environment.Remove("AW_SINDRI_WORKTREE");
+        start.Environment["PATH"] = bin.Path + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
         if (worktree is not null)
         {
             start.Environment["AW_SINDRI_WORKTREE"] = worktree;
@@ -186,6 +252,15 @@ public sealed class PrePushGuardTests : IDisposable
 
         using var process = Process.Start(start)!;   // why: Start returns a process for a command it found
         var error = process.StandardError.ReadToEndAsync(Token);
+        try
+        {
+            await process.StandardInput.WriteAsync(string.Concat(Enumerable.Repeat($"refs/heads/work {new string('1', 40)} {pushed} {new string('0', 40)}\n", refs)));
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // why: a hook may exit before it reads every ref, and git ignores that broken pipe too; the exit code and the error text still judge the hook
+        }
         await process.WaitForExitAsync(Token);
         return (process.ExitCode, await error);
     }

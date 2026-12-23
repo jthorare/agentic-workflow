@@ -93,6 +93,28 @@ public sealed class BoardSettlerTests
     }
 
     [Fact]
+    public async Task A_tree_somebody_else_removed_while_git_deleted_another_one_counts_as_gone_and_the_card_is_settled()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        _ = await rig.Tree("feat/one");
+        _ = await rig.Tree("feat/two");
+        var records = await rig.Trees.Registry.List(Token);
+        rig.Trees.BeforeGitRemove = async (folder, _) =>
+        {
+            rig.Trees.BeforeGitRemove = null;   // while git deletes the first tree, a person removes the other one
+            Assert.True((await rig.Trees.Removal.Remove(records.Single(w => !string.Equals(w.Path, folder, StringComparison.Ordinal)), Token)).IsSuccess);
+        };
+
+        var settled = await rig.Settle(run, card);
+
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.ToString() : null);
+        _ = Assert.Single(settled.Value.Removed);   // it names only what it removed itself
+        Assert.Equal("Done", await rig.Column(card));
+        Assert.Empty(await rig.Trees.Registry.List(Token));
+    }
+
+    [Fact]
     public async Task A_card_with_no_worktree_left_is_settled()
     {
         using var rig = await BoardSettleRig.Start();

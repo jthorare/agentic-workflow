@@ -93,11 +93,27 @@ skill that also wrote an unmapped `status` is still a waiting row.
 | A mapped output missing, or a path output that is relative, missing on disk or holds a newline | `step.failed` | SND-SKILL-004 |
 | (before launch) `requires.yaml` names a bin, MCP server, skill or agent the agent home lacks | `step.failed` before any session starts, naming each | SND-SKILL-005 |
 | (at the start) a `pr` input that is not a PR number or a link to one | `step.failed` before launch | SND-SKILL-006 |
+| (before launch) a link or `owner/repo#n` names a repository that isn't the checkout's `origin`, or `origin` can't be read | `step.failed` before any forge lookup or fetch, naming the PR's repository. A bare number is scoped to the checkout's `origin` | SND-SKILL-006 |
+| (before launch) `git fetch` of the PR head fails | `step.failed`; the advice differs for a missing ref, denied access, "repository not found" and an unreachable origin | SND-SKILL-008 |
+| (before launch) the node's `repo` isn't in the profile | `step.failed`: add the repo to the profile | SND-LAUNCH-004 |
 | (before launch) the agent home's SKILL.md differs by sha from the loaded one's | `step.failed` before launch; fix: re-run `setup.sh`, or point `AW_SINDRI_SKILLS_DIR` at the folder the agent home links. A toolkit checkout that is behind fails every run until it is updated, on purpose | SND-SKILL-007 |
 
 ## Skill blocks in workflow graphs
 
 A workflow graph runs a skill block with a [`run_skill`](../workflows/blocks/run_skill.md) node (#4915): the same seed, input files, turn markers and result read as a recipe's skill Step, with outcome edges. `sindri wf validate --skills <dir>` checks its nodes against a skills folder. See `docs/csharp/sindri-graph.md` "The `run_skill` block".
+
+### An address-review node waits for its fix to reach the PR
+
+A finished session is not a push. After a successful `address-review` session that was allowed to push, the node reads
+`refs/pull/N/head` on the checkout's origin, the ref the next review fetches. The fix is there when that head is the fix
+commit, descends from it, or already has its change (`git merge-tree`: a rebase, squash or force-push). Trial and test
+launches, and repos that forbid pushes, are not checked.
+
+- Not there yet: the node is `waiting-on-you` for up to 30 minutes, reading every 15 s, and names the commit, the work
+  branch, the PR and the head it saw. After 30 minutes it fails with `unpublished`.
+- No commit while the PR head is unchanged: the node succeeds with outcome `noChange` and leaves only by that edge, so
+  the default edge does not review the same head again.
+- PR merged or closed without the fix: the node succeeds with outcome `prClosed` and no edge follows.
 
 ## Where the bug chain runs
 

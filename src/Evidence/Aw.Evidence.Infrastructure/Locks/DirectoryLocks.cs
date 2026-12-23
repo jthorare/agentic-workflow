@@ -34,6 +34,11 @@ internal sealed class DirectoryLocks(LockSettings settings, TimeProvider clock, 
     {
         if (kind == LockKind.QaStack)
         {
+            if (settings.QaStackHeld)
+            {
+                return DirectoryLease.Inherited(kind);
+            }
+
             return await WaitAsync(kind, settings.QaStack, [settings.QaStack], timeout, cancellationToken).ConfigureAwait(false);
         }
 

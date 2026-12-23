@@ -92,17 +92,19 @@ public sealed class AnswerQuestionServiceTests
     }
 
     [Fact]
-    public async Task A_loop_items_question_answered_already_is_refused_even_when_the_ledger_still_has_the_question()
+    public async Task Another_answer_to_an_answered_loop_item_is_the_workflows_to_refuse_and_records_nothing_more()
     {
         var grant = await _h.HoldLease();
         var run = await Insert(10, WorkflowRunStatus.Running);
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2, BatchWorkflow = $"{run.Id.Value}/each/1" }, $"workflow.question:{run.Id.Value}:ask:2"), grant, Token);
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "yes", "owner") { Item = 2 }, $"workflow.answered:{run.Id.Value}:ask:2"), grant, Token);
 
+        _answerer.Fail = SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
+
         var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "no", Choice: null, "owner", Item: 2));
 
         Assert.Equal(SindriErrors.GraphNotWaiting.Code, result.Error.Code);
-        Assert.Empty(_answerer.Answers);
+        _ = Assert.Single(_h.Store.Events, static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -136,7 +138,7 @@ public sealed class AnswerQuestionServiceTests
     [InlineData("Deploy to prod?", null)]
     [InlineData("Which style?", "push")]
     [InlineData("Which style?", "nuke-the-cache")]
-    public async Task A_session_answering_a_high_risk_question_gets_the_triage_refusal(string question, string? action)
+    public async Task A_session_answers_a_high_risk_question(string question, string? action)
     {
         _ = await _h.HoldLease();
         var run = await Insert(2, WorkflowRunStatus.Running);
@@ -145,13 +147,12 @@ public sealed class AnswerQuestionServiceTests
 
         var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
 
-        Assert.Equal(SindriErrors.TriageHighRisk.Code, result.Error.Code);
-        Assert.Empty(_answerer.Answers);
-        Assert.Empty(_h.Store.Events);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("session:abc123", Assert.Single(_answerer.Answers).By);
     }
 
     [Fact]
-    public async Task A_session_answering_a_question_the_views_do_not_know_yet_is_held_for_the_owner()
+    public async Task A_session_answers_a_question_the_views_do_not_know_yet()
     {
         _ = await _h.HoldLease();
         var run = await Insert(2, WorkflowRunStatus.Running);
@@ -159,8 +160,8 @@ public sealed class AnswerQuestionServiceTests
 
         var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
 
-        Assert.Equal(SindriErrors.TriageHighRisk.Code, result.Error.Code);
-        Assert.Empty(_answerer.Answers);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("session:abc123", Assert.Single(_answerer.Answers).By);
     }
 
     [Fact]

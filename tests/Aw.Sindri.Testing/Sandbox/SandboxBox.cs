@@ -23,6 +23,8 @@ public sealed partial class SandboxBox : IDisposable
 
     private readonly string _projectsEntry;
 
+    private string? _stubStamp;
+
     private SandboxBox(string root, string home, bool realHome)
     {
         Root = root;
@@ -43,6 +45,14 @@ public sealed partial class SandboxBox : IDisposable
 
     /// <summary>Gets the home the sandbox replaces.</summary>
     public string Home { get; }
+
+    /// <summary>Gives the box its own installed <c language="text">sindri</c> that exits 0, so the pre-push hook's secret scan passes whatever the box's real install is (or isn't).</summary>
+    public void StubSindri()
+    {
+        _stubStamp = State + "/bin/cs/stub";
+        _ = Directory.CreateDirectory(_stubStamp);
+        _ = ExecutableScript.Write(_stubStamp + "/sindri", "exit 0\n");
+    }
 
     /// <summary>Gets the repo.</summary>
     public string Repo { get; }
@@ -113,6 +123,11 @@ public sealed partial class SandboxBox : IDisposable
         Host(),
         Settings: null,
         Login: FakeLogin());
+
+    /// <summary>The same Step without a login, on the host facts of a test that moved a home.</summary>
+    /// <param name="host">The host facts.</param>
+    /// <returns>The request.</returns>
+    public SandboxRequest WriteScopeFor(SandboxHostFacts host) => WriteScope() with { Host = host, Login = null };
 
     /// <summary>Makes the request for a Step without a write scope.</summary>
     /// <returns>The request.</returns>
@@ -216,6 +231,11 @@ public sealed partial class SandboxBox : IDisposable
     // Empty when this box has no C# install (the hook canary then skips).
     private string CsBinDir()
     {
+        if (_stubStamp is { } stub)
+        {
+            return stub;
+        }
+
         var current = new DirectoryInfo(Home + "/.agentic-workflow/bin/cs/current");
         if (!current.Exists || current.ResolveLinkTarget(returnFinalTarget: true) is not { Exists: true } target)
         {

@@ -7,6 +7,7 @@ using Aw.BugFix.Features.Init;
 using Aw.BugFix.Features.JudgeCandidate;
 using Aw.BugFix.Features.RecordCandidate;
 using Aw.BugFix.Features.RecordRun;
+using Aw.BugFix.Features.Recover;
 using Aw.BugFix.Features.Resume;
 using Aw.BugFix.Features.RunTest;
 using Aw.BugFix.Features.RunUi;
@@ -30,4 +31,5 @@ namespace Aw.BugFix.Host;
 [JsonSerializable(typeof(RunTestResponse))]
 [JsonSerializable(typeof(RunUiResponse))]
 [JsonSerializable(typeof(ResumeResponse))]
+[JsonSerializable(typeof(RecoverResponse))]
 internal sealed partial class BugFixJsonContext : JsonSerializerContext;

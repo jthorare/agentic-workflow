@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Features.RerunWorkflowRun;
@@ -13,8 +14,9 @@ internal static class RerunTrigger
     /// <param name="request">The re-run: its source run, the step it starts from and who asked.</param>
     /// <param name="source">The source run.</param>
     /// <param name="input">What the caller passed, or null.</param>
+    /// <param name="continued">What a run that carries on the source run keeps from it, put under the trigger's "continue"; null for a fresh run.</param>
     /// <returns>The trigger object.</returns>
-    internal static JsonObject Build(RerunWorkflowRunRequest request, WorkflowRun source, JsonObject? input)
+    internal static JsonObject Build(RerunWorkflowRunRequest request, WorkflowRun source, JsonObject? input, JsonObject? continued = null)
     {
         var parsed = Parse(source.Trigger);
         var original = First(parsed);
@@ -31,8 +33,31 @@ internal static class RerunTrigger
         trigger["by"] = request.By;
         trigger["original"] = original?.DeepClone();
         trigger["input"] = input?.DeepClone();
+        _ = trigger.Remove("continue");   // why: the source's own continuation is not this run's
+        if (continued is not null)
+        {
+            trigger["continue"] = continued;
+        }
+
         return trigger;
     }
+
+    /// <summary>The run whose node made the branch a continuation of <paramref name="source"/>'s step takes: its own origin when it was itself a continuation of that step.</summary>
+    /// <param name="source">The source run.</param>
+    /// <param name="node">The step.</param>
+    /// <returns>The run id.</returns>
+    internal static string OriginOf(WorkflowRun source, string node) =>
+        Parse(source.Trigger) is { } parsed && parsed["continue"]?["origin"]?.ToString() is { } origin && string.Equals(parsed["fromNode"]?.ToString(), node, StringComparison.Ordinal)
+            ? origin
+            : source.Id.Value;
+
+    /// <summary>Whether <paramref name="run"/> continues the step on <paramref name="origin"/>'s branch.</summary>
+    /// <param name="run">A run.</param>
+    /// <param name="origin">The run whose node made the branch.</param>
+    /// <param name="node">The step.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool Continues(WorkflowRun run, WorkflowRunId origin, string node) =>
+        Parse(run.Trigger) is { } parsed && string.Equals(parsed["continue"]?["origin"]?.ToString(), origin.Value, StringComparison.Ordinal) && string.Equals(parsed["fromNode"]?.ToString(), node, StringComparison.Ordinal);
 
     // why: a re-run's trigger already holds the first run's trigger as 'original'; carrying the whole re-run trigger would nest one level deeper on every re-run of a re-run
     private static JsonObject? First(JsonObject? source) =>
