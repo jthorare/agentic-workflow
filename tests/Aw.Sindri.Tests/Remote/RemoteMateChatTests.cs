@@ -28,13 +28,10 @@ public sealed class RemoteMateChatTests : IAsyncLifetime
         _transcript.Lines[MateChatWorld.Session] = [new(7, Yours: false, KnownInstants.Epoch, "private words")];
         _host = new RemoteHost
         {
-            More = services =>
-            {
-                _ = services.AddSingleton<IMateTerminal>(_terminal)
-                    .AddSingleton<IMateTranscript>(_transcript)
-                    .AddSingleton<ISessionSnapshot>(new OneMate())
-                    .AddSingleton<IMateRexHost>(new MateChatWorld.CountingRex());
-            },
+            More = services => _ = services.AddSingleton<IMateTerminal>(_terminal)
+                .AddSingleton<IMateTranscript>(_transcript)
+                .AddSingleton<ISessionSnapshot>(new OneMate())
+                .AddSingleton<IMateRexHost>(new MateChatWorld.CountingRex()),
         };
     }
 

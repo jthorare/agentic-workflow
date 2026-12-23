@@ -49,7 +49,7 @@ public sealed class GetMateMessagesTests
     [Fact]
     public async Task A_place_in_another_conversation_is_ignored()
     {
-        Said(new(1, Yours: true, At(1), "one"));
+        Said(new MateLine(1, Yours: true, At(1), "one"));
 
         Assert.Equal([1L], (await Read(900, MateChatWorld.Conversation("before"))).Messages.Select(static m => m.Seq));
         Assert.Equal([1L], (await Read(900)).Messages.Select(static m => m.Seq));

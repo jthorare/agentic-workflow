@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -261,5 +260,5 @@ public sealed class MessageMateTests
     }
 
     private async Task<Result<MessageMateResponse>> Send(int number, string text) =>
-        await _world.Send().Handle(new MessageMateRequest(string.Create(CultureInfo.InvariantCulture, $"0193f000-{number:x4}-7000-8000-000000000000"), text, MateChatWorld.Conversation()), Token);
+        await _world.Send().Handle(new MessageMateRequest($"0193f000-{number:x4}-7000-8000-000000000000", text, MateChatWorld.Conversation()), Token);
 }

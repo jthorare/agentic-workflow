@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
@@ -53,7 +52,7 @@ public sealed class MateReceiptsTests
 
     [Fact]
     public void The_same_text_has_another_fingerprint_under_another_id() =>
-        Assert.NotEqual(MateReceipt.FingerprintOf(Id(1), "yes"), MateReceipt.FingerprintOf(Id(2), "yes"));
+        Assert.NotEqual(MateReceipt.FingerprintOf(Id(1), "yes"), MateReceipt.FingerprintOf(Id(2), "yes"), StringComparer.Ordinal);
 
     [Theory]
     [InlineData("0193f000-0000-7000-8000-000000000001", true)]
@@ -63,5 +62,5 @@ public sealed class MateReceiptsTests
     [InlineData("", false)]
     public void A_message_id_is_a_lower_case_uuid_version_7(string value, bool valid) => Assert.Equal(valid, MateMessageId.TryFrom(value, out _));
 
-    private static MateMessageId Id(int time) => MateMessageId.From(string.Create(CultureInfo.InvariantCulture, $"0193f000-{time:x4}-7000-8000-000000000000"));
+    private static MateMessageId Id(int time) => MateMessageId.From($"0193f000-{time:x4}-7000-8000-000000000000");
 }

@@ -71,17 +71,19 @@ public sealed class MateTerminalTmuxTests : IDisposable
         File.WriteAllText(Pane, pane);
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
         var replace = afterText is null ? "" : $"printf %s '{afterText}' > '{Pane}'";
-        _ = ExecutableScript.Write(script, $"""
-            printf '%s\n' "$*" >> '{Log}'
-            case " $* " in
-              *pane_pid*) echo "{dead} $(cat '{Pane}')";;
-              *" display-message "*) echo '0 0';;
-              *" capture-pane "*) printf '\342\224\200\342\224\200\342\224\200\n\342\200\272 \n\342\224\200\342\224\200\342\224\200\n';;
-              *" -l "*) : ; {replace}
-              ;;
-            esac
-
-            """);
+        string[] lines =
+        [
+            $"""printf '%s\n' "$*" >> '{Log}'""",
+            """case " $* " in""",
+            $"""  *pane_pid*) echo "{dead} $(cat '{Pane}')";;""",
+            """  *" display-message "*) echo '0 0';;""",
+            """  *" capture-pane "*) printf '\342\224\200\342\224\200\342\224\200\n\342\200\272 \n\342\224\200\342\224\200\342\224\200\n';;""",
+            $"""  *" -l "*) : ; {replace}""",
+            "  ;;",
+            "esac",
+            "",
+        ];
+        _ = ExecutableScript.Write(script, string.Join('\n', lines));
         return new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System);
     }
 }

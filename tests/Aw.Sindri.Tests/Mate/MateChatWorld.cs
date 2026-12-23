@@ -30,7 +30,10 @@ internal sealed class MateChatWorld
 
     public InMemoryMateReceiptStore Receipts { get; } = new();
 
-    public MateChatWorld() => Observe(InTmux());
+    public MateChatWorld()
+    {
+        Observe(InTmux());
+    }
 
     public static string Conversation(string session = Session, int pid = 1, long startTicks = 10) => MateConversation.Of("claude-code", session, pid, startTicks);
 
