@@ -36,7 +36,7 @@ public sealed class UsageLimitFlowTests : IDisposable
     private void Codex(string observedAt, string windows) =>
         _sindri.On(Route, $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{observedAt}}}","windows":[{{{windows}}}]},{"provider":"claude-code","state":"missing","observedAt":null,"windows":[]}]}""");
 
-    private static string Window(string name, int used, string resets) => $$$"""{"name":"{{{name}}}","usedPct":{{{used}}},"resetsAt":"{{{resets}}}"}""";
+    private static string Window(string name, int used, string resets) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""{"name":"{{name}}","usedPct":{{used}},"resetsAt":"{{resets}}"}""");
 
     [Fact]
     public async Task A_fresh_figure_is_a_bar_per_window_with_times_in_the_phones_zone()
@@ -47,7 +47,7 @@ public sealed class UsageLimitFlowTests : IDisposable
 
         Assert.Equal(2, _tab.Providers.Count);
         var codex = _tab.Providers[0];
-        Assert.Equal(("Codex", (string?)null, "as of 2:05 PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
+        Assert.Equal(("Codex", null, "as of 2:05 PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
         Assert.Equal([new UsageBar("5h", 41, "41% used, resets today 4:00 PM"), new UsageBar("weekly", 12, "12% used, resets Thu 9:00 AM")], codex.Bars);
     }
 
@@ -60,7 +60,7 @@ public sealed class UsageLimitFlowTests : IDisposable
 
         Assert.Equal(2, _tab.Providers.Count);
         var claude = _tab.Providers[1];
-        Assert.Equal(("Claude", "Sindri doesn't know how much is left.", (string?)null), (claude.Name, claude.Unknown, claude.AsOf));
+        Assert.Equal(("Claude", "Sindri doesn't know how much is left.", null), (claude.Name, claude.Unknown, claude.AsOf));
         Assert.Empty(claude.Bars);
     }
 

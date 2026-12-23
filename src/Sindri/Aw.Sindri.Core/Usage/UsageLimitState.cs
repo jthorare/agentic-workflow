@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Aw.Kernel.Json;
+using Aw.Sindri.Core.Json;
 
 namespace Aw.Sindri.Core.Usage;
 
