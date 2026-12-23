@@ -13,7 +13,7 @@ internal sealed class PullRecords(IRecordStore records, OpenPullsKept? kept = nu
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The records in key order, or the error of a read.</returns>
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> Open(CancellationToken cancellationToken) =>
-        kept is null ? await List(cancellationToken).ConfigureAwait(false) : await kept.Read(records, List, cancellationToken).ConfigureAwait(false);
+        kept is null ? await ListOpen(cancellationToken).ConfigureAwait(false) : await kept.Read(records, ListOpen, cancellationToken).ConfigureAwait(false);
 
     /// <summary>One record by its key.</summary>
     /// <param name="key">The record's key.</param>
@@ -21,7 +21,7 @@ internal sealed class PullRecords(IRecordStore records, OpenPullsKept? kept = nu
     /// <returns>The record, null when the store holds none, or the read's error.</returns>
     public ValueTask<Result<StoredRecord?>> Get(RecordKey key, CancellationToken cancellationToken) => records.Get(key, cancellationToken);
 
-    private async ValueTask<Result<IReadOnlyList<StoredRecord>>> List(CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyList<StoredRecord>>> ListOpen(CancellationToken cancellationToken)
     {
         const int pageSize = 500;
         var pulls = new List<StoredRecord>();
