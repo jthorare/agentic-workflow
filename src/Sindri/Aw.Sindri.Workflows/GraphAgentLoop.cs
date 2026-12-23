@@ -163,7 +163,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             reference = reference with { Pivot = true, From = started.Launched.Agent, After = wait.Launch };
             launch.Value = address.PivotLaunch().Value;
             events.Launched(address.PivotLaunch(), address.WorkBranch);
-            var (stopped, next) = await Continue(reference, started, events).ConfigureAwait(true);
+            var (stopped, next) = await Continue(reference, started, ending.Failure, events).ConfigureAwait(true);
             if (stopped is not null)
             {
                 return stopped with { Tokens = spent };
@@ -185,10 +185,10 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         return Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed) with { Tokens = tokens };
     }
 
-    // Launches the continuation. A node that can't start it fails, and 'Started' then stays the earlier launch.
-    private async Task<(GraphBlockOutcome? Stopped, AgentNodeLaunched Started)> Continue(AgentNodeRef reference, AgentNodeLaunched earlier, NodeAgentRecorder events)
+    // Launches the continuation. A node that can't start it fails with 'why' the first agent stopped too, and 'Started' then stays the earlier launch.
+    private async Task<(GraphBlockOutcome? Stopped, AgentNodeLaunched Started)> Continue(AgentNodeRef reference, AgentNodeLaunched earlier, string? why, NodeAgentRecorder events)
     {
-        var stopped = $"switch: {reference.From} was stopped and the continuation did not start";
+        var stopped = $"switch: {reference.From} was stopped ({why}) and the continuation did not start";
         AgentNodeLaunched started;
         try
         {

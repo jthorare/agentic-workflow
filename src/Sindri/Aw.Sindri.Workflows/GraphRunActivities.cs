@@ -21,7 +21,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="aftermath">Repairs the item links of a run that ended (issue 2588) and moves the board card of one that succeeded (issue 5567); null does nothing.</param>
 /// <param name="budget">Resolves the token budget a run walks with and keeps it; null takes the spec's alone.</param>
 /// <param name="receipts">Says a command of a failed node was interrupted; null adds nothing.</param>
-internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, GraphRunBudget? budget = null, Core.Graph.Timers.ICommandReceipts? receipts = null)
+internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, GraphRunBudget? budget = null, ICommandReceipts? receipts = null)
 {
     private readonly GraphRunBudget _budget = budget ?? new(budgets: null, frozen: null);
 
