@@ -14,7 +14,7 @@ using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.Context.Whole;
+namespace Aw.Sindri.Ui.Frames.Workflows.Tests.Views;
 
 /// <summary>
 /// The Pages tab of an opened concept as drawn (#4651): the member list and its pager are gone under the tab row, the section is as wide as the stage,

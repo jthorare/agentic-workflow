@@ -7,6 +7,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Choices">The answers, the ones that change nothing first.</param>
 internal sealed record NeedsYouCard(string Title, string Line, string? Question, IReadOnlyList<NeedsYouChoice> Choices)
 {
+    /// <summary>Gets which row of Sindri's it is. It stays the same when the card's words change.</summary>
+    internal required string Id { get; init; }
+
     /// <summary>Gets everything it shows and does, as one text: a read that gives the same leaves the card on the screen alone.</summary>
     internal required string Key { get; init; }
 

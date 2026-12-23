@@ -11,7 +11,8 @@ public interface IAppLock
 
     /// <summary>Asks the owner. Any end but a yes is false: a cancel, a failure, a check that isn't there.</summary>
     /// <param name="method">What the person tapped.</param>
+    /// <param name="reason">What a yes is for, in words. The phone shows it with the question, so it is never empty.</param>
     /// <param name="cancellationToken">Ends the question.</param>
     /// <returns>True when the owner passed.</returns>
-    public Task<bool> Unlock(UnlockMethod method, CancellationToken cancellationToken);
+    public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken);
 }
