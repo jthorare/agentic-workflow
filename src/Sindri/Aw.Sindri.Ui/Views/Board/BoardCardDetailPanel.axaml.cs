@@ -32,6 +32,8 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         }
     }
 
+    private void OnLinkIssue(object? sender, RoutedEventArgs e) => _ = Hub?.LinkIssue(CancellationToken.None);
+
     private void OnReleaseReply(object? sender, RoutedEventArgs e) => _ = Hub?.ReleaseReply(CancellationToken.None);
 
     private void OnReplyKeyDown(object? sender, KeyEventArgs e)

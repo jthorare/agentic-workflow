@@ -1,0 +1,86 @@
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Flows;
+
+[Trait("Lane", "unit")]
+public sealed class HomeFlowTests
+{
+    private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true));
+
+    [Fact]
+    public void A_dropped_link_dims_the_tabs_and_comes_back_by_itself() => Flow(async home =>
+    {
+        home.Tab = PhoneTab.Quota;
+        _rig.Transport.Drop();
+        await _rig.Until(() => !home.IsLive);
+        Assert.Equal(("Reconnecting to studio-mac…", false), (home.Banner, home.CanRetry));
+        await _rig.Until(() => home.IsLive, clock: true);
+        Assert.Null(home.Banner);
+        Assert.Same(home, _rig.App.Screen);
+        Assert.Equal("Quota", home.Title);
+    });
+
+    [Fact]
+    public void A_link_that_stays_away_gives_the_reason_and_retry() => Flow(async home =>
+    {
+        _rig.Machine.Reachable = false;
+        _rig.Transport.Drop();
+        await _rig.Until(() => home.CanRetry, clock: true);
+        Assert.StartsWith("Lost the connection", home.Banner, StringComparison.Ordinal);
+        Assert.Same(home, _rig.App.Screen);
+        _rig.Machine.Reachable = true;
+        await home.Retry.Run();
+        await _rig.Until(() => home.IsLive);
+    });
+
+    [Fact]
+    public void Coming_back_soon_probes_the_link_and_keeps_the_screen() => Flow(async home =>
+    {
+        await _rig.App.Leave();
+        Assert.False(_rig.On<LockViewModel>().Asks);
+        _rig.Transport.Drop();
+        _rig.Clock.Advance(TimeSpan.FromMinutes(1));
+        await _rig.App.Return();
+        Assert.Same(home, _rig.App.Screen);
+        await _rig.Until(() => home.IsLive, clock: true);
+        Assert.Equal(1, _rig.Machine.PairsMinted);
+    });
+
+    [Fact]
+    public void Another_computer_takes_over_only_once_it_is_connected() => Flow(async home =>
+    {
+        await _rig.Known(PhoneRig.Work);
+        await home.OpenComputers.Run();
+        _rig.Gate.PauseAt(FakeStep.Open);
+        var second = _rig.Tap(row: 1);
+        await _rig.Gate.Reached(FakeStep.Open);
+        Assert.Equal(LinkPhase.Connected, _rig.LinkPhaseOf(0));
+        _rig.Gate.Release(FakeStep.Open);
+        await second;
+        await _rig.Until(() => _rig.App.Screen is HomeViewModel home && home.Computer == PhoneRig.Work);
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Idle);
+    });
+
+    [Fact]
+    public void The_connected_row_opens_the_tabs_again_without_a_new_connection() => Flow(async home =>
+    {
+        await home.OpenComputers.Run();
+        var rows = _rig.On<ComputersViewModel>().Rows;
+        Assert.Equal(("joi@studio-mac.local · connected", PhoneTone.Ok), (rows[0].Line, rows[0].Tone));
+        Assert.Equal("joi@work-mbp.local · never connected", rows[1].Line);
+        await _rig.Tap();
+        Assert.Same(home, await _rig.Until<HomeViewModel>());
+        Assert.Equal(1, _rig.Transport.SessionsOpened);
+    });
+
+    private void Flow(Func<HomeViewModel, Task> flow) => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Tap();
+        await flow(await _rig.Until<HomeViewModel>());
+    });
+}
