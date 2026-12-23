@@ -37,7 +37,6 @@ public sealed class RemoteAccessViewTests : FrameHost
 
         Assert.True(Visible(window, "RemoteRemoveAsk"));
         Assert.Empty(Server.RemoteWrites);
-        Named<SelectableTextBlock>(window, "RemoteTunnelText").BringIntoView();
         Frame(window, "remote-access-ask", "remote-");
 
         Named<Button>(window, "RemoteRemoveKeep").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -64,7 +63,7 @@ public sealed class RemoteAccessViewTests : FrameHost
 
     private static Window Show(SettingsViewModel settings)
     {
-        var window = new Window { Width = 900, Height = 760, Content = new ScrollViewer { Content = new SettingsView { DataContext = settings }, Margin = new Avalonia.Thickness(24) } };
+        var window = new Window { Width = 900, Height = 1150, Content = new ScrollViewer { Content = new SettingsView { DataContext = settings }, Margin = new Avalonia.Thickness(24) } };
         window.Show();
         Settle(window);
         return window;
