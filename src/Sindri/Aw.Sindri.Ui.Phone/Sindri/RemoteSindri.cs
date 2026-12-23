@@ -1,3 +1,4 @@
+using System.Net;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
@@ -14,13 +15,32 @@ internal static class RemoteSindri
     internal static HttpMessageHandler Handler() => new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false };
 
     /// <summary>The one client the app calls Sindri with.</summary>
-    internal static HttpClient Shared { get; } = new(Handler());
+    internal static HttpMessageHandler Shared { get; } = Handler();
+
+    // A removed phone's reads are refused long before the link's next probe: each refusal asks for that probe now.
+#pragma warning disable CA2000 // why: the client lives as long as the screens that hold it, and the handler under it is the app's own
+    internal static HttpClient Watched(HttpMessageHandler sindri, Action refused) => new(new Refusals(sindri, refused), disposeHandler: false);
+#pragma warning restore CA2000
 
     /// <summary>The address of the forward.</summary>
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
     internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
         new(http, new Credential(secrets, computer), clock);
+
+    private sealed class Refusals(HttpMessageHandler sindri, Action refused) : DelegatingHandler(sindri)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var answer = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (answer.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                refused();
+            }
+
+            return answer;
+        }
+    }
 
     // Read at each call, so a pairing that ends or starts again is what goes out.
     private sealed class Credential(ILinkSecrets secrets, ComputerId computer) : IHumanTokenSource

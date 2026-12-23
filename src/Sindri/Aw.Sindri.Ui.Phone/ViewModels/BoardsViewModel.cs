@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
@@ -14,6 +15,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
 {
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
+    private readonly ObservableCollection<PhoneBoardCard> _cards = [];
     private IReadOnlyList<BoardRowView> _all = [];
     private ComposedBoardView? _board;
     private string? _boardId;
@@ -41,7 +43,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     public IReadOnlyList<PhoneChoice> Pills { get; private set => Set(ref field, value); } = [];
 
     /// <summary>Gets the cards of the shown column.</summary>
-    public IReadOnlyList<PhoneBoardCard> Cards { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<PhoneBoardCard> Cards => _cards;
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading { get; private set => Set(ref field, value); }
@@ -108,7 +110,8 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
         if (_board is null)
         {
-            (Columns, Pills, Cards, LeftBehind, Empty, EmptyHint) = ([], [], [], null, "No board yet. Make one in Sindri on the computer.", null);
+            _cards.Clear();
+            (Columns, Pills, LeftBehind, Empty, EmptyHint) = ([], [], null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
 
@@ -123,8 +126,8 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
 
     private void ShowCards()
     {
-        Cards = _radar ? Left() : _column is null ? [] : In(_column);
-        (Empty, EmptyHint) = !_radar && Cards.Count == 0 ? ($"Nothing in {_column}", "Cards show here when they move to this column.") : (null, null);
+        _cards.Follow(_radar ? Left() : _column is null ? [] : In(_column), static c => c.Key);
+        (Empty, EmptyHint) = !_radar && Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
     }
 
     private void ShowPill(int count)
@@ -166,7 +169,10 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
             .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
         ],
         [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
-            .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))]);
+            .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))])
+    {
+        Of = string.Create(CultureInfo.InvariantCulture, $"{card.Card.Id}@{card.Card.Version}"),
+    };
 
     private static List<PhoneChip> PrChips(BoardPrStatusView pr) =>
     [

@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
@@ -35,7 +36,12 @@ internal sealed partial class PhoneScreens
     }
 
     private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
-        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Clock, readAll, () => _session.CheckNow(computer.Id));
+        new(Sindri(computer.Id), address, _ports.Clock, readAll);
+
+#pragma warning disable CA2000 // why: nothing under this client needs disposing, see RemoteSindri.Watched
+    private SindriApiClient Sindri(ComputerId computer) => RemoteSindri.Client(
+        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer)), _ports.Link.Secrets, computer, _ports.Clock);
+#pragma warning restore CA2000
 
     /// <summary>The app is back on the screen.</summary>
     internal void Returned() => _link.Away(away: false);
@@ -43,7 +49,7 @@ internal sealed partial class PhoneScreens
     private IReadOnlyList<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
     {
         var context = new PhoneTabContext(
-            computer, RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
+            computer, Sindri(computer.Id), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
         return [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon })];
     }
 
