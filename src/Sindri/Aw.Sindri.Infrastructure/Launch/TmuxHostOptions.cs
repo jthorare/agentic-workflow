@@ -8,4 +8,9 @@ internal sealed record TmuxHostOptions(string Executable = "tmux", string Socket
 {
     /// <summary>The launcher's own tmux server. Never "sindri": that is the socket of the aw-meta team of the same name, and a launch must not land on it.</summary>
     public const string DefaultSocket = "sindri-launch";
+
+    /// <summary>The options of the Sindri whose home is <paramref name="home"/> (issue 5792): the default home keeps 'sindri-launch', any other home gets a socket of its own.</summary>
+    /// <param name="home">The Sindri home.</param>
+    /// <returns>The options with that home's socket name.</returns>
+    internal static TmuxHostOptions ForHome(string home) => new(Socket: DefaultSocket + HomeScope.Suffix(home));
 }
