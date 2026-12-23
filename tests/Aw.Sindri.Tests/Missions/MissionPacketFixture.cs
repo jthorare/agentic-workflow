@@ -9,8 +9,8 @@ internal static class MissionPacketFixture
 
     internal static string Task(string id, string deps, string writes) => $$"""
         {"id":"{{id}}","workstream":"W1","title":"Stage {{id}}","deps":[{{deps}}],"size":"S","writeScope":[{{writes}}],
-         "readSeeds":[],"acceptance":[{"id":"E1","given":"the repo","when":"the stage runs","then":"it works"}],
-         "budget":{"tokens":1000,"wallClockMinutes":30}}
+         "readSeeds":[],"acceptance":[{"id":"E1","text":"Given the repo, when the stage runs, then it works","evidence":["a test"]}],
+         "budget":{"tokens":1000,"wallMinutes":30}}
         """;
 
     internal static ImportMissionRequest Request(string first, string second, string[]? shared = null, string mergeSuggest = "me") => new(
