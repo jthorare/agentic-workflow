@@ -49,14 +49,26 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
             return alone.Error;
         }
 
-        using var held = alone.Value;
-        var start = File.Exists(Log) ? new FileInfo(Log).Length : 0;
-        var before = await Print(domain, cancellationToken).ConfigureAwait(false);
-        if (before.Length > 0 && !Ended(before) && (Pid(before) is not null || Fact(before, "last exit code") is not null))
+        var held = alone.Value;
+        await using (held.ConfigureAwait(false))
         {
-            return new LoginJob(Pid(before) ?? 0, exited: false, Log, start);   // another start was first; replacing the job would kill that serve
+            var start = File.Exists(Log) ? new FileInfo(Log).Length : 0;
+            var job = await Running(domain, start, cancellationToken).ConfigureAwait(false) ?? await Load(domain, start, cancellationToken).ConfigureAwait(false);
+            return job is null ? null : Results.Success<ILaunchedProcess>(job);
         }
+    }
 
+    // why loaded counts as running, not only a pid: launchd may not have started the process yet, and replacing the job would end another start's serve
+    private async Task<LoginJob?> Running(string domain, long start, CancellationToken cancellationToken)
+    {
+        var job = await Print(domain, cancellationToken).ConfigureAwait(false);
+        return job.Length > 0 && !Ended(job) && (Pid(job) is not null || Fact(job, "last exit code") is not null)
+            ? new LoginJob(Pid(job) ?? 0, exited: false, Log, start)
+            : null;
+    }
+
+    private async Task<LoginJob?> Load(string domain, long start, CancellationToken cancellationToken)
+    {
         Write();
         _ = await tool(Launchctl, ["bootout", $"{domain}/{Label}"], cancellationToken).ConfigureAwait(false);   // an ended job keeps its old arguments; "not loaded" is the usual answer
         var loaded = await tool(Launchctl, ["bootstrap", domain, PlistPath], cancellationToken).ConfigureAwait(false);
