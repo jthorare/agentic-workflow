@@ -6,10 +6,10 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Infrastructure.Ledger;
 using Microsoft.Data.Sqlite;
 
-namespace Aw.Sindri.Infrastructure.Ledger;
+namespace Aw.Sindri.Infrastructure.Workflow;
 
 /// <summary>The <see cref="ICardReplyStore"/> over the reservations of migration 0029.</summary>
 internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedger ledger, LedgerDatabase database, EventFactory events) : ICardReplyStore

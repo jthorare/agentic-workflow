@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>The Linear user a board follows, by stable ids, never the display name.</summary>
 /// <param name="Workspace">The workspace's id.</param>
