@@ -45,6 +45,7 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
             {
                 // What the read holds: an event up to there is already on the screen.
                 var seen = await readAll().ConfigureAwait(true);
+                var from = clock.GetTimestamp();
                 await foreach (var next in api.Events(address(), seen, stop).ConfigureAwait(true))
                 {
                     if (next.Sequence > seen)
@@ -53,7 +54,8 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
                     }
                 }
 
-                await Task.Delay(Again, clock, stop).ConfigureAwait(true);
+                // A stream that held and then ends says something: the computer may have removed this phone, and the next read tells. One that ends at once waits.
+                await Task.Delay(clock.GetElapsedTime(from) < Again ? Again : _soon, clock, stop).ConfigureAwait(true);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)

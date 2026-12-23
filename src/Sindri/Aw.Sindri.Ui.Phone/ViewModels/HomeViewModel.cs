@@ -9,6 +9,7 @@ internal sealed class HomeViewModel : ObservableObject
     private readonly LiveReads? _live;
     private LinkState _state = LinkState.Idle;
     private bool _away;
+    private long _whole;
 
     /// <summary>The frame.</summary>
     /// <param name="computer">Which computer.</param>
@@ -183,6 +184,7 @@ internal sealed class HomeViewModel : ObservableObject
         }
     }
 
+    // How far everything on the screen holds: a tab whose read failed holds nothing newer, so its event is read again.
     // The page the live reads follow is read whichever tab shows: its badge counts it.
     private async Task<long> ReadAll()
     {
@@ -195,9 +197,13 @@ internal sealed class HomeViewModel : ObservableObject
         if (Pages.FirstOrDefault(static p => p.IsShown) is { } shown && shown != followed)
         {
             await shown.Model.Reload.Fresh().ConfigureAwait(true);
+            if (shown.Model.Problem is not null)
+            {
+                return _whole;
+            }
         }
 
-        return followed.Model.Head ?? 0;
+        return _whole = followed.Model.Head ?? 0;
     }
 
     // A tab also reads when it comes up.

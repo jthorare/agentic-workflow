@@ -20,6 +20,9 @@ internal interface IPhoneTab : INotifyPropertyChanged
     /// <summary>Gets the mark on the tab, or null. Raise a change of 'Badge' when it moves.</summary>
     public string? Badge => null;
 
+    /// <summary>Gets why the last read or call failed, or null.</summary>
+    public string? Problem => null;
+
     /// <summary>Gets how far into Sindri's history the last read reaches, for the one tab that the live reads follow. Null on every other.</summary>
     public long? Head => null;
 }

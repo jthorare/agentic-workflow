@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace Aw.Sindri.Ui.Phone.LiveWall;
+namespace Aw.Sindri.Ui.Phone.Terminal;
 
 /// <summary>A read-only terminal of one session. It streams from the moment it is made until it is disposed.</summary>
 internal interface IWallTerminal : IDisposable
