@@ -1,0 +1,108 @@
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Words;
+
+[Trait("Lane", "unit")]
+public sealed class FailureTextTests
+{
+    public static TheoryData<LinkFailure> Every => [.. Enum.GetValues<LinkFailure>()];
+
+    [Theory]
+    [MemberData(nameof(Every))]
+    public void Every_failure_has_a_title_a_line_one_next_step_and_short_words(LinkFailure failure)
+    {
+        var card = Card(failure);
+        Assert.NotEmpty(card.Title);
+        Assert.NotEmpty(card.Lines);
+        _ = Assert.Single(card.Buttons, static b => b.Look == ButtonLook.Primary);
+        Assert.NotEmpty(FailureText.Short(failure));
+    }
+
+    [Theory]
+    [InlineData(LinkFailure.WrongPassword, nameof(PhoneTone.Error))]
+    [InlineData(LinkFailure.HostKeyChanged, nameof(PhoneTone.Error))]
+    [InlineData(LinkFailure.SavedIdentityUnreadable, nameof(PhoneTone.Error))]
+    [InlineData(LinkFailure.ComputerChanged, nameof(PhoneTone.Error))]
+    [InlineData(LinkFailure.PasswordsNotAllowed, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.KeyRejected, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.KeyRejectedAfterInstall, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.ConnectionRefused, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.Unreachable, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.SindriNotInstalled, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.RemoteOff, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.AccessEnded, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.ForwardingRefused, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.SindriNotRunning, nameof(PhoneTone.Primary))]
+    public void Red_is_for_a_wrong_password_and_a_computer_that_may_be_another_one(LinkFailure failure, string tone) => Assert.Equal(tone, Card(failure).Tone.ToString());
+
+    [Theory]
+    [InlineData(LinkFailure.WrongPassword, "That password didn't work", nameof(FailureAction.EnterPassword))]
+    [InlineData(LinkFailure.PasswordsNotAllowed, "studio-mac only takes keys", nameof(FailureAction.UseKey))]
+    [InlineData(LinkFailure.KeyRejected, "studio-mac no longer knows this phone", nameof(FailureAction.EnterPassword))]
+    [InlineData(LinkFailure.KeyRejectedAfterInstall, "studio-mac has this phone's key but refuses it", nameof(FailureAction.TryAgain))]
+    [InlineData(LinkFailure.ConnectionRefused, "studio-mac refused the connection", nameof(FailureAction.TryAgain))]
+    [InlineData(LinkFailure.Unreachable, "Can't reach studio-mac", nameof(FailureAction.TryAgain))]
+    [InlineData(LinkFailure.SindriNotInstalled, "Sindri isn't installed on studio-mac", nameof(FailureAction.TryAgain))]
+    [InlineData(LinkFailure.SindriNotRunning, "Sindri isn't running on studio-mac", nameof(FailureAction.StartSindri))]
+    [InlineData(LinkFailure.RemoteOff, "Remote access is off on studio-mac", nameof(FailureAction.TryAgain))]
+    [InlineData(LinkFailure.HostKeyChanged, "studio-mac's fingerprint changed", nameof(FailureAction.CompareFingerprints))]
+    [InlineData(LinkFailure.SindriDataUnreadable, "Can't reach Sindri's data. Try again.", nameof(FailureAction.TryAgain))]
+    [InlineData(LinkFailure.SavedIdentityUnreadable, "Can't read the saved identity of studio-mac", nameof(FailureAction.CheckAgain))]
+    [InlineData(LinkFailure.ComputerChanged, "This isn't the studio-mac this phone knows", nameof(FailureAction.DontConnect))]
+    [InlineData(LinkFailure.AccessEnded, "This phone's access ended", nameof(FailureAction.PairAgain))]
+    [InlineData(LinkFailure.ForwardingRefused, "ssh on studio-mac doesn't allow tunnels", nameof(FailureAction.TryAgain))]
+    public void The_words_and_the_next_step_are_the_approved_ones(LinkFailure failure, string title, string next)
+    {
+        var card = Card(failure);
+        Assert.Equal(title, card.Title);
+        Assert.Equal(next, card.Buttons.Single(static b => b.Look == ButtonLook.Primary).Action.ToString());
+    }
+
+    [Fact]
+    public void A_refused_tunnel_names_a_restarting_computer_as_a_second_cause() =>
+        Assert.Contains(Card(LinkFailure.ForwardingRefused).Lines, static l => l.Contains("restarting", StringComparison.Ordinal));
+
+    [Fact]
+    public void A_home_only_host_gets_the_away_from_home_line()
+    {
+        Assert.Contains(Card(LinkFailure.Unreachable).Lines, static l => l.Contains("Away from home? studio-mac.local only answers on your home network", StringComparison.Ordinal));
+        var abroad = FailureText.For(LinkFailure.Unreachable, PhoneRig.Studio with { Host = "mac.example.com" }, detail: null, localNetworkDenied: false);
+        Assert.DoesNotContain(abroad.Lines, static l => l.Contains("Away from home", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_phone_that_blocks_the_local_network_says_so_and_opens_settings()
+    {
+        var card = FailureText.For(LinkFailure.Unreachable, PhoneRig.Studio, detail: null, localNetworkDenied: true);
+        Assert.Equal("Sindri can't use the local network", card.Title);
+        Assert.Equal(FailureAction.OpenSettings, Assert.Single(card.Buttons).Action);
+    }
+
+    [Fact]
+    public void Only_a_failure_without_words_of_its_own_shows_the_links_line()
+    {
+        Assert.Contains("odd answer", FailureText.For(LinkFailure.Other, PhoneRig.Studio, "odd answer", localNetworkDenied: false).Lines, StringComparer.Ordinal);
+        Assert.DoesNotContain("odd answer", Card(LinkFailure.WrongPassword, "odd answer").Lines, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_stop_without_a_reason_claims_nothing_about_the_computer()
+    {
+        var line = Assert.Single(Card(LinkFailure.Other).Lines);
+        Assert.DoesNotContain("Nothing was changed", line, StringComparison.Ordinal);
+        Assert.Contains("gave no reason", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unreachable_computer_is_not_promised_to_stay_awake() =>
+        Assert.DoesNotContain(Card(LinkFailure.Unreachable).Lines, static l => l.Contains("stays awake", StringComparison.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(Every))]
+    public void No_failure_claims_that_nothing_was_sent(LinkFailure failure) =>
+        Assert.DoesNotContain(Card(failure).Lines, static l => l.Contains("nothing was sent", StringComparison.OrdinalIgnoreCase));
+
+    private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, localNetworkDenied: false);
+}

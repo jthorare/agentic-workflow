@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.LockView"
+             x:DataType="vm:LockViewModel">
+  <StackPanel Classes="centered">
+    <Border Classes="glyph primary" HorizontalAlignment="Center"><TextBlock Text="S" /></Border>
+    <TextBlock Classes="phone-heading" HorizontalAlignment="Center" Text="Sindri is locked" IsVisible="{Binding Asks}" />
+    <TextBlock Classes="phone-text" HorizontalAlignment="Center" Text="Unlock to reach your computers." IsVisible="{Binding Asks}" />
+    <Button Classes="phone primary" Content="{Binding Label}" Command="{Binding Unlock}" IsVisible="{Binding Asks}" />
+    <Button Classes="phone quiet" Content="Use passcode" Command="{Binding UsePasscode}" IsVisible="{Binding Asks}" />
+  </StackPanel>
+</UserControl>

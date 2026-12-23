@@ -57,6 +57,7 @@
     <Project Path="src/Sindri/Aw.Sindri.CodeRunner/Aw.Sindri.CodeRunner.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Ui/Aw.Sindri.Ui.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj" />
+    <Project Path="src/Sindri/Aw.Sindri.Ui.Phone/Aw.Sindri.Ui.Phone.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Workflows/Aw.Sindri.Workflows.csproj" />
   </Folder>
   <Folder Name="/src/Judge/">
@@ -125,6 +126,7 @@
     <Project Path="tests/Aw.Sindri.Ui.Frames.Panels.Tests/Aw.Sindri.Ui.Frames.Panels.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Shell.Tests/Aw.Sindri.Ui.Frames.Shell.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Workflows.Tests/Aw.Sindri.Ui.Frames.Workflows.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Ui.Phone.Tests/Aw.Sindri.Ui.Phone.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Testing/Aw.Sindri.Ui.Testing.csproj" />
     <Project Path="tests/Aw.Context.Testing/Aw.Context.Testing.csproj" />
     <Project Path="tests/Aw.Context.Testing.Tests/Aw.Context.Testing.Tests.csproj" />

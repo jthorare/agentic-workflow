@@ -965,6 +965,23 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 **Tests.** Unit: `tests/Aw.Sindri.Ui.Tests/Connections/` (page, add form, sheet, shell wiring), `Memory/` (page, view), `Api/ConnectionsClientTests`, `Api/MemoryClientTests`. Integration: `Views/ConnectionsFramesTests`, `Views/MemoryFramesTests` (Frames.Tests), `ConnectionsApiGoldenTests`, `MemoriesApiGoldenTests` (Sindri.Tests).
 
+## Phone: the screens over the ssh link
+
+`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. No iOS head exists yet.
+The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_type`). The package reaches the link library through `Aw.RemoteLink.Core` only.
+
+- **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
+- **Ports a head fills** (`Platform/`): `IAppLock` asks for the owner, `IPhoneStore` saves the computers and the lock's settings, `IPhoneSystem` opens Settings and says whether iOS blocks the local network. `PhonePorts` carries them with the link's ports and the clipboard.
+- **The password** lives in `LinkSession.Password`, in memory. The form reads and writes it there. These exits empty it: the key is installed, the sign-in failed, Cancel, "Doesn't match: stop", the app goes to the background, the app locks, and "use a key". `PasswordFlowTests` has a test for each one.
+- **This phone's key** on a computer is remembered as `SavedComputer.KeyMayBeThere`. The app saves it before the key is written and before the key line is shown. Only the computer's own word that the line is gone ends it. The remove screen offers the key removal while it is set.
+- **Another place with this phone's key** is kept in `SavedComputer.KeysElsewhere`: the old machine after a new fingerprint, the old account after a new login name, and an install that answered or was replaced. A computer with such a place leaves the list only after the remove screen named it.
+- **Another install**: the screen says what that computer got. `SavedComputer.PasswordWentOut` is saved before a password is sent, and ends when the phone connects.
+- **The lock** is on by default. It asks when the app opens and after 5 minutes in the background. While it is locked, no link is open and no screen is drawn behind it. A phone with no passcode has no lock.
+- **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Face ID sheet makes the app inactive too.
+- **Dark only.**
+
+`tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at 390 x 844, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
+
 ### Centralized Mate drawer (Boards PR 8)
 
 `Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) opens and closes the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellView.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows one live terminal on `claude-code/snd-mate`, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
