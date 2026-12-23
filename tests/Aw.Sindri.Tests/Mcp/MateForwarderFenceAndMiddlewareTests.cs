@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
@@ -125,14 +126,12 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
-        var views = host.App.Services.GetRequiredService<IProjectorStatus>();
-        _ = await views.WaitFor(1, TimeSpan.FromSeconds(5), ct);
+        await ViewsAreBuilt(host, ct);
 
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Owner Board"}""", JobHost.Human(host)));
-        Assert.Equal(HttpStatusCode.OK, created.Status);
+        Assert.True(created.Status == HttpStatusCode.OK, created.Body);
         var boardId = JsonDocument.Parse(created.Body).RootElement.GetProperty("board").GetProperty("id").GetString()!;
-        var createdSeq = JsonDocument.Parse(created.Body).RootElement.GetProperty("accepted").GetProperty("sequence").GetInt64();
-        _ = await views.WaitFor(createdSeq, TimeSpan.FromSeconds(5), ct);
+        await ViewsAreBuilt(host, ct);
 
         var mate = host.App.Services.GetRequiredService<IMateLaunch>().Mint().Value;
         await using var mateMcp = await McpSession.OpenAt(host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));
@@ -141,8 +140,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var cardId = added.StructuredContent!.Value.GetProperty("card").GetProperty("id").GetString()!;
         var move = await mateMcp.Call("board_card_move", $$"""{"card":"{{cardId}}","column":"In Progress"}""", ct);
         Assert.True(move.IsError is not true, string.Join(' ', move.Content.OfType<TextContentBlock>().Select(c => c.Text)));
-        var moveSeq = move.StructuredContent!.Value.GetProperty("accepted").GetProperty("sequence").GetInt64();
-        _ = await views.WaitFor(moveSeq, TimeSpan.FromSeconds(5), ct);
+        await ViewsAreBuilt(host, ct);
 
         var detail = await mateMcp.Call("board_card_get", $$"""{"card":"{{cardId}}"}""", ct);
         Assert.True(detail.IsError is not true);
@@ -166,14 +164,13 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
-        var views = host.App.Services.GetRequiredService<IProjectorStatus>();
-        _ = await views.WaitFor(1, TimeSpan.FromSeconds(5), ct);
+        await ViewsAreBuilt(host, ct);
+
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Board"}""", JobHost.Human(host)));
-        Assert.Equal(HttpStatusCode.OK, created.Status);
+        Assert.True(created.Status == HttpStatusCode.OK, created.Body);
         var root = JsonDocument.Parse(created.Body).RootElement;
         var boardId = root.GetProperty("board").GetProperty("id").GetString();
-        var seq = root.GetProperty("accepted").GetProperty("sequence").GetInt64();
-        _ = await views.WaitFor(seq, TimeSpan.FromSeconds(5), ct);
+        await ViewsAreBuilt(host, ct);
 
         var mate = host.App.Services.GetRequiredService<IMateLaunch>().Mint().Value;
         await using var mateMcp = await McpSession.OpenAt(host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));
@@ -187,5 +184,13 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var refused = await standardMcp.Call("board_get", $$"""{"board":"{{boardId}}"}""", ct);
         Assert.Equal(true, refused.IsError);
         Assert.Contains("SND-CONTEXT-021", string.Join(' ', refused.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal);
+    }
+
+    // why: a fresh views.db is rebuilt on start, and its cursor passes a sequence before the rebuild is finished, when a command still gets 503 (#5771)
+    private static async Task ViewsAreBuilt(GoldenHost host, CancellationToken ct)
+    {
+        await ViewScenarios.CatchUp(host, ct);
+        var views = host.App.Services.GetRequiredService<IProjectorStatus>().Current;
+        Assert.True(views is { Rebuilding: false, Stalled: false, Starting: false }, $"the views aren't built: {views}");
     }
 }
