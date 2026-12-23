@@ -1,7 +1,9 @@
 using System.Text.Json;
+using Aw.CodeIndex.Core.Values;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
+using IndexRepoHead = Aw.CodeIndex.Core.Model.RepoHead;
 
 namespace Aw.Sindri.Features.CodeIndexJobs;
 
@@ -73,4 +75,11 @@ internal static class IndexJobs
     private static bool Interrupted(JobRow job) => string.Equals(job.Code, SindriErrors.JobInterrupted.Code, StringComparison.Ordinal);
 
     internal static bool Published(JobRow job) => job.State == JobState.Succeeded && OutcomeOf(job) == "published";
+
+    /// <summary>
+    /// The commit a build indexes: the default branch's tip (the checkout isn't touched, #3181), else the head on the default branch; null when git reads neither. The index answers for main, not the
+    /// checkout, so the same commit decides on and off the default branch and a branch switch never alternates builds (#5614). The service that starts a build and the build itself both ask this.
+    /// </summary>
+    internal static CommitSha? BuildCommit(IndexRepoHead head) =>
+        head.Head is null ? null : head.DefaultTip ?? (head.OnDefaultBranch ? head.Head : null);
 }

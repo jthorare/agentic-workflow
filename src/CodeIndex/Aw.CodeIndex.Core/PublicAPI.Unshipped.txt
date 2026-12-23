@@ -885,6 +885,7 @@ Aw.CodeIndex.Core.Ports.IEmbedder.Embed(Aw.CodeIndex.Core.Model.EmbeddingsSettin
 Aw.CodeIndex.Core.Ports.IEmbedder.ModelFor(Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> string!
 Aw.CodeIndex.Core.Ports.IEmbedder.Probe(Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IGraphRunner
+Aw.CodeIndex.Core.Ports.IGraphRunner.Pin.get -> string!
 Aw.CodeIndex.Core.Ports.IGraphRunner.Probe(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IGraphRunner.Run(Aw.CodeIndex.Core.Ports.GraphRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.GraphSnapshot!>!>
 Aw.CodeIndex.Core.Ports.IIndexBuild
