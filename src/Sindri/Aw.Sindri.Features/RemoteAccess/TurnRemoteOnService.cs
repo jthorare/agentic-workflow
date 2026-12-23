@@ -19,8 +19,8 @@ internal sealed class TurnRemoteOnService(RemoteSwitch access, RemoteStatusReade
             return refused;
         }
 
-        // why: the owner turns remote access off when something looks wrong; a sandboxed session must not open it again, and only a caller proven to read Sindri's home is not one
-        if (callers.Current is not { Class: CallerClass.Human } and not { HoldsHomeToken: true })
+        // why: the owner turns remote access off when something looks wrong; a sandboxed session must not open it again
+        if (!UnsandboxedCaller.Proven(callers))
         {
             return SindriErrors.AuthRefused.With(
                 "Sindri can't tell that this caller runs outside a sandbox, so it leaves remote access off (fix: run 'sindri remote on' in your own terminal, or in an agent session that isn't sandboxed)");

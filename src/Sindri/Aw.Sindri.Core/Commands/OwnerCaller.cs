@@ -25,7 +25,7 @@ public static class OwnerCaller
     /// <param name="what">The command, in words ("moving a card").</param>
     /// <returns>The refusal, or null for a person, at the keyboard or on a paired device, and for a session.</returns>
     public static Error? RefusalUnlessPaired(ICallerContextAccessor callers, string what) =>
-        callers.Current is { Class: CallerClass.RemoteHuman }
+        callers.Current is { Class: CallerClass.RemoteHuman, RemoteDevice: not null }
             ? null
             : Refusal(callers, what);   // the same words: a caller reads one refusal whichever check it met
 }

@@ -88,7 +88,7 @@ public static class Authorization
         { Class: CallerClass.Session, Launch: not null } => Who.Launched,
         { Class: CallerClass.Session } => Who.Session,
         { Class: CallerClass.Service } => Who.Service,
-        { Class: CallerClass.RemoteHuman } => Who.Remote,
+        { Class: CallerClass.RemoteHuman, RemoteDevice: not null } => Who.Remote,
         _ => Who.None,
     };
 

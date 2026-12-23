@@ -1342,7 +1342,7 @@ Whenever Sindri runs, it opens a second port on `127.0.0.1` (default 7411, `AW_S
 | `sindri remote revoke <device> [--json]` | Revokes the device and ends its open connections. `POST /sindri/remote/devices/{id}/revoke`. | 0 ok, 1 not running, 2 refused or `SND-REMOTE-007` |
 | `sindri serve install-daemon [--remove] [--dry-run]` | macOS: installs or removes the launchd job that runs `sindri serve` at login. In process. | 0 ok, 1 `launchctl` failed, 2 usage or not macOS (`SND-REMOTE-006`) |
 
-The four writes are the owner's. An agent session and a paired device get `SND-AUTH-002`.
+`off` and `revoke` are open to a person and to every agent session. `status`, `on` and `pair` are open to a person and to a session that sends this start's token, so not to a sandboxed one (`SND-AUTH-002`). A paired device gets `SND-AUTH-002` for all five.
 
 The remote port serves these routes of its own. A paired device also reaches the API routes on the allow list in `RemoteScope`.
 
@@ -1354,7 +1354,7 @@ The remote port serves these routes of its own. A paired device also reaches the
 | `POST /app/ticket` | the device | `{ticket, expiresAt}`: one WebSocket on the named path within 30 seconds. |
 | `GET /app/session` | the device | `{deviceId, name}` of the calling device. |
 
-Ledger table `paired_devices` (migration 0028) holds each device's id, name, credential hash and times. A device unused for 30 days has to pair again. `pair_codes` holds each code's hash, its expiry and its failed tries. `remote_state` holds on or off. `remote_install` holds the install id.
+Ledger table `paired_devices` (migration 0032) holds each device's id, name, credential hash and times. A device unused for 30 days has to pair again. `pair_codes` holds each code's hash, its expiry and whether it was used or burned. `remote_state` holds on or off. `remote_install` holds the install id.
 
 ## Outcome cohort contract (issue 5262, PR 1)
 

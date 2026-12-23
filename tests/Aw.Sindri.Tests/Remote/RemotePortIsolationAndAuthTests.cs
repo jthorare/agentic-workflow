@@ -290,7 +290,8 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         var (id, credential) = await host.Device("status phone");
 
         var status = await host.Owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(host.Token.Value)));
-        var session = await host.Owner.Ask(CallerRequests.Get("/sindri/remote", ("X-Sindri-Caller", "session"), ("X-Sindri-Repo", "aw")));
+        var session = await host.Owner.Ask(CallerRequests.Get("/sindri/remote", ("X-Sindri-Caller", "session"), ("X-Sindri-Repo", "aw"), (SindriHeaders.Token, host.Token.Value)));
+        var sandboxed = await host.Owner.Ask(CallerRequests.Get("/sindri/remote", ("X-Sindri-Caller", "session"), ("X-Sindri-Repo", "aw")));
 
         var root = JsonDocument.Parse(status.Body).RootElement;
         Assert.Equal((true, true, host.RemotePort), (root.GetProperty("enabled").GetBoolean(), root.GetProperty("listening").GetBoolean(), root.GetProperty("remotePort").GetInt32()));
@@ -300,7 +301,8 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         Assert.Contains(id.Value, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(credential, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(RemoteSecrets.Hash(credential), status.Body, StringComparison.Ordinal);
-        Assert.Equal(HttpStatusCode.OK, session.Status);   // a session may read it too (owner decision), and still sees no credential
+        Assert.Equal(HttpStatusCode.OK, session.Status);   // an unsandboxed session may read it too, and still sees no credential
+        Assert.Equal("SND-AUTH-002", sandboxed.Code);
         Assert.DoesNotContain(credential, session.Body, StringComparison.Ordinal);
     }
 }

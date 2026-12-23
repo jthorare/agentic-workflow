@@ -21,8 +21,7 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
             return refused;
         }
 
-        // why: a sandboxed session can leave every launch header off, so headers can't decide; only a caller proven to read Sindri's home gets a code, and a sandbox can't
-        if (callers.Current is not { Class: CallerClass.Human } and not { HoldsHomeToken: true })
+        if (!UnsandboxedCaller.Proven(callers))
         {
             return SindriErrors.AuthRefused.With(
                 "Sindri can't tell that this caller runs outside a sandbox, so it makes no pair code: a sandboxed session could pair itself and get out (fix: run 'sindri remote pair' in your own terminal, or in an agent session that isn't sandboxed)");
@@ -37,6 +36,12 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
         if (!state.Value.Enabled)
         {
             return SindriErrors.RemoteOff.With("Remote access is off, so a code couldn't be used (fix: sindri remote on)");
+        }
+
+        if (!listener.Listening)
+        {
+            // why: the tunnel lines name the port; while it is closed, whatever holds it would get the code
+            return SindriErrors.RemoteOff.With(listener.ClosedReason ?? "the remote port is still opening, so no pair code is made yet (fix: run this again)");
         }
 
         var code = RemoteSecrets.NewCode(entropy);

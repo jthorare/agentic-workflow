@@ -69,7 +69,8 @@ public sealed class RemoteSessionTests(RemoteHost host) : IClassFixture<RemoteHo
         Assert.Equal(HttpStatusCode.OK, (await host.On()).Status);
         var (id, credential) = await host.Device();
         var session = Session(claimsToBeTheHuman);
-        Assert.Equal(HttpStatusCode.OK, (await host.Owner.Ask(CallerRequests.Get("/sindri/remote", session))).Status);
+        // only a session that sends this start's token reads the status; off and revoke need no proof
+        Assert.Equal(claimsToBeTheHuman ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await host.Owner.Ask(CallerRequests.Get("/sindri/remote", session))).Status);
 
         Assert.Equal(HttpStatusCode.OK, (await host.Owner.Ask(CallerRequests.Post($"/sindri/remote/devices/{id.Value}/revoke", json: null, session))).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await host.Remote.Ask(CallerRequests.Get("/sindri/status", RemoteHost.Bearer(credential)))).Status);
