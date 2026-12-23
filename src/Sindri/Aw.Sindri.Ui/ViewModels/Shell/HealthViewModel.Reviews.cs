@@ -25,7 +25,8 @@ internal sealed partial class HealthViewModel
         || type.StartsWith("profile.", StringComparison.Ordinal)
         || type.StartsWith("mcp.", StringComparison.Ordinal)
         || type.StartsWith("recipe.registration.", StringComparison.Ordinal)
-        || type is "job.waiting" or "job.resumed";
+        || string.Equals(type, "job.waiting", StringComparison.Ordinal)
+        || string.Equals(type, "job.resumed", StringComparison.Ordinal);
 
     private void CountSetupEvent(string type)
     {
