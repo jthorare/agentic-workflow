@@ -6,9 +6,13 @@ Each JSON file contains the operations applied with Sindri's `workflow_apply_ops
 | --- | --- | --- |
 | event-pr-review-comment | comment | Validated and active |
 | event-pr-conflict | conflict | Validated and active |
-| event-pr-ci-failed | checks | Validated and active |
+| event-pr-ci-failed | checks | Active, but its filter never matched (#5974) |
 
-Each workflow keeps its existing checkout mapping to `agentic-workflow`. The filters admit PRs by `jthorare` in `jthorare/agentic-workflow` before placement. The checks trigger also requires a failure.
+Each workflow keeps its existing checkout mapping to `agentic-workflow`. The filters admit PRs by `jthorare` in `jthorare/agentic-workflow` before placement.
+
+The checks trigger also requires `conclusion == "red"`. A `github.pr.checks` event says `red` or `green` for the whole head. GitHub's own words for one check run, such as `failure`, never appear in it.
+Revision 2 of `event-pr-ci-failed` asked for `failure`. Apply the corrected file with `--base` set to the current revision.
+
 The comment trigger also skips a pull request that was closed or merged when the poll read the comment (`prState`, #5825).
 That clause is in the file but not yet live: once this build is installed, apply it with `--base` set to the current revision.
 
