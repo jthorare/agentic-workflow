@@ -58,6 +58,8 @@ internal static class PhoneFixtures
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
+        ["9-mate"] = () => Home(LinkState.Connected(7415), "Mate"),
+        ["9b-mate-restart"] = MateAsking,
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), sample: new Sample(Empty: true)),
@@ -122,6 +124,13 @@ internal static class PhoneFixtures
         return view;
     }
 
+    private static HomeViewModel MateAsking()
+    {
+        var home = Home(LinkState.Connected(7415), "Mate");
+        ((Phone.Mate.PhoneMateViewModel)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Act.Execute(parameter: null);
+        return home;
+    }
+
     // The page of one card, with what its agent said and did.
     private static HomeViewModel Opened(string replies, string card = "card_1", Action<CardTalk>? then = null)
     {
@@ -146,7 +155,7 @@ internal static class PhoneFixtures
         var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Label == "Wall" ? CannedWall(context, sample.Older) : k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample.Older) ?? k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -156,6 +165,14 @@ internal static class PhoneFixtures
         home.Follow(state);
         return home;
     }
+
+    // The tabs that would reach the computer draw made-up data instead.
+    private static IPhoneTab? SampleTab(string label, PhoneTabContext context, bool older) => label switch
+    {
+        "Wall" => CannedWall(context, older),
+        "Mate" => MateFixtures.Running(),
+        _ => null,
+    };
 
     // A tap that didn't count, with its reason under the cards.
     private static HomeViewModel NotSent(HomeViewModel home, string why)
