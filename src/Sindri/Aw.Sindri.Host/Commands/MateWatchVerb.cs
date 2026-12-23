@@ -36,7 +36,11 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return 2;
         }
 
-        var answer = await Ask("/sindri/mate/events" + parsed.Query, ct).ConfigureAwait(false);
+        if (await Ask(parsed.After, parsed.For, ct).ConfigureAwait(false) is not { } answer)
+        {
+            return 1;
+        }
+
         if (answer.IsError)
         {
             _ = await output.Error(answer.Error).ConfigureAwait(false);
@@ -51,21 +55,42 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
         return parsed.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Render(answer.Value.Value), 0).ConfigureAwait(false);
     }
 
-    // the same cursor is safe to send again: what it acknowledges stays acknowledged, and a batch nobody received is replayed
-    private async Task<Result<ApiAnswer<MateBatch>>> Ask(string route, CancellationToken ct)
+    // the same cursor is safe to send again: what it acknowledges stays acknowledged, and a batch nobody received is replayed.
+    // Null when --for passed during an outage: it is one limit for the whole watch, not one per try.
+    private async Task<Result<ApiAnswer<MateBatch>>?> Ask(string? after, TimeSpan? limit, CancellationToken ct)
     {
         var since = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var down = await ensureRunning(false, ct).ConfigureAwait(false);
-            var answer = down is null ? await client.Get<MateBatch>(route, ct).ConfigureAwait(false) : down;
-            if (!answer.IsError || ExitCode(answer.Error) != 4 || TimeProvider.System.GetElapsedTime(since) >= _patience)
+            var left = limit - TimeProvider.System.GetElapsedTime(since);
+            if (left <= TimeSpan.Zero)
+            {
+                return null;
+            }
+
+            var answer = down is null ? await client.Get<MateBatch>(Route(after, left), ct).ConfigureAwait(false) : down;
+            var elapsed = TimeProvider.System.GetElapsedTime(since);
+            if (!answer.IsError || ExitCode(answer.Error) != 4 || elapsed >= _patience)
             {
                 return answer;
             }
 
+            if (limit - elapsed <= _pause)
+            {
+                return null;
+            }
+
             await Task.Delay(_pause, TimeProvider.System, ct).ConfigureAwait(false);
         }
+    }
+
+    // why: whole seconds, rounded up, so a try never asks for 0
+    private static string Route(string? after, TimeSpan? left)
+    {
+        string?[] query = [after, left is { } rest ? string.Create(CultureInfo.InvariantCulture, $"for={(long)Math.Ceiling(rest.TotalSeconds)}") : null];
+        var joined = string.Join('&', query.OfType<string>());
+        return joined.Length == 0 ? "/sindri/mate/events" : "/sindri/mate/events?" + joined;
     }
 
     private static int ExitCode(Error error)
@@ -105,7 +130,7 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
         return text.ToString();
     }
 
-    private static (string Query, bool Json)? Parse(string[] args)
+    private static (string? After, TimeSpan? For, bool Json)? Parse(string[] args)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < args.Length; i++)
@@ -118,17 +143,17 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             }
         }
 
-        var query = new List<string>();
-        if (!values.ContainsKey("--until-event") || !AddAfter(values, query) || !AddFor(values, query))
+        if (!values.ContainsKey("--until-event") || !After(values, out var after) || !For(values, out var limit))
         {
             return null;
         }
 
-        return (query.Count == 0 ? string.Empty : "?" + string.Join('&', query), values.ContainsKey("--json"));
+        return (after, limit, values.ContainsKey("--json"));
     }
 
-    private static bool AddAfter(Dictionary<string, string> values, List<string> query)
+    private static bool After(Dictionary<string, string> values, out string? query)
     {
+        query = null;
         if (!values.TryGetValue("--after", out var text))
         {
             return true;
@@ -139,13 +164,14 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return false;
         }
 
-        query.Add(string.Create(CultureInfo.InvariantCulture, $"after={after}"));
+        query = string.Create(CultureInfo.InvariantCulture, $"after={after}");
         return true;
     }
 
     // '30s', '5m' or '2h'
-    private static bool AddFor(Dictionary<string, string> values, List<string> query)
+    private static bool For(Dictionary<string, string> values, out TimeSpan? limit)
     {
+        limit = null;
         if (!values.TryGetValue("--for", out var text))
         {
             return true;
@@ -157,7 +183,7 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return false;
         }
 
-        query.Add(string.Create(CultureInfo.InvariantCulture, $"for={(long)count * unit}"));
+        limit = TimeSpan.FromSeconds((long)count * unit);
         return true;
     }
 }

@@ -30,9 +30,11 @@ export AW_STATE_DIR="$AW_STATE_ROOT"   # so the install scripts setup.sh runs se
 # to the real file (a symlink is followed, so a dotfiles link stays one) and moved over it, so a failure leaves the old file.
 # Usage: aw_replace_json <config> <candidate>. Returns 1 and leaves the config alone otherwise.
 aw_replace_json() {
-  local file="$1" next="$2" link staged
+  local file="$1" next="$2" link staged hops=0
   jq -es 'length == 1 and (.[0] | type == "object")' "$next" >/dev/null 2>&1 || return 1
   while [ -L "$file" ]; do
+    hops=$((hops + 1))
+    [ "$hops" -le 40 ] || return 1   # a circular link never ends
     link="$(readlink "$file")" || return 1
     case "$link" in /*) file="$link" ;; *) file="$(dirname "$file")/$link" ;; esac
   done
