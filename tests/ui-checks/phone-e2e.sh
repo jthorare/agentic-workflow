@@ -360,15 +360,28 @@ needs_you() { prove_get /sindri/needs-you; }
 two_waiting() { [ "$(needs_you | jq '[.rows[] | select(.id | startswith("question:"))] | length')" = 2 ]; }
 one_answered() { [ "$(needs_you | jq '[.rows[] | select(.id | startswith("question:"))] | length')" = 1 ]; }
 
+# in_card <question> <driver search args>: the id of the first such control below that question's text. The order of the cards is not fixed.
+in_card() {
+  local top question="$1"
+  shift
+  top="$(d search --contains "$question" --limit 50 2> /dev/null | jq -r 'first(.matches[] | select(.visible)) | .y // empty')"
+  [ -n "$top" ] || return 1
+  d search "$@" --limit 50 2> /dev/null | jq -er --argjson top "$top" '[.matches[] | select(.visible and .y > $top)] | sort_by(.y) | .[0].id // empty'
+}
+
 step_needs_you() {
+  local box send
   seed_question
   wait_until 60 two_waiting || { miss "the two workflow questions never reached GET /sindri/needs-you (see $OUT/wf-run.log)"; return 1; }
   needs_you > "$OUT/needs-you.json"
-  tap "Needs You" && see "Send answer" 20000 && snap 11-needs-you || return 1
-  d type --type TextBox --value "Use 7411" --replace > /dev/null 2>&1 || { miss "can't type in the answer box"; return 1; }
+  tap "Needs You" && see "Which port should the remote server use?" 20000 && see "Ship the release?" 20000 && snap 11-needs-you || return 1
+  box="$(in_card "Which port should the remote server use?" --type TextBox)" || { miss "no answer box under the question about the port"; return 1; }
+  d type --node-id "$box" --value "Use 7411" --replace > /dev/null 2>&1 || { miss "can't type in the answer box"; return 1; }
   snap 12-needs-you-typed
-  tap "Send answer" || return 1
+  send="$(in_card "Which port should the remote server use?" --type Button --text "Send answer")" || { miss "no 'Send answer' under the question about the port"; return 1; }
+  d click --node-id "$send" > /dev/null 2>&1 || { miss "can't tap 'Send answer'"; return 1; }
   wait_until 30 one_answered || { miss "the answer never reached Sindri"; return 1; }
+  needs_you | jq -e '[.rows[].id | select(startswith("question:phone-ask@"))] | length == 0' > /dev/null || { miss "the answer went to the other question"; return 1; }
   snap 13-needs-you-answered
   grep -q '^owner-check' <(tail -n 3 "$PHONE_HOST_LOG") || { miss "a yes-capable answer didn't ask for the owner"; return 1; }
 }
@@ -382,7 +395,9 @@ step_needs_you_choice() {
 # Half an answer, then an event on that computer. The last part is typed without naming a box, so it only lands if the box kept the focus.
 step_typing_survives_event() {
   local spec='{"slug":"phone-second","spec":{"version":1,"name":"Phone second","nodes":[{"id":"start","type":"manual","config":{}},{"id":"ask","type":"ask_owner","config":{"question":"Which day do we ship?"}}],"edges":[{"from":"start","to":"ask"}]}}'
-  d type --type TextBox --value "Half an ans" --replace > /dev/null 2>&1 || { miss "can't type in the answer box"; return 1; }
+  local box
+  box="$(in_card "Ship the release?" --type TextBox)" || { miss "no answer box under 'Ship the release?'"; return 1; }
+  d type --node-id "$box" --value "Half an ans" --replace > /dev/null 2>&1 || { miss "can't type in the answer box"; return 1; }
   prove_post /sindri/workflows "$spec" > "$OUT/wf-second.json"
   cli wf activate phone-second >> "$OUT/wf-run.log" 2>&1
   cli wf run phone-second --json >> "$OUT/wf-run.log" 2>&1
