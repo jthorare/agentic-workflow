@@ -140,11 +140,22 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="session">The session's ref.</param>
     internal void Select(string session)
     {
-        _selected = session;
-        Sync();
+        var at = IndexOf(session);
+        if (at >= 0)
+        {
+            Pick(session, _sessions[FirstShown(at)].Ref);
+        }
+    }
 
-        // an ended session nobody looks at any more leaves the row at once
-        _ = _sessions.RemoveAll(s => string.Equals(s.State, Ended, StringComparison.Ordinal) && !_terminals.Exists(t => string.Equals(t.Ref, s.Ref, StringComparison.Ordinal)));
+    // why: ended rows left behind go before the panes are worked out, or a pane would open and close again as they leave
+    private void Pick(string session, string first)
+    {
+        if (!string.Equals(first, _first, StringComparison.Ordinal))
+        {
+            _ = _sessions.RemoveAll(s => string.Equals(s.State, Ended, StringComparison.Ordinal) && !string.Equals(s.Ref, session, StringComparison.Ordinal));
+        }
+
+        (_selected, _first) = (session, first);
         Sync();
     }
 
@@ -163,9 +174,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
         var next = Math.Max(0, from + (by * _columns));
         if (next != from && next < _sessions.Count)
         {
-            var session = _sessions[next].Ref;
-            _first = session;
-            Select(session);
+            Pick(_sessions[next].Ref, _sessions[next].Ref);
         }
     }
 
@@ -175,7 +184,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     private int FirstShown(int at)
     {
         var first = IndexOf(_first);
-        return first >= 0 && at >= first && at < first + _columns ? first : at - (at % _columns);
+        return first >= 0 && at >= first && at < first + _columns && first + _columns <= _sessions.Count ? first : at - (at % _columns);
     }
 
     public void Dispose() => Hide();
