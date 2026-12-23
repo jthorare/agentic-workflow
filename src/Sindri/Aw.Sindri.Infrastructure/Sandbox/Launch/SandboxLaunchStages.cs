@@ -55,7 +55,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)) { Facts = SandboxFactProbe.Probe(request.RepoPath, common, request.Worktree, await WorktreeRoot(request.RepoPath, cancellationToken).ConfigureAwait(false)) },
             RunNamespace(request), request.Step?.Policy, request.Attended,
             request.StepTimeout, LongMax: request.Skill is null ? LongMax(loaded) : null, SlotHeld: false,   // why: a skill launch skips the longMax cap, its state timeout is the only bound (RCP-SKILL-001); the heavy-slot fact is not on the launch request
-            new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()),
+            new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()) { RemotePort = inputs.RemotePort() },
             host, settings, prepared.Value)
         {
             Learn = new LearnContext(history, clock.GetUtcNow()),

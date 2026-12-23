@@ -118,6 +118,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             FreeText = payload.FreeText,
             Observed = payload.Observed,
             Recommended = payload.Recommended,
+            AskedInTerminal = payload.Launch is not null,
         };
     }
 

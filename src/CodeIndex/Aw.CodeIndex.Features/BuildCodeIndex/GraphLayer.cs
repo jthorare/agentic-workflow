@@ -14,27 +14,15 @@ namespace Aw.CodeIndex.Features.BuildCodeIndex;
 /// <param name="clock">The time source.</param>
 /// <param name="scrubber">Scrubs each graph symbol's source text before it is stored.</param>
 /// <param name="graph">The graph layer's tool, or null where none is registered (the layer is then unavailable).</param>
-public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBodyScrubber scrubber, IGraphRunner? graph = null)
+public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBodyScrubber scrubber, IGraphRunner? graph = null)
 {
     private const int EdgeBatch = 5_000;
 
     private static readonly string[] _layerCodes = [CodeIndexErrors.NoSandbox.Code, CodeIndexErrors.GraphUnavailable.Code, CodeIndexErrors.PinMismatch.Code];
 
-    /// <summary>
-    /// The graph layer (spec §5.5, §5.7): graphify on the whole snapshot, its nodes in files no parser covers stored as graph symbols and its call edges merged
-    /// as 'graphify' edges. A snapshot with no code file is ok with nothing to index, and the tool never runs. A tool that is missing, unsandboxed, off the pin or failed leaves the layer unavailable with its code and no stale edge; one that timed out leaves the last good graph in place; only a
-    /// failure of the index file itself fails the build.
-    /// </summary>
-    /// <param name="build">The build file.</param>
-    /// <param name="request">The build request.</param>
-    /// <param name="code">The snapshot's code files.</param>
-    /// <param name="cancellationToken">Cancels the layer.</param>
-    /// <returns>The layer's row for the caller to record; an error only when the index file cannot be written.</returns>
-    public async ValueTask<Result<LayerRecord>> Run(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
+    // The tool's turn: nothing of the last graph could be kept (GraphLayer.Kept.cs).
+    private async ValueTask<Result<LayerRecord>> RunTool(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(build);
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(code);
         var now = clock.GetUtcNow();
         if (!request.Repo.Settings.Graph.Enabled)
         {
@@ -69,7 +57,7 @@ public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBody
 
         var (planned, unread) = merged.Value;
         var detail = string.Create(CultureInfo.InvariantCulture, $"{planned.Files.Sum(f => f.Symbols.Count)} symbols, {planned.Edges.Count} calls, {ran.Value.Dropped + planned.Dropped} dropped{(unread > 0 ? $", {unread} files without text" : string.Empty)}");
-        return new LayerRecord(LayerName.Graph, request.Commit.Value, LayerState.Ok, Code: null, detail, now);
+        return new LayerRecord(LayerName.Graph, Stamp(graph), LayerState.Ok, Code: null, detail, now);
     }
 
     // A failed run empties the graph, so a layer that is not ok never serves an edge of an earlier build, except a run that ran out of time:

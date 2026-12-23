@@ -99,7 +99,7 @@ internal sealed class TerminalInput
         where T : Button
     {
         (button.Focusable, button.MinHeight, button.MinWidth, button.Padding, button.Margin) = (false, 44, 0, new Thickness(0), new Thickness(1));
-        (button.HorizontalAlignment, button.HorizontalContentAlignment, button.VerticalContentAlignment) = (HorizontalAlignment.Stretch, HorizontalAlignment.Center, VerticalAlignment.Center);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
         AutomationProperties.SetName(button, name);
         return button;
     }

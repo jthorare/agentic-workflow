@@ -81,7 +81,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton(static provider => new GraphRunBoardOutcome(provider.GetService<IBoardRunOutcomes>(), provider.GetRequiredService<ILogger<GraphRunBoardOutcome>>()))
             .AddSingleton<GraphRunAftermath>()
             .AddSingleton(static provider => new GraphRunBudget(provider.GetService<IRunBudgetSource>(), provider.GetService<IFrozenRunBudgets>()))
-            .AddSingleton<GraphRunActivities>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
+            .AddSingleton<GraphRunActivities>().AddSingleton<ViewsCatchUp>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
     }
 
     // why: a test run walks these same blocks through ports that record their writes (spec 2026-11-12 §5.1), so the live registry is never a second copy; a read-only port (the clock, the code runner, the result reader, the loop limits) is passed as it is
@@ -104,7 +104,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
              .. GraphBlockRegistry.LinearStateBlocks(GraphFence.LinearState(provider.GetRequiredService<ILinearStatePort>())),   // 'linear_move_state' (boards REQ-9, REQ-10): behind the card's gate
              .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance),   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop
              .. GraphBlockRegistry.MetaGateBlocks(GraphFence.MetaGate(provider.GetRequiredService<IMetaGatePort>())),
-             .. GraphBlockRegistry.GateBlocks(GraphFence.CommandGate(new ReceiptedCommandGate(provider.GetRequiredService<ICommandGatePort>(), provider.GetService<Core.Graph.Timers.ICommandReceipts>())), provider.GetRequiredService<TimeProvider>())]);   // 'invariant_gate', 'command_gate' (a test run starts no process) and 'schedule_once' (issue 5514)   // 'meta_gate_run' (D12): a test run records gate-run and merge-run
+             .. GraphBlockRegistry.GateBlocks(GraphFence.CommandGate(new ReceiptedCommandGate(provider.GetRequiredService<ICommandGatePort>(), provider.GetService<Core.Graph.Timers.ICommandReceipts>())), provider.GetRequiredService<Core.Remote.IOwnerDevices>(), provider.GetRequiredService<TimeProvider>())]);   // 'invariant_gate', 'command_gate' (a test run starts no process) and 'schedule_once' (issue 5514)   // 'meta_gate_run' (D12): a test run records gate-run and merge-run
 
     // Engine P8 U3: LaunchAgentStep, WatchAgentStep, CloseAgentStep and what they use, and the worker's set of activity classes.
     private static IServiceCollection AddAgentRuntime(this IServiceCollection services)

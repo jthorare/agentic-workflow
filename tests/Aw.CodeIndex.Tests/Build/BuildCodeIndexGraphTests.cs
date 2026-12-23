@@ -190,7 +190,7 @@ public sealed class BuildCodeIndexGraphTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task The_graph_tool_gets_the_filtered_code_files_of_the_commit_and_the_layer_is_stamped_with_it()
+    public async Task The_graph_tool_gets_the_filtered_code_files_of_the_commit_and_the_layer_is_stamped_with_the_tools_pin()
     {
         var tool = new FakeGraphRunner { Graph = _graph };
         var harness = new BuildHarness { Graph = tool };
@@ -202,7 +202,7 @@ public sealed class BuildCodeIndexGraphTests
         Assert.Equal(["src/a.ts"], request.Files.Select(f => f.Path), StringComparer.Ordinal);
         Assert.Equal(BuildHarness.First, request.Commit);
         var header = await harness.Header();
-        Assert.Equal(BuildHarness.First.Value, header!.Layers.Single(l => l.Layer == LayerName.Graph).Stamp);
+        Assert.StartsWith(tool.Pin + "/m", header!.Layers.Single(l => l.Layer == LayerName.Graph).Stamp, StringComparison.Ordinal);
         Assert.Equal(LayerState.Ok, report.Layers.Single(l => l.Layer == LayerName.Graph).State);
     }
 
