@@ -57,6 +57,13 @@ may_run_prs() { ! has_release || [ "$let_apps_read_key" = 1 ]; }
 shared_text() {
   echo "this macOS user holds the TestFlight release (its key, config or hourly agent), and a pull request's app in the simulator can read it. Run the box as another macOS user (docs/ios/mac-box.md), or set LET_PR_APPS_READ_MY_RELEASE_KEY=1 in $CONF"
 }
+# gh_push_scopes: the scopes of gh's token when they let it push code, else nothing. Only classic and sign-in tokens list
+# their scopes. A fine-grained one says nothing about itself, so nothing is guessed.
+gh_push_scopes() {
+  local u
+  u=$(gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Oo][Aa]uth-[Ss]copes: *//p')
+  case ", $u," in *", repo,"* | *", public_repo,"*) printf '%s\n' "$u" ;; esac
+}
 # shared_warnings: what else this user holds that such an app can read. Many people have these, so it is said, not refused.
 shared_warnings() {
   if has_release && may_run_prs; then echo "WARNING: LET_PR_APPS_READ_MY_RELEASE_KEY=1: a pull request's app in the simulator can read the TestFlight release's key"; fi
@@ -166,6 +173,24 @@ sandbox_tools() {
     case $t in xcodebuild) a="-version" ;; xcrun) a="--find actool" ;; *) a="--version" ;; esac
     # shellcheck disable=SC2086
     if "$t" $a >/dev/null 2>&1 && ! boxed "$t" $a >/dev/null 2>&1; then echo "$t does not run under Seatbelt"; return 1; fi
+  done
+}
+
+# sim_shot UDID FILE: a picture of the simulator's lit screen. An iPhone Duo has two screens and simctl shoots the inner one, which is black
+# while the phone is closed. So with two screens it takes the first one that is not blank.
+# simctl's own words stay on stderr: the walk reports the last line when a picture fails.
+sim_shot() {
+  local d all
+  all=$(xcrun simctl io "$1" enumerate 2>/dev/null | awk '
+    /^Port:/ { if (fb && cls == "0") print u; u = ""; fb = 0; cls = "" }
+    /UUID:/ && u == "" { u = $2 }
+    /Port Identifier: com.apple.framebuffer.display/ { fb = 1 }
+    /Display class:/ { cls = $3 }
+    END { if (fb && cls == "0") print u }')
+  if [ "$(echo "$all" | grep -c .)" -lt 2 ]; then xcrun simctl io "$1" screenshot "$2" >/dev/null; return; fi
+  for d in $all; do
+    xcrun simctl io "$1" screenshot --display="$d" "$2" >/dev/null || return 1
+    python3 -I "$HERE/report.py" blank "$2" || return 0
   done
 }
 

@@ -72,38 +72,39 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         }
 
         var found = new List<CardReplyTarget>();
-        foreach (var node in nodes.Value.Where(static n => n.Status == NodeRunStatus.Waiting))
+        // why: the workflow leaves an 'ask_owner' node 'running' while it waits, so the posted question says whether a node asks, not its status (issue 5813)
+        foreach (var node in nodes.Value.Where(static n => n.Status is NodeRunStatus.Running or NodeRunStatus.Waiting))
         {
             var answer = new GraphAnswer(run.Id, node.NodeId, Text: null, Choice: null, By: string.Empty) { Item = node.ItemIndex > 0 ? node.ItemIndex : null };
-            var asked = await ledger.ByKey(QuestionAsks.Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
-            var answered = await ledger.ByKey(QuestionAsks.Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
-            if (asked.IsError || answered.IsError)
+            var asked = await new QuestionAsks(views, ledger, events).Open(answer, cancellationToken).ConfigureAwait(false);
+            if (asked.IsError)
             {
-                return asked.IsError ? asked.Error : answered.Error;
+                return asked.Error;
             }
 
-            if (asked.Value is null || answered.Value is not null)
+            if (asked.Value is not { } open)
             {
                 continue;
             }
 
-            var payload = events.Payload<WorkflowQuestionPayload>(asked.Value);
-            if (payload.IsError)
-            {
-                return payload.Error;
-            }
-
-            var canonical = QuestionAsks.Key("ask", answer);
-            found.Add(new CardReplyTarget(QuestionRoute, canonical, Token(QuestionRoute, canonical, asked.Value.Sequence), string.Empty)
-            {
-                Answer = answer,
-                QuestionSequence = asked.Value.Sequence,
-                Question = payload.Value.Question,
-                Choices = payload.Value.Choices,
-            });
+            found.Add(Asked(answer, open.Sequence, open.Payload));
         }
 
         return Results.Success<IReadOnlyList<CardReplyTarget>>(found);
+    }
+
+    private static CardReplyTarget Asked(GraphAnswer answer, long sequence, WorkflowQuestionPayload payload)
+    {
+        var canonical = QuestionAsks.Key("ask", answer);
+        return new CardReplyTarget(QuestionRoute, canonical, Token(QuestionRoute, canonical, sequence), string.Empty)
+        {
+            Answer = answer,
+            QuestionSequence = sequence,
+            Question = payload.Question,
+            Choices = payload.Choices,
+            Observed = payload.Observed,
+            Recommended = payload.Recommended,
+        };
     }
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)

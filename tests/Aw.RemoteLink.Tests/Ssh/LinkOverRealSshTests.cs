@@ -2,10 +2,10 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features.Answers;
-using Aw.RemoteLink.Infrastructure.Http;
 using Aw.RemoteLink.Infrastructure.Ssh;
 using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Http;
+using Aw.Sindri.Ui.Phone.Http;
 
 namespace Aw.RemoteLink.Tests.Ssh;
 
@@ -27,6 +27,52 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
         _http.Dispose();
         _key.Dispose();
         await _sindri.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Over_the_ssh_program_it_pairs_once_and_a_reconnect_never_pairs()
+    {
+        using var server = await ScratchSshd.Start(_key);
+        using var own = new OwnSsh(server);
+        await Sindri(server);
+        await using var link = Link(server, own.Transport);
+
+        Assert.Equal(LinkPhase.CheckingHostKey, (await link.Connect(Ct)).Value.Phase);
+        var connected = (await link.TrustHostKey(Ct)).Value;
+        Assert.True(connected.Phase == LinkPhase.Connected, $"{connected}\n{server.Log}");
+
+        for (var drop = 1; drop <= 3; drop++)
+        {
+            server.Cut();
+            await Until(() => _observer.Phases.Where(static p => p == LinkPhase.Connected).Skip(drop).Any());
+        }
+
+        _ = Assert.Single(_sindri.Asked, static a => a.StartsWith("POST /app/pair", StringComparison.Ordinal));
+
+        // With the credential gone a reconnect has nothing to sign in with. It must stop and not pair.
+        var stored = await _secrets.Load(link.Computer.Id, Ct);
+        await _secrets.Save(link.Computer.Id, stored with { Credential = null }, Ct);
+        server.Cut();
+        await Until(() => link.State.Phase == LinkPhase.Failed);
+        Assert.Equal(LinkFailure.AccessEnded, link.State.Failure);
+        _ = Assert.Single(_sindri.Asked, static a => a.StartsWith("POST /app/pair", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Over_the_ssh_program_a_key_that_known_hosts_lost_ends_the_reconnect()
+    {
+        using var server = await ScratchSshd.Start(_key);
+        using var own = new OwnSsh(server);
+        await Sindri(server);
+        await using var link = Link(server, own.Transport);
+        _ = await link.Connect(Ct);
+        Assert.Equal(LinkPhase.Connected, (await link.TrustHostKey(Ct)).Value.Phase);
+
+        own.Know(own.PublicKey("stranger"));
+        server.Cut();
+        await Until(() => link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.KnownHostsRefused, link.State.Failure);
     }
 
     [Fact]
@@ -97,10 +143,10 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
         return Task.CompletedTask;
     }
 
-    private ComputerLink Link(ScratchSshd server)
+    private ComputerLink Link(ScratchSshd server, ISshTransport? transport = null)
     {
         var typed = A.Computer().Build() with { Host = "127.0.0.1", Port = server.Port, User = Environment.UserName };
-        var ports = new LinkPorts(new SshNetTransport(TimeProvider.System), _http, _secrets, _key, new SindriAnswerParser());
+        var ports = new LinkPorts(transport ?? new SshNetTransport(TimeProvider.System), _http, _secrets, _key, new SindriAnswerParser());
         return new ComputerLink(typed, ports, new LinkEnvironment(_observer, TimeProvider.System, "phone"));
     }
 }

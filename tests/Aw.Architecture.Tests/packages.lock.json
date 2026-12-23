@@ -905,6 +905,16 @@
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.sindri.ui.phone": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.4, 12.1.4]",
+          "Avalonia.Fonts.Inter": "[12.1.4, 12.1.4]",
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Aw.Sindri.Ui": "[1.0.0, )"
+        }
+      },
       "aw.sindri.workflows": {
         "type": "Project",
         "dependencies": {
@@ -996,6 +1006,9 @@
           "Aw.Judge.Infrastructure": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Telemetry": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Aw.RemoteLink.Features": "[1.0.0, )",
+          "Aw.RemoteLink.Infrastructure": "[1.0.0, )",
           "Aw.Sindri.Core": "[1.0.0, )",
           "Aw.Sindri.Features": "[1.0.0, )",
           "Aw.Sindri.Infrastructure": "[1.0.0, )",

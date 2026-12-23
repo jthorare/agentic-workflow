@@ -40,7 +40,8 @@ internal sealed class Interrupt : IDisposable
     /// <returns>True for a following verb.</returns>
     public static bool Streams(string[] args) =>
         FollowsJob(args) || (args is ["workflow", "events", .. var rest] && rest.Contains("--follow", StringComparer.Ordinal))
-        || (args is ["status", .. var follow] && follow.Contains("--follow", StringComparer.Ordinal));
+        || (args is ["status", .. var follow] && follow.Contains("--follow", StringComparer.Ordinal))
+        || args is ["remote", "connect", ..];   // the keeper ends its own ssh on Ctrl-C and SIGTERM (Ph11)
 
     /// <summary>Whether <paramref name="args"/> is 'services run', 'index sync', 'library sync', 'index embed', 'context sources sync', 'context map build', 'context map refresh', 'context eval backtest', 'context pin set', 'context pin remove', 'context page set', 'context page remove', 'launch probe', 'repo add' or 'repo onboard' without --detach: it follows its job, so the first Ctrl-C cancels the job and the second leaves.</summary>
     /// <param name="args">The command line.</param>

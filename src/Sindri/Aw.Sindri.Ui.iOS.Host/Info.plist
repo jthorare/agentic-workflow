@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- The bundle id, the version and the build number come from the project's properties, so they are not here. ITSAppUsesNonExemptEncryption is
+     left out on purpose: the owner answers that question first. -->
+<dict>
+  <key>LSRequiresIPhoneOS</key>
+  <true/>
+  <key>UIDeviceFamily</key>
+  <array>
+    <integer>1</integer>
+  </array>
+  <key>UIRequiredDeviceCapabilities</key>
+  <array>
+    <string>arm64</string>
+  </array>
+  <key>UILaunchScreen</key>
+  <dict/>
+  <key>UIUserInterfaceStyle</key>
+  <string>Dark</string>
+  <key>UISupportedInterfaceOrientations</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+  </array>
+  <key>NSFaceIDUsageDescription</key>
+  <string>Sindri asks for Face ID before it shows your computers.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Sindri connects to your computers on your own network.</string>
+</dict>
+</plist>

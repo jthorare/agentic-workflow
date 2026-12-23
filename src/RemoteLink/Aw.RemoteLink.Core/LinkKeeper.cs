@@ -35,7 +35,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                     return;
                 }
 
-                var next = await Reconnect(stop).ConfigureAwait(false);
+                var next = await Reconnect(end.Detail, stop).ConfigureAwait(false);
                 if (next is null)
                 {
                     ended = true;
@@ -184,17 +184,17 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             CheckKind.Ok => ProbeResult.Good,
             CheckKind.Lost => ProbeResult.AccessEnded,
             CheckKind.NoAnswer => ProbeResult.Bad,
-            CheckKind.Other => ProbeResult.Bad,
+            CheckKind.Other or CheckKind.DataUnreadable => ProbeResult.Bad,
             _ => ProbeResult.Bad,
         };
     }
 
-    private async ValueTask<LiveLink?> Reconnect(CancellationToken stop)
+    private async ValueTask<LiveLink?> Reconnect(string? why, CancellationToken stop)
     {
         while (true)
         {
             _attempt++;
-            box.Set(LinkState.Reconnecting(_attempt));
+            box.Set(LinkState.Reconnecting(_attempt, why));
             await Task.Delay(LinkRules.Backoff(_attempt), environment.Clock, stop).ConfigureAwait(false);
             var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
             var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
@@ -218,6 +218,8 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                 box.Set(LinkState.Failed(LinkFailure.ConnectionLost, outcome.Detail));
                 return null;
             }
+
+            why = outcome.Detail;
         }
     }
 }

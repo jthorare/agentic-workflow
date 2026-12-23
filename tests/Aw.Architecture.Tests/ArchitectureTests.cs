@@ -18,6 +18,10 @@ public sealed class ArchitectureTests
     [Fact]
     public void The_ui_uses_no_sindri_type_view_models_no_avalonia_type_and_heads_no_views() => Verify.None(UiRules.Check(Production.Edges));
 
+    // The server types are the rule above's: this root sits inside the app's own.
+    [Fact]
+    public void The_phones_view_models_use_no_avalonia_type() => Verify.None(UiRules.Check(Production.Edges, "Aw.Sindri.Ui.Phone", "Aw.Sindri.Core"));
+
     [Fact]
     public void Only_the_temporal_adapter_uses_a_temporal_sdk_type() =>
         Verify.None(EngineBoundaryRules.CheckTypes(Production.Edges.Select(static e => (TypeNames.Qualified(e.Origin), e.Target.FullName))));

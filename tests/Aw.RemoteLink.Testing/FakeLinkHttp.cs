@@ -17,8 +17,17 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     /// <summary>Gets or sets a value indicating whether anything answers through the forward.</summary>
     public bool Up { get; set; } = true;
 
+    /// <summary>Gets or sets the process id the computer's Sindri answers with.</summary>
+    public long Pid { get; set; } = 4242;
+
+    /// <summary>Gets or sets the start epoch it answers with; another one means that it restarted.</summary>
+    public long Epoch { get; set; } = 7;
+
     /// <summary>Gets or sets a value indicating whether the pair call is refused.</summary>
     public bool RefusePair { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether checks say that Sindri can't read its data.</summary>
+    public bool CheckSaysDataUnreadable { get; set; }
 
     /// <summary>Gets or sets what a check says when it does not end access (a 403 or a 503): <see cref="CheckKind.Other"/> when set.</summary>
     public bool CheckSaysOther { get; set; }
@@ -117,6 +126,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     public async ValueTask<CheckAnswer> Check(int localPort, DeviceCredential credential, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(credential);
+        await gate.Pass(FakeStep.HttpCheckInFlight, CancellationToken.None).ConfigureAwait(false);
         await gate.Pass(FakeStep.HttpCheck, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
@@ -127,12 +137,17 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
                 return new CheckAnswer(CheckKind.NoAnswer);
             }
 
+            if (CheckSaysDataUnreadable)
+            {
+                return new CheckAnswer(CheckKind.DataUnreadable);
+            }
+
             if (CheckSaysOther)
             {
                 return new CheckAnswer(CheckKind.Other);
             }
 
-            return _valid.Contains(credential.Value) ? new CheckAnswer(CheckKind.Ok, 4242, 7) : new CheckAnswer(CheckKind.Lost);
+            return _valid.Contains(credential.Value) ? new CheckAnswer(CheckKind.Ok, Pid, Epoch) : new CheckAnswer(CheckKind.Lost);
         }
     }
 

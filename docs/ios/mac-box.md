@@ -7,7 +7,7 @@ Two tools use your Mac, so GitHub never builds for iOS:
 - `scripts/ios-sim.sh` opens the phone app in a simulator. One command, for you.
 - The Mac box (`scripts/mac/macbox.sh`) checks pull requests in the simulator and reports on GitHub.
 
-Neither one signs anything or needs an Apple account.
+Neither one signs anything or needs an Apple account. The TestFlight release has its own page: `docs/ios/testflight.md`.
 
 ## Try the app in a simulator
 
@@ -20,7 +20,9 @@ The first run on a new Mac needs three things:
 
 1. Xcode, opened once. The .NET iOS workload builds with exactly one Xcode version. `--check` compares the two.
 2. The .NET SDK that `global.json` pins.
-3. The iOS workload: `dotnet workload install ios`.
+3. The iOS workload: `dotnet workload install ios --version 10.0.403`, the version in `global.json`. It builds with Xcode 27.1.
+
+The app opens on an iPhone Duo simulator when there is one. The box makes its own simulator from the Duo too, and its pictures show the screen that is on.
 
 If the workload wants another Xcode than yours, put that Xcode next to the first one. Then set `DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer` in front of the command.
 
@@ -49,9 +51,37 @@ gh issue create --label for:mac --body "" --title "[validate] #<PR> $(gh pr view
 
 `[validate] main` checks the newest commit of main. That run also becomes the list of reds main already has, so a PR is not blamed for them.
 
-A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. With `WALK=1` it also taps through the app with the steps in `scripts/mac/walk.txt`. The report and the pictures stay on the Mac, in `~/.aw-macbox/runs/<commit>` (`report.md` and `shots`). `macbox.sh status` says when a job finished. Close the issue yourself.
+A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. With `WALK=1` it also taps through the app with the steps in `scripts/mac/walk.txt`. The report and the pictures stay on the Mac, in `~/.aw-macbox/runs/<commit>` (`report.md` and `shots`). `macbox.sh status` says when a job finished. You close the issue, or the Mac session does (`mac-handoff.md`).
 
 A problem of the Mac itself posts and labels nothing. The box pauses, and `status` says what to fix. Examples are a wrong Xcode, no network or a full disk. After a full disk it goes on by itself.
+
+## Keep a Claude session at work on the Mac
+
+The box builds and tests. A paused box, a red run or any other request needs someone who can think. `macbox.sh agent start` starts one Claude session for that, and the box keeps it at work. It is off until you start it.
+
+1. Install `tmux` and sign in to `claude`.
+2. Run `bash ~/.aw-macbox/bin/macbox.sh agent start`. It refuses with `POST_REPORTS=1`, unless the config has `LET_A_STOLEN_TOKEN_ORDER_THE_AGENT=1`. It also refuses a `gh` token that says it can push (`LET_THE_AGENT_HOLD_A_TOKEN_THAT_PUSHES=1` allows it). Nothing else stops a push.
+3. Open the session with the `tmux` command it prints. Answer Claude's first questions: it asks if it may trust the folder, and before it runs `macbox.sh`. Choose "don't ask again" for `macbox.sh next` and `macbox.sh agent`, or the session waits for you at every step.
+
+The session works on one thing at a time: a paused box, then a red run, then an open `for:mac` issue whose title is not one of the two the box takes. `[validate] main <full sha>` is such a title. The issue needs an author in `ALLOWED_AUTHORS`, a title nobody changed and a text no one else edited.
+
+| What happens | What the harness does |
+|---|---|
+| A turn ends with work left | It refuses the stop and says what to do |
+| A turn ends with nothing to do | The session waits. New work wakes it, and waiting costs nothing |
+| The conversation is compacted | It puts back the rules, the item and the last step, from disk |
+| The session sits idle for 10 minutes with work open | The box types one fixed line into it |
+| Claude crashes | The box starts the same session again, 3 times at most |
+| A usage limit | The box waits until the limit resets, then types the line |
+| Claude asks a question, or your text is in the input box | It types nothing and sends you one notification |
+
+**It can't run away.** Three wake-ups without progress, 12 in all or 4 hours of work on one item, and the item waits for you. It comes back when you run `agent start`, when its issue is edited or when its run has another result. The counts stay with the item, also after a restart of the Mac. The box wakes the session 60 times a day at most. `AGENT_WAKES_PER_DAY` changes that.
+
+**A build's text is marked.** This repo is public, so a log or a test name can be written to steer this session. `next` and `status` use the box's own words. `macbox.sh agent show` gives a summary and the paths, and puts raw lines inside `<untrusted>`. The session's file tool can't read the logs and reports of runs. The mark is an instruction to a model, not a wall.
+
+**It asks like any other session.** The harness passes no flag that skips permission questions and allows nothing by itself. Its hooks are in a settings file that only this session gets. Your own `~/.claude/settings.json` stays as it is, so what you allow there holds here too.
+
+`macbox.sh status` shows what the session does and what needs you. `macbox.sh agent stop` ends it. The item stays on disk, and `agent start` goes on with it.
 
 ## Who can start a job
 
@@ -98,6 +128,7 @@ The test suites use stand-ins for Xcode, the simulator, launchd and GitHub. Only
 - The real build, and opening the app in the simulator.
 - The walk: the UI driver inside an iPhone simulator. That is why `WALK` is 0.
 - The Seatbelt profile with the iOS build tools. If the iOS tools can't run under it, the box pauses and says which one. It never turns the profile off by itself.
+- The Claude session: a few hours with a real Claude, its sign-in when launchd starts it again, and the words of a real usage limit.
 - The launchd agent: start at login, restart after a crash, and a clean stop.
 
 `selftest` checks the sandbox and the simulator on your Mac.
