@@ -139,7 +139,8 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         };
     }
 
-    // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. An answer in words can be a yes, so it asks too.
+    // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. It is answered with one of its choices, or in words
+    // when it offers none. Either can be a yes, so each asks too.
     private NeedsYouCard? Question(NeedsYouRowView row, Dictionary<string, NeedsYouCard> previous)
     {
         if (!string.Equals(row.AnswerKind, "text", StringComparison.Ordinal) || row.Id.Split(':') is not ["question", var at, var occurrence, var node, .. var rest])
@@ -148,10 +149,18 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         }
 
         int? item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
-        var key = string.Join('\n', row.Id, row.Title, row.Reason);
+        var offered = row.Choices ?? [];
+        // why: as for a decision, the risk (Sindri sends none, so it is risky) comes before every text an agent wrote
+        var key = string.Join('\n', [row.Id, "risky", offered.Count.ToString(CultureInfo.InvariantCulture), .. offered, row.Title, row.Reason]);
         if (previous.GetValueOrDefault(row.Id) is { } same && string.Equals(same.Key, key, StringComparison.Ordinal))
         {
             return _questions[row.Id] = same;
+        }
+
+        var run = $"{at}:{occurrence}";
+        if (offered.Count > 0)
+        {
+            return _questions[row.Id] = Offered(row, key, offered, (tap, choice) => Answer(tap, run, node, new AnswerQuestionBodyView(Text: null, item, choice)));
         }
 
         NeedsYouCard? card = null;
@@ -161,16 +170,34 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
             Id = row.Id,
             Key = key,
             Reply = previous.GetValueOrDefault(row.Id)?.Reply ?? string.Empty,
-            SendReply = new PhoneCommand(() => Reply(new NeedsYouTap(key, row.Title, PhoneLabels.SendAnswer, AsksOwner: true), $"{at}:{occurrence}", node, item, card!.Reply)),
+            SendReply = new PhoneCommand(() => Reply(new NeedsYouTap(key, row.Title, PhoneLabels.SendAnswer, AsksOwner: true), run, node, item, card!.Reply)),
         };
         _questions[row.Id] = card;
         return card;
     }
 
+    // One button for each choice, none of them marked: Sindri doesn't say which changes nothing. A button shows its choice on one line; the answer is the choice as it is.
+    private static NeedsYouCard Offered(NeedsYouRowView row, string key, IReadOnlyList<string> offered, Func<NeedsYouTap, string, Task> answer) => new(
+        row.Title,
+        row.Reason,
+        Question: null,
+        [.. offered.Select(choice =>
+        {
+            var label = string.Join(' ', choice.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+            return new NeedsYouChoice(label, IsYes: false, new PhoneCommand(() => answer(new NeedsYouTap(key, row.Title, label, AsksOwner: true), choice)));
+        })])
+    {
+        Id = row.Id,
+        Key = key,
+    };
+
     private Task Reply(NeedsYouTap tap, string run, string node, int? item, string text) =>
-        string.IsNullOrWhiteSpace(text)
-            ? Task.CompletedTask
-            : Send(tap, async () => await _api.AnswerQuestion(_address(), run, node, new AnswerQuestionBodyView(text, item), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
+        string.IsNullOrWhiteSpace(text) ? Task.CompletedTask : Answer(tap, run, node, new AnswerQuestionBodyView(text, item));
+
+    private Task Answer(NeedsYouTap tap, string run, string node, AnswerQuestionBodyView body) => Send(
+        tap,
+        async () => await _api.AnswerQuestion(_address(), run, node, body, CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
+
 
     // A yes asks for the phone's owner unless Sindri says the row is not high risk. No risk sent counts as high. Sindri sends no risk for a workflow's question,
     // so each answer to one asks too.

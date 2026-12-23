@@ -40,6 +40,7 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
+        ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", offers: true),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
@@ -104,10 +105,10 @@ internal static class PhoneFixtures
         return view;
     }
 
-    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false)
+    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false, bool offers = false)
     {
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned(empty)), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(empty, offers)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
         var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Label == "Wall" ? CannedWall(context) : k.Make(context), k.View) { Icon = k.Icon })]);
@@ -180,7 +181,7 @@ internal static class PhoneFixtures
     }
 
     // Sindri's answers to the two tabs, with made-up cards like the mockups'.
-    private sealed class Canned(bool empty) : HttpMessageHandler
+    private sealed class Canned(bool empty, bool offers) : HttpMessageHandler
     {
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
@@ -193,8 +194,15 @@ internal static class PhoneFixtures
             (true, "/sindri/boards/brd_1") => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[],"prOnly":[],"leftBehind":0}}""",
             (true, "/sindri/needs-you") => $$$"""{"rows":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
-            _ => Body(path),
+            _ => offers && string.Equals(path, "/sindri/needs-you", StringComparison.Ordinal) ? Offers() : Body(path),
         };
+
+        // Two workflow questions: three short choices, and four.
+        private static string Offers() =>
+            $$$"""{"rows":[{{{Asks("12", "Ship the release today?", """["yes","not yet","no"]""")}}},{{{Asks("13", "Which store gets the fix first?", """["The test store","One region","All regions, but only after the night run has passed twice in a row and the error rate stayed under one percent for a full day","None"]""")}}}],"empty":null,"asOf":{{{AsOf}}}}""";
+
+        private static string Asks(string occurrence, string title, string choices) =>
+            $$$"""{"id":"question:release@3:{{{occurrence}}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"{{{title}}}","reason":"The workflow release asks.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x","choices":{{{choices}}}}""";
 
         private static string Card(string id, string title, string key, string pr, string ci) =>
             $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";
