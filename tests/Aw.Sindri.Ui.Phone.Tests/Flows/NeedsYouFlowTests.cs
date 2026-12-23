@@ -6,6 +6,8 @@ using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
+#pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
+
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 [Trait("Lane", "unit")]
@@ -105,7 +107,7 @@ public sealed class NeedsYouFlowTests : IDisposable
         await card.SendReply!.Run();
 
         Assert.Equal(1, _sindri.Calls.Count(static c => string.Equals(c, Answer, StringComparison.Ordinal)));
-        Assert.Single(_owner.Asked);
+        _ = Assert.Single(_owner.Asked);
     }
 
     [Fact]
@@ -116,7 +118,7 @@ public sealed class NeedsYouFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Single(_tab.Cards);
+        _ = Assert.Single(_tab.Cards);
         Assert.NotNull(_tab.Problem);
     }
 }

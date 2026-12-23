@@ -10,5 +10,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Computers">Back to the list; the link stays as it is.</param>
 /// <param name="AsksForLocalNetwork">Whether the phone lets an app on the local network only after the person said yes.</param>
 /// <param name="Sent">What is known about a password that went to the computer that answers.</param>
+/// <param name="Pages">Makes a computer's tabs.</param>
+/// <param name="Live">Makes what keeps them current.</param>
 internal sealed record LinkTaps(
-    Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> AsksForLocalNetwork, Func<Computer, PasswordTrace> Sent, Func<Computer, Func<Uri>, NeedsYouViewModel> NeedsYou, Func<Computer, Func<Uri>, BoardsViewModel> Boards, Func<Computer, Func<Uri>, Func<Task<long>>, LiveReads> Live);
+    Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> AsksForLocalNetwork, Func<Computer, PasswordTrace> Sent, Func<Computer, Func<Uri>, Action<PhonePage>, IReadOnlyList<PhonePage>> Pages, Func<Computer, Func<Uri>, Func<Task<long>>, LiveReads> Live);

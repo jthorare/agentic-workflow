@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// The Needs You tab. What was read stays on the screen while the link is gone, with its buttons off. Nothing is kept on disk. An answer is sent once per tap:
 /// after a call that failed the tab reads what Sindri holds, and never sends again by itself.
 /// </summary>
-internal sealed class NeedsYouViewModel : ObservableObject
+internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
 {
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
@@ -31,8 +31,15 @@ internal sealed class NeedsYouViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(IsEmpty));
+            OnChanged(nameof(Badge));
         }
     } = [];
+
+    /// <inheritdoc />
+    public string? Badge => Cards.Count > 0 ? Cards.Count.ToString(CultureInfo.InvariantCulture) : null;
+
+    /// <inheritdoc />
+    long? IPhoneTab.Head => Head;
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading
@@ -101,6 +108,7 @@ internal sealed class NeedsYouViewModel : ObservableObject
 
         int? item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
         NeedsYouCard? card = null;
+        // why: the command runs only after this statement has set card
         card = new NeedsYouCard(row.Title, row.Reason, Question: null, [])
         {
             SendReply = new PhoneCommand(() => Reply($"{at}:{occurrence}", node, item, card!.Reply)),

@@ -20,7 +20,7 @@ internal static class RemoteSindri
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
     internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
-        new SindriApiClient(http, new Credential(secrets, computer), clock);
+        new(http, new Credential(secrets, computer), clock);
 
     // Read at each call, so a pairing that ends or starts again is what goes out.
     private sealed class Credential(ILinkSecrets secrets, ComputerId computer) : IHumanTokenSource
