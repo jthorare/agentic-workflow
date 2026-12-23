@@ -208,6 +208,29 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
+    public async Task The_Open_in_Rex_quick_action_and_the_button_ask_once_between_them()
+    {
+        var answer = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42), "blk_42"), Ports with
+        {
+            FocusRex = (_, _) =>
+            {
+                calls++;
+                return answer.Task;
+            },
+        });
+
+        var quick = card.ExecuteQuickActionAsync(new BoardCardQuickAction(BoardCardQuickActionKind.OpenInRex, "Open in Rex", "tip"), Token);
+        Assert.Equal("Opening Rex...", card.NoteText);
+        var button = card.OpenInRex(Token);
+        answer.SetResult(null);
+        await Task.WhenAll(quick, button);
+
+        Assert.Equal((1, string.Empty), (calls, card.NoteText));
+    }
+
+    [Fact]
     public async Task A_second_Open_on_GitHub_before_the_first_is_answered_does_nothing()
     {
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
