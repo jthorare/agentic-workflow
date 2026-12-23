@@ -420,7 +420,8 @@ jobs:
         if: env.CHANGED == 'true'
         # Times each test project's unit and integration lanes against the Release build
         # above (--no-build: compile time is not part of the budget), sums them per
-        # deps.yaml package and fails a package at or over its budget (LANE-PKG-001, §4b.5).
+        # deps.yaml package and warns about a package at or over its budget (LANE-PKG-001, §4b.5).
+        # Only a failed test in a timed run fails the job (LANE-PKG-002).
         # shm-tmp puts $TMPDIR in memory, as in the dotnet test step, so the times hold no wait for a disk flush (#5561).
         run: bash scripts/ci/shm-tmp.sh -- node scripts/ci/lane-budgets.mjs --configuration Release
 
