@@ -40,6 +40,9 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the line that says from when the rows are, or null when they are current.</summary>
     public string? Old { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the line for a read that stopped before the last page of Home, or null.</summary>
+    public string? Partial { get; private set => Set(ref field, value); }
+
     /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
 
@@ -59,7 +62,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             var home = await _api.Home(_address(), after, CancellationToken.None).ConfigureAwait(true);
             if (home.IsError)
             {
-                (IsLoading, Problem) = (false, home.Error.Message);
+                (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
                 return;
             }
 
@@ -71,18 +74,19 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         }
 
         _read = true;
-        Show(stops, lanes);
+        Show(stops, lanes, partial: after is not null);
     }
 
     // why: the rows come from one source; only a current read of it can say that nobody is out
-    private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes)
+    private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
     {
         var ok = string.Equals(lanes?.State, "ok", StringComparison.Ordinal);
         var stale = string.Equals(lanes?.State, "stale", StringComparison.Ordinal);
         Stops = stops;
         Old = stale ? Since(lanes?.LastGoodRead) : null;
         Unseen = ok || stale ? null : CantSee(lanes?.Reason);
-        (IsLoading, IsEmpty, Problem) = (false, ok && stops.Count == 0, null);
+        Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
+        (IsLoading, IsEmpty, Problem) = (false, ok && !partial && stops.Count == 0, null);
     }
 
     private static string CantSee(string? reason) =>

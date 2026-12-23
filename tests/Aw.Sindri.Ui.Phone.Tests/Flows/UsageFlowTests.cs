@@ -112,6 +112,50 @@ public sealed class UsageFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failed_lane_read_clears_a_previous_empty_message_until_recovery()
+    {
+        Home();
+        await _tab.Load();
+        HomeFrom("""{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"no answer"}""");
+
+        await _tab.Load();
+
+        Assert.False(_tab.IsEmpty);
+        Assert.Contains("no answer", _tab.Unseen, StringComparison.Ordinal);
+
+        Home();
+        await _tab.Load();
+
+        Assert.True(_tab.IsEmpty);
+        Assert.Null(_tab.Unseen);
+    }
+
+    [Fact]
+    public async Task A_call_that_fails_takes_back_that_nobody_is_out()
+    {
+        Home();
+        await _tab.Load();
+        _sindri.Drop("GET /sindri/home");
+
+        await _tab.Load();
+
+        Assert.False(_tab.IsEmpty);
+        Assert.NotNull(_tab.Problem);
+    }
+
+    [Fact]
+    public async Task A_cursor_after_five_pages_means_incomplete_and_never_empty()
+    {
+        _sindri.On("GET /sindri/home", $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":"next","degraded":[],"sources":[{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}]}""");
+
+        await _tab.Load();
+
+        Assert.Equal(5, _sindri.Calls.Count);
+        Assert.False(_tab.IsEmpty);
+        Assert.Equal("Only the first five pages of Home were checked. More agents may be out of usage.", _tab.Partial);
+    }
+
+    [Fact]
     public async Task Reading_the_tab_sends_nothing()
     {
         Home();
