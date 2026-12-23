@@ -32469,3 +32469,4 @@ static Aw.Sindri.Core.NeedsYou.RunItem.Of(Aw.Sindri.Core.Graph.Runs.IWorkflowRun
 static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.operator !=(Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? left, Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? right) -> bool
 static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.operator ==(Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? left, Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? right) -> bool
 static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef?
+Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
