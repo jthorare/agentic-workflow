@@ -12,11 +12,11 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class NeedsYouViewModel : ObservableObject
 {
     private readonly ISindriApi _api;
-    private readonly Uri _address;
+    private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
     private bool _answering;
 
-    internal NeedsYouViewModel(ISindriApi api, Uri address, IAppLock owner)
+    internal NeedsYouViewModel(ISindriApi api, Func<Uri> address, IAppLock owner)
     {
         (_api, _address, _owner) = (api, address, owner);
         Reload = new PhoneCommand(Load);
@@ -64,8 +64,8 @@ internal sealed class NeedsYouViewModel : ObservableObject
     internal async Task Load()
     {
         IsLoading = !WasRead;
-        var rows = await _api.NeedsYou(_address, CancellationToken.None).ConfigureAwait(true);
-        var decisions = await _api.Decisions(_address, pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
+        var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
+        var decisions = await _api.Decisions(_address(), pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
         IsLoading = false;
         if (rows.IsError || decisions.IsError)
         {
@@ -106,7 +106,7 @@ internal sealed class NeedsYouViewModel : ObservableObject
                 return;
             }
 
-            Result<CommandAcceptedView> sent = await _api.Decide(_address, decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true);
+            Result<CommandAcceptedView> sent = await _api.Decide(_address(), decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true);
             await Load().ConfigureAwait(true);
             if (sent.IsError)
             {

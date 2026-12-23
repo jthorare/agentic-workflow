@@ -33,7 +33,7 @@ public sealed class NeedsYouFlowTests : IDisposable
         var computer = ComputerId.Create("studio").Value;
         secrets.Save(computer, new StoredLink(Credential: new DeviceCredential("made-up")), CancellationToken.None).AsTask().GetAwaiter().GetResult();
         _http = new HttpClient(_sindri);
-        _tab = new NeedsYouViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), RemoteSindri.Address(5000), _owner);
+        _tab = new NeedsYouViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _owner);
         _sindri.On("GET /sindri/needs-you", Rows);
         _sindri.On("GET /sindri/decisions", Decisions);
     }

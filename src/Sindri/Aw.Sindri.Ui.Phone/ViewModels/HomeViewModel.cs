@@ -15,13 +15,24 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="computer">Which computer.</param>
     /// <param name="retry">What Retry does.</param>
     /// <param name="computers">Goes to the computers.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers)
+    /// <param name="needsYou">The Needs You tab, or null in a screen with no link.</param>
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null)
     {
+        NeedsYou = needsYou;
         (Computer, Retry, OpenComputers) = (computer, new PhoneCommand(retry), new PhoneCommand(computers));
     }
 
     /// <summary>Gets the computer.</summary>
     internal Computer Computer { get; }
+
+    /// <summary>Gets the Needs You tab.</summary>
+    public NeedsYouViewModel? NeedsYou { get; }
+
+    /// <summary>Gets a value indicating whether the Needs You tab shows.</summary>
+    public bool ShowsNeedsYou => NeedsYou is not null && Tab == PhoneTab.NeedsYou;
+
+    /// <summary>Gets a value indicating whether the shown tab isn't built yet.</summary>
+    public bool ShowsLater => !ShowsNeedsYou;
 
     /// <summary>Gets the computer's name.</summary>
     public string Name => Computer.Name;
@@ -35,6 +46,9 @@ internal sealed class HomeViewModel : ObservableObject
             Set(ref field, value);
             OnChanged(nameof(Tabs));
             OnChanged(nameof(Title));
+            OnChanged(nameof(ShowsNeedsYou));
+            OnChanged(nameof(ShowsLater));
+            Refresh();
         }
     }
 
@@ -73,10 +87,25 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="state">Where it stands.</param>
     internal void Follow(LinkState state)
     {
+        var was = IsLive;
         _state = state;
         foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(BannerTone), nameof(CanRetry)])
         {
             OnChanged(name);
+        }
+
+        if (IsLive && !was)
+        {
+            Refresh();
+        }
+    }
+
+    // The tab reads when it comes up and when the link is back.
+    private void Refresh()
+    {
+        if (IsLive && ShowsNeedsYou)
+        {
+            NeedsYou?.Reload.Execute(parameter: null);
         }
     }
 }

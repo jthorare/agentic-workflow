@@ -28,10 +28,13 @@
       <Button DockPanel.Dock="Top" Classes="phone pill" Margin="16,0,16,12" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
         <StackPanel Orientation="Horizontal" Spacing="6"><Border Classes="dot" Classes.ok="{Binding IsLive}" /><TextBlock Text="{Binding Name}" /></StackPanel>
       </Button>
-      <StackPanel Classes="centered">
+      <Panel>
+      <Border IsVisible="{Binding ShowsNeedsYou}"><v:NeedsYouView DataContext="{Binding NeedsYou}" /></Border>
+      <StackPanel Classes="centered" IsVisible="{Binding ShowsLater}">
         <TextBlock Classes="phone-heading" Text="{Binding Title, StringFormat='{}{0} isn\'t here yet'}" />
         <TextBlock Classes="phone-text" Text="{Binding Name, StringFormat='This phone is connected to {0}. This tab comes in a later version.'}" />
       </StackPanel>
+      </Panel>
     </DockPanel>
   </DockPanel>
 </UserControl>

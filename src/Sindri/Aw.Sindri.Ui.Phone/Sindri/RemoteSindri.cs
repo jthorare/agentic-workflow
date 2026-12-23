@@ -13,6 +13,9 @@ internal static class RemoteSindri
     /// <summary>A handler for the forward: no proxy, no redirect and no cookie, so the credential can't go on to another address.</summary>
     internal static HttpMessageHandler Handler() => new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false };
 
+    /// <summary>The one client the app calls Sindri with.</summary>
+    internal static HttpClient Shared { get; } = new(Handler());
+
     /// <summary>The address of the forward.</summary>
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 

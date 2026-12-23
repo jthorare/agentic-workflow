@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -59,7 +60,8 @@ internal sealed class LinkScreens
     {
         if (_home?.Computer != computer)
         {
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers);
+            // The port is read at each call: a reconnect may forward another one.
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, _taps.NeedsYou(computer, () => RemoteSindri.Address(_session.State.LocalPort ?? 0)));
         }
 
         _home.Follow(state);
