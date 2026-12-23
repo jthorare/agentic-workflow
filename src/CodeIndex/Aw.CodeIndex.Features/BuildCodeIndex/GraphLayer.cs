@@ -57,7 +57,7 @@ public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider cloc
 
         var (planned, unread) = merged.Value;
         var detail = string.Create(CultureInfo.InvariantCulture, $"{planned.Files.Sum(f => f.Symbols.Count)} symbols, {planned.Edges.Count} calls, {ran.Value.Dropped + planned.Dropped} dropped{(unread > 0 ? $", {unread} files without text" : string.Empty)}");
-        return new LayerRecord(LayerName.Graph, graph.Pin, LayerState.Ok, Code: null, detail, now);
+        return new LayerRecord(LayerName.Graph, Stamp(graph), LayerState.Ok, Code: null, detail, now);
     }
 
     // A failed run empties the graph, so a layer that is not ok never serves an edge of an earlier build, except a run that ran out of time:

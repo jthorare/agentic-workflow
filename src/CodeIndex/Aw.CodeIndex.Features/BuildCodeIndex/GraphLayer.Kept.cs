@@ -6,6 +6,10 @@ namespace Aw.CodeIndex.Features.BuildCodeIndex;
 
 public sealed partial class GraphLayer
 {
+    // Our own part of a stored graph: add 1 when GraphMerge, GraphBodies or the graph.json parser (GraphJsonParser) change what a run stores, so the next build runs
+    // the tool again and a fix reaches graphs that were kept.
+    private const string MergeVersion = "1";
+
     /// <summary>
     /// The graph layer (spec §5.5, §5.7): graphify on the whole snapshot, its nodes in files no parser covers stored as graph symbols and its call edges merged
     /// as 'graphify' edges. A snapshot with no code file is ok with nothing to index, and the tool never runs. A tool that is missing, unsandboxed, off the pin or failed leaves the layer unavailable with its code and no stale edge; one that timed out leaves the last good graph in place; only a
@@ -38,14 +42,14 @@ public sealed partial class GraphLayer
     }
 
     // The stored graph's row when a run would store the same rows again, else null. The tool's input is the code files alone, so the same files under the same pin give the same graph, and
-    // the same stored symbols give the same merge. The row must be ok and stamped with this tool's pin: a layer that was unavailable, disabled or empty, or built by another
-    // version, runs. With embeddings on, a graph file whose symbol has neither text nor vector runs too: only a run gives it its text (ChangedFiles).
+    // the same stored symbols give the same merge. The row must be ok and stamped with this tool's pin and this merge version: a layer that was unavailable, disabled or empty, or built by another
+    // version of either, runs. With embeddings on, a graph file whose symbol has neither text nor vector runs too: only a run gives it its text (ChangedFiles).
     private async ValueTask<Result<LayerRecord?>> Kept(IIndexBuild build, BuildCodeIndexRequest request, bool unchanged, CancellationToken cancellationToken)
     {
         var settings = request.Repo.Settings;
         if (!unchanged || graph is null || !settings.Graph.Enabled
             || build.Previous?.Layers.FirstOrDefault(l => l.Layer == LayerName.Graph) is not { State: LayerState.Ok } row
-            || !string.Equals(row.Stamp, graph.Pin, StringComparison.Ordinal))
+            || !string.Equals(row.Stamp, Stamp(graph), StringComparison.Ordinal))
         {
             return (LayerRecord?)null;
         }
@@ -55,6 +59,15 @@ public sealed partial class GraphLayer
             return row;
         }
 
+        return await WithText(build, row, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The layer's stamp for a run of this tool: its pin and the version of our merge.</summary>
+    private static string Stamp(IGraphRunner tool) => $"{tool.Pin}/m{MergeVersion}";
+
+    // The row, or null when a graph file has a symbol with neither text nor vector.
+    private static async ValueTask<Result<LayerRecord?>> WithText(IIndexBuild build, LayerRecord row, CancellationToken cancellationToken)
+    {
         var files = await build.StoredFiles(cancellationToken).ConfigureAwait(false);
         if (files.IsError)
         {
