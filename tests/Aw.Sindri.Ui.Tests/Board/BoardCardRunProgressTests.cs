@@ -96,7 +96,7 @@ public sealed class BoardCardRunProgressTests
             BoardSamples.Card("crd_wait", "To Do", "Interview", BoardSamples.Pr(40, ci: "fail")) with { LatestRun = RunningSample(t0) with { Status = "waiting", WaitingQuestion = "Unblock?" } },
             ports);
 
-        Assert.Equal((false, true, "Waiting for you: Unblock?"), (card.IsFailed, card.IsWaiting, card.StatusLine));
+        Assert.Equal((false, true, "Waiting on you: Unblock?"), (card.IsFailed, card.IsWaiting, card.StopReasonText));
         Assert.Contains(card.Chips, static c => c.Text.Contains("fail", StringComparison.OrdinalIgnoreCase));   // the failure stays on its chip
     }
 
@@ -123,7 +123,7 @@ public sealed class BoardCardRunProgressTests
             },
             ports);
         Assert.Equal((true, false, false, "⏳ Needs you · interview · 5m"), (waitingCard.IsRunChipWaiting, waitingCard.IsRunChipStale, waitingCard.IsRunChipRunning, waitingCard.LatestRunText));
-        Assert.Equal((true, "Waiting for you: Pick option A or B?"), (waitingCard.IsWaiting, waitingCard.StatusLine));
+        Assert.Equal((true, "Waiting on you: Pick option A or B?"), (waitingCard.IsWaiting, waitingCard.StopReasonText));
 
         var doneSummary = new BoardCardRunSummaryView(
             "stage-build@2:7", "stage-build", "succeeded", Error: null, StartedAt: t0, EndedAt: t0.AddMinutes(6), CompletedSteps: 3, TotalSteps: 3,

@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Skills;
 
 internal static class SkillBlockServiceCollectionExtensions
 {
-    /// <summary>Loads the skills folder once, registers the 'step.skill.*' descriptors with the block catalog so recipes can name them, and the <see cref="ISkillBlocks"/> the API reads (skill flows spec §3.2), and the skill catalog the 'skill_catalog' block reads.</summary>
+    /// <summary>Loads the skills folder, registers the 'step.skill.*' descriptors with the block catalog so recipes can name them, and the <see cref="ISkillBlocks"/> the API reads (skill flows spec §3.2), and the skill catalog the 'skill_catalog' block reads.</summary>
     /// <param name="services">The service collection.</param>
     /// <param name="environment">Reads an environment variable.</param>
     /// <returns>The same collection.</returns>

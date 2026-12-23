@@ -9,7 +9,6 @@ internal sealed class HomeViewModel : ObservableObject
     private readonly LiveReads? _live;
     private LinkState _state = LinkState.Idle;
     private bool _away;
-    private long _whole;
 
     /// <summary>The frame.</summary>
     /// <param name="computer">Which computer.</param>
@@ -184,8 +183,8 @@ internal sealed class HomeViewModel : ObservableObject
         }
     }
 
-    // How far everything on the screen holds: a tab whose read failed holds nothing newer, so its event is read again.
-    // The page the live reads follow is read whichever tab shows: its badge counts it.
+    // How far the page the live reads follow holds. It is read whichever tab shows: its badge counts it. The tab that shows is read with it; when only that read
+    // fails, it is made again alone, so a board that can't be read holds up no question.
     private async Task<long> ReadAll()
     {
         if (Pages.FirstOrDefault(static p => p.Model.Head is not null) is not { } followed)
@@ -194,16 +193,31 @@ internal sealed class HomeViewModel : ObservableObject
         }
 
         await followed.Model.Reload.Fresh().ConfigureAwait(true);
-        if (Pages.FirstOrDefault(static p => p.IsShown) is { } shown && shown != followed)
+        if (Shown != followed)
         {
-            await shown.Model.Reload.Fresh().ConfigureAwait(true);
-            if (shown.Model.Problem is not null)
+            await ReadShown().ConfigureAwait(true);
+            if (followed.Model.Problem is null && Shown?.Model.Problem is not null)
             {
-                return _whole;
+                _live?.Retry(RetryShown);
             }
         }
 
-        return _whole = followed.Model.Head ?? 0;
+        return followed.Model.Head ?? 0;
+    }
+
+    private PhonePage? Shown => Pages.FirstOrDefault(static p => p.IsShown);
+
+    private Task ReadShown() => Shown?.Model.Reload.Fresh() ?? Task.CompletedTask;
+
+    // Someone may have read it meanwhile, or gone to another tab.
+    private async Task<bool> RetryShown()
+    {
+        if (Shown?.Model.Problem is not null)
+        {
+            await ReadShown().ConfigureAwait(true);
+        }
+
+        return Shown?.Model.Problem is null;
     }
 
     // A tab also reads when it comes up.
@@ -211,7 +225,7 @@ internal sealed class HomeViewModel : ObservableObject
     {
         if (IsLive)
         {
-            Pages.FirstOrDefault(static p => p.IsShown)?.Model.Reload.Execute(parameter: null);
+            Shown?.Model.Reload.Execute(parameter: null);
         }
     }
 }

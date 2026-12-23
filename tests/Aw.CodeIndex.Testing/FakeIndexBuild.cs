@@ -1,6 +1,7 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
+using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
 
 namespace Aw.CodeIndex.Testing;
@@ -82,6 +83,22 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
 
         return Done();
     }
+
+    public async ValueTask<Result<EdgeSync>> SyncEdges(EdgeBasis basis, IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken)
+    {
+        var before = Sites(basis);
+        _ = data.Edges.RemoveAll(e => e.Basis == basis);
+        _ = await AddEdges(edges, cancellationToken).ConfigureAwait(false);
+        var after = Sites(basis);
+        return new EdgeSync(Changed(before, after), Changed(after, before));
+    }
+
+    private Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> Sites(EdgeBasis basis)
+        => data.Edges.Where(e => e.Basis == basis).GroupBy(static e => (e.Source, e.Line, e.TargetName, e.Kind)).ToDictionary(static g => g.Key, static g => g.ToList());
+
+    // the rows of the sites in one side that the other side doesn't hold row for row
+    private static int Changed(Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> mine, Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> theirs)
+        => mine.Where(site => !theirs.TryGetValue(site.Key, out var other) || !other.SequenceEqual(site.Value)).Sum(static site => site.Value.Count);
 
     public ValueTask<Result<Unit>> ReplaceGraph(GraphSnapshot graph, CancellationToken cancellationToken)
     {
