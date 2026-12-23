@@ -148,11 +148,14 @@ internal sealed partial class GitHubPullStates(PollerClient client)
     }
 
     // The runs without each cancelled one that a newer run of the same check replaced.
-    // why: only a cancelled run is dropped. Two workflows can have a job of the same name, so a newer pass does not prove that it replaced a failure
+    // why: workflows can share an app and a job name. Only a rerun in the same check suite can replace a cancellation, which might be a timeout.
     private static List<JsonElement> Current(List<JsonElement> runs) =>
-        [.. runs.Where(r => !IsCancelled(r) || !runs.Exists(newer => RunId(newer) > RunId(r) && Check(newer) == Check(r)))];
+        [.. runs.Where(r => !IsCancelled(r) || Check(r) is not { } check || !runs.Exists(newer => RunId(newer) > RunId(r) && Check(newer) == check))];
 
-    private static (string? App, string? Name) Check(JsonElement run) => (PollJson.Text(PollJson.Path(run, "app", "id")), PollJson.Text(PollJson.Member(run, "name")));
+    private static (string App, string Suite, string Name)? Check(JsonElement run) =>
+        PollJson.Text(PollJson.Path(run, "app", "id")) is { } app
+        && PollJson.Text(PollJson.Path(run, "check_suite", "id")) is { } suite
+        && PollJson.Text(PollJson.Member(run, "name")) is { } name ? (app, suite, name) : null;
 
     private static long RunId(JsonElement run) =>
         long.TryParse(PollJson.Text(PollJson.Member(run, "id")), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0;

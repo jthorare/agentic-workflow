@@ -64,13 +64,28 @@ public sealed class GitHubPullStatePollTests
         Assert.Equal("[]", fired.Fields["failing"]);
     }
 
-    [Fact]
-    public async Task A_cancelled_run_that_a_newer_run_of_the_same_check_replaced_does_not_count()
+    [Theory]
+    [InlineData(42, true, "green", "[]")]
+    [InlineData(43, false, "green", "[]")]
+    [InlineData(43, true, "red", "[\"PR description\"]")]
+    [InlineData(null, true, "red", "[\"PR description\"]")]
+    public async Task Only_a_rerun_in_the_same_suite_can_replace_a_timeout(int? newerSuite, bool timeout, string conclusion, string failing)
     {
-        var fired = Assert.Single(await AfterBaseline(("PR description", "completed", "cancelled", "2026-11-08T10:01:00Z"), ("PR description", "completed", "success", "2026-11-08T10:02:00Z"), ("build", "completed", "success", "2026-11-08T10:05:00Z")));
+        var provider = new FakeProvider();
+        provider.SetGitHubAnnotations(7001, timeout ? "The job has exceeded the maximum execution time of 45m0s" : "Canceling since a higher priority waiting request for pr-description-5569 exists");
+        var suite = newerSuite?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null";
+        var checks = $$$"""
+            {"check_runs":[
+              {"id":7001,"app":{"id":15368},"check_suite":{"id":42},"name":"PR description","status":"completed","conclusion":"cancelled"},
+              {"id":7002,"app":{"id":15368},"check_suite":{"id":{{{suite}}}},"name":"PR description","status":"completed","conclusion":"success"},
+              {"id":7003,"name":"build","status":"completed","conclusion":"success"}
+            ]}
+            """;
 
-        Assert.Equal("green", fired.Fields["conclusion"]);
-        Assert.Equal("[]", fired.Fields["failing"]);
+        var fired = Assert.Single(await AfterBaseline(provider, checks));
+
+        Assert.Equal(conclusion, fired.Fields["conclusion"]);
+        Assert.Equal(failing, fired.Fields["failing"]);
     }
 
     [Fact]
@@ -128,14 +143,17 @@ public sealed class GitHubPullStatePollTests
     // What the second poll fires when the checks were still running at the first one.
     private static Task<IReadOnlyList<PolledEvent>> AfterBaseline(params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs) => AfterBaseline(new FakeProvider(), runs);
 
-    private static async Task<IReadOnlyList<PolledEvent>> AfterBaseline(FakeProvider provider, params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs)
+    private static Task<IReadOnlyList<PolledEvent>> AfterBaseline(FakeProvider provider, params (string Name, string Status, string? Conclusion, string? CompletedAt)[] runs) =>
+        AfterBaseline(provider, GitHubFeedFixtures.CheckRuns(runs));
+
+    private static async Task<IReadOnlyList<PolledEvent>> AfterBaseline(FakeProvider provider, string checks)
     {
         provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull(Repo, 42, "abc123", "2026-11-08T10:00:00Z"));
         provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "in_progress", null, null)));
         using var h = PollerHarness.For("github", provider);
 
         var baseline = await h.Poller.Poll(h.Connection, _checks, cursor: null, Token);
-        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(runs));
+        provider.SetGitHubCheckRuns("abc123", checks);
         return (await h.Poller.Poll(h.Connection, _checks, baseline.Value.NextCursor, Token)).Value.Events;
     }
 
