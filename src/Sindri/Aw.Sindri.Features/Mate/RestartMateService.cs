@@ -19,7 +19,7 @@ internal sealed class RestartMateService(ISessionHost host, ISessionPanes panes,
     public async ValueTask<Result<MateStatus>> Handle(RestartMateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("starting the Mate needs a caller");
         }
@@ -27,7 +27,8 @@ internal sealed class RestartMateService(ISessionHost host, ISessionPanes panes,
         await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await Replace(cancellationToken).ConfigureAwait(false);
+            var replaced = await Replace(cancellationToken).ConfigureAwait(false);
+            return replaced.IsError ? replaced : replaced.Value.SeenBy(caller);
         }
         finally
         {

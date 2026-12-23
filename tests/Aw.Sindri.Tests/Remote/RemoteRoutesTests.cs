@@ -88,9 +88,10 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     [Fact(Timeout = 60_000)]
     public async Task No_listed_route_refuses_a_paired_device()
     {
-        // Three routes are not called.
+        // Four routes are not called.
         string[] skipped =
         [
+            "POST /sindri/mate/restart",   // it starts an agent on this machine; RemoteMateTests calls it on fakes
             "POST /app/pair",   // the pairing exchange: its caller has no device yet, and a wrong code is a 403 by design
             "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
             "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
