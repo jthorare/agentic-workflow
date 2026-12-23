@@ -38,7 +38,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         Assert.True((await pane.SendText(Typed, Token)).IsSuccess);
         Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
 
-        await Until(pane, f => f.Rows.Count(l => l.Contains(Typed, StringComparison.Ordinal)) == 2);
+        await Until(pane, f => f.Rows.Where(l => l.Contains(Typed, StringComparison.Ordinal)).Take(3).Count() == 2);
         Assert.Empty(await File.ReadAllTextAsync(Log, Token));
     }
 
@@ -52,7 +52,7 @@ public sealed class TmuxControlPaneTests : IDisposable
 
         Assert.NotNull(_tmux.Run("send-keys", "-t", Session, "-l", "--", "typed elsewhere"));
 
-        await woken.WaitAsync(TimeSpan.FromSeconds(20), Token);
+        await woken.WaitAsync(TimeSpan.FromSeconds(20), TimeProvider.System, Token);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class TmuxControlPaneTests : IDisposable
 
         var woken = TmuxTerminalPaneSource.NextOutput(other);
         Assert.True((await other.SendText("elsewhere", Token)).IsSuccess);
-        await woken.WaitAsync(TimeSpan.FromSeconds(20), Token);
+        await woken.WaitAsync(TimeSpan.FromSeconds(20), TimeProvider.System, Token);
         await Until(other, f => f.Rows.Any(l => l.Contains("elsewhere", StringComparison.Ordinal)));
         Assert.Empty(await File.ReadAllTextAsync(Log, Token));
 
@@ -161,9 +161,9 @@ public sealed class TmuxControlPaneTests : IDisposable
         await using var pane = await Open(source);
         Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         var host = new TmuxSessionHost(_tmux.Options);
-        var reference = new HostRef(Aw.Sindri.Core.Launch.HostKind.Tmux, Session);
+        var reference = new HostRef(Core.Launch.HostKind.Tmux, Session);
 
-        Assert.Single(Clients());
+        _ = Assert.Single(Clients());
         Assert.Equal(0, await host.AttachedClients(reference, Token));
 
         using var person = _tmux.Client(Session);
@@ -184,7 +184,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         Assert.True((await pane.SendText("again", Token)).IsSuccess);
         await Gone(() => Clients().Count == 1);
 
-        Assert.Equal(0, await new TmuxSessionHost(_tmux.Options).AttachedClients(new HostRef(Aw.Sindri.Core.Launch.HostKind.Tmux, Session), Token));
+        Assert.Equal(0, await new TmuxSessionHost(_tmux.Options).AttachedClients(new HostRef(Core.Launch.HostKind.Tmux, Session), Token));
     }
 
     [Fact]
@@ -368,7 +368,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     /// <summary>The session's id is the tmux session's name, and its pane unless one is given.</summary>
     private sealed class ByName(string socket, string? pane) : ITerminalPaneLocator
     {
-        public ValueTask<Aw.Kernel.Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Aw.Kernel.Result<TerminalTarget>>(new TerminalTarget(socket, SocketIsPath: false, session.Id.Value, pane ?? session.Id.Value, Foreign: false));
+        public ValueTask<Kernel.Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Kernel.Result<TerminalTarget>>(new TerminalTarget(socket, SocketIsPath: false, session.Id.Value, pane ?? session.Id.Value, Foreign: false));
     }
 }
