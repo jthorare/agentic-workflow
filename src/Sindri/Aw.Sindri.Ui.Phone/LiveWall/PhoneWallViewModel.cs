@@ -78,8 +78,13 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="width">The tab's width in points.</param>
     internal void SetWidth(double width)
     {
-        _columns = width >= TwoPaneWidth ? 2 : 1;
-        _first = null;
+        var columns = width >= TwoPaneWidth ? 2 : 1;
+        if (columns == _columns)
+        {
+            return;   // only the height changed, as when the keyboard comes up: the panes stay
+        }
+
+        (_columns, _first) = (columns, null);
         Sync();
     }
 
