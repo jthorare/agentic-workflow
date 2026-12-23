@@ -228,7 +228,9 @@ S
 cp "$MAC/bin/dotnet" "$T/dotnet"; { head -3 "$T/dotnet"; cat "$T/slow"; tail -n +4 "$T/dotnet"; } >"$T/d2"; cat "$T/d2" >"$MAC/bin/dotnet"
 issue 1 "[validate] #7 $SHA" owner
 for _ in $(seq 80); do [ -s "$F/slow.pid" ] && break; sleep 0.25; done
-HB=$(cat "$B/heartbeat"); sleep 4; check "the heartbeat goes on during a job" test "$(cat "$B/heartbeat")" -gt "$HB"
+# why: the writer empties the file a moment before it fills it, and a loaded runner can hold a beat back, so this waits for two later beats and takes no empty read
+beat_after() { local v; for _ in $(seq 240); do v=$(cat "$B/heartbeat" 2>/dev/null); [ -n "$v" ] && [ "$v" -gt "$1" ] && { echo "$v"; return 0; }; sleep 0.25; done; return 1; }
+check "the heartbeat goes on during a job" beat_after "$(beat_after "$(beat_after 0)")"
 kill "$LOOP"; wait "$LOOP" 2>/dev/null; LOOP=""
 for _ in $(seq 40); do kill -0 "$(cat "$F/slow.pid")" 2>/dev/null || break; sleep 0.25; done
 check_not "stop ends the job's processes too" kill -0 "$(cat "$F/slow.pid")"; cat "$T/dotnet" >"$MAC/bin/dotnet"

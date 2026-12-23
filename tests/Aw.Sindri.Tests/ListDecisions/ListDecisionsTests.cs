@@ -2,12 +2,17 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Decisions;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Requests;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Items;
 using Aw.Sindri.Features.ListDecisions;
+using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Requests;
 
 namespace Aw.Sindri.Tests.ListDecisions;
@@ -18,7 +23,7 @@ public sealed class ListDecisionsTests
 {
     private readonly RequestQueryHarness _q = new();
 
-    private ListDecisionsService Service() => new(_q.Views.Views, new ViewItemResolver(_q.Views.Views), _q.Views.Progress, _q.Views.Slice.Callers);
+    private ListDecisionsService Service() => new(_q.Views.Views, new ViewItemResolver(_q.Views.Views), _q.Views.Progress, _q.Views.Slice.Callers, new InMemoryWorkflowRunStore(_q.Views.Slice.Clock));
 
     private async Task<IReadOnlyList<DecisionView>> List(ListDecisionsRequest request) => (await Service().Handle(request, RequestQueryHarness.Token)).Value.Decisions;
 
@@ -158,6 +163,30 @@ public sealed class ListDecisionsTests
 
         Expect.Equal(EmptyText.Decisions(pending: true, item: null), (await Service().Handle(A.ListDecisionsRequest().Pending(value: true).Build(), RequestQueryHarness.Token)).Value.Empty);
         Expect.Equal(EmptyText.Decisions(pending: false, item: null), (await Service().Handle(A.ListDecisionsRequest().Pending(value: false).Build(), RequestQueryHarness.Token)).Value.Empty);
+    }
+
+    [Fact]
+    public async Task An_unanswered_workflow_question_is_pending_with_the_command_that_answers_it()
+    {
+        var run = WorkflowRunId.Of(WorkflowSlug.From("nightly"), 2, 7);
+        await _q.Views.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run, NodeId.From("ask"), "Ship the release?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow"));
+        await _q.Views.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run, NodeId.From("each"), "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2 });
+        using var entered = _q.Human();
+
+        var pending = (await Service().Handle(A.ListDecisionsRequest().Pending(value: true).Build(), RequestQueryHarness.Token)).Value;
+        var settled = (await Service().Handle(A.ListDecisionsRequest().Pending(value: false).Build(), RequestQueryHarness.Token)).Value;
+
+        Assert.Null(pending.Empty);
+        Expect.Sequence(
+            [$"sindri answer {run.Value}/ask [--text <text>] [--choice <choice>]", $"sindri answer {run.Value}/each --item 2 [--text <text>] [--choice <choice>]"],
+            [.. (pending.Questions ?? []).Select(static q => q.Cli)]);
+        Expect.Equal(("Ship the release?", "nightly"), (pending.Questions![0].Question, pending.Questions[0].Workflow.Value));
+        Assert.Contains("yes, no", pending.Questions[0].Details, StringComparison.Ordinal);
+        Assert.Null(settled.Questions);
+        var printed = RequestText.Decisions(pending);
+        Assert.Contains($"  sindri answer {run.Value}/each --item 2 ", printed, StringComparison.Ordinal);
+        Assert.Contains("Ship b?", printed, StringComparison.Ordinal);
+        Assert.Contains("2 workflow questions", McpSummaries.Decisions(pending), StringComparison.Ordinal);
     }
 
     [Fact]
