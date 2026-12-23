@@ -80,7 +80,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardDetailsSet => Change<BoardCardDetailsSet>(fold, static p => p.Card,
                 (c, p) => (c with { Notes = Field(p.Notes, c.Notes), Priority = Field(p.Priority, c.Priority), Due = Field(p.Due, c.Due), Labels = Field(p.Labels, c.Labels), UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated))),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
-                (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at, AutoMove = null }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff })),
+                (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at, AutoMove = null }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff, Reason = p.Reason })),
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
                 (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),

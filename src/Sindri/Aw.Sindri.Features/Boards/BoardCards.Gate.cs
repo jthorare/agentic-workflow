@@ -100,7 +100,7 @@ internal sealed partial class BoardCards
         }
 
         var card = read.Value;
-        if (card.Removed == archiving.Archived)
+        if (IsWhereAsked(card, archiving.Archived))
         {
             return new BoardCardWritten(card, Sequence: null, Changed: false);
         }
@@ -121,6 +121,9 @@ internal sealed partial class BoardCards
                 appended.Value.Sequence, Changed: true);
     }
 
+    // off the board means removed by a person; back on it means neither removed nor archived by cleanup
+    private static bool IsWhereAsked(BoardCardRow card, bool off) => off ? card.Removed : !card.Archived;
+
     // one read and one decision: the card, or null when the flag lost its version to another writer
     private async ValueTask<Result<BoardCardWritten?>> FlagOnce(BoardCardFlagging flag, LeaseGrant grant, CancellationToken cancellationToken)
     {
@@ -136,7 +139,7 @@ internal sealed partial class BoardCards
             return new BoardCardWritten(card, Sequence: null, Changed: false);
         }
 
-        var set = new BoardCardFlagsSet(card.Id, flag.HandsOff, card.Version + 1);
+        var set = new BoardCardFlagsSet(card.Id, flag.HandsOff, card.Version + 1) { Reason = flag.Reason };
         var entry = events.Entry(EventTypes.BoardCardFlagsSet, set, Versioned(card.Id, set.Version));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
