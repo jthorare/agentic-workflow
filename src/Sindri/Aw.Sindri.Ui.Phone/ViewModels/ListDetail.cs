@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class ListDetail : ObservableObject
 {
     private readonly IReadOnlyList<IListed> _items;
+    private readonly ObservableCollection<ListRow> _rows = [];
     private string? _id;
     private int _at;
 
@@ -31,7 +33,7 @@ internal sealed class ListDetail : ObservableObject
         }
     }
 
-    public IReadOnlyList<ListRow> Rows { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<ListRow> Rows => _rows;
 
     public IReadOnlyList<IListed> Stacked { get; private set => Set(ref field, value); }
 
@@ -48,9 +50,9 @@ internal sealed class ListDetail : ObservableObject
 
     internal IListed? Picked => !IsGone && _at >= 0 && _at < _items.Count ? _items[_at] : null;
 
-    internal void Pick(IListed item)
+    internal void Pick(string id)
     {
-        _id = item.Id;
+        _id = id;
         Update();
     }
 
@@ -77,9 +79,10 @@ internal sealed class ListDetail : ObservableObject
     // why: new rows are new buttons, and one replaced between a finger's press and its lift loses the tap
     private void List(IReadOnlyList<IListed> items, IListed? picked)
     {
-        if (!Rows.Select(static r => (r.Item, r.IsOn)).SequenceEqual(items.Select(i => (i, ReferenceEquals(i, picked)))))
+        _rows.Follow([.. items.Select(i => new ListRow(i.Id, new PhoneCommand(() => Pick(i.Id))))], static r => r.Id);
+        foreach (var (row, item) in _rows.Zip(items))
         {
-            Rows = [.. items.Select(i => new ListRow(i, ReferenceEquals(i, picked), new PhoneCommand(() => Pick(i))))];
+            row.Show(item, ReferenceEquals(item, picked));
         }
     }
 

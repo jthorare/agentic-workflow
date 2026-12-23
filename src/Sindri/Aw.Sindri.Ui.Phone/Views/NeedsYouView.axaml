@@ -46,14 +46,14 @@
         <TextBlock Classes="phone-heading" Text="Nothing needs you" />
         <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
       </StackPanel>
-      <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
+      <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" IsVisible="{Binding IsSplit}" />
       <ItemsControl ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
-  <ScrollViewer Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
+  <ScrollViewer x:Name="Side" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
     <StackPanel Margin="0,0,16,16">
       <TextBlock Classes="phone-text" Margin="12" Text="This one no longer waits. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
-      <ItemsControl ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+      <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
   </Grid>

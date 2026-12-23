@@ -21,7 +21,7 @@
   <ItemsControl ItemsSource="{Binding Rows}">
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="vm:ListRow">
-        <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Title}">
+        <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
           <StackPanel Spacing="2">
             <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
             <TextBlock Classes="phone-caption" Text="{Binding Summary}" TextWrapping="Wrap" />

@@ -60,6 +60,9 @@
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
+    <Style Selector="ContentControl.alone">
+      <Setter Property="MinHeight" Value="120" />
+    </Style>
     <Style Selector="Button.phone.choice">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
@@ -77,8 +80,8 @@
   <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}">
     <StackPanel Margin="16,0,16,16" Spacing="12">
-      <!-- The same room above the empty screen on both tabs, so switching tabs does not move it. -->
-      <ContentControl MinHeight="120" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
+      <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
+      <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
       <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
@@ -91,14 +94,14 @@
         <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
         <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
-      <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
+      <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" IsVisible="{Binding IsSplit}" />
       <ItemsControl ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
-  <ScrollViewer Grid.Row="1" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
+  <ScrollViewer x:Name="Side" Grid.Row="1" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
     <StackPanel Margin="0,0,16,16">
       <TextBlock Classes="phone-text" Margin="12" Text="This card left the column. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
-      <ItemsControl ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+      <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
   </Grid>
