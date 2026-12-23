@@ -59,7 +59,7 @@ public sealed class CodexUsageLeftTests : IDisposable
 
         var limit = Read();
 
-        Assert.Equal((UsageLimitState.Ok, (double?)41), (limit.State, Assert.Single(limit.Windows).UsedPct));
+        Assert.Equal((UsageLimitState.Ok, 41), (limit.State, Assert.Single(limit.Windows).UsedPct));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class CodexUsageLeftTests : IDisposable
 
         var limit = Read();
 
-        Assert.Equal((UsageLimitState.Ok, (double?)41), (limit.State, Assert.Single(limit.Windows).UsedPct));
+        Assert.Equal((UsageLimitState.Ok, 41), (limit.State, Assert.Single(limit.Windows).UsedPct));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class CodexUsageLeftTests : IDisposable
 
         var limit = Read();
 
-        Assert.Equal((UsageLimitState.Ok, (DateTimeOffset?)null, (double?)4), (limit.State, limit.ObservedAt, Assert.Single(limit.Windows).UsedPct));
+        Assert.Equal((UsageLimitState.Ok, null, 4), (limit.State, limit.ObservedAt, Assert.Single(limit.Windows).UsedPct));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class CodexUsageLeftTests : IDisposable
     {
         var limit = new CodexUsageLeft(Path.Combine(_files.Root, "none"), new FakeTimeProvider(_now)).Read();
 
-        Assert.Equal((UsageLimitState.Missing, (DateTimeOffset?)null), (limit.State, limit.ObservedAt));
+        Assert.Equal((UsageLimitState.Missing, null), (limit.State, limit.ObservedAt));
         Assert.Empty(limit.Windows);
     }
 
