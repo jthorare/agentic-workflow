@@ -12,8 +12,8 @@ internal static partial class LauncherServiceCollectionExtensions
 
     /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
     private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
-        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions(), sp.GetRequiredService<IMateRexHost>()))
-        .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>(), Warnings(sp.GetService<ILoggerFactory>())));
+        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), sp.GetRequiredService<TmuxHostOptions>(), sp.GetRequiredService<IMateRexHost>()))
+        .AddSingleton(static sp => new TmuxTerminalPaneSource(sp.GetRequiredService<TmuxHostOptions>(), sp.GetRequiredService<ITerminalPaneLocator>(), Warnings(sp.GetService<ILoggerFactory>())));
 
     private static Action<string>? Warnings(ILoggerFactory? loggers) =>
         loggers?.CreateLogger<TmuxTerminalPaneSource>() is { } log ? message => _controlModeOff(log, message, arg3: null) : null;

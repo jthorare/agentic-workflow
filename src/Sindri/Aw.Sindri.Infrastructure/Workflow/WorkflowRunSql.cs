@@ -73,6 +73,27 @@ internal static class WorkflowRunSql
     /// <summary>Removing a run that never reached Temporal.</summary>
     internal const string Discard = "DELETE FROM workflow_run WHERE id = $id AND status = 'running'";
 
+    // why: the limit is the live revision's, so activating a new number reaches runs already queued; a workflow with no active revision reads the run's own
+    internal const string MaxRuns = "SELECT json_extract(r.spec, '$.maxRuns') FROM workflow w JOIN workflow_revision r ON r.workflow_id = w.id AND r.revision = COALESCE(w.active_revision, $revision) WHERE w.id = $workflow";
+
+    /// <summary>
+    /// How many live runs of a workflow are stopped on a person: every step the run has going has a newest question ('workflow.question:&lt;run&gt;:&lt;node&gt;[:&lt;item&gt;][:qN]') with no
+    /// 'workflow.answered' under the same key, asked by the step's current agent session when a session asked (the newest 'workflow.node.agent.changed' of the step names it).
+    /// </summary>
+    // why: '+seq' keeps SQLite on the key index; a bare MAX(seq) or ORDER BY seq walks the whole events table backwards
+    internal const string Asking =
+        "WITH step (run, asked, agent) AS (SELECT n.run_id, " +
+        "'workflow.question:' || n.run_id || ':' || n.node_id || CASE WHEN n.item_index > 0 THEN ':' || n.item_index ELSE '' END, " +
+        "'workflow.node.agent.changed:' || n.run_id || ':' || n.node_id || ':' || n.item_index " +
+        "FROM workflow_run r JOIN workflow_node_run n ON n.run_id = r.id WHERE r.workflow_id = $workflow AND r.mode = 'live' AND r.status IN ('running', 'waiting') AND n.status IN ('running', 'waiting')), " +
+        "going (run, stopped) AS (SELECT s.run, EXISTS (SELECT 1 FROM events q " +
+        "WHERE q.seq = (SELECT MAX(+k.seq) FROM events k WHERE k.idempotency_key = s.asked OR (k.idempotency_key >= s.asked || ':q' AND k.idempotency_key < s.asked || ':r')) " +
+        "AND NOT EXISTS (SELECT 1 FROM events a WHERE a.idempotency_key = 'workflow.answered' || substr(q.idempotency_key, length('workflow.question') + 1)) " +
+        "AND COALESCE(json_extract(q.payload_json, '$.launch'), '') IN ('', COALESCE(" +
+        "(SELECT json_extract(c.payload_json, '$.launchId') FROM events c WHERE c.idempotency_key >= s.agent || ':' AND c.idempotency_key < s.agent || ';' ORDER BY +c.seq DESC LIMIT 1), " +
+        "json_extract(q.payload_json, '$.launch')))) FROM step s) " +
+        "SELECT COUNT(*) FROM (SELECT run FROM going GROUP BY run HAVING MIN(stopped) = 1)";
+
     internal const string UpsertTick =
         "INSERT INTO workflow_schedule_tick (workflow_id, last_tick) VALUES ($workflow, $tick) ON CONFLICT (workflow_id) DO UPDATE SET last_tick = excluded.last_tick WHERE excluded.last_tick > workflow_schedule_tick.last_tick";
 

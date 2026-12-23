@@ -34,7 +34,7 @@ public static partial class HostRules
         return rexBlock is null ? detected : detected with { RexBlock = rexBlock };
     }
 
-    /// <summary>The kind of a tmux socket: 'sindri' for a path ending /sindri or /sindri-launch (the launcher's own socket), 'default' for /default, 'team' for a team's lane session or a socket named for a team, else 'other'.</summary>
+    /// <summary>The kind of a tmux socket: 'sindri' for a path ending /sindri, /sindri-launch (the default home's launcher socket) or /sindri-launch-&lt;8 hex&gt; (another home's, issue 5792), 'default' for /default, 'team' for a team's lane session or a socket named for a team, else 'other'.</summary>
     /// <param name="socket">The socket path, or null.</param>
     /// <param name="session">The tmux session name, or null.</param>
     /// <param name="teams">The Meta teams.</param>
@@ -43,7 +43,7 @@ public static partial class HostRules
     {
         ArgumentNullException.ThrowIfNull(teams);
         var name = socket?[(socket.LastIndexOf('/') + 1)..];
-        if (string.Equals(name, "sindri", StringComparison.Ordinal) || string.Equals(name, "sindri-launch", StringComparison.Ordinal))
+        if (string.Equals(name, "sindri", StringComparison.Ordinal) || (name is not null && LauncherSocket.IsMatch(name)))
         {
             return "sindri";
         }
@@ -162,4 +162,7 @@ public static partial class HostRules
 
     [GeneratedRegex("^warp://session/[0-9a-f]{32}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex WarpUrl { get; }
+
+    [GeneratedRegex(@"\Asindri-launch(-[0-9a-f]{8})?\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex LauncherSocket { get; }
 }
