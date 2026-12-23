@@ -158,7 +158,7 @@ One node run settles one card whose pull request merged; the page is [`board_set
 **Order.** `BoardSettler` runs inside `ICardAutomationGate.Automated`, so the card's lock is held from the first check to the last write. `IBoardCards.Move` takes no card lock, so the call can't deadlock.
 
 1. `BoardSettleAuthority` decides whether the run may settle this card (below).
-2. `IOpenPrIndex` must hold a stored record that says the card's `primaryPr` merged. No record is a refusal.
+2. Something must say the card's `primaryPr` merged: the stored record in `IOpenPrIndex`, or the `github.pr.merged` event that started the run (the record learns of a merge at the next sync, issue 5849). A record that says closed without a merge is a refusal, and so is a start by hand with no merged record.
 3. `BoardSettleWorktrees` removes the trees whose tracked row names the card, or names its PR and no other card. It uses `TrackedWorktreeRemoval`, the one sequence `sindri worktree remove` uses too, and never forces.
 4. `IBoardCards.Move` puts the card in the board's last column, the column `BoardCardRules.ReopenColumn` reads as finished work.
 
