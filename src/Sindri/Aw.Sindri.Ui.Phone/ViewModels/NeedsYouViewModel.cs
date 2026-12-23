@@ -179,7 +179,6 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         };
     }
 
-
     // A yes asks for the phone's owner unless Sindri says the row is not high risk. No risk sent counts as high. Sindri sends no risk for a workflow's question,
     // so each answer to one asks too.
     private NeedsYouChoice Choice(string decision, DecisionOptionView option, NeedsYouTap tap) => new(option.Label, !option.RejectLike, new PhoneCommand(() => Send(

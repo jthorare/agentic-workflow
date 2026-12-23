@@ -43,7 +43,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:NeedsYouChoice">
                       <Button Classes="phone small" Classes.primary="{Binding IsYes}" HorizontalAlignment="Stretch" Command="{Binding Send}" AutomationProperties.Name="{Binding Label}">
-                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" TextAlignment="Center" />
                       </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
