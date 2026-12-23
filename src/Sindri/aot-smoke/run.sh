@@ -204,13 +204,13 @@ fi
 
 run() { # the human, no terminal
   echo "## sindri $*"
-  local rc=0 t0=$EPOCHREALTIME call="$*"
+  local rc=0 t0=$(now_us) call="$*"
   bounded "$bin" "$@" </dev/null 2>&1 || rc=$?
   exit_line "$rc"
 }
 human() { # the human at a terminal; stdin passed through (the typed confirmation)
   echo "## sindri $* (human, terminal)"
-  local rc=0 t0=$EPOCHREALTIME call="$*"
+  local rc=0 t0=$(now_us) call="$*"
   with_tty "${alarm[@]}" "$bin" "$@" || rc=$?
   exit_line "$rc"
 }
@@ -293,7 +293,7 @@ map_wait_blockers() { # printed only when the map wait times out (#5036): every 
 }
 session_tty() { # a CLI that can't read the token, at a terminal (the server decides)
   echo "## sindri $* (session, terminal)"
-  local rc=0 t0=$EPOCHREALTIME call="$*"
+  local rc=0 t0=$(now_us) call="$*"
   without_token with_tty "${alarm[@]}" "$bin" "$@" || rc=$?
   exit_line "$rc"
 }
