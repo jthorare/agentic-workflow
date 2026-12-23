@@ -11,10 +11,10 @@ public sealed class HomeScopeTests
     [Fact, Trait("Lane", "unit")]
     public void The_default_home_follows_the_state_directory_so_a_box_with_AW_STATE_DIR_keeps_its_names()
     {
-        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app", "/data/aw").Socket);
-        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app/", "/data/aw/").Socket);
-        Assert.NotEqual("sindri-launch", TmuxHostOptions.ForHome("/data/aw/scratch", "/data/aw").Socket);
-        Assert.Equal(string.Empty, HomeScope.Suffix("/data/aw/sindri-app", HomeScope.DefaultIn("/data/aw")));
+        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app", "/data/aw").Socket, StringComparer.Ordinal);
+        Assert.Equal("sindri-launch", TmuxHostOptions.ForHome("/data/aw/sindri-app/", "/data/aw/").Socket, StringComparer.Ordinal);
+        Assert.NotEqual("sindri-launch", TmuxHostOptions.ForHome("/data/aw/scratch", "/data/aw").Socket, StringComparer.Ordinal);
+        Assert.Equal(string.Empty, HomeScope.Suffix("/data/aw/sindri-app", HomeScope.DefaultIn("/data/aw")), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
