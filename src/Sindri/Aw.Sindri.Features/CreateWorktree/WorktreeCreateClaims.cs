@@ -23,7 +23,7 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <param name="removals">The trees a remove is deleting.</param>
 internal sealed class WorktreeCreateClaims(IWorktreeRegistry registry, IWorktreeTracking tracking, IWorktreeInspector inspector, ICommandGate gate, WorktreeCreations creations, WorktreeRemovals removals)
 {
-    private const int Rounds = 3;   // why: each round waits for one other create of the folder to end; after three the caller asks again
+    private const int Rounds = 3;   // why: each round waits for one other create of the folder to end; after three waits and one more look the caller asks again
     private const int TrackTries = 3;   // why: the tree is made by then; three waits of 5 s for the gate, then the next create of the branch tracks it
 
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> _repos = new(StringComparer.Ordinal);   // why: one 'git worktree add' at a time in a repo, as it was under the gate; never removed, a profile names few repos
@@ -66,7 +66,8 @@ internal sealed class WorktreeCreateClaims(IWorktreeRegistry registry, IWorktree
             await creations.Ended(id).WaitAsync(cancellationToken).ConfigureAwait(false);   // outside the gate: the other create's git takes as long as it takes
         }
 
-        return WorktreeCreations.Busy(id, creations.Since(id) ?? default);
+        // the last wait is over too: one more look, so a tree that is ready by now is answered and not refused
+        return await Once(ask, id, cancellationToken).ConfigureAwait(false) ?? WorktreeCreations.Busy(id, creations.Since(id) ?? default);
     }
 
     /// <summary>The tracked worktrees, for the reuse-clean scan.</summary>
@@ -127,7 +128,7 @@ internal sealed class WorktreeCreateClaims(IWorktreeRegistry registry, IWorktree
         }
 
         var reason = gate.Stopping.IsCancellationRequested ? "the process is stopping" : "other commands held the command gate";
-        return SindriErrors.CommandBusy.With($"{record.Path} is made, but it is not tracked yet: {reason} (fix: create {record.Branch} again to track it)");
+        return SindriErrors.CommandBusy.With($"{record.Path} is made, but it is not tracked yet: {reason} (fix: sindri worktree create {record.Branch} --base {record.BaseCommit} tracks it as it is; without --base it is SND-WT-002 once main has moved)");
     }
 
     // under the gate; null when another create holds the folder (the caller waits for it outside the gate and asks again)

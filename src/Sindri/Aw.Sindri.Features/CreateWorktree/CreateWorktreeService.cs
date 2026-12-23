@@ -202,7 +202,9 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
         // A record whose folder is gone is made again where it started, unless the request names its own base.
         var start = request.Base is null ? who.Held?.BaseCommit ?? baseCommit.Value : baseCommit.Value;
         var gone = !inspector.FolderExists(spot.Path);
-        var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
+        // why: a git that is killed in its checkout leaves a locked tree with an empty index, on the right branch and commit, and the next create would hand it out as good.
+        // So a caller that leaves does not end git (only a stop of the process does), and nothing after git ends with the caller: the tree is there and gets its record.
+        var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), claims.Stopping).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
@@ -210,7 +212,7 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
 
         var record = who.Held is { } held
             ? Renewed(held with { BaseCommit = start }, request.Branch, gone)
-            : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
+            : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(CancellationToken.None).ConfigureAwait(false), clock.GetUtcNow());
         if (await claims.Track(record).ConfigureAwait(false) is { } untracked)
         {
             return untracked;

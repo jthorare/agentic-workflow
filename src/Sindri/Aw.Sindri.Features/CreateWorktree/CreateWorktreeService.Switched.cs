@@ -24,14 +24,14 @@ internal sealed partial class CreateWorktreeService
             return null;
         }
 
-        var checkout = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, head.Value, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
+        var checkout = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, head.Value, request.Branch, spot.Path), claims.Stopping).ConfigureAwait(false);   // why: as in Make, a caller that leaves does not end git, and nothing after it ends with the caller
         if (checkout.IsError)
         {
             return checkout.Error;
         }
 
         var moved = held with { Branch = request.Branch, CreatedAt = clock.GetUtcNow() };
-        if (request.Base is { } named && await OtherBase(named, spot, moved, cancellationToken).ConfigureAwait(false) is { } other)
+        if (request.Base is { } named && await OtherBase(named, spot, moved, CancellationToken.None).ConfigureAwait(false) is { } other)
         {
             return other;
         }
@@ -41,6 +41,6 @@ internal sealed partial class CreateWorktreeService
             return untracked;
         }
 
-        return WorktreeAccess.View(moved, await inspector.Inspect(moved, cancellationToken).ConfigureAwait(false));
+        return WorktreeAccess.View(moved, await inspector.Inspect(moved, CancellationToken.None).ConfigureAwait(false));
     }
 }
