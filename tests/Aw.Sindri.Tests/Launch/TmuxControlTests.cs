@@ -1,6 +1,7 @@
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -94,4 +95,12 @@ public sealed class TmuxControlTests
 
         Assert.False(reply.Ok);
     }
+
+    [Theory]
+    [InlineData(PaneAttention.Focused, 0, 16)]
+    [InlineData(PaneAttention.Focused, 199, 16)]
+    [InlineData(PaneAttention.Focused, 200, 66)]
+    [InlineData(PaneAttention.Visible, 0, 200)]
+    public void Only_what_follows_a_key_is_captured_faster_than_the_poll(PaneAttention attention, int sinceKey, int floor) =>
+        Assert.Equal(TimeSpan.FromMilliseconds(floor), TmuxTerminalPaneSource.Floor(attention, TimeSpan.FromMilliseconds(sinceKey)));
 }

@@ -341,6 +341,101 @@ public sealed class TmuxControlPaneTests : IDisposable
         await Gone(() => Clients().Count == 1);
     }
 
+    [Theory]
+    [InlineData("100x30")]
+    [InlineData("100x30", "132x40")]
+    public async Task The_window_keeps_its_size_while_people_are_attached_and_Sindri_comes_and_goes(params string[] sizes)
+    {
+        var source = await Start("cat", _tmux.Options);
+        var people = new List<Process>();
+        try
+        {
+            foreach (var size in sizes)
+            {
+                people.Add(_tmux.Client(Session));
+                await people[^1].StandardInput.WriteLineAsync("refresh-client -C " + size);
+                await people[^1].StandardInput.FlushAsync(Token);
+                await Gone(() => string.Equals(WindowSize(), size, StringComparison.Ordinal));
+            }
+
+            var before = WindowSize();
+            await using var pane = await Open(source);
+            Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
+            Assert.True((await pane.SendText("x", Token)).IsSuccess);
+            await Until(pane, f => f.Rows.Any(l => l.Contains('x', StringComparison.Ordinal)));
+            Assert.Equal(before, WindowSize());
+
+            source.Dispose();
+            await Gone(() => Clients().Count == sizes.Length);
+            Assert.Equal(before, WindowSize());
+        }
+        finally
+        {
+            source.Dispose();
+            foreach (var person in people)
+            {
+                person.Kill();
+                person.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_session_Sindri_did_not_start_is_let_go_a_minute_after_the_last_viewer()
+    {
+        var time = new FakeTimeProvider();
+        using var source = await Start("cat", _tmux.Options, time, foreign: true);
+        await using (var pane = await Open(source))
+        {
+            Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
+        }
+
+        time.Advance(TimeSpan.FromSeconds(59));
+        _ = Assert.Single(Clients());
+        time.Advance(TimeSpan.FromSeconds(2));
+        await Gone(() => Clients().Count == 0);
+    }
+
+    [Fact]
+    public async Task A_client_that_never_finishes_attaching_is_ended()
+    {
+        var time = new FakeTimeProvider();
+        using var source = await Start("cat", Wrapper("case \" $* \" in *' -C '*) exec sleep 600;; esac"), time);
+        await using var pane = await Open(source);
+        var ready = TmuxTerminalPaneSource.ControlReady(pane);
+
+        time.Advance(TimeSpan.FromSeconds(6));
+
+        Assert.False(await ready.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token));
+    }
+
+    [Fact]
+    public async Task A_pane_nobody_types_in_that_never_stops_writing_is_read_no_faster_than_the_poll()
+    {
+        using var source = await Start("while :; do date +%N; done", _tmux.Options);
+        await using var pane = await Open(source);
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
+        using var window = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        window.CancelAfter(TimeSpan.FromSeconds(2));
+        var frames = 0;
+
+        try
+        {
+            await foreach (var frame in pane.Frames(window.Token))
+            {
+                frames++;
+            }
+        }
+        catch (OperationCanceledException) when (!Token.IsCancellationRequested)
+        {
+            // the two seconds are over
+        }
+
+        Assert.InRange(frames, 2, 35);   // 66 ms apart is 30 in two seconds
+    }
+
+    private string WindowSize() => (_tmux.Run("display-message", "-p", "-t", "=" + Session + ":", "#{window_width}x#{window_height}") ?? string.Empty).Trim();
+
     private TmuxHostOptions Logging() => Wrapper("case \" $* \" in *' send-keys '*|*' capture-pane '*|*' display-message '*) echo \"$*\" >> '" + Log + "';; esac");
 
     private TmuxHostOptions Wrapper(string line)
@@ -350,14 +445,14 @@ public sealed class TmuxControlPaneTests : IDisposable
         return _tmux.Options with { Executable = script };
     }
 
-    private async Task<TmuxTerminalPaneSource> Start(string shell, TmuxHostOptions options, TimeProvider? time = null, int clients = 32, string? pane = null)
+    private async Task<TmuxTerminalPaneSource> Start(string shell, TmuxHostOptions options, TimeProvider? time = null, int clients = 32, string? pane = null, bool foreign = false)
     {
         var session = new HostSession(Session, _tmux.Scratch, ["sh", "-c", shell], new Dictionary<string, string>(StringComparer.Ordinal))
         {
             Size = new HostSize(80, 24),
         };
         Assert.True((await new TmuxSessionHost(_tmux.Options).Start(session, TimeSpan.FromSeconds(10), Token)).IsSuccess);
-        return new TmuxTerminalPaneSource(options, new ByName(_tmux.Options.Socket, pane), _warnings.Add, time, clients);
+        return new TmuxTerminalPaneSource(options, new ByName(_tmux.Options.Socket, pane, foreign), _warnings.Add, time, clients);
     }
 
     private static async Task<IOpenTerminalPane> Open(TmuxTerminalPaneSource source, string session = Session) =>
@@ -416,9 +511,9 @@ public sealed class TmuxControlPaneTests : IDisposable
     }
 
     /// <summary>The session's id is the tmux session's name, and its pane unless one is given.</summary>
-    private sealed class ByName(string socket, string? pane) : ITerminalPaneLocator
+    private sealed class ByName(string socket, string? pane, bool foreign) : ITerminalPaneLocator
     {
         public ValueTask<Kernel.Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Kernel.Result<TerminalTarget>>(new TerminalTarget(socket, SocketIsPath: false, session.Id.Value, pane ?? session.Id.Value, Foreign: false));
+            ValueTask.FromResult<Kernel.Result<TerminalTarget>>(new TerminalTarget(socket, SocketIsPath: false, session.Id.Value, pane ?? session.Id.Value, Foreign: foreign));
     }
 }
