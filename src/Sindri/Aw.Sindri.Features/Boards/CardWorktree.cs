@@ -10,4 +10,7 @@ internal sealed record CardWorktree(ManagedWorktree Tree, WorkflowRunRow? Run)
 {
     /// <summary>How an answer names it: a tracked tree by its id, a run's tree by its folder.</summary>
     internal string Name => Run is null ? Tree.Ref : Tree.Path;
+
+    /// <summary>Whether more than one run fits the folder's name, so <see cref="Run"/> is only a guess.</summary>
+    internal bool Unsure { get; init; }
 }

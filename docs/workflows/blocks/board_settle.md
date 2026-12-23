@@ -11,7 +11,7 @@ Settles a board card once its pull request merged. The step removes the card's w
 | `cardId` | string | The card. |
 | `column` | string | The column the card is in now. |
 | `removedWorktrees` | array | The worktrees this step removed: the id of a tracked one, the folder of one a workflow run made. Empty when none was left. |
-| `keptWorktrees` | array | The worktrees that stay, one text each with the folder and the reason. |
+| `keptWorktrees` | array | The worktrees that stay, one text each with the folder and the reason. The card's history gets a link to each folder with the same reason. |
 | `changed` | boolean | `true` when this step moved the card. `false` when the card was there already. |
 
 The step fails, and the card stays where it is, in these cases:
@@ -25,16 +25,20 @@ The step fails, and the card stays where it is, in these cases:
 The step looks at two kinds of worktree:
 
 - A tracked one whose record names the card, or names its pull request and no other card.
-- One that a workflow run made in the `.claude/worktrees` folder of the checkout. The run must belong to the card, or an event of the card's pull request must have started it.
+- One that a workflow run made in the `.claude/worktrees` folder of the checkout. The run must belong to the card, or an event of the card's pull request must have started it. The branch tells which run made the worktree.
 
 The step never forces a removal. A worktree stays in these cases, and the card still moves:
 
 - It has uncommitted or untracked files.
 - It has commits that no remote or main branch holds. A clean worktree at the merged pull request's head commit is removed. A commit added after the merge keeps it.
 - An agent or another process works in it, or the run that made it has not ended.
-- Sindri has just started and has not looked for agents yet.
+- Sindri has not looked for agents in the last minute.
 - Somebody locked it with `git worktree lock`.
-- A workflow run made it, and it is on a branch that no run made. Somebody uses it for other work.
+- A workflow run made it, and it is on a branch that run did not make. Somebody uses it for other work.
+- A workflow run made it, and its folder name fits more than one run while its branch fits none.
+- A workflow run made it, and it holds a file that git ignores, such as a `.env` or an agent's report. Files in build folders (`bin`, `obj`, `artifacts`, `node_modules`, `dist`, `build`, `coverage` and a few more) don't count, and neither do links.
+
+The step leaves out the worktrees of the run it belongs to. It does not follow a link in `.claude/worktrees` to a folder elsewhere.
 
 A run may settle a card only when Sindri recorded all of this:
 
@@ -44,7 +48,7 @@ A run may settle a card only when Sindri recorded all of this:
 
 A run that an agent session, a schedule or another workflow started settles nothing.
 
-A second run of the step changes nothing. When a run stopped after the removal and before the move, re-run it: the step finds no worktree and moves the card.
+A second run of the step changes nothing. When a run stopped after the removal and before the move, re-run it: the step finds no worktree and moves the card. A step that fails after the removal still names the removed worktrees in its output.
 
 ```json
 {
