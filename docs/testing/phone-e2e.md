@@ -15,13 +15,15 @@ tests/ui-checks/phone-e2e.sh --timeout 1800   # another time limit in seconds (d
 
 On a shared box, run nothing heavy beside it: some steps measure time.
 
-The walk needs a `sindri` that phones can reach, one with `sindri remote status`. With a build that has no such command, the walk stops at setup
-(exit 2) and says so. `SINDRI=<path>` names another build.
+The walk needs a `sindri` that phones can reach, one with `sindri remote status`. With a build that has no such command, the walk checks
+nothing: it prints `not run: this sindri has no remote access` and exits 5. That is not a pass. `SINDRI=<path>` names another build.
 
 It installs nothing. It needs `Xvfb`, `bwrap`, `tmux`, `jq`, `curl`, `python3`, `ssh-keygen`, the `sshd` program, `dotnet` and the pinned Temporal
 CLI (`scripts/binaries-lock.sh fetch temporal`). If one is missing, the walk names each missing program and exits 4 before it starts anything.
 
-It prints one `PASS`, `FAIL` or `SKIP` line per step, the measured times, the tally, then one line per process it started (`gone` or `ALIVE`).
+First it prints the commit of the checkout that holds each build: the phone app's and `sindri`'s. It can't tell a build that is older than its
+checkout, so build first. Then come one `PASS`, `FAIL` or `SKIP` line per step, the measured times and the tally. The last lines name each process
+it started (`gone` or `ALIVE`).
 
 | Exit | Meaning |
 |------|---------|
@@ -30,6 +32,7 @@ It prints one `PASS`, `FAIL` or `SKIP` line per step, the measured times, the ta
 | 2 | The setup broke, a build is missing, or the arguments are wrong |
 | 3 | A recorded process outlived the walk |
 | 4 | A program is missing |
+| 5 | Not run: this `sindri` has no remote access |
 | 124 | The walk reached its time limit |
 | 130, 143, 129 | INT, TERM or HUP stopped it |
 

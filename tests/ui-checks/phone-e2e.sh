@@ -16,7 +16,7 @@
 # lists only the sessions of its own tmux folder (launcher.json: sessions.scope own).
 #
 # Exit:  0 every step passed; 1 a step failed; 2 the setup broke or the arguments are wrong; 3 a process outlived the walk;
-#        4 a program is missing (each one is named); 124 the time limit; 130, 143, 129 stopped by INT, TERM, HUP.
+#        4 a program is missing (each one is named); 5 not run: this sindri has no remote access; 124 the time limit; 130, 143, 129 stopped by INT, TERM, HUP.
 # Env:   SINDRI, AW_UI_DRIVER_BIN, PHONE_E2E_HOST (aw-phone-host.dll) name other builds; PHONE_E2E_SWITCHES (default 10);
 #        PHONE_E2E_SETTLE (default 0); BOARD_E2E_FAIL_AT and BOARD_E2E_KEEP_HOME as in e2e-lib.sh. Linux only.
 set -uo pipefail
@@ -92,6 +92,19 @@ unset AW_FLEET_DIR AW_FLEET_DISABLE AW_LAUNCHER_CONFIG AW_SESSIONS_PROC_ROOT AW_
   AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_JUDGE_CHILD REX_BLOCK TMUX_PANE
 
 e2e_init phone-e2e
+
+# built_from <file>: the commit checked out where that build lies, "+changes" when tracked files differ from it. A build older than its checkout can't be told.
+built_from() {
+  local dir commit
+  dir="$(dirname "$1")"
+  commit="$(git -C "$dir" rev-parse HEAD 2> /dev/null)" || { echo "no git checkout"; return 0; }
+  git -C "$dir" diff --quiet HEAD -- "$(git -C "$dir" rev-parse --show-toplevel)" 2> /dev/null || commit="$commit+changes"
+  echo "$commit"
+}
+{
+  echo "phone app: $(built_from "$PHONE_E2E_HOST")"
+  echo "sindri:    $(built_from "$SINDRI")"
+} | tee -a "$E2E_RESULTS"
 
 # Two computers of this run's own: each one's HOME, Sindri home, state folder and tmux sockets are inside the scratch folder.
 PHONE_USER=alex
@@ -244,7 +257,10 @@ xvfb_start 1400x1000x24 || setup_fail "no Xvfb display came up"
 trap 'rc=$?; phone_cleanup; (exit "$rc"); e2e_cleanup' EXIT
 e2e_record "$XVFB_PID" "Xvfb"
 
-has_remote || setup_fail "this sindri has no remote access for phones ('sindri remote status --json' gives no answer): name a build that has it with SINDRI"
+if ! has_remote; then
+  echo "not run: this sindri has no remote access ('sindri remote status --json' gives no answer; SINDRI names another build)" | tee -a "$E2E_RESULTS" >&2
+  exit 5
+fi
 start_sessions || setup_fail "the two sessions for the Wall didn't start"
 # A computer in use has a profile; the boards can't be read without one.
 cli profile init > "$OUT/profile.log" 2>&1 || setup_fail "sindri profile init (see $OUT/profile.log)"
