@@ -150,7 +150,7 @@ internal sealed partial class GraphAgentLoop
             reference = reference with { Pivot = true, From = started.Started.Launched.Agent, After = wait.Launch };
             launch.Value = address.PivotLaunch().Value;
             events.Launched(address.PivotLaunch(), address.WorkBranch);
-            var stopped = $"switch: {reference.From} was stopped and the continuation did not start";
+            var stopped = $"switch: {reference.From} was stopped ({ending.Failure}) and the continuation did not start";
             try
             {
                 started = await LaunchSkill(reference, events).ConfigureAwait(true);
