@@ -49,6 +49,9 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets why the last move didn't count.</summary>
+    public TapNote Refused { get; } = new();
+
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 

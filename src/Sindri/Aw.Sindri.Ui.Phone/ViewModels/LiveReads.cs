@@ -11,6 +11,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider clock, Func<Task<long>> readAll)
 #pragma warning restore CA1001
 {
+    /// <summary>What the read of the tabs gives while nothing was read whole yet.</summary>
+    internal const long NotRead = -1;
+
     internal static readonly TimeSpan Again = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _soon = TimeSpan.FromMilliseconds(200);
     private CancellationTokenSource? _running;

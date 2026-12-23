@@ -16,13 +16,15 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
+    private readonly TimeProvider _clock;
     private readonly ObservableCollection<NeedsYouCard> _cards = [];
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
 
-    internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner)
+    internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
     {
         (_api, _address, _owner) = (api, address, owner);
+        _clock = clock;
         Reload = new PhoneCommand(Load);
     }
 
@@ -56,6 +58,9 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         private set => Set(ref field, value);
     }
 
+    /// <summary>Gets why the last answer didn't count.</summary>
+    public TapNote Refused { get; } = new();
+
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
@@ -63,6 +68,10 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal long Head { get; private set; }
 
     private bool WasRead { get; set; }
+
+    /// <summary>A person touches a card or types in one, or is done.</summary>
+    /// <param name="on">Whether the cards must stay where they are.</param>
+    internal void Hold(bool on) => _ = (on, _clock);
 
     /// <summary>Reads what waits.</summary>
     /// <returns>The task.</returns>
@@ -152,7 +161,7 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         _answering = true;
         try
         {
-            if (asksOwner && !await _owner.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true))
+            if (asksOwner && !await _owner.Unlock(UnlockMethod.Biometrics, PhoneLabels.OpenSindri, CancellationToken.None).ConfigureAwait(true))
             {
                 Problem = _owner.IsAvailable ? null : "This phone has no passcode, so it can't confirm a yes. Answer on the computer.";
                 return;

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
@@ -81,19 +80,6 @@ public sealed class LiveReadsTests
         {
             Assert.True(i < 2000, "it never came");
             await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, TestContext.Current.CancellationToken);
-        }
-    }
-
-    /// <summary>Records how long each pause is when the code begins it.</summary>
-    private sealed class PauseClock() : FakeTimeProvider(KnownInstants.Epoch)
-    {
-        internal ConcurrentQueue<TimeSpan> Pauses { get; } = new();
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            var timer = base.CreateTimer(callback, state, dueTime, period);
-            Pauses.Enqueue(dueTime);
-            return timer;
         }
     }
 }

@@ -37,6 +37,13 @@ internal static class PhoneLabels
 
     internal static string Reaching(string host) => $"Reaching {host}";
 
+    internal const string OpenSindri = "Open Sindri";
+
+    internal const string ChangeLock = "Change when Sindri locks";
+
+    /// <summary>What the owner check says a yes is for.</summary>
+    internal static string Confirm(string choice, string title) => $"{choice}: {title}";
+
     internal static string Reached(string host) => $"Reached {host}";
 
     internal static string SigningIn(string user) => $"Signing in as {user}";
