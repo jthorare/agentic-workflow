@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// The Boards tab: one board, one column at a time. What was read stays on the screen while the link is gone. Nothing is kept on disk. A move is sent once per
 /// tap, and the board is read again whatever came back.
 /// </summary>
-internal sealed class BoardsViewModel : ObservableObject
+internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
 {
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;

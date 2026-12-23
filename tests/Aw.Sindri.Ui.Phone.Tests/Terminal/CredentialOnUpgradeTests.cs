@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Net.WebSockets;
 using System.Text;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
@@ -22,7 +21,7 @@ public sealed class CredentialOnUpgradeTests
         var port = ((IPEndPoint)probe.LocalEndpoint).Port;
         probe.Stop();
         var listener = new HttpListener();
-        var api = new Uri($"http://127.0.0.1:{port}/");
+        var api = new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", port).Uri;
         listener.Prefixes.Add(api.AbsoluteUri);
         listener.Start();
         return (listener, api);

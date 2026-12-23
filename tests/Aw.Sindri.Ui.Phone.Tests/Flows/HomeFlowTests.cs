@@ -14,7 +14,7 @@ public sealed class HomeFlowTests
     [Fact]
     public void A_dropped_link_dims_the_tabs_and_comes_back_by_itself() => Flow(async home =>
     {
-        home.Tab = PhoneTab.NeedsYou;
+        home.Tab = "Needs You";
         _rig.Transport.Drop();
         await _rig.Until(() => !home.IsLive);
         Assert.Equal(("Reconnecting to studio-mac…", false), (home.Banner, home.CanRetry));

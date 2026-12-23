@@ -11,6 +11,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// </summary>
 internal sealed partial class PhoneScreens
 {
+    private readonly IReadOnlyList<PhoneTabKind> _tabs;
     private readonly PhonePorts _ports;
     private readonly PhoneBook _book;
     private readonly LinkSession _session;
@@ -23,10 +24,11 @@ internal sealed partial class PhoneScreens
     /// <param name="book">The saved computers.</param>
     /// <param name="session">The link.</param>
     /// <param name="openLock">Opens the lock's settings.</param>
-    internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock)
+    /// <param name="tabs">The tabs of a connected computer.</param>
+    internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock, IReadOnlyList<PhoneTabKind> tabs)
     {
-        (_ports, _book, _session) = (ports, book, session);
-        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent, NeedsYou, Boards, Live, Wall));
+        (_ports, _book, _session, _tabs) = (ports, book, session, tabs);
+        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent, Pages, Live));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
@@ -38,14 +40,12 @@ internal sealed partial class PhoneScreens
     /// <summary>The app is back on the screen.</summary>
     internal void Returned() => _link.Away(away: false);
 
-    private BoardsViewModel Boards(Computer computer, Func<Uri> address) =>
-        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address);
-
-    private NeedsYouViewModel NeedsYou(Computer computer, Func<Uri> address) =>
-        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Lock);
-
-    private WallViewModel Wall(Computer computer, Func<Uri> address) =>
-        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Terminals ?? RemoteSindri.Terminals(_ports.Link.Secrets, computer.Id));
+    private IReadOnlyList<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
+    {
+        var context = new PhoneTabContext(
+            computer, RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
+        return [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View))];
+    }
 
     /// <summary>Gets or sets who is told that another screen shows.</summary>
     internal Action? Listener { get; set; }

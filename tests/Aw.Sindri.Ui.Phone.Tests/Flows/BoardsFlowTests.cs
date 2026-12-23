@@ -6,6 +6,8 @@ using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
+#pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
+
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 [Trait("Lane", "unit")]
@@ -13,9 +15,9 @@ public sealed class BoardsFlowTests : IDisposable
 {
     private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress"],"autoMove":false}""";
     private const string List = $$"""{"boards":[{{Row}}]}""";
-    private const string Board = $$"""
-        {"boards":null,"board":{"board":{{Row}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","issueKey":"AW-1","version":3},
-        "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"failing","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"} }],"prOnly":[],"leftBehind":0} }
+    private const string Board = $$$"""
+        {"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","issueKey":"AW-1","version":3},
+        "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"failing","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}],"prOnly":[],"leftBehind":0}}
         """;
 
     private readonly CannedSindri _sindri = new();

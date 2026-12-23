@@ -16,12 +16,13 @@ internal sealed class PhoneViewModel : ObservableObject
 
     /// <summary>The app over the head's ports. Build it on the UI thread. It starts locked when the lock is on.</summary>
     /// <param name="ports">The ports.</param>
-    internal PhoneViewModel(PhonePorts ports)
+    /// <param name="tabs">The tabs of a connected computer.</param>
+    internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
     {
         (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
-        _screens = new PhoneScreens(ports, _book, Session, OpenLock) { Listener = Changed };
+        _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed };
         if (LockOn)
         {
             _gate.Lock();
