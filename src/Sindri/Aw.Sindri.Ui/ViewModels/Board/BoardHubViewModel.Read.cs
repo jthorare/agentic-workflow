@@ -248,7 +248,7 @@ internal sealed partial class BoardHubViewModel
             return null;
         }
 
-        var focused = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
+        var focused = await _api.FocusRexOnce(url, block, cancellationToken).ConfigureAwait(true);
         return focused.IsError ? focused.Error : null;
     }
 
@@ -259,7 +259,7 @@ internal sealed partial class BoardHubViewModel
             return null;
         }
 
-        var focused = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
+        var focused = await _api.FocusRexSessionOnce(url, session, cancellationToken).ConfigureAwait(true);
         return focused.IsError ? focused.Error : null;
     }
 

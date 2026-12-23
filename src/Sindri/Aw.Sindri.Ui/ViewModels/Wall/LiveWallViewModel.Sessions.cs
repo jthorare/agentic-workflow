@@ -177,7 +177,7 @@ internal sealed partial class LiveWallViewModel
             return Labels.SindriNotRunningForRex;
         }
 
-        var result = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
+        var result = await _api.FocusRexOnce(url, block, cancellationToken).ConfigureAwait(true);
         return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
     }
 
@@ -188,7 +188,7 @@ internal sealed partial class LiveWallViewModel
             return Labels.SindriNotRunningForRex;
         }
 
-        var result = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
+        var result = await _api.FocusRexSessionOnce(url, session, cancellationToken).ConfigureAwait(true);
         return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
     }
 }

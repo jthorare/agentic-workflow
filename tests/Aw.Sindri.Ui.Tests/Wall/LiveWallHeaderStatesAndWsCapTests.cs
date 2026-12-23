@@ -189,28 +189,19 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
     [Fact]
     public async Task A_second_press_on_a_wall_pane_while_rex_opens_asks_once()
     {
-        var answer = new TaskCompletionSource<string?>();
-        var asked = 0;
-        var pane = new WallPaneCardViewModel(
-            Session("claude-code", "s1", "one", pane: null, rexBlock: "block:1"),
-            1,
-            new FakeTimeProvider(A.Noon),
-            isMac: true,
-            connector: null,
-            (_, _) =>
-            {
-                asked++;
-                return answer.Task;
-            });
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall("focus block:1", answer.Task);
+        using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), connector: null, () => "brd_1", isMac: true);
+        wall.SyncSessions([Session("claude-code", "s1", "one", pane: null, rexBlock: "block:1")], _url);
+        var pane = Assert.Single(wall.Panes);
 
         var first = pane.OpenInRex(Token);
         Assert.Equal("Opening Rex...", pane.RexNote);
         var second = pane.OpenInRex(Token);
-        answer.SetResult(null);
+        answer.SetResult();
+        await Task.WhenAll(first, second);
 
-        Assert.True(await first);
-        Assert.False(await second);
-        Assert.Equal(1, asked);
+        Assert.Single(_server.BoardCallLog, static call => call.StartsWith("focus ", StringComparison.Ordinal));
         Assert.Empty(pane.RexNote);
     }
 
