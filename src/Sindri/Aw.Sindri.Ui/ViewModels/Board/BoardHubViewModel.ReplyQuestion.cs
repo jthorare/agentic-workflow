@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed partial class BoardHubViewModel
 {
     /// <summary>True when a reply would answer a question of the card's run.</summary>
-    public bool HasReplyQuestion => _replyDetail?.Reply is { Availability: "ready", Route: "question" };
+    public bool HasReplyQuestion => _replyDetail?.Reply is { } reply && string.Equals(reply.Availability, "ready", StringComparison.Ordinal) && string.Equals(reply.Route, "question", StringComparison.Ordinal);
 
     /// <summary>The question.</summary>
     public string ReplyQuestionText => HasReplyQuestion ? BoardText.Clean(_replyDetail?.Reply?.Question ?? string.Empty) : string.Empty;

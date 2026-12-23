@@ -42,7 +42,7 @@ internal sealed partial class BoardHubViewModel
     public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
     {
         null => "Checking destination…",
-        { Route: var route, Availability: var availability } state when string.Equals(availability, "ready", StringComparison.Ordinal) && string.Equals(route, "question", StringComparison.Ordinal) => "Answers the run's question.",
+        { Route: var route, Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) && string.Equals(route, "question", StringComparison.Ordinal) => "Answers the run's question.",
         { Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) => "Goes to the live agent terminal (one line).",
         { Availability: "busy" } => "Another reply is sending.",
         var state => BoardText.Clean(state.Reason ?? "No destination."),

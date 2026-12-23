@@ -94,19 +94,24 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
                 return payload.Error;
             }
 
-            var canonical = QuestionAsks.Key("ask", answer);
-            found.Add(new CardReplyTarget(QuestionRoute, canonical, Token(QuestionRoute, canonical, asked.Value.Sequence), string.Empty)
-            {
-                Answer = answer,
-                QuestionSequence = asked.Value.Sequence,
-                Question = payload.Value.Question,
-                Choices = payload.Value.Choices,
-                Observed = payload.Value.Observed,
-                Recommended = payload.Value.Recommended,
-            });
+            found.Add(Asked(answer, asked.Value.Sequence, payload.Value));
         }
 
         return Results.Success<IReadOnlyList<CardReplyTarget>>(found);
+    }
+
+    private static CardReplyTarget Asked(GraphAnswer answer, long sequence, WorkflowQuestionPayload payload)
+    {
+        var canonical = QuestionAsks.Key("ask", answer);
+        return new CardReplyTarget(QuestionRoute, canonical, Token(QuestionRoute, canonical, sequence), string.Empty)
+        {
+            Answer = answer,
+            QuestionSequence = sequence,
+            Question = payload.Question,
+            Choices = payload.Choices,
+            Observed = payload.Observed,
+            Recommended = payload.Recommended,
+        };
     }
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
