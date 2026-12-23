@@ -243,6 +243,15 @@ box selftest; lacks "no warning in a clean user" "WARNING"
 mkdir -p "$H/.ssh"; printf -- '-----BEGIN OPENSSH %s KEY-----\n' PRIVATE >"$H/.ssh/aw_test"
 box selftest; expect "a private ssh key is only a warning" 0 "WARNING" ".ssh holds a private key"; box status; expect "status too" 0 "WARNING" ".ssh holds a private key"; box start; expect "it still starts" 0 "started"; rm "$H/.ssh/aw_test"
 echo x >"$H/.git-credentials"; box selftest; expect "a git credentials file is only a warning" 0 "WARNING" "git credentials"; rm "$H/.git-credentials"
+# bsdtar on a Mac can stop reading before git has written the archive's padding. This git pads late, into whatever is left.
+mv "$MAC/bin/git" "$MAC/bin/git.under"; real_git=$MAC/bin/git.under
+gitstub() { { echo '#!/usr/bin/env bash'; echo "case \" \$* \" in *' archive '*) $1 ;; esac"; echo "exec '$real_git' \"\$@\""; } >"$MAC/bin/git"; chmod +x "$MAC/bin/git"; }
+gitstub "case \" \$* \" in *' -o '*) ;; *) '$real_git' \"\$@\" || exit; sleep 0.3; exec head -c 1048576 /dev/zero ;; esac"
+box selftest; expect "selftest writes the tree when tar is done before git" 0 "Xcode and .NET: ready"
+fresh; issue 1 "[validate] #7 $SHA" owner; box once; check "and so does a job" built
+gitstub "echo 'fatal: the object store is broken' >&2; exit 128"
+box selftest; expect "a tree that can't be written says why" 1 "the tree of main could not be written" "the object store is broken"
+mv "$MAC/bin/git.under" "$MAC/bin/git"; fresh
 scopes() { printf 'HTTP/2.0 200 OK\nX-Oauth-Scopes: %s\n\n{}\n' "$1" >"$F/gh/headers"; }
 scopes "gist, read:org, repo"; box selftest; expect "a token that can push code is a warning" 0 "WARNING" "can push code"
 scopes "public_repo"; box selftest; expect "also for public repos only" 0 "can push code"
