@@ -27180,6 +27180,8 @@ Aw.Sindri.Core.Graph.Blocks.BoardSettled.Deconstruct(out Aw.Sindri.Core.Ids.Boar
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(Aw.Sindri.Core.Graph.Blocks.BoardSettled? other) -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Removed.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Kept.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Kept.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeRemovals
 Aw.Sindri.Core.Worktrees.WorktreeRemovals.End(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> void
 static Aw.Sindri.Core.Worktrees.WorktreeRemovals.Busy(Aw.Sindri.Core.Ids.WorktreeId worktreeId, System.DateTimeOffset since) -> Aw.Kernel.Error!
@@ -27192,6 +27194,7 @@ Aw.Sindri.Core.Worktrees.WorktreeView.RemovingSince.init -> void
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveUntracked(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.IWorktreeTracking! tracking, Aw.Sindri.Core.Commands.ICommandGate! gate, Aw.Sindri.Core.Worktrees.WorktreeRemovals! removals) -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.TypeName = "board_settle" -> string!
 override Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(object? obj) -> bool

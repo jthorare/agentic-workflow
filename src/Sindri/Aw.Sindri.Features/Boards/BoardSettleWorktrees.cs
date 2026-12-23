@@ -7,21 +7,30 @@ using Aw.Sindri.Core.Worktrees;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The worktrees of a card, and their removal for 'board_settle' (never forced). A tree is the card's when its tracked row names the card, or names the card's PR and no other card. A row that names another
-/// PR or another card is left alone, and so is a tree made again at the same path for another branch.
+/// The worktrees of a card, and their removal for 'board_settle' (never forced). A tracked tree is the card's when its row names the card, or names the card's PR and no other card. A row that names another
+/// PR or another card is left alone, and so is a tree made again at the same path for another branch. The trees the card's workflow runs made are in no registry (<see cref="CardRunWorktrees"/>, issue 5849).
+/// A tree with changes, commits that are not pushed, an agent in it or a lock stays, and the answer names it.
 /// </summary>
 /// <param name="views">The tracked worktree rows: which card and PR each serves.</param>
 /// <param name="registry">The worktrees the manager holds; a row with no record here is a tree that is gone.</param>
 /// <param name="removal">Removes one tree.</param>
-internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry registry, TrackedWorktreeRemoval removal)
+/// <param name="runTrees">The trees the card's workflow runs made.</param>
+/// <param name="inspector">Reads the commit a tree sits on.</param>
+/// <param name="agents">Whether an agent works in a tree.</param>
+internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry registry, TrackedWorktreeRemoval removal, CardRunWorktrees runTrees, IWorktreeInspector inspector, WorktreeAgents agents)
 {
-    /// <summary>Removes the card's worktrees, one by one; the first that can't go stops it.</summary>
+    private const string RunBranches = "wf/";
+
+    // the refusals that are about the tree itself: it stays and the card moves on
+    private static readonly string[] _stays = [SindriErrors.WorktreeDirty.Code, SindriErrors.WorktreeInUse.Code, SindriErrors.WorktreeGitFailed.Code];
+
+    /// <summary>Removes the card's worktrees, one by one.</summary>
     /// <param name="card">The card.</param>
     /// <param name="pr">The card's PR, 'owner/name#42' with the repo in lower case.</param>
     /// <param name="mergedHead">The merged PR's head commit sha (issue 5336), or null when none was stored.</param>
     /// <param name="cancellationToken">Cancels the reads and the git calls.</param>
-    /// <returns>The ids of the trees this call removed; none when none is left; the SND-WT error of the first one kept.</returns>
-    internal async ValueTask<Result<IReadOnlyList<string>>> Remove(BoardCardRow card, string pr, string? mergedHead, CancellationToken cancellationToken)
+    /// <returns>The trees this call removed and the ones that stay; an error when the trees can't be read or the process stops.</returns>
+    internal async ValueTask<Result<SettledWorktrees>> Remove(BoardCardRow card, string pr, string? mergedHead, CancellationToken cancellationToken)
     {
         var rows = await views.List<WorktreeRow>(ViewNames.Worktrees, cancellationToken).ConfigureAwait(false);
         if (rows.IsError)
@@ -35,19 +44,32 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
             return loaded.Error;
         }
 
-        var branches = rows.Value.Where(row => Serves(row, card, pr)).ToDictionary(static row => row.Id.Value, static row => row.Branch, StringComparer.Ordinal);
-        var removed = new List<string>();
-        foreach (var worktree in loaded.Value)
+        var made = await runTrees.Of(card, loaded.Value, cancellationToken).ConfigureAwait(false);
+        if (made.IsError)
         {
-            if (!branches.TryGetValue(worktree.Ref, out var branch) || !string.Equals(worktree.Branch, branch, StringComparison.Ordinal))
-            {
-                continue;
-            }
+            return made.Error;
+        }
 
-            var gone = await removal.Remove(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
+        var branches = rows.Value.Where(row => Serves(row, card, pr)).ToDictionary(static row => row.Id.Value, static row => row.Branch, StringComparer.Ordinal);
+        var tracked = loaded.Value.Where(w => branches.TryGetValue(w.Ref, out var branch) && string.Equals(w.Branch, branch, StringComparison.Ordinal));
+        return await RemoveAll([.. tracked.Select(static w => new CardWorktree(w, Run: null)), .. made.Value], mergedHead, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<SettledWorktrees>> RemoveAll(IReadOnlyList<CardWorktree> trees, string? mergedHead, CancellationToken cancellationToken)
+    {
+        var removed = new List<string>();
+        var kept = new List<string>();
+        foreach (var worktree in trees)
+        {
+            var gone = await RemoveOne(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
             if (gone.IsSuccess)
             {
-                removed.Add(worktree.Ref);
+                removed.Add(worktree.Name);
+            }
+            else if (_stays.Contains(gone.Error.Code, StringComparer.Ordinal))
+            {
+                var path = worktree.Tree.Path;
+                kept.Add(gone.Error.Message.Contains(path, StringComparison.Ordinal) ? gone.Error.Message : $"{path}: {gone.Error.Message}");
             }
             else if (!string.Equals(gone.Error.Code, SindriErrors.WorktreeUnknown.Code, StringComparison.Ordinal))   // why: a tree somebody else removed meanwhile is gone too, so it doesn't stop the card
             {
@@ -55,7 +77,35 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
             }
         }
 
-        return removed;
+        return new SettledWorktrees(removed, kept);
+    }
+
+    private async ValueTask<Result<Unit>> RemoveOne(CardWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
+    {
+        var (tree, run) = worktree;
+        if (agents.In(tree.Path) is { } busy)
+        {
+            return SindriErrors.WorktreeInUse.With(busy);
+        }
+
+        if (run is null)
+        {
+            return await removal.Remove(tree, mergedHead, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (run.EndedAt is null)
+        {
+            return SindriErrors.WorktreeInUse.With($"the run {run.Id.Value} that made {tree.Path} has not ended");
+        }
+
+        // why: a run's agents work on 'wf/' branches; on another one somebody took the idle tree for their own work, which may be clean and pushed between two steps
+        var taken = tree.Branch.Length > 0 && !tree.Branch.StartsWith(RunBranches, StringComparison.Ordinal);
+        if (taken && !await WorktreeMergedHead.Matches(inspector, tree.Path, mergedHead, cancellationToken).ConfigureAwait(false))
+        {
+            return SindriErrors.WorktreeInUse.With($"{tree.Path} is on the branch {tree.Branch} now, which no workflow run made");
+        }
+
+        return await removal.RemoveUntracked(tree, mergedHead, cancellationToken).ConfigureAwait(false);
     }
 
     private static bool Serves(WorktreeRow row, BoardCardRow card, string pr)

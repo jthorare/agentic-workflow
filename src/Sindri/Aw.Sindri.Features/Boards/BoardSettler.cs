@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Settles a card whose PR merged (boards spec REQ-9, REQ-10), under the card's lock (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. In order: the run may do it
-/// (<see cref="BoardSettleAuthority"/>), a stored PR record or the run's merge event says merged, the host still holds the lease, the card's worktrees are removed (never forced), the card moves to its board's last column. Every check comes before the first change.
+/// (<see cref="BoardSettleAuthority"/>), a stored PR record or the run's merge event says merged, the host still holds the lease, the card's worktrees are removed (never forced; one that has to stay is named and doesn't hold the card back), the card moves to its board's last column. Every check comes before the first change.
 /// A crash between the removal and the move leaves a card with no worktree: the retry finds none to remove and moves it. The card writer takes no card lock, so calling it in here can't deadlock.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
@@ -72,14 +72,14 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var removed = await trees.Remove(card, pr.Value.Pr, pr.Value.HeadSha, cancellationToken).ConfigureAwait(false);
-        if (removed.IsError)
+        var cleaned = await trees.Remove(card, pr.Value.Pr, pr.Value.HeadSha, cancellationToken).ConfigureAwait(false);
+        if (cleaned.IsError)
         {
-            return removed.Error;
+            return cleaned.Error;
         }
 
         var moved = await cards.Move(new BoardCardMoving(card.Id, column.Value, card.Version, Automated: true) { Archive = true }, cancellationToken).ConfigureAwait(false);
-        return moved.IsError ? moved.Error : new BoardSettled(card.Id, moved.Value.Card.Column, removed.Value, moved.Value.Changed);
+        return moved.IsError ? moved.Error : new BoardSettled(card.Id, moved.Value.Card.Column, cleaned.Value.Removed, moved.Value.Changed) { Kept = cleaned.Value.Kept };
     }
 
     // the card's PR and its merged head commit, once a stored record or the run's own merge event says it merged

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -8,8 +9,12 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Infrastructure.Setup;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Worktrees;
 
@@ -41,19 +46,42 @@ internal sealed class BoardSettleRig : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static async Task<BoardSettleRig> Start() => new(await CardGateRig.Start(), await WorktreeRig.Create());
+    /// <summary>The live sessions: the collector looked and found none, unless a test sets it.</summary>
+    internal InMemorySessionSnapshot Sessions { get; set; } = Live();
+
+    /// <summary>A collector's look that found one session, working in <paramref name="cwd"/>, or none.</summary>
+    internal static InMemorySessionSnapshot Live(string? cwd = null)
+    {
+        var sessions = new InMemorySessionSnapshot();
+        ObservedSession[] seen = cwd is null
+            ? []
+            : [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = cwd }];
+        sessions.Publish(new SessionSnapshot(seen, [], [], KnownInstants.Epoch));
+        return sessions;
+    }
+
+    internal static async Task<BoardSettleRig> Start()
+    {
+        var rig = new BoardSettleRig(await CardGateRig.Start(), await WorktreeRig.Create());
+        _ = await rig.Trees.Repo.Git("remote", "add", "origin", "https://github.com/acme/api.git");
+        rig.Cards.H.Boards.Profile(new RepoEntry("demo", rig.Trees.Repo.Path));
+        return rig;
+    }
 
     /// <summary>The settler of one process.</summary>
     internal BoardSettler Settler()
     {
         var slice = Cards.H.Boards.Slice;
         var views = Cards.H.Boards.Views.Views;
+        var folders = new FileRepoScanTree(Trees.Repo.Path);
+        var repos = new BoardRepos(slice.Profiles, folders, slice.Clock, new DefaultBoardsSeen());
+        var runTrees = new CardRunWorktrees(views, repos, Trees.Inspector, Trees.Launch, folders);
         return new BoardSettler(
             Cards.Gate,
             new BoardSettleAuthority(Cards.Runs, Cards.Workflows, slice.Store, slice.Events),
             Pulls,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
-            new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal),
+            new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal, runTrees, Trees.Inspector, new WorktreeAgents(Sessions, folders)),
             Cards.H.Cards(),
             slice.Held);
     }
