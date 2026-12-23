@@ -94,6 +94,53 @@ public sealed class OwnerPromptWatchTests : IDisposable
         Assert.Equal("which base branch?", ended.Question);
     }
 
+    // The owner answered the first question, the agent wrote 'result' and ended its turn, and a notice ran another turn before that end had settled.
+    private async Task<Task<SkillNodeEnded>> NoticeBeforeTheTurnEndIsRead(string result)
+    {
+        await Asked();
+        _s.Files.EndTurn(Launch, Settled.AddSeconds(-20));
+        var watched = Watch();
+        await TwoMorePolls();
+        _s.Files.StartTurn(Launch);
+        _s.Files.Prompt(Launch, Settled.AddSeconds(-15));
+        await TwoMorePolls();
+        Assert.Equal((1, 1), (_port.Posted, _port.Closed));
+
+        var path = SkillLaunchEnv.ResultFileOf(_directory, Launch);
+        await File.WriteAllTextAsync(path, result, _limit.Token);
+        File.SetLastWriteTimeUtc(path, _s.Now.AddSeconds(-6).UtcDateTime);
+        _s.Files.EndTurn(Launch, _s.Now.AddSeconds(-5));
+        await TwoMorePolls();
+        _s.Files.StartTurn(Launch);
+        _s.Files.Prompt(Launch, _s.Now.AddSeconds(-4), owner: false);
+        _s.Files.EndTurn(Launch, _s.Now.AddSeconds(-3));
+        _s.Views.Slice.Clock.Advance(SkillStepWatching.Settle);
+        return watched;
+    }
+
+    [Fact]
+    public async Task A_notice_before_the_turn_end_is_read_does_not_lose_the_next_question()
+    {
+        var watched = await NoticeBeforeTheTurnEndIsRead("""{"skill":"review","waiting":"squash or merge?"}""");
+        await TwoMorePolls();
+        var ended = await End(watched);
+
+        Assert.Equal((2, 1), (_port.Posted, _port.Closed));
+        Assert.Equal("squash or merge?", ended.Question);
+    }
+
+    [Fact]
+    public async Task A_notice_before_the_turn_end_is_read_does_not_lose_the_finished_result()
+    {
+        var review = Path.Combine(_directory, "review.md");
+        await File.WriteAllTextAsync(review, "fine", _limit.Token);
+        var watched = await NoticeBeforeTheTurnEndIsRead($$"""{"skill":"review","verdict":"PASS","review_file":"{{review}}"}""");
+
+        var ended = await watched;   // the session is still live: the result alone ends the watch
+
+        Assert.Equal("pass", ended.Outcome);
+    }
+
     [Fact]
     public async Task An_answer_typed_before_a_restarted_watch_read_the_old_turn_closes_the_question_once()
     {

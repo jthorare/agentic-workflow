@@ -51,6 +51,8 @@ public sealed class PromptHookTests : IDisposable
     [InlineData("""{"prompt":"<agent-message from=\"x\">hi</agent-message>"}""")]
     [InlineData("""{"prompt":"<teammate-message teammate_id=\"x\">hi</teammate-message>"}""")]
     [InlineData("""{"prompt":"Another Claude session sent a message: hi"}""")]
+    [InlineData("""{"prompt":"[Cross-session idle notice] \"builder\" is idle"}""")]
+    [InlineData("""{"prompt":"[Cross-session delivery notice] Your message was held"}""")]
     public async Task An_automatic_prompt_starts_a_turn_and_is_not_the_owners(string stdin)
     {
         Assert.Empty(await Prompt(Asks, stdin));
