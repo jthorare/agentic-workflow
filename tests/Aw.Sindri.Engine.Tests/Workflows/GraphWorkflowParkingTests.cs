@@ -43,8 +43,28 @@ public sealed partial class GraphWorkflowParkingTests
         using var limit = Limit();
         while ((await rig.Runs.Get(run, limit.Token)).Value.Status is not (WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled))
         {
-            await rig.Environment.DelayAsync(step);
+            await Skip(rig, step, limit.Token);
             await Task.Delay(TimeSpan.FromMilliseconds(100), limit.Token);
+        }
+    }
+
+    // why: the test server holds its clock while a task is open, so one skip can outlast the call's own 30 s (issues 2574, 5660).
+    // The skip is given up after 5 s and the caller reads the run again before it asks for another; the caller's limit still ends the test.
+    private static async Task Skip(GraphRig rig, TimeSpan step, CancellationToken limit)
+    {
+        using var one = CancellationTokenSource.CreateLinkedTokenSource(limit);
+        one.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            await rig.Environment.DelayAsync(step, one.Token);
+        }
+        catch (Exception e) when (e is RpcException or OperationCanceledException && !limit.IsCancellationRequested)
+        {
+            // the caller's loop reads the run and decides whether to skip again
+        }
+        catch (Exception e) when (limit.IsCancellationRequested)
+        {
+            Assert.Fail($"the run did not get there within the test's limit of clock skips: {e.Message}");
         }
     }
 
