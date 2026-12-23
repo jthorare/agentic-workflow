@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -121,13 +122,14 @@ public sealed class CardReplyServiceTests : IDisposable
             _ = (await ledger.Append(slice.Events.Entry(EventTypes.BoardCardAdded, added, "board.card.added:crd-1"), grant, Token)).Value;
 
             var database = new LedgerDatabase(new SindriSettings(home, Path.Combine(home, "profile.yaml")), slice.Clock);
+            var reader = new SqliteLedgerReader(database);
             var store = new CardReplyStore(new ReplyReservations(ledger, slice.Events, new FakeSindriHome(home), new PassThroughScrubber()), ledger, database, slice.Events);
-            var records = new CardReplyRecords(store, ledger, slice.Held);
+            var records = new CardReplyRecords(store, reader, slice.Held);
             var terminal = new Terminal();
             var views = new LiveLaunch();
 
             // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
-            var targets = new CardReplyTargets(views, null!, ledger, slice.Events, terminal);
+            var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal);
             var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, slice.Callers));
         }
