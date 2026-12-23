@@ -30,7 +30,7 @@ public sealed class RemoteAccessServiceTests
 
     private static FixedCallerContextAccessor Owner => new(A.Caller().AtTerminal().Client(ClientLabel.Cli).Build());
 
-    private static FixedCallerContextAccessor Session => new(A.Caller().Session().Build());
+    private static FixedCallerContextAccessor Session => new(A.Caller().Session().Build() with { HoldsHomeToken = true });
 
     private static FixedCallerContextAccessor Mate => new(A.Caller().Build() with { IsMate = true });
 
@@ -269,6 +269,18 @@ public sealed class RemoteAccessServiceTests
         }
 
         Assert.True(_listener.Listening);
+    }
+
+    [Fact]
+    public async Task A_session_that_cant_be_told_from_a_sandboxed_one_gets_no_pair_code()
+    {
+        _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
+        var unproven = new FixedCallerContextAccessor(A.Caller().Session().Build());
+
+        var answer = await new MintPairCodeService(_store, _entropy, _listener, unproven).Handle(new MintPairCodeRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
+        Assert.Contains("sandbox", answer.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

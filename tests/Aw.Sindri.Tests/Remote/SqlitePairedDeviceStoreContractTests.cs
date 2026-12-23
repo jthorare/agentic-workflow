@@ -44,7 +44,7 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
         var code = RemoteSecrets.NormalizeCode(RemoteSecrets.NewCode(entropy)) ?? throw new InvalidOperationException("a fresh code normalizes");
         var credential = RemoteSecrets.NewToken(entropy);
         var store = Create();
-        _ = await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, cancel);
+        _ = await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, "human:cli", cancel);
         Assert.NotNull((await store.Pair(RemoteSecrets.Hash(code), RemoteSecrets.Hash(credential), "phone", cancel)).Value.Device);
         _database.Dispose();
 

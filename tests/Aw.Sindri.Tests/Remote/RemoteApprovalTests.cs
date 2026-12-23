@@ -32,7 +32,7 @@ public sealed class RemoteApprovalTests
             more: services => _ = services.Replace(ServiceDescriptor.Singleton<IGraphRunAnswerer>(answerer)));
         Assert.True((await app.Services.GetRequiredService<IRemoteListener>().Open(ct)).IsSuccess);
         var store = app.Services.GetRequiredService<IPairedDeviceStore>();
-        _ = (await store.Mint(RemoteSecrets.Hash("test-code"), RemoteSecrets.CodeLife, ct)).Value;
+        _ = (await store.Mint(RemoteSecrets.Hash("test-code"), RemoteSecrets.CodeLife, "human:cli", ct)).Value;
         var device = (await store.Pair(RemoteSecrets.Hash("test-code"), RemoteSecrets.Hash("test-credential-of-this-host"), "phone", ct)).Value.Device!;
         var run = WorkflowRunId.Of(WorkflowSlug.From("deploy"), 1, 1);
         _ = (await app.Services.GetRequiredService<IWorkflowRunStore>().Insert(new WorkflowRun(run, WorkflowId.From("WF-00000000000000000000000000000001"), 1, "{\"kind\":\"manual\"}",

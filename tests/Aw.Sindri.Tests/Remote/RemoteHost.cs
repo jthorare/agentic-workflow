@@ -89,7 +89,7 @@ public sealed class RemoteHost : IAsyncLifetime
         var store = App.Services.GetRequiredService<IPairedDeviceStore>();
         var number = Interlocked.Increment(ref _devices).ToString(CultureInfo.InvariantCulture);
         var (code, credential) = ($"test-code-{number}", $"test-credential-{number}-of-this-host");
-        _ = (await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, ct)).Value;
+        _ = (await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, "human:cli", ct)).Value;
         var device = (await store.Pair(RemoteSecrets.Hash(code), RemoteSecrets.Hash(credential), name, ct)).Value.Device ?? throw new InvalidOperationException("the test code didn't pair");
         return (device.Id, credential);
     }

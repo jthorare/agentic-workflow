@@ -287,7 +287,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
     private async Task<(DeviceId Id, string Credential)> Device()
     {
         var store = (_app ?? throw new InvalidOperationException("the host isn't started")).Services.GetRequiredService<IPairedDeviceStore>();
-        _ = (await store.Mint(RemoteSecrets.Hash("test-code"), RemoteSecrets.CodeLife, Ct)).Value;
+        _ = (await store.Mint(RemoteSecrets.Hash("test-code"), RemoteSecrets.CodeLife, "human:cli", Ct)).Value;
         var paired = (await store.Pair(RemoteSecrets.Hash("test-code"), RemoteSecrets.Hash("test-credential-of-this-host"), "phone", Ct)).Value.Device;
         return ((paired ?? throw new InvalidOperationException("the test code didn't pair")).Id, "test-credential-of-this-host");
     }

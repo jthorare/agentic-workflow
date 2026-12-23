@@ -17,6 +17,7 @@ using Aw.Sindri.Tests.Mcp;
 using Aw.Sindri.Tests.Server;
 using Aw.Sindri.Tests.Workflow.Cli;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Tests.Remote;
 
@@ -36,7 +37,8 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         var host = plain.Host;
         await using var stream = await EventStreamClient.Open(host, "/sindri/events", _session);
 
-        var minted = await host.Http.Ask(CallerRequests.Post("/sindri/remote/pair-codes", json: null, _session));
+        var token = host.Services.GetRequiredService<HeldHumanToken>().Current!;   // a session outside a sandbox reads it and sends it beside a mint
+        var minted = await host.Http.Ask(CallerRequests.Post("/sindri/remote/pair-codes", json: null, [.. _session, (SindriHeaders.Token, token.Value)]));
         Assert.Equal(HttpStatusCode.OK, minted.Status);
         var code = JsonDocument.Parse(minted.Body).RootElement.GetProperty("code").GetString() ?? string.Empty;
         var marker = new DateTimeOffset(2099, 12, 31, 0, 0, 0, TimeSpan.Zero);
@@ -96,6 +98,30 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
 
         Assert.DoesNotContain("SND-AUTH-002", asSession.Error, StringComparison.Ordinal);
         Assert.NotEmpty(asSession.Out);
+    }
+
+    // why: the token the CLI sends beside a mint is the owner's; it is the marker here: nothing the call leaves behind may carry it
+    [Fact(Timeout = 60_000)]
+    public async Task The_token_a_mint_carries_is_in_no_output_log_ledger_or_refusal()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var home = new TempHome();
+        using var logs = new ListLoggerFactory();
+        await using var app = await CliHost.Started(home, ct, services: s => s.AddSingleton<ILoggerFactory>(logs));
+        var token = app.Services.GetRequiredService<HeldHumanToken>().Current!;
+
+        var minted = await Run(app.Services, "pair", ct);
+        var files = string.Concat(Directory.GetFiles(home.Path, "ledger.db*").Select(static f =>
+        {
+            using var file = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(file, Encoding.Latin1);
+            return reader.ReadToEnd();
+        }));
+        await app.StopAsync(ct);
+
+        Assert.Equal(0, minted.Exit);
+        var lines = string.Join('\n', logs.Logger.Lines.Concat(logs.Logger.Exceptions.Select(static e => e.ToString())));
+        Assert.All((string[])[minted.Out, minted.Error, files, lines], text => Assert.DoesNotContain(token.Value, text, StringComparison.Ordinal));
     }
 
     private static async Task<(int Exit, string Out, string Error)> Run(IServiceProvider services, string verb, CancellationToken ct)
