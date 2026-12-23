@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             x:Class="Aw.Sindri.Ui.Phone.Views.UsageView"
+             x:DataType="vm:UsageViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <TextBlock Classes="phone-heading" Text="Nobody is out of usage" IsVisible="{Binding IsEmpty}" />
+      <ItemsControl ItemsSource="{Binding Stops}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:UsageStop">
+            <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
+              <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="phone-caption" Text="Sindri doesn't know yet how much is left." TextWrapping="Wrap" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
