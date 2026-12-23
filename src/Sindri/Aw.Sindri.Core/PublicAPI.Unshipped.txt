@@ -33035,6 +33035,7 @@ static Aw.Sindri.Core.Mate.MateTarget.operator ==(Aw.Sindri.Core.Mate.MateTarget
 Aw.Sindri.Core.Mate.IMateTerminal.IsThere(Aw.Sindri.Core.Mate.MateTarget! target, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Mate.IMateTerminal.Send(Aw.Sindri.Core.Mate.MateTarget! target, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
 static Aw.Sindri.Core.Mate.MateConversation.Of(string! provider, string! agentSession, int pid, long startTicks) -> string!
+static Aw.Sindri.Core.Mate.MateConversation.SameTranscript(string? asked, string! now) -> bool
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool

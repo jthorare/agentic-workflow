@@ -26,10 +26,11 @@ internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript tr
         }
 
         // why: a place belongs to one transcript file; in another one it would hide messages
-        var after = string.Equals(request.Conversation, seat.Conversation, StringComparison.Ordinal) ? request.After : null;
+        var continues = MateConversation.SameTranscript(request.Conversation, seat.Conversation);
+        var after = continues ? request.After : null;
         var part = await transcript.Read(seat.Session.Ref.Id.Value, after, Most, cancellationToken).ConfigureAwait(false) ?? new MateTranscript([], Earlier: false, More: false);
         return new GetMateMessagesResponse(seat.Conversation, Doing(seat.Session.State),
-            [.. part.Lines.Where(static l => !(l.Yours && string.Equals(l.Text, MateSession.WatchTask, StringComparison.Ordinal))).Select(Message)], part.Earlier, part.More, Continues: false);
+            [.. part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }).Select(Message)], part.Earlier, part.More, continues);
     }
 
     // why: a question stands at the end, so a longer text loses its start
