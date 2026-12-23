@@ -1,0 +1,346 @@
+using System.Diagnostics;
+using System.Globalization;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Infrastructure.Launch;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Tests.Launch;
+
+/// <summary>The pane source over a control client, on a private tmux server. Heavy: it starts tmux.</summary>
+[Lane(TestLane.Heavy)]
+[System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+public sealed class TmuxControlPaneTests : IDisposable
+{
+    private const string Session = "sindri-abcd1234";
+    private const string Other = "sindri-efgh5678";
+    private const string Persons = "#{client_control_mode} #{client_pid}";
+    private readonly PrivateTmux _tmux = new();
+    private readonly List<string> _warnings = [];
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private string Log => Path.Combine(_tmux.Scratch, "spawns.log");
+
+    public void Dispose() => _tmux.Dispose();
+
+    [Fact]
+    public async Task Keys_text_and_frames_go_over_the_control_client_with_no_spawn_per_key()
+    {
+        using var source = await Start("cat", Logging());
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+        await File.WriteAllTextAsync(Log, string.Empty, Token);
+
+        const string Typed = "é✓ ;#{pid} 'a' \"b\";";
+        Assert.True((await pane.SendText(Typed, Token)).IsSuccess);
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+
+        await Until(pane, f => f.Lines.Count(l => l.Contains(Typed, StringComparison.Ordinal)) == 2);
+        Assert.Empty(await File.ReadAllTextAsync(Log, Token));
+    }
+
+    [Fact]
+    public async Task Output_from_the_pane_wakes_the_stream_without_waiting_for_a_tick()
+    {
+        using var source = await Start("cat", _tmux.Options);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+        var woken = source.NextOutput(pane);
+
+        Assert.NotNull(_tmux.Run("send-keys", "-t", Session, "-l", "--", "typed elsewhere"));
+
+        await woken.WaitAsync(TimeSpan.FromSeconds(20), Token);
+    }
+
+    [Fact]
+    public async Task A_viewed_session_has_one_client_however_many_look_and_keeps_it_ten_minutes_after_the_last()
+    {
+        var time = new FakeTimeProvider();
+        using var source = await Start("cat", Logging(), time);
+        NewSession(Other);
+        NewSession("sindri-unopened");
+        var first = await Open(source);
+        var second = await Open(source);
+        var other = await Open(source, Other);
+        Assert.True(await source.ControlReady(first));
+        Assert.True(await source.ControlReady(other));
+        Assert.Equal(2, Clients().Count);
+        await File.WriteAllTextAsync(Log, string.Empty, Token);
+
+        var woken = source.NextOutput(other);
+        Assert.True((await other.SendText("elsewhere", Token)).IsSuccess);
+        await woken.WaitAsync(TimeSpan.FromSeconds(20), Token);
+        await Until(other, f => f.Lines.Any(l => l.Contains("elsewhere", StringComparison.Ordinal)));
+        Assert.Empty(await File.ReadAllTextAsync(Log, Token));
+
+        await first.DisposeAsync();
+        await second.DisposeAsync();
+        await other.DisposeAsync();
+        time.Advance(TimeSpan.FromMinutes(9));
+        Assert.Equal(2, Clients().Count);
+
+        time.Advance(TimeSpan.FromMinutes(2));
+        await Gone(() => Clients().Count == 0);
+    }
+
+    [Fact]
+    public async Task Sessions_over_the_cap_are_polled()
+    {
+        using var source = await Start("cat", _tmux.Options, clients: 1);
+        NewSession(Other);
+        await using var first = await Open(source);
+        Assert.True(await source.ControlReady(first));
+        await using var over = await Open(source, Other);
+        Assert.False(await source.ControlReady(over));
+
+        Assert.True((await over.SendText("polled", Token)).IsSuccess);
+        await Until(over, f => f.Lines.Any(l => l.Contains("polled", StringComparison.Ordinal)));
+        _ = Assert.Single(Clients());
+    }
+
+    [Fact]
+    public async Task Opening_the_view_again_and_again_runs_the_users_attach_and_detach_hooks_once_for_the_session()
+    {
+        using var source = await Start("cat", _tmux.Options);
+        var hooks = Path.Combine(_tmux.Scratch, "hooks.log");
+        foreach (var hook in (string[])["client-attached", "client-detached"])
+        {
+            Assert.NotNull(_tmux.Run("set-hook", "-g", hook, "run-shell 'echo " + hook + " >> " + hooks + "'"));
+        }
+
+        for (var i = 0; i < 5; i++)
+        {
+            await using var pane = await Open(source);
+            Assert.True(await source.ControlReady(pane));
+        }
+
+        await Gone(() => File.Exists(hooks));
+        Assert.Equal(["client-attached"], await File.ReadAllLinesAsync(hooks, Token), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_lost_client_is_attached_again_after_a_pause_that_grows()
+    {
+        var time = new FakeTimeProvider();
+        using var source = await Start("cat", _tmux.Options, time);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+
+        await Lose();
+        Assert.True((await pane.SendText("spawned", Token)).IsSuccess);
+        Assert.Empty(Clients());
+        time.Advance(TimeSpan.FromSeconds(1.5));
+        Assert.True((await pane.SendText("again", Token)).IsSuccess);
+        await Gone(() => Clients().Count == 1);
+        Assert.True(await source.ControlReady(pane));
+
+        await Lose();
+        time.Advance(TimeSpan.FromSeconds(0.2));
+        Assert.True((await pane.SendText("too soon", Token)).IsSuccess);
+        Assert.Empty(Clients());
+        time.Advance(TimeSpan.FromSeconds(2));
+        Assert.True((await pane.SendText("later", Token)).IsSuccess);
+        await Gone(() => Clients().Count == 1);
+    }
+
+    private async Task Lose()
+    {
+        Assert.NotNull(_tmux.Run("detach-client", "-s", "=" + Session));
+        await Gone(() => Clients().Count == 0);
+    }
+
+    private void NewSession(string name) => Assert.NotNull(_tmux.Run("new-session", "-d", "-s", name, "cat"));
+
+    [Fact]
+    public async Task Sindris_client_is_not_counted_as_a_person_watching_and_a_persons_is()
+    {
+        using var source = await Start("cat", _tmux.Options);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+        var host = new TmuxSessionHost(_tmux.Options);
+        var reference = new HostRef(Session);
+
+        Assert.Single(Clients());
+        Assert.Equal(0, await host.AttachedClients(reference, Token));
+
+        using var person = _tmux.Client(Session);
+        await Gone(() => Clients().Count == 2);
+        Assert.Equal(1, await host.AttachedClients(reference, Token));
+        person.Kill();
+    }
+
+    [Fact]
+    public async Task A_renamed_session_keeps_its_stream()
+    {
+        using var source = await Start("cat", _tmux.Options);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+
+        Assert.NotNull(_tmux.Run("rename-session", "-t", Session, "sindri-renamed1"));
+        Assert.True((await pane.SendText("after", Token)).IsSuccess);
+
+        await Until(pane, f => f.Lines.Any(l => l.Contains("after", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("off")]
+    [InlineData("on")]
+    public async Task A_closed_session_ends_its_stream_and_leaves_the_others(string detachOnDestroy)
+    {
+        using var source = await Start("cat", _tmux.Options);
+        NewSession(Other);
+        Assert.NotNull(_tmux.Run("set-option", "-g", "detach-on-destroy", detachOnDestroy));
+        await using var pane = await Open(source);
+        await using var other = await Open(source, Other);
+        Assert.True(await source.ControlReady(pane));
+
+        Assert.NotNull(_tmux.Run("kill-session", "-t", "=" + Session));
+
+        await Ends(pane);
+        Assert.True((await other.SendText("still here", Token)).IsSuccess);
+        await Until(other, f => f.Lines.Any(l => l.Contains("still here", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_tmux_that_ends_ends_the_stream()
+    {
+        using var source = await Start("cat", _tmux.Options);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+
+        Assert.NotNull(_tmux.Run("kill-server"));
+
+        await Ends(pane);
+        Assert.True((await pane.SendKey("Enter", Token)).IsError);
+    }
+
+    [Fact]
+    public async Task Stopping_Sindri_leaves_no_client_process()
+    {
+        var source = await Start("cat", _tmux.Options);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+        var pid = int.Parse(Assert.Single(Clients()).Split(' ')[1], CultureInfo.InvariantCulture);
+
+        source.Dispose();
+
+        await Gone(() => !Alive(pid));
+    }
+
+    [Fact]
+    public async Task A_very_fast_pane_still_ends_on_its_last_picture_for_a_slow_reader()
+    {
+        using var source = await Start("read go; seq 1 300000; printf 'THE END\\n'; cat", _tmux.Options);
+        await using var pane = await Open(source);
+        Assert.True(await source.ControlReady(pane));
+        await using var frames = pane.Frames(Token).GetAsyncEnumerator(Token);
+        Assert.True(await frames.MoveNextAsync());
+
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);   // the reader is behind while the pane floods
+
+        while (!frames.Current.Lines.Any(static l => l.Contains("THE END", StringComparison.Ordinal)))
+        {
+            Assert.True(await frames.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(60), Token));
+        }
+    }
+
+    [Fact]
+    public async Task A_tmux_without_control_mode_is_polled_and_says_so_once()
+    {
+        using var source = await Start("cat", Wrapper("case \" $* \" in *' -C '*) echo 'tmux: unknown flag -f' >&2; exit 1;; esac"));
+        await using var first = await Open(source);
+        await using var second = await Open(source);
+        Assert.False(await source.ControlReady(first));
+        Assert.False(await source.ControlReady(second));
+
+        Assert.True((await first.SendText("still works", Token)).IsSuccess);
+        await Until(first, f => f.Lines.Any(l => l.Contains("still works", StringComparison.Ordinal)));
+        Assert.Contains("unknown flag", Assert.Single(_warnings), StringComparison.Ordinal);
+    }
+
+    private TmuxHostOptions Logging() => Wrapper("case \" $* \" in *' send-keys '*|*' capture-pane '*|*' display-message '*) echo \"$*\" >> '" + Log + "';; esac");
+
+    private TmuxHostOptions Wrapper(string line)
+    {
+        var script = Path.Combine(_tmux.Scratch, "tmux-wrapper.sh");
+        File.WriteAllText(script, "#!/bin/sh\n" + line + "\nexec tmux \"$@\"\n");
+        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return _tmux.Options with { Executable = script };
+    }
+
+    private async Task<TmuxTerminalPaneSource> Start(string shell, TmuxHostOptions options, TimeProvider? time = null, int clients = 32)
+    {
+        var session = new HostSession(Session, _tmux.Scratch, ["sh", "-c", shell], new Dictionary<string, string>(StringComparer.Ordinal))
+        {
+            Size = new HostSize(80, 24),
+        };
+        Assert.True((await new TmuxSessionHost(_tmux.Options).Start(session, TimeSpan.FromSeconds(10), Token)).IsSuccess);
+        return new TmuxTerminalPaneSource(options, new ByName(_tmux.Options.Socket), _warnings.Add, time, clients);
+    }
+
+    private static async Task<IOpenTerminalPane> Open(TmuxTerminalPaneSource source, string session = Session) =>
+        (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From(session)), size: null, Token)).Value;
+
+    private List<string> Clients() => [.. (_tmux.Run("list-clients", "-F", Persons) ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries)];
+
+    private static async Task Until(IOpenTerminalPane pane, Func<TerminalFrame, bool> found)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        await foreach (var frame in pane.Frames(limit.Token))
+        {
+            if (found(frame))
+            {
+                return;
+            }
+        }
+
+        Assert.Fail("the stream ended before the frame");
+    }
+
+    private static async Task Ends(IOpenTerminalPane pane)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        await foreach (var frame in pane.Frames(limit.Token))
+        {
+            Assert.NotNull(frame);
+        }
+
+        Assert.False(limit.IsCancellationRequested);
+    }
+
+    private static async Task Gone(Func<bool> gone)
+    {
+        for (var i = 0; i < 600 && !gone(); i++)
+        {
+            await Task.Delay(50, Token);
+        }
+
+        Assert.True(gone());
+    }
+
+    private static bool Alive(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The session's id is the tmux session's name.</summary>
+    private sealed class ByName(string socket) : ITerminalPaneLocator
+    {
+        public ValueTask<Aw.Kernel.Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Aw.Kernel.Result<TerminalTarget>>(new TerminalTarget(socket, SocketIsPath: false, session.Id.Value, session.Id.Value, Foreign: false));
+    }
+}

@@ -182,6 +182,26 @@ public sealed class TmuxControlClientTests
     }
 
     [Fact]
+    public async Task A_viewer_that_leaves_mid_call_leaves_the_shared_client_to_the_others()
+    {
+        var down = new Pipe();
+        var up = new Pipe();
+        await using var client = new TmuxControlClient(down.Reader.AsStream(), up.Writer.AsStream(), static () => { }, static _ => { }, TimeProvider.System);
+        using var sent = new StreamReader(up.Reader.AsStream());
+        using var leaving = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var left = client.Run([Up], leaving.Token);
+        _ = await Sent(sent);
+        await leaving.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left);
+        var stayed = client.Run([Up], Token);
+        _ = await Sent(sent);
+        await down.Writer.WriteAsync("%begin 1 1 1\nfirst\n%end 1 1 1\n%begin 1 2 1\nsecond\n%end 1 2 1\n"u8.ToArray(), Token);
+
+        Assert.Equal(["second"], (await stayed).Replies.SelectMany(static r => r.Lines), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task Disposing_the_client_ends_its_process_once()
     {
         var ended = 0;

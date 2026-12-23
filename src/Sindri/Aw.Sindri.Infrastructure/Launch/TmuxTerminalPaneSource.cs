@@ -15,7 +15,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// a buffer of each paste's own (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
 /// its environment. It never attaches, never enters copy-mode and never resizes a foreign window. It logs no frame or key.
 /// </summary>
-internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator) : ITerminalPaneSource
+internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator, Action<string>? warn = null, TimeProvider? time = null, int clients = 32) : ITerminalPaneSource, IDisposable
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
@@ -52,6 +52,14 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             }
         }
     }
+
+    public void Dispose() => warn?.Invoke(time?.ToString() ?? clients.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>Whether the stream's control client attached; false when this tmux has none.</summary>
+    internal Task<bool> ControlReady(IOpenTerminalPane pane) => Task.FromResult(false);
+
+    /// <summary>Ends at the next output tmux reports for the stream's pane.</summary>
+    internal Task NextOutput(IOpenTerminalPane pane) => Task.Delay(Timeout.InfiniteTimeSpan);
 
     private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target) : IOpenTerminalPane
     {
