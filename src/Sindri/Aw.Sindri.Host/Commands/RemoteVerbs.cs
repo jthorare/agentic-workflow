@@ -81,6 +81,11 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
                 .Append("then the address there:         ").Append(status.Url).Append('\n');
         }
 
+        if (status.Sleep is { } sleep)
+        {
+            _ = text.Append(SleepLine(sleep)).Append('\n');
+        }
+
         if (status.WrongCodesRefused is { } wrong)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"wrong pair codes turned away past the limit since Sindri started: {wrong} (if that wasn't you, something is guessing; close the port: sindri remote off)\n");
@@ -98,6 +103,14 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
 
         return text.ToString();
     }
+
+    private static string SleepLine(string sleep) => sleep switch
+    {
+        RemoteStatusResponse.KeptAwake => "sleep: kept from idle sleep while it is on power (closing the lid still puts it to sleep)",
+        RemoteStatusResponse.SwitchedOff => "sleep: it may sleep when idle, 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)",
+        RemoteStatusResponse.OnBattery => "sleep: on battery, so it may sleep when idle, and a sleeping computer can't answer a phone",
+        _ => "sleep: it may sleep when idle, this system has no caffeinate or systemd-inhibit",
+    };
 
     private static void DeviceLine(StringBuilder text, RemoteDeviceView device, bool fence) =>
         _ = text.Append(device.Id.Value).Append("  ").Append(Name(device.Name, fence)).Append("  paired ").Append(At(device.PairedAt))

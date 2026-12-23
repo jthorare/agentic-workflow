@@ -196,6 +196,8 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 - macOS runs `caffeinate -i`. Linux runs `systemd-inhibit --what=idle`. Both end when serve ends.
 - On Linux this stops logind's idle action. A desktop with its own sleep timer may not follow it. In that case, turn automatic suspend off in the desktop's power settings.
 - To turn it off, run `sindri profile set remote.stayAwake false`.
+- `sindri remote status` has a `sleep:` line while the port is open. `--json` has `sleep`: `kept-awake`, `switched-off`, `on-battery` or `no-tool`.
+- `sindri doctor` has a `remote:sleep` row when the computer may sleep.
 
 ## Starting serve over ssh
 

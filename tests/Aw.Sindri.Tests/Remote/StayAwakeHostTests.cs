@@ -22,7 +22,7 @@ public sealed class StayAwakeHostTests : IDisposable
     public StayAwakeHostTests()
     {
         _services = new ServiceCollection().AddSingleton<IApprovedProfile>(_profiles).BuildServiceProvider();
-        _host = new StayAwakeHost(_services.GetRequiredService<IServiceScopeFactory>(), _listener, _guard, TimeProvider.System, NullLogger<StayAwakeHost>.Instance);
+        _host = new StayAwakeHost(new SleepPlanner(_services.GetRequiredService<IServiceScopeFactory>(), _guard), _listener, _guard, TimeProvider.System, NullLogger<StayAwakeHost>.Instance);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -101,6 +101,8 @@ public sealed class StayAwakeHostTests : IDisposable
     private sealed class Guard : ISleepGuard
     {
         public bool Power { get; set; } = true;
+
+        public bool CanHold => true;
 
         public List<SleepHold> Holds { get; } = [];
 

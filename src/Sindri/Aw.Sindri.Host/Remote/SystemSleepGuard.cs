@@ -17,6 +17,8 @@ internal sealed class SystemSleepGuard(DaemonTool tool, Func<string, IEnumerable
         ? PowerSource.FromPmset((await tool("/usr/bin/pmset", ["-g", "batt"], cancellationToken).ConfigureAwait(false)).Output)
         : PowerSource.FromLinux(PowerSource.LinuxSupplies);
 
+    public bool CanHold => File.Exists(Command(isMacOs, Environment.ProcessId)[0]);
+
     public ISleepHold? Hold()
     {
         var command = Command(isMacOs, Environment.ProcessId);

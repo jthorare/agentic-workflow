@@ -1,4 +1,3 @@
-using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Host.Remote;
@@ -7,12 +6,12 @@ namespace Aw.Sindri.Host.Remote;
 /// Keeps the computer from idle sleep while its remote port is open and it is on power, so the owner's phone can reach it (issue 5561). On battery, with the port
 /// closed, or with 'remote.stayAwake: false' in the profile, it holds nothing. It looks every <see cref="Every"/>, so a change is followed within that time.
 /// </summary>
-/// <param name="scopes">Reads the live profile.</param>
+/// <param name="planner">Says whether to hold.</param>
 /// <param name="listener">The remote port.</param>
 /// <param name="guard">The system's power and sleep.</param>
 /// <param name="clock">Paces the looks.</param>
 /// <param name="log">Says when it starts and stops holding.</param>
-internal sealed partial class StayAwakeHost(IServiceScopeFactory scopes, IRemoteListener listener, ISleepGuard guard, TimeProvider clock, ILogger<StayAwakeHost> log) : BackgroundService
+internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListener listener, ISleepGuard guard, TimeProvider clock, ILogger<StayAwakeHost> log) : BackgroundService
 {
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
 
@@ -24,7 +23,8 @@ internal sealed partial class StayAwakeHost(IServiceScopeFactory scopes, IRemote
     /// <returns>The work.</returns>
     internal async Task Look(CancellationToken cancellationToken)
     {
-        var wanted = listener.Listening && await Allowed(cancellationToken).ConfigureAwait(false) && await guard.OnPower(cancellationToken).ConfigureAwait(false);
+        // why NoTool holds too: Hold() answers null there, and the missing tool is logged once
+        var wanted = listener.Listening && await planner.Plan(cancellationToken).ConfigureAwait(false) is SleepPlan.KeptAwake or SleepPlan.NoTool;
         if (!wanted)
         {
             End();
@@ -87,17 +87,6 @@ internal sealed partial class StayAwakeHost(IServiceScopeFactory scopes, IRemote
         _hold.Dispose();
         _hold = null;
         LogLetsGo(log);
-    }
-
-    // why: a profile that can't be read has its own message; the default is to stay awake
-    private async ValueTask<bool> Allowed(CancellationToken cancellationToken)
-    {
-        var scope = scopes.CreateAsyncScope();
-        await using (scope.ConfigureAwait(false))
-        {
-            var live = await scope.ServiceProvider.GetRequiredService<IApprovedProfile>().Latest(cancellationToken).ConfigureAwait(false);
-            return live.IsError || RemoteSettings.StaysAwake(live.Value?.Profile.Remote);
-        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "keeping this computer from idle sleep while remote access is on and it is on power (turn this off: sindri profile set remote.stayAwake false)")]

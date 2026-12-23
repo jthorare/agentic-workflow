@@ -60,8 +60,10 @@ internal static class SindriHostServiceCollectionExtensions
             .AddSingleton<Remote.RemoteRoutes>()
             .AddSingleton<Remote.RemoteLastSeen>()
             .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
+            .AddSingleton<Remote.ISleepGuard>(static _ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Run, OperatingSystem.IsMacOS()))
+            .AddSingleton<Core.Remote.ISleepPlanner, Remote.SleepPlanner>()
             .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
-                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null));   // the 'remote' rows
+                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null, sp.GetRequiredService<Core.Remote.ISleepPlanner>()));   // the 'remote' rows
     }
 
     /// <summary>
@@ -74,7 +76,6 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<ServePort>()
         .AddHostedService<ServeListenerCheck>()
         .AddHostedService<Remote.RemoteStart>()   // the remote port opens whenever serve runs, unless a person turned it off (issue 5561)
-        .AddSingleton<Remote.ISleepGuard>(static _ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Run, OperatingSystem.IsMacOS()))
         .AddHostedService<Remote.StayAwakeHost>()   // no idle sleep while the remote port is open and the computer is on power
         .AddHostedService<QueuedClockStart>()   // the queued count starts at serve start (#3480)
         .AddHostedService<SourceSyncClockStart>()   // the source look's first-pass limit counts from serve start (#3832)

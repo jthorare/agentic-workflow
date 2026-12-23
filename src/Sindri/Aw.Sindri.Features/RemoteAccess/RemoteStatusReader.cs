@@ -10,7 +10,8 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="builds">Names the build that answers.</param>
 /// <param name="connections">Knows an off that could not be recorded.</param>
 /// <param name="wrongCodes">Counts the wrong pair codes past the limit.</param>
-internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListener listener, IBuildStamps builds, RemoteConnections connections, RemoteWrongCodes wrongCodes)
+/// <param name="sleep">What the computer's sleep does while the port is open.</param>
+internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListener listener, IBuildStamps builds, RemoteConnections connections, RemoteWrongCodes wrongCodes, ISleepPlanner sleep)
 {
     /// <summary>Why the port is closed after an off that could not be recorded.</summary>
     internal const string UnrecordedOff = "'sindri remote off' closed it, but that isn't recorded, so the next start opens it again (fix: run 'sindri remote off' again)";
@@ -30,11 +31,23 @@ internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListen
         }
 
         var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
-        return devices.IsError
-            ? devices.Error
-            : new RemoteStatusResponse(state.Value.Enabled, Running: true, listener.Listening,
+        if (devices.IsError)
+        {
+            return devices.Error;
+        }
+
+        var plan = state.Value.Enabled && listener.Listening ? Word(await sleep.Plan(cancellationToken).ConfigureAwait(false)) : null;
+        return new RemoteStatusResponse(state.Value.Enabled, Running: true, listener.Listening,
                 state.Value.Enabled && !listener.Listening ? connections.Off ? UnrecordedOff : listener.ClosedReason : null, listener.Port, install.Value, builds.Running() ?? "dev",
                 RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port), [.. devices.Value.Select(RemoteDeviceView.From)])
-            { WrongCodesRefused = wrongCodes.Refused is > 0 and var refused ? refused : null };
+            { WrongCodesRefused = wrongCodes.Refused is > 0 and var refused ? refused : null, Sleep = plan };
     }
+
+    private static string Word(SleepPlan plan) => plan switch
+    {
+        SleepPlan.KeptAwake => RemoteStatusResponse.KeptAwake,
+        SleepPlan.SwitchedOff => RemoteStatusResponse.SwitchedOff,
+        SleepPlan.OnBattery => RemoteStatusResponse.OnBattery,
+        _ => RemoteStatusResponse.NoTool,
+    };
 }

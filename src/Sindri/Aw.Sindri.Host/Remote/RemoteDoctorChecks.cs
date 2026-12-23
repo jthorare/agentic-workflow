@@ -13,10 +13,12 @@ namespace Aw.Sindri.Host.Remote;
 /// <param name="port">The remote port.</param>
 /// <param name="answers">Whether something accepts a connection on a loopback port.</param>
 /// <param name="daemon">The LaunchAgent's plist path on macOS; null on any other system.</param>
-internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Func<int, CancellationToken, ValueTask<bool>> answers, string? daemon) : IDoctorChecks
+/// <param name="sleep">What the computer's sleep does while the port is open.</param>
+internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Func<int, CancellationToken, ValueTask<bool>> answers, string? daemon, ISleepPlanner sleep) : IDoctorChecks
 {
     private const string Row = "remote";
     private const string DaemonRow = "remote:daemon";
+    private const string SleepRow = "remote:sleep";
 
     public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
     {
@@ -40,6 +42,18 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
                 : new DoctorCheck(Row, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"remote access is on, but 127.0.0.1:{port} doesn't answer as Sindri: serve isn't running, or another program holds the port"),
                     "start Sindri (open the app, or sindri --headless); when it runs, sindri remote status says why the port is closed"),
         };
+        // why no row when it is kept awake: nothing to act on
+        var plan = await sleep.Plan(cancellationToken).ConfigureAwait(false);
+        if (plan != SleepPlan.KeptAwake)
+        {
+            rows.Add(plan switch
+            {
+                SleepPlan.SwitchedOff => new DoctorCheck(SleepRow, CheckState.Ok, "this computer may sleep when idle: 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)", Fix: null),
+                SleepPlan.OnBattery => new DoctorCheck(SleepRow, CheckState.Ok, "on battery, so this computer may sleep when idle; a sleeping computer can't answer a phone", Fix: null),
+                _ => new DoctorCheck(SleepRow, CheckState.Warn, "this system has no caffeinate or systemd-inhibit, so it may sleep while remote access is on", "install systemd-inhibit, or turn automatic suspend off in the system's power settings"),
+            });
+        }
+
         if (daemon is not null)
         {
             rows.Add(File.Exists(daemon)

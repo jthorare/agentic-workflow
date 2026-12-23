@@ -18,6 +18,15 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="Devices">Every paired device, revoked ones too.</param>
 internal sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Listening, string? ClosedReason, int RemotePort, string InstallId, string Version, string Tunnel, string Url, IReadOnlyList<RemoteDeviceView> Devices)
 {
+    internal const string KeptAwake = "kept-awake";
+    internal const string SwitchedOff = "switched-off";
+    internal const string OnBattery = "on-battery";
+    internal const string NoTool = "no-tool";
+
+    /// <summary>Gets what idle sleep does while the port is open: "kept-awake", "switched-off", "on-battery" or "no-tool"; null (omitted) when the port is closed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Sleep { get; init; }
+
     /// <summary>Gets how many wrong pair codes the port turned away past its limit of 10 a minute since Sindri started; null (omitted) when none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? WrongCodesRefused { get; init; }
