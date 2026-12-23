@@ -5,7 +5,6 @@ using Aw.Meta.Core;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Gate;
-using Aw.Meta.Core.Github;
 using Aw.Meta.Core.Health;
 using Aw.Meta.Core.Ports;
 

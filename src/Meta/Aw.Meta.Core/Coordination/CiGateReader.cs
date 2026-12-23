@@ -52,8 +52,7 @@ public sealed class CiGateReader(IMetaConfig config, RepoCommands repo, IGateSto
             return view.IsError ? view.Error : latest.Error;
         }
 
-        var current = latest.Value is { Verdict: GateVerdict.Pass } gate && CiGate.IsCiRecord(gate) && string.Equals(gate.Head, view.Value.Head, StringComparison.Ordinal);
-        if (current || view.Value.State != PrState.Open)
+        if (view.Value.State != PrState.Open || PassesAt(latest.Value, view.Value.Head))
         {
             return Results.Ok();
         }
@@ -61,6 +60,9 @@ public sealed class CiGateReader(IMetaConfig config, RepoCommands repo, IGateSto
         var read = await Read(team.Value, pr, cancellationToken).ConfigureAwait(false);
         return read.IsError ? read.Error : Results.Ok();
     }
+
+    private static bool PassesAt(GateRecord? latest, string head) =>
+        latest is { Verdict: GateVerdict.Pass } gate && CiGate.IsCiRecord(gate) && string.Equals(gate.Head, head, StringComparison.Ordinal);
 
     private static async ValueTask<Result<(string Head, IReadOnlyList<GateStep> Steps)>> ReadRequiredChecks(RepoCommands github, TeamConfig team, int pr)
     {

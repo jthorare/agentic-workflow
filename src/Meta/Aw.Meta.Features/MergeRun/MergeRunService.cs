@@ -19,6 +19,7 @@ namespace Aw.Meta.Features.MergeRun;
 /// <param name="repo">The git and gh calls.</param>
 /// <param name="gates">Finds the merge of a pull request that was merged already.</param>
 /// <param name="recorder">Records the merge, or the hand-over to GitHub's merge queue.</param>
+/// <param name="ci">Reads the CI gate first when there is no current passing record.</param>
 /// <param name="events">Writes merge.recorded once a merge is recorded; null writes none.</param>
 internal sealed class MergeRunService(MergeReadiness readiness, RepoCommands repo, IGateStore gates, MergeRecorder recorder, CiGateReader ci, MergeEventWriter? events = null)
     : IService<MergeRunRequest, MergeRunResponse>
