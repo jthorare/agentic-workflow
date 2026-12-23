@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
+using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Commands;
@@ -9,10 +9,15 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>
 /// 'sindri mate watch --until-event [--after CURSOR] [--for DURATION] [--json]' (issue 5730): waits for one batch, prints it with its cursor and exits. Passing the
 /// cursor as --after on the next watch acknowledges the batch. It never starts the control plane. Exit 0 a batch or history, 1 --for passed (silent), 2 usage or a
-/// refused cursor, 3 another watch runs, 4 the connection broke or Sindri is not running, 5 the progress or the scan store can't be used.
+/// refused cursor, 3 another watch runs, 4 the connection broke or Sindri is not running and stayed so for ten minutes (a restart is ridden out), 5 the progress or the scan
+/// store can't be used.
 /// </summary>
-internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
+internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, TimeSpan? patience = null, TimeSpan? pause = null)
 {
+    // why: the Mate stops watching for good on exit 4, so a restart of Sindri must not reach it
+    private readonly TimeSpan _patience = patience ?? TimeSpan.FromMinutes(10);
+    private readonly TimeSpan _pause = pause ?? TimeSpan.FromSeconds(2);
+
     internal const string Usage = "mate watch --until-event [--after CURSOR] [--for DURATION] [--json]";
 
     // why: in MateEventKind's order
@@ -30,13 +35,14 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return 2;
         }
 
-        if (await ensureRunning(false, ct).ConfigureAwait(false) is { } down)
+        var (answer, unreachable) = await Ask(parsed.After, parsed.For, ct).ConfigureAwait(false);
+        if (unreachable)
         {
-            _ = await output.Error(down).ConfigureAwait(false);
-            return 4;
+            // why: exit 1 alone reads as a quiet watch; this one saw nothing because nothing answered
+            _ = await output.Error(SindriErrors.NotRunning.With("--for passed while Sindri was unreachable: " + answer.Error.Message)).ConfigureAwait(false);
+            return 1;
         }
 
-        var answer = await client.Get<MateBatch>("/sindri/mate/events" + parsed.Query, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             _ = await output.Error(answer.Error).ConfigureAwait(false);
@@ -49,6 +55,49 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
         }
 
         return parsed.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Render(answer.Value.Value), 0).ConfigureAwait(false);
+    }
+
+    // the same cursor is safe to send again: what it acknowledges stays acknowledged, and a batch nobody received is replayed.
+    // --for is one limit for the whole watch, not one per try; Unreachable says it passed during an outage.
+    private async Task<(Result<ApiAnswer<MateBatch>> Answer, bool Unreachable)> Ask(string? after, TimeSpan? limit, CancellationToken ct)
+    {
+        var since = TimeProvider.System.GetTimestamp();
+        var left = limit;
+        while (true)
+        {
+            var down = await ensureRunning(false, ct).ConfigureAwait(false);
+            var answer = down is null ? await client.Get<MateBatch>(Route(after, left), ct).ConfigureAwait(false) : down;
+            var elapsed = TimeProvider.System.GetElapsedTime(since);
+            if (!answer.IsError || ExitCode(answer.Error) != 4)
+            {
+                return (answer, false);
+            }
+
+            if (limit - elapsed <= _pause)
+            {
+                return (answer, true);
+            }
+
+            if (elapsed >= _patience)
+            {
+                return (answer, false);
+            }
+
+            await Task.Delay(_pause, TimeProvider.System, ct).ConfigureAwait(false);
+            left = limit - TimeProvider.System.GetElapsedTime(since);
+            if (left <= TimeSpan.Zero)
+            {
+                return (answer, true);
+            }
+        }
+    }
+
+    // why: whole seconds, rounded up, so a try never asks for 0
+    private static string Route(string? after, TimeSpan? left)
+    {
+        string?[] query = [after, left is { } rest ? string.Create(CultureInfo.InvariantCulture, $"for={(long)Math.Ceiling(rest.TotalSeconds)}") : null];
+        var joined = string.Join('&', query.OfType<string>());
+        return joined.Length == 0 ? "/sindri/mate/events" : "/sindri/mate/events?" + joined;
     }
 
     private static int ExitCode(Error error)
@@ -88,7 +137,18 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
         return text.ToString();
     }
 
-    private static (string Query, bool Json)? Parse(string[] args)
+    private static (string? After, TimeSpan? For, bool Json)? Parse(string[] args)
+    {
+        if (Flags(args) is not { } values || !values.ContainsKey("--until-event") || !After(values, out var after) || !For(values, out var limit))
+        {
+            return null;
+        }
+
+        return (after, limit, values.ContainsKey("--json"));
+    }
+
+    // each flag once, and '--after' and '--for' with a value; null for anything else
+    private static Dictionary<string, string>? Flags(string[] args)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < args.Length; i++)
@@ -101,17 +161,12 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             }
         }
 
-        var query = new List<string>();
-        if (!values.ContainsKey("--until-event") || !AddAfter(values, query) || !AddFor(values, query))
-        {
-            return null;
-        }
-
-        return (query.Count == 0 ? string.Empty : "?" + string.Join('&', query), values.ContainsKey("--json"));
+        return values;
     }
 
-    private static bool AddAfter(Dictionary<string, string> values, List<string> query)
+    private static bool After(Dictionary<string, string> values, out string? query)
     {
+        query = null;
         if (!values.TryGetValue("--after", out var text))
         {
             return true;
@@ -122,13 +177,14 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return false;
         }
 
-        query.Add(string.Create(CultureInfo.InvariantCulture, $"after={after}"));
+        query = string.Create(CultureInfo.InvariantCulture, $"after={after}");
         return true;
     }
 
     // '30s', '5m' or '2h'
-    private static bool AddFor(Dictionary<string, string> values, List<string> query)
+    private static bool For(Dictionary<string, string> values, out TimeSpan? limit)
     {
+        limit = null;
         if (!values.TryGetValue("--for", out var text))
         {
             return true;
@@ -140,7 +196,7 @@ internal sealed class MateWatchVerb(ControlPlaneClient client, Output output, Fu
             return false;
         }
 
-        query.Add(string.Create(CultureInfo.InvariantCulture, $"for={(long)count * unit}"));
+        limit = TimeSpan.FromSeconds((long)count * unit);
         return true;
     }
 }

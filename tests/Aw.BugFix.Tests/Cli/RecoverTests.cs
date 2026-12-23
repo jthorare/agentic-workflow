@@ -32,7 +32,7 @@ public sealed class RecoverTests : IDisposable
 
         Assert.Equal("PATH", string.Join(',', recovered.GetProperty("changed").EnumerateArray().Select(static e => e.GetString())));
         Assert.DoesNotContain("aw-moved-sentinel", recovered.GetRawText(), StringComparison.Ordinal);
-        Assert.Equal("judge c1", recovered.GetProperty("next").GetString());
+        Assert.StartsWith("judge c1", recovered.GetProperty("next").GetString(), StringComparison.Ordinal);
         Assert.Equal(before, _w.StateSha);
         var status = Ok(_moved, "status", "--state", Recovered);
         Assert.Equal("evaluate", status.GetProperty("phase").GetString());

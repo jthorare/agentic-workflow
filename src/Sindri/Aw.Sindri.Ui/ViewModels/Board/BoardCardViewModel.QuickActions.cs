@@ -263,8 +263,7 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        var opened = await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true);
-        if (!opened)
+        if (!await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true))
         {
             NoteText = Labels.BoardLinkRefused;
         }

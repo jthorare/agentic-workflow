@@ -17,7 +17,7 @@ public interface IWorkflowTimers
     /// <param name="id">The id.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The timer, or null.</returns>
-    public ValueTask<Result<WorkflowTimer?>> Get(string id, CancellationToken cancellationToken);
+    public ValueTask<Result<WorkflowTimer?>> Get(WorkflowTimerId id, CancellationToken cancellationToken);
 
     /// <summary>The timers of one run.</summary>
     /// <param name="run">The run.</param>
@@ -31,7 +31,7 @@ public interface IWorkflowTimers
     /// <param name="detail">Why, or null.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>Done.</returns>
-    public ValueTask<Result<Unit>> SetState(string id, string state, string? detail, CancellationToken cancellationToken);
+    public ValueTask<Result<Unit>> SetState(WorkflowTimerId id, string state, string? detail, CancellationToken cancellationToken);
 
     /// <summary>Whether a timer that has not fired keeps this launch's session open.</summary>
     /// <param name="launch">The launch.</param>

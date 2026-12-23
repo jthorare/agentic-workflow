@@ -19,6 +19,10 @@ tests/ui-checks/run-e2e.sh --build                                              
 
 The full list, with what each suite covers, is in `docs/testing/bash-suites.md`.
 
+## CI on main
+
+`.github/workflows/ci.yml` runs the whole gate on every pull request and every push to main. On main one run works at a time and only the newest one waits, so a replaced commit shows `cancelled` and gets no verdict. Don't read "green" from one fixed commit: take the newest commit whose `CI result` passed. `.github/workflows/main-build.yml` runs only the restore and the `-warnaserror` build on each push to main, so a main that doesn't compile turns red soon.
+
 ## Skill evals
 
 Skills have their own tests, apart from the C# and bash suites. `scripts/skill-evals.sh` runs `claude plugin eval` on each skill's cases in `evals/` (spec `docs/superpowers/specs/2026-10-25-skill-revamp-evals-design.md`).

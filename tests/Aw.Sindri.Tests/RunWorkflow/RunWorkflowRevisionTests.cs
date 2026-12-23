@@ -4,16 +4,12 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.RunWorkflow;
-using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Workflow;
-using Aw.Sindri.Tests.Graph;
 using Microsoft.Extensions.Time.Testing;
 using static Aw.Sindri.Tests.WorkflowWrites.WorkflowWriteRig;
 
@@ -126,19 +122,6 @@ public sealed class RunWorkflowRevisionTests
         Assert.Equal(2, Assert.Single(_starter.Requests).Revision);
     }
 
-    private static GraphSpec MetaGateSpec(string action) => new(Version: 1, Name: "Gate", Description: null, Concurrency: null, Resources: null,
-        Nodes:
-        [
-            GraphFixtures.Trigger("start"),
-            new GraphNode(NodeId.From("gate"), MetaGateRunBlock.TypeName, Title: null, new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["pr"] = 42, ["action"] = action }),
-        ],
-        Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("gate"))]);
-
-    private sealed class CustomChecker(IReadOnlyDictionary<string, IGraphBlockType> blocks) : IWorkflowChecker
-    {
-        public ValueTask<GraphValidator> Validator(CancellationToken cancellationToken) =>
-            ValueTask.FromResult(GraphFixtures.Validator(blocks: blocks));
-    }
     // Revision 1 is live; revision 2 (the given spec) is saved and not live.
     private async Task Live(GraphSpec second)
     {

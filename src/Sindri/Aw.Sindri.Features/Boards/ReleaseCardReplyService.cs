@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -24,7 +25,7 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
             return card.Error;
         }
 
-        if (!BoardReplyId.TryFrom(request.ReplyId, out var reply))
+        if (!BoardReplyId.TryFrom(request.Reply, out var reply))
         {
             return SindriErrors.InvalidInput.With("name the outstanding reply id");
         }
@@ -40,17 +41,19 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
             return SindriErrors.InvalidInput.With("reply_not_active: no send with that id");
         }
 
-        var released = new ReplyToCardResponse(reply.Value, "released");
-        if (string.Equals(found.Outcome, EventTypes.BoardCardReplyReconciled, StringComparison.Ordinal))
+        var released = new ReplyToCardResponse(reply, "released");
+        if (found.Outcome is { } ended)
         {
-            return released;
+            return string.Equals(ended, EventTypes.BoardCardReplyReconciled, StringComparison.Ordinal)
+                ? released
+                : SindriErrors.InvalidInput.With("reply_not_active: that send already ended");
         }
 
-        if (found.Outcome is not null)
-        {
-            return SindriErrors.InvalidInput.With("reply_not_active: that send already ended");
-        }
+        return await Release(found, released, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async ValueTask<Result<ReplyToCardResponse>> Release(SavedCardReply found, ReplyToCardResponse released, CancellationToken cancellationToken)
+    {
         if (records.Held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");

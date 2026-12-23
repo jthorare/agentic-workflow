@@ -1,4 +1,3 @@
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.ConnectAccount;
 using Aw.Sindri.Features.RestartProcess;

@@ -30,48 +30,67 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         ArgumentNullException.ThrowIfNull(watch);
         ArgumentNullException.ThrowIfNull(heartbeat);
         var id = LaunchId.From(watch.Launch);
-        var resultFile = SkillLaunchEnv.ResultFileOf(watch.RunDirectory, id);
-        DateTimeOffset? handled = null;
+        var seen = new Seen(watch, id, SkillLaunchEnv.ResultFileOf(watch.RunDirectory, id));
         var first = true;
-        DateTimeOffset? prompted = null;
         using var timer = new PeriodicTimer(options.PollInterval);
         while (true)
         {
             heartbeat();
-            prompted = LastPrompt(id, prompted);
-            var state = await sessions.Watch(id, cancellationToken).ConfigureAwait(false);
-            if (state.IsError)
+            seen.Prompted = LastPrompt(id, seen.Prompted);
+            var state = await Read(id, cancellationToken).ConfigureAwait(false);
+            if (!state.IsLive)
             {
-                throw new InvalidOperationException($"{state.Error.Code}: {state.Error.Message}");   // retried: the facts could not be read this time
-            }
-
-            if (!state.Value.IsLive)
-            {
-                var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block, watch.Launch);
+                var ended = first ? state with { FoundEnded = true } : state;
+                return Ended(ended, FinalResult(watch, seen.ResultFile, seen.Handled, seen.Prompted), watch.Block, watch.Launch);
             }
 
             first = false;
-            if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
+            if ((await Switched(seen, state, cancellationToken).ConfigureAwait(false) ?? await Settled(seen, state, cancellationToken).ConfigureAwait(false)) is { } over)
             {
-                var written = FinalResult(watch, resultFile, handled, prompted);   // why: a finished result stands, whatever stopped the session
-                return written.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed
-                    ? Ended(state.Value, written, watch.Block)
-                    : new SkillNodeEnded(new AgentSessionState(why), Outcome: null, Outputs: null, Failure: null);
-            }
-
-            if (files.TurnEndedAt(id) is { } turn && turn != handled && !files.ToolRunning(id) && clock.GetUtcNow() - turn >= SkillStepWatching.Settle)
-            {
-                if (await TurnEnded(watch, resultFile, turn, handled, cancellationToken).ConfigureAwait(false) is { } decision)
-                {
-                    return Ended(state.Value, decision, watch.Block, watch.Launch);
-                }
-
-                handled = turn;
+                return over;
             }
 
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async Task<AgentSessionState> Read(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var state = await sessions.Watch(launch, cancellationToken).ConfigureAwait(false);
+        return state.IsError
+            ? throw new InvalidOperationException($"{state.Error.Code}: {state.Error.Message}")   // retried: the facts could not be read this time
+            : state.Value;
+    }
+
+    // The watch's answer when the session has to be closed and continued on another agent; null while it goes on.
+    private async Task<SkillNodeEnded?> Switched(Seen seen, AgentSessionState state, CancellationToken cancellationToken)
+    {
+        if (signals is null || await signals.Check(seen.Launch, cancellationToken).ConfigureAwait(false) is not { } why)
+        {
+            return null;
+        }
+
+        var written = FinalResult(seen.Watch, seen.ResultFile, seen.Handled, seen.Prompted);   // why: a finished result stands, whatever stopped the session
+        return written.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed
+            ? Ended(state, written, seen.Watch.Block)
+            : new SkillNodeEnded(new AgentSessionState(why), Outcome: null, Outputs: null, Failure: null);
+    }
+
+    // Reads the result file at a turn end that has settled; null while the session goes on.
+    private async Task<SkillNodeEnded?> Settled(Seen seen, AgentSessionState state, CancellationToken cancellationToken)
+    {
+        if (files.TurnEndedAt(seen.Launch) is not { } turn || turn == seen.Handled || files.ToolRunning(seen.Launch) || clock.GetUtcNow() - turn < SkillStepWatching.Settle)
+        {
+            return null;
+        }
+
+        if (await TurnEnded(seen.Watch, seen.ResultFile, turn, seen.Handled, cancellationToken).ConfigureAwait(false) is { } decision)
+        {
+            return Ended(state, decision, seen.Watch.Block, seen.Watch.Launch);
+        }
+
+        seen.Handled = turn;
+        return null;
     }
 
     // The session's end deletes the launch's marker files, so the last prompt is kept from while it lived.
@@ -162,6 +181,20 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         { Kind: SkillResultKind.Working } => "The result predates the latest prompt",
         _ => "No current result file was available",
     };
+
+    // What one watch has read so far.
+    private sealed class Seen(SkillWatch watch, LaunchId launch, string resultFile)
+    {
+        public SkillWatch Watch { get; } = watch;
+
+        public LaunchId Launch { get; } = launch;
+
+        public string ResultFile { get; } = resultFile;
+
+        public DateTimeOffset? Handled { get; set; }
+
+        public DateTimeOffset? Prompted { get; set; }
+    }
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
         new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt, ReportVersion = watch.ReportVersion };
