@@ -28,6 +28,12 @@ internal sealed class RestartMateService(ISessionHost host, ISessionPanes panes,
         await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // why: read inside the turn, so a start that waited behind another one sees the Mate that one made
+            if (request.OnlyIfStopped && await MateStanding.Read(host, panes, forwarder, rexHost, cancellationToken).ConfigureAwait(false) is { State: not "stopped" } there)
+            {
+                return there.SeenBy(caller);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             return run.For(caller, await run.ToTheEnd(Replace).ConfigureAwait(false));
         }
