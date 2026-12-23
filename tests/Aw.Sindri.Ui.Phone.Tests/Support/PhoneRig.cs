@@ -52,7 +52,7 @@ internal sealed class PhoneRig
 
     private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
     {
-        Sindri = new HttpClient(Sindri),
+        Sindri = Sindri,
     };
 
     internal T On<T>()
