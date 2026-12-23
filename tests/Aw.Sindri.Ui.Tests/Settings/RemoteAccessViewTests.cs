@@ -18,7 +18,7 @@ namespace Aw.Sindri.Ui.Tests.Settings;
 public sealed class RemoteAccessViewTests : FrameHost
 {
     private const string Served =
-        """{"enabled":true,"running":true,"listening":true,"closedReason":null,"remotePort":7411,"tunnel":"ssh -N -L 7411:127.0.0.1:7411 USER@HOST","sleep":"kept-awake","devices":[{"id":"dev_1","name":"Example phone","pairedAt":"2026-01-01T09:00:00Z","lastSeenAt":"2026-01-01T11:00:00Z","expiresAt":"2026-02-01T11:00:00Z","revokedAt":null}]}""";
+        """{"enabled":true,"running":true,"listening":true,"closedReason":null,"remotePort":7411,"tunnel":"ssh -N -L 7411:127.0.0.1:7411 USER@HOST","sleep":"kept-awake","devices":[{"id":"dev_1","name":"Example phone","pairedAt":"2026-01-01T09:00:00Z","lastSeenAt":"2026-01-01T11:00:00Z","expiresAt":"2099-01-01T00:00:00Z","revokedAt":null}]}""";
 
     [Fact]
     public async Task Opening_Settings_shows_the_card_and_Remove_asks_before_it_revokes() => await OnUi(async () =>
@@ -56,6 +56,23 @@ public sealed class RemoteAccessViewTests : FrameHost
 
         Assert.False(Visible(window, "RemoteAccessSettingsSlot"));
         Frame(window, "remote-access-none", "remote-");
+    });
+
+    [Fact]
+    public async Task A_refused_read_shows_the_reason_and_no_switch_or_devices() => await OnUi(async () =>
+    {
+        Server.RemoteAnswer = RouteAnswer.Refused("Only the owner may do this.");
+        var (_, shell) = await Connected();
+        shell.GoTo(PageId.Settings);
+        using var settings = Page(shell.RemoteAccess);
+        var window = Show(settings);
+        await Until(window, () => shell.RemoteAccess.HasError, "the refusal never arrived");
+
+        Assert.True(Visible(window, "RemoteAccessSettingsSlot"));
+        Assert.True(Visible(window, "RemoteErrorText"));
+        Assert.False(Visible(window, "RemoteToggle"));
+        Assert.False(Visible(window, "RemoteDeviceList"));
+        Frame(window, "remote-access-refused", "remote-");
     });
 
     private static SettingsViewModel Page(ViewModels.Remote.RemoteAccessViewModel card) =>

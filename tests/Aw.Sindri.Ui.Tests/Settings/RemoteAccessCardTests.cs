@@ -115,6 +115,26 @@ public sealed class RemoteAccessCardTests
     }
 
     [Fact]
+    public async Task A_refused_first_read_says_why_in_place_of_hiding_the_card()
+    {
+        var card = await Read(RouteAnswer.Refused("Only the owner may do this."));
+
+        Assert.True(card.IsAvailable);
+        Assert.Contains("Only the owner may do this.", card.ErrorText, StringComparison.Ordinal);
+        Assert.Empty(card.StatusLine);
+    }
+
+    [Fact]
+    public async Task A_code_is_offered_only_while_the_port_is_open()
+    {
+        var open = await Read(Status());
+        Assert.Equal("No device is paired. 'sindri remote pair' makes a code.", open.NoDevicesText);
+
+        var closed = await Read(Status(listening: false, closedReason: "another program holds port 7411"));
+        Assert.Equal("No device is paired. 'sindri remote pair' makes a code once remote access is on and the port is open.", closed.NoDevicesText);
+    }
+
+    [Fact]
     public async Task An_older_Sindri_has_no_card()
     {
         var card = await Read(new RouteAnswer(HttpStatusCode.NotFound, string.Empty));
