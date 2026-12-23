@@ -6,43 +6,100 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The frame of a connected computer: its tabs, and the banner that dims them whenever the link isn't up. Old content is never shown as live.</summary>
 internal sealed class HomeViewModel : ObservableObject
 {
-    private static readonly (PhoneTab Tab, string Label)[] _labels =
-        [(PhoneTab.Boards, "Boards"), (PhoneTab.NeedsYou, "Needs You"), (PhoneTab.LiveWall, "Live Wall"), (PhoneTab.Mate, "Mate"), (PhoneTab.Quota, "Quota")];
-
+    private readonly LiveReads? _live;
     private LinkState _state = LinkState.Idle;
+    private bool _away;
+    private long _whole;
 
     /// <summary>The frame.</summary>
     /// <param name="computer">Which computer.</param>
     /// <param name="retry">What Retry does.</param>
     /// <param name="computers">Goes to the computers.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers)
+    /// <param name="pages">Makes the tabs, from what puts a sheet over them. Null in a screen with no link.</param>
+    /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null)
     {
-        (Computer, Retry, OpenComputers) = (computer, new PhoneCommand(retry), new PhoneCommand(computers));
+        Pages = pages?.Invoke(page => Sheet = page) ?? [];
+        _live = live?.Invoke(ReadAll);
+        foreach (var page in Pages)
+        {
+            // The badge counts what the tab holds; it asks Sindri nothing of its own.
+            page.Model.PropertyChanged += (_, e) =>
+            {
+                if (string.Equals(e.PropertyName, nameof(IPhoneTab.Badge), StringComparison.Ordinal))
+                {
+                    OnChanged(nameof(Tabs));
+                }
+            };
+        }
+
+        Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
+        (Computer, Retry, OpenComputers, CloseSheet) = (computer, new PhoneCommand(retry), new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
     }
 
     /// <summary>Gets the computer.</summary>
     internal Computer Computer { get; }
 
+    /// <summary>Gets the tabs' pages; one of them shows.</summary>
+    public IReadOnlyList<PhonePage> Pages { get; }
+
+    /// <summary>Gets the page over the tabs, or null.</summary>
+    public PhonePage? Sheet
+    {
+        get;
+        private set
+        {
+            var old = field;
+            value?.IsShown = true;
+            Set(ref field, value);
+            OnChanged(nameof(HasSheet));
+            if (old is not null && old != value)
+            {
+                old.Tell(on: false);
+                (old.Model as IDisposable)?.Dispose();
+            }
+
+            Tell();
+            if (IsLive)
+            {
+                value?.Model.Reload.Execute(parameter: null);
+            }
+        }
+    }
+
+    /// <summary>Gets a value indicating whether a page lies over the tabs.</summary>
+    public bool HasSheet => Sheet is not null;
+
+    /// <summary>Gets what takes the page off again.</summary>
+    public PhoneCommand CloseSheet { get; }
+
     /// <summary>Gets the computer's name.</summary>
     public string Name => Computer.Name;
 
-    /// <summary>Gets or sets the tab that shows.</summary>
-    internal PhoneTab Tab
+    /// <summary>Gets or sets the label of the tab that shows.</summary>
+    internal string Tab
     {
         get;
         set
         {
             Set(ref field, value);
+            foreach (var page in Pages)
+            {
+                page.IsShown = string.Equals(page.Label, value, StringComparison.Ordinal);
+            }
+
             OnChanged(nameof(Tabs));
             OnChanged(nameof(Title));
+            Tell();
+            Refresh();
         }
-    }
+    } = string.Empty;
 
     /// <summary>Gets the tabs.</summary>
-    public IReadOnlyList<TabItem> Tabs => [.. _labels.Select(l => new TabItem(l.Tab, l.Label, l.Tab == Tab, new PhoneCommand(() => Tab = l.Tab)))];
+    public IReadOnlyList<TabItem> Tabs => [.. Pages.Select(p => new TabItem(p.Label, p.IsShown, new PhoneCommand(() => Tab = p.Label), p.Model.Badge, p.Icon))];
 
     /// <summary>Gets the tab's title.</summary>
-    public string Title => _labels.First(l => l.Tab == Tab).Label;
+    public string Title => Tab;
 
     /// <summary>Gets a value indicating whether the link is up.</summary>
     public bool IsLive => _state.Phase == LinkPhase.Connected;
@@ -73,10 +130,88 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="state">Where it stands.</param>
     internal void Follow(LinkState state)
     {
+        var was = IsLive;
         _state = state;
         foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(BannerTone), nameof(CanRetry)])
         {
             OnChanged(name);
+        }
+
+        if (IsLive != was)
+        {
+            Listen();
+            Tell();
+        }
+    }
+
+    /// <summary>Takes a page off that lies over the tabs, when this computer's frame goes for good.</summary>
+    internal void Drop()
+    {
+        Away(away: true);
+        Sheet = null;
+    }
+
+    /// <summary>The app left the screen, or came back.</summary>
+    /// <param name="away">True while it is not on the screen.</param>
+    internal void Away(bool away)
+    {
+        _away = away;
+        Listen();
+        Tell();
+    }
+
+    // A sheet covers the tabs, so the tab under it is not seen.
+    private void Tell()
+    {
+        var live = IsLive && !_away;
+        foreach (var page in Pages)
+        {
+            page.Tell(live && Sheet is null && page.IsShown);
+        }
+
+        Sheet?.Tell(live);
+    }
+
+    private void Listen()
+    {
+        if (IsLive && !_away)
+        {
+            _live?.Start();
+        }
+        else
+        {
+            _live?.Stop();
+        }
+    }
+
+    // How far everything on the screen holds: a tab whose read failed holds nothing newer, so its event is read again.
+    // The page the live reads follow is read whichever tab shows: its badge counts it.
+    private async Task<long> ReadAll()
+    {
+        if (Pages.FirstOrDefault(static p => p.Model.Head is not null) is not { } followed)
+        {
+            return 0;
+        }
+
+        await followed.Model.Reload.Fresh().ConfigureAwait(true);
+        if (Pages.FirstOrDefault(static p => p.IsShown) is { } shown && shown != followed)
+        {
+            await shown.Model.Reload.Fresh().ConfigureAwait(true);
+            if (shown.Model.Problem is not null)
+            {
+                return _whole;
+            }
+        }
+
+        return _whole = followed.Model.Head ?? 0;
+    }
+
+    // A tab also reads when it comes up.
+    private void Refresh()
+    {
+        if (IsLive)
+        {
+            Pages.FirstOrDefault(static p => p.IsShown)?.Model.Reload.Execute(parameter: null);
         }
     }
 }

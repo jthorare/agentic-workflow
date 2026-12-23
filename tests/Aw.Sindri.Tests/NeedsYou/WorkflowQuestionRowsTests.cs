@@ -51,13 +51,25 @@ public sealed class WorkflowQuestionRowsTests
     }
 
     [Fact]
-    public async Task A_node_id_with_an_underscore_is_typed_into_the_command()
+    public async Task A_node_with_an_underscore_is_filled_into_the_command()
     {
         await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, NodeId.From("ask_owner"), "Ship?", [], Default: null, TimeoutAt: null, "service:workflow"))]);
 
         var row = Assert.Single(await Rows()).Row;
 
         Assert.Equal("sindri answer nightly@3:12/ask_owner [--text <text>] [--choice <choice>]", row.Cli);
+    }
+
+    [Fact]
+    public async Task Long_choices_keep_their_answer_values_and_the_command_target()
+    {
+        string[] choices = [new string('a', 121), new string('b', 121), new string('c', 121)];
+        await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, NodeId.From("ask_owner"), "Ship?", choices, Default: null, TimeoutAt: null, "service:workflow"))]);
+
+        var row = Assert.Single(await Rows()).Row;
+
+        Assert.Equal(choices, row.Choices, StringComparer.Ordinal);
+        Assert.Contains("nightly@3:12/ask_owner", row.Cli, StringComparison.Ordinal);
     }
 
     private LedgerEvent ItemQuestion(int item) =>

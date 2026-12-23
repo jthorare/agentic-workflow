@@ -14,14 +14,14 @@ public sealed class HomeFlowTests
     [Fact]
     public void A_dropped_link_dims_the_tabs_and_comes_back_by_itself() => Flow(async home =>
     {
-        home.Tab = PhoneTab.Quota;
+        home.Tab = "Needs You";
         _rig.Transport.Drop();
         await _rig.Until(() => !home.IsLive);
         Assert.Equal(("Reconnecting to studio-mac…", false), (home.Banner, home.CanRetry));
         await _rig.Until(() => home.IsLive, clock: true);
         Assert.Null(home.Banner);
         Assert.Same(home, _rig.App.Screen);
-        Assert.Equal("Quota", home.Title);
+        Assert.Equal("Needs You", home.Title);
     });
 
     [Fact]
@@ -36,6 +36,66 @@ public sealed class HomeFlowTests
         await home.Retry.Run();
         await _rig.Until(() => home.IsLive);
     });
+
+    // Removing the phone on the computer ends the event stream, and the next read is refused. That is noticed before any probe on a timer is due.
+    [Fact]
+    public void A_removed_phone_shows_access_ended_at_once_and_keeps_nothing_it_had_read()
+    {
+        var stream = HoldTheStream();
+        Flow(async home =>
+        {
+            await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
+            var from = _rig.Clock.GetUtcNow();
+            _rig.Http.RevokeAll();
+            _rig.Sindri.Refuses = true;
+            stream.SetResult();
+            var ended = await _rig.Until<FailureViewModel>(clock: true);
+            Assert.True(_rig.Clock.GetUtcNow() - from < LinkRules.ProbeEvery);
+            Assert.Equal("This phone's access ended", ended.Title);
+
+            await ended.Buttons[0].Tap.Run();
+
+            Assert.NotSame(home, await _rig.Until<HomeViewModel>());
+        });
+    }
+
+    // A restart of Sindri ends the stream too. Nothing was refused, so nothing is asked of the link.
+    [Fact]
+    public void A_stream_that_ends_because_Sindri_restarts_is_not_yet_a_lost_link()
+    {
+        var stream = HoldTheStream();
+        Flow(async home =>
+        {
+            await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
+            _rig.Machine.SindriRunning = false;
+            stream.SetResult();
+            await _rig.Until(() => _rig.Sindri.Calls.Where(static call => call == "GET /sindri/events").Take(3).Count() == 2, clock: true);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
+            Assert.Equal((true, null), (home.IsLive, home.Banner));
+        });
+    }
+
+    [Fact]
+    public void A_stream_that_ends_with_the_connection_leaves_the_phone_paired_and_reconnects_it()
+    {
+        var stream = HoldTheStream();
+        Flow(async home =>
+        {
+            await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
+            _rig.Transport.Drop();
+            stream.SetResult();
+            await _rig.Until(() => !home.IsLive);
+            Assert.Equal("Reconnecting to studio-mac…", home.Banner);
+            await _rig.Until(() => home.IsLive, clock: true);
+            Assert.Equal((home, 1), (_rig.App.Screen, _rig.Machine.PairsMinted));
+        });
+    }
+
+    private TaskCompletionSource HoldTheStream()
+    {
+        _rig.Sindri.On("GET /sindri/events", string.Empty);
+        return _rig.Sindri.Hold("GET /sindri/events");
+    }
 
     [Fact]
     public void Coming_back_soon_probes_the_link_and_keeps_the_screen() => Flow(async home =>
@@ -63,6 +123,24 @@ public sealed class HomeFlowTests
         await second;
         await _rig.Until(() => _rig.App.Screen is HomeViewModel home && home.Computer == PhoneRig.Work);
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Idle);
+    });
+
+    // A change is drawn from where the link stands when it arrives, which can be past what the change said. Here the old computer's change arrives when the
+    // new one is already connected and has not yet said so.
+    [Fact]
+    public void A_connection_that_is_drawn_before_it_is_announced_still_shows_its_tabs() => Flow(async home =>
+    {
+        await _rig.Known(PhoneRig.Work);
+        await home.OpenComputers.Run();
+        _rig.Gate.PauseAt(FakeStep.Open);
+        var second = _rig.Tap(row: 1);
+        await _rig.Gate.Reached(FakeStep.Open);
+        _rig.Gate.Release(FakeStep.Open);
+        // why: the UI thread is held, so the link's own changes queue up behind this one
+        Assert.True(SpinWait.SpinUntil(() => _rig.LinkPhaseOf(1) == LinkPhase.Connected, TimeSpan.FromSeconds(10)));
+        _rig.App.Session.Listener!(PhoneRig.Studio.Id);
+        await second;
+        await _rig.Until(() => _rig.App.Screen is HomeViewModel home && home.Computer == PhoneRig.Work);
     });
 
     [Fact]

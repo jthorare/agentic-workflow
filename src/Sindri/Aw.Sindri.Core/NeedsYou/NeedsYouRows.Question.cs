@@ -26,7 +26,6 @@ public static partial class NeedsYouRows
             return cli.Error;
         }
 
-        var reason = QuestionReason(question);
         return new NeedsYouRow(
             NeedsYouRowIds.WorkflowQuestion(question.Run, question.Node, question.Item),
             NeedsYouKind.Question,
@@ -34,7 +33,7 @@ public static partial class NeedsYouRows
             new NeedsYouSubject(SubjectKind.WorkflowRun, RunSubject(question.Run)),
             Item: null,
             SafeText.Clean(scrubber, question.Question, TitleMax),
-            SafeText.Clean(scrubber, reason, ReasonMax),
+            SafeText.Clean(scrubber, QuestionReason(question), ReasonMax),
             Repo: null,
             Urgency.Colour,
             since,
@@ -46,13 +45,13 @@ public static partial class NeedsYouRows
             cli.Value.Text,
             new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(question.Run), "Answer the question"))
         {
-            Choices = question.Choices.Count == 0 ? null : [.. question.Choices.Select(choice => SafeText.Clean(scrubber, choice, TitleMax))],
+            Choices = question.Choices.Count == 0 ? null : [.. question.Choices.Select(choice => SafeText.Escape(scrubber.Scrub(choice)))],
         };
     }
 
     private static string QuestionReason(WorkflowQuestionPayload question)
     {
-        var workflow = question.Run.Value[..question.Run.Value.IndexOf('@', StringComparison.Ordinal)];
+        var workflow = RunSlug(question.Run);
         var reason = new List<string> { $"The workflow {workflow} asks" + (question.Item is { } item ? $" about item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}." : ".") };
         if (question.Choices.Count > 0)
         {
@@ -67,11 +66,9 @@ public static partial class NeedsYouRows
         return string.Join(' ', reason);
     }
 
-    // why: a run id and a node id are always safe on a command line (their shapes allow only what Fill allows), so the command names the real ones
     private static Result<CliForm> AnswerForm(WorkflowQuestionPayload question)
     {
         var form = CliForm.Parse(question.Item is null ? "sindri answer <run>/<node> [--text <text>] [--choice <choice>]" : "sindri answer <run>/<node> --item <item> [--text <text>] [--choice <choice>]");
-        var filled = form.IsError ? form : form.Value.Fill("run", question.Run);
-        return filled.IsError ? filled : filled.Value.Fill("node", question.Node);
+        return form.Bind(command => command.Fill("run", question.Run)).Bind(command => command.Fill("node", question.Node));
     }
 }

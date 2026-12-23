@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.NeedsYouView"
+             x:DataType="vm:NeedsYouViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <StackPanel Margin="8,96,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
+        <Border Classes="glyph ok"><Path Data="M 0,6 L 5,11 L 15,0" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+        <TextBlock Classes="phone-heading" Text="Nothing needs you" />
+        <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
+      </StackPanel>
+      <ItemsControl ItemsSource="{Binding Cards}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:NeedsYouCard">
+            <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />
+                <TextBlock Classes="phone-text" Text="{Binding Question}" TextWrapping="Wrap" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="phone-caption" Text="Open Sindri on the computer to act on this." IsVisible="{Binding OnComputerOnly}" />
+                <StackPanel Spacing="6" IsVisible="{Binding TakesReply}">
+                  <TextBox Text="{Binding Reply}" PlaceholderText="Your answer" TextWrapping="Wrap" />
+                  <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Send answer" Command="{Binding SendReply}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Choices}" ItemsPanel="{x:Static v:NeedsYouView.Answers}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NeedsYouChoice">
+                      <Button Classes="phone small" Classes.primary="{Binding IsYes}" HorizontalAlignment="Stretch" Content="{Binding Label}" Command="{Binding Send}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
