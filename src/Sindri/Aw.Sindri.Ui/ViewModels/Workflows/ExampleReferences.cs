@@ -90,11 +90,9 @@ internal static partial class ExampleReferences
         string.Equals(type, "condition", StringComparison.Ordinal) && string.Equals(field, "when", StringComparison.Ordinal);
 
     // why: the same pattern as Template.Reference in Aw.Sindri.Core/Graph/Interpolation/Template.cs; change both together
-    [GeneratedRegex("\\{\\{\\s*(?<ref>[^{}]*?)\\s*\\}\\}", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Reference { get; }
+    private static Regex Reference { get; } = new("\\{\\{\\s*(?<ref>[^{}]*?)\\s*\\}\\}", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     // why: a bare condition word as the tokenizer reads one (ExampleReferences.Condition.cs Word): its root before the first dot and the field after it; a word after a dot is a field, not a root.
     // Hint swaps only roots ConditionReferences already called foreign, so a quoted literal holding the same word is the one miss, which is fine for a hint
-    [GeneratedRegex("(?<![A-Za-z0-9_.<-])(?<root>[A-Za-z_][A-Za-z0-9_-]*)(\\.(?<field>[A-Za-z_][A-Za-z0-9_-]*))?", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex BareRef { get; }
+    private static TimedRegex BareRef { get; } = new("(?<![A-Za-z0-9_.<-])(?<root>[A-Za-z_][A-Za-z0-9_-]*)(\\.(?<field>[A-Za-z_][A-Za-z0-9_-]*))?", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
 }

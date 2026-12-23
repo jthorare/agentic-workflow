@@ -58,7 +58,7 @@ public sealed class ProcessCheckRunnerContractTests : CheckRunnerContract, IDisp
     [Fact]
     public void At_the_limit_the_check_gets_to_run_its_exit_trap()
     {
-        SkipUnlessLinux();
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs sh and signals");
         var marker = Path.Combine(_temp.Path, "trapped");
         var runner = new ProcessCheckRunner(TestSettings.For(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)), new LocalFiles());
         var clock = System.Diagnostics.Stopwatch.StartNew();
