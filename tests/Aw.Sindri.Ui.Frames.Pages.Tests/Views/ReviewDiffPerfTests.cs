@@ -29,7 +29,7 @@ public sealed class ReviewDiffPerfTests : FrameHost
     private const int Parts = 5;
 
     /// <summary>One case per stretch of the walk.</summary>
-    public static TheoryData<int> EveryPart => new(Enumerable.Range(0, Parts));
+    public static TheoryData<int> EveryPart => [.. Enumerable.Range(0, Parts)];
 
     private static ScrollViewer PageScroller(Window window) => window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.GetVisualDescendants().OfType<Control>().Any(c => c.Name == "ReviewDiffRows"));
 
@@ -77,7 +77,7 @@ public sealed class ReviewDiffPerfTests : FrameHost
 
         var diff = shell.ReviewPage.Diff;
         var folded = diff.Groups.SelectMany(static g => g.Files).Count(static f => f.IsFolded);
-        var scroll = Scroll(window, 0, null, out var steps, out var mostBuilt);
+        var scroll = Scroll(window, from: 0, to: null, out var steps, out var mostBuilt);
         Report(string.Create(CultureInfo.InvariantCulture, $"folded-by-budget: {Files} files, {Files * LinesPerFile} lines; {folded} start folded, {diff.Rows.Count} rows; open {open} ms; scroll the whole page {scroll} ms in {steps} steps of {ScrollStep} px (most lines built at once {mostBuilt})"));
 
         Assert.Equal(Files - 15, folded);
