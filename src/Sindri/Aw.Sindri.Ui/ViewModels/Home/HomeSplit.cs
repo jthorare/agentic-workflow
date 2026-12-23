@@ -17,4 +17,7 @@ internal enum HomeSplit
 
     /// <summary>Sessions that ask, models at their limit and lanes to recycle.</summary>
     Agents,
+
+    /// <summary>Routine agent coordination (the minion queue); the tab shows only while it holds a row, and no other tab counts these rows.</summary>
+    Minion,
 }

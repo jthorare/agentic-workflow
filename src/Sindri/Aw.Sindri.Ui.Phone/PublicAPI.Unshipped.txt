@@ -1,4 +1,10 @@
 #nullable enable
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Check(int localPort, Aw.RemoteLink.Core.DeviceCredential! credential, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.CheckAnswer!>
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Dispose() -> void
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.ForwardedHttp(System.TimeProvider! clock) -> void
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Pair(int localPort, Aw.RemoteLink.Core.PairCode! code, string! deviceName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.PairedDevice!>!>
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Reached(int localPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.ReachedAnswer!>
 Aw.Sindri.Ui.Phone.Platform.IAppLock
 Aw.Sindri.Ui.Phone.Platform.IAppLock.IsAvailable.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Name.get -> string!
@@ -70,6 +76,8 @@ Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.get -> System.DateTimeOf
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.get -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PinnedHost.get -> string?
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PinnedHost.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.SavedComputer(Aw.RemoteLink.Core.Computer! Computer, bool HasKey = false, System.DateTimeOffset? LastConnected = null) -> void
 Aw.Sindri.Ui.Phone.Platform.UnlockMethod
 Aw.Sindri.Ui.Phone.Platform.UnlockMethod.Biometrics = 0 -> Aw.Sindri.Ui.Phone.Platform.UnlockMethod

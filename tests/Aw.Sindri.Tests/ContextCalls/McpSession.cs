@@ -33,7 +33,17 @@ internal sealed class McpSession : IAsyncDisposable
     /// <param name="ct">Cancels the connect.</param>
     /// <param name="extra">More headers on every request.</param>
     /// <returns>The open session.</returns>
-    public static async Task<McpSession> Open(GoldenHost host, string? repo, CancellationToken ct, params (string Name, string Value)[] extra)
+    public static Task<McpSession> Open(GoldenHost host, string? repo, CancellationToken ct, params (string Name, string Value)[] extra) =>
+        OpenAt(host, "/sindri/mcp", repo, ct, extra);
+
+    /// <summary>Connects (initialize) to <paramref name="path"/> instead of the default route: the Mate's own endpoint.</summary>
+    /// <param name="host">The started host.</param>
+    /// <param name="path">The MCP route.</param>
+    /// <param name="repo">The X-Sindri-Repo value, or null to send none.</param>
+    /// <param name="ct">Cancels the connect.</param>
+    /// <param name="extra">More headers on every request.</param>
+    /// <returns>The open session.</returns>
+    public static async Task<McpSession> OpenAt(GoldenHost host, string path, string? repo, CancellationToken ct, params (string Name, string Value)[] extra)
     {
         var recorder = new RecordingHandler { InnerHandler = new HttpClientHandler() };
         var http = new HttpClient(recorder);
@@ -44,7 +54,7 @@ internal sealed class McpSession : IAsyncDisposable
         }
 
         var transport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(host.Http.BaseAddress!, "/sindri/mcp"), TransportMode = HttpTransportMode.StreamableHttp, AdditionalHeaders = headers },
+            new HttpClientTransportOptions { Endpoint = new Uri(host.Http.BaseAddress!, path), TransportMode = HttpTransportMode.StreamableHttp, AdditionalHeaders = headers },
             http, loggerFactory: null, ownsHttpClient: false);
         var client = await McpClient.CreateAsync(transport, cancellationToken: ct);
         return new McpSession(client, http, recorder);

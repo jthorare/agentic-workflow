@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
@@ -21,6 +22,8 @@ internal sealed partial class ShellViewModel
     /// <summary>True while Work shows the Live Wall.</summary>
     public bool IsWallShown => IsWork && Board.IsWall;
 
+    private CancellationTokenSource? _wallRefresh;
+
     [MemberNotNull(nameof(Wall))]
     private void InitWall(WindowPorts ports)
     {
@@ -32,6 +35,11 @@ internal sealed partial class ShellViewModel
             {
                 WallShownChanged();
             }
+            else if ((string.Equals(e.PropertyName, nameof(BoardHubViewModel.SelectedBoard), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(BoardHubViewModel.IsReading), StringComparison.Ordinal)) && IsWallShown && Health.ApiUrl() is { } url)
+            {
+                // why: the Wall shows only the picked board's sessions, so picking another board reads them again.
+                StartWallRefresh(url);
+            }
         };
         PropertyChanged += (_, e) =>
         {
@@ -40,7 +48,7 @@ internal sealed partial class ShellViewModel
                 Wall.SetShown(IsWallShown);
                 if (IsWallShown && Health.ApiUrl() is { } url)
                 {
-                    _ = RefreshWallSessions(url, CancellationToken.None);
+                    StartWallRefresh(url);
                 }
             }
         };
@@ -66,8 +74,22 @@ internal sealed partial class ShellViewModel
         Linear.SetShown(IsWork && Board.IsList);
         if (IsWallShown && Health.ApiUrl() is { } url)
         {
-            _ = RefreshWallSessions(url, CancellationToken.None);
+            StartWallRefresh(url);
         }
+        else
+        {
+            _wallRefresh?.Cancel();
+        }
+    }
+
+    // why: one read at a time; a newer pick or leaving the Wall cancels the older read so a slow answer for another board never lands.
+    private void StartWallRefresh(Uri api)
+    {
+        _wallRefresh?.Cancel();
+        _wallRefresh?.Dispose();
+        var read = new CancellationTokenSource();
+        _wallRefresh = read;
+        _ = RefreshWallSessions(api, read.Token);
     }
 
     private async Task RefreshWallSessions(Uri api, CancellationToken cancellationToken)
@@ -77,8 +99,24 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        var read = await _api.Sessions(api, new SessionQuery(), cancellationToken).ConfigureAwait(true);
-        if (!read.IsError)
+        var board = Board.CurrentBoardId();
+        if (board is null && Board.IsReading)
+        {
+            return;   // why: the boards aren't read yet and the Wall would flash every session before the pick; the pick or the end of the read asks again.
+        }
+
+        // why: with no board picked (none exist, or the read failed) the Wall shows every live session, as it did before boards.
+        Result<SessionList> read;
+        try
+        {
+            read = await _api.Sessions(api, new SessionQuery(Board: board), cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return;   // why: a newer pick or leaving the Wall cancelled this read.
+        }
+
+        if (!read.IsError && !cancellationToken.IsCancellationRequested)
         {
             Wall.SyncSessions(read.Value.Sessions, api);
         }

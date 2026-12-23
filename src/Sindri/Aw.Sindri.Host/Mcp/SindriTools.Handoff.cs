@@ -13,7 +13,8 @@ internal static partial class SindriTools
     {
         Name = Handoff,
         Description = "Hand work to Sindri on this machine: makes a work item and keeps the whole prompt, branch, links and labels in it. "
-            + "The prompt may be 65,536 characters; the item body keeps its first 4,000. Same as 'sindri handoff send'.",
+            + "Every handoff carries a 5-line brief (goal, currentState, openFiles, nextAction, blockers; one line each) so the next session can pick the work up cold. "
+            + "The prompt may be 65,536 characters; the item body starts with the brief and keeps its first 4,000 characters. Same as 'sindri handoff send'.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["title"] = ContextTools.Property("string", "The item's title (1 to 200 characters)", bounds: new ContextTools.PropertyBounds(MinLength: 1, MaxLength: 200)),
@@ -34,7 +35,21 @@ internal static partial class SindriTools
                 },
             },
             ["labels"] = new JsonObject { ["type"] = "array", ["description"] = "Labels, at most 20", ["items"] = new JsonObject { ["type"] = "string" } },
-        }, required: ["title"]),
+            ["brief"] = new JsonObject
+            {
+                ["type"] = "object",
+                ["description"] = "The 5-line cold-switch brief: each value is one line of 1 to 300 characters; write 'none' when there is nothing",
+                ["properties"] = new JsonObject
+                {
+                    ["goal"] = new JsonObject { ["type"] = "string", ["description"] = "What the work is for" },
+                    ["currentState"] = new JsonObject { ["type"] = "string", ["description"] = "Where it stands now" },
+                    ["openFiles"] = new JsonObject { ["type"] = "string", ["description"] = "The files to open first" },
+                    ["nextAction"] = new JsonObject { ["type"] = "string", ["description"] = "The one thing to do next" },
+                    ["blockers"] = new JsonObject { ["type"] = "string", ["description"] = "What stops it, or none" },
+                },
+                ["required"] = new JsonArray("goal", "currentState", "openFiles", "nextAction", "blockers"),
+            },
+        }, required: ["title", "brief"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };
 }

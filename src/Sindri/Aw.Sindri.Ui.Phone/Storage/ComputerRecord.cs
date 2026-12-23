@@ -13,4 +13,5 @@ internal sealed record ComputerRecord(
     DateTimeOffset? LastConnected,
     bool KeyMayBeThere = false,
     bool PasswordWentOut = false,
-    IReadOnlyList<KeyLeft>? KeysElsewhere = null);
+    IReadOnlyList<KeyLeft>? KeysElsewhere = null,
+    string? PinnedHost = null);

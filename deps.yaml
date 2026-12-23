@@ -212,7 +212,7 @@ packages:
     projectPrefix: Aw.Sindri
     src: src/Sindri
     bins: [sindri, sindri-code-runner]
-    db: [sindri-app/ledger.db, sindri-app/views.db, sindri-app/messages.db]
+    db: [sindri-app/ledger.db, sindri-app/views.db, sindri-app/messages.db, sindri-app/telemetry.db]
     files: [sindri-app/control.json, sindri-app/auth/human.token, fleet]
     namespace: sindri
     routes: [/sindri/]
@@ -760,11 +760,6 @@ edges:
     kind: project
     status: current
     note: "Result, IService, ports (scaffolded by /new-package)"
-  - from: RemoteLink
-    to: Sindri
-    kind: http
-    status: current
-    note: "GET /app/ready, POST /app/pair and GET /sindri/ping through the ssh forward, only to 127.0.0.1 (ForwardedHttp)"
 
 exceptions:
   - rule: DEPS-CYCLE-001

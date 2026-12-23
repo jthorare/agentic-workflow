@@ -10,13 +10,15 @@
 (allow network-bind (local unix-socket (subpath "/private/tmp/aw-cccccccc")))
 (allow network-inbound (local unix-socket (subpath "/private/tmp/aw-cccccccc")))
 (allow network-outbound (remote unix-socket (subpath "/private/tmp/aw-cccccccc")))
-; the Keychain service: a Step never reads the owner's Keychain, its login comes from its credential source
-(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd"))
+; the Keychain service: a Step never reads the owner's Keychain or pops Keychain modals (login.keychain-db is denied on disk; securityd/secd/agent and /usr/bin/security are denied); SecurityServer stays open for .NET TLS
+(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd") (global-name "com.apple.security.agent") (global-name "com.apple.security.agent.login") (global-name "com.apple.security.authhost"))
+(deny process-exec (literal "/usr/bin/security"))
 ; nothing is writable until a rule below says so
 (deny file-write* (subpath "/"))
 ; the terminal and the null device
 (allow file-write* (literal "/dev/null"))
 (allow file-write* (literal "/dev/tty"))
+(allow file-write* (literal "/dev/ptmx"))
 (allow file-write* (regex #"^/dev/ttys[0-9]+$"))
 ; an empty /run: the user sockets and the Docker socket are gone
 (deny file-read* file-write* (subpath "/run"))

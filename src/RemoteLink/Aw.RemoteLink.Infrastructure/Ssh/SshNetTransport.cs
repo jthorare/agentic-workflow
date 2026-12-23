@@ -24,6 +24,7 @@ internal sealed class SshNetTransport(TimeProvider clock) : ISshTransport
         {
             // SSH.NET signs in with blocking waits even in ConnectAsync, so the connect runs on the pool and a cancelled caller leaves at once.
             await Task.Run(() => client.ConnectAsync(cancellationToken), cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
+            session.Watch();
             return SshOpenResult.Opened(session);
         }
         catch (Exception thrown)

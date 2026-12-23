@@ -26,7 +26,7 @@ public sealed class PhoneStorageTests
     [Fact]
     public void What_may_be_on_a_computer_comes_back_too()
     {
-        var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { KeyMayBeThere = true, PasswordWentOut = true }, new SavedComputer(PhoneRig.Work)] };
+        var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { KeyMayBeThere = true, PasswordWentOut = true, PinnedHost = "studio-old.local" }, new SavedComputer(PhoneRig.Work)] };
         Assert.Equal(data.Computers, PhoneStorage.ReadPhone(PhoneStorage.Write(data)).Computers);
     }
 

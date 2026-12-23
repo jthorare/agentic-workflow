@@ -24,6 +24,17 @@ public sealed class LaunchLiveness
         }
     }
 
+    /// <summary>When the launch last reported a heartbeat (or started), or null when this process is not tracking it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The last heartbeat timestamp, or null.</returns>
+    public DateTimeOffset? LastBeat(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _last.TryGetValue(launch, out var at) ? at : null;
+        }
+    }
+
     /// <summary>Notes that the launch's session id was recorded.</summary>
     /// <param name="launch">The launch.</param>
     public void MarkReported(LaunchId launch)

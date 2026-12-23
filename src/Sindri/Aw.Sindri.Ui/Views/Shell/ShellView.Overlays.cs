@@ -26,7 +26,7 @@ internal sealed partial class ShellView
             return false;
         }
 
-        if (QuickAddByKey(e))
+        if (MateByKey(e, shell) || QuickAddByKey(e))
         {
             return true;
         }
@@ -49,6 +49,10 @@ internal sealed partial class ShellView
 
         return OpenSettingsByKey(e, shell);
     }
+
+    // Cmd+Shift+M (Ctrl+Shift+M off macOS) opens and closes the Centralized Mate's drawer, from any page and from inside its own terminal (Boards PR 8).
+    private static bool MateByKey(KeyEventArgs e, ShellViewModel shell) =>
+        e.Key == Key.M && e.KeyModifiers == (_command | KeyModifiers.Shift) && shell.PressMate();
 
     // N opens the quick-add box (never in a text field or over a layer), and so does Ctrl+Shift+N (⌘⇧N) over a page or the palette (todo spec §3.3).
     // Both reach the view model even while Sindri isn't running, which says so instead of opening the box.
@@ -138,7 +142,7 @@ internal sealed partial class ShellView
     // A page's button is about to open an overlay: closing it returns focus there even when a click left focus on the page region.
     private void NoteInvoker(object? sender, OpenerNoteEventArgs e) => _invoker = e.Invoker;
 
-    private bool OverlayOpen => Shell is { } shell && (shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen);
+    private bool OverlayOpen => Shell is { } shell && (shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen);
 
     // `?` is Shift+/ on most layouts; the key symbol says so on the rest.
     private static bool IsQuestionMark(KeyEventArgs e) =>

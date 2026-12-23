@@ -45,9 +45,15 @@ internal static class TraitCheckCommand
             return CommandOutput.Emit(0, "");
         }
 
-        return mode == TraitCheckMode.Scan
-            ? CommandOutput.Emit(FindingsExit, ScanLines(response.Findings), $"trait-check: {N(response.Findings.Count)} finding{Plural(response.Findings.Count)} from {N(response.Requests)} Jev requests")
-            : CommandOutput.Emit(FindingsExit, "", Message(mode, response.Findings));
+        if (mode == TraitCheckMode.Scan)
+        {
+            return CommandOutput.Emit(FindingsExit, ScanLines(response.Findings), $"trait-check: {N(response.Findings.Count)} finding{Plural(response.Findings.Count)} from {N(response.Requests)} Jev requests");
+        }
+
+        // Exit 2 is for a block trait: it makes the host feed the message back and hold the agent. Advisory (warn) findings
+        // are on stderr and in the trait-check log, and exit 0, so a host never treats advice as a hard failure.
+        var blocks = response.Findings.Any(static finding => string.Equals(finding.Severity, "block", StringComparison.Ordinal));
+        return CommandOutput.Emit(blocks ? FindingsExit : 0, "", Message(mode, response.Findings));
     }
 
     // One JSON line per scan finding, highest probability first, for tooling to triage.

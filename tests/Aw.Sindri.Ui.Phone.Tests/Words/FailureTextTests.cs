@@ -58,6 +58,10 @@ public sealed class FailureTextTests
     }
 
     [Fact]
+    public void A_refused_tunnel_names_a_restarting_computer_as_a_second_cause() =>
+        Assert.Contains(Card(LinkFailure.ForwardingRefused).Lines, static l => l.Contains("restarting", StringComparison.Ordinal));
+
+    [Fact]
     public void A_home_only_host_gets_the_away_from_home_line()
     {
         Assert.Contains(Card(LinkFailure.Unreachable).Lines, static l => l.Contains("Away from home? studio-mac.local only answers on your home network", StringComparison.Ordinal));

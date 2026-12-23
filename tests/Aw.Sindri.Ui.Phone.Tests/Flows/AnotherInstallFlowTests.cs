@@ -111,6 +111,29 @@ public sealed class AnotherInstallFlowTests
     });
 
     [Fact]
+    public void After_a_host_edit_a_new_fingerprint_names_the_old_host_beside_the_old_fingerprint() => Flow(async () =>
+    {
+        var old = _rig.Machine.HostKey.Sha256;
+        _rig.Machine.HostKey = _rig.Machine.HostKey with { Sha256 = "anotherfingerprint" };
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        var form = _rig.On<ComputerFormViewModel>();
+        form.Host = "mac.example.com";
+        await form.Submit.Run();
+        var list = _rig.On<ComputersViewModel>();
+        if (list.IsEditing)
+        {
+            await list.ToggleEdit.Run();
+        }
+
+        await _rig.Tap();
+        await (await _rig.Until<FailureViewModel>()).Buttons[0].Tap.Run();
+        await (await _rig.Until<FingerprintViewModel>()).Trust.Run();
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        await StaysAndNames(await ToRemove(), $"joi@studio-mac.local with the old fingerprint SHA256:{old}");
+    });
+
+    [Fact]
     public void Another_login_name_still_remembers_the_key_under_the_old_one() => Flow(async () =>
     {
         await _rig.On<ComputersViewModel>().ToggleEdit.Run();

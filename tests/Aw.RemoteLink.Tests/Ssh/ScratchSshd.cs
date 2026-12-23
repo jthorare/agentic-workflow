@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using Aw.Kernel.Testing;
 
 namespace Aw.RemoteLink.Tests.Ssh;
 
@@ -51,15 +52,7 @@ internal sealed class ScratchSshd : IDisposable
     }
 
     /// <summary>Puts a program on the PATH of every command this server runs.</summary>
-    internal async Task Stub(string name, string body)
-    {
-        var file = Path.Combine(Stubs, name);
-        await File.WriteAllTextAsync(file, "#!/bin/sh\n" + body + "\n", TestContext.Current.CancellationToken);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-    }
+    internal void Stub(string name, string body) => ExecutableScript.Write(Path.Combine(Stubs, name), body + "\n");
 
     /// <summary>Ends the process of every open connection. The server itself goes on and takes new ones.</summary>
     internal void Cut()

@@ -14,6 +14,12 @@ public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateT
     /// </summary>
     public bool KeyMayBeThere { get; init; } = HasKey;
 
+    /// <summary>
+    /// Gets the host name the trusted fingerprint was last seen at, or null when it is the typed one. An edit changes <see cref="Computer"/> at once; the
+    /// fingerprint and the key stay where they were until the person trusts another fingerprint or the phone connects.
+    /// </summary>
+    public string? PinnedHost { get; init; }
+
     /// <summary>Gets the other places where this phone's key may be. One leaves the list when that computer says that the key is gone, or with the computer itself.</summary>
     public IReadOnlyList<KeyLeft> KeysElsewhere { get; init; } = [];
 

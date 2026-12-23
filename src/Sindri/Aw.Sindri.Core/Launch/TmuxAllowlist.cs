@@ -37,7 +37,7 @@ public static partial class TmuxAllowlist
             "list-clients" => Flags(rest, valued: ["-t", "-F"], bare: [], mustHave: ["-t"], target: "-t"),
             "list-panes" => ListPanes(rest, launch),
             "new-session" when launch => NewSession(rest),
-            "set-option" when launch => rest is ["-t", { } target, "remain-on-exit", "on"] ? OwnedSession(target) : "set-option takes only '-t <session> remain-on-exit on'",
+            "set-option" when launch => SetOption(rest),
             "resize-window" when launch => ResizeWindow(rest),
             "has-session" when launch => rest is ["-t", { } target] ? Target(target) : "has-session takes only '-t <target>'",
             "list-sessions" when launch => rest is [] or ["-F", _] ? null : "list-sessions takes only '-F <format>'",
@@ -48,6 +48,13 @@ public static partial class TmuxAllowlist
     }
 
     private static Error Refuse(string reason) => KernelErrors.Invalid.With("tmux call refused: " + reason);
+
+    private static string? SetOption(string[] args) => args switch
+    {
+        ["-t", { } target, "remain-on-exit", "on"] => OwnedSession(target),
+        ["-w", "-t", { } target, "window-size", "latest"] => OwnedSession(target),
+        _ => "set-option takes only '-t <session> remain-on-exit on' or '-w -t <session> window-size latest'",
+    };
 
     private static string? CapturePane(string[] args)
     {

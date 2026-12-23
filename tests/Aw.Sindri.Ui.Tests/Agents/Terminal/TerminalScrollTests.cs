@@ -18,9 +18,9 @@ public sealed class TerminalScrollTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     // A 10x5 frame drawn for `back` rows above the live screen's top, with `hist` rows of tmux history (the socket table of #3730).
-    private static string FrameAt(int back, int hist) => string.Create(
+    private static string FrameAt(int back, int hist, bool alt = false) => string.Create(
         CultureInfo.InvariantCulture,
-        $$"""{"t":"frame","seq":1,"rows":["","","","",""],"cursor":{"x":0,"y":0},"w":10,"h":5,"alt":0,"inMode":0,"dead":0,"back":{{back}},"hist":{{hist}}}""");
+        $$"""{"t":"frame","seq":1,"rows":["","","","",""],"cursor":{"x":0,"y":0},"w":10,"h":5,"alt":{{(alt ? 1 : 0)}},"inMode":0,"dead":0,"back":{{back}},"hist":{{hist}}}""");
 
     // Plays ready and the frames; after frame i is drawn, steps[i] runs on the open socket (the person pressing keys while it is up).
     private static async Task<(TerminalFixture F, FakeTerminalConnector Socket, TerminalSession Session, List<TerminalGrid> Drawn)> Play(IReadOnlyList<string> frames, params Action<TerminalSession>[] steps)
@@ -141,5 +141,60 @@ public sealed class TerminalScrollTests
         Assert.Equal([0, 5, 0], after);
         Assert.Equal([true, false, true], drawn.Select(g => TerminalPainter.DrawsCursor(g, scrollOffset: 0)));
         Assert.Equal(0, f.View.ScrollBack);
+    }
+
+    [Fact]
+    public async Task ScrollWheel_on_normal_screen_adjusts_back_by_lines_and_clamps_to_live_and_history()
+    {
+        var backs = new List<int>();
+        void Wheel(TerminalSession s, int lines)
+        {
+            _ = s.ScrollWheel(lines, col: 10, row: 5, Token);
+            backs.Add(s.Back);
+        }
+
+        var (f, socket, _, _) = await Play([FrameAt(0, 8)], s =>
+        {
+            Wheel(s, 3);
+            Wheel(s, 3);
+            Wheel(s, 5);
+            Wheel(s, -4);
+            Wheel(s, -10);
+            Wheel(s, -3);
+        });
+
+        Assert.Equal(
+            [
+                TerminalSocketMessages.Scroll(3),
+                TerminalSocketMessages.Scroll(6),
+                TerminalSocketMessages.Scroll(8),
+                TerminalSocketMessages.Scroll(4),
+                TerminalSocketMessages.Scroll(0),
+            ],
+            socket.Sent);
+        Assert.Equal([3, 6, 8, 4, 0, 0], backs);
+        Assert.Equal(0, f.View.ScrollBack);
+    }
+
+    [Fact]
+    public async Task ScrollWheel_and_ScrollPage_on_alternate_screen_forward_wheel_and_page_keys()
+    {
+        var (_, socket, session, _) = await Play([FrameAt(0, 0, alt: true)], s =>
+        {
+            _ = s.ScrollWheel(3, col: 12, row: 8, Token);
+            _ = s.ScrollWheel(-3, col: 12, row: 8, Token);
+            _ = s.ScrollPage(1, Token);
+            _ = s.ScrollPage(-1, Token);
+        });
+
+        Assert.Equal(
+            [
+                TerminalSocketMessages.Wheel(3, 12, 8),
+                TerminalSocketMessages.Wheel(-3, 12, 8),
+                TerminalSocketMessages.Key("PageUp"),
+                TerminalSocketMessages.Key("PageDown"),
+            ],
+            socket.Sent);
+        Assert.Equal(0, session.Back);
     }
 }

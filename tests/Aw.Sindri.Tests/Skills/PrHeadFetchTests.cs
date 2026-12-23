@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Infrastructure.Launch;
@@ -89,5 +90,46 @@ public sealed class PrHeadFetchTests : IAsyncLifetime
         Assert.Null((await PrHeadFetch.For(Request(pr: null), Token)).Value);
         var other = Request("7") with { Skill = new SkillLaunch("officeHours", SkillTarget.ClaudeCode, SkillFixtures.OfficeHours, new Dictionary<string, string>(StringComparer.Ordinal) { ["idea"] = "x" }) };
         Assert.Null((await PrHeadFetch.For(other, Token)).Value);
+    }
+
+    [Fact]
+    public async Task A_graph_run_skill_node_fetches_the_PR_head_resolves_unique_branch_and_starts_worktree_at_PR_commit()
+    {
+        var node = NodeRunAddress.Of(WorkflowRunId.Of(WorkflowSlug.From("champion"), 3, 1), NodeId.From("champion"));
+        var worktree = Path.Combine(_work.Path, ".claude", "worktrees", "wf-champion-pr7");
+        var siblingWorktree = Path.Combine(_work.Path, ".claude", "worktrees", "other-pr7");
+        _ = await _work.Git("fetch", "origin", "feature:refs/heads/feature");
+        _ = await _work.Git("worktree", "add", siblingWorktree, "feature");
+
+        var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("champion", "run_skill"))).Build() with
+        {
+            RepoPath = _work.Path,
+            Worktree = worktree,
+            Node = node,
+            Skill = new SkillLaunch("prChampion", SkillTarget.ClaudeCode, SkillFixtures.Review with { Name = "pr-champion", Pushes = true }, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "acme/api#7" }),
+        };
+
+        var fetched = await PrHeadFetch.For(request, Token);
+
+        Assert.True(fetched.IsSuccess, fetched.IsError ? fetched.Error.Message : null);
+        Assert.Equal(_prSha, fetched.Value!.Head);
+        Assert.Equal(node.RefNamespace + "/pr", fetched.Value.Branch);
+        Assert.Equal("feature", fetched.Value.HeadBranch);
+
+        var ensureError = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token, prStartRef: fetched.Value.Head);
+        Assert.Null(ensureError);
+        Assert.Equal(_prSha, await _work.Git("-C", worktree, "rev-parse", "HEAD"));
+        Assert.Equal(node.WorkBranch, await _work.Git("-C", worktree, "rev-parse", "--abbrev-ref", "HEAD"));
+    }
+
+    [Fact]
+    public async Task Ambiguous_origin_branches_at_the_same_PR_head_leave_HeadBranch_null()
+    {
+        _ = await _origin.Git("branch", "feature-copy", _prSha);
+
+        var fetched = await PrHeadFetch.For(Request("7"), Token);
+
+        Assert.True(fetched.IsSuccess);
+        Assert.Null(fetched.Value!.HeadBranch);
     }
 }

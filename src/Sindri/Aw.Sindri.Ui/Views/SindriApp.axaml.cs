@@ -134,6 +134,7 @@ public sealed partial class SindriApp : Application, IDisposable
             if (OperatingSystem.IsMacOS())
             {
                 AddWallMenu(Shell);
+                AddMateMenu(Shell);
             }
 
             // Started on the UI thread, so the view models' awaits come back to it. Its failure is observed there: logged,

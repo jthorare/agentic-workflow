@@ -73,7 +73,7 @@ internal static class FailureText
             PhoneTone.Warning,
             Stop,
             $"ssh on {c.Name} doesn't allow tunnels",
-            ["Sign-in worked. In /etc/ssh/sshd_config on the computer set the line below, restart ssh, then try again."],
+            ["Sign-in worked, but the computer refused the tunnel. It may be restarting: try again in a minute.", "If it stays, set the line below in /etc/ssh/sshd_config on the computer and restart ssh."],
             [_again],
             "AllowTcpForwarding yes"),
     };

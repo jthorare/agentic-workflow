@@ -37,7 +37,8 @@ internal static class PhoneStorage
         saved.LastConnected,
         saved.KeyMayBeThere,
         saved.PasswordWentOut,
-        saved.KeysElsewhere);
+        saved.KeysElsewhere,
+        saved.PinnedHost);
 
     // A computer that the form would refuse is left out: the link would refuse it as well.
     private static SavedComputer? Saved(ComputerRecord record) =>
@@ -46,7 +47,9 @@ internal static class PhoneStorage
             {
                 KeyMayBeThere = record.KeyMayBeThere || record.HasKey,
                 PasswordWentOut = record.PasswordWentOut,
-                KeysElsewhere = record.KeysElsewhere ?? [],
+                // An empty list stays the one empty value, so a computer read back equals the one saved.
+                KeysElsewhere = record.KeysElsewhere is { Count: > 0 } places ? places : [],
+                PinnedHost = record.PinnedHost,
             }, static _ => null);
 
     private static StoredLink Link(LinkRecord record) => new(
