@@ -144,8 +144,8 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
 
         var when = settle.Nodes.Single(static n => n.Id.Value == "fully_fixed").Config["when"]!.GetValue<string>();
         Assert.True(ConditionExpression.TryParse(when, out var expression, out var error), error);
-        Assert.False(expression!.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(true) : null));
-        Assert.True(expression.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(false) : null));
+        Assert.False(expression!.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(value: true) : null));
+        Assert.True(expression.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(value: false) : null));
         Assert.Contains("#not-proven", settle.Nodes.Single(static n => n.Id.Value == "partial_fix").Config["code"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
