@@ -527,7 +527,8 @@ jobs:
         run: node scripts/ci/check-pr-description.mjs
 
   ci-result:
-    name: ${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}
+    # Quoted: the colon in the draft's name would otherwise end the YAML value, and GitHub then starts no job at all.
+    name: "${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}"
     needs: [changes, bash-tests, gate, dotnet, dotnet-format, dotnet-budgets, scaffold, tla, pr-description]
     # It must run (and fail) even when a need
     # failed or was skipped, since GitHub counts a skipped required check as passing.
