@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
 /// Finds the pane of a session from the collector's last pass (agents spec §15.2). A 'sindri-&lt;actId&gt;' name is a one-off session and a 'snd-&lt;launchId&gt;' name is a
-/// launched workflow session, 'snd-mate' is the Centralized Mate (Boards PR 8), both on the launch socket (the session name stands for its one pane until the agent's fleet file joins it by session name plus pane id). Any other id
+/// launched workflow session, 'snd-mate' is the Centralized Mate (Boards PR 8), both on this home's launch socket (the session name stands for its one pane until the agent's fleet file joins it by session name plus pane id). Any other id
 /// is a discovered session: its tmux facts give the socket path and the pane id; no tmux facts is SND-AGENT-015 with the host kind, no such session is 016.
 /// </summary>
 internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snapshot, TmuxHostOptions options, Core.Mate.IMateRexHost? mateRex = null) : ITerminalPaneLocator
@@ -45,8 +45,15 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
             return SindriErrors.AgentNoPane.With($"the session runs in {found.Host.Label} ({found.Host.Kind}), not in a tmux pane");
         }
 
-        var own = string.Equals(found.Host.Tmux.SocketKind, "sindri", StringComparison.Ordinal);
+        var own = string.Equals(found.Host.Tmux.SocketKind, "sindri", StringComparison.Ordinal) && !IsAnotherHomesLauncher(socket);
         return new TerminalTarget(socket, SocketIsPath: true, name, pane, Foreign: !own);
+    }
+
+    // Another home's launcher socket has the kind 'sindri' too, and its sessions are not this Sindri's to resize or end (issue 5792).
+    private bool IsAnotherHomesLauncher(string socket)
+    {
+        var file = socket[(socket.LastIndexOf('/') + 1)..];
+        return file.StartsWith(TmuxHostOptions.DefaultSocket, StringComparison.Ordinal) && !string.Equals(file, options.Socket, StringComparison.Ordinal);
     }
 
     private static bool IsOwnedLaunchSession(string id) =>

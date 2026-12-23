@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
@@ -21,7 +24,11 @@ internal static class HomeScope
     /// <returns>Nothing for the default home, else '-' and 8 hex digits.</returns>
     internal static string Suffix(string home, string defaultHome)
     {
-        _ = (home, defaultHome);
-        return string.Empty;
+        var full = Normal(home);
+        return string.Equals(full, Normal(defaultHome), StringComparison.Ordinal)
+            ? string.Empty
+            : "-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(full)))[..8];
     }
+
+    private static string Normal(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

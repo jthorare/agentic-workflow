@@ -24,7 +24,8 @@ internal static partial class LauncherServiceCollectionExtensions
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
         return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment, settings)
-            .AddSingleton(static _ => new TmuxSessionHost(new TmuxHostOptions()))
+            .AddSingleton(TmuxHostOptions.ForHome(settings.Home))   // one socket name for the host, the panes and the locator (issue 5792)
+            .AddSingleton(static sp => new TmuxSessionHost(sp.GetRequiredService<TmuxHostOptions>()))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
             .AddSingleton<IStartChecks>(_ => new StartChecks(environment))
@@ -82,8 +83,8 @@ internal static partial class LauncherServiceCollectionExtensions
 
     /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
     private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
-        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions(), sp.GetRequiredService<IMateRexHost>()))
-        .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>()));
+        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), sp.GetRequiredService<TmuxHostOptions>(), sp.GetRequiredService<IMateRexHost>()))
+        .AddSingleton(static sp => new TmuxTerminalPaneSource(sp.GetRequiredService<TmuxHostOptions>(), sp.GetRequiredService<ITerminalPaneLocator>()));
 
     private static LauncherOptions Options(Func<string, string?> environment, SindriSettings settings) => new(settings.Home)
     {
