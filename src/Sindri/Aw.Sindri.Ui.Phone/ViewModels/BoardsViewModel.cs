@@ -32,7 +32,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     {
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
-        Panes = new ListDetail(_cards, pages: false) { Drawn = OnDrawn };
+        Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
         Reload = new PhoneCommand(Load);
     }
 

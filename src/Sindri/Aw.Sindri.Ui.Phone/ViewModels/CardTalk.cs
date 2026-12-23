@@ -140,8 +140,9 @@ internal sealed class CardTalk : ObservableObject
             return;
         }
 
-        // red: nothing is shown yet
-        _read = null;
+        _read = read.Value;
+        Settled();
+        Show();
     }
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);

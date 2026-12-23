@@ -71,7 +71,7 @@ internal sealed partial class BoardsViewModel
         }
     }
 
-    private void ReadShown() => Reading = Task.CompletedTask;
+    private void ReadShown() => Reading = Shown is { } card ? Read(card) : Task.CompletedTask;
 
     private Task Read(PhoneBoardCard card) => Task.WhenAll(card.Talk?.Read() ?? Task.CompletedTask, FindSession(card), FindIssue(card));
 

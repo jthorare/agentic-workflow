@@ -39,7 +39,7 @@ internal sealed class HomeViewModel : ObservableObject
     // One of the tabs comes up as the tab it is; any other page lies over them.
     private void Open(PhonePage page)
     {
-        if (Pages.Count == 0)
+        if (Pages.Contains(page))
         {
             (Sheet, Tab) = (null, page.Label);
         }

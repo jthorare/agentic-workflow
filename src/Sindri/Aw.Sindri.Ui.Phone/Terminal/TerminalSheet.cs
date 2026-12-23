@@ -26,8 +26,7 @@ internal sealed class TerminalSheet(Func<IWallTerminal> open) : ObservableObject
         }
 
         var closed = _terminal;
-        _terminal = null;
-        _ = open;
+        _terminal = on ? open() : null;
         OnChanged(nameof(View));
         closed?.Dispose();
     }

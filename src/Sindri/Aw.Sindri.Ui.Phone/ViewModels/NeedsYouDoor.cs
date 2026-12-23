@@ -21,7 +21,7 @@ internal sealed class NeedsYouDoor
     /// <param name="row">The row, or null.</param>
     internal void Open(string? row)
     {
-        _ = Show;
+        Show?.Invoke();
         if (row is not null)
         {
             Tab?.Panes.Seek(row);
