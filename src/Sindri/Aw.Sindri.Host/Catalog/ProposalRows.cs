@@ -22,6 +22,6 @@ internal static class ProposalRows
             "POST", "/sindri/proposals/{id}/release", ShellRows.Form("sindri proposal release <id>"), "ready", SessionOk: false),
         new(ActionId.From("ReopenTriage"), typeof(ReopenTriageRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", "/sindri/triage/{key}/reopen", ShellRows.Form("sindri triage reopen <key>"), "ready", SessionOk: false),   // the owner's (OwnerCaller): an agent session gets SND-AUTH-002
+            "POST", "/sindri/triage/{key}/reopen", ShellRows.Form("sindri triage reopen <key>"), "ready", SessionOk: false),   // a person's or an agent session's (OwnerCaller)
     ];
 }

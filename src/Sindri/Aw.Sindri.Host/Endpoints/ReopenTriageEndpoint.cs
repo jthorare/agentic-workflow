@@ -3,7 +3,7 @@ using Aw.Sindri.Features.InboxTriage;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/triage/{key}/reopen ('sindri triage reopen'): the owner puts a held question back for triage and queues a new triage attempt; a session gets SND-AUTH-002.</summary>
+/// <summary>POST /sindri/triage/{key}/reopen ('sindri triage reopen'): puts a held question back for triage and queues a new triage attempt; a person or an agent session may call it.</summary>
 internal static class ReopenTriageEndpoint
 {
     internal static RouteGroupBuilder MapReopenTriage(this RouteGroupBuilder group)
