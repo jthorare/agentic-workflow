@@ -77,6 +77,24 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_release_by_a_launched_session_names_that_launch()
+    {
+        var w = await World.Start(_home.Path);
+        using (w.Slice.Callers.Enter(A.Caller().Human().Build()))
+        {
+            w.Terminal.Next = CardReplySend.Unknown;
+            _ = await w.Reply(First);
+        }
+
+        using var session = w.Slice.Callers.Enter(A.Caller().Launched().Build());
+        _ = await w.Release(First);
+
+        var events = (await w.Ledger.ReadAfter(0, 1000, Token)).Value;
+        var release = Assert.Single(events, static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplyReconciled, StringComparison.Ordinal));
+        Assert.Equal("session:launch:LCH-00000000000000000000000000000001", w.Slice.Events.Payload<BoardCardReplyReconciled>(release).Value.Caller);
+    }
+
+    [Fact]
     public async Task A_refusal_from_the_sender_is_recorded_and_frees_the_destination()
     {
         var w = await World.Start(_home.Path);
