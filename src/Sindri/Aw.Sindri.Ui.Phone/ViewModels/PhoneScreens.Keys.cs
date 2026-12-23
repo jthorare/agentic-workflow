@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -30,7 +31,15 @@ internal sealed partial class PhoneScreens
     private async Task<string?> Drop(Computer computer)
     {
         await _session.Disconnect(computer.Id).ConfigureAwait(true);
-        await _ports.Link.Secrets.Remove(computer.Id, CancellationToken.None).ConfigureAwait(true);
+        try
+        {
+            await _ports.Link.Secrets.Remove(computer.Id, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (CryptographicException refused)
+        {
+            return PhoneLabels.NotForgotten(computer, refused.Message);
+        }
+
         _book.Remove(computer.Id);
         ShowComputers();
         return null;

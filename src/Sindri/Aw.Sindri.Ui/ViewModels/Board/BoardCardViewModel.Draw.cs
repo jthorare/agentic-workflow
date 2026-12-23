@@ -151,8 +151,10 @@ internal sealed partial class BoardCardViewModel
         : _pr is not null && string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) ? $"CI failing · {PrNumberText}"
         : string.Empty;
 
+    // why: a card that draws why its run waits says so there, in full (issue 5915); this line is for the waits it draws no reason for
     private string WaitingStatusLine() =>
-        HasWaitingQuestion ? $"Waiting for you: {WaitingQuestion}"
+        IsRunWaiting && !IsDoneColumn ? string.Empty
+        : HasWaitingQuestion ? $"Waiting for you: {WaitingQuestion}"
         : IsRunWaiting ? "Waiting for you"
         : _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
             ? "Waiting for you"
