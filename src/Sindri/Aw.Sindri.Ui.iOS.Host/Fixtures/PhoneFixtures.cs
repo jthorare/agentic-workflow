@@ -59,19 +59,13 @@ internal static class PhoneFixtures
         ["9c-mate-terminal"] = () => Mate("talk", static tab => tab.OpenTerminal),
         ["9d-mate-working"] = () => Mate("working"),
         ["9e-mate-asks"] = () => Mate("asking"),
-        ["9f-mate-not-arrived"] = () => Mate("lost", static tab =>
-        {
-            tab.Chat.Draft = "and close the old branch";
-            return tab.Chat.Send;
-        }),
+        ["9f-mate-not-arrived"] = () => Mate("lost", static tab => Say(tab, "and close the old branch")),
         ["9g-mate-new-conversation"] = () => Mate("new"),
         ["9h-mate-stopped"] = () => Mate("stopped"),
         ["9i-mate-no-chat"] = () => Mate("none"),
-        ["9j-mate-command"] = () => Mate("command", static tab =>
-        {
-            tab.Chat.Draft = "/clear";
-            return tab.Chat.Send;
-        }),
+        ["9j-mate-command"] = () => Mate("command", static tab => Say(tab, "/clear")),
+        ["9k-mate-long-message"] = () => Mate("long"),
+        ["9l-mate-older-messages"] = () => Mate("older"),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", empty: true),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
@@ -142,6 +136,12 @@ internal static class PhoneFixtures
         var tab = (Phone.Mate.MateTab)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model;
         tap?.Invoke(tab).Execute(parameter: null);
         return home;
+    }
+
+    private static PhoneCommand Say(Phone.Mate.MateTab tab, string text)
+    {
+        tab.Chat.Draft = text;
+        return tab.Chat.Send;
     }
 
     // The page of one card, with what its agent said and did.

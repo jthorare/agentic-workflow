@@ -71,7 +71,8 @@
                   <Border Classes="bubble" Classes.yours="{Binding IsYours}">
                     <StackPanel Spacing="6">
                       <TextBlock Classes="phone-caption" Text="The start of this message is left out." TextWrapping="Wrap" IsVisible="{Binding IsCut}" />
-                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="{DynamicResource Phone.Size.Body}" Foreground="{DynamicResource Brush.Ink}" />
+                      <SelectableTextBlock Text="{Binding Shown}" TextWrapping="Wrap" FontSize="{DynamicResource Phone.Size.Body}" Foreground="{DynamicResource Brush.Ink}" />
+                      <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Click="OnShowAll" IsVisible="{Binding IsLong}" />
                       <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:CardLink">

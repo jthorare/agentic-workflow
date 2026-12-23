@@ -1,7 +1,7 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
-using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
@@ -67,7 +67,7 @@ public sealed class MateChatLongTests
         Assert.Equal(new string('a', 1999) + "…", bubble.Shown);
     }
 
-    private static string Text(int i) => "message " + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string Text(int i) => "message " + i.ToString(CultureInfo.InvariantCulture);
 
     private MateBubble Bubble(string text) => new(new MateMessageView(1, "mate", KnownInstants.Epoch, text), _clock);
 

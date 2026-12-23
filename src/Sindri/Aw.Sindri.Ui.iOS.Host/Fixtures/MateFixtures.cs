@@ -22,8 +22,11 @@ internal static class MateFixtures
         new(4, "mate", _morning.AddMinutes(5), "Will do. I'm watching the checks."),
     ];
 
+    // longer than the phone shows at once
+    private static readonly MateMessageView _report = new(5, "mate", _morning.AddMinutes(9), string.Join("\n\n", Enumerable.Repeat("The checks passed on the push for acme/shop. The cart total now adds the tax once, and the test that failed before passes.", 20)));
+
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped' or 'none'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'none', 'long' or 'older'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -33,6 +36,8 @@ internal static class MateFixtures
         {
             "none" => [new MateMessagesView(Conversation: null, "unknown", [])],
             "new" => [talk with { More = true }, new MateMessagesView("b", "idle", [new(1, "mate", _morning.AddMinutes(9), "I'm new here. What do you need?")])],
+            "long" => [talk with { Messages = [.. _talk, _report] }],
+            "older" => [talk with { Earlier = true }],
             _ => [talk],
         });
         var mate = new PhoneMateViewModel(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));

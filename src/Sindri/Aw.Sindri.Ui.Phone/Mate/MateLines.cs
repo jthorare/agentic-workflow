@@ -10,7 +10,8 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// <param name="clock">Knows the phone's time zone.</param>
 internal sealed class MateLines(TimeProvider clock)
 {
-    private const int Most = 500;
+    // why: every line is laid out, also the ones above the screen, and the terminal has the rest
+    private const int Most = 100;
 
     // one that takes longer may never come
     private static readonly TimeSpan _soon = TimeSpan.FromMinutes(1);
@@ -75,6 +76,7 @@ internal sealed class MateLines(TimeProvider clock)
 
             _ = _open.Remove(mine);
             mine.Arrived(message.At);
+            Trim();
             return;
         }
 
@@ -103,9 +105,27 @@ internal sealed class MateLines(TimeProvider clock)
     private void Insert(object line)
     {
         All.Insert(All.Count - _open.Count, line);
-        if (All.Count > Most + _open.Count)
+        Trim();
+    }
+
+    // Lets the oldest messages go, and says where they are.
+    private void Trim()
+    {
+        var over = All.OfType<MateBubble>().Count() - _open.Count - Most;
+        if (over <= 0)
         {
-            All.RemoveAt(0);
+            return;
+        }
+
+        if (All[0] is not MateDivider { Text: MateChatWords.Older })
+        {
+            All.Insert(0, new MateDivider(MateChatWords.Older));
+        }
+
+        while (over > 0)
+        {
+            over -= All[1] is MateBubble ? 1 : 0;
+            All.RemoveAt(1);
         }
     }
 }

@@ -11,6 +11,9 @@ internal sealed class MateBubble : ObservableObject
     private readonly TimeProvider _clock;
     private const string Hidden = "[REDACTED";
 
+    // why: a text is laid out whole, also the part below the screen, and a few very long ones make the chat slow to open
+    private const int Longest = 2000;
+
     private DateTimeOffset _at;
 
     /// <summary>A message of the transcript.</summary>
@@ -28,6 +31,8 @@ internal sealed class MateBubble : ObservableObject
         Links = MateChatWords.LinksIn(text);
         Caption = Told(mark: null);
         Retry = new PhoneCommand(static () => { });
+        IsLong = text.Length > Longest;
+        ShowAll = new PhoneCommand(Unfold);
     }
 
     public bool IsYours { get; }
@@ -35,13 +40,13 @@ internal sealed class MateBubble : ObservableObject
     public string Text { get; }
 
     /// <summary>Gets the text on the screen: the start of a very long one, until a tap.</summary>
-    public string Shown => Text;
+    public string Shown => IsLong ? Text[..(char.IsHighSurrogate(Text[Longest - 1]) ? Longest - 1 : Longest)] + "…" : Text;
 
     /// <summary>Gets a value indicating whether only the start shows.</summary>
-    public bool IsLong => false;
+    public bool IsLong { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what shows the rest.</summary>
-    public PhoneCommand ShowAll { get; } = new(static () => { });
+    public PhoneCommand ShowAll { get; }
 
     /// <summary>Gets a value indicating whether the start of a very long text is left out.</summary>
     public bool IsCut { get; }
@@ -125,6 +130,12 @@ internal sealed class MateBubble : ObservableObject
     {
         _at = at;
         Say(mark: null);
+    }
+
+    private void Unfold()
+    {
+        IsLong = false;
+        OnChanged(nameof(Shown));
     }
 
     private string Told(string? mark)

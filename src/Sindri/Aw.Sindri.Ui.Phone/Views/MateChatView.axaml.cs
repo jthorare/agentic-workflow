@@ -61,7 +61,8 @@ internal sealed partial class MateChatView : UserControl
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.Action == NotifyCollectionChangedAction.Add && !_follows)
+        // why: a line at the top only says that older messages are gone
+        if (e is { Action: NotifyCollectionChangedAction.Add, NewStartingIndex: > 0 } && !_follows)
         {
             // why: the new line isn't laid out yet, so this is about the place before it
             _follows = IsAtEnd;
@@ -138,6 +139,18 @@ internal sealed partial class MateChatView : UserControl
     {
         _follows = true;
         Scroll.ScrollToEnd();
+    }
+
+    // why: the rest opens below what is being read, so the page must not move, not even to follow the end
+    private void OnShowAll(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: MateBubble bubble })
+        {
+            (_follows, _reading) = (false, null);
+            bubble.ShowAll.Execute(parameter: null);
+            UpdateLayout();
+            _reading = Top();
+        }
     }
 
     private void OnLink(object? sender, RoutedEventArgs e)
