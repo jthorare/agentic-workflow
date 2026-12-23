@@ -6930,3 +6930,23 @@ Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Outcome) -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest!
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Card.init -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Deconstruct(out string! Card, out string? Notes, out string? Priority, out string? Due, out string? Labels) -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Due.get -> string?
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Due.init -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Equals(Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? other) -> bool
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Labels.get -> string?
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Labels.init -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Notes.get -> string?
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Notes.init -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Priority.get -> string?
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Priority.init -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.SetBoardCardDetailsRequest(string! Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null) -> void
+override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.operator !=(Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? left, Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? right) -> bool
+static Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.operator ==(Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? left, Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? right) -> bool
