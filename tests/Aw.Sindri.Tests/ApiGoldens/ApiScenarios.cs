@@ -105,8 +105,6 @@ internal static class ApiScenarios
             ? await SandboxScenarios.Start(slug, scenario, ct)
             : LaunchScenarios.Handles(slug, scenario)
             ? await LaunchScenarios.Start(scenario, ct)
-            : BoardScenarios.Handles(slug, scenario)
-            ? await BoardScenarios.Start(slug, ct)
             : AppChallengeScenarios.Handles(slug, scenario)
             ? await GoldenHost.Start(temporary: true, ct)
             : await StartSessionOrPlain(slug, scenario, ct);
@@ -115,6 +113,8 @@ internal static class ApiScenarios
     private static async Task<GoldenHost> StartSessionOrPlain(string slug, string scenario, CancellationToken ct) =>
         WorktreeScenarios.Handles(slug, scenario)
             ? await WorktreeScenarios.Start(ct)
+            : BoardScenarios.Handles(slug, scenario)
+            ? await BoardScenarios.Start(slug, ct)
             : LinkScenarios.Handles(slug, scenario)
             ? await LinkScenarios.Start(scenario, ct)
             : AgentStartScenarios.NeedsLocator(slug, scenario)
