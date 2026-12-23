@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Kernel.Ids;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Missions;
 using Aw.Sindri.Infrastructure.Workflow;
 
@@ -10,11 +11,12 @@ internal sealed class SqliteMissionStore(LedgerDatabase database, IIdGenerator i
 {
     private const int DefaultCap = 2;
 
-    public ValueTask<Result<string>> Add(string repo, MissionPlan plan, CancellationToken cancellationToken)
+    public ValueTask<Result<MissionId>> Add(string repo, MissionPlan plan, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        var id = "msn_" + ids.NewId().ToString("N");
-        return RecipeSessions.Write<string>(
+        var mission = MissionId.New(ids);
+        var id = mission.Value;
+        return RecipeSessions.Write<MissionId>(
             database,
             async (session, ct) =>
             {
@@ -27,7 +29,7 @@ internal sealed class SqliteMissionStore(LedgerDatabase database, IIdGenerator i
                     }
                 }
 
-                return id;
+                return mission;
             },
             cancellationToken);
     }
@@ -59,7 +61,7 @@ internal sealed class SqliteMissionStore(LedgerDatabase database, IIdGenerator i
                 c =>
                 {
                     c.Bind("$id", id);
-                    c.Bind("$stage", stage.Id);
+                    c.Bind("$stage", stage.Id.Value);
                     c.Bind("$suggest", stage.MergeSuggest);
                     c.Bind("$text", stage.CardText);
                 });

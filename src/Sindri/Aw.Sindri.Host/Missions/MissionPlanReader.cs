@@ -50,7 +50,7 @@ internal sealed class MissionPlanReader : IMissionPlanReader
         var tasksJson = planFiles[TasksFile];
         return new ReadPacket(
             mission.Value.Goal,
-            [.. tasks.Value.Tasks.Select(static t => new StageDeps(t.Id.Value, [.. t.Deps.Select(static d => d.Value)]))],
+            [.. tasks.Value.Tasks.Select(static t => new ReadStage(t.Id.Value, [.. t.Deps.Select(static d => d.Value)]))],
             mission.Value.Cards,
             mission.Value.MergeSuggest,
             tasksJson,

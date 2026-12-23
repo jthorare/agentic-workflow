@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Missions;
 using Aw.Sindri.Features.Missions;
 using Aw.Sindri.Host.Missions;
@@ -18,8 +19,8 @@ public sealed class ImportMissionTests
         var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\"")));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(2, result.Value.Waves["S2"]);
-        Assert.Equal(["S1", "S2"], result.Value.Cards.Select(static c => c.Stage));
+        Assert.Equal(2, result.Value.Waves[StageId.From("S2")]);
+        Assert.Equal(["S1", "S2"], result.Value.Cards.Select(static c => c.Stage.Value));
     }
 
     [Fact]

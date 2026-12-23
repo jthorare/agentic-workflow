@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Missions;
 
@@ -13,7 +14,7 @@ public static class MissionRules
     /// <summary>An import refusal.</summary>
     /// <param name="message">What is wrong and where.</param>
     /// <returns>SND-MISSION-015.</returns>
-    public static Error Refused(string message) => new("SND-MISSION-015", ErrorKind.Validation, message);
+    public static Error Refused(string message) => new("SND-MISSION-015", ErrorKind.Invalid, message);
 
     /// <summary>Checks what a packet says and builds the plan.</summary>
     /// <param name="packet">The files as read.</param>
@@ -34,37 +35,61 @@ public static class MissionRules
             return Refused($"{failed.Rule}: {failed.Message}. {failed.Fix}{hint}");
         }
 
-        var stages = new List<PlanStage>();
-        foreach (var stage in packet.Stages.OrderBy(static s => Number(s.Id)))
-        {
-            var id = stage.Id;
-            if (Number(id) == int.MaxValue)
-            {
-                return Refused($"plan/tasks.json is wrong at {id}: a stage id is S1, S2 and so on.");
-            }
-
-            if (!packet.Cards.TryGetValue(id, out var path) || Leaves(path) || !planFiles.TryGetValue(path, out var card)
-                || Encoding.UTF8.GetByteCount(card) > MaxCardBytes)
-            {
-                return Refused($"Stage {id} has no card. Set cards.{id} in {MissionPath} to a Markdown file of at most 64 KiB inside the packet.");
-            }
-
-            var suggest = packet.MergeSuggest.GetValueOrDefault(id, "me");
-            if (suggest is not ("me" or "auto"))
-            {
-                return Refused($"{MissionPath} is wrong at mergeSuggest.{id}: it is \"me\" or \"auto\".");
-            }
-
-            stages.Add(new PlanStage(id, stage.Deps, card, suggest));
-        }
-
-        return new MissionPlan(packet.Goal, stages, packet.TasksJson, packet.TasksHash, packet.DecisionsJson);
+        return Stages(packet, planFiles);
     }
 
-    private static int Number(string id) =>
-        id.Length is > 1 and < 8 && id[0] == 'S' && id[1] != '0' && id.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0
-            ? int.Parse(id.AsSpan(1), CultureInfo.InvariantCulture)
-            : int.MaxValue;
+    private static Result<MissionPlan> Stages(ReadPacket packet, IReadOnlyDictionary<string, string> planFiles)
+    {
+        var stages = new List<PlanStage>();
+        foreach (var read in packet.Stages)
+        {
+            var stage = Stage(read, packet, planFiles);
+            if (stage.IsError)
+            {
+                return stage.Error;
+            }
 
-    private static bool Leaves(string path) => Path.IsPathRooted(path) || path.Split('/', '\\').Contains("..", StringComparer.Ordinal);
+            stages.Add(stage.Value);
+        }
+
+        return new MissionPlan(packet.Goal, [.. stages.OrderBy(static s => Number(s.Id))], packet.TasksJson, packet.TasksHash, packet.DecisionsJson);
+    }
+
+    private static Result<PlanStage> Stage(ReadStage read, ReadPacket packet, IReadOnlyDictionary<string, string> planFiles)
+    {
+        var name = read.Stage;
+        if (!StageId.TryFrom(name, out var id))
+        {
+            return Refused($"plan/tasks.json is wrong at {name}: a stage id is S1, S2 and so on.");
+        }
+
+        if (!packet.Cards.TryGetValue(name, out var path) || Leaves(path) || !planFiles.TryGetValue(path, out var card)
+            || Encoding.UTF8.GetByteCount(card) > MaxCardBytes)
+        {
+            return Refused($"Stage {name} has no card. Set cards.{name} in {MissionPath} to a Markdown file of at most 64 KiB inside the packet.");
+        }
+
+        var suggest = packet.MergeSuggest.GetValueOrDefault(name, "me");
+        if (suggest is not ("me" or "auto"))
+        {
+            return Refused($"{MissionPath} is wrong at mergeSuggest.{name}: it is \"me\" or \"auto\".");
+        }
+
+        var needs = new List<StageId>();
+        foreach (var need in read.Needs)
+        {
+            if (!StageId.TryFrom(need, out var needed))
+            {
+                return Refused($"plan/tasks.json is wrong at {name}: {need} is not a stage id.");
+            }
+
+            needs.Add(needed);
+        }
+
+        return new PlanStage(id, needs, card, suggest);
+    }
+
+    private static int Number(StageId id) => int.Parse(id.Value.AsSpan(1), CultureInfo.InvariantCulture);
+
+    private static bool Leaves(string path) => path.StartsWith('/') || path.Split('/', '\\').Contains("..", StringComparer.Ordinal);
 }
