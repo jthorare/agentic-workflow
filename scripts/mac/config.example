@@ -34,6 +34,17 @@ AGENT_REVIEW=0
 SANDBOX=1
 # DENY_READ=
 
+# The Claude session `macbox.sh agent start` keeps at work: how often a day the box may wake it (each wake-up uses your plan),
+# how many minutes it may sit idle with work open, and the checkout it works in (default: its own clone in ~/.aw-macbox/agent).
+AGENT_WAKES_PER_DAY=60
+AGENT_STUCK_MINUTES=10
+# AGENT_DIR=
+# The session does not start with POST_REPORTS=1: whoever steals that token can open a request in your name. 1 allows it.
+LET_A_STOLEN_TOKEN_ORDER_THE_AGENT=0
+# Nothing stops the session from pushing with a login its user has. It does not start when gh's token says it can push. 1
+# allows it.
+LET_THE_AGENT_HOLD_A_TOKEN_THAT_PUSHES=0
+
 # The box refuses to run in a macOS user that holds the TestFlight release: a pull request's app in the simulator can read the
 # signing key there. Use a separate user (docs/ios/mac-box.md). 1 allows it anyway.
 LET_PR_APPS_READ_MY_RELEASE_KEY=0
