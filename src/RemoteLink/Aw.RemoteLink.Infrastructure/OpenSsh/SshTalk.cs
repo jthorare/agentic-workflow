@@ -34,6 +34,9 @@ internal static class SshTalk
             : null;
     }
 
+    /// <summary>Whether ssh turned down the option that hands over the host key, which came with OpenSSH 8.5.</summary>
+    internal static bool TooOld(string said) => said.Contains("Bad configuration option: knownhostscommand", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether the line says nothing about why a connection ended: a debug line, or the traffic count that ssh prints last at this log level.</summary>
     internal static bool IsNoise(string line) => _noise.Any(n => line.StartsWith(n, StringComparison.Ordinal));
 
@@ -52,7 +55,7 @@ internal static class SshTalk
             if (said.Any(l => l.Contains(says, StringComparison.OrdinalIgnoreCase)))
             {
                 return kind == SshOpenFailureKind.KnownHostsRefused
-                    ? new SshOpenFailure(kind, $"ssh doesn't trust the host key of {host}. Run 'ssh {host}' in a terminal and answer ssh there. ssh said: {last}", offered)
+                    ? new SshOpenFailure(kind, $"ssh doesn't trust the host key of {host}. Run 'ssh {host}' in a terminal and answer ssh there. A KnownHostsCommand of your ssh config doesn't run here, so the key has to be in known_hosts. ssh said: {last}", offered)
                     : new SshOpenFailure(kind, last);
             }
         }

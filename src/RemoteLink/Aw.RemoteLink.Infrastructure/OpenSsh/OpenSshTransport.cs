@@ -68,7 +68,10 @@ internal sealed class OpenSshTransport(string? configFile, TimeProvider clock, s
         {
             if (!await master.Up(ends.Token).ConfigureAwait(false))
             {
-                return SshOpenResult.Refused(master.Failure(host));
+                var failure = master.Failure(host);
+                return SshTalk.TooOld(failure.Text)
+                    ? Failed(await Outdated(ends.Token).ConfigureAwait(false))
+                    : SshOpenResult.Refused(failure);
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -78,7 +81,7 @@ internal sealed class OpenSshTransport(string? configFile, TimeProvider clock, s
 
         if (master.Offered is not { } offered)
         {
-            return Failed("ssh signed in and named no host key");
+            return Failed("ssh signed in and handed over no host key, so there is nothing to compare and the connection is closed");
         }
 
         if (!trust(offered))
@@ -89,6 +92,13 @@ internal sealed class OpenSshTransport(string? configFile, TimeProvider clock, s
 #pragma warning disable CA2000 // why: the caller owns the session and disposes it
         return SshOpenResult.Opened(new OpenSshSession(master, clock));
 #pragma warning restore CA2000
+    }
+
+    // There is no other way to the key: ssh's output holds the server's own text.
+    private async Task<string> Outdated(CancellationToken cancellationToken)
+    {
+        var (_, _, said) = await SshChild.Run(["-V"], cancellationToken, program).ConfigureAwait(false);
+        return $"this computer's ssh is too old: it needs OpenSSH 8.5 or later to hand over the host key, and this one is {LinkRules.Clean(said)}";
     }
 
     private static SshOpenResult Failed(string? why) => SshOpenResult.Refused(new SshOpenFailure(SshOpenFailureKind.Other, why));

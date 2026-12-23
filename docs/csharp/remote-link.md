@@ -117,7 +117,7 @@ The phone app's adapter (`src/Sindri/Aw.Sindri.Ui.Phone/Http/ForwardedHttp`) cal
 
 `OpenSshTransport` starts one long-running ssh for each connection, with the person's config, keys, agent and `known_hosts`. Each command and each forward is a short ssh that talks to the first one through its control socket. Its rules:
 
-1. ssh's own host key check stays on: `StrictHostKeyChecking=yes`, whatever the config says. Nobody is asked anything (`BatchMode=yes`). The `trust` callback gets the key that ssh accepted, which ssh hands over through `KnownHostsCommand` (OpenSSH 8.5 or later), before any command runs. It never comes from ssh's output: a server's login banner is printed there. A `KnownHostsCommand` of the person's own config doesn't run on this connection.
+1. ssh's own host key check stays on: `StrictHostKeyChecking=yes`, whatever the config says. Nobody is asked anything (`BatchMode=yes`). The `trust` callback gets the key that ssh accepted, which ssh hands over through `KnownHostsCommand` (OpenSSH 8.5 or later), before any command runs. It never comes from ssh's output: a server's login banner is printed there. A `KnownHostsCommand` of the person's own config doesn't run on this connection, so a host key that only that command knows is refused: add it to `known_hosts`. An ssh older than 8.5 is refused with its version.
 2. Arguments go as a list, never through a shell string here. A host or user that starts with `-` is refused before ssh starts, and `--` stands before the host.
 3. No password and no pair code is ever on a command line or in the environment.
 4. The control socket lives in a new 0700 folder under the temp folder. Its path must fit the 104 bytes macOS allows, or the open fails and says so.
