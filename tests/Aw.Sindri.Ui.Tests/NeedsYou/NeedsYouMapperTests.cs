@@ -64,6 +64,17 @@ public sealed class NeedsYouMapperTests
     }
 
     [Fact]
+    public void A_note_is_not_among_the_rows_that_need_you()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "fixture");
+        var note = list.Rows[0] with { Id = "workflow-notify:nightly@3:12:notify", Kind = "workflow-notify" };
+
+        var rows = NeedsYouMapper.Map(list with { Rows = [note, list.Rows[1]] }, Catalog(), Pending(), _counts).Rows;
+
+        Assert.Equal([list.Rows[1].Id], rows.Select(static r => r.Id), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void A_row_is_a_decision_row_by_its_subject_alone()
     {
         var list = Golden<NeedsYouList>("needs-you", "fixture");
