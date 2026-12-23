@@ -364,6 +364,7 @@ public sealed class BoardCardViewModelTests
 
         Assert.Equal((false, false, false, false), (card.IsFailed, card.IsRunChipFailed, card.IsStatusFailed, card.IsWaiting));
         Assert.Equal("Merged", card.DetailAgentStatus);
+        Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
         Assert.Equal(card.RunChipLabel, card.LatestRunText);
         Assert.Equal((true, false), (card.HasStopReason, card.HasCardStopReason));
     }
