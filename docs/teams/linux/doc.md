@@ -265,7 +265,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5615](https://github.com/jthorare/agentic-workflow/issues/5615) | flaky board test, fixed in the same PR |  | first: #5569 |
 | [#5593](https://github.com/jthorare/agentic-workflow/issues/5593) | validate passes graphs that fail when run |  | L15 |
 | [#5576](https://github.com/jthorare/agentic-workflow/issues/5576) | 33 tests fail on main; needed for tagged versions |  | first: #5569 |
-| [#5561](https://github.com/jthorare/agentic-workflow/issues/5561) | team 5 handoff; its open PRs pass to linux |  | its PRs are on main; read what is left, then close |
+| [#5561](https://github.com/jthorare/agentic-workflow/issues/5561) | team 5 handoff; the Mate chat (#6053) passes to mac |  | its PRs are on main; read what is left, then close |
 | [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) | skill step may be refused its own commands |  | first: small fix |
 | [#4363](https://github.com/jthorare/agentic-workflow/issues/4363) | fix merged (#4433); needs the big-map check on work's Mac |  | first: check only |
 | [#4050](https://github.com/jthorare/agentic-workflow/issues/4050) | shared PublicAPI files make every team's PRs conflict |  | L0 |

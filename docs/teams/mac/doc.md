@@ -298,7 +298,7 @@ Targets are agent defaults. The performance sweep at the end reads the first tab
 
 The original is `linux/seams.md`, section 8. This copy must stay the same.
 
-### The table 27 rows, the same in all three packets
+### The table 20 rows, the same in all three packets
 
 | File | Owner | Rule |
 |---|---|---|
@@ -311,24 +311,19 @@ The original is `linux/seams.md`, section 8. This copy must stay the same.
 | Goldens (`commands/catalog.json`, `workflows-blocks/listed.json`, `tools-list/default.json`, `allowed-routes.txt`) | the merger | Never merge by hand. Take main's file, run with `AW_GOLDEN_UPDATE=1`, read the diff. |
 | `src/Sindri/aot-smoke/expected.txt` | linux | Others change only the line their PR causes, and say so in the PR. |
 | `docs/csharp/sindri.md`, `sindri-graph.md`, `sindri-launcher.md` | linux | Others put new text in their own page and add one link. |
-| `docs/workflows/`, `templates/workflows/`, `Host/Catalog/BoardRows.cs`, `Features/Boards/`, `Ui//Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
+| `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
 | `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
-| `Features/PhonePush/`, `Infrastructure/PhonePush/` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
+| `Features/PhonePush/**`, `Infrastructure/PhonePush/**` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
 | `BoardSignature.cs` | work | A new card field must be added here, with a test. A field that is missing here stays old on the screen. |
-| `docs/ios/`, `Ui.Phone/`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
-| `Ui//Mate/`, `Ui//Terminal/`, `Workflows/`, `Features/Launching/`, `Infrastructure/Launch/**` | linux | - |
+| `docs/ios/**`, `Ui.Phone/**`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
+| `Ui/**/Mate/**`, `Ui/**/Terminal/**`, `Workflows/**`, `Features/Launching/**`, `Infrastructure/Launch/**` | linux | - |
 | `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |
 | Service registration files | nobody | One new line at the end of your area's block. |
 | `deps.yaml`, `packages.lock.json` | the merger | Take main's file and generate again. |
 | `global.json`, `Directory.Packages.props`, `.editorconfig` | linux | Ask first. |
 | `scripts/install-cs.sh`, `setup.sh`, `.github/workflows/**` | linux | Ask first. `ios-*.yml` is mac's. |
-| Question | Answer |  |
-| ---\|--- |  |  |
-| Who records | Each team, for its own board. The session that picks the team's next work does it each Monday. |  |
-| Where | The comment `week` on the Main issue (protocol, section 7). Numbers only, no titles. `linux` then copies the numbers of all teams into the table at the end of that issue, with "?" for not measured. |  |
-| With what | `sindri board numbers <board> --since 7d --public` (work, its PR 15). Until that is on main: `sindri wf runs`, `sindri ledger` and `gh issue list`, by hand. |  |
-| What linux adds | The event `workflow.run.continued` with `by: person` or `by: sindri` (L2). A step that Sindri continued by itself is not a rescue. |  |
-| Not known | Write "not measured". Never a guess. |  |
+
+[#6053](https://github.com/jthorare/agentic-workflow/issues/6053) is the exception: `mac` finishes it, also where it changes `RemoteScope.cs`, `Features/Mate`, `Infrastructure/Launch` and `BoardRows.cs`. `linux` reads the server part before the merge.
 
 ## Six failures, and what then happens
 

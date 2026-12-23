@@ -292,7 +292,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5264](https://github.com/jthorare/agentic-workflow/issues/5264) work across projects | 1: a plan names the parts it changes. 2: two plans on one part are shown on both cards. 3: one answer settles it. | index facts from linux |
 | [#5267](https://github.com/jthorare/agentic-workflow/issues/5267) learn from production | 1: record each release. 2: check it after some hours. 3: trace a fault back to its card. | linux L6, W12 |
 
-Wave 4 is 161 issues in the shared list: [all open issues of the work team](https://github.com/jthorare/agentic-workflow/issues?q=is%3Aopen+label%3Ateam%3Awork). One moves up when it stops daily use, or when a PR touches the same files.
+Wave 4 is 164 issues in the shared list: [all open issues of the work team](https://github.com/jthorare/agentic-workflow/issues?q=is%3Aopen+label%3Ateam%3Awork). One moves up when it stops daily use, or when a PR touches the same files.
 
 ## Seventeen cards; the real board comes first, then what stops daily use
 

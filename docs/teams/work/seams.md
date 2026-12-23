@@ -1,6 +1,6 @@
 # Seams of the work team
 
-Version 3, 2026-12-23. Written against `main` at 451af9508d. `work` owns this file.
+Version 3, 2026-12-23. Written against `main` at 451af9508d, with the merges up to fef41f835f worked in. `work` owns this file.
 `linux/seams.md` comes first: it holds the wake contract, the seat of a card and the shared files table. This file adds only what `work` builds and others read.
 To change a seam here: open an issue titled `[seam] <name>` with the label `team:work`.
 Everything here is an agent default unless it says "owner decision".

@@ -253,7 +253,7 @@ The same table is in all three packets. This is the original.
 | `scripts/install-cs.sh`, `setup.sh`, `.github/workflows/**` | linux | Ask first. `ios-*.yml` is mac's. |
 
 When two PRs meet in a file of this table, the one that is merged second does the work.
-Open phone PRs of team 5 stay with linux until they are merged. After that the files are mac's.
+#6053 is the exception: `mac` finishes it, also where it changes `RemoteScope.cs`, `Features/Mate`, `Infrastructure/Launch` and `BoardRows.cs`. `linux` reads the server part before the merge.
 
 `sindri remote status --json` gets `updating` (yes or no) and `since` from L10. The command reads `<home>/update.json` itself, so it answers while Sindri is down. An entry older than 15 minutes reads as not updating. Until L10 the fields are missing, and a client treats that as unknown.
 

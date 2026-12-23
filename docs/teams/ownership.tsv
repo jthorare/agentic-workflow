@@ -459,6 +459,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 2064	linux	4	?	-	team tooling: aw-meta, hooks, build queue	-
 1428	linux	4	?	-	launches, sessions and terminals	-
 1099	linux	4	?	-	sandbox and permissions	-
+6068	mac	4	S	-	small design findings of the check at fef41f83; none blocks	-
 6039	mac	4	M	-	phone chat lays out every message; after the chat PR merges	-
 5953	mac	4	M	-	phone Usage tab misses Sindri's own sessions; needs linux route	-
 5944	mac	4	S	-	phone reads refusal words; needs an error code from work	-
