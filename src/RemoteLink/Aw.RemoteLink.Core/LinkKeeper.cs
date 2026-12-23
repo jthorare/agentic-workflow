@@ -9,8 +9,12 @@ namespace Aw.RemoteLink.Core;
 /// </summary>
 internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnvironment environment, LinkStateBox box, LinkDialer dialer)
 {
+    /// <summary>How many tries in a row the key may be refused with the app on the screen before the person is told: 30 seconds of waiting.</summary>
+    private const int RefusedTries = 5;
+
     private TaskCompletionSource _kick = NewKick();
     private int _attempt;
+    private int _refused;   // tries in a row the key was refused with the app on the screen; a locked phone has it off the screen
     private InstallChange? _change;
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
@@ -217,8 +221,8 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                 return null;
             }
 
-            // The loop has a bound: after the tries run out the link is lost, with the last cause. A later Connect or Resume starts again.
-            if (_attempt >= environment.ReconnectTries)
+            // The loop has a bound: after the tries run out, or the key was refused too often, the link is lost, with the last cause. A later Connect or Resume starts again.
+            if (_attempt >= environment.ReconnectTries || _refused >= RefusedTries)
             {
                 box.Set(LinkState.Failed(LinkFailure.ConnectionLost, outcome.Detail));
                 return null;
@@ -229,7 +233,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
     }
 
     // A locked phone gives no key. With the app off the screen that is no failed try: it waits for the return, tries at once, and the waits start over.
-    // With the app on the screen a refusal is one failed try like any other.
+    // With the app on the screen a refusal is one failed try, and only so many of them in a row are made.
     private async ValueTask<DialOutcome> Redial(CancellationToken stop)
     {
         while (true)
@@ -238,18 +242,20 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             {
                 var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
                 var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
+                _refused = 0;
                 return await dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true), stored, stop).ConfigureAwait(false);
             }
             catch (CryptographicException refused)
             {
                 if (!box.Suspended)
                 {
+                    _refused++;
                     return DialOutcome.Stop(LinkFailure.Other, KeyRefused(refused));
                 }
             }
 
             await Returned(stop).ConfigureAwait(false);
-            _attempt = 0;
+            (_attempt, _refused) = (0, 0);
         }
     }
 
