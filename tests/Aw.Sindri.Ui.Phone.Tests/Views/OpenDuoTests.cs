@@ -399,6 +399,23 @@ public sealed class OpenDuoTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task A_refusal_for_a_question_that_is_not_shown_is_said_at_the_bottom() => OnUi(async () =>
+    {
+        const string Choices = ",\"choices\":[\"yes\"]}";
+        var (window, tab) = await NeedsYou(Open, Asked(1)[..^1] + Choices, Asked(2)[..^1] + Choices);
+        _sindri.On("POST /sindri/workflow-runs/nightly%403%3A1/nodes/ask/answer", """{"title":"SND-HOME-017","detail":"It changed."}""", System.Net.HttpStatusCode.Conflict);
+        var sending = _sindri.Hold("POST /sindri/workflow-runs/nightly%403%3A1/nodes/ask/answer");
+        var sent = tab.Cards[0].Choices[0].Send.Run();
+        Tap(RowButtons(window)[1]);
+
+        sending.SetResult();
+        await sent;
+
+        Assert.Equal("It changed.", tab.Refused.Text);
+        window.Close();
+    });
+
     private static string Asked(int n, string reason = "a run asks") => $$"""
         {"id":"question:nightly@3:{{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"Ship {{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}?","reason":"{{reason}}","repo":null,"urgency":"colour",
         "since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}
@@ -415,7 +432,7 @@ public sealed class OpenDuoTests : IDisposable
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
 
-    private static Button Approve(Window window) => Assert.Single(Shown<Button>(window), static b => string.Equals(b.Content as string, "Approve", StringComparison.Ordinal));
+    private static Button Approve(Window window) => Assert.Single(Shown<Button>(window), static b => string.Equals(AutomationProperties.GetName(b), "Approve", StringComparison.Ordinal));
 
     private static double Top(string text, Window window) => Shown<TextBlock>(window).Single(t => string.Equals(t.Text, text, StringComparison.Ordinal)).TranslatePoint(default, window)!.Value.Y;
 

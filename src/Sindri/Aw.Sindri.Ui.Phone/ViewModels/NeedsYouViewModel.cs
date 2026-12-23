@@ -144,10 +144,11 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         return note;
     }
 
-    // Says why a sent answer didn't count: on the card of its row, or at the bottom when the row is gone.
+    // Says why a sent answer didn't count: on the card of its row, or at the bottom when that card is gone or not on the screen.
     private void Say(string row, string why)
     {
-        if (!_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)))
+        // why: beside the list only the picked card is drawn, and a reason on another one would be nowhere on the screen
+        if (!_list.Shown.Any(c => string.Equals(c.Id, row, StringComparison.Ordinal)) || (Panes.IsSplit && !string.Equals(Panes.Picked?.Id, row, StringComparison.Ordinal)))
         {
             Refused.Text = why;
             return;

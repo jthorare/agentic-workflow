@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -18,8 +19,8 @@ public sealed class LookTests
     public Task Two_answers_sit_side_by_side_when_both_fit_and_the_safe_one_is_first(double width, bool sideBySide) => OnUi(() =>
     {
         var window = Open("7-needs-you", width);
-        var answers = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && (string.Equals(b.Content as string, "Decline", StringComparison.Ordinal) || string.Equals(b.Content as string, "Approve", StringComparison.Ordinal))).ToList();
-        Assert.Equal(["Decline", "Approve"], answers.Select(static b => (string)b.Content!), StringComparer.Ordinal);
+        var answers = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && (string.Equals(AutomationProperties.GetName(b), "Decline", StringComparison.Ordinal) || string.Equals(AutomationProperties.GetName(b), "Approve", StringComparison.Ordinal))).ToList();
+        Assert.Equal(["Decline", "Approve"], answers.Select(static b => AutomationProperties.GetName(b)), StringComparer.Ordinal);
         var (first, second) = (answers[0].TranslatePoint(default, window)!.Value, answers[1].TranslatePoint(default, window)!.Value);
         Assert.Equal(sideBySide, Math.Abs(first.Y - second.Y) < 0.5);
         Assert.True(sideBySide ? first.X < second.X : first.Y < second.Y);
