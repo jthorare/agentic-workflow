@@ -28,5 +28,21 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-008: Rex or tmux did not say in time whether the Mate runs, so a start that may not replace one does nothing.</summary>
     public static readonly ErrorDefinition MateStandingUnknown = new("SND-MATE-008", ErrorKind.Unavailable, "Sindri can't tell whether the Mate is running");
 
-    private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid, MateStandingUnknown];
+    /// <summary>SND-MATE-009: no chat with the Mate can be shown or written to: it isn't running, Sindri hasn't seen its session yet, or its agent has none (issue 5668).</summary>
+    public static readonly ErrorDefinition MateChatUnavailable = new("SND-MATE-009", ErrorKind.Unavailable, "The Mate has no chat right now");
+
+    /// <summary>SND-MATE-010: the message was written for another conversation than the one the Mate has now, so nothing was typed (issue 5668).</summary>
+    public static readonly ErrorDefinition MateConversationChanged = new("SND-MATE-010", ErrorKind.Conflict, "The Mate has a new conversation");
+
+    /// <summary>SND-MATE-011: the Mate shows a list to pick from, so nothing was typed (issue 5668; fix: answer in its terminal).</summary>
+    public static readonly ErrorDefinition MateAsking = new("SND-MATE-011", ErrorKind.Conflict, "The Mate is asking a question");
+
+    /// <summary>SND-MATE-012: the message id was used for another text, or is too old to tell whether it was typed, so nothing was typed (issue 5668; fix: send with a new id).</summary>
+    public static readonly ErrorDefinition MateMessageRefused = new("SND-MATE-012", ErrorKind.Conflict, "This message id can't be used");
+
+    /// <summary>SND-MATE-013: the receipts of the messages to the Mate can't be read or saved, so nothing was typed; they are never reset (issue 5668).</summary>
+    public static readonly ErrorDefinition MateReceiptsInvalid = new("SND-MATE-013", ErrorKind.Unavailable, "The Mate's message receipts can't be used");
+
+    private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid, MateStandingUnknown,
+        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid];
 }

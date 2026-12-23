@@ -1,0 +1,105 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Infrastructure.Sessions;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Mate;
+
+/// <summary>Typing into a Mate that runs in Rex (issue 5668), against a made-up `rex`: a real one was never tried.</summary>
+[Lane(TestLane.Integration)]
+public sealed class MateTerminalRexTests : IDisposable
+{
+    private const string Rule = "\u2500\u2500\u2500\u2500";
+    private const string Empty = "\u001b[2mdone\u001b[0m\n" + Rule + "\n\u001b[1m\u276F\u001b[0m \n" + Rule + "\n";
+    private const string Holding = "done\n" + Rule + "\n\u276F hello Mate\n" + Rule + "\n";
+    private const string Question = "Which one?\n\u001b[36m\u276F 1. Yes\u001b[0m\n  2. No\n";
+    private const string NoBox = "some other screen\n";
+
+    private readonly string _bin = Directory.CreateTempSubdirectory("aw-mate-rex-").FullName;
+    private readonly Queue<string?> _screens = new();
+    private readonly FakeToolRunner _rex;
+    private string? _fails;
+
+    public MateTerminalRexTests()
+    {
+        File.WriteAllText(Path.Combine(_bin, "rex"), string.Empty);
+        _rex = new FakeToolRunner((_, arguments) =>
+        {
+            if (string.Equals(arguments[3], _fails, StringComparison.Ordinal))
+            {
+                return ToolRun.TimedOut;
+            }
+
+            return !string.Equals(arguments[3], "capture", StringComparison.Ordinal) ? new ToolRun(ToolOutcome.Exited, 0, "")
+                : _screens.Dequeue() is { } screen ? new ToolRun(ToolOutcome.Exited, 0, screen)
+                : ToolRun.TimedOut;
+        });
+    }
+
+    private string[] Verbs => [.. _rex.Calls.Select(static c => c.Arguments[3])];
+
+    public void Dispose() => Directory.Delete(_bin, recursive: true);
+
+    [Fact]
+    public async Task A_message_that_left_the_box_is_delivered()
+    {
+        Assert.Equal(MateSend.Delivered, await Send(Empty, Empty));
+
+        Assert.Equal(["capture", "send", "send-key", "capture"], Verbs);
+        Assert.Equal("hello Mate", _rex.Inputs[1]);
+        Assert.All(_rex.Calls, static c => Assert.DoesNotContain(c.Arguments, static a => a.Contains("hello", StringComparison.Ordinal)));   // why: other users can read a process's arguments
+        Assert.All(_rex.Calls, static c => Assert.True(c.Arguments.Contains("sess-1", StringComparer.Ordinal) && c.Arguments.Contains("blk_1", StringComparer.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(Holding, MateSend.Uncertain)]
+    [InlineData(NoBox, MateSend.Sent)]
+    [InlineData(null, MateSend.Sent)]
+    public async Task A_box_that_holds_the_text_or_cannot_be_read_is_never_called_delivered(string? after, MateSend expected) => Assert.Equal(expected, await Send(Empty, after));
+
+    [Fact]
+    public async Task A_question_with_numbered_answers_gets_nothing_typed()
+    {
+        Assert.Equal(MateSend.Asking, await Send(Question));
+        Assert.Equal(["capture"], Verbs);
+    }
+
+    [Fact]
+    public async Task A_rex_that_does_not_answer_gets_nothing_typed()
+    {
+        Assert.Equal(MateSend.Refused, await Send([null]));
+        Assert.Equal(["capture"], Verbs);
+    }
+
+    [Theory]
+    [InlineData("send")]
+    [InlineData("send-key")]
+    public async Task Typing_that_breaks_off_is_uncertain(string verb)
+    {
+        _fails = verb;
+
+        Assert.Equal(MateSend.Uncertain, await Send(Empty));
+    }
+
+    [Fact]
+    public async Task Without_rex_nothing_is_typed()
+    {
+        File.Delete(Path.Combine(_bin, "rex"));
+
+        Assert.Equal(MateSend.Refused, await Send(Empty));
+        Assert.Empty(_rex.Calls);
+    }
+
+    private async Task<MateSend> Send(params string?[] screens)
+    {
+        foreach (var screen in screens)
+        {
+            _screens.Enqueue(screen);
+        }
+
+        var terminal = new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_bin, "no-tmux"))), _rex, name => string.Equals(name, "PATH", StringComparison.Ordinal) ? _bin : null, TimeProvider.System, systemFolders: []);
+        return await terminal.Send(new MateRexBlock("sess-1", "blk_1"), "hello Mate", TestContext.Current.CancellationToken);
+    }
+}

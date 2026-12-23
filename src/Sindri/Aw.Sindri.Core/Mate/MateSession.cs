@@ -14,4 +14,7 @@ public static class MateSession
 
     /// <summary>The Mate's working folder under the Sindri home: it holds no repo, only the MCP config the launcher writes.</summary>
     public const string FolderName = "mate";
+
+    /// <summary>Sindri's own first message to a new Mate; a chat doesn't show it.</summary>
+    public const string WatchTask = "Start the Sindri event watch now, as your instructions describe.";
 }

@@ -142,6 +142,10 @@ public sealed class ChainRegistrationTests : IDisposable
 
     private static bool IsMateRestart(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.RestartMateRequest);
 
+    // A message waits a second for the Mate's input box, and a phone sends it; messages wait for each other inside the service (issue 5668).
+    [Fact, Trait("Lane", "unit")]
+    public void A_message_to_the_mate_does_not_hold_the_command_gate() => AssertUngatedCommands(static service => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest), expectedCount: 1);
+
     private void AssertUngatedCommands(Func<Type, bool> match, int expectedCount)
     {
         var (services, scope) = Composed();
