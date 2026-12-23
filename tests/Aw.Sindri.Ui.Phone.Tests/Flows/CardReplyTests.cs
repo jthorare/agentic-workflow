@@ -90,7 +90,37 @@ public sealed class CardReplyTests : IDisposable
 
         await _talk.Send.Run();
 
-        Assert.NotEqual(IdOf(0), IdOf(1));
+        Assert.NotEqual(IdOf(0), IdOf(1), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_lost_reply_keeps_its_id_across_another_lost_reply()
+    {
+        await Type("Ship it");
+        _sindri.Drop(Detail);
+        await _talk.Send.Run();
+        _talk.Draft = "Hold on";
+        await _talk.Send.Run();
+        _talk.Draft = "Ship it";
+        await _talk.Send.Run();
+
+        Assert.NotEqual(IdOf(0), IdOf(1), StringComparer.Ordinal);
+        Assert.Equal(IdOf(0), IdOf(2));
+    }
+
+    [Fact]
+    public async Task A_lost_text_typed_again_is_not_sent_twice_once_a_read_shows_that_it_arrived()
+    {
+        await Type("Ship it");
+        await _talk.Send.Run();
+        _talk.Draft = "Hold on";
+        await _talk.Send.Run();
+        _talk.Draft = "Ship it";
+
+        Says(Ready, Arrived(IdOf(0), "human:app", "Ship it"));
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, CardLabels.Delivered, false), (_talk.Draft, _talk.Note, _talk.CanSend));
     }
 
     [Fact]
@@ -104,7 +134,7 @@ public sealed class CardReplyTests : IDisposable
 
         Assert.Equal("Ship it", _talk.Draft);
         Assert.Contains("a terminal takes one line", _talk.Note, StringComparison.Ordinal);
-        Assert.NotEqual(IdOf(0), IdOf(1));
+        Assert.NotEqual(IdOf(0), IdOf(1), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -137,11 +167,11 @@ public sealed class CardReplyTests : IDisposable
         _sindri.On(Release, """{"replyId":"x","outcome":"released"}""");
 
         await _talk.Release.Run();
-        Assert.DoesNotContain(Release, _sindri.Calls);
+        Assert.DoesNotContain(Release, _sindri.Calls, StringComparer.Ordinal);
         await _talk.AskRelease.Run();
         await _talk.KeepWaiting.Run();
         await _talk.Release.Run();
-        Assert.DoesNotContain(Release, _sindri.Calls);
+        Assert.DoesNotContain(Release, _sindri.Calls, StringComparer.Ordinal);
 
         await _talk.AskRelease.Run();
         Assert.True(_talk.AsksRelease);
@@ -152,7 +182,7 @@ public sealed class CardReplyTests : IDisposable
         Assert.Equal((false, false, CardLabels.Released, true), (_talk.AsksRelease, _talk.CanRelease, _talk.Note, _talk.CanSend));
         Answers("delivered");
         await _talk.Send.Run();
-        Assert.NotEqual(IdOf(0), IdOf(2));
+        Assert.NotEqual(IdOf(0), IdOf(2), StringComparer.Ordinal);
     }
 
     [Theory]

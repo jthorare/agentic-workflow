@@ -40,14 +40,14 @@ public sealed class CardPageFlowTests : IDisposable
     [Fact]
     public async Task Nothing_of_a_card_is_read_before_it_is_opened()
     {
-        await Open(card: "\"issueKey\":\"AW-1\"", open: false);
-        Assert.DoesNotContain(Detail, _sindri.Calls);
+        _ = await Open(card: "\"issueKey\":\"AW-1\"", open: false);
+        Assert.DoesNotContain(Detail, _sindri.Calls, StringComparer.Ordinal);
 
         _tab.Panes.Pick("card_1");
         await _tab.Reading;
 
-        Assert.Contains(Detail, _sindri.Calls);
-        Assert.Contains("GET /sindri/linear/issues/AW-1", _sindri.Calls);
+        Assert.Contains(Detail, _sindri.Calls, StringComparer.Ordinal);
+        Assert.Contains("GET /sindri/linear/issues/AW-1", _sindri.Calls, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -143,8 +143,10 @@ public sealed class CardPageFlowTests : IDisposable
             {
                 show = open;
                 return [new PhonePage("Boards", _tab, static () => new object()), new PhonePage("Needs You", new BoardsViewModel(_api, Address), static () => new object())];
-            });
-        home.Tab = "Boards";
+            })
+        {
+            Tab = "Boards",
+        };
         var terminal = new PhonePage("Fix the thing", new TerminalSheet(static () => new Closing()), static () => new object());
 
         show!(terminal);   // why: the home screen hands it over as it makes its tabs
@@ -193,19 +195,21 @@ public sealed class CardPageFlowTests : IDisposable
     [Fact]
     public async Task The_shown_card_is_read_again_only_while_somebody_looks()
     {
-        _ = await Open();
+        _ = await Open(more: "\"sessions\":[\"codex/abc\"]");
         IPhoneTab tab = _tab;
-        tab.Shown(on: true);
-        var before = Reads();
+        var before = _sindri.Calls.Count;
+        _clock.Advance(BoardsViewModel.Every);
+        Assert.Equal(before, _sindri.Calls.Count);
 
+        tab.Shown(on: true);
         _clock.Advance(BoardsViewModel.Every);
         await _tab.Reading;
-        Assert.Equal(before + 1, Reads());
+        Assert.Equal([Detail, "GET /sindri/sessions"], _sindri.Calls.Skip(before), StringComparer.Ordinal);
 
         tab.Shown(on: false);
         _clock.Advance(BoardsViewModel.Every * 3);
         await _tab.Reading;
-        Assert.Equal(before + 1, Reads());
+        Assert.Equal(before + 2, _sindri.Calls.Count);
     }
 
     [Fact]
@@ -246,8 +250,6 @@ public sealed class CardPageFlowTests : IDisposable
     }
 
     private static Uri Address() => RemoteSindri.Address(5000);
-
-    private int Reads() => _sindri.Calls.Count(static c => string.Equals(c, Detail, StringComparison.Ordinal));
 
     private void Board(string column, string? card = null, string? more = null) => _sindri.On("GET /sindri/boards/brd_1", $$$"""
         {"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"{{{column}}}","title":"Fix the thing","version":1{{{(card is null ? string.Empty : "," + card)}}}}{{{(more is null ? string.Empty : "," + more)}}}}],"prOnly":[],"leftBehind":0}}

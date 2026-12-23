@@ -36,7 +36,7 @@ internal sealed class CardTalk : ObservableObject
     {
         (_api, _address, _card, _clock) = (api, address, card, clock);
         Send = new PhoneCommand(Deliver);
-        AskRelease = new PhoneCommand(() => Ask(State?.PendingReplyId));
+        AskRelease = new PhoneCommand(() => Ask(Place.Pending));
         KeepWaiting = new PhoneCommand(() => Ask(reply: null));
         Release = new PhoneCommand(Free);
         ShowAll = new PhoneCommand(() =>
@@ -93,7 +93,7 @@ internal sealed class CardTalk : ObservableObject
     }
 
     /// <summary>Gets a value indicating whether Send does something.</summary>
-    public bool CanSend => !IsSending && TakesText && !string.IsNullOrWhiteSpace(Draft);
+    public bool CanSend => !IsSending && Place.TakesText && !string.IsNullOrWhiteSpace(Draft);
 
     /// <summary>Gets a value indicating whether a send of unknown fate holds the agent.</summary>
     public bool CanRelease { get; private set => Set(ref field, value); }
@@ -119,16 +119,9 @@ internal sealed class CardTalk : ObservableObject
     /// <summary>Gets what shows the whole last message.</summary>
     public PhoneCommand ShowAll { get; }
 
-    private CardReplyStateView? State => _read?.Reply;
+    private CardReplyPlace Place => new(_read?.Reply);
 
-    private bool IsReady => Is(State?.Availability, "ready");
-
-    private bool TakesText => IsReady && !Is(State?.Route, "question");
-
-    // Where a typed text goes now, or null while it can't go anywhere.
-    private string? Destination => TakesText ? State?.Target : null;
-
-    private bool IsForAnother => _typedFor is { } meant && Destination is { } now && !Is(meant, now);
+    private bool IsForAnother => _typedFor is { } meant && Place.Destination is { } now && !Is(meant, now);
 
     /// <summary>Reads the replies and where the next one goes. A failed read keeps what shows.</summary>
     /// <returns>The task.</returns>
@@ -148,12 +141,12 @@ internal sealed class CardTalk : ObservableObject
         }
 
         _read = read.Value;
-        if (_try.Arrived(read.Value) is { } arrived)
+        if (_try.Arrived(read.Value, Draft) is { } arrived)
         {
             Arrived(arrived, CardLabels.Delivered);
         }
 
-        _seen = Destination ?? _seen;
+        _seen = Place.Destination ?? _seen;
         _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
         Show();
     }
@@ -162,18 +155,18 @@ internal sealed class CardTalk : ObservableObject
 
     private void Show()
     {
-        CanRelease = Is(State?.Availability, "uncertain") && State?.PendingReplyId is not null;
-        if (!Is(_askedRelease, State?.PendingReplyId ?? string.Empty))
+        var place = Place;
+        CanRelease = place.CanRelease;
+        if (!Is(_askedRelease, place.Pending ?? string.Empty))
         {
             Ask(reply: null);
         }
 
-        Question = IsReady && Is(State?.Route, "question") && BoardText.Clean(State?.Question) is { Length: > 0 } asked ? asked : null;
-        ShowsBox = Draft.Length > 0 || (!Is(State?.Route, "question") && !Is(State?.Availability, "unavailable"));
-        Status = CardLabels.Status(State, ShowsBox, IsForAnother);
+        Question = place.Question;
+        ShowsBox = Draft.Length > 0 || place.HasBox;
+        Status = CardLabels.Status(place.State, ShowsBox, IsForAnother);
         ShowHistory();
-        // why: Sindri sends no message while a reply is under way, and that is when a person needs it
-        if (!Is(State?.Availability, "busy") && !Is(State?.Availability, "uncertain") && CardReplyLine.Clean(State?.LastMessage) is var said && !Is(said, _said))
+        if (place.Said is { } said && !Is(said, _said))
         {
             (_said, _whole) = (said, false);
             ShowSaid();
@@ -202,7 +195,7 @@ internal sealed class CardTalk : ObservableObject
 
     private async Task Deliver()
     {
-        if (!CanSend || _read?.Card is not { } card || Destination is not { } target)
+        if (!CanSend || _read?.Card is not { } card || Place.Destination is not { } target)
         {
             return;
         }
@@ -211,7 +204,7 @@ internal sealed class CardTalk : ObservableObject
         {
             // why: the text was typed for the agent before this one, so one tap only takes the new one
             (_typedFor, Note) = (target, CardLabels.TapAgain);
-            Status = CardLabels.Status(State, ShowsBox, IsForAnother);
+            Status = CardLabels.Status(Place.State, ShowsBox, IsForAnother);
             return;
         }
 
@@ -243,7 +236,6 @@ internal sealed class CardTalk : ObservableObject
     {
         if (sent.IsError && IsLost(sent.Error))
         {
-            _try.Lost();
             Note = CardLabels.NoAnswer;
         }
         else if (sent.IsError)
@@ -256,10 +248,6 @@ internal sealed class CardTalk : ObservableObject
         {
             _try.Settle(id);
             Arrived(text, Is(sent.Value.Outcome, "sent") ? CardLabels.Sent : CardLabels.Delivered);
-        }
-        else
-        {
-            _try.Lost();
         }
     }
 

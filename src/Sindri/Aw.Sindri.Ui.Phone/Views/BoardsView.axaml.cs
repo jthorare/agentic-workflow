@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Data.Converters;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -14,6 +15,7 @@ internal sealed partial class BoardsView : UserControl
     public BoardsView()
     {
         InitializeComponent();
+        Beside.ItemTemplate = new FuncDataTemplate<PhoneBoardCard>(static (_, _) => new CardView());
         PickList.Follow(this, Rows.RowList, Side, Beside, () => (DataContext as BoardsViewModel)?.Panes);
     }
 }

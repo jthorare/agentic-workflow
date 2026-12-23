@@ -101,7 +101,7 @@ public sealed class CardReplyFateTests : IDisposable
 
         await _talk.Send.Run();
         Assert.Equal(("t1", "t2"), (Sent(0, "expectedTarget"), Sent(1, "expectedTarget")));
-        Assert.NotEqual(Sent(0, "replyId"), Sent(1, "replyId"));
+        Assert.NotEqual(Sent(0, "replyId"), Sent(1, "replyId"), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class CardReplyFateTests : IDisposable
         await _talk.Send.Run();
 
         Assert.Equal(Sent(0, "replyId"), Sent(1, "replyId"));
-        Assert.NotEqual(Sent(1, "replyId"), Sent(2, "replyId"));
+        Assert.NotEqual(Sent(1, "replyId"), Sent(2, "replyId"), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -182,7 +182,7 @@ public sealed class CardReplyFateTests : IDisposable
         await _talk.Send.Run();
 
         Assert.Equal([Sent(0, "replyId"), Sent(0, "replyId")], [Sent(1, "replyId"), Sent(2, "replyId")]);
-        Assert.NotEqual(Sent(0, "replyId"), Sent(3, "replyId"));
+        Assert.NotEqual(Sent(0, "replyId"), Sent(3, "replyId"), StringComparer.Ordinal);
         Assert.Empty(_talk.Draft);
     }
 

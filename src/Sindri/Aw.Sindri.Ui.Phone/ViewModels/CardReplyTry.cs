@@ -2,13 +2,12 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>The reply id of the text that was sent last. The id stays while the reply may have arrived, so Sindri knows a second send of it.</summary>
+/// <summary>Retains every unresolved reply until Sindri reports its fate, even when another text is sent in between.</summary>
 internal sealed class CardReplyTry
 {
-    private string? _id;
-    private string _text = string.Empty;
-    private string _target = string.Empty;
-    private bool _lost;
+    private readonly Dictionary<string, (string Text, string Target)> _pending = new(StringComparer.Ordinal);
+    private string? _latest;
+    private bool _retry;
 
     /// <summary>Gives a text its id: the one it was sent under, or a new one.</summary>
     /// <param name="text">The text.</param>
@@ -16,47 +15,50 @@ internal sealed class CardReplyTry
     /// <returns>The id.</returns>
     internal string For(string text, string target)
     {
-        if (_id is null || !string.Equals(_text, text, StringComparison.Ordinal) || !string.Equals(_target, target, StringComparison.Ordinal))
-        {
-            (_id, _text, _target, _lost) = (Guid.NewGuid().ToString("D"), text, target, false);
-        }
-
-        return _id;
+        var previous = _pending.FirstOrDefault(pair => pair.Value.Equals((text, target))).Key;
+        _retry = previous is not null;
+        _latest = previous ?? Guid.NewGuid().ToString("D");
+        _pending[_latest] = (text, target);
+        return _latest;
     }
 
-    /// <summary>Whether nobody knows yet what became of an id.</summary>
+    /// <summary>Whether the reply still awaits a verdict.</summary>
     /// <param name="id">The id.</param>
-    /// <returns>True when it is the one that is held.</returns>
-    internal bool Holds(string id) => string.Equals(_id, id, StringComparison.Ordinal);
-
-    /// <summary>The send ended without Sindri's answer.</summary>
-    internal void Lost() => _lost = true;
+    /// <returns>True while it is unresolved.</returns>
+    internal bool Holds(string id) => _pending.ContainsKey(id);
 
     /// <summary>The send was refused. A refused first send never left, so its id goes. A lost one may still land, so its id goes only when Sindri has ruled on it.</summary>
     /// <param name="ruled">Whether Sindri said that it never takes this id again.</param>
     // why: a rejection of the second send answers with its own reason, and only the tap after it hears of the ruling. That one tap more is the price of never sending twice.
-    internal void Refused(bool ruled) => _id = _lost && !ruled ? _id : null;
+    internal void Refused(bool ruled)
+    {
+        if ((!_retry || ruled) && _latest is { } id)
+        {
+            Settle(id);
+        }
+    }
 
     /// <summary>Sindri said what became of an id, so the same text is a new reply from now on.</summary>
     /// <param name="id">The id.</param>
-    internal void Settle(string id) => _id = Holds(id) ? null : _id;
+    internal void Settle(string id) => _ = _pending.Remove(id);
 
-    /// <summary>Looks for the held id in what a read says.</summary>
+    /// <summary>Retires all confirmed replies.</summary>
     /// <param name="read">The read.</param>
-    /// <returns>The text when it arrived, or null.</returns>
-    internal string? Arrived(CardReplyDetailView read)
+    /// <param name="draft">What stands in the box.</param>
+    /// <returns>The text that arrived when it is the latest send or stands in the box again, or null.</returns>
+    // why: an older lost text can be typed again, and once its id is gone the next tap would send it a second time
+    internal string? Arrived(CardReplyDetailView read, string draft)
     {
-        if (_id is not { } id)
+        string? arrived = null;
+        foreach (var reply in read.Replies ?? [])
         {
-            return null;
+            if (_pending.Remove(reply.ReplyId, out var sent)
+                && (string.Equals(reply.ReplyId, _latest, StringComparison.Ordinal) || string.Equals(sent.Text, draft, StringComparison.Ordinal)))
+            {
+                arrived = string.Equals(arrived, draft, StringComparison.Ordinal) ? arrived : sent.Text;
+            }
         }
 
-        if (!(read.Replies ?? []).Any(r => string.Equals(r.ReplyId, id, StringComparison.Ordinal)))
-        {
-            return null;
-        }
-
-        _id = null;
-        return _text;
+        return arrived;
     }
 }

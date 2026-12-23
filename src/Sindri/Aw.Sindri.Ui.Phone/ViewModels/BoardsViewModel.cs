@@ -110,7 +110,12 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
-        var read = await _api.GetBoard(_address(), _boardId, CancellationToken.None).ConfigureAwait(true);
+        await ReadBoard(_boardId, generation).ConfigureAwait(true);
+    }
+
+    private async Task ReadBoard(string board, int generation)
+    {
+        var read = await _api.GetBoard(_address(), board, CancellationToken.None).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
@@ -123,8 +128,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
-        _board = read.Value.Board;
-        Problem = null;
+        (_board, Problem) = (read.Value.Board, null);
         var before = Shown;
         Show();
         if (before is not null && ReferenceEquals(before, Shown))
@@ -145,20 +149,27 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         }
 
         var columns = _board.Board.Columns ?? [];
-        _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : columns.FirstOrDefault(static c => string.Equals(c, "In Progress", StringComparison.Ordinal)) ?? (columns.Count > 0 ? columns[0] : null);
+        _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
-        List<CardFacts> facts = _column is null ? [] : Named(In(_column));
+        ShowCards(_column is null ? [] : In(_column));
+        BackLabel = $"Back to {_column}";
+        Panes.Update();
+        (Empty, EmptyHint) = Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
+    }
+
+    // The column a board opens at.
+    private static string? FirstOf(IReadOnlyList<string> columns) =>
+        columns.FirstOrDefault(static c => string.Equals(c, "In Progress", StringComparison.Ordinal)) ?? (columns.Count > 0 ? columns[0] : null);
+
+    private void ShowCards(List<CardFacts> facts)
+    {
         _cards.Follow([.. facts.Select(CardOf)], static c => c.Id);
         foreach (var (card, says) in _cards.Zip(facts))
         {
             card.Show(says);
             card.ShowWaiting(_doors.NeedsYou.Find(says.Run, says.Decisions));
         }
-
-        BackLabel = $"Back to {_column}";
-        Panes.Update();
-        (Empty, EmptyHint) = Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
     }
 
     private Task Pick(string board)
