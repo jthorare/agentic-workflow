@@ -921,6 +921,31 @@ A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wai
 
 `restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
 
+### Cleanup of finished cards
+
+The `board-pr-sweep` service clears finished cards every 5 minutes (`BoardClosedIssueSweep`). A finished column is one named Done, Merged, Shipped or Closed.
+
+1. A card whose GitHub or Linear issue is closed moves to Done. A card you reopen goes back to Done while its issue is closed, unless you turn hands-off on.
+2. A finished card on which nothing happened for 24 hours is archived where it stands (`BoardRestingCards`). It doesn't matter whether a person, a sync or a workflow moved it.
+
+The 24 hours are fixed; there is no setting. They start again with each change of the card, each link, each reply, each end of a run and each state change of a linked session.
+In a last column with another name, only a card with a closed issue is archived.
+
+These cards stay on the board:
+
+- a hands-off card, until `sindri board card hands-off <card> --off` or `remove`;
+- a card with a queued, running or waiting run;
+- a card with a failed run that started after the card entered the finished column, until you mark that run as seen;
+- a card with a session that isn't idle;
+- a card with a PR, until a stored record says that the PR is closed or merged.
+
+Without a session scan from the last minute, no card is archived in that pass.
+
+Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card restore` brings it back.
+
+The same tick marks old failed runs as seen (`BoardDoneRunsSweep`), so they leave Home and Needs you. It marks only runs that started before the card entered its finished column, and only
+after the card stood there for an hour. A run that Done itself started, such as a merge gate, stays there until you mark it as seen.
+
 ### Hands-off
 
 While a card is hands-off, Sindri starts no run bound to it and moves it nowhere on its own. Both are refused with `SND-BOARD-003`. A run is bound to the card its trigger names in `payload.cardId`. A run started by a `run_workflow` step takes the card of the run that called it.

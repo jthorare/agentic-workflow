@@ -151,9 +151,9 @@ public sealed class WorktreeCreateGateTests
     {
         private int _calls;
 
-        public string Branch => branch;
+        public string Branch { get; } = branch;
 
-        public Error? Fail => fail;
+        public Error? Fail { get; } = fail;
 
         public int Calls => Volatile.Read(ref _calls);
 

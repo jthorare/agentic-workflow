@@ -41,8 +41,8 @@ internal sealed class WorktreeCreateClaims(IWorktreeRegistry registry, IWorktree
     /// <param name="OverQuota">SND-WT-005, or null.</param>
     internal sealed record Admitted(ManagedWorktree? Held, Error? OverQuota);
 
-    /// <summary>Cancelled when the process stops: the git work of a create ends with it.</summary>
-    internal CancellationToken Stopping => gate.Stopping;
+    /// <summary>Gets the token cancelled when the process stops: the git work of a create ends with it.</summary>
+    internal CancellationToken Stopping { get; } = gate.Stopping;
 
     /// <summary>The turn of the repo's main checkout: whoever holds it runs 'git worktree add' there.</summary>
     /// <param name="repoRoot">The main checkout.</param>
