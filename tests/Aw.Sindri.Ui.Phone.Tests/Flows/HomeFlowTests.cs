@@ -41,13 +41,12 @@ public sealed class HomeFlowTests
     [Fact]
     public void A_removed_phone_shows_access_ended_at_once_and_keeps_nothing_it_had_read()
     {
-        _rig.Sindri.On("GET /sindri/events", string.Empty);
-        _rig.Sindri.PausedRoute = "GET /sindri/events";
+        var stream = HoldTheStream();
         Flow(async home =>
         {
             await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
             _rig.Http.RevokeAll();
-            _rig.Sindri.Resume.SetResult();
+            stream.SetResult();
             var ended = await _rig.Until<FailureViewModel>();
             Assert.Equal("This phone's access ended", ended.Title);
 
@@ -55,6 +54,45 @@ public sealed class HomeFlowTests
 
             Assert.NotSame(home, await _rig.Until<HomeViewModel>());
         });
+    }
+
+    // A restart of Sindri ends the stream too. The probe that follows finds nothing, which says nothing yet: only the computer's own refusal ends access.
+    [Fact]
+    public void A_stream_that_ends_because_Sindri_restarts_is_not_yet_a_lost_link()
+    {
+        var stream = HoldTheStream();
+        Flow(async home =>
+        {
+            await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
+            var asked = _rig.Http.Calls.Count;
+            _rig.Machine.SindriRunning = false;
+            stream.SetResult();
+            await _rig.Until(() => _rig.Http.Calls.Count > asked);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
+            Assert.Equal((true, null), (home.IsLive, home.Banner));
+        });
+    }
+
+    [Fact]
+    public void A_stream_that_ends_with_the_connection_leaves_the_phone_paired_and_reconnects_it()
+    {
+        var stream = HoldTheStream();
+        Flow(async home =>
+        {
+            await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
+            _rig.Transport.Drop();
+            stream.SetResult();
+            await _rig.Until(() => !home.IsLive);
+            Assert.Equal("Reconnecting to studio-mac…", home.Banner);
+            await _rig.Until(() => home.IsLive, clock: true);
+            Assert.Equal((home, 1), (_rig.App.Screen, _rig.Machine.PairsMinted));
+        });
+    }
+
+    private TaskCompletionSource HoldTheStream()
+    {
+        _rig.Sindri.On("GET /sindri/events", string.Empty);
+        return _rig.Sindri.Hold("GET /sindri/events");
     }
 
     [Fact]
