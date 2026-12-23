@@ -39,6 +39,8 @@ SANDBOX=1
 AGENT_WAKES_PER_DAY=60
 AGENT_STUCK_MINUTES=10
 # AGENT_DIR=
+# The session does not start with POST_REPORTS=1: whoever steals that token can open a request in your name. 1 allows it.
+LET_A_STOLEN_TOKEN_ORDER_THE_AGENT=0
 
 # The box refuses to run in a macOS user that holds the TestFlight release: a pull request's app in the simulator can read the
 # signing key there. Use a separate user (docs/ios/mac-box.md). 1 allows it anyway.

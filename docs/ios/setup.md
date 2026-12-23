@@ -9,7 +9,7 @@ Use this page once the Mac work is in main. Nothing here runs until you run it, 
 | Who | What runs there | What it holds |
 |---|---|---|
 | Your macOS user | The simulator, the TestFlight release | Signing key, keychain, ssh keys, your git login |
-| A second macOS user, `aw-macbox` | The Mac box | A read-only token of a second GitHub account |
+| A second macOS user, `aw-macbox` | The Mac box | A token of yours that can only read this repo |
 
 The box reads requests from GitHub and keeps its reports on the Mac. The Claude session and the reports on GitHub stay off.
 
@@ -17,7 +17,6 @@ The box reads requests from GitHub and keeps its reports on the Mac. The Claude 
 
 - Xcode from the App Store, and admin rights on the Mac.
 - Homebrew.
-- A second GitHub account for the box. Do **not** add it as a collaborator: on your repo that gives it push and merge rights.
 - For TestFlight:
   - A paid Apple Developer Program account, with the Account Holder or Admin role.
   - The app's bundle id, registered, and the app made in App Store Connect.
@@ -50,7 +49,7 @@ brew install gh
 ```
 
 4. **Your user:** System Settings > Users & Groups > Add User. Make a **Standard** account `aw-macbox`. Don't sign in to an Apple account or iCloud in it.
-5. **Second GitHub account:** make a fine-grained token with "Public repositories (read-only)". Give it nothing else.
+5. **Your GitHub account:** make a fine-grained token for this one repo. Give it read access to code, pull requests and issues, and nothing else.
 6. Switch to `aw-macbox`. Stay signed in to yours.
 7. **Box user:** put the tools on the `PATH`.
 
@@ -73,7 +72,7 @@ curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install-box.sh &&
 dotnet workload install ios
 ```
 
-10. **Box user:** sign in to GitHub with the token of step 5, never your own login.
+10. **Box user:** sign in to GitHub with the token of step 5, not with a browser sign-in: that one can push.
 
 ```bash
 gh auth login
@@ -91,7 +90,7 @@ bash scripts/ios-sim.sh --check
 bash scripts/mac/macbox.sh install
 ```
 
-13. **Box user:** in the config, set `ALLOWED_AUTHORS` to your own GitHub login, not the second account's. Set `POST_REPORTS=0`.
+13. **Box user:** in the config, set `ALLOWED_AUTHORS` to your GitHub login. Leave `POST_REPORTS=0`.
 
 ```bash
 open -e ~/.aw-macbox/config
@@ -111,7 +110,11 @@ bash scripts/mac/macbox.sh status
 gh label create for:mac
 ```
 
-To ask for a check, open a `[validate]` issue as yourself ([mac-box.md](mac-box.md)). With `POST_REPORTS=0` the issue stays open. Read the report in `aw-macbox`, in `~/.aw-macbox/runs/<commit>/report.md`, then close the issue.
+To ask for a check, open a `[validate]` issue from your user ([mac-box.md](mac-box.md)).
+
+**Where the results are.** They stay on the Mac, and the box's notifications show only in `aw-macbox`. Switch to it and run `bash ~/.aw-macbox/bin/macbox.sh status`. The report and the pictures are in `~/.aw-macbox/runs/<commit>`. Then close the issue.
+
+**Optional: results on GitHub.** Set `POST_REPORTS=1` and give the token write access to issues. Risk: whoever steals that token can open issues in your name. Never use it with the Claude session on.
 
 ## C. TestFlight (your user)
 
@@ -149,14 +152,15 @@ The release runs main's code with your key. Whoever can merge to main can use it
 
 | Thing | Off until | Recommendation |
 |---|---|---|
-| Reports, labels and closing on GitHub | `POST_REPORTS=1` | Off. It needs a token that can write as you, or a collaborator |
+| Reports, labels and closing on GitHub | `POST_REPORTS=1` | Off |
 | Tapping through the app | `WALK=1` | Off until one run on your Mac works |
 | Pictures read by Claude | `AGENT_REVIEW=1` | Off |
 | The Claude session | `macbox.sh agent start` | Off |
+| The Claude session with reports on | `LET_A_STOLEN_TOKEN_ORDER_THE_AGENT=1` | Off |
 | Box and release in one user | `LET_PR_APPS_READ_MY_RELEASE_KEY=1` | Off. Without it the box and the hourly install refuse |
 | Hourly TestFlight | `ios-release-agent.sh install` | Only after one upload by hand |
 
-**If you turn the Claude session on:** it runs in the box's user. A pull request's app can read that user's Claude login and use your Claude plan. The session can't push to GitHub, so don't give that user a login that can.
+**If you turn the Claude session on:** it runs in the box's user. A pull request's app can read that user's Claude login and use your Claude plan. The session can't push to GitHub, so don't give that user a login that can. It refuses to start with `POST_REPORTS=1`.
 
 ## The limits
 
@@ -176,6 +180,9 @@ The box, in `aw-macbox`:
 - [ ] With your user in front, a job still builds and takes pictures.
 - [ ] After a restart and a new sign-in of `aw-macbox`, `status` says `box: runs`.
 - [ ] `ls /Users/<your user>/` says `Permission denied`.
+- [ ] `selftest` shows no warning that the token can push. It can't tell for a fine-grained token, so check the next line too.
+- [ ] On GitHub, the token's page shows read access only: no "Read and write" line.
+- [ ] A job runs with the read-only token: it reads the request and builds.
 
 The box's sandbox. `selftest` writes the profile. Run each line in `aw-macbox` after `P=~/.aw-macbox/job.sb`:
 

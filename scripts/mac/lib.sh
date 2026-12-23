@@ -34,6 +34,7 @@ load_config() {
   test_projects=$(aw_conf "$CONF" TEST_PROJECTS); walk=$(aw_conf "$CONF" WALK 0)
   post_reports=$(aw_conf "$CONF" POST_REPORTS 0); agent_review=$(aw_conf "$CONF" AGENT_REVIEW 0); sandbox=$(aw_conf "$CONF" SANDBOX 1)
   let_apps_read_key=$(aw_conf "$CONF" LET_PR_APPS_READ_MY_RELEASE_KEY 0)
+  let_token_order_agent=$(aw_conf "$CONF" LET_A_STOLEN_TOKEN_ORDER_THE_AGENT 0)
   main_hours=$(num MAIN_EVERY_HOURS 24); poll=$(num POLL 120); min_free=$(num MIN_FREE_GB 20); keep_runs=$(num KEEP_RUNS 20)
   build_min=$(num BUILD_MINUTES 60); test_min=$(num TEST_MINUTES 30); settle=$(num SETTLE_SECONDS 8)
   dev=$(aw_conf "$CONF" DEVELOPER_DIR); if [ -n "$dev" ]; then export DEVELOPER_DIR="$dev"; fi

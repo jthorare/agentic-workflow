@@ -233,6 +233,14 @@ agent_show() { # the item in hand, as data. A request: its text and what allowed
 }
 
 # ---- start, stop, status ----
+# POST_REPORTS=1 takes a token that can write issues. A PR's app can steal it and open an issue in the owner's name, which the
+# agent takes as a request. So the two do not go together unless the owner says so.
+AGENT_RISK="with the agent on, a pull request's app in the simulator can read this user's Claude login, and whoever steals a token that can write issues can give the agent orders"
+agent_allowed() {
+  [ "$post_reports" != 1 ] || [ "$let_token_order_agent" = 1 ] && return 0
+  echo "no agent with POST_REPORTS=1: a stolen token can then give the agent orders. Set POST_REPORTS=0 in $CONF and use a token that can only read, or set LET_A_STOLEN_TOKEN_ORDER_THE_AGENT=1 there"
+  return 1
+}
 session_up() { local p s; read -r p s <<<"$(aget pid)"; [ -n "${p:-}" ] && kill -0 "$p" 2>/dev/null && [ "$(aw_started "$p")" = "$s" ]; }
 attach() { echo "tmux -S $SOCK attach"; }
 write_settings() { # hooks for this session only, and rules that take away: nothing here allows anything
@@ -274,6 +282,8 @@ owner_only() { [ "${AW_MACBOX_AGENT:-}" != 1 ] || { echo "only the owner starts 
 agent_start() {
   local t k
   owner_only || return 1
+  agent_allowed || return 1
+  echo "$AGENT_RISK"
   for t in claude tmux; do command -v $t >/dev/null 2>&1 || { echo "$t is not on PATH"; return 1; }; done
   [ -f "$BOX" ] || { echo "not installed: bash scripts/mac/macbox.sh install"; return 1; }
   mkdir -p "$A"; chmod 700 "$A"

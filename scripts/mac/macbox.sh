@@ -186,6 +186,7 @@ start() {
   need_authors
   may_run_prs || die "$(shared_text)"
   shared_warnings
+  if [ -f "$A/on" ]; then agent_allowed || exit 1; echo "$AGENT_RISK"; fi
   # launchd starts an agent with a bare PATH: give it the folders the tools are in now
   for t in git gh dotnet python3 xcodebuild claude tmux; do
     d=$(command -v "$t") || { case $t in claude | tmux) continue ;; esac; die "$t is not on PATH"; }

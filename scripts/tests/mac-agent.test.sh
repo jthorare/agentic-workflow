@@ -63,6 +63,13 @@ check "hooks come from its own settings file" grep -qF -- "\"--settings\", \"$A/
 check "that file allows nothing and turns bypass off" jq -e '.permissions | (has("allow") | not) and .defaultMode == "default" and .disableBypassPermissionsMode == "disable" and (.deny | length) > 5' "$A/settings.json"
 check "its folder is private" test -n "$(find "$A" -maxdepth 0 -perm 700)"; box agent start; expect "a second start starts nothing" 0 "already runs"; check "one Claude" test "$(wc -l <"$C/args")" -eq 1
 
+L=LET_A_STOLEN_TOKEN_ORDER_THE_AGENT
+box agent start; expect "start says what the agent risks" 0 "Claude login" "give the agent orders"
+box start; expect "so does the box's start while the agent is on" 0 "give the agent orders"
+conf POST_REPORTS 1; box agent start; expect "no agent next to a token that writes issues" 1 "POST_REPORTS=1" "$L=1"; box start; expect "nor does the box start" 1 "POST_REPORTS=1"
+box agent stop; : >"$C/args"; box agent start; expect "nor a fresh agent" 1 "POST_REPORTS=1"; check_not "no Claude" test -s "$C/args"; box start; expect "with the agent off the box starts and posts" 0 "started"
+conf "$L" 1; box agent start; expect "the owner may allow it" 0 "give the agent orders"; box agent stop; conf "$L" 0; conf POST_REPORTS 0; box uninstall; fresh
+
 echo "== what is next"
 box next; expect "nothing, no watcher" 0 "Start the watcher"; watcher; box next; expect "nothing, a watcher" 0 "wait"; lacks "and only that" "macbox.sh"
 fresh; issue 4 "[validate] main" owner; issue 5 "look; \$(touch $T/ran)" stranger; issue 6 "renamed" owner '{"renames":1}'; issue 7 "edited" owner '{"editor":{"login":"stranger"}}'; box next
