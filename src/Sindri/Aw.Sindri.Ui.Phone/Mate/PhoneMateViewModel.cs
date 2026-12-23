@@ -207,10 +207,11 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     {
         var replaced = _status is null || !Is(_status, status.State);
         _status = status;
-        _failed = replaced ? null : _failed;   // a failed start is said until the Mate's state changes or the next try
-        Message = status.State switch
+        // why: the computer stops the old Mate before it starts the new one, so "stopped" after a failed try must not hide why it failed
+        _failed = replaced && Is(status, "running") ? null : _failed;   // said until the Mate comes to run or the next try
+        Message = _failed ?? status.State switch
         {
-            "running" => _failed ?? string.Empty,
+            "running" => string.Empty,
             "stale" => Stale,
             _ => Stopped,
         };

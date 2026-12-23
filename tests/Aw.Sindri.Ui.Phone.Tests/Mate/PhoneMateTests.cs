@@ -112,6 +112,28 @@ public sealed class PhoneMateTests
         Assert.Equal(0, _restarts);
     }
 
+    // the computer stops the old Mate first, so a failed restart reads "stopped": that must not hide why it failed
+    [Theory]
+    [InlineData("running")]
+    [InlineData("stopped")]
+    public async Task A_failed_start_or_restart_stays_said_while_the_mate_reads_stopped(string before)
+    {
+        _status = Status(before);
+        _restarted = _lost;
+        using var mate = Mate();
+        mate.Shown(on: true);
+        await mate.Refresh(Cancel);
+        await mate.Act.Run();
+        _status = Status("stopped");
+        await mate.Confirm.Run();
+
+        await mate.Refresh(Cancel);
+        Assert.Contains("not running", mate.Message, StringComparison.Ordinal);
+        _status = Status("running");
+        await mate.Refresh(Cancel);
+        Assert.Empty(mate.Message);
+    }
+
     [Fact]
     public async Task A_failed_restart_is_said_and_not_sent_again()
     {
