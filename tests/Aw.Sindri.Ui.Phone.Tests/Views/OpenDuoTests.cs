@@ -267,6 +267,27 @@ public sealed class OpenDuoTests : IDisposable
         window.Close();
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Opening_the_phone_keeps_the_question_in_front_of_you_with_long_ones_above(bool typing) => OnUi(async () =>
+    {
+        var (window, _) = await NeedsYou(Closed, [.. Enumerable.Range(1, 8).Select(static n => Asked(n, _long))]);
+        var box = Shown<TextBox>(window)[3];
+        box.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        if (typing)
+        {
+            Assert.True(box.Focus());
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Resize(window, Open);
+
+        Assert.Equal(3, RowButtons(window).FindIndex(static b => b.Classes.Contains("on")));
+        window.Close();
+    });
+
     [Fact]
     public Task The_first_card_follows_the_pills_closely_on_the_closed_phone() => OnUi(async () =>
     {
