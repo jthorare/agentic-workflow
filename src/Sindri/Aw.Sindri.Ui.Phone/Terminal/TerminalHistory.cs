@@ -18,6 +18,9 @@ internal sealed class TerminalHistory
     private readonly Func<double> _rowHeight;
     private readonly Action<string> _send;
     private readonly Action _live;
+    private readonly Action<string?> _say;
+    private bool? _fullScreen;   // whether the program on screen fills it; null while no picture is live
+    private bool _told;
     private int _shown;   // the rows back the picture on screen was drawn for; 0 is live
     private int _oldest;   // how many rows back there are
     private int _asked;
@@ -31,10 +34,11 @@ internal sealed class TerminalHistory
     /// <param name="scroll">Pans the picture.</param>
     /// <param name="rowHeight">Gives the height of a row now.</param>
     /// <param name="send">Sends a message to the computer.</param>
+    /// <param name="say">Puts a sentence above the terminal, or takes it away with null.</param>
     /// <param name="live">Told when the view goes back to live, so that it follows the cursor again.</param>
-    internal TerminalHistory(Control content, ScrollViewer scroll, Func<double> rowHeight, Action<string> send, Action live)
+    internal TerminalHistory(Control content, ScrollViewer scroll, Func<double> rowHeight, Action<string> send, Action<string?> say, Action live)
     {
-        (_scroll, _rowHeight, _send, _live) = (scroll, rowHeight, send, live);
+        (_scroll, _rowHeight, _send, _say, _live) = (scroll, rowHeight, send, say, live);
 
         // why: the scroll view's own recognizer ignores a finger that moves down from the top edge. This one has no edges, and is asked first
         content.GestureRecognizers.Add(new ScrollGestureRecognizer { CanHorizontallyScroll = true, CanVerticallyScroll = true, IsScrollInertiaEnabled = true });
@@ -65,9 +69,21 @@ internal sealed class TerminalHistory
     internal bool Away => _shown > 0;
 
     /// <summary>Takes in where a picture was drawn. The computer moves it along with new output, and to 0 for a key or a full-screen program.</summary>
-    /// <param name="back">The rows back it was drawn for.</param>
+    /// <param name="grid">The picture.</param>
     /// <param name="oldest">How many rows back there are.</param>
-    internal void Drawn(int back, int oldest)
+    internal void Drawn(TerminalGrid grid, int oldest)
+    {
+        if (_told && (oldest > 0 || grid.AlternateScreen != _fullScreen))
+        {
+            _told = false;
+            _say(null);
+        }
+
+        _fullScreen = grid.AlternateScreen;
+        Place(grid.Back, oldest);
+    }
+
+    private void Place(int back, int oldest)
     {
         // why: the computer moves its place by the new rows, so what a finger still on the glass asks for next must count them
         _asked = _asked > 0 ? Math.Clamp(_asked + Math.Max(0, oldest - _oldest), 0, oldest) : 0;
@@ -91,14 +107,21 @@ internal sealed class TerminalHistory
     internal void Reset()
     {
         GoLive();
-        Drawn(back: 0, oldest: 0);
+        Place(back: 0, oldest: 0);
+        (_fullScreen, _told) = (null, false);
     }
 
     private void Swiped(ScrollGestureEventArgs e)
     {
         var row = _rowHeight();
-        if (e.Id == _over || _oldest == 0 || row <= 0)
+        if (e.Id == _over || row <= 0)
         {
+            return;
+        }
+
+        if (_oldest == 0)
+        {
+            SayNone(e);
             return;
         }
 
@@ -122,6 +145,17 @@ internal sealed class TerminalHistory
         var rows = (int)(_rest / row);
         _rest -= rows * row;
         Ask(Math.Clamp(_asked + rows, 0, _oldest));
+    }
+
+    // why: a swipe that does nothing looks broken. A Rex block never has older lines. For a full-screen program the computer would turn a swipe into arrow keys
+    // when the program takes no mouse, and a picture doesn't say whether it does
+    private void SayNone(ScrollGestureEventArgs e)
+    {
+        if (!_told && _fullScreen is { } full && e.Delta.Y < 0 && Math.Abs(e.Delta.Y) > Math.Abs(e.Delta.X) && _scroll.Offset.Y <= 0)
+        {
+            _told = true;
+            _say(full ? "This program fills the screen. Scroll it on the computer." : "No older lines here.");
+        }
     }
 
     private void Ask(int back)

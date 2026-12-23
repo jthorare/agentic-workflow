@@ -64,7 +64,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         layout.Children.Add(_typing.Question);
         var touched = new Panel { Background = Brushes.Transparent, Children = { _pane } };   // why: the pane feels a finger only where it draws
         _scroll = new ScrollViewer { Content = touched, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
-        _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, () => _follow = true);
+        _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, Say, () => _follow = true);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         layout.Children.Add(new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } });
         _scroll.Tapped += (_, _) => _typing.Input.Box.Focus();
@@ -127,7 +127,7 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     private void Draw(TerminalGrid grid, int older)
     {
-        _history.Drawn(grid.Back, older);
+        _history.Drawn(grid, older);
         (_grid, _pane.Dimmed) = (grid, false);
         Fit();
         Follow();
