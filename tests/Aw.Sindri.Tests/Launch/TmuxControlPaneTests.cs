@@ -295,8 +295,7 @@ public sealed class TmuxControlPaneTests : IDisposable
     private TmuxHostOptions Wrapper(string line)
     {
         var script = Path.Combine(_tmux.Scratch, "tmux-wrapper.sh");
-        File.WriteAllText(script, "#!/bin/sh\n" + line + "\nexec tmux \"$@\"\n");
-        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _ = ExecutableScript.Write(script, line + "\nexec tmux \"$@\"\n");
         return _tmux.Options with { Executable = script };
     }
 
