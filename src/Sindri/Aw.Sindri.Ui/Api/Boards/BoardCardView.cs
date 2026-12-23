@@ -8,6 +8,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="RexBlocks">The Rex blocks those sessions run in; null or empty when none runs in Rex, and Open in Rex stays off.</param>
 /// <param name="Decisions">The open decision ids waiting on the owner for this card; null or empty when none.</param>
 /// <param name="LatestRun">The latest live workflow run bound to this card; null when none.</param>
+/// <param name="WorkingSessions">How many of the sessions are running now.</param>
 internal sealed record BoardCardView(
     BoardCardRowView Card,
     BoardPrStatusView? Pr = null,
@@ -15,4 +16,5 @@ internal sealed record BoardCardView(
     IReadOnlyList<string>? Sessions = null,
     IReadOnlyList<string>? RexBlocks = null,
     IReadOnlyList<string>? Decisions = null,
-    BoardCardRunSummaryView? LatestRun = null);
+    BoardCardRunSummaryView? LatestRun = null,
+    int WorkingSessions = 0);

@@ -16,7 +16,11 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     private readonly PrivateTmux _tmux = new();
     private readonly PauseClock _clock = new();
 
-    public void Dispose() => _tmux.Dispose();
+    public void Dispose()
+    {
+        _tmux.Dispose();
+        _clock.Dispose();
+    }
 
     [Fact]
     public async Task Enter_is_sent_only_after_the_pause()
@@ -24,10 +28,12 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         var (host, log) = Recording();
 
         var send = host.SendReply(_session, "hello", CancellationToken.None).AsTask();
-        await _clock.Paused.WaitAsync(TestContext.Current.CancellationToken);
+        await _clock.Paused();
         _clock.Advance(TimeSpan.FromMilliseconds(499));
         Expect.True(!send.IsCompleted && Keys(log).Length == 1);
         _clock.Advance(TimeSpan.FromMilliseconds(1));
+        await _clock.Paused();
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
 
         Expect.Equal(CardReplySend.Sent, await send);
         Expect.True(Keys(log) is [var typed, var entered] && typed.EndsWith("-l -- hello", StringComparison.Ordinal) && entered.EndsWith(" Enter", StringComparison.Ordinal));
@@ -40,11 +46,50 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         using var stop = new CancellationTokenSource();
 
         var send = host.SendReply(_session, "hello", stop.Token).AsTask();
-        await _clock.Paused.WaitAsync(TestContext.Current.CancellationToken);
+        await _clock.Paused();
         await stop.CancelAsync();
 
         Expect.Equal(CardReplySend.Unknown, await send);
         _ = Assert.Single(Keys(log));
+    }
+
+    // screens as Codex 0.179 drew them; the Claude Code ones use its '❯' mark in the same frame
+    [Theory]
+    [InlineData("───\n› Ask Codex to do anything\n───\n  model · dir · hello there\n", CardReplySend.Sent)]
+    [InlineData("› hello there\n───\n❯ \n───\n", CardReplySend.Sent)]
+    [InlineData("───\n› hello there\n\n───\n  model · dir\n", CardReplySend.Unknown)]
+    [InlineData("───\n❯ hello\n  there\n───\n", CardReplySend.Unknown)]
+    [InlineData("───\n› [Pasted Content 1500 chars]\n───\n", CardReplySend.Unknown)]
+    [InlineData("› 1. fix it\n  2. test it\n\n───\n› \n───\n", CardReplySend.Sent)]
+    [InlineData("❯ 1. fix it\n\n───\n❯ \n───\n", CardReplySend.Sent)]
+    [InlineData("│ > hello there │\n", CardReplySend.Unchecked)]
+    [InlineData("\u203a 1. fix it\n  2. test it\n\n  Done.\n\n\u203a \n  model \u00b7 dir\n", CardReplySend.Unchecked)]   // an input box with no rule
+    public async Task A_reply_is_sent_only_when_the_input_box_let_go_of_it(string screen, CardReplySend expected)
+    {
+        var (host, _) = Recording(screen);
+
+        var send = host.SendReply(_session, "hello there", CancellationToken.None).AsTask();
+        for (var pause = 0; pause < 2; pause++)
+        {
+            await _clock.Paused();
+            _clock.Advance(TimeSpan.FromMilliseconds(500));
+        }
+
+        Assert.Equal(expected, await send);
+    }
+
+    // Claude Code's permission prompt and Codex's approval prompt
+    [Theory]
+    [InlineData("───\n Bash command\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n")]
+    [InlineData("│ Do you want to proceed?  │\n│ ❯ 1. Yes               │\n")]
+    [InlineData("  Would you like to run the following command?\n\n› 1. Yes, proceed (y)\n  2. No\n")]
+    public async Task Nothing_is_typed_while_the_agent_asks_to_pick_an_option(string screen)
+    {
+        var (host, log) = Recording(screen);
+
+        Expect.Equal(CardReplySend.Asking, await host.SendReply(_session, "hello there", CancellationToken.None));
+        Expect.True(!await host.SendLine(_session, "carry on", CancellationToken.None));
+        Assert.Empty(Keys(log));
     }
 
     [Fact]
@@ -55,7 +100,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         var host = new TmuxSessionHost(_tmux.Options, _clock);
 
         var send = host.SendLine(_session, "carry on;", CancellationToken.None).AsTask();
-        await _clock.Paused.WaitAsync(TestContext.Current.CancellationToken);
+        await _clock.Paused();
         _clock.Advance(TimeSpan.FromMilliseconds(500));
 
         Expect.True(await send);
@@ -69,24 +114,28 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
 
     private static string[] Keys(string log) => [.. File.ReadAllLines(log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))];
 
-    private (TmuxSessionHost Host, string Log) Recording()
+    private (TmuxSessionHost Host, string Log) Recording(string screen = "───\n› \n───\n")
     {
+        var shown = Path.Combine(_tmux.Scratch, "screen");
+        File.WriteAllText(shown, screen);
         var log = Path.Combine(_tmux.Scratch, "calls");
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
-        _ = ExecutableScript.Write(script, "printf '%s\\n' \"$*\" >> '" + log + "'\ncase \" $* \" in *\" display-message \"*) echo '0 0';; esac\n");
+        _ = ExecutableScript.Write(script, "printf '%s\\n' \"$*\" >> '" + log + "'\ncase \" $* \" in *\" display-message \"*) echo '0 0';; *\" capture-pane \"*) cat '" + shown + "';; esac\n");
         return (new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch"), _clock), log);
     }
 
-    private sealed class PauseClock : FakeTimeProvider
+    private sealed class PauseClock : FakeTimeProvider, IDisposable
     {
-        private readonly TaskCompletionSource _paused = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly SemaphoreSlim _pauses = new(0);
 
-        public Task Paused => _paused.Task;
+        public void Dispose() => _pauses.Dispose();
+
+        public Task Paused() => _pauses.WaitAsync(TestContext.Current.CancellationToken);
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
-            _ = _paused.TrySetResult();
+            _ = _pauses.Release();
             return timer;
         }
     }

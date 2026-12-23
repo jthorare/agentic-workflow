@@ -90,13 +90,20 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
   </Style>
-  <Style Selector="Button.phone.tab Border.tab-mark">
+  <Style Selector="Button.phone.tab Path.tab-icon">
     <Setter Property="Width" Value="22" />
     <Setter Property="Height" Value="22" />
-    <Setter Property="CornerRadius" Value="{DynamicResource Radius.SM}" />
-    <Setter Property="BorderThickness" Value="2" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.InkSubtle}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="StrokeLineCap" Value="Round" />
   </Style>
   <Style Selector="Button.phone.tab.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
-  <Style Selector="Button.phone.tab.on Border.tab-mark"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Button.phone.tab.on Path.tab-icon"><Setter Property="Stroke" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Button.phone.tab Border.badge TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Canvas}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
 </Styles>

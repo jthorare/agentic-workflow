@@ -144,6 +144,16 @@ internal static class BoardEndpoints
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
         });
+        return MapCardDetailsWrite(group);
+    }
+
+    private static RouteGroupBuilder MapCardDetailsWrite(RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/board-cards/details", static async Task<IResult> (SetBoardCardDetailsRequest request, string? fence, IService<SetBoardCardDetailsRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
+        });
         return group;
     }
 

@@ -18,10 +18,11 @@ public interface ICardReplyAttempt : IDisposable
 
     /// <summary>Records the delivered text and frees the destination.</summary>
     /// <param name="text">The text.</param>
+    /// <param name="unconfirmed">True when nothing proves that the agent took it.</param>
     /// <param name="grant">The held lease.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The append.</returns>
-    public ValueTask<Result<LedgerAppend>> Confirm(string text, LeaseGrant grant, CancellationToken cancellationToken);
+    public ValueTask<Result<LedgerAppend>> Confirm(string text, bool unconfirmed, LeaseGrant grant, CancellationToken cancellationToken);
 
     /// <summary>Records a proven refusal and frees the destination.</summary>
     /// <param name="code">The reason.</param>

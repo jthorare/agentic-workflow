@@ -39,13 +39,20 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
 
             if (ended.Value is { } terminal)
             {
-                var code = string.Equals(type, EventTypes.BoardCardReplyRejected, StringComparison.Ordinal) && events.Payload<BoardCardReplyRejected>(terminal) is { IsSuccess: true } rejected
-                    ? rejected.Value.Code : null;
-                return Results.Success<SavedCardReply?>(new SavedCardReply(request.Value, type, code));
+                return Results.Success<SavedCardReply?>(Ended(request.Value, type, terminal));
             }
         }
 
         return Results.Success<SavedCardReply?>(new SavedCardReply(request.Value, Outcome: null, Code: null));
+    }
+
+    // the refusal's reason, or whether the reply was proven
+    private SavedCardReply Ended(BoardCardReplyRequested request, string type, LedgerEvent terminal)
+    {
+        var code = string.Equals(type, EventTypes.BoardCardReplyRejected, StringComparison.Ordinal) && events.Payload<BoardCardReplyRejected>(terminal) is { IsSuccess: true } rejected
+            ? rejected.Value.Code : null;
+        var unconfirmed = string.Equals(type, EventTypes.BoardCardReplied, StringComparison.Ordinal) && events.Payload<BoardCardReplied>(terminal) is { IsSuccess: true, Value.Unconfirmed: true };
+        return new SavedCardReply(request, type, code) { Unconfirmed = unconfirmed };
     }
 
     public async ValueTask<Result<BoardCardReplyRequested?>> Pending(BoardCardId card, CancellationToken cancellationToken)
@@ -77,7 +84,8 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
         public ValueTask<Result<LedgerAppend>> Claim(string canonical, string fingerprint, long resolvedThrough, LeaseGrant grant, CancellationToken cancellationToken) =>
             held.Claim(new ReplyDestination(canonical, fingerprint, resolvedThrough), grant, cancellationToken);
 
-        public ValueTask<Result<LedgerAppend>> Confirm(string text, LeaseGrant grant, CancellationToken cancellationToken) => held.Confirm(text, grant, cancellationToken);
+        public ValueTask<Result<LedgerAppend>> Confirm(string text, bool unconfirmed, LeaseGrant grant, CancellationToken cancellationToken) =>
+            held.Confirm(text, unconfirmed, grant, cancellationToken);
 
         public ValueTask<Result<LedgerAppend>> Reject(string code, LeaseGrant grant, CancellationToken cancellationToken) => held.Reject(code, grant, cancellationToken);
 

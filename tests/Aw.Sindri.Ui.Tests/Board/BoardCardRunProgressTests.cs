@@ -87,6 +87,20 @@ public sealed class BoardCardRunProgressTests
     }
 
     [Fact]
+    public void A_failing_pull_request_does_not_hide_the_question_of_a_waiting_run()
+    {
+        var t0 = BoardSamples.Noon;
+        var ports = new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(null), static (_, _) => Task.FromResult(false), Clock: new FakeTimeProvider(t0.AddMinutes(19)));
+
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_wait", "To Do", "Interview", BoardSamples.Pr(40, ci: "fail")) with { LatestRun = RunningSample(t0) with { Status = "waiting", WaitingQuestion = "Unblock?" } },
+            ports);
+
+        Assert.Equal((false, true, "Waiting for you: Unblock?"), (card.IsFailed, card.IsWaiting, card.StatusLine));
+        Assert.Contains(card.Chips, static c => c.Text.Contains("fail", StringComparison.OrdinalIgnoreCase));   // the failure stays on its chip
+    }
+
+    [Fact]
     public void Waiting_and_completed_runs_and_board_signature_reflect_step_progress()
     {
         var t0 = BoardSamples.Noon;

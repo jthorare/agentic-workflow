@@ -37,6 +37,7 @@ internal static class BoardRows
         Card("ReopenBoardCard", typeof(ReopenBoardCardRequest), "/sindri/board-cards/reopen", "sindri board card reopen <card> --reason <text> [--revert-pr <pr>] [--version <n>]"),
         Card("ArchiveBoardCard:remove", typeof(ArchiveBoardCardRequest), "/sindri/board-cards/archive", "sindri board card remove <card> [--version <n>]") with { Variant = "remove" },
         Card("ArchiveBoardCard:restore", typeof(ArchiveBoardCardRequest), "/sindri/board-cards/archive", "sindri board card restore <card> [--version <n>]") with { Variant = "restore" },
+        Card("SetBoardCardDetails", typeof(SetBoardCardDetailsRequest), "/sindri/board-cards/details", "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]"),
         Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> [--on] [--off] [--version <n>]"),
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
         Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),

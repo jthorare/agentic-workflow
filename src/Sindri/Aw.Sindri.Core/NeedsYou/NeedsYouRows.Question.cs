@@ -29,7 +29,7 @@ public static partial class NeedsYouRows
         var reason = new List<string> { $"Answer {question.Run.Value}/{question.Node.Value}" + (question.Item is { } item ? $" item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}." : ".") };
         if (question.Choices.Count > 0)
         {
-            reason.Add("Choices: " + string.Join(", ", question.Choices) + ".");
+            reason.Add("Choices: " + string.Join(", ", question.Choices) + (question.FreeText ? ", or your own words." : "."));
         }
 
         if (question.TimeoutAt is { } deadline)

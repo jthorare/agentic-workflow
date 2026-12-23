@@ -131,6 +131,13 @@ internal partial interface ISindriApi
     /// <returns>The updated card or an error.</returns>
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/board-cards/details: saves a card's notes, priority, due date and labels.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="body">The card and the fields that changed.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated card or an error.</returns>
+    public Task<Result<BoardCardChangedResult>> SetBoardCardDetails(Uri api, SetBoardCardDetailsBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/board-cards/archive: removes a card from its board, or restores it.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="card">The card's id.</param>
