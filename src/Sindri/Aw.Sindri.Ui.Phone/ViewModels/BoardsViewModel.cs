@@ -145,12 +145,20 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
-        ShowCards(_radar ? Left() : _column is null ? [] : In(_column));
-        BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
+        ShowCards(Listed());
         Panes.Update();
+        ShowWords();
+    }
+
+    // What the page and an empty list say. They follow the list that shows now.
+    private void ShowWords()
+    {
+        BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
         Gone = Panes.IsGone ? Gone : GoneNow;
         (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
     }
+
+    private List<CardFacts> Listed() => _radar ? Left() : _column is null ? [] : In(_column);
 
     // The column a board opens at.
     private static string? FirstOf(IReadOnlyList<string> columns) =>
