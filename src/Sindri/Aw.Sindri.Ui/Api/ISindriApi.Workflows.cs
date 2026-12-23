@@ -104,9 +104,10 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="runId">The ended run.</param>
     /// <param name="fromNode">The step to run first again.</param>
+    /// <param name="carryOn">True finishes a lost or interrupted agent step on its saved branch; false starts the step over.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>What the re-run became, a refusal as served (SND-GRAPH-125 for a run not ended, 126 when an earlier step failed, 108 when an output was cut), or SND-UI-002/003.</returns>
-    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken);
+    /// <returns>What the re-run became, a refusal as served (SND-GRAPH-125 for a run not ended, 126 when an earlier step failed, 108 when an output was cut, 136 for a step that can't be continued), or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, bool carryOn, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflow-runs/{run}/seen: the owner opened an ended run or dismissed its note, so a failed run leaves Home and the run's notes leave Needs you. Sent once per open of the run page and once per Dismiss.</summary>
     /// <param name="api">The base URL.</param>

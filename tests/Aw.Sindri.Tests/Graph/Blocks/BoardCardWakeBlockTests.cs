@@ -1,0 +1,110 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Host;
+using Aw.Sindri.Testing.Boards;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Tests.Graph.Blocks;
+
+/// <summary>The 'board_card_wake' node (issue 5979): what it hands its port, the output it leaves by, and that a test run wakes nobody.</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardWakeBlockTests
+{
+    private static readonly BoardCardId _card = BoardCardId.From("crd-1");
+
+    private readonly FakeBoardWakePort _port = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static JsonObject Config(string pr = "Acme/Api#42", string sha = "abc1234") => new() { ["pr"] = pr, ["headSha"] = sha };
+
+    [Theory]
+    [InlineData(true, "told")]
+    [InlineData(false, "start")]
+    public async Task Leaves_by_the_branch_the_port_names_and_says_why(bool agentRunning, string branch)
+    {
+        _port.Put("acme/api#42", _card, new BoardWakeCase(AgentRunning: agentRunning));
+        var context = BlockFakes.Context(Config());
+
+        var done = await new BoardCardWakeBlock(_port).Execute(context, Token);
+
+        Assert.Equal(new BoardWakeAsk(context.RunId, context.Node, "acme/api#42", "abc1234"), Assert.Single(_port.Asked));
+        Assert.Equal([branch], done.Value.Taken, StringComparer.Ordinal);
+        Assert.Equal(branch, done.Value.Outputs["outcome"]?.GetValue<string>());
+        Assert.Equal("crd-1", done.Value.Outputs["cardId"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_pull_request_without_a_card_succeeds_by_skip()
+    {
+        var done = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(Config()), Token);
+
+        Assert.Equal(["skip"], done.Value.Taken, StringComparer.Ordinal);
+        Assert.Equal(string.Empty, done.Value.Outputs["cardId"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Says_in_its_output_that_the_run_has_to_ask_again()
+    {
+        _port.Put("acme/api#42", _card, new BoardWakeCase());
+        _port.BusyFor = 1;
+        var block = new BoardCardWakeBlock(_port);
+
+        var busy = await block.Execute(BlockFakes.Context(Config()), Token);
+        var free = await block.Execute(BlockFakes.Context(Config()), Token);
+
+        Assert.True(busy.Value.Outputs["askAgain"]?.GetValue<bool>());
+        Assert.False(free.Value.Outputs["askAgain"]?.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("not a pull request", "abc1234")]
+    [InlineData("acme/api#42", "abc1234; rm")]   // the commit goes into the line an agent reads
+    [InlineData("acme/api#42", "")]
+    public async Task A_bad_value_never_reaches_the_port(string pr, string sha)
+    {
+        var failed = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(Config(pr, sha)), Token);
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, failed.Error.Code);
+        Assert.Empty(_port.Asked);
+    }
+
+    [Fact]
+    public void The_config_takes_values_or_references_and_needs_both()
+    {
+        var block = new BoardCardWakeBlock(_port);
+
+        Assert.Empty(block.CheckConfig(Config()));
+        Assert.Empty(block.CheckConfig(Config("{{checks.repo}}#{{checks.number}}", "{{checks.headSha}}")));
+        Assert.Equal(["pr", "headSha"], block.CheckConfig([]).Select(static p => p.Field), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_test_run_of_the_host_composition_records_the_wake_and_calls_nothing()
+    {
+        _port.Put("acme/api#42", _card, new BoardWakeCase(AgentRunning: true));
+        var services = Composition.Compose(new ServiceCollection(), static _ => null, new FakeTimeProvider());
+        _ = services.Replace(ServiceDescriptor.Singleton<IBoardWakePort>(_port));
+        await using var provider = services.BuildServiceProvider();
+        var block = Assert.IsType<BoardCardWakeBlock>(provider.GetRequiredService<GraphBlockRegistry>().Find(BoardCardWakeBlock.TypeName));
+
+        var lines = GraphTestRecorder.Begin();
+        try
+        {
+            var done = await block.Execute(BlockFakes.Context(Config()), Token);
+
+            Assert.Equal(["skip"], done.Value.Taken, StringComparer.Ordinal);
+            Assert.Contains("would have: wake the agent", Assert.Single(lines), StringComparison.Ordinal);
+            Assert.Empty(_port.Asked);
+        }
+        finally
+        {
+            GraphTestRecorder.End();
+        }
+    }
+}

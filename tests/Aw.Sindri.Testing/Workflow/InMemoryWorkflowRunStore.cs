@@ -18,6 +18,9 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     /// <summary>Gets or sets an error <see cref="InFlight(CancellationToken)"/> answers with instead of listing (a test makes the read fail); null lists.</summary>
     public Error? InFlightFault { get; set; }
 
+    /// <summary>Gets or sets work to finish before the next read of all open runs.</summary>
+    public Func<Task>? BeforeInFlight { get; set; }
+
     private readonly List<WorkflowRun> _runs = [];
     private readonly Dictionary<WorkflowId, DateTimeOffset> _ticks = [];
     private readonly Dictionary<(WorkflowRunId Run, NodeId Node, int Item), NodeRun> _nodeRuns = [];
@@ -159,11 +162,17 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(CancellationToken cancellationToken)
     {
+        if (BeforeInFlight is { } finish)
+        {
+            BeforeInFlight = null;
+            await finish().ConfigureAwait(false);
+        }
+
         if (InFlightFault is { } fault)
         {
-            return Done<IReadOnlyList<WorkflowRun>>(fault);
+            return fault;
         }
 
         lock (_gate)
@@ -172,7 +181,7 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
                 .Where(static r => r.Status is WorkflowRunStatus.Queued or WorkflowRunStatus.Running or WorkflowRunStatus.Waiting)
                 .OrderBy(static r => r.StartedAt)
                 .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)];
-            return Ok(inFlight);
+            return Results.Success(inFlight);
         }
     }
 

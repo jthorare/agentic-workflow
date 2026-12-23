@@ -12,7 +12,7 @@
     <ScrollViewer>
       <StackPanel Margin="16,0,16,16" Spacing="4">
         <TextBlock Classes="phone-label" Text="Name" />
-        <TextBox x:Name="NameBox" Classes="phone" Text="{Binding Name}" AutomationProperties.Name="Name" TextInputOptions.ShowSuggestions="False" />
+        <TextBox Classes="phone" Text="{Binding Name}" AutomationProperties.Name="Name" TextInputOptions.ShowSuggestions="False" />
         <TextBlock Classes="phone-label" Text="Host" />
         <TextBox x:Name="HostBox" Classes="phone" Text="{Binding Host}" AutomationProperties.Name="Host" PlaceholderText="studio-mac.local"
                  TextInputOptions.ContentType="Url" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />

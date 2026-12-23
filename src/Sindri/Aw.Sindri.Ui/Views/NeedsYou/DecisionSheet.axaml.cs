@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.NeedsYou;
 
@@ -64,7 +65,7 @@ internal sealed partial class DecisionSheet : UserControl
         }
 
         var button = this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyEnabled && b.DataContext is DecisionOption o && string.Equals(o.Id, _pressed, StringComparison.Ordinal));
-        _ = (button ?? (top as Control)?.FindControl<Control>("SheetTitle"))?.Focus(_keyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+        _ = (button ?? SheetHost.Title(this))?.Focus(_keyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
     }
 }
 #pragma warning restore MA0182

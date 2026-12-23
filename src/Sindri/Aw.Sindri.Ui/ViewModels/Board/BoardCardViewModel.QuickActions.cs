@@ -21,7 +21,6 @@ internal sealed partial class BoardCardViewModel
         nameof(QuickActionMenuItems),
     ];
 
-    private BoardCardQuickActionContext _quickActionContext = BoardCardQuickActionContext.Empty;
     private bool _runningQuickAction;
 
     /// <summary>The card's primary PR identifier ('owner/name#42'), or empty when none is bound.</summary>
@@ -112,14 +111,6 @@ internal sealed partial class BoardCardViewModel
     public string QuickActionMenuTip => Labels.BoardQuickActionMenuTip;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Updates the board context (columns, bindings, active workflows) and refreshes resolved quick actions.</summary>
-    /// <param name="context">The board's latest quick-action context.</param>
-    internal void SetQuickActionContext(BoardCardQuickActionContext context)
-    {
-        _quickActionContext = context;
-        RefreshQuickAction();
-    }
-
     /// <summary>Re-resolves primary and menu quick actions from the card's current state and board context.</summary>
     internal void RefreshQuickAction()
     {
@@ -169,7 +160,7 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.MoveToColumn => ExecuteMoveQuickActionAsync(action.TargetColumn, cancellationToken),
         BoardCardQuickActionKind.ToggleHandsOff => ExecuteHandsOffQuickActionAsync(action.HandsOffValue ?? !IsHandsOff, cancellationToken),
         BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
-        BoardCardQuickActionKind.OpenInRex => ExecuteOpenRexQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.OpenInRex => OpenInRex(cancellationToken),
         BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
         _ => Task.CompletedTask,
     };
@@ -266,19 +257,6 @@ internal sealed partial class BoardCardViewModel
         if (!await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true))
         {
             NoteText = Labels.BoardLinkRefused;
-        }
-    }
-
-    private async Task ExecuteOpenRexQuickActionAsync(CancellationToken cancellationToken)
-    {
-        var failed = RexBlock is { } block
-            ? await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true)
-            : PrimarySessionId is { Length: > 0 } session
-                ? await (_ports.FocusRexSession ?? _ports.FocusRex)(session, cancellationToken).ConfigureAwait(true)
-                : null;
-        if (failed is not null)
-        {
-            NoteText = Labels.BoardRexFailed(failed);
         }
     }
 

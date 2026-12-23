@@ -51,6 +51,15 @@ internal sealed class CodeIndexJobsRig
             state == JobState.Failed ? "SND-CODEIDX-002" : null, result, CancelledBy: null, Sequence: _next));
     }
 
+    /// <summary>Adds a job of the kind and key that a restart ended <paramref name="endedAgo"/> ago: failed with SND-JOB-001, as job recovery writes it.</summary>
+    internal void Interrupted(string kind, string key, TimeSpan endedAgo)
+    {
+        _next++;
+        Jobs.Put(new JobRow(JobId.New(Harness.Ids), JobKind.From(kind), JobKey.From(key), Item: null, Repo: null, Service: null, JobState.Failed,
+            "service:code-index-main-move", Now - endedAgo - TimeSpan.FromSeconds(5), Now - endedAgo, [], Rounds: 0, Summary: null,
+            "SND-JOB-001", Result: null, CancelledBy: null, Sequence: _next));
+    }
+
     /// <summary>Adds an EmbedCodeIndex job of the repo's key, ended <paramref name="endedAgo"/> ago (or running), with the result's outcome and embedded count.</summary>
     internal void EmbedJob(string repo, JobState state, TimeSpan endedAgo, string? outcome = null, int embedded = 0)
     {

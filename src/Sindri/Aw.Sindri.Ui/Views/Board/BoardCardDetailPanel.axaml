@@ -43,6 +43,17 @@
 
           <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" IsVisible="{Binding HasStopDetail}" TextWrapping="Wrap" />
 
+          <!-- A failed run: finish the cut-off step on its saved branch, or start it over -->
+          <StackPanel x:Name="DetailRerun" Spacing="4" IsVisible="{Binding CanRerun}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button x:Name="DetailContinueStep" Classes="board-btn-primary" Content="Continue" Click="OnContinueStep" IsVisible="{Binding CanContinue}" IsEnabled="{Binding CanPressRerun}"
+                      ToolTip.Tip="Finishes the step on its saved branch" AutomationProperties.Name="{Binding ContinueName}" />
+              <Button x:Name="DetailRunAgain" Classes.board-btn-primary="{Binding !CanContinue}" Content="{Binding RerunText}" Click="OnRunAgain" IsEnabled="{Binding CanPressRerun}"
+                      ToolTip.Tip="{Binding RerunTip}" AutomationProperties.Name="{Binding RerunName}" />
+            </StackPanel>
+            <TextBlock x:Name="DetailRerunStatus" Classes="caption subtle" Text="{Binding RerunStatusText}" IsVisible="{Binding IsRerunning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+
           <!-- Compact Step Progress Strip (completed / active / pending nodes with durations) -->
           <Border x:Name="DetailRunProgressStrip" Classes="board-run-progress" IsVisible="{Binding HasRunSteps}">
             <StackPanel Spacing="6">

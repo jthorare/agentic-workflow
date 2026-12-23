@@ -51,26 +51,37 @@ internal sealed partial class WallPaneCardViewModel
     internal Task<bool> ScrollWheel(int lines, int col, int row) =>
         _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
 
-    /// <summary>Asks Rex to focus this pane's Rex block, or open its tmux session in Rex.</summary>
+    private bool _openingInRex;
+
+    /// <summary>Asks Rex to focus this pane's Rex block, or open its tmux session in Rex; a second call before the answer does nothing.</summary>
     internal async Task<bool> OpenInRex(CancellationToken cancellationToken)
     {
-        bool ok;
-        if (RexBlock is { Length: > 0 } block)
-        {
-            ok = await _focusRex(block, cancellationToken).ConfigureAwait(true);
-        }
-        else if (IsTmuxBacked)
-        {
-            ok = await (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken).ConfigureAwait(true);
-        }
-        else
+        var block = RexBlock is { Length: > 0 } linked ? linked : null;
+        if (_openingInRex || (block is null && !IsTmuxBacked))
         {
             return false;
         }
 
-        RexNote = ok ? string.Empty : "Rex unavailable (SND-BOARD-005); use embedded pane.";
+        _openingInRex = true;
+        try
+        {
+            NoteRex(Labels.RexOpening);
+            var failed = block is not null
+                ? await _focusRex(block, cancellationToken).ConfigureAwait(true)
+                : await (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken).ConfigureAwait(true);
+            NoteRex(failed ?? string.Empty);
+            return failed is null;
+        }
+        finally
+        {
+            _openingInRex = false;
+        }
+    }
+
+    private void NoteRex(string note)
+    {
+        RexNote = note;
         OnChanged(nameof(HasRexNote));
-        return ok;
     }
 
     private void StartPump(ITerminalConnector connector, Uri apiUrl)

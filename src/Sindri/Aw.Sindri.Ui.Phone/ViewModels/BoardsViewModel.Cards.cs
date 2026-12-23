@@ -12,13 +12,13 @@ internal sealed partial class BoardsViewModel
     [
         .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Stored),
         .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new CardFacts("pr:" + c.Pr.Pr, BoardText.Clean(c.Pr.Title), PrChips(c.Pr)) { PullRequest = CardRefs.PullRequest(c.Pr.Url, c.Pr.Pr), Sessions = c.Sessions ?? [] }),
+            .Select(PullRequestOnly),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
             .Select(static c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] }),
     ];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
-        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), StoredChips(card))
+        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), BoardColumnViewModel.IsDoneName(card.Card.Column) ? Done(StoredChips(card)) : StoredChips(card))
         {
             Stored = card.Card,
             MoveTo = MoveTo(card.Card.Column),
@@ -28,6 +28,9 @@ internal sealed partial class BoardsViewModel
             Sessions = card.Sessions ?? [],
         },
         card.LatestRun);
+
+    private static CardFacts PullRequestOnly(BoardPrOnlyCardView card) =>
+        new("pr:" + card.Pr.Pr, BoardText.Clean(card.Pr.Title), PrChips(card.Pr)) { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [] };
 
     private static CardFacts WithRun(CardFacts card, BoardCardRunSummaryView? run) => run is null
         ? card
@@ -39,10 +42,13 @@ internal sealed partial class BoardsViewModel
             LiveSession = run.LaunchSession,
         };
 
+    // A done card keeps what its labels say, without the red.
+    private static List<PhoneChip> Done(List<PhoneChip> chips) => [.. chips.Select(static c => c.Tone == PhoneTone.Error ? c with { Tone = PhoneTone.Neutral } : c)];
+
     private static List<PhoneChip> StoredChips(BoardCardView card) =>
     [
         .. Plain(Some(card.Card.IssueKey)),
-        .. Agent(card.LatestRun?.Status),
+        .. Agent(card.LatestRun is { BeforeDone: true } ? "run stopped" : card.LatestRun?.Status),
         .. !Waits(card) ? [] : (PhoneChip[])[new("needs you", PhoneTone.Warning)],
         .. card.Pr is { } pr ? PrChips(pr) : Plain(Some(card.Card.PrimaryPr)),
     ];
@@ -65,6 +71,7 @@ internal sealed partial class BoardsViewModel
 
     private static List<PhoneChip> PrChips(BoardPrStatusView pr) =>
     [
+        .. BoardBucket.Of(pr.Radar) is { } bucket ? (PhoneChip[])[new(bucket.Label, BucketTone(bucket.Tone))] : [],
         .. Plain(Some(pr.Pr, pr.Draft ? "draft" : null)),
         .. string.IsNullOrEmpty(pr.Ci) || string.Equals(pr.Ci, "none", StringComparison.Ordinal) ? [] : (PhoneChip[])[new("checks " + pr.Ci, CiTone(pr.Ci))],
         .. Labels.BoardReview(pr.Review) is { Length: > 0 } review ? (PhoneChip[])[new(review, ReviewTone(pr.Review))] : [],
