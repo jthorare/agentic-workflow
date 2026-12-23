@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Todos.Note;
 using Aw.Sindri.Infrastructure.Todos;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Todos;
 
@@ -85,14 +86,16 @@ public sealed class TodoNoteFilesTests : IDisposable
     public async Task A_file_rewritten_during_the_wait_settles_only_after_the_last_write()
     {
         await File.WriteAllTextAsync(_note, "a", TestContext.Current.CancellationToken);
-        var writer = Task.Run(async () =>
-        {
-            await Task.Delay(150, TestContext.Current.CancellationToken);
-            await File.WriteAllTextAsync(_note, "b", TestContext.Current.CancellationToken);
-        }, TestContext.Current.CancellationToken);
+        var written = false;
 
-        var (read, settled) = await _files.ReadQuiet(_note, TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        await writer;
+        var (read, settled) = await ReadQuiet(TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(10), waited =>
+        {
+            if (!written && waited >= TimeSpan.FromMilliseconds(150))
+            {
+                File.WriteAllText(_note, "b");
+                written = true;
+            }
+        });
 
         Assert.Equal(("b", true), (read.Text, settled));
     }
@@ -101,21 +104,46 @@ public sealed class TodoNoteFilesTests : IDisposable
     public async Task A_file_that_keeps_changing_returns_not_settled_at_the_longest_wait()
     {
         await File.WriteAllTextAsync(_note, "0", TestContext.Current.CancellationToken);
-        using var stop = new CancellationTokenSource();
-        var writer = Task.Run(async () =>
-        {
-            for (var i = 1; !stop.IsCancellationRequested; i++)
-            {
-                await File.WriteAllTextAsync(_note, i.ToString(System.Globalization.CultureInfo.InvariantCulture), CancellationToken.None);
-                await Task.Delay(50, CancellationToken.None);
-            }
-        }, CancellationToken.None);
+        var writes = 0;
 
-        var (_, settled) = await _files.ReadQuiet(_note, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        await stop.CancelAsync();
-        await writer;
+        var (_, settled) = await ReadQuiet(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1), _ => File.WriteAllText(_note, (++writes).ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
         Assert.False(settled);
+    }
+
+    // why: two real clocks raced on a slow runner (issue 5893). The clock moves only while ReadQuiet waits on it, so each write falls at a known point of the wait.
+    private async Task<(NoteRead Read, bool Settled)> ReadQuiet(TimeSpan quiet, TimeSpan max, Action<TimeSpan> whileWaiting)
+    {
+        var clock = new SteppedClock();
+        var files = new FileTodoNoteFiles(new FakeSindriHome(Path.Combine(_root, "home")), clock);
+        var started = clock.GetTimestamp();
+        var reading = files.ReadQuiet(_note, quiet, max, TestContext.Current.CancellationToken).AsTask();
+        while (true)
+        {
+            var waiting = clock.Waits.WaitAsync(TestContext.Current.CancellationToken);
+            if (await Task.WhenAny(reading, waiting) == reading)
+            {
+                return await reading;
+            }
+
+            whileWaiting(clock.GetElapsedTime(started));
+            clock.Advance(clock.Due);
+        }
+    }
+
+    private sealed class SteppedClock : FakeTimeProvider
+    {
+        public SemaphoreSlim Waits { get; } = new(0);
+
+        public TimeSpan Due { get; private set; }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            Due = dueTime;
+            _ = Waits.Release();
+            return timer;
+        }
     }
 
     [Fact, Trait("Lane", "integration")]
