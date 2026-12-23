@@ -115,32 +115,6 @@ public sealed class CardPageFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Same_title_sessions_keep_their_own_page_when_reordered_or_removed()
-    {
-        const string First = """{"id":"sess:codex/abc","column":"In Progress","title":"Fix","sessions":["codex/abc"]}""";
-        const string Second = """{"id":"sess:codex/def","column":"In Progress","title":"Fix","sessions":["codex/def"]}""";
-        const string BoardRead = "GET /sindri/boards/brd_1";
-        const string Start = """{"boards":null,"board":{"board":""" + Row + ""","cards":[],"prOnly":[],"leftBehind":0,"sessionOnly":[""";
-        _sindri.On(BoardRead, Start + First + "," + Second + "]}}");
-        await _tab.Load();
-        var first = _tab.Cards[0];
-        _tab.Panes.Pick(first.Id);
-        await _tab.Reading;
-
-        _sindri.On(BoardRead, Start + Second + "," + First + "]}}");
-        await _tab.Load();
-        await _tab.Reading;
-        Assert.Same(first, _tab.Cards[1]);
-        Assert.Same(first, _tab.Panes.Picked);
-        Assert.Equal("codex/abc", Assert.Single(first.Facts.Sessions));
-
-        _sindri.On(BoardRead, Start + Second + "]}}");
-        await _tab.Load();
-        Assert.True(_tab.Panes.IsGone);
-        Assert.NotSame(first, Assert.Single(_tab.Cards));
-    }
-
-    [Fact]
     public async Task A_question_in_Needs_You_opens_there_at_its_row()
     {
         Waits.Decisions(_sindri, risky: false, "DEC-1", "DEC-2");

@@ -109,6 +109,21 @@ public sealed class CardReplyTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lost_text_typed_again_is_not_sent_twice_once_a_read_shows_that_it_arrived()
+    {
+        await Type("Ship it");
+        await _talk.Send.Run();
+        _talk.Draft = "Hold on";
+        await _talk.Send.Run();
+        _talk.Draft = "Ship it";
+
+        Says(Ready, Arrived(IdOf(0), "human:app", "Ship it"));
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, CardLabels.Delivered, false), (_talk.Draft, _talk.Note, _talk.CanSend));
+    }
+
+    [Fact]
     public async Task A_refusal_says_why_keeps_the_text_and_frees_its_id()
     {
         _sindri.On(Reply, """{"type":"about:blank","title":"SND-API-002","status":400,"detail":"a terminal takes one line"}""", HttpStatusCode.BadRequest);

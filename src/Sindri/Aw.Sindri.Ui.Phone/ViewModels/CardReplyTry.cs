@@ -42,17 +42,20 @@ internal sealed class CardReplyTry
     /// <param name="id">The id.</param>
     internal void Settle(string id) => _ = _pending.Remove(id);
 
-    /// <summary>Retires all confirmed replies. Only the latest send can clear the current draft.</summary>
+    /// <summary>Retires all confirmed replies.</summary>
     /// <param name="read">The read.</param>
-    /// <returns>The latest text when it arrived, or null.</returns>
-    internal string? Arrived(CardReplyDetailView read)
+    /// <param name="draft">What stands in the box.</param>
+    /// <returns>The text that arrived when it is the latest send or stands in the box again, or null.</returns>
+    // why: an older lost text can be typed again, and once its id is gone the next tap would send it a second time
+    internal string? Arrived(CardReplyDetailView read, string draft)
     {
         string? arrived = null;
         foreach (var reply in read.Replies ?? [])
         {
-            if (_pending.Remove(reply.ReplyId, out var sent) && string.Equals(reply.ReplyId, _latest, StringComparison.Ordinal))
+            if (_pending.Remove(reply.ReplyId, out var sent)
+                && (string.Equals(reply.ReplyId, _latest, StringComparison.Ordinal) || string.Equals(sent.Text, draft, StringComparison.Ordinal)))
             {
-                arrived = sent.Text;
+                arrived = string.Equals(arrived, draft, StringComparison.Ordinal) ? arrived : sent.Text;
             }
         }
 

@@ -141,7 +141,7 @@ internal sealed class CardTalk : ObservableObject
         }
 
         _read = read.Value;
-        if (_try.Arrived(read.Value) is { } arrived)
+        if (_try.Arrived(read.Value, Draft) is { } arrived)
         {
             Arrived(arrived, CardLabels.Delivered);
         }
