@@ -3,8 +3,8 @@
 # the Decide sheet is then refused (SND-ITEM-409), the sheet says it ONCE, calmly, in words: the decision id appears at most once in the
 # lines the sheet shows and no raw actor name (human:prover) leaks. It drives the REAL sindri-ui (UI driver, docs/csharp/ui-driver.md)
 # against a guarded fixture home: a session files a request (a decision), the check opens its sheet, decides it at the CLI
-# (sindri-ui-fixture.sh decide) and presses Accept in the sheet at once (the race the finding reports; it retries on a new decision
-# up to 8 times when the sheet had already disabled itself).
+# (sindri-ui-fixture.sh decide) and presses Accept in the sheet. The sheet may already have disabled itself by then, which is wanted;
+# the words it shows are checked in both cases.
 #   bash tests/ui-checks/ux-b2-stale-decision.sh   exit 0 pass; 1 FAIL (one line on stderr); 2 the setup broke
 # Env: UXB2_OUT (screenshots; default a new temp dir), SINDRI (a built sindri for sindri-prove.sh; default dotnet run).
 set -uo pipefail
@@ -77,33 +77,28 @@ nodes() {
 text_of() { nodes "$@" | jq -r '.matches[0].text // empty'; }
 left_of() { nodes "$@" | jq -r '.matches[0].x // empty'; }
 
-# 2. Open a fresh decision sheet, decide it at the CLI and press Accept in the sheet before it disables itself.
+# 2. Open a decision sheet, decide it at the CLI and press Accept in the sheet. The app now disables the sheet as soon as it sees the
+# decision, so the press may not land; what the sheet then says is checked either way.
 sheet_left() { left_of --name DecisionSheetScroll; }
-raced=0
 DEC=""
-for attempt in $(seq 1 8); do
-  resp="$(bash "$FIXTURE" request "Check the fixture export (try $attempt)" 2>/dev/null)" || setup_fail "sindri-ui-fixture request"
-  DEC="$(printf '%s' "$resp" | jq -r '.decisionId // empty')"
-  [ -n "$DEC" ] || setup_fail "the request answered without a decisionId: $resp"
-  open=""
-  for _ in $(seq 1 60); do
-    open="$(nodes --type Button | jq -r --arg d "$DEC" '[.matches[] | select(.visible) | .name // empty | select(startswith("Open ") and contains($d))][0] // empty')"
-    [ -n "$open" ] && break
-    sleep 1
-  done
-  [ -n "$open" ] || setup_fail "no Home row to open for $DEC (see $OUT/app.log)"
-  drv click --type Button --name "$open" >/dev/null 2>&1 || setup_fail "the click on the Home row of $DEC was not accepted"
-  drv wait-for --type TextBlock --text "Note, sent with your choice" --state visible --wait-ms 30000 >/dev/null 2>&1 \
-    || setup_fail "the decision sheet of $DEC never opened (see $OUT/app.log)"
-  # The sheet's Accept is the last of the buttons with that name (Home's row has one too, earlier in the tree).
-  last="$(nodes --type Button --name "Accept $DEC" | jq -r '(.matches | length) - 1')"
-  [ "$last" -ge 0 ] 2>/dev/null || setup_fail "no Accept $DEC button"
-  bash "$FIXTURE" decide "$DEC" decline >/dev/null 2>&1 || setup_fail "sindri-ui-fixture decide $DEC decline"
-  if drv click --type Button --name "Accept $DEC" --index "$last" >/dev/null 2>&1; then raced=1; break; fi
-  # The sheet had already disabled itself (or the row moved): close it and try a new decision.
-  drv key --chord Escape >/dev/null 2>&1
+resp="$(bash "$FIXTURE" request "Check the fixture export" 2>/dev/null)" || setup_fail "sindri-ui-fixture request"
+DEC="$(printf '%s' "$resp" | jq -r '.decisionId // empty')"
+[ -n "$DEC" ] || setup_fail "the request answered without a decisionId: $resp"
+open=""
+for _ in $(seq 1 60); do
+  open="$(nodes --type Button | jq -r --arg d "$DEC" '[.matches[] | select(.visible) | .name // empty | select(startswith("Open ") and contains($d))][0] // empty')"
+  [ -n "$open" ] && break
+  sleep 1
 done
-[ "$raced" = 1 ] || setup_fail "could not press Accept before the sheet disabled itself in 8 tries"
+[ -n "$open" ] || setup_fail "no Home row to open for $DEC (see $OUT/app.log)"
+drv click --type Button --name "$open" >/dev/null 2>&1 || setup_fail "the click on the Home row of $DEC was not accepted"
+drv wait-for --type TextBlock --text "Note, sent with your choice" --state visible --wait-ms 30000 >/dev/null 2>&1 \
+  || setup_fail "the decision sheet of $DEC never opened (see $OUT/app.log)"
+# The sheet's Accept is the last of the buttons with that name (Home's row has one too, earlier in the tree).
+last="$(nodes --type Button --name "Accept $DEC" | jq -r '(.matches | length) - 1')"
+[ "$last" -ge 0 ] 2>/dev/null || setup_fail "no Accept $DEC button"
+bash "$FIXTURE" decide "$DEC" decline >/dev/null 2>&1 || setup_fail "sindri-ui-fixture decide $DEC decline"
+drv click --type Button --name "Accept $DEC" --index "$last" >/dev/null 2>&1 || echo "ux-b2: the sheet had disabled itself before the press" >&2
 
 # 3. Let the refusal and the cleared line draw, then read what the sheet says about this decision.
 sleep 4
@@ -112,7 +107,7 @@ left="$(sheet_left)"
 [ -n "$left" ] || setup_fail "the decision sheet is not in the tree"
 lines="$(nodes --type TextBlock | jq -r --arg d "$DEC" --argjson left "$left" \
   '[.matches[] | select(.visible and .x >= $left) | .text // empty | select(contains($d) or test("ecided|eclined|ccepted"))] | join(" | ")')"
-[ -n "$lines" ] || setup_fail "the sheet shows no line about $DEC after the refused Accept (screenshot in $OUT)"
+[ -n "$lines" ] || setup_fail "the sheet shows no line about $DEC after the Accept (screenshot in $OUT)"
 
 reasons=()
 ids="$(printf '%s' "$lines" | grep -o -- "$DEC" | wc -l)"
