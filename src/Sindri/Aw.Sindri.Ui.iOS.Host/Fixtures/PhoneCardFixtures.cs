@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Phone.ViewModels;
+
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <summary>Made-up answers of Sindri for a card's page.</summary>
@@ -33,4 +35,18 @@ internal static class PhoneCardFixtures
     internal static string RunOf(string card) => string.Equals(card, "card_1", StringComparison.Ordinal)
         ? """ "latestRun":{"runId":"build@1:1","workflow":"build","status":"running","launchSession":"claude-code/snd-1","currentStepTitle":"Write the retry","completedSteps":1,"totalSteps":4},"""
         : string.Empty;
+
+    /// <summary>The Boards tab with its list of pull requests left behind open.</summary>
+    /// <param name="home">A connected home.</param>
+    /// <returns>The same home.</returns>
+    internal static HomeViewModel LeftBehind(HomeViewModel home)
+    {
+        // why: the sample board has one pull request left behind
+        ((BoardsViewModel)home.Pages[0].Model).LeftBehind!.Open.Execute(parameter: null);
+        return home;
+    }
+
+    // why: times are taken from now, so the frame shows a fresh figure with a reset still to come
+    internal static string Limits(DateTimeOffset now) =>
+        $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{now.AddMinutes(-5):O}}}","windows":[{"name":"5h","usedPct":41,"resetsAt":"{{{now.AddHours(2):O}}}"},{"name":"weekly","usedPct":12,"resetsAt":"{{{now.AddDays(3):O}}}"}]}]}""";
 }

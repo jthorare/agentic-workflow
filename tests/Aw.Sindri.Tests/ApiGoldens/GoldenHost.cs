@@ -196,6 +196,8 @@ public sealed class GoldenHost : IAsyncDisposable
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Reviews.IReviewGuideClassifier>(new FakeReviewGuideClassifier()));
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Health.ISelfHealDrafts>(new Infrastructure.Health.FileSelfHealDrafts(SelfHealDrafts)));
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Remote.IRemoteListener>(remote));
+            // why: the answer's 'sleep' comes from this computer's power and tools, so a golden would depend on the machine (and serve would start a real inhibitor)
+            _ = services.Replace(ServiceDescriptor.Singleton<Host.Remote.ISleepGuard>(new NoSleepTool()));
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));
             _ = services.Replace(ServiceDescriptor.Singleton<IProcessProbe>(new FakeProcessProbe(Pid)));
@@ -226,4 +228,14 @@ public sealed class GoldenHost : IAsyncDisposable
         "AW_STATE_DIR" when _elsewhere is not null => Path.Combine(_elsewhere.Path, "state"),
         _ => _environment is not null && _environment.TryGetValue(name, out var value) ? value : null,
     };
+
+    // on mains power, with no tool to hold sleep off
+    private sealed class NoSleepTool : Host.Remote.ISleepGuard
+    {
+        public bool CanHold => false;
+
+        public ValueTask<bool> OnPower(CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public Host.Remote.ISleepHold? Hold() => null;
+    }
 }

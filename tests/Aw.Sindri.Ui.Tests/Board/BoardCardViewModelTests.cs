@@ -208,6 +208,29 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
+    public async Task The_Open_in_Rex_quick_action_and_the_button_ask_once_between_them()
+    {
+        var answer = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42), "blk_42"), Ports with
+        {
+            FocusRex = (_, _) =>
+            {
+                calls++;
+                return answer.Task;
+            },
+        });
+
+        var quick = card.ExecuteQuickActionAsync(new BoardCardQuickAction(BoardCardQuickActionKind.OpenInRex, "Open in Rex", "tip"), Token);
+        Assert.Equal("Opening Rex...", card.NoteText);
+        var button = card.OpenInRex(Token);
+        answer.SetResult(null);
+        await Task.WhenAll(quick, button);
+
+        Assert.Equal((1, string.Empty), (calls, card.NoteText));
+    }
+
+    [Fact]
     public async Task A_second_Open_on_GitHub_before_the_first_is_answered_does_nothing()
     {
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -377,6 +400,37 @@ public sealed class BoardCardViewModelTests
         Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
         Assert.Equal(card.RunChipLabel, card.LatestRunText);
         Assert.Equal((true, false), (card.HasStopReason, card.HasCardStopReason));
+    }
+
+    [Fact]
+    public void A_done_card_says_stopped_for_a_run_from_before_and_failed_for_one_done_started()
+    {
+        var served = BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, ci: "fail", radar: "ci_failing_idle"));
+        var card = new BoardCardViewModel(
+            served with
+            {
+                Card = served.Card with { Priority = "Urgent" },
+                LatestRun = new BoardCardRunSummaryView(
+                    "stage-build@1:2", "stage-build", "failed", "SND-LAUNCH-016: fs-deny", BoardSamples.Noon, BoardSamples.Noon,
+                    Steps: [new BoardCardRunStepView("build", "Build", "failed", BoardSamples.Noon, BoardSamples.Noon.AddMinutes(2), 120)],
+                    BeforeDone: true),
+            },
+            Ports);
+
+        Assert.Equal(("\u25cb Stopped stage-build", "CI failing", false, true), (card.RunChipLabel, card.PrCiLabel, card.IsPrCiOk, card.IsLeftBehind));   // the PR is still open
+        Assert.DoesNotContain("fail", card.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
+        Assert.Contains(card.Chips, static c => string.Equals(c.Text, "urgent", StringComparison.Ordinal));
+        Assert.False(Assert.Single(card.RunSteps).IsFailed);
+
+        card.Update(served with { LatestRun = new BoardCardRunSummaryView("stage-done-gate@1:1", "stage-done-gate", "failed", "boom", BoardSamples.Noon, BoardSamples.Noon) });
+
+        Assert.Equal(("\u2715 Failed stage-done-gate", false, false), (card.RunChipLabel, card.IsRunChipFailed, card.IsFailed));   // the word, without the red
+        Assert.Contains("Failed stage-done-gate", card.Name, StringComparison.Ordinal);
+
+        card.ApplyColumn("In Progress");   // back in work, the same facts are failures again
+
+        Assert.Equal((true, true), (card.IsRunChipFailed, card.IsFailed));
     }
 
     [Fact]

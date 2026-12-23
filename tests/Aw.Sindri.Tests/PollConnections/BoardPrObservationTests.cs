@@ -23,14 +23,14 @@ public sealed class BoardPrObservationTests
     public async Task Checks_reviews_and_conflicts_record_their_outcome_and_review_requests_stay_silent()
     {
         var world = await BoardPrWorld.Create(observe: true);
-        world.Poller.Events[EventKind.GitHubPrChecks] = [BoardPrWorld.Pull("c1", EventKind.GitHubPrChecks, "acme/web", 7, ("conclusion", "failure"))];
+        world.Poller.Events[EventKind.GitHubPrChecks] = [BoardPrWorld.Pull("c1", EventKind.GitHubPrChecks, "acme/web", 7, ("conclusion", "red"))];
         world.Poller.Events[EventKind.GitHubPrReviewSubmitted] = [BoardPrWorld.Pull("r1", EventKind.GitHubPrReviewSubmitted, "acme/web", 7, ("state", "changes_requested"))];
         world.Poller.Events[EventKind.GitHubPrConflict] = [BoardPrWorld.Pull("x1", EventKind.GitHubPrConflict, "acme/web", 7)];
         world.Poller.Events[EventKind.GitHubPrReviewRequested] = [BoardPrWorld.Pull("q1", EventKind.GitHubPrReviewRequested, "acme/web", 7)];
 
         _ = await world.Tick();
 
-        Assert.Equal(["checks:failure", "conflict:conflicting", "review:changes_requested"], world.Observed().Select(static o => $"{o.Kind}:{o.Outcome}").Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["checks:red", "conflict:conflicting", "review:changes_requested"], world.Observed().Select(static o => $"{o.Kind}:{o.Outcome}").Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.DoesNotContain(EventKind.GitHubPrReviewRequested, world.Poller.Polled);
     }
 

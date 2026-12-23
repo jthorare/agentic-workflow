@@ -98,7 +98,8 @@ public sealed class BoardCardQuickActionTests
         string workflowSlug,
         string expectedLabel)
     {
-        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", column, "Build quick actions"), new BoardCardPorts((_, _) => Task.FromResult<Error?>(null), _launcher.OpenUri));
+        var pr = string.Equals(column, "Done", StringComparison.Ordinal) ? BoardSamples.Pr(12) : null;   // Merge needs an open PR (#5951)
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", column, "Build quick actions", pr), new BoardCardPorts((_, _) => Task.FromResult<Error?>(null), _launcher.OpenUri));
         var ctx = new BoardCardQuickActionContext(_sixColumns, [EnterBinding(column, workflowSlug)], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         card.SetQuickActionContext(ctx);
@@ -162,7 +163,7 @@ public sealed class BoardCardQuickActionTests
         var withConventions = new BoardCardQuickActionContext(_sixColumns, [], active);
         var emptyConventions = new BoardCardQuickActionContext(_sixColumns, [], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
-        var doneWithConvention = new BoardCardViewModel(BoardSamples.Card("crd_m", "Done", "Shipped"), ports);
+        var doneWithConvention = new BoardCardViewModel(BoardSamples.Card("crd_m", "Done", "Shipped", BoardSamples.Pr(54)), ports);
         doneWithConvention.SetQuickActionContext(withConventions);
         Assert.Equal(("Merge", BoardCardQuickActionResolver.DoneDefaultWorkflow), (doneWithConvention.PrimaryQuickActionLabel, doneWithConvention.PrimaryQuickAction!.WorkflowSlug));
 
@@ -173,6 +174,25 @@ public sealed class BoardCardQuickActionTests
         var donePlain = new BoardCardViewModel(BoardSamples.Card("crd_plain", "Done", "Local chore"), ports);
         donePlain.SetQuickActionContext(emptyConventions);
         Assert.Equal((false, true), (donePlain.HasPrimaryQuickAction, donePlain.ShowQuickAction));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_done_card_with_no_open_PR_offers_no_merge(bool bound)   // GH-5951
+    {
+        var ports = new BoardCardPorts((_, _) => Task.FromResult<Error?>(null), _launcher.OpenUri);
+        var context = new BoardCardQuickActionContext(
+            _sixColumns,
+            bound ? [EnterBinding("Done", BoardCardQuickActionResolver.DoneDefaultWorkflow)] : [],
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { BoardCardQuickActionResolver.DoneDefaultWorkflow });
+        var sample = BoardSamples.Card("crd_merged", "Done", "Shipped");
+        var merged = new BoardCardViewModel(sample with { Card = sample.Card with { PrimaryPr = "acme/app#54" } }, ports);   // a merged PR is not among the open ones
+
+        merged.SetQuickActionContext(context);
+
+        Assert.NotEqual("Merge", merged.PrimaryQuickActionLabel, StringComparer.Ordinal);
+        Assert.DoesNotContain(merged.QuickActionMenuItems, static a => string.Equals(a.Label, "Merge", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -30,20 +30,20 @@ internal static class BoardsServiceCollectionExtensions
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
-            .AddScoped<CardRunProgressReader>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
+            .AddSingleton<CardRunIndex>().AddScoped<CardRunProgressReader>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
             .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
             .AddScoped<IValidator<FocusRexSessionRequest>, FocusRexSessionValidator>().AddCommand<FocusRexSessionRequest, FocusRexSessionResponse, FocusRexSessionService>()
             .AddScoped<RexBlockSessions>().AddScoped<BindAgentCardResolver>().AddScoped<BindAgentPeers>().AddScoped<IValidator<BindAgentRequest>, BindAgentValidator>().AddCommand<BindAgentRequest, BindAgentResponse, BindAgentService>()
             .AddSingleton<DefaultBoardsSeen>().AddScoped<BoardRepos>().AddScoped<BoardWriter>().AddScoped<DefaultBoards>().AddScoped<IValidator<CreateBoardRequest>, AcceptAllValidator<CreateBoardRequest>>().AddCommand<CreateBoardRequest, CreateBoardResponse, CreateBoardService>()
             .AddScoped<BoardWallCollector>().AddScoped<BoardWallAudit>().AddScoped<IValidator<SyncRexWallRequest>, AcceptAllValidator<SyncRexWallRequest>>().AddCommand<SyncRexWallRequest, SyncRexWallResponse, SyncRexWallService>().AddScoped<RexWallMoveLog>().AddScoped<IValidator<RestoreRexWallRequest>, AcceptAllValidator<RestoreRexWallRequest>>().AddCommand<RestoreRexWallRequest, RestoreRexWallResponse, RestoreRexWallService>()
             .AddScoped<BoardRevertWatch>().AddScoped<IBoardCards, BoardCards>()   // the one card writer (issue 5247), also the in-process port
-            .AddScoped<IValidator<UpsertBoardCardRequest>, AcceptAllValidator<UpsertBoardCardRequest>>().AddCommand<UpsertBoardCardRequest, BoardCardResponse, UpsertBoardCardService>()
+            .AddScoped<PastedIssue>().AddScoped<PastedIssueCard>().AddScoped<IValidator<UpsertBoardCardRequest>, AcceptAllValidator<UpsertBoardCardRequest>>().AddUngatedCommand<UpsertBoardCardRequest, BoardCardResponse, UpsertBoardCardService>()   // #5952: a pasted issue asks GitHub and waits on the card lock; the writer reads the card fresh and keys each write, as for link and move
             .AddScoped<IValidator<LinkBoardCardRequest>, AcceptAllValidator<LinkBoardCardRequest>>().AddUngatedCommand<LinkBoardCardRequest, BoardCardResponse, LinkBoardCardService>()
             .AddScoped<IValidator<ReopenBoardCardRequest>, AcceptAllValidator<ReopenBoardCardRequest>>().AddUngatedCommand<ReopenBoardCardRequest, BoardCardResponse, ReopenBoardCardService>()
             .AddScoped<IValidator<ArchiveBoardCardRequest>, AcceptAllValidator<ArchiveBoardCardRequest>>().AddUngatedCommand<ArchiveBoardCardRequest, BoardCardResponse, ArchiveBoardCardService>()
             .AddSingleton<ICardAutomationGate, CardAutomationGate>()   // the per-card lock (REQ-9): one for the process, so every start, move and hands-off write meets on it
             .AddScoped<ICardRuns, CardRunsPort>().AddScoped<BoardCardRunStop>().AddScoped<BoardHandsOffSweep>()
-            .AddScoped<IClosedIssueIndex, ContextClosedIssueIndex>().AddScoped<BoardClosedIssueSweep>().AddScoped<BoardPrSweepWatches>()
+            .AddScoped<IClosedIssueIndex, ContextClosedIssueIndex>().AddScoped<BoardRestingCards>().AddScoped<BoardClosedIssueSweep>().AddScoped<BoardDoneRunsSweep>().AddScoped<BoardPrSweepWatches>()
             .AddScoped<IValidator<SetBoardCardHandsOffRequest>, AcceptAllValidator<SetBoardCardHandsOffRequest>>().AddUngatedCommand<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse, SetBoardCardHandsOffService>()   // waits on per-card ICardAutomationGate.Owner (which LinearStateMover holds across Linear HTTPS writes); ungated so it never starves CommandGateLock
             .AddScoped<IBoardCardDetails, BoardCards>().AddScoped<IValidator<SetBoardCardDetailsRequest>, AcceptAllValidator<SetBoardCardDetailsRequest>>().AddUngatedCommand<SetBoardCardDetailsRequest, BoardCardResponse, SetBoardCardDetailsService>()
             .AddScoped<BoardBindings>().AddScoped<IBoardBindingSync>(static sp => sp.GetRequiredService<BoardBindings>()).AddScoped<BoardBindingDispatcher>().AddSingleton<BoardRunPass>().AddScoped<BoardRunOutcomes>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>()).AddSingleton<IBoardRunOutcomes>(static sp => new ScopedBoardRunOutcomes((run, ct) => SettleRunScoped(sp, run, ct), ct => SettleEndedScoped(sp, ct)))   // column-to-workflow bindings (#5248) and Auto-move (#5567)
@@ -57,7 +57,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<ReleaseCardReplyRequest>, AcceptAllValidator<ReleaseCardReplyRequest>>().AddUngatedCommand<ReleaseCardReplyRequest, ReplyToCardResponse, ReleaseCardReplyService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
-            .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => CreateBoardScoped(sp, b, ct), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
+            .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
             .AddTrackerPorts()
             .AddMateSlices()
             .AddCollisionRadarAndSweep();
@@ -71,6 +71,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<Mate.GetMateRequest>, AcceptAllValidator<Mate.GetMateRequest>>().AddQuery<Mate.GetMateRequest, Mate.MateStatus, Mate.GetMateService>()
             .AddScoped<Mate.MateEventClassifier>()   // issue 5730: what the Mate watch wakes on
             .AddSingleton<Mate.MateWatchGate>().AddScoped<Mate.MateLiveWait>().AddScoped<IValidator<Mate.WatchMateRequest>, Mate.WatchMateValidator>().AddQuery<Mate.WatchMateRequest, Mate.MateBatch, Mate.WatchMateService>()
+            .AddScoped<Mate.MateSeat>().AddScoped<Mate.MateRunner>().AddScoped<Mate.MateKeeper>().AddSingleton<Mate.MateStarts>()   // issue 5966: one reading of the session, its start, its recovery
             .AddScoped<Mate.RestartMateRun>()
             .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddUngatedCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>();   // a restart takes seconds and a paired phone can ask for one; the service runs them one at a time itself
 
@@ -79,8 +80,9 @@ internal static class BoardsServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     private static IServiceCollection AddTrackerPorts(this IServiceCollection services) =>
         services
-            .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
+            .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<WorktreeAgents>().AddScoped<CardRunWorktrees>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))   // 'board_settle' (REQ-10)
+            .AddScoped<BoardWakeRuns>().AddScoped<BoardWakeMessenger>().AddScoped<BoardCardWaker>().AddSingleton<IBoardWakePort>(static sp => new ScopedBoardWakePort((ask, ct) => InBoardScope(sp, (BoardCardWaker waker) => waker.Wake(ask, ct))))   // 'board_card_wake' (issue 5979)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
             .AddScoped<AssignedSources>().AddScoped<BoardLinearProjectSync>()
             .AddScoped<ITriageBoardIntake, TriageBoardIntake>()
@@ -96,12 +98,13 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IScheduledService, WorktreeCollisionRadarService>().AddSingleton(WorktreeCollisionRadarService.BuiltIn)   // 'worktree-collision-radar': collision.detected every 30s
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
 
-    private static async ValueTask<Result<BoardMade>> CreateBoardScoped(IServiceProvider provider, BoardToCreate board, CancellationToken cancellationToken)
+    private static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
+        where TService : notnull
     {
         var scope = provider.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().CreateBoard(board, cancellationToken).ConfigureAwait(false);
+            return await action(scope.ServiceProvider.GetRequiredService<TService>()).ConfigureAwait(false);
         }
     }
 

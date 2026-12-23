@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Terminal;
 
@@ -81,6 +82,11 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
             _windowActive = window.IsActive;
             _minimized = window.WindowState == WindowState.Minimized;
         }
+        else
+        {
+            var away = GetValue(AppFront.AwayProperty);
+            (_windowActive, _minimized) = (!away, away);
+        }
 
         Attend();
     }
@@ -99,6 +105,19 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
         }
 
         Attend();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // A phone's app in the background: the pane is off screen, as in a minimised window.
+        if (change.Property == AppFront.AwayProperty && _window is null)
+        {
+            var away = change.GetNewValue<bool>();
+            WindowChanged(active: !away, minimized: away);
+        }
     }
 
     /// <summary>

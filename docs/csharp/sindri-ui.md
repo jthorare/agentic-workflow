@@ -464,6 +464,13 @@ Tests key off the code and the golden's `detail`, never a copy of the sentence.
   and **Keep** (focused; Esc keeps). Controls on a subject are named with it ("Close item ITM-…", §11.2).
 - **Refresh:** `HealthViewModel.Follow` registers the queue and the open item; the follower re-reads them after the
   status and services on connect and on every event (U1's 250 ms debounce). No payload is folded.
+- **Rounds (#2775):** the status is read first, alone: it carries the event's sequence, so the views have reached the
+  event before any view is read. Then every followed view starts at once (`HealthViewModel.RefreshViews`). The round
+  ends when its reads have ended, or after 1 s (`RoundWait`). A view still reading is not started a second time: it
+  reads once more when its answer is in. The map card, the reviews list, the sandbox check, the setup list and the
+  Linear changes read two at a time (`InTurn`) unless their page is the one shown. `SlowFollow` reads the setup list
+  after a setup, repo, profile, MCP or recipe-registration event or a job that waits or resumes, while Settings is
+  shown, or every 5 minutes; it reads the Linear changes once a minute, and with every event while Work shows the list.
 - **Keys** (`ShellViewModel.Keys`): the `G` chord is rev 8's (`ShellViewModel.Chords`: 1 s on the injected clock, "G …" while it waits; its keys are listed under "Rev 8 contract"), `J`/`K` rows, `Enter` opens the selected row, `C` create; never while typing
   in a field or over a layer. Esc closes the create form, then a confirm, then the sheet.
 
@@ -740,6 +747,13 @@ and the tests read their expected values from the recorded goldens under `tests/
   the rest. A control is ready, pending (the catalog's phase tag) or CLI-only, from `GET /sindri/commands` (the catalog; its `ui` word is read once, by `CatalogReadiness`, and a word this build does not know is CLI-only); a protected action
   shows the served CLI with Copy instead of running. New rows while the pointer is over the panel are held behind "N new" until you leave it.
   The summary line, `stalled` and `rebuilding` banners and the empty sentence are the served ones.
+- **Order (issue 5814).** The API serves `pulse` rows first. Then come the open questions, newest first, the other `colour` rows, the failed
+  runs, and the `calm` rows. Failed runs are grouped by workflow: the workflow that failed last comes first, its newest run first. Home heads
+  each group with the workflow and its count, and the Needs-you page groups them under "<workflow> · failed runs".
+- **Notices (Home).** A workflow's plain notes are not rows of Needs you and are not in its count, the tray or the badge. They sit in their own
+  panel under it (`NoticesViewModel`), newest first, five shown until "all N →". Each has Dismiss. "Clear all N" says how many there are and clears
+  every one of them, drawn or not, in one request (`POST /sindri/needs-you/notices/clear`); a note that arrives meanwhile stays. A clear that fails
+  says why in the panel, and the notes that were not cleared stay listed.
 - **Decide.** The decision sheet shows the served question, one button per option (the recommended one is the option the decision serves as
   `recommended`, and the one `A` runs), the note (with a caption saying it is sent with the choice) and what Decide answered. One
   `DecisionSender` serves the decision sheet and the item sheet: a decision is sent once and never retried by the app; the decision and its
@@ -919,9 +933,15 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 
 **Columns and cards.** The five Clawban columns carry colored top accents and header dots (Backlog grey, To Do blue, In Progress amber, In Review violet, Done green), a per-column collapse toggle (`→|←`), and an inline `+ Add card` input at the bottom (`POST /sindri/board-cards`). Every card takes focus, draws inline `KEY Title`, priority/label/due/PR chips, a 4-stage lifecycle rail (`Todo · Agent · PR · Merged`), a live status line, and blue/amber/red state borders. Titles, names and authors lose escape sequences, control characters and hidden characters (`BoardText.Clean`). Stored cards move between columns by drag/drop or the `Move` menu (`POST /sindri/board-cards/move`); PR-only cards stay pinned.
 
+**Done cards.** A card in Done draws nothing in red. A failed run that started before the card entered Done reads `○ Stopped <step>`. A failed run that Done itself started, such as a merge gate, reads `✕ Failed <step>`. The CI word stays, without the red. An open pull request still counts in **PRs left behind**. The [cleanup](sindri.md#cleanup-of-finished-cards) archives the card after a day without activity.
+
 **Why Auto-move left a card.** When Auto-move could not move a card or stopped a chain, the card and its detail panel show the reason in amber (`AutoMoveNote`). The [reasons](sindri.md#auto-move) come from the server as one sentence. The note goes with the card's next move.
 
 **Card actions and detail panel.** Every card button is live: `▶ Start` creates a Sindri item and advances the card, blue `Review` opens the PR popover (review status, CI, diff stats, link, `Open on GitHub` for https links only), `Open in Rex` sends `POST /sindri/rex/focus`, and `>_ Peek` opens an inline `EmbeddedTerminalPane` preview. Clicking or pressing `Enter` on a card opens the right Card Detail Panel (`BoardCardDetailPanel`) with editable Status, Priority, Due, Labels, a live Hands-off toggle (`POST /sindri/board-cards/hands-off`), Notes, and the `AGENT · REX` section (status, branch, Pull requests list, `Open in Rex`, `>_ Peek`). `Esc` closes Peek, the detail panel, or inline forms.
+
+**A failed run on the card (issue 5976).** When a card's newest run failed, the detail panel offers `Run again`, which starts a new run from the failed step (`POST /sindri/workflow-runs/{run}/rerun`). When the step's session was lost or interrupted, the panel also offers `Continue`, which sends the same call with `continue: true`, so the step picks up on its saved branch. The reason then names the question the step was waiting on, when one was saved. The buttons stay off until the board shows the new run. A refusal shows its text on the panel and turns them back on. A step inside a `for_each` and its `collect` run again from the `for_each`. A Done card offers neither.
+
+When the failed step is a code step, the button says `Run again from the start` and the new run starts at the run's first step. A code step often only reports what an earlier step found, such as a card with no pull request. A re-run from that step would restore the old finding and fail the same way. Finished steps run again too, so an agent step before the code step starts a new session.
 
 **States.** "Reading the board…" before the first answer, "No board yet" with no board, the reason with Try again when there are no cards of that board to show, and the last cards with the reason above them when a later read fails.
 

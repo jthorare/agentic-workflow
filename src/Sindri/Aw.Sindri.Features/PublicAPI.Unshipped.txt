@@ -7103,3 +7103,28 @@ override Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.GetHashCode() -> 
 override Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.ToString() -> string!
 static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator !=(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? left, Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? right) -> bool
 static Aw.Sindri.Features.ListDecisions.WorkflowQuestionView.operator ==(Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? left, Aw.Sindri.Features.ListDecisions.WorkflowQuestionView? right) -> bool
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.<Clone>$() -> Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest!
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.Equals(Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest? other) -> bool
+override Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.GetHashCode() -> int
+override Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.ToString() -> string!
+static Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.operator !=(Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest? left, Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest? right) -> bool
+static Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.operator ==(Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest? left, Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest? right) -> bool
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsRequest.ListUsageLimitsRequest() -> void
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.<Clone>$() -> Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse!
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Equals(Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse? other) -> bool
+override Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.GetHashCode() -> int
+override Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.ToString() -> string!
+static Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.operator !=(Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse? left, Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse? right) -> bool
+static Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.operator ==(Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse? left, Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse? right) -> bool
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.ListUsageLimitsResponse(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.ProviderUsageLimit!>! Providers) -> void
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Providers.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.ProviderUsageLimit!>!
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Providers.init -> void
+Aw.Sindri.Features.ListUsageLimits.ListUsageLimitsResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.ProviderUsageLimit!>! Providers) -> void
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.InTerminal.get -> bool
+Aw.Sindri.Features.Boards.CardReplyState.InTerminal.init -> void

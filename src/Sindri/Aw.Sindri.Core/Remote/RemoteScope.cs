@@ -33,6 +33,8 @@ public static class RemoteScope
         "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/bindings", "/sindri/board-cards/{}",
         // what needs you
         "/sindri/needs-you", "/sindri/decisions", "/sindri/home", "/sindri/home/done", "/sindri/home/rank/{}", "/sindri/home/rows/{}",
+        // how much of each provider is left: percentages and times only
+        "/sindri/usage-limits",
         // the wall: sessions and a session's terminal (a WebSocket; typing there is a shell on the host)
         "/sindri/sessions", "/sindri/sessions/last-start", "/sindri/sessions/{}/{}", "/sindri/sessions/{}/{}/terminal",
         // whether the Mate runs. Its watch (/sindri/mate/events) saves progress when read, so it stays closed

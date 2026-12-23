@@ -140,10 +140,8 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         await pane.DisposeAsync();
 
         var lines = await File.ReadAllLinesAsync(logPath, Token);
-        Assert.Equal(
-            ["resize-window -t " + Session + " -x 45 -y 30", "set-option -w -t " + Session + " window-size latest"],
-            SizeCalls(lines),
-            StringComparer.Ordinal);
+        // no 'window-size latest' either: a client's size would take the place of theirs (#6042)
+        Assert.Equal(["resize-window -t " + Session + " -x 45 -y 30"], SizeCalls(lines), StringComparer.Ordinal);
     }
 
     private static IEnumerable<string> SizeCalls(IEnumerable<string> lines) =>

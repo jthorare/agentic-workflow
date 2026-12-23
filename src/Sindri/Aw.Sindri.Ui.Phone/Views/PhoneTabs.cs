@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -10,9 +11,10 @@ internal static class PhoneTabs
     internal static IReadOnlyList<PhoneTabKind> All { get; } =
     [
         new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards),
-        new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
         new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
-        new("Usage", static c => new UsageViewModel(c.Api, c.Address), static () => new UsageView(), PhoneIcons.Usage),
+        new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
+        new("Mate", PhoneMateViewModel.For, static () => new PhoneMateView(), PhoneIcons.Mate),
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage),
     ];
 
     // why: a card opens a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)

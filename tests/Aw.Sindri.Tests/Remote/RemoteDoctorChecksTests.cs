@@ -14,9 +14,25 @@ public sealed class RemoteDoctorChecksTests
     private static readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly FakePairedDeviceStore _store = new(_clock);
 
+    private readonly FakeSleepPlanner _sleep = new();
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private RemoteDoctorChecks Checks(bool answers, string? daemon = null) => new(_store, 7494, (_, _) => ValueTask.FromResult(answers), daemon, _clock);
+    private RemoteDoctorChecks Checks(bool answers, string? daemon = null) => new(_store, 7494, (_, _) => ValueTask.FromResult(answers), daemon, _clock, _sleep);
+
+    [Theory]
+    [InlineData(SleepPlan.SwitchedOff, CheckState.Ok)]
+    [InlineData(SleepPlan.OnBattery, CheckState.Ok)]
+    [InlineData(SleepPlan.NoTool, CheckState.Warn)]
+    public async Task A_computer_that_may_sleep_gets_its_own_row(object plan, CheckState state)
+    {
+        _sleep.Answer = (SleepPlan)plan;
+
+        var row = Assert.Single(await Checks(answers: true).Run(Ct), static r => r.Name == "remote:sleep");
+
+        Assert.Equal(state, row.State);
+        Assert.Contains("sleep", row.Detail, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task Off_is_one_ok_row_and_the_port_is_not_probed()
@@ -26,7 +42,7 @@ public sealed class RemoteDoctorChecksTests
         {
             probed = true;
             return ValueTask.FromResult(true);
-        }, daemon: "/nowhere/dev.sindri.serve.plist", _clock);
+        }, daemon: "/nowhere/dev.sindri.serve.plist", _clock, _sleep);
 
         _ = await _store.SetEnabled(enabled: false, "human:cli", Ct);
 
@@ -49,6 +65,21 @@ public sealed class RemoteDoctorChecksTests
         var row = Assert.Single(await Checks(answers: true).Run(Ct));
 
         Assert.Equal(("remote", CheckState.Ok, "remote access is on: 127.0.0.1:7494 answers, 1 paired device(s)"), (row.Name, row.State, row.Detail));
+    }
+
+    [Fact]
+    public async Task A_device_whose_thirty_days_ran_out_is_not_counted()
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var store = new FakePairedDeviceStore(clock);
+        _ = await store.Mint("code-1", RemoteSecrets.CodeLife, "human:cli", Ct);
+        _ = await store.Pair("code-1", "hash-1", "phone", Ct);
+        clock.Advance(RemoteSecrets.DeviceIdle);
+        var checks = new RemoteDoctorChecks(store, 7494, (_, _) => ValueTask.FromResult(true), daemon: null, clock, _sleep);
+
+        var row = Assert.Single(await checks.Run(Ct));
+
+        Assert.Contains("0 paired device(s)", row.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
