@@ -1,16 +1,16 @@
-// Runs the remote page's script (Aw.Sindri.Host/Remote/App/app.js) against a small stand-in document and canned answers. innerHTML and its relatives
+// Runs the remote page's scripts (Aw.Sindri.Host/Remote/App/terminal.js and app.js) against a small stand-in document and canned answers. innerHTML and its relatives
 // throw here, and the stand-in keeps text as text, so markup in a title can only come out as the characters it is.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
 const dir = new URL('../../src/Sindri/Aw.Sindri.Host/Remote/App/', import.meta.url);
-const script = readFileSync(new URL('app.js', dir), 'utf8');
 const html = readFileSync(new URL('index.html', dir), 'utf8');
+const script = ['terminal.js', 'app.js'].filter((name) => html.includes(`/app/${name}`)).map((name) => readFileSync(new URL(name, dir), 'utf8')).join('\n');
 
 class Node {
   constructor(tag) {
-    Object.assign(this, { tag, kids: [], text: '', className: '', hidden: false, attributes: {}, on: {} });
+    Object.assign(this, { tag, kids: [], text: '', className: '', hidden: false, disabled: false, style: {}, attributes: {}, on: {} });
     this.classList = { toggle: (name, on) => { this.stale = name === 'stale' ? on : this.stale; } };
     for (const name of ['innerHTML', 'outerHTML']) {
       Object.defineProperty(this, name, { set() { throw new Error(`${name} was set`); } });
@@ -40,13 +40,15 @@ const board = {
 
 const home = 'a'.repeat(32);
 const other = 'b'.repeat(32);
+const session = (id, over) => ({ ref: `claude-code/${id}`, provider: 'claude-code', providerLabel: 'Claude Code', id, state: 'running', asking: null, repo: 'shop', lane: null, title: `Session ${id}`, ...over });
+const frame = (rows, over) => ({ t: 'frame', seq: 1, rows, cursor: { x: 0, y: 0 }, w: 80, h: rows.length, alt: 0, inMode: 0, dead: 0, back: 0, hist: 0, ...over });
 const settle = async () => { for (let i = 0; i < 5; i += 1) { await new Promise((done) => setImmediate(done)); } };
 
 // The page on a clock that only moves when a test says so. `state` is what the computer at the far end does:
 // answer (0: refuses at once, else the status of a read), hangs (no answer until the page's own limit), delay (ms per request), install (who answers).
 async function page(over = {}) {
   const ids = new Map([...html.matchAll(/<(\w+)[^>]*\bid="(\w+)"([^>]*)>/g)].map(([, tag, id, rest]) => [id, Object.assign(new Node(tag), { hidden: /\shidden\b/.test(rest) })]));
-  const state = { answer: 200, ready: 200, hangs: false, delay: 0, install: home, board, sent: [], stored: new Map([[`sindri.device.${home}`, 'credential']]), ...over };
+  const state = { answer: 200, ready: 200, hangs: false, delay: 0, install: home, board, sessions: [session('s1')], sockets: [], tickets: 0, sent: [], stored: new Map([[`sindri.device.${home}`, 'credential']]), ...over };
   let now = Date.UTC(2026, 0, 1);
   let timers = [];
   const later = (ms, run, repeat) => { const timer = { at: now + ms, run, ms, repeat }; timers.push(timer); return timer; };
@@ -64,11 +66,15 @@ async function page(over = {}) {
   const answers = () => ({
     '/app/ready': { service: 'sindri-remote', installId: state.install },
     '/app/session': { name: 'phone' },
+    '/sindri/sessions': { sessions: state.sessions },
+    '/app/ticket': { ticket: `t${state.tickets}` },
     '/app/pair': { token: 'fresh', name: 'phone' },
     '/sindri/boards': { boards: [state.board.board, ...(state.more ?? [])] },
     '/sindri/boards/brd_1': { board: state.board },
   });
   const reply = (path, init) => {
+    if (path === '/app/ticket') { state.tickets += 1; }
+    if (path.endsWith('/terminal')) { return { ok: false, status: state.pane ? 409 : 400, json: async () => ({ title: state.pane ?? 'SND-API-001' }) }; }
     if (state.answer === 0) { throw new Error('no answer'); }
     const status = path === '/app/ready' ? state.ready : path === '/app/pair' ? 200 : state.answer;
     const refused = { title: status === 503 ? 'SND-REMOTE-004' : 'SND-REMOTE-001' };
@@ -76,7 +82,18 @@ async function page(over = {}) {
     return { ok: status === 200, status, json: async () => (status === 200 ? answers()[path] : refused) };
   };
   const document = { getElementById: (id) => ids.get(id), createElement: (tag) => new Node(tag), addEventListener: (name, run) => { document[name] = run; }, visibilityState: 'visible' };
+  class WebSocket {
+    constructor(url, protocols) { Object.assign(this, { url, protocols, readyState: 0, said: [], to: state.install }); state.sockets.push(this); }
+    send(text) { if (this.readyState !== 1) { throw new Error('the socket is not open'); } this.said.push(JSON.parse(text)); }
+    close() { this.readyState = 3; }
+    async open() { this.readyState = 1; this.onopen?.({}); await settle(); }
+    async say(message) { this.onmessage?.({ data: JSON.stringify(message) }); await settle(); }
+    async drop(code = 1006) { this.readyState = 3; this.onclose?.({ code }); await settle(); }
+    keys() { return this.said.filter((m) => m.t === 'key').map((m) => m.key); }
+  }
   const context = {
+    WebSocket,
+    location: { protocol: 'http:', host: '127.0.0.1:7000' },
     document,
     localStorage: { getItem: (k) => state.stored.get(k) ?? null, setItem: (k, v) => state.stored.set(k, v), removeItem: (k) => state.stored.delete(k) },
     fetch: (path, init) => new Promise((done, fail) => {
@@ -91,6 +108,7 @@ async function page(over = {}) {
     setInterval: (run, ms) => later(ms, run, true),
     clearInterval: (timer) => { timers = timers.filter((t) => t !== timer); },
     setTimeout: (run, ms) => later(ms, run),
+    clearTimeout: (timer) => { timers = timers.filter((t) => t !== timer); },
   };
   vm.runInNewContext(script, context);
   await settle();
@@ -100,7 +118,21 @@ async function page(over = {}) {
     byId('pair').on.submit({ preventDefault() {} });
     await settle();
   };
-  return { byId, state, advance, pair, tick: () => advance(5000), saysOld: () => byId('board').stale === true && byId('board').attributes.inert === '' };
+  const key = (name) => byId('keys').all('button').find((b) => b.textContent === name);
+  const look = async (state) => { document.visibilityState = state; document.visibilitychange(); await settle(); };
+  const list = async () => { byId('tabSessions').on.click(); await settle(); };
+  // Opens the first session's terminal and brings its socket to a first picture.
+  const watch = async (rows = ['$ ready']) => {
+    await list();
+    byId('rows').all('button')[0].on.click();
+    await settle();
+    const socket = state.sockets.at(-1);
+    await socket.open();
+    await socket.say({ t: 'ready', v: 1 });
+    await socket.say(frame(rows));
+    return socket;
+  };
+  return { byId, state, advance, key, look, list, watch, pair, tick: () => advance(5000), saysOld: () => byId('board').stale === true && byId('board').attributes.inert === '' };
 }
 
 const tests = {
@@ -248,6 +280,151 @@ const tests = {
     await advance(0);
     assert.equal(byId('columns').kids.at(-1).attributes['aria-pressed'], 'false');
     assert.equal(byId('cards').all('b')[0].textContent, title);
+  },
+  'the sessions list shows what each one is doing, as text': async () => {
+    const { byId, state, list, tick } = await page({ sessions: [session('s1', { title }), session('s2', { title: null, state: 'asking' })] });
+    await list();
+    assert.equal(byId('board').hidden, true);
+    assert.equal(byId('sessions').hidden, false);
+    assert.deepEqual(byId('rows').all('b').map((b) => b.textContent), [title, 'Claude Code']);
+    assert.match(byId('rows').kids[1].textContent, /needs you/);
+    state.sessions = [];
+    await tick();
+    assert.match(byId('none').textContent, /No agent session/);
+  },
+  'a terminal opens with a ticket, and the credential is in no address and no message': async () => {
+    const { state, watch } = await page();
+    const socket = await watch();
+    assert.equal(socket.url, 'ws://127.0.0.1:7000/sindri/sessions/claude-code/s1/terminal');
+    assert.deepEqual([...socket.protocols], ['sindri', 'sindri.ticket.t1']);
+    assert.equal(socket.said[0].t, 'hello');
+    assert.doesNotMatch(JSON.stringify([socket.url, socket.said, state.sent.map((s) => s.path)]), /credential/);
+  },
+  'the terminal draws text and colours, and drops every other sequence': async () => {
+    const { byId, watch } = await page();
+    const esc = '\u001b';
+    await watch([`${esc}[1;31mred${esc}[0m ${title}`, `a${esc}]8;;https://evil.example${esc}\\link${esc}]8;;${esc}\\ b${esc}[2Jc${esc}[3Cd\u202e`, `${esc}[38;2;1;2;3mrgb`]);
+    const lines = byId('screen').kids.map((l) => l.textContent);
+    assert.deepEqual(lines, [`red ${title}`, 'alink bc   d', 'rgb']);
+    assert.equal(byId('screen').all('a').length + byId('screen').all('img').length, 0);
+    const spans = byId('screen').all('span');
+    assert.ok(spans.some((s) => s.textContent.endsWith('ed') && s.style.color && s.style.fontWeight === 'bold'));
+    assert.equal(spans.at(-1).style.color, 'rgb(1,2,3)');
+  },
+  'a colour left open at the end of a line goes on in the next, also when only that one changes': async () => {
+    const { byId, watch } = await page();
+    const socket = await watch(['x', '\u001b[31mone', 'two']);
+    await socket.say(frame(['x', '\u001b[32mone', 'two']));
+    const [one, two] = [byId('screen').kids[1].all('span')[0], byId('screen').kids[2].all('span')[0]];
+    assert.equal(one.style.color, two.style.color);
+  },
+  'a key pressed twice quickly goes out twice and in order': async () => {
+    const { key, watch } = await page();
+    const socket = await watch();
+    for (const name of ['Esc', 'Tab', '↑', '↑', 'Ctrl-C']) { key(name).on.click(); }
+    assert.deepEqual(socket.keys(), ['Escape', 'Tab', 'Up', 'Up', 'C-c']);
+  },
+  'the page offers no Enter and no text, and never sends a size or a paste': async () => {
+    const { byId, watch } = await page();
+    const socket = await watch();
+    for (const button of byId('keys').all('button')) { button.on.click(); }
+    assert.deepEqual([...new Set(socket.keys())].sort(), ['C-c', 'Down', 'Escape', 'Left', 'Right', 'Tab', 'Up']);
+    assert.ok(socket.said.every((m) => ['hello', 'key', 'scroll'].includes(m.t) && m.text === undefined));
+    assert.equal(byId('terminal').all('input').length, 0);
+  },
+  'in the background no key goes out, and the computer is told that nobody looks': async () => {
+    const { key, look, watch } = await page();
+    const socket = await watch();
+    await look('hidden');
+    key('Esc').on.click();
+    assert.deepEqual(socket.keys(), []);
+    assert.deepEqual(socket.said.at(-1), { t: 'attention', state: 'hidden' });
+    await look('visible');
+    key('Esc').on.click();
+    assert.deepEqual(socket.keys(), ['Escape']);
+  },
+  'after a drop the picture is dimmed, no key is kept, and it dials again with a new ticket': async () => {
+    const { byId, state, advance, key, watch } = await page();
+    const socket = await watch();
+    await socket.drop();
+    assert.equal(byId('screen').stale, true);
+    assert.equal(key('Esc').disabled, true);
+    key('Esc').on.click();
+    await advance(1000);
+    const next = state.sockets.at(-1);
+    assert.notEqual(next, socket);
+    assert.deepEqual([...next.protocols], ['sindri', 'sindri.ticket.t2']);
+    await next.open();
+    await next.say({ t: 'ready', v: 1 });
+    await next.say(frame(['back']));
+    assert.equal(byId('screen').stale, false);
+    assert.deepEqual([...socket.keys(), ...next.keys()], []);
+  },
+  'a terminal that goes silent is not shown as live': async () => {
+    const { byId, state, advance, watch } = await page();
+    const socket = await watch();
+    for (let i = 0; i < 3; i += 1) { await advance(15000); await socket.say({ t: 'ping' }); }
+    assert.equal(byId('screen').stale, false);
+    assert.equal(socket.said.filter((m) => m.t === 'pong').length, 3);
+    state.hangs = true;
+    await advance(21000);
+    assert.equal(byId('screen').stale, true);
+  },
+  'a terminal that can not be shown says why and waits for Retry': async () => {
+    for (const [code, says] of [[4015, /no terminal/], [4016, /gone/], [4019, /as many terminals/]]) {
+      const { byId, state, advance, watch } = await page();
+      await (await watch()).drop(code);
+      assert.match(byId('status').textContent, says);
+      await advance(60000);
+      assert.equal(state.sockets.length, 1);
+      byId('retry').on.click();
+      await settle();
+      assert.equal(state.sockets.length, 2);
+    }
+  },
+  'a refusal before the socket opens, which a browser hides, is asked for': async () => {
+    const { byId, state, advance, list } = await page({ pane: 'SND-AGENT-015' });
+    await list();
+    byId('rows').all('button')[0].on.click();
+    await settle();
+    await state.sockets[0].drop();
+    assert.match(byId('status').textContent, /no terminal/);
+    await advance(60000);
+    assert.equal(state.sockets.length, 1);
+  },
+  'after a revoke nothing of the terminal stays': async () => {
+    const { byId, state, advance, watch } = await page();
+    const socket = await watch(['secret']);
+    state.answer = 401;
+    await socket.drop();
+    await advance(1000);
+    assert.equal(byId('terminal').hidden, true);
+    assert.equal(byId('screen').textContent + byId('name').textContent + byId('rows').textContent, '');
+    assert.equal(byId('pair').hidden, false);
+    assert.equal(state.stored.size, 0);
+    await advance(60000);
+    assert.equal(state.sockets.length, 1);
+  },
+  'a terminal does not follow the tunnel to another computer': async () => {
+    const { byId, state, advance, watch } = await page();
+    const socket = await watch(['secret']);
+    state.install = other;
+    await socket.drop();
+    await advance(20000);
+    assert.equal(state.sockets.filter((s) => s.to === other).length, 0);
+    assert.equal(state.sent.filter((s) => s.to === other && s.credential).length, 0);
+    assert.equal(byId('screen').textContent, '');
+    assert.equal(state.stored.size, 1);
+  },
+  'leaving the terminal closes it for good': async () => {
+    const { byId, state, advance, watch } = await page();
+    const socket = await watch();
+    byId('back').on.click();
+    assert.equal(socket.readyState, 3);
+    await socket.drop();
+    await advance(30000);
+    assert.equal(state.sockets.length, 1);
+    assert.equal(byId('sessions').hidden, false);
   },
   'the page holds no inline script or style and loads nothing from elsewhere': async () => {
     assert.doesNotMatch(html, /<script(?![^>]*src="\/app\/)|<style|\son\w+=|\sstyle=|https?:\/\//);
