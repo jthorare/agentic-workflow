@@ -140,15 +140,20 @@ public sealed class ScreenTests
     {
         // why: iOS gives the keyboard's size also as it goes away
         var (width, height) = _poses[pose];
-        var keyboard = new Rect(0, height, width, height * 0.4);
+        var keyboard = new Rect(0, height * 0.6, width, height * 0.4);
+        var below = new Rect(0, height, width, height * 0.4);
         var edges = new Thickness(0, 0, 85, 34);
         var view = new PhoneView();
 
-        view.Fit(edges, PhoneView.Covered(InputPaneState.Open, keyboard));
-        Assert.Equal(new Thickness(0, 0, 85, height * 0.4), view.Slot.Margin);
-        view.Fit(edges, PhoneView.Covered(InputPaneState.Closed, keyboard));
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Open, keyboard, height));
+        Assert.Equal(height * 0.4, view.Slot.Margin.Bottom, precision: 3);
+
+        // iOS calls a keyboard open and puts it below the screen after a fold, when a hardware keyboard is in use.
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Open, below, height));
         Assert.Equal(edges, view.Slot.Margin);
-        Assert.Equal(0, PhoneView.Covered(state: null, keyboard));
+        view.Fit(edges, PhoneView.Covered(InputPaneState.Closed, keyboard, height));
+        Assert.Equal(edges, view.Slot.Margin);
+        Assert.Equal(0, PhoneView.Covered(state: null, keyboard, height));
     });
 
     // On the Duo a keyboard of 40% leaves these two boxes clear without any scrolling. So the keyboard here leaves less than they need, to put them under it.
