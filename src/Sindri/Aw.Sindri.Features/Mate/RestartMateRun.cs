@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -29,7 +30,7 @@ internal sealed partial class RestartMateRun(ICommandGate gate, TimeProvider tim
         }
         catch (OperationCanceledException) when (limit.IsCancellationRequested && !gate.Stopping.IsCancellationRequested)
         {
-            return SindriErrors.MateStartFailed.With($"the restart took over {Limit.TotalSeconds:0} s");
+            return SindriErrors.MateStartFailed.With(string.Create(CultureInfo.InvariantCulture, $"the restart took over {Limit.TotalSeconds:0} s"));
         }
     }
 
