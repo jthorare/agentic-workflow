@@ -69,6 +69,19 @@ public sealed class RemoteAccessViewTests : FrameHost
     });
 
     [Fact]
+    public async Task On_a_Mac_the_card_says_to_switch_Remote_Login_on() => await OnUi(async () =>
+    {
+        Server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, Served);
+        var card = new ViewModels.Remote.RemoteAccessViewModel(() => new Uri("http://127.0.0.1:7410/"), Server, Clock, new FakeClipboard(), mac: true);
+        await card.Refresh(TestContext.Current.CancellationToken);
+        using var settings = Page(card);
+        var window = Show(settings);
+
+        Assert.True(Visible(window, "RemoteMacText"));
+        Frame(window, "remote-access-mac", "remote-");
+    });
+
+    [Fact]
     public async Task A_Sindri_without_the_routes_draws_no_card() => await OnUi(async () =>
     {
         var (_, shell) = await Connected();
