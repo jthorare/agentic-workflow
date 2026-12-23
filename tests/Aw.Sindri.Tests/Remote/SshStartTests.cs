@@ -153,6 +153,55 @@ public sealed class SshStartTests : IDisposable
     }
 
     [Fact]
+    public async Task No_variable_that_can_hold_a_token_reaches_the_job()
+    {
+        _prints.Enqueue(new DaemonToolResult(113, string.Empty, string.Empty));
+        _prints.Enqueue(Printed("state = running"));
+        var start = new SshStart(Tool, isMacOs: true, "/opt/sindri", _home.Path, static name => "value-of-" + name);
+
+        _ = await start.InLoginSession(Ct);
+
+        var text = await File.ReadAllTextAsync(Plist, Ct);
+        Assert.Contains("value-of-AW_SINDRI_PROFILE", text, StringComparison.Ordinal);
+        foreach (var secret in (string[])["AW_FORGE_TOKEN", "AW_REVIEW_GITHUB_TOKEN", "CURSOR_API_KEY", "AW_SINDRI_LAUNCH_SECRET", "AW_FORGE_CREDENTIAL"])
+        {
+            Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task The_state_folder_and_the_log_are_the_owners_only()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "unix file modes");
+        var home = Path.Combine(_home.Path, "new");
+        _prints.Enqueue(new DaemonToolResult(113, string.Empty, string.Empty));
+        _prints.Enqueue(Printed("state = running"));
+
+        _ = await new SshStart(Tool, isMacOs: true, "/opt/sindri", home, static _ => null).InLoginSession(Ct);
+
+        const UnixFileMode folder = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        Assert.Equal((folder, folder), (File.GetUnixFileMode(home), File.GetUnixFileMode(Path.Combine(home, "logs"))));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(home, "logs", "serve.log")));
+        Assert.Contains("<key>Umask</key>\n  <integer>63</integer>", await File.ReadAllTextAsync(Path.Combine(home, "serve-once.plist"), Ct), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_job_launchd_refuses_is_reported_in_its_own_words()
+    {
+        _prints.Enqueue(new DaemonToolResult(113, string.Empty, string.Empty));
+        _prints.Enqueue(new DaemonToolResult(0, "gui/501 = {}", string.Empty));   // the login session is there
+        _bootstrapExit = 5;
+        var start = Start(isMacOs: true);
+
+        Assert.Null(await start.InLoginSession(Ct));
+        var warning = await start.Warning(Ct);
+
+        Assert.Contains("launchd refused the job", warning, StringComparison.Ordinal);
+        Assert.Contains("Input/output error", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain("until you log in", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Two_state_directories_have_two_jobs() =>
         Assert.NotEqual(Start(isMacOs: true).Label, new SshStart(Tool, isMacOs: true, "/opt/sindri", "/another", static _ => null).Label);
 
@@ -168,7 +217,7 @@ public sealed class SshStartTests : IDisposable
         {
             ["-u"] => new DaemonToolResult(0, "501", string.Empty),
             ["print", ..] => _prints.Dequeue(),
-            ["bootstrap", ..] => new DaemonToolResult(_bootstrapExit, string.Empty, string.Empty),
+            ["bootstrap", ..] => new DaemonToolResult(_bootstrapExit, string.Empty, _bootstrapExit == 0 ? string.Empty : "Bootstrap failed: 5: Input/output error"),
             ["get-property", ..] => new DaemonToolResult(0, _killUserProcesses, string.Empty),
             _ => new DaemonToolResult(0, string.Empty, string.Empty),
         });

@@ -61,12 +61,14 @@ internal sealed class SystemSleepGuard(DaemonTool tool, Func<string, IEnumerable
             {
                 process.Kill(entireProcessTree: true);   // systemd-inhibit runs 'tail' as its own child
             }
-            catch (InvalidOperationException)
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
             {
-                // it ended by itself
+                // it ended by itself, or a part of its tree can't be ended
             }
-
-            process.Dispose();
+            finally
+            {
+                process.Dispose();
+            }
         }
     }
 }

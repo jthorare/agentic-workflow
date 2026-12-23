@@ -4,6 +4,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Infrastructure;
 
 namespace Aw.Sindri.Host.Daemon;
 
@@ -21,6 +22,7 @@ namespace Aw.Sindri.Host.Daemon;
 internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, string home, Func<string, string?> environment)
 {
     private const string Launchctl = "/bin/launchctl";
+    private string? _refused;
 
     /// <summary>Set by sshd in every session it opens.</summary>
     internal const string Variable = "SSH_CONNECTION";
@@ -53,27 +55,31 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         await using (held.ConfigureAwait(false))
         {
             var start = File.Exists(Log) ? new FileInfo(Log).Length : 0;
-            var job = await Running(domain, start, cancellationToken).ConfigureAwait(false) ?? await Load(domain, start, cancellationToken).ConfigureAwait(false);
-            return job is null ? null : Aw.Kernel.Results.Success<ILaunchedProcess>(job);
+            return await Running(domain, start, cancellationToken).ConfigureAwait(false) ?? await Load(domain, start, cancellationToken).ConfigureAwait(false);
         }
     }
 
     // why loaded counts as running, not only a pid: launchd may not have started the process yet, and replacing the job would end another start's serve
-    private async Task<LoginJob?> Running(string domain, long start, CancellationToken cancellationToken)
+    private async Task<Result<ILaunchedProcess>?> Running(string domain, long start, CancellationToken cancellationToken)
     {
         var job = await Print(domain, cancellationToken).ConfigureAwait(false);
-        return job.Length > 0 && !Ended(job) && (Pid(job) is not null || Fact(job, "last exit code") is not null)
-            ? new LoginJob(Pid(job) ?? 0, exited: false, Log, start)
-            : null;
+        // why not a '? :': its null would become a successful result that holds nothing, and the job would never be loaded
+        if (job.Length == 0 || Ended(job) || (Pid(job) is null && Fact(job, "last exit code") is null))
+        {
+            return null;
+        }
+
+        return new LoginJob(Pid(job) ?? 0, exited: false, Log, start, found: true);
     }
 
-    private async Task<LoginJob?> Load(string domain, long start, CancellationToken cancellationToken)
+    private async Task<Result<ILaunchedProcess>?> Load(string domain, long start, CancellationToken cancellationToken)
     {
         Write();
         _ = await tool(Launchctl, ["bootout", $"{domain}/{Label}"], cancellationToken).ConfigureAwait(false);   // an ended job keeps its old arguments; "not loaded" is the usual answer
         var loaded = await tool(Launchctl, ["bootstrap", domain, PlistPath], cancellationToken).ConfigureAwait(false);
         if (loaded.ExitCode != 0)
         {
+            _refused = string.Create(CultureInfo.InvariantCulture, $"exit {loaded.ExitCode}: {(loaded.Error.Length > 0 ? loaded.Error : loaded.Output)}");
             return null;
         }
 
@@ -93,7 +99,7 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         {
             try
             {
-                _ = Directory.CreateDirectory(home);
+                OwnerOnly.EnsureDirectory(home);
                 return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -116,7 +122,7 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
     {
         if (isMacOs)
         {
-            return "note: serve runs in this ssh session, because macOS has no login session of yours to run it in. It can't read your login keychain until you log in at the Mac and run 'sindri stop', then 'sindri'";
+            return await MacWarning(cancellationToken).ConfigureAwait(false);
         }
 
         var kills = await tool("/usr/bin/busctl",
@@ -124,6 +130,18 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         return kills.ExitCode == 0 && string.Equals(kills.Output, "b true", StringComparison.Ordinal)
             ? "note: this system ends your processes when you log out (KillUserProcesses=yes), and serve with them. To keep it, run 'loginctl enable-linger' once, then start it with 'systemd-run --user --scope sindri --headless'"
             : null;
+    }
+
+    private async Task<string> MacWarning(CancellationToken cancellationToken)
+    {
+        // why ask for the session itself: a refused job in a session that is there is another problem, and logging in wouldn't fix it
+        if (_refused is { } why && await Domain(cancellationToken).ConfigureAwait(false) is { } domain
+            && (await tool(Launchctl, ["print", domain], cancellationToken).ConfigureAwait(false)).ExitCode == 0)
+        {
+            return $"note: serve runs in this ssh session, because launchd refused the job in your login session ({why}). It can't read your login keychain";
+        }
+
+        return "note: serve runs in this ssh session, because macOS has no login session of yours to run it in. It can't read your login keychain until you log in at the Mac and run 'sindri stop', then 'sindri'";
     }
 
     private async Task<string?> Domain(CancellationToken cancellationToken)
@@ -142,12 +160,27 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
 
     private void Write()
     {
-        _ = Directory.CreateDirectory(Path.Combine(home, "logs"));
+        OwnerOnly.EnsureDirectory(home);
+        OwnerOnly.EnsureDirectory(Path.Combine(home, "logs"));
+        OwnLog();
         var carried = ServeDaemonInstaller.Carried.Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty)).Where(static pair => pair.Value.Length > 0).ToList();
         File.WriteAllText(PlistPath, LaunchdPlist.Text(sindri, carried, Log, Label));
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(PlistPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    // why before the load: launchd would create the log itself, readable by others
+    private void OwnLog()
+    {
+        using (new FileStream(Log, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite))
+        {
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(Log, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
     }
 

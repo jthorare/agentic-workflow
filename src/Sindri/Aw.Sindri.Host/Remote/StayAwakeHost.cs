@@ -36,7 +36,7 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
             return;
         }
 
-        state.Current?.Dispose();   // the tool ended by itself: ask again
+        Drop();   // the tool ended by itself: ask again
         state.Current = guard.Hold();
         if (state.Current is not null)
         {
@@ -49,10 +49,25 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
         }
     }
 
+    /// <summary>One look that never fails: keeping awake is a convenience, and an exception here would stop serve and the remote port with it.</summary>
+    /// <param name="cancellationToken">Stops the look.</param>
+    /// <returns>The work.</returns>
+    internal async Task Tick(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Look(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LogFailed(log, e);
+            End();   // 'remote status' then says nothing holds it awake
+        }
+    }
+
     public override void Dispose()
     {
-        state.Current?.Dispose();
-        state.Current = null;
+        Drop();
         base.Dispose();
     }
 
@@ -63,7 +78,7 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
         {
             do
             {
-                await Look(stoppingToken).ConfigureAwait(false);
+                await Tick(stoppingToken).ConfigureAwait(false);
             }
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
         }
@@ -77,6 +92,14 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
         }
     }
 
+    // why out of the field first: 'remote status' reads it from another thread and must not meet a disposed hold
+    private void Drop()
+    {
+        var old = state.Current;
+        state.Current = null;
+        old?.Dispose();
+    }
+
     private void End()
     {
         if (state.Current is null)
@@ -84,10 +107,12 @@ internal sealed partial class StayAwakeHost(ISleepPlanner planner, IRemoteListen
             return;
         }
 
-        state.Current.Dispose();
-        state.Current = null;
+        Drop();
         LogLetsGo(log);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "staying awake isn't working, so this computer may sleep while remote access is on; Sindri tries again in 30 seconds")]
+    private static partial void LogFailed(ILogger logger, Exception e);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "keeping this computer from idle sleep while remote access is on and it is on power (turn this off: sindri profile set remote.stayAwake false)")]
     private static partial void LogHolds(ILogger logger);

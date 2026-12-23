@@ -21,7 +21,7 @@ internal static class PowerSource
     internal static bool FromLinux(string folder)
     {
         var battery = false;
-        foreach (var supply in Directory.Exists(folder) ? Directory.GetDirectories(folder) : [])
+        foreach (var supply in Supplies(folder))
         {
             var type = Text(supply, "type");
             if ((string.Equals(type, "Mains", StringComparison.Ordinal) || string.Equals(type, "USB", StringComparison.Ordinal)) && string.Equals(Text(supply, "online"), "1", StringComparison.Ordinal))
@@ -33,6 +33,18 @@ internal static class PowerSource
         }
 
         return !battery;
+    }
+
+    private static string[] Supplies(string folder)
+    {
+        try
+        {
+            return Directory.Exists(folder) ? Directory.GetDirectories(folder) : [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];   // a supply that disappears while it is listed
+        }
     }
 
     private static string? Text(string supply, string name)

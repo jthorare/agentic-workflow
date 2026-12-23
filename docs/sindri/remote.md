@@ -205,6 +205,7 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 
 - **macOS.** A process of an ssh session can't read the login keychain. So the start hands serve to launchd, which runs it in your login session one time. The job file is `serve-once.plist` in the Sindri home, and it isn't installed. With nobody logged in at the Mac, serve runs in the ssh session and the start says so.
 - **Linux.** Serve runs in a session of its own and outlives the ssh login. Some systems end all your processes at logout (`KillUserProcesses=yes`). There, the start prints the commands that keep serve running. Sindri never runs them for you.
+- An ssh command often has a short PATH. When serve can't find `tmux`, `gh` or an agent, add their folder to the PATH of your shell's startup file.
 
 ## Health
 

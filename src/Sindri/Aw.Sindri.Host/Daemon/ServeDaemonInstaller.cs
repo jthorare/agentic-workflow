@@ -18,7 +18,10 @@ internal sealed class ServeDaemonInstaller(DaemonTool tool, bool isMacOs, string
     private const string Id = "/usr/bin/id";
 
     /// <summary>The variables carried from the installing shell into the job, when they are set: launchd starts a job with almost none.</summary>
-    internal static readonly IReadOnlyList<string> Carried = ["PATH", "AW_STATE_DIR", "AW_SINDRI_HOME", "AW_SINDRI_PORT", "AW_SINDRI_REMOTE_PORT", "AW_SINDRI_SKILLS_DIR"];
+    internal static readonly IReadOnlyList<string> Carried = [
+        "PATH", "AW_STATE_DIR", "AW_SINDRI_HOME", "AW_SINDRI_PORT", "AW_SINDRI_REMOTE_PORT", "AW_SINDRI_REMOTE_HOST", "AW_SINDRI_SKILLS_DIR", "AW_SINDRI_PROFILE", "AW_SINDRI_JUDGE",
+        "AW_TOOLKIT", "AW_WORKTREE_ROOT", "AW_LOG_LEVEL", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
+    ];   // why only names: the plist is a file on disk, so no variable that can hold a token is carried
 
     /// <summary>Gets where the plist is written.</summary>
     internal string PlistPath { get; } = LaunchdPlist.PathUnder(home);

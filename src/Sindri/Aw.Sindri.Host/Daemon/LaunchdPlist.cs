@@ -21,6 +21,9 @@ internal static class LaunchdPlist
     /// </summary>
     internal const int ExitSeconds = 90;
 
+    /// <summary>Octal 077 as launchd reads it: what serve creates is its owner's only, as after an ordinary start.</summary>
+    internal const int Umask = 63;
+
     /// <summary>Where the plist goes under the user's home.</summary>
     /// <param name="home">The user's home directory.</param>
     /// <returns>~/Library/LaunchAgents/dev.sindri.serve.plist.</returns>
@@ -43,6 +46,7 @@ internal static class LaunchdPlist
             .Append("  <key>RunAtLoad</key>\n  <true/>\n")
             .Append(once is null ? $"  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n  <key>ThrottleInterval</key>\n  <integer>{ThrottleSeconds}</integer>\n" : string.Empty)
             .Append("  <key>ExitTimeOut</key>\n  <integer>").Append(ExitSeconds).Append("</integer>\n")
+            .Append("  <key>Umask</key>\n  <integer>").Append(Umask).Append("</integer>\n")
             .Append("  <key>ProcessType</key>\n  <string>Interactive</string>\n");
         if (environment.Count > 0)
         {

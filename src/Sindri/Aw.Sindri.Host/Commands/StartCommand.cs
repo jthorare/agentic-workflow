@@ -96,7 +96,8 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
             return launched.Error;
         }
 
-        using var child = launched.Value;
+        using var first = launched.Value;
+        var child = first;
         var deadline = clock.GetUtcNow() + Budget;
         while (clock.GetUtcNow() < deadline)
         {
@@ -106,6 +107,19 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
             {
                 client.Remember(found.Value);
                 return found;
+            }
+
+            // why: a job that was running already and is gone now was a serve that was still stopping, not another start's: load it now
+            if (child is LoginJob { Found: true, HasExited: true })
+            {
+                var again = await StartServe(ct).ConfigureAwait(false);
+                if (again.IsError)
+                {
+                    return again.Error;
+                }
+
+                child = again.Value;
+                continue;
             }
 
             if (child.HasExited && !child.LastError().StartsWith(SindriErrors.LeaseHeld.Code, StringComparison.Ordinal))

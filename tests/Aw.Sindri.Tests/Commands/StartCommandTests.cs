@@ -3,7 +3,9 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Host.Daemon;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
 using Microsoft.Extensions.Time.Testing;
 
@@ -109,6 +111,36 @@ public sealed class StartCommandTests : IDisposable
         Assert.Equal(SindriErrors.StartFailed.Code, found.Error.Code);
         Assert.Contains("SND-API-003 address already in use", found.Error.Message, StringComparison.Ordinal);
         Assert.Equal(2, _probe.Calls);   // the first check and one poll: it fails at once, not at the deadline
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_serve_that_was_still_stopping_is_not_taken_for_another_starts_and_a_new_one_is_loaded()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a launchd start");
+        using var home = new TempHome();
+        var loads = 0;
+        var prints = new Queue<string>(["pid = 999999999", "state = not running\n\tlast exit code = 0", "state = running"]);
+        Task<DaemonToolResult> Launchd(string file, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            loads += arguments[0] == "bootstrap" ? 1 : 0;
+            return Task.FromResult(arguments[0] switch
+            {
+                "-u" => new DaemonToolResult(0, "501", string.Empty),
+                "print" => new DaemonToolResult(0, "job = {\n\t" + prints.Dequeue() + "\n}", string.Empty),
+                _ => new DaemonToolResult(0, string.Empty, string.Empty),
+            });
+        }
+
+        var ssh = new SshStart(Launchd, isMacOs: true, "/opt/sindri", home.Path, static _ => null);
+        var command = new StartCommand(_probe, new FakeControlPlaneLauncher(), _client, new Output(TextWriter.Null, TextWriter.Null, SliceHarness.Json), _clock, ssh: ssh);
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("no control plane is recorded"));
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("not yet"));
+        _probe.Answers.Enqueue(_found);
+
+        var found = await Drive(command.FindOrLaunch(Token));
+
+        Assert.Equal(_found, found.Value);
+        Assert.Equal(1, loads);
     }
 
     [Theory, Trait("Lane", "unit")]

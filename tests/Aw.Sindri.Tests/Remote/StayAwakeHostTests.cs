@@ -66,6 +66,21 @@ public sealed class StayAwakeHostTests : IDisposable
     }
 
     [Fact]
+    public async Task A_look_that_fails_holds_nothing_and_the_next_one_holds_again()
+    {
+        _ = await _listener.Open(Ct);
+        await _host.Tick(Ct);
+        _guard.Fails = true;
+
+        await _host.Tick(Ct);
+
+        Assert.False(_planner.Holding);
+        _guard.Fails = false;
+        await _host.Tick(Ct);
+        Assert.True(_planner.Holding);
+    }
+
+    [Fact]
     public async Task It_lets_go_on_battery()
     {
         _ = await _listener.Open(Ct);
@@ -118,11 +133,13 @@ public sealed class StayAwakeHostTests : IDisposable
     {
         public bool Power { get; set; } = true;
 
+        public bool Fails { get; set; }
+
         public bool CanHold => true;
 
         public List<SleepHold> Holds { get; } = [];
 
-        public ValueTask<bool> OnPower(CancellationToken cancellationToken) => ValueTask.FromResult(Power);
+        public ValueTask<bool> OnPower(CancellationToken cancellationToken) => Fails ? throw new IOException("the power supply is gone") : ValueTask.FromResult(Power);
 
         public ISleepHold Hold()
         {
