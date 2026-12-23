@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
+using static Aw.Sindri.Tests.Callers.CallerRequests;
 
 namespace Aw.Sindri.Tests.LinearConnection;
 
@@ -43,6 +44,18 @@ public sealed class LinearConnectionFencingTests
         var team = await FirstTeam("linear-connection-teams", "two-teams");
 
         Assert.Equal("Engineering", team.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task A_read_that_asks_for_fence_1_gets_the_names_fenced_without_a_session()
+    {
+        await using var host = await LinearConnectionScenarios.Start("connected", Token);
+        await ViewScenarios.Approve(host, Token);
+        await ViewScenarios.CatchUp(host, Token);
+
+        using var body = JsonDocument.Parse((await host.Http.Ask(Get("/sindri/linear/connection?fence=1", ItemScenarios.Human(host)))).Body);
+
+        Assert.StartsWith("""<untrusted source="linear:team">""", body.RootElement.GetProperty("teams")[0].GetProperty("name").GetString(), StringComparison.Ordinal);
     }
 
     private static async Task<string?> FirstTeamName(string scenario) => (await FirstTeam("linear-connection", scenario)).GetProperty("name").GetString();
