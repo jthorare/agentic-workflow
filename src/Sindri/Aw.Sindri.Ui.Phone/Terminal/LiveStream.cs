@@ -14,6 +14,9 @@ internal static class LiveStream
     /// <param name="events">What is told as it goes.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
+    /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
+    private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
+
     internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
     {
         while (true)
@@ -38,10 +41,15 @@ internal static class LiveStream
 
         await using (link.ConfigureAwait(true))
         {
+            // why: a network that hangs leaves the socket open, the picture looking live and the keys piling up
+            using var silent = new CancellationTokenSource(Timeout.InfiniteTimeSpan, events.Clock);
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, silent.Token);
+            silent.CancelAfter(_silence);
             try
             {
-                await foreach (var message in link.Read(cancellationToken).ConfigureAwait(true))
+                await foreach (var message in link.Read(either.Token).ConfigureAwait(true))
                 {
+                    silent.CancelAfter(_silence);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (message.Kind == TerminalServerKind.Ready)
                     {

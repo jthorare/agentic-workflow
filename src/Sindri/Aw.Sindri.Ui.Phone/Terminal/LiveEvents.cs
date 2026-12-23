@@ -6,4 +6,5 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// <param name="Frame">Told each picture.</param>
 /// <param name="Live">Told the link that drew the picture, or null when the computer takes no typing.</param>
 /// <param name="Stale">Told that the picture on screen is no longer live.</param>
-internal sealed record LiveEvents(Action<TerminalGrid> Frame, Action<ITerminalLink?> Live, Action Stale);
+/// <param name="Clock">Times how long the link has said nothing.</param>
+internal sealed record LiveEvents(Action<TerminalGrid> Frame, Action<ITerminalLink?> Live, Action Stale, TimeProvider Clock);

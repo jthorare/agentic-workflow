@@ -36,13 +36,13 @@ internal sealed class TerminalInput
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*") };
         Control[] keys =
         [
-            Key("Esc", "Esc", () => Send(TerminalSocketMessages.Key("Escape"))),
-            Key("Tab", "Tab", () => Send(TerminalSocketMessages.Key("Tab"))),
+            Key("Esc", "Esc", () => Bare(TerminalSocketMessages.Key("Escape"))),
+            Key("Tab", "Tab", () => Bare(TerminalSocketMessages.Key("Tab"))),
             Dress(_ctrl, "Ctrl"),
-            Key("←", "Left", () => Send(TerminalSocketMessages.Key("Left"))),
-            Key("↑", "Up", () => Send(TerminalSocketMessages.Key("Up"))),
-            Key("↓", "Down", () => Send(TerminalSocketMessages.Key("Down"))),
-            Key("→", "Right", () => Send(TerminalSocketMessages.Key("Right"))),
+            Key("←", "Left", () => Bare(TerminalSocketMessages.Key("Left"))),
+            Key("↑", "Up", () => Bare(TerminalSocketMessages.Key("Up"))),
+            Key("↓", "Down", () => Bare(TerminalSocketMessages.Key("Down"))),
+            Key("→", "Right", () => Bare(TerminalSocketMessages.Key("Right"))),
             Key("Paste", "Paste", paste),
         ];
         for (var i = 0; i < keys.Length; i++)
@@ -51,6 +51,7 @@ internal sealed class TerminalInput
             bar.Children.Add(keys[i]);
         }
 
+        bar.AddHandler(Button.ClickEvent, (_, _) => TakeKeyboard());
         Bar = bar;
     }
 
@@ -68,6 +69,16 @@ internal sealed class TerminalInput
         {
             (Bar.IsEnabled, Box.IsEnabled) = (value, value);
             _ctrl.IsChecked &= value;
+        }
+    }
+
+    // why: with two terminals on screen, what is typed next must go where the person just tapped
+    private void TakeKeyboard()
+    {
+        if (!Box.IsFocused && TopLevel.GetTopLevel(Box)?.FocusManager?.GetFocusedElement() is TextBox other
+            && string.Equals(AutomationProperties.GetName(other), AutomationProperties.GetName(Box), StringComparison.Ordinal))
+        {
+            _ = Box.Focus();
         }
     }
 
@@ -94,6 +105,18 @@ internal sealed class TerminalInput
         _send(message);
     }
 
+    // why: Ctrl with a key that has no chord would type that key alone, which is not what was asked for
+    private void Bare(string message)
+    {
+        if (_ctrl.IsChecked == true)
+        {
+            _ctrl.IsChecked = false;
+            return;
+        }
+
+        _send(message);
+    }
+
     private void Typed(TextInputEventArgs e)
     {
         e.Handled = true;   // the box stays empty
@@ -106,14 +129,20 @@ internal sealed class TerminalInput
         {
             Send(TerminalSocketMessages.Key("Enter"));
         }
-        else if (_ctrl.IsChecked == true && TerminalSocketMessages.FromKey("Ctrl+" + text, text: null) is { } chord)
+        else if (_ctrl.IsChecked == true)
         {
-            Send(chord);
+            if (TerminalSocketMessages.FromKey("Ctrl+" + text, text: null) is { } chord)
+            {
+                Send(chord);
+            }
+
+            _ctrl.IsChecked = false;
         }
         else
         {
-            // why: dictation can hand over more than one key message holds
-            Send(text.Length > 1000 ? TerminalSocketMessages.Paste(text) : TerminalSocketMessages.Text(text));
+            // why: a line break typed as text runs the line at once, and dictation can hand over more than one key message holds
+            var paste = text.Length > 1000 || (text.Length > 1 && text.AsSpan().ContainsAny('\r', '\n'));
+            Send(paste ? TerminalSocketMessages.Paste(text) : TerminalSocketMessages.Text(text));
         }
     }
 

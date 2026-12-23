@@ -36,11 +36,15 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly ScrollViewer _scroll;
     private TerminalGrid? _grid;
     private bool _followPosted;
+    private readonly TimeProvider _clock;
+    private readonly TextBlock _question = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 8, 0) };
+    private readonly DockPanel _ask = new() { IsVisible = false, Margin = new(0, 0, 0, 4) };
+    private (ITerminalLink Link, string Text)? _asked;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
     {
-        (_connector, _address, _target, _whileOpen) = (connector, address, target, _closed.Token);
+        (_connector, _address, _target, _whileOpen, _clock) = (connector, address, target, _closed.Token, clock ?? TimeProvider.System);
         _input = new TerminalInput(Send, () => _ = Paste()) { Enabled = false };
         AutomationProperties.SetName(_fit, "Fit to phone");
         AutomationProperties.SetName(_type, "Type");
@@ -55,10 +59,15 @@ internal sealed class PhoneTerminal : IWallTerminal
 
         bar.Children.Add(_status);
         DockPanel.SetDock(bar, Dock.Top);
+        _input.Box.GotFocus += (_, _) => Marked(on: true);
+        _input.Box.LostFocus += (_, _) => Marked(on: false);
+        BuildQuestion();
         var layout = new DockPanel();
         layout.Children.Add(bar);
         DockPanel.SetDock(_input.Bar, Dock.Bottom);
         layout.Children.Add(_input.Bar);
+        DockPanel.SetDock(_ask, Dock.Bottom);
+        layout.Children.Add(_ask);
         _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         layout.Children.Add(new Panel { Children = { _input.Box, _scroll } });
@@ -78,7 +87,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     internal static Func<WallTarget, IWallTerminal> For(PhoneTabContext context)
     {
         var connector = RemoteSindri.Terminals(context.Secrets, context.Computer.Id);
-        return target => new PhoneTerminal(connector, context.Address, target);
+        return target => new PhoneTerminal(connector, context.Address, target, context.Clock);
     }
 
     // Cancelled first: the running stream holds the token, and a cancelled token stays readable after the dispose.
@@ -99,7 +108,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         {
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
             var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
-            var end = await LiveStream.Run(_connector, open, new LiveEvents(Draw, Live, Stale), stream.Token).ConfigureAwait(true);
+            var end = await LiveStream.Run(_connector, open, new LiveEvents(Draw, Live, Stale, _clock), stream.Token).ConfigureAwait(true);
             _hangUp = static () => { };   // its source is disposed when this method returns
             Off();
             Say(Words(end));
@@ -135,6 +144,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         (_link, _fitted) = (null, default);
         _input.Enabled = _type.IsEnabled = _fit.IsEnabled = false;
         _fit.IsChecked = false;
+        Ask(null);
     }
 
     // why: a link that drops takes its keys with it, so what is typed here can't reach the next one
@@ -142,13 +152,15 @@ internal sealed class PhoneTerminal : IWallTerminal
     {
         if (_link is { } link)
         {
+            Say(words: null);   // what was said about the last key or paste is over
             _sending = After(_sending, link, message);
         }
     }
 
     private async Task After(Task before, ITerminalLink link, string message)
     {
-        await before.ConfigureAwait(true);
+        // why: one send that failed must not stop every key after it
+        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         try
         {
             _ = await link.Send(message, _whileOpen).ConfigureAwait(true);
@@ -181,7 +193,54 @@ internal sealed class PhoneTerminal : IWallTerminal
             return;
         }
 
-        Send(TerminalSocketMessages.Paste(text));
+        // why: the key shows nothing of what it sends, and a shell without bracketed paste runs every line. A lone line goes in without its end
+        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Length;
+        if (lines == 1)
+        {
+            Send(TerminalSocketMessages.Paste(text.TrimEnd('\r', '\n')));
+            return;
+        }
+
+        _asked = (link, text);
+        Ask(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Paste {lines} lines?"));
+    }
+
+    private void BuildQuestion()
+    {
+        var yes = new Button { Content = "Paste", MinHeight = 44, Margin = new(0, 0, 8, 0) };
+        var no = new Button { Content = "Cancel", MinHeight = 44, Margin = new(0, 0, 16, 0) };
+        AutomationProperties.SetName(yes, "Paste the lines");
+        AutomationProperties.SetName(no, "Cancel the paste");
+        (yes.Focusable, no.Focusable) = (false, false);
+        yes.Click += (_, _) =>
+        {
+            if (_asked is { } asked && ReferenceEquals(asked.Link, _link))
+            {
+                Send(TerminalSocketMessages.Paste(asked.Text));
+            }
+
+            Ask(null);
+        };
+        no.Click += (_, _) => Ask(null);
+        foreach (var button in new[] { no, yes })
+        {
+            DockPanel.SetDock(button, Dock.Right);
+            _ask.Children.Add(button);
+        }
+
+        _ask.Children.Add(_question);
+    }
+
+    private void Ask(string? question)
+    {
+        (_question.Text, _ask.IsVisible) = (question, question is not null);
+        _asked = question is null ? null : _asked;
+    }
+
+    private void Marked(bool on)
+    {
+        _pane.HasPaneFocus = on;
+        _type.Classes.Set("primary", on);
     }
 
     private void FitTapped()
