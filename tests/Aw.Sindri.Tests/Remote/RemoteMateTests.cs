@@ -62,9 +62,9 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.Equal(1, _starter.Starts);
     }
 
-    // why: a phone opens the Mate by provider and session; the ports, the tmux socket and the attach command are for this machine
+    // why: a phone opens the Mate by its session; the ports, the tmux socket and the attach command are for this machine
     [Fact]
-    public async Task A_paired_device_is_told_which_session_to_open_and_nothing_about_this_machine()
+    public async Task A_paired_device_is_told_the_session_to_open_and_nothing_about_this_machine()
     {
         var (_, credential) = await _host.Device();
 
@@ -75,8 +75,8 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.All([restarted, read], static answer =>
         {
             using var body = System.Text.Json.JsonDocument.Parse(answer.Body);
-            Assert.Equal(["provider", "session", "state"], body.RootElement.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
-            Assert.Equal("claude-code", body.RootElement.GetProperty("provider").GetString());
+            var told = body.RootElement.EnumerateObject().Where(static p => p.Value.ValueKind != System.Text.Json.JsonValueKind.Null);
+            Assert.Equal(["session", "state"], told.Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
             Assert.Equal(MateSession.Name, body.RootElement.GetProperty("session").GetString());
         });
         Assert.Contains("\"forwarderPort\":45001", owner.Body, StringComparison.Ordinal);
