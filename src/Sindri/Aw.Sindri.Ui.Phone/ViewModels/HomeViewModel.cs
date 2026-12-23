@@ -48,9 +48,17 @@ internal sealed class HomeViewModel : ObservableObject
         get;
         private set
         {
+            var old = field;
             value?.IsShown = true;
             Set(ref field, value);
             OnChanged(nameof(HasSheet));
+            if (old is not null && old != value)
+            {
+                old.Tell(on: false);
+                (old.Model as IDisposable)?.Dispose();
+            }
+
+            Tell();
             if (IsLive)
             {
                 value?.Model.Reload.Execute(parameter: null);
@@ -81,6 +89,7 @@ internal sealed class HomeViewModel : ObservableObject
 
             OnChanged(nameof(Tabs));
             OnChanged(nameof(Title));
+            Tell();
             Refresh();
         }
     } = string.Empty;
@@ -130,7 +139,15 @@ internal sealed class HomeViewModel : ObservableObject
         if (IsLive != was)
         {
             Listen();
+            Tell();
         }
+    }
+
+    /// <summary>Takes a page off that lies over the tabs, when this computer's frame goes for good.</summary>
+    internal void Drop()
+    {
+        Away(away: true);
+        Sheet = null;
     }
 
     /// <summary>The app left the screen, or came back.</summary>
@@ -139,6 +156,19 @@ internal sealed class HomeViewModel : ObservableObject
     {
         _away = away;
         Listen();
+        Tell();
+    }
+
+    // A sheet covers the tabs, so the tab under it is not seen.
+    private void Tell()
+    {
+        var live = IsLive && !_away;
+        foreach (var page in Pages)
+        {
+            page.Tell(live && Sheet is null && page.IsShown);
+        }
+
+        Sheet?.Tell(live);
     }
 
     private void Listen()

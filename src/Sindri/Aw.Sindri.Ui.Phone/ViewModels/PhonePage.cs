@@ -17,6 +17,19 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     /// <summary>Gets what makes the view.</summary>
     public Func<object> View { get; } = view;
 
+    private bool _on;
+
+    /// <summary>Tells the view model when it starts or stops being seen and live.</summary>
+    /// <param name="on">Whether it is.</param>
+    internal void Tell(bool on)
+    {
+        if (on != _on)
+        {
+            _on = on;
+            Model.Shown(on);
+        }
+    }
+
     /// <summary>Gets or sets a value indicating whether it is the one on the screen.</summary>
     public bool IsShown
     {
