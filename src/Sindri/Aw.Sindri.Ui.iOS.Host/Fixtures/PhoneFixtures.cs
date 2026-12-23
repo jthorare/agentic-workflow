@@ -74,8 +74,8 @@ internal static class PhoneFixtures
 
     private static ComputersViewModel List(params ComputerRow[] rows)
     {
-        var list = new ComputersViewModel(Skip, Skip, Skip);
-        list.Show(rows, "After 5 minutes");
+        var list = new ComputersViewModel(Skip, Skip, Skip, Skip);
+        list.Show(rows, "After 5 minutes", setAside: null);
         return list;
     }
 
