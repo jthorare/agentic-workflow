@@ -289,6 +289,22 @@ public sealed class OpenDuoTests : IDisposable
     });
 
     [Fact]
+    public Task A_row_picked_on_the_open_phone_wins_over_what_was_scrolled_to_before() => OnUi(async () =>
+    {
+        var (window, _) = await NeedsYou(Closed, Asked(1), Asked(2), Asked(3), Asked(4), Asked(5), Asked(6), Asked(7), Asked(8));
+        Shown<TextBox>(window)[7].BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        Resize(window, Open);
+        Tap(RowButtons(window)[6]);
+
+        Resize(window, Closed);
+        Resize(window, Open);
+
+        Assert.Equal(6, RowButtons(window).FindIndex(static b => b.Classes.Contains("on")));
+        window.Close();
+    });
+
+    [Fact]
     public Task The_first_card_follows_the_pills_closely_on_the_closed_phone() => OnUi(async () =>
     {
         var (window, _) = await Boards(Closed, Card("card_1", "First"));

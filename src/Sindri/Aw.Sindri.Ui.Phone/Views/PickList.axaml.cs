@@ -28,7 +28,11 @@ internal sealed partial class PickList : UserControl
     {
         // why: noted while scrolling, because by the time the size change is told the cards are laid out for the new width, and other ones are in view
         string? inFront = null;
-        view.SizeChanged += (_, e) => Fit(view, panes(), e.NewSize.Width, inFront);
+        view.SizeChanged += (_, e) =>
+        {
+            Fit(view, panes(), e.NewSize.Width, inFront);
+            inFront = e.NewSize.Width < Wide ? inFront : null;
+        };
         view.DataContextChanged += (_, _) => Fit(view, panes(), view.Bounds.Width, inFront);
         view.AddHandler(
             ScrollViewer.ScrollChangedEvent,
