@@ -51,7 +51,7 @@ S
 case " $* " in
   *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
   *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
-  *" -exportArchive "*) p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
+  *" -exportArchive "*) p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt" && cat "$a"/Products/Applications/*/Info.plist >"$F/last-app.plist"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
 esac
 S
   mac_stub xcrun <<'S'
@@ -72,7 +72,8 @@ a = sys.argv[1:]
 d = plistlib.load(open(a[-1], "rb"))
 if a[0] == "-extract": 
     if a[1] not in d: sys.exit(1)
-    print(d[a[1]])
+    v = d[a[1]]
+    print(str(v).lower() if isinstance(v, bool) else v)   # as plutil's raw format
 elif a[0] == "-p": print(d)
 P
 S
@@ -82,6 +83,8 @@ S
 [ "$1" = -f ] || exit 64
 cp "$2" "$F/last-profile"; prof=$2; shift 2
 [ -f "$F/sandbox-open" ] || for a; do
+  # a later allow wins, as in Seatbelt
+  while IFS= read -r d; do case "$a" in "$d"/*) continue 2 ;; esac; done < <(sed -n 's/^(allow file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
   while IFS= read -r d; do case "$a" in "$d"/*) echo "$a: Operation not permitted" >&2; exit 1 ;; esac; done < <(sed -n 's/^(deny file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
 done
 case "$(basename "$1")" in "$(cat "$F/sandbox-breaks" 2>/dev/null || echo -)") echo "$1: Operation not permitted" >&2; exit 71 ;; esac
@@ -131,8 +134,12 @@ case "$1" in
     # this repo builds into artifacts/ (Directory.Build.props); a project elsewhere into its own bin/
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
-    mkdir -p "$app"
-    python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver" ;;
+    [ ! -f "$F/archive-leftover" ] || mkdir -p Phone.xcarchive/Products/Applications/Leftover.app
+    mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
+    python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
+    [ ! -f "$F/app-link" ] || ln -s /etc/hostname "$app/leak"
+    # the project's own export compliance answer, when a test gives it one
+    [ ! -f "$F/app-plist" ] || python3 -I -c 'import plistlib,sys; p=sys.argv[1]; d=plistlib.load(open(p,"rb")); d["ITSAppUsesNonExemptEncryption"]=True; plistlib.dump(d, open(p,"wb"))' "$app/Info.plist" ;;
   run) # aw-ui-driver: what it was asked, one line a call; a text in driver-miss is not on the screen
     while [ "$1" != -- ]; do shift; done; shift; echo "$*" >>"$F/driver.calls"
     if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches $(cat "$F/driver-says" 2>/dev/null)" >&2; exit 2 ;; esac; fi ;;
