@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_54() =>
-        Assert.Equal(54, ViewSchema.Version);   // the card row carries notes, priority, due date and labels (#5808)
+    public void Version_is_55() =>
+        Assert.Equal(55, ViewSchema.Version);   // the needs-you row carries a workflow question's choices, whether it takes text and which question it shows (#5869)
 }
