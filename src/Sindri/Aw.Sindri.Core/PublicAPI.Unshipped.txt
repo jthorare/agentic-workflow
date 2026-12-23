@@ -32908,6 +32908,134 @@ static Aw.Sindri.Core.NeedsYou.RunItem.Of(Aw.Sindri.Core.Graph.Runs.IWorkflowRun
 static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.operator !=(Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? left, Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? right) -> bool
 static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.operator ==(Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? left, Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef? right) -> bool
 static Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef.Of(string! row) -> Aw.Sindri.Core.NeedsYou.WorkflowQuestionRef?
+Aw.Sindri.Core.Ids.MateMessageId
+Aw.Sindri.Core.Ids.MateMessageId.MateMessageId() -> void
+Aw.Sindri.Core.Ids.MateMessageId.Equals(Aw.Sindri.Core.Ids.MateMessageId other) -> bool
+Aw.Sindri.Core.Ids.MateMessageId.Equals(Aw.Sindri.Core.Ids.MateMessageId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Ids.MateMessageId>! comparer) -> bool
+Aw.Sindri.Core.Ids.MateMessageId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Ids.MateMessageId.IsInitialized() -> bool
+Aw.Sindri.Core.Ids.MateMessageId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Ids.MateMessageId.Value.get -> string!
+override Aw.Sindri.Core.Ids.MateMessageId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Ids.MateMessageId.GetHashCode() -> int
+override Aw.Sindri.Core.Ids.MateMessageId.ToString() -> string!
+static Aw.Sindri.Core.Ids.MateMessageId.From(string! value) -> Aw.Sindri.Core.Ids.MateMessageId
+static Aw.Sindri.Core.Ids.MateMessageId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Ids.MateMessageId
+static Aw.Sindri.Core.Ids.MateMessageId.TryFrom(string? value, out Aw.Sindri.Core.Ids.MateMessageId vo) -> bool
+static Aw.Sindri.Core.Ids.MateMessageId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.MateMessageId result) -> bool
+static Aw.Sindri.Core.Ids.MateMessageId.operator !=(Aw.Sindri.Core.Ids.MateMessageId left, Aw.Sindri.Core.Ids.MateMessageId right) -> bool
+static Aw.Sindri.Core.Ids.MateMessageId.operator ==(Aw.Sindri.Core.Ids.MateMessageId left, Aw.Sindri.Core.Ids.MateMessageId right) -> bool
+Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.Refused = 1 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.Asking = 2 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.Delivered = 3 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.Sent = 4 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.Uncertain = 5 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateReceipt
+Aw.Sindri.Core.Mate.MateReceipt.<Clone>$() -> Aw.Sindri.Core.Mate.MateReceipt!
+Aw.Sindri.Core.Mate.MateReceipt.MateReceipt(Aw.Sindri.Core.Ids.MateMessageId Message, string! Fingerprint, Aw.Sindri.Core.Mate.MateSend? Outcome) -> void
+Aw.Sindri.Core.Mate.MateReceipt.Message.get -> Aw.Sindri.Core.Ids.MateMessageId
+Aw.Sindri.Core.Mate.MateReceipt.Message.init -> void
+Aw.Sindri.Core.Mate.MateReceipt.Fingerprint.get -> string!
+Aw.Sindri.Core.Mate.MateReceipt.Fingerprint.init -> void
+Aw.Sindri.Core.Mate.MateReceipt.Outcome.get -> Aw.Sindri.Core.Mate.MateSend?
+Aw.Sindri.Core.Mate.MateReceipt.Outcome.init -> void
+Aw.Sindri.Core.Mate.MateReceipt.Deconstruct(out Aw.Sindri.Core.Ids.MateMessageId Message, out string! Fingerprint, out Aw.Sindri.Core.Mate.MateSend? Outcome) -> void
+Aw.Sindri.Core.Mate.MateReceipt.Equals(Aw.Sindri.Core.Mate.MateReceipt? other) -> bool
+override Aw.Sindri.Core.Mate.MateReceipt.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateReceipt.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateReceipt.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateReceipt.operator !=(Aw.Sindri.Core.Mate.MateReceipt? left, Aw.Sindri.Core.Mate.MateReceipt? right) -> bool
+static Aw.Sindri.Core.Mate.MateReceipt.operator ==(Aw.Sindri.Core.Mate.MateReceipt? left, Aw.Sindri.Core.Mate.MateReceipt? right) -> bool
+static Aw.Sindri.Core.Mate.MateReceipt.FingerprintOf(Aw.Sindri.Core.Ids.MateMessageId message, string! text) -> string!
+Aw.Sindri.Core.Mate.MateReceipts
+Aw.Sindri.Core.Mate.MateReceipts.<Clone>$() -> Aw.Sindri.Core.Mate.MateReceipts!
+Aw.Sindri.Core.Mate.MateReceipts.MateReceipts(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.MateReceipt!>! Kept, Aw.Sindri.Core.Ids.MateMessageId? Floor) -> void
+Aw.Sindri.Core.Mate.MateReceipts.Kept.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.MateReceipt!>!
+Aw.Sindri.Core.Mate.MateReceipts.Kept.init -> void
+Aw.Sindri.Core.Mate.MateReceipts.Floor.get -> Aw.Sindri.Core.Ids.MateMessageId?
+Aw.Sindri.Core.Mate.MateReceipts.Floor.init -> void
+Aw.Sindri.Core.Mate.MateReceipts.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.MateReceipt!>! Kept, out Aw.Sindri.Core.Ids.MateMessageId? Floor) -> void
+Aw.Sindri.Core.Mate.MateReceipts.Equals(Aw.Sindri.Core.Mate.MateReceipts? other) -> bool
+override Aw.Sindri.Core.Mate.MateReceipts.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateReceipts.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateReceipts.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateReceipts.operator !=(Aw.Sindri.Core.Mate.MateReceipts? left, Aw.Sindri.Core.Mate.MateReceipts? right) -> bool
+static Aw.Sindri.Core.Mate.MateReceipts.operator ==(Aw.Sindri.Core.Mate.MateReceipts? left, Aw.Sindri.Core.Mate.MateReceipts? right) -> bool
+const Aw.Sindri.Core.Mate.MateReceipts.Most = 500 -> int
+static Aw.Sindri.Core.Mate.MateReceipts.None.get -> Aw.Sindri.Core.Mate.MateReceipts!
+Aw.Sindri.Core.Mate.MateReceipts.Find(Aw.Sindri.Core.Ids.MateMessageId message) -> Aw.Sindri.Core.Mate.MateReceipt?
+Aw.Sindri.Core.Mate.MateReceipts.IsTooOld(Aw.Sindri.Core.Ids.MateMessageId message) -> bool
+Aw.Sindri.Core.Mate.MateReceipts.With(Aw.Sindri.Core.Mate.MateReceipt! receipt) -> Aw.Sindri.Core.Mate.MateReceipts!
+Aw.Sindri.Core.Mate.MateLine
+Aw.Sindri.Core.Mate.MateLine.<Clone>$() -> Aw.Sindri.Core.Mate.MateLine!
+Aw.Sindri.Core.Mate.MateLine.MateLine(long Seq, bool Yours, System.DateTimeOffset At, string! Text) -> void
+Aw.Sindri.Core.Mate.MateLine.Seq.get -> long
+Aw.Sindri.Core.Mate.MateLine.Seq.init -> void
+Aw.Sindri.Core.Mate.MateLine.Yours.get -> bool
+Aw.Sindri.Core.Mate.MateLine.Yours.init -> void
+Aw.Sindri.Core.Mate.MateLine.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Mate.MateLine.At.init -> void
+Aw.Sindri.Core.Mate.MateLine.Text.get -> string!
+Aw.Sindri.Core.Mate.MateLine.Text.init -> void
+Aw.Sindri.Core.Mate.MateLine.Deconstruct(out long Seq, out bool Yours, out System.DateTimeOffset At, out string! Text) -> void
+Aw.Sindri.Core.Mate.MateLine.Equals(Aw.Sindri.Core.Mate.MateLine? other) -> bool
+override Aw.Sindri.Core.Mate.MateLine.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateLine.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateLine.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateLine.operator !=(Aw.Sindri.Core.Mate.MateLine? left, Aw.Sindri.Core.Mate.MateLine? right) -> bool
+static Aw.Sindri.Core.Mate.MateLine.operator ==(Aw.Sindri.Core.Mate.MateLine? left, Aw.Sindri.Core.Mate.MateLine? right) -> bool
+Aw.Sindri.Core.Mate.MateTranscript
+Aw.Sindri.Core.Mate.MateTranscript.<Clone>$() -> Aw.Sindri.Core.Mate.MateTranscript!
+Aw.Sindri.Core.Mate.MateTranscript.MateTranscript(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.MateLine!>! Lines, bool Earlier, bool More) -> void
+Aw.Sindri.Core.Mate.MateTranscript.Lines.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.MateLine!>!
+Aw.Sindri.Core.Mate.MateTranscript.Lines.init -> void
+Aw.Sindri.Core.Mate.MateTranscript.Earlier.get -> bool
+Aw.Sindri.Core.Mate.MateTranscript.Earlier.init -> void
+Aw.Sindri.Core.Mate.MateTranscript.More.get -> bool
+Aw.Sindri.Core.Mate.MateTranscript.More.init -> void
+Aw.Sindri.Core.Mate.MateTranscript.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.MateLine!>! Lines, out bool Earlier, out bool More) -> void
+Aw.Sindri.Core.Mate.MateTranscript.Equals(Aw.Sindri.Core.Mate.MateTranscript? other) -> bool
+override Aw.Sindri.Core.Mate.MateTranscript.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateTranscript.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateTranscript.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateTranscript.operator !=(Aw.Sindri.Core.Mate.MateTranscript? left, Aw.Sindri.Core.Mate.MateTranscript? right) -> bool
+static Aw.Sindri.Core.Mate.MateTranscript.operator ==(Aw.Sindri.Core.Mate.MateTranscript? left, Aw.Sindri.Core.Mate.MateTranscript? right) -> bool
+Aw.Sindri.Core.Mate.IMateTranscript
+Aw.Sindri.Core.Mate.IMateTranscript.Read(string! agentSession, long? after, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateTranscript?>
+Aw.Sindri.Core.Mate.IMateTerminal
+Aw.Sindri.Core.Mate.IMateReceiptStore
+Aw.Sindri.Core.Mate.IMateReceiptStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateReceipts!>!
+Aw.Sindri.Core.Mate.IMateReceiptStore.Save(Aw.Sindri.Core.Mate.MateReceipts! receipts) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.Sindri.Core.Mate.MateConversation
+const Aw.Sindri.Core.Mate.MateSession.WatchAgainTask = "Sindri restarted and resumed this conversation. Start the Sindri event watch again, as your instructions describe." -> string!
+const Aw.Sindri.Core.Mate.MateSession.WatchTask = "Start the Sindri event watch now, as your instructions describe." -> string!
+static Aw.Sindri.Core.Sessions.PreviewRules.Plain(string! text) -> string!
+static readonly Aw.Sindri.Core.SindriErrors.MateChatUnavailable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateConversationChanged -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateAsking -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateMessageRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateReceiptsInvalid -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Mate.MateTarget
+Aw.Sindri.Core.Mate.MateTarget.<Clone>$() -> Aw.Sindri.Core.Mate.MateTarget!
+Aw.Sindri.Core.Mate.MateTarget.MateTarget(Aw.Sindri.Core.Mate.MateRexBlock? Rex, int Pid, long StartTicks) -> void
+Aw.Sindri.Core.Mate.MateTarget.Rex.get -> Aw.Sindri.Core.Mate.MateRexBlock?
+Aw.Sindri.Core.Mate.MateTarget.Rex.init -> void
+Aw.Sindri.Core.Mate.MateTarget.Pid.get -> int
+Aw.Sindri.Core.Mate.MateTarget.Pid.init -> void
+Aw.Sindri.Core.Mate.MateTarget.StartTicks.get -> long
+Aw.Sindri.Core.Mate.MateTarget.StartTicks.init -> void
+Aw.Sindri.Core.Mate.MateTarget.Deconstruct(out Aw.Sindri.Core.Mate.MateRexBlock? Rex, out int Pid, out long StartTicks) -> void
+Aw.Sindri.Core.Mate.MateTarget.Equals(Aw.Sindri.Core.Mate.MateTarget? other) -> bool
+override Aw.Sindri.Core.Mate.MateTarget.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateTarget.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateTarget.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateTarget.operator !=(Aw.Sindri.Core.Mate.MateTarget? left, Aw.Sindri.Core.Mate.MateTarget? right) -> bool
+static Aw.Sindri.Core.Mate.MateTarget.operator ==(Aw.Sindri.Core.Mate.MateTarget? left, Aw.Sindri.Core.Mate.MateTarget? right) -> bool
+Aw.Sindri.Core.Mate.IMateTerminal.IsThere(Aw.Sindri.Core.Mate.MateTarget! target, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Mate.IMateTerminal.Send(Aw.Sindri.Core.Mate.MateTarget! target, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
+static Aw.Sindri.Core.Mate.MateConversation.Of(string! provider, string! agentSession, int pid, long startTicks) -> string!
+static Aw.Sindri.Core.Mate.MateConversation.SameTranscript(string? asked, string! now) -> bool
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool

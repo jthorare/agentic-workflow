@@ -14,7 +14,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not.</param>
 internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
 {
-    private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateWatchVerb.Usage;
+    private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateSayVerb.Usage + " | " + MateWatchVerb.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -22,6 +22,11 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         if (args is ["watch", .. var watch])
         {
             return await new MateWatchVerb(client, output, ensureRunning).Run(watch, ct).ConfigureAwait(false);
+        }
+
+        if (args is ["say", .. var say])
+        {
+            return await new MateSayVerb(client, output, ensureRunning).Run(say, ct).ConfigureAwait(false);
         }
 
         if (Parse(args) is not { } parsed)

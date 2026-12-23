@@ -18,6 +18,7 @@ GET /sindri/linear/lookups/{}
 GET /sindri/linear/since
 GET /sindri/linear/triage
 GET /sindri/mate
+GET /sindri/mate/messages
 GET /sindri/needs-you
 GET /sindri/ping
 GET /sindri/projects
@@ -51,6 +52,7 @@ POST /sindri/linear/projects
 POST /sindri/linear/projects/{}/change
 POST /sindri/linear/projects/{}/updates
 POST /sindri/linear/triage/{}/act
+POST /sindri/mate/messages
 POST /sindri/mate/restart
 POST /sindri/rex/focus
 POST /sindri/workflow-runs/{}/nodes/{}/answer

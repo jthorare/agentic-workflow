@@ -14,4 +14,10 @@ public static class MateSession
 
     /// <summary>The Mate's working folder under the Sindri home: it holds no repo, only the MCP config the launcher writes.</summary>
     public const string FolderName = "mate";
+
+    /// <summary>Sindri's own first message to a new Mate; a chat doesn't show it.</summary>
+    public const string WatchTask = "Start the Sindri event watch now, as your instructions describe.";
+
+    /// <summary>The first task of a Mate that watches for events and resumes its conversation (issue 5966): the watch ended with the agent that ran it. A chat doesn't show it.</summary>
+    public const string WatchAgainTask = "Sindri restarted and resumed this conversation. Start the Sindri event watch again, as your instructions describe.";
 }

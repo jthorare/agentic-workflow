@@ -71,6 +71,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/messages/lists/unread/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/artifacts/attach"] = "the owner's or a workflow's (control plane hardening PR 6): a launched session gets SND-AUTH-002 and writes no ledger event (AttachArtifactService.cs:37)",
         ["POST /sindri/mate/restart"] = "starts or replaces the Centralized Mate session and forwarder (RestartMateService.cs): writes no ledger event",
+        ["POST /sindri/mate/messages"] = "types the owner's message into the Mate's terminal and refuses every agent session (MessageMateService.cs): writes no ledger event of its own",
     };
 
     // Write routes that do append events but whose caller is proven another way than a launched session's header; not swept here.

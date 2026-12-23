@@ -42,6 +42,26 @@ internal static class ClaudeLines
         return Line("assistant", at, StandardCorpus.Repo, new JsonObject { ["role"] = "assistant", ["model"] = "claude-test", ["content"] = content }, with: null);
     }
 
+    /// <summary>A message typed while the agent works: Claude Code stores it as an attachment. <paramref name="with"/> changes the attachment, <paramref name="line"/> the line around it.</summary>
+    public static string Queued(JsonNode prompt, DateTimeOffset at, Action<JsonObject>? with = null, Action<JsonObject>? line = null)
+    {
+        var attachment = new JsonObject { ["type"] = "queued_command", ["prompt"] = prompt, ["commandMode"] = "prompt", ["origin"] = new JsonObject { ["kind"] = "human" } };
+        with?.Invoke(attachment);
+        var row = new JsonObject
+        {
+            ["type"] = "attachment",
+            ["timestamp"] = Wire.Time(at),
+            ["cwd"] = StandardCorpus.Repo,
+            ["sessionId"] = "s",
+            ["isSidechain"] = false,
+            ["userType"] = "external",
+            ["entrypoint"] = "cli",
+            ["attachment"] = attachment,
+        };
+        line?.Invoke(row);
+        return row.ToJsonString();
+    }
+
     /// <summary>A subagent's task prompt: a sidechain user line.</summary>
     public static string Task(string text, DateTimeOffset at) => User(text, at, l => l["isSidechain"] = true);
 
