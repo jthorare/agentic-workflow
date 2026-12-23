@@ -242,7 +242,7 @@ public sealed class OpenDuoTests : IDisposable
     private async Task<(Window Window, NeedsYouViewModel Tab)> NeedsYou(double width, params string[] rows)
     {
         Waiting(rows);
-        var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock());
+        var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch));
         await tab.Load();
         return (Show(new NeedsYouView { DataContext = tab }, width), tab);
     }

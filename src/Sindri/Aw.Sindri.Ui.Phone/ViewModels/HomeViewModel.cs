@@ -9,7 +9,7 @@ internal sealed class HomeViewModel : ObservableObject
     private readonly LiveReads? _live;
     private LinkState _state = LinkState.Idle;
     private bool _away;
-    private long _whole;
+    private long _whole = LiveReads.NotRead;
 
     /// <summary>The frame.</summary>
     /// <param name="computer">Which computer.</param>

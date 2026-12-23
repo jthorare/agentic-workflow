@@ -71,6 +71,8 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
   </UserControl.Styles>
+  <DockPanel>
+  <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
   <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
   <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}">
@@ -100,4 +102,5 @@
     </StackPanel>
   </ScrollViewer>
   </Grid>
+  </DockPanel>
 </UserControl>
