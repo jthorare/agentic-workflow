@@ -21,14 +21,14 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag}";
+            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag} #{destroy-unattached},#{exit-unattached} #{pane_id}";
             var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
                 return null;
             }
 
-            var parts = run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var parts = Extras(run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             if (parts.Length < 10 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
             {
                 return null;
@@ -47,6 +47,30 @@ internal sealed partial class TmuxTerminalPaneSource
             return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
         }
 
+        public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)
+        {
+            if (newSize.Cols is < 20 or > 400 || newSize.Rows is < 5 or > 200)
+            {
+                return SindriErrors.InvalidInput.With("A size is 20 to 400 columns and 5 to 200 rows");
+            }
+
+            if (target.Foreign)   // only how Sindri draws changes; a foreign window is never resized
+            {
+                return Unit.Value;
+            }
+
+            var before = Volatile.Read(ref _resized) ? _before : await WindowSize(cancellationToken).ConfigureAwait(false);   // never this stream's own size
+            var resized = await Typed(ResizeArgs(newSize), stdin: null, cancellationToken).ConfigureAwait(false);
+            if (resized.IsSuccess)
+            {
+                (_before, _given) = (before, newSize);
+                Volatile.Write(ref _resized, true);
+                WakeCapture();
+            }
+
+            return resized;
+        }
+
         private string[] ResizeArgs(HostSize size) =>
             ["resize-window", "-t", target.Session, "-x", size.Cols.ToString(CultureInfo.InvariantCulture), "-y", size.Rows.ToString(CultureInfo.InvariantCulture)];
 
@@ -63,6 +87,29 @@ internal sealed partial class TmuxTerminalPaneSource
                 && (server == 0 || server == answering)
                     ? new HostSize(cols, rows)
                     : null;
+        }
+
+        // The two facts that are not numbers end the line: the pane's id, and whether tmux destroys sessions nobody is attached to.
+        private string[] Extras(string[] parts)
+        {
+            if (parts is [.., ['%', ..] paneId])   // the target may name a session: output lines name the pane
+            {
+                parts = parts[..^1];
+                _paneId = paneId;
+                if (Control is { } control)
+                {
+                    control.PaneId = paneId;
+                }
+            }
+
+            if (parts is [.., { } unattached] && unattached.Contains(',', StringComparison.Ordinal))
+            {
+                parts = parts[..^1];
+                // else our detach could destroy the agent's session
+                _mayAttach = string.Equals(unattached, "off,0", StringComparison.Ordinal) || string.Equals(unattached, "0,0", StringComparison.Ordinal);
+            }
+
+            return parts;
         }
 
         private static List<string> Rows(string output, int height)
@@ -86,7 +133,7 @@ internal sealed partial class TmuxTerminalPaneSource
         {
             lock (_view)
             {
-                if (_kick.CurrentCount == 0)
+                if (!_closed && _kick.CurrentCount == 0)
                 {
                     _ = _kick.Release();
                 }
@@ -99,6 +146,7 @@ internal sealed partial class TmuxTerminalPaneSource
             if (sent.IsSuccess)
             {
                 lock (_view) { _back = 0; }
+                Pressed();
                 WakeCapture();
             }
 
@@ -112,7 +160,11 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
             }
 
-            var run = await Call(args, stdin, cancellationToken).ConfigureAwait(false);
+            return Sent(await Call(args, stdin, cancellationToken).ConfigureAwait(false));
+        }
+
+        private static Result<Unit> Sent(TmuxOutput run)
+        {
             if (run.ExitCode != 0)
             {
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
@@ -128,6 +180,18 @@ internal sealed partial class TmuxTerminalPaneSource
             {
                 return new TmuxOutput(2, string.Empty);
             }
+
+            if (stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
+                && await Piped([args], cancellationToken).ConfigureAwait(false) is { } piped)
+            {
+                return piped;
+            }
+
+            return await Spawned(args, stdin, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<TmuxOutput> Spawned(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        {
 
             var socketArgs = target.SocketIsPath ? new[] { "-S", target.Socket } : ["-L", target.Socket];
             var extra = options.TmuxTmpDir is { } tmp ? new Dictionary<string, string?>(StringComparer.Ordinal) { ["TMUX_TMPDIR"] = tmp } : null;

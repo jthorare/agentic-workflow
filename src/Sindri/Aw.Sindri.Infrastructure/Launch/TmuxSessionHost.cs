@@ -5,6 +5,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -116,8 +117,8 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         ArgumentNullException.ThrowIfNull(host);
         try
         {
-            var listed = await Run(["list-clients", "-t", Target(host), "-F", "#{client_name}"], cancellationToken, _callBudget).ConfigureAwait(false);
-            return listed.ExitCode == 0 ? listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length : 0;
+            var listed = await Run(["list-clients", "-t", Target(host), "-F", "#{client_pid}"], cancellationToken, _callBudget).ConfigureAwait(false);
+            return listed.ExitCode == 0 ? listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Count(static row => !(int.TryParse(row, NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && OwnTmuxClients.Has(pid))) : 0;
         }
         catch (Win32Exception)
         {
