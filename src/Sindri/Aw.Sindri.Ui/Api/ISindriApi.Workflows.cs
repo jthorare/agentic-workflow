@@ -116,6 +116,13 @@ internal partial interface ISindriApi
     /// <returns>Whether the run was marked (false for a run that has no notes and did not fail live), a refusal as served, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/needs-you/notices/clear: the owner clears the notices listed, all in one request (issue 5814).</summary>
+    /// <param name="api">The API's address.</param>
+    /// <param name="notices">The notices as shown.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How many went.</returns>
+    public Task<Result<Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Notices.ShownNotice> notices, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/takeover: the human takes a waiting agent node's agent over. Sent once, never retried.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="runId">The run.</param>

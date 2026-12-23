@@ -69,6 +69,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         _api = api;
         FollowViews();
         NeedsYou = new NeedsYouViewModel(preferences, motion ?? new StillMotion(), clock);
+        Notices = new NoticesViewModel(clock, ClearNotices);
         Decision = new DecisionSheetViewModel(api, () => Health.ApiUrl(), clock, decisions, clipboard);
         InitNeedsYou(clipboard);
         Inbox = InitInbox(api, clipboard, (window ?? WindowPorts.None).Launcher);
