@@ -4,8 +4,8 @@ using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>Focus on Home's Todo panel (<see cref="ShellWindow"/>, continued; todo spec §3.3): G T lands on the first row, or on the panel when it has none.</summary>
-internal sealed partial class ShellWindow
+/// <summary>Focus on Home's Todo panel (<see cref="ShellView"/>, continued; todo spec §3.3): G T lands on the first row, or on the panel when it has none.</summary>
+internal sealed partial class ShellView
 {
     // The first drawn todo row's frame takes focus on the keyboard's ring; with no row (loading, empty) the panel's own frame does.
     private void FocusTodoPanel()

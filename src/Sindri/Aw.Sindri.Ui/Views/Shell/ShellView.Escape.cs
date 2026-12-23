@@ -3,8 +3,8 @@ using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>The shell window's Escape key (<see cref="ShellWindow"/>, continued): what Esc closes, in order.</summary>
-internal sealed partial class ShellWindow
+/// <summary>The shell window's Escape key (<see cref="ShellView"/>, continued): what Esc closes, in order.</summary>
+internal sealed partial class ShellView
 {
     // Esc closes the sheet when it shows, or Settings over the Not running card (focus then goes from its hidden control
     // to the page region); otherwise it does nothing here. A sheet hidden while Sindri isn't running stays open, so the

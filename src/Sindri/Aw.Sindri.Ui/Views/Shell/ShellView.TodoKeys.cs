@@ -11,10 +11,10 @@ using Aw.Sindri.Ui.Views.Todo;
 namespace Aw.Sindri.Ui.Views.Shell;
 
 /// <summary>
-/// The Todo panel's keys (<see cref="ShellWindow"/>, continued; todo spec §3.3, D6): Tab between Home's two focus regions, J, K, Up and Down between the panel's stops,
+/// The Todo panel's keys (<see cref="ShellView"/>, continued; todo spec §3.3, D6): Tab between Home's two focus regions, J, K, Up and Down between the panel's stops,
 /// X, Space, Delete and Backspace on a row, and Esc folding the expanded panel. A key acts only on the region that has focus.
 /// </summary>
-internal sealed partial class ShellWindow
+internal sealed partial class ShellView
 {
     private void ListenTodo(ShellViewModel shell, bool on)
     {

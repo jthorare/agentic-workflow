@@ -16,7 +16,7 @@ using Aw.Sindri.Ui.Views.Todo;
 namespace Aw.Sindri.Ui.Views.Shell;
 
 /// <summary>The shell window (continued): the palette and the `?` sheet's keys and focus (UI spec §8, §11.2).</summary>
-internal sealed partial class ShellWindow
+internal sealed partial class ShellView
 {
     // ⌘K opens the palette, `?` the shortcuts sheet (never while typing in a field, nor over the palette), ⌘, Settings.
     private bool OpenByKey(KeyEventArgs e)

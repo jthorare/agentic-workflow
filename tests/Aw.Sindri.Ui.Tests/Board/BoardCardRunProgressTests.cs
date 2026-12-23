@@ -109,6 +109,7 @@ public sealed class BoardCardRunProgressTests
             },
             ports);
         Assert.Equal((true, false, false, "⏳ Needs you · interview · 5m"), (waitingCard.IsRunChipWaiting, waitingCard.IsRunChipStale, waitingCard.IsRunChipRunning, waitingCard.LatestRunText));
+        Assert.Equal((true, "Waiting for you: Pick option A or B?"), (waitingCard.IsWaiting, waitingCard.StatusLine));
 
         var doneSummary = new BoardCardRunSummaryView(
             "stage-build@2:7", "stage-build", "succeeded", Error: null, StartedAt: t0, EndedAt: t0.AddMinutes(6), CompletedSteps: 3, TotalSteps: 3,
