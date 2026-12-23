@@ -169,7 +169,7 @@ public sealed class ScreenTests
     private static void AssertAbove(TextBox box, Window window, double edge)
     {
         var top = box.TranslatePoint(default, window)!.Value.Y;
-        Assert.True(top >= 0 && top + box.Bounds.Height <= edge, $"the box is at {top} to {top + box.Bounds.Height}, and the keyboard starts at {edge}");
+        Assert.True(top >= 0 && top + box.Bounds.Height <= edge, string.Create(CultureInfo.InvariantCulture, $"the box is at {top} to {top + box.Bounds.Height}, and the keyboard starts at {edge}"));
     }
 
     private static Window Open(string name, string pose = "duo-closed")
