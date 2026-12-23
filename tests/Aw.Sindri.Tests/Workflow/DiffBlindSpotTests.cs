@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Tests.Workflow.Effects;
@@ -94,6 +95,27 @@ public sealed class DiffBlindSpotTests
 
         Assert.False(changes.IsError);
         Assert.Equal([("q\"x.txt", 1, "secret")], changes.Value.AddedLines.Select(static l => (l.Path, l.Line, l.Text)));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_branch_changes_list_literal_paths_in_ordinal_order_when_git_quotes_names()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Commit(repo, "q\tx.txt", "old\n");
+        await Commit(repo, "q\nx.txt", "remove\n");
+        var baseSha = await repo.Git("rev-parse", "HEAD");
+        _ = await repo.Git("rm", "q\nx.txt");
+        await Commit(repo, "q\tx.txt", "new\n");
+        await Commit(repo, "q\\x.txt", "backslash\n");
+        await Commit(repo, "q\"x.txt", "quote\n");
+        var head = await repo.Git("rev-parse", "HEAD");
+
+        var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);
+
+        Assert.False(changes.IsError);
+        Assert.Equal(
+            [("q\tx.txt", ChangeKind.Modified), ("q\nx.txt", ChangeKind.Deleted), ("q\"x.txt", ChangeKind.Added), ("q\\x.txt", ChangeKind.Added)],
+            changes.Value.Files.Select(static f => (f.Path, f.Kind)));
     }
 
     [Fact, Trait("Lane", "integration")]
