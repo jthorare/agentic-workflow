@@ -146,10 +146,10 @@ public sealed class CiLocalFallbackMergeTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData(7, "failure", true)]
-    [InlineData(9, "startup_failure", false)]
-    [InlineData(7, "cancelled", false)]
-    public async Task A_refusal_excuses_only_the_run_that_was_refused(int run, string conclusion, bool ready)
+    [InlineData("7", "failure", true)]
+    [InlineData("9", "startup_failure", false)]
+    [InlineData("7", "cancelled", false)]
+    public async Task A_refusal_excuses_only_the_run_that_was_refused(string run, string conclusion, bool ready)
     {
         await Team();
         await Local();
