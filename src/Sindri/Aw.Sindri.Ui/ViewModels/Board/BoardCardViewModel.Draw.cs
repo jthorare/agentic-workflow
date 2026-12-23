@@ -10,6 +10,7 @@ internal sealed partial class BoardCardViewModel
     internal void Update(BoardCardView card)
     {
         Version = card.Card.Version;
+        DrawDetails(card.Card);
         (IssueKey, IsHandsOff) = (BoardText.Clean(card.Card.IssueKey), card.Card.HandsOff);
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _decisions = card.Decisions ?? [];
