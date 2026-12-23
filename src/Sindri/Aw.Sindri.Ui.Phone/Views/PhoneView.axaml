@@ -3,7 +3,9 @@
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneView"
-             x:DataType="vm:PhoneViewModel">
+             x:DataType="vm:PhoneViewModel"
+             TopLevel.AutoSafeAreaPadding="False">
+  <!-- Avalonia would pad this view by the safe area on its own. PhoneView.Fit keeps clear of the edges, so with both the insets count twice. -->
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="vm:ComputersViewModel"><v:ComputersView /></DataTemplate>
     <DataTemplate x:DataType="vm:ComputerFormViewModel"><v:ComputerFormView /></DataTemplate>

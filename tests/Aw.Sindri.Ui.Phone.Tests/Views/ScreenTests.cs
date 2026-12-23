@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -65,6 +66,25 @@ public sealed class ScreenTests
         Assert.Equal([true, false], answers.Select(static b => b.Classes.Contains("primary")));
         window.Close();
     });
+
+    // Avalonia pads the app's one view by the safe area unless the view says no, and this one keeps clear of the edges itself.
+    [Fact]
+    public Task The_safe_area_is_kept_clear_once() => OnUi(() =>
+    {
+        var view = new PhoneView();
+        Assert.False(TopLevel.GetAutoSafeAreaPadding(view));
+        view.Fit(new Thickness(0, 59, 0, 34), 0);
+        Assert.Equal(new Thickness(0, 59, 0, 34), view.Slot.Margin);
+    });
+
+    [Fact]
+    public void A_keyboard_that_went_away_covers_nothing()
+    {
+        var keyboard = new Rect(0, Height, Width, 336);
+        Assert.Equal(336, PhoneView.Covered(InputPaneState.Open, keyboard));
+        Assert.Equal(0, PhoneView.Covered(InputPaneState.Closed, keyboard));
+        Assert.Equal(0, PhoneView.Covered(state: null, keyboard));
+    }
 
     private static Window Open(string name)
     {

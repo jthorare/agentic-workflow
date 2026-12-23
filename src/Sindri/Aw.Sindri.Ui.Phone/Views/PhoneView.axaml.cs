@@ -37,10 +37,18 @@ internal sealed partial class PhoneView : UserControl
 
     private void OnKeyboard(object? sender, InputPaneStateEventArgs e) => Fit();
 
+    /// <summary>How much of the bottom edge the keyboard covers.</summary>
+    /// <param name="state">Whether it is up.</param>
+    /// <param name="occluded">Where the phone says it is. iOS gives its size also as it goes away, so the size alone says nothing.</param>
+    /// <returns>The height, or 0.</returns>
+    internal static double Covered(InputPaneState? state, Rect occluded) => state == InputPaneState.Open ? occluded.Height : 0;
+
+    /// <summary>Keeps the screen clear of the phone's edges and its keyboard.</summary>
+    /// <param name="edges">The phone's safe area.</param>
+    /// <param name="keyboard">The height the keyboard covers.</param>
     // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
-    private void Fit()
-    {
-        var edges = _insets?.SafeAreaPadding ?? default;
-        Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, _keyboard?.OccludedRect.Height ?? 0));
-    }
+    internal void Fit(Thickness edges, double keyboard) =>
+        Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
+
+    private void Fit() => Fit(_insets?.SafeAreaPadding ?? default, Covered(_keyboard?.State, _keyboard?.OccludedRect ?? default));
 }
