@@ -569,6 +569,8 @@ static readonly Aw.RemoteLink.Core.RemoteLinkErrors.UnknownComputer -> Aw.Kernel
 ~override Aw.RemoteLink.Core.InstallId.Equals(object obj) -> bool
 Aw.RemoteLink.Core.ComputerLink.CheckFingerprintAgain(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>>
 Aw.RemoteLink.Core.LinkFailure.SavedIdentityUnreadable = 17 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.ComputerLink.CheckFingerprintAgain(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.LinkFailure.SavedIdentityUnreadable = 16 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.StoredLink.IsUnreadable.get -> bool
 Aw.RemoteLink.Core.StoredLink.IsUnreadable.init -> void
 static Aw.RemoteLink.Core.StoredLink.Unreadable.get -> Aw.RemoteLink.Core.StoredLink!

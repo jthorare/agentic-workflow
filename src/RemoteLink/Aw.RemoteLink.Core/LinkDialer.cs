@@ -53,7 +53,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
 
     /// <summary>Opens a session and signs in. The host key pin decides in the library's own callback: no person is waited for inside the open.</summary>
     /// <param name="plan">What the open may do.</param>
-    /// <param name="pin">The trusted host key, or null.</param>
+    /// <param name="stored">What is saved about the computer; the trusted host key is in it.</param>
     /// <param name="cancellationToken">Ends the open.</param>
     /// <returns>The session, or the outcome that stops the dial.</returns>
     internal async ValueTask<OpenedSession> OpenSession(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
