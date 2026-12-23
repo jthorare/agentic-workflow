@@ -54,6 +54,11 @@ internal sealed class PhoneViewModel : ObservableObject
     internal async Task Return()
     {
         var locked = _gate.Return(_ports.Clock.GetUtcNow(), LockOn, _book.Data.LockAfter);
+        if (locked)
+        {
+            _lock.Call(_ports.Lock.Name);
+        }
+
         Changed();
         if (!locked)
         {

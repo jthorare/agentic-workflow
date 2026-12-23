@@ -7107,3 +7107,7 @@ Aw.Sindri.Features.Boards.CardReplyState.InTerminal.get -> bool
 Aw.Sindri.Features.Boards.CardReplyState.InTerminal.init -> void
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.InTerminal.get -> bool
+Aw.Sindri.Features.Boards.CardReplyState.InTerminal.init -> void
