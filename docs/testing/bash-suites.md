@@ -38,6 +38,7 @@ bash providers/tests/install-hooks-target.test.sh   # --target-dir on providers/
 bash providers/tests/install-skills-target.test.sh  # providers/install-skills.sh --target-dir DIR: DIR/skills/<name> links into the toolkit (the skills of the packs in $AW_STATE_DIR/installed-packs, core when it is missing, plus bootstrap), the real home untouched, usage exit 2, idempotent, dry run links nothing (SB-8)
 bash providers/tests/skill-packs.test.sh          # providers/skill-packs.sh (#4927): every skills/ dir in exactly one pack, core always on, installed-packs read back, a pack turned off unlinks only the toolkit's links (a user's link or real dir under that name stays), external links go only when the external pack is off, install-skills.sh follows installed-packs, the setup.sh flags
 bash scripts/tests/sync-rules.test.sh
+bash scripts/tests/ios-project.test.sh   # the iPhone head's project file: Debug has the UI driver and the made-up screens, Release has neither; no signing id; not in the solution; no workflow builds an iPhone app
 bash scripts/tests/test-grep.test.sh
 bash scripts/tests/bulk-write.test.sh   # Isolated fixture patch, unrelated changes, and references that differ from HEAD
 bash scripts/tests/check-deps.test.sh

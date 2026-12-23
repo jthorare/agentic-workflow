@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
@@ -20,7 +21,7 @@ public sealed class ScreenTests
     private const double Height = 844;
     private const double Finger = 44;
 
-    public static TheoryData<string> Names => [.. Screens.Names];
+    public static TheoryData<string> Names => [.. PhoneFixtures.Names];
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -68,7 +69,7 @@ public sealed class ScreenTests
     private static Window Open(string name)
     {
         var view = new PhoneView();
-        view.Slot.Content = Screens.Make(name);
+        view.Slot.Content = PhoneFixtures.Make(name);
         var window = new Window { Width = Width, Height = Height, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();

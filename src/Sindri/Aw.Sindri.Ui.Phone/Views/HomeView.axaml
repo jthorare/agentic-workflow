@@ -16,8 +16,14 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TabItem">
-            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}">
-              <StackPanel Spacing="3"><Border Classes="tab-mark" /><TextBlock Text="{Binding Label}" /></StackPanel>
+            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Badge}">
+              <StackPanel Spacing="3">
+                <Border Classes="tab-mark" />
+                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                  <TextBlock Text="{Binding Label}" />
+                  <TextBlock Classes="phone-caption" Text="{Binding Badge}" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </StackPanel>
             </Button>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -28,10 +34,10 @@
       <Button DockPanel.Dock="Top" Classes="phone pill" Margin="16,0,16,12" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
         <StackPanel Orientation="Horizontal" Spacing="6"><Border Classes="dot" Classes.ok="{Binding IsLive}" /><TextBlock Text="{Binding Name}" /></StackPanel>
       </Button>
-      <StackPanel Classes="centered">
-        <TextBlock Classes="phone-heading" Text="{Binding Title, StringFormat='{}{0} isn\'t here yet'}" />
-        <TextBlock Classes="phone-text" Text="{Binding Name, StringFormat='This phone is connected to {0}. This tab comes in a later version.'}" />
-      </StackPanel>
+      <Panel>
+      <Border IsVisible="{Binding ShowsBoards}"><v:BoardsView DataContext="{Binding Boards}" /></Border>
+      <Border IsVisible="{Binding ShowsNeedsYou}"><v:NeedsYouView DataContext="{Binding NeedsYou}" /></Border>
+      </Panel>
     </DockPanel>
   </DockPanel>
 </UserControl>

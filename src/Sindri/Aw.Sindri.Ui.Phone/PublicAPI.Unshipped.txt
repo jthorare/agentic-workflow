@@ -13,7 +13,7 @@ Aw.Sindri.Ui.Phone.Platform.IPhoneStore
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
-Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.LocalNetworkDenied.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.AsksForLocalNetwork.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.OpenSettings() -> void
 Aw.Sindri.Ui.Phone.Platform.KeyLeft
 Aw.Sindri.Ui.Phone.Platform.KeyLeft.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.KeyLeft!
@@ -113,3 +113,5 @@ static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator !=(Aw.Sindri.Ui.Phone.
 static Aw.Sindri.Ui.Phone.Platform.SavedComputer.operator ==(Aw.Sindri.Ui.Phone.Platform.SavedComputer? left, Aw.Sindri.Ui.Phone.Platform.SavedComputer? right) -> bool
 Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.get -> string?
 Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.get -> System.Net.Http.HttpClient?
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.init -> void

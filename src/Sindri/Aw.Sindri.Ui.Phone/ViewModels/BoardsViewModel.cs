@@ -1,0 +1,153 @@
+using System.Globalization;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>
+/// The Boards tab: one board, one column at a time. What was read stays on the screen while the link is gone. Nothing is kept on disk. A move is sent once per
+/// tap, and the board is read again whatever came back.
+/// </summary>
+internal sealed class BoardsViewModel : ObservableObject
+{
+    private readonly ISindriApi _api;
+    private readonly Func<Uri> _address;
+    private IReadOnlyList<BoardRowView> _all = [];
+    private ComposedBoardView? _board;
+    private string? _boardId;
+    private string? _column;
+    private bool _moving;
+
+    internal BoardsViewModel(ISindriApi api, Func<Uri> address)
+    {
+        (_api, _address) = (api, address);
+        Reload = new PhoneCommand(Load);
+    }
+
+    /// <summary>Gets the boards to pick from, empty with one board.</summary>
+    public IReadOnlyList<PhoneChoice> Boards { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets the columns of the board.</summary>
+    public IReadOnlyList<PhoneChoice> Columns { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets the cards of the shown column.</summary>
+    public IReadOnlyList<PhoneBoardCard> Cards { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
+    public bool IsLoading { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets the line for a screen with no card, or null.</summary>
+    public string? Empty { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    public string? Problem { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets what reads again.</summary>
+    public PhoneCommand Reload { get; }
+
+    /// <summary>Reads the boards and the shown one.</summary>
+    /// <returns>The task.</returns>
+    internal async Task Load()
+    {
+        IsLoading = _board is null;
+        var listed = await _api.ListBoards(_address(), CancellationToken.None).ConfigureAwait(true);
+        if (listed.IsError)
+        {
+            (IsLoading, Problem) = (false, listed.Error.Message);
+            return;
+        }
+
+        _all = listed.Value.Boards ?? [];
+        _boardId = _all.FirstOrDefault(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal))?.Id ?? (_all.Count > 0 ? _all[0].Id : null);
+        if (_boardId is null)
+        {
+            _board = null;
+            (IsLoading, Problem) = (false, null);
+            Show();
+            return;
+        }
+
+        var read = await _api.GetBoard(_address(), _boardId, CancellationToken.None).ConfigureAwait(true);
+        IsLoading = false;
+        if (read.IsError)
+        {
+            Problem = read.Error.Message;
+            return;
+        }
+
+        _board = read.Value.Board;
+        Problem = null;
+        Show();
+    }
+
+    private void Show()
+    {
+        Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _boardId, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
+        if (_board is null)
+        {
+            (Columns, Cards, Empty) = ([], [], "No board yet. Make one in Sindri on the computer.");
+            return;
+        }
+
+        var columns = _board.Board.Columns ?? [];
+        _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : columns.FirstOrDefault(static c => string.Equals(c, "In Progress", StringComparison.Ordinal)) ?? (columns.Count > 0 ? columns[0] : null);
+        Columns = [.. columns.Select(c => new PhoneChoice(
+            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+        Cards = _column is null ? [] : In(_column);
+        Empty = Cards.Count == 0 ? $"Nothing in {_column}" : null;
+    }
+
+    private List<PhoneBoardCard> In(string column) =>
+    [
+        .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Card),
+        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
+        .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
+            .Select(static c => new PhoneBoardCard(c.Title, Some(c.IssueKey, c.State), [])),
+    ];
+
+    private PhoneBoardCard Card(BoardCardView card) => new(
+        card.Card.Title,
+        [.. Some(card.Card.IssueKey, card.LatestRun?.Status, card.LatestRun?.WaitingQuestion is null && card.Decisions is not { Count: > 0 } ? null : "needs you"), .. card.Pr is { } pr ? PrChips(pr) : Some(card.Card.PrimaryPr)],
+        [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
+            .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))]);
+
+    private static List<string> PrChips(BoardPrStatusView pr) => Some(pr.Pr, pr.Draft ? "draft" : null, pr.Ci is null ? null : "checks " + pr.Ci, pr.Review, pr.Conflict is true ? "conflict" : null);
+
+    private static List<string> Some(params string?[] values) => [.. values.OfType<string>().Where(static v => v.Length > 0)];
+
+    private Task Pick(string board)
+    {
+        _boardId = board;
+        return Load();
+    }
+
+    private void Turn(string column)
+    {
+        _column = column;
+        Show();
+    }
+
+    private async Task Move(BoardCardRowView card, string column)
+    {
+        if (_moving)
+        {
+            return;
+        }
+
+        _moving = true;
+        try
+        {
+            var moved = await _api.MoveBoardCard(_address(), card.Id, column, card.Version, CancellationToken.None).ConfigureAwait(true);
+            await Load().ConfigureAwait(true);
+            if (moved.IsError)
+            {
+                Problem = moved.Error.Message;
+            }
+        }
+        finally
+        {
+            _moving = false;
+        }
+    }
+}

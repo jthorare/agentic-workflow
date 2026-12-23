@@ -1,0 +1,84 @@
+using Avalonia;
+using Avalonia.iOS;
+using Aw.Sindri.Ui.Phone.Views;
+using Foundation;
+using UIKit;
+
+namespace Aw.Sindri.Ui.iOS.Host;
+
+/// <summary>Starts the phone app and tells it when it leaves the screen, when it is back and how big the person wants text.</summary>
+[Register("AppDelegate")]
+internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
+{
+    private const double BodySize = 17;
+
+    private readonly List<NSObject> _watches = [];
+    private PhoneApp? _app;
+
+    /// <inheritdoc />
+    protected override AppBuilder CreateAppBuilder()
+    {
+        _app = new PhoneApp(Composition.Ports());
+        Watch();
+        return AppBuilder.Configure(() => _app).UseiOS();
+    }
+
+    /// <inheritdoc />
+    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
+    {
+        var made = base.CustomizeAppBuilder(builder).WithInterFont();
+#if DEBUG
+        made = Fixtures.DebugStart.Customize(made);
+#endif
+        return made;
+    }
+
+    // Avalonia keeps the launch call for itself, so this listens for what iOS tells about it. "Did enter background" and not "will resign active": Face ID's own
+    // sheet takes the focus, and the app must not lock itself then.
+    private void Watch()
+    {
+        var center = NSNotificationCenter.DefaultCenter;
+        _watches.Add(center.AddObserver(UIApplication.DidFinishLaunchingNotification, _ => Started()));
+        _watches.Add(center.AddObserver(UIApplication.DidEnterBackgroundNotification, _ => Leave(UIApplication.SharedApplication)));
+        _watches.Add(center.AddObserver(UIApplication.WillEnterForegroundNotification, _ => Return()));
+        _watches.Add(center.AddObserver(UIApplication.ContentSizeCategoryChangedNotification, _ => ScaleText()));
+    }
+
+    private void Started()
+    {
+        ScaleText();
+#if DEBUG
+        Fixtures.DebugStart.Show(_app);
+#endif
+    }
+
+    // iOS stops the app a few seconds after this call unless it asks for time: the links close and the password goes first.
+    private async void Leave(UIApplication application)
+    {
+        if (_app is null)
+        {
+            return;
+        }
+
+        nint task = 0;
+        task = application.BeginBackgroundTask(() => application.EndBackgroundTask(task));
+        try
+        {
+            await _app.Leave().ConfigureAwait(true);
+        }
+        finally
+        {
+            application.EndBackgroundTask(task);
+        }
+    }
+
+    private async void Return()
+    {
+        if (_app is not null)
+        {
+            await _app.Return().ConfigureAwait(true);
+        }
+    }
+
+    private void ScaleText() => _app?.ScaleText(UIFontMetrics.DefaultMetrics.GetScaledValue((nfloat)BodySize) / BodySize);
+}

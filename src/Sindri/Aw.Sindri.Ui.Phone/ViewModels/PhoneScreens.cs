@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.ViewModels;
 
@@ -25,11 +26,23 @@ internal sealed partial class PhoneScreens
     internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock)
     {
         (_ports, _book, _session) = (ports, book, session);
-        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.LocalNetworkDenied, Sent));
+        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent, NeedsYou, Boards, Live));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
     }
+
+    private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
+        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Clock, readAll);
+
+    /// <summary>The app is back on the screen.</summary>
+    internal void Returned() => _link.Away(away: false);
+
+    private BoardsViewModel Boards(Computer computer, Func<Uri> address) =>
+        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address);
+
+    private NeedsYouViewModel NeedsYou(Computer computer, Func<Uri> address) =>
+        new(RemoteSindri.Client(_ports.Sindri ?? RemoteSindri.Shared, _ports.Link.Secrets, computer.Id, _ports.Clock), address, _ports.Lock);
 
     /// <summary>Gets or sets who is told that another screen shows.</summary>
     internal Action? Listener { get; set; }
@@ -57,6 +70,7 @@ internal sealed partial class PhoneScreens
     /// <returns>Ends when the sign-in stopped.</returns>
     internal async Task Leave()
     {
+        _link.Away(away: true);
         _session.Password.Clear();
         if (_session is { IsSigningInWithPassword: true, Current: { } computer })
         {

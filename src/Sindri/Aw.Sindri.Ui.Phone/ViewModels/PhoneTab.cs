@@ -8,13 +8,4 @@ internal enum PhoneTab
 
     /// <summary>The decisions that wait.</summary>
     NeedsYou,
-
-    /// <summary>The live sessions.</summary>
-    LiveWall,
-
-    /// <summary>The chat.</summary>
-    Mate,
-
-    /// <summary>What is left of each model.</summary>
-    Quota,
 }

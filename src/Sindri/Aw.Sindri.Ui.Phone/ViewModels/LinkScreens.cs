@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -25,6 +26,10 @@ internal sealed class LinkScreens
 
     /// <summary>A call starts: what an earlier one showed is over.</summary>
     internal void Restart() => (_drawn, Screen, _comparing) = (null, null, false);
+
+    /// <summary>Stops or restarts the reads behind the tabs.</summary>
+    /// <param name="away">True while the app is not on the screen.</param>
+    internal void Away(bool away) => _home?.Away(away);
 
     /// <summary>The person asked to see the old and the new fingerprint.</summary>
     internal void Compare() => (_drawn, _comparing) = (null, true);
@@ -59,7 +64,10 @@ internal sealed class LinkScreens
     {
         if (_home?.Computer != computer)
         {
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers);
+            _home?.Away(away: true);
+            // The port is read at each call: a reconnect may forward another one.
+            Uri Forward() => RemoteSindri.Address(_session.State.LocalPort ?? 0);
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, _taps.NeedsYou(computer, Forward), _taps.Boards(computer, Forward), readAll => _taps.Live(computer, Forward, readAll));
         }
 
         _home.Follow(state);
@@ -79,5 +87,5 @@ internal sealed class LinkScreens
             : new FingerprintViewModel(computer, key, _taps.Trust, _taps.Stop);
 
     private FailureViewModel Failure(Computer computer, LinkFailure failure, string? detail) =>
-        new(computer.Name, FailureText.For(failure, computer, detail, _taps.LocalNetworkDenied(), _taps.Sent(computer)), _taps.Act, _taps.Computers);
+        new(computer.Name, FailureText.For(failure, computer, detail, _taps.AsksForLocalNetwork(), _taps.Sent(computer)), _taps.Act, _taps.Computers);
 }
