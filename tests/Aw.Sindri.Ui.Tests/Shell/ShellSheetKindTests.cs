@@ -122,7 +122,7 @@ public sealed class ShellSheetKindTests
     [Fact]
     public void The_sheet_body_is_the_placeholder_and_shows_by_the_flag()
     {
-        var xaml = File.ReadAllText(Path.Combine(UiSource.Library, "Views", "Shell", "ShellWindow.axaml"));
+        var xaml = File.ReadAllText(Path.Combine(UiSource.Library, "Views", "Shell", "ShellView.axaml"));
         var body = xaml[xaml.IndexOf("x:Name=\"SheetBody\"", StringComparison.Ordinal)..];
         body = body[..body.IndexOf("/>", StringComparison.Ordinal)];
 
@@ -151,7 +151,7 @@ public sealed class ShellSheetKindTests
     [Fact]
     public void The_sheet_region_and_its_title_are_named_by_SheetName_and_the_edge_tab_by_EdgeTabName()
     {
-        var xaml = File.ReadAllText(Path.Combine(UiSource.Library, "Views", "Shell", "ShellWindow.axaml"));
+        var xaml = File.ReadAllText(Path.Combine(UiSource.Library, "Views", "Shell", "ShellView.axaml"));
 
         Assert.Contains("x:Name=\"Sheet\" Classes=\"sheet focus-region\" IsVisible=\"{Binding IsSheetShown}\" Focusable=\"True\"\n                AutomationProperties.Name=\"{Binding SheetName}\"", xaml.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Matches(@"x:Name=""SheetTitle""[^>]*AutomationProperties\.Name=""\{Binding SheetName\}""", xaml.ReplaceLineEndings(" "));
