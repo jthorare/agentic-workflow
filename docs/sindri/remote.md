@@ -199,13 +199,6 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 - `sindri remote status` has a `sleep:` line while the port is open. `--json` has `sleep`: `kept-awake`, `switched-off`, `on-battery`, `no-tool` or `not-held` (the system refused the request, or Sindri has not asked yet).
 - `sindri doctor` has a `remote:sleep` row when the computer may sleep.
 
-## Starting serve over ssh
-
-`sindri --headless` works from an ssh login.
-
-- **macOS.** A process of an ssh session can't read the login keychain. So the start hands serve to launchd, which runs it in your login session one time. The job file is `serve-once.plist` in the Sindri home, and it isn't installed. With nobody logged in at the Mac, serve runs in the ssh session and the start says so.
-- **Linux.** Serve runs in a session of its own and outlives the ssh login. Some systems end all your processes at logout (`KillUserProcesses=yes`). There, the start prints the commands that keep serve running. Sindri never runs them for you.
-
 ## Health
 
 `sindri doctor` has a `remote` row: off (someone ran `sindri remote off`), on and answering with the count of paired devices, or on with a closed port and the fix. `sindri remote status` prints why a port is closed. On macOS the `remote:daemon` row says whether the optional launchd job is installed. It never warns.

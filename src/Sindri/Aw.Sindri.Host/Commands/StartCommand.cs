@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Features.GetStatus;
-using Aw.Sindri.Host.Daemon;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -10,10 +9,10 @@ namespace Aw.Sindri.Host.Commands;
 /// Bare 'sindri' and 'sindri --headless' (factory addendum §17.29.1): start the control plane if it isn't running
 /// (detached, through the launcher), open the app unless headless (<paramref name="openUi"/> is null), then print the
 /// banner and the summary. Exit 1 when the profile needs approval, so a script sees the attention; the app never changes
-/// the exit code. From an ssh login (<paramref name="ssh"/>) serve goes to the owner's login session where the system has one. The start wait runs on the injected clock: up to <see cref="Budget"/>, probing every <see cref="Poll"/>.
+/// the exit code. The start wait runs on the injected clock: up to <see cref="Budget"/>, probing every <see cref="Poll"/>.
 /// </summary>
 internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLauncher launcher, ControlPlaneClient client, Output output, TimeProvider clock,
-    Func<string>? openUi = null, SshStart? ssh = null)
+    Func<string>? openUi = null)
 {
     /// <summary>How long a start waits for the control plane to answer: a loaded box (CI, a cold disk) can take well over 10 s to bind. A serve that exited ends the wait at once, so a long budget never hides a dead one.</summary>
     internal static readonly TimeSpan Budget = TimeSpan.FromSeconds(120);
@@ -90,7 +89,7 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
 
     private async Task<Result<(ControlEndpoint Endpoint, Ping Ping)>> Launch(CancellationToken ct)
     {
-        var launched = await StartServe(ct).ConfigureAwait(false);
+        var launched = launcher.Launch();
         if (launched.IsError)
         {
             return launched.Error;
@@ -117,25 +116,5 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
         var exited = child.HasExited ? $": the started one exited with {child.LastError()}" : string.Empty;   // a lost race names the holder that never answered
         return SindriErrors.StartFailed.With(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"'sindri serve' didn't answer within {Budget.TotalSeconds:0} s{exited} (log: {child.LogPath})"));
-    }
-
-    private async Task<Result<ILaunchedProcess>> StartServe(CancellationToken ct)
-    {
-        if (ssh is null)
-        {
-            return launcher.Launch();
-        }
-
-        if (await ssh.InLoginSession(ct).ConfigureAwait(false) is { } job)
-        {
-            return job;
-        }
-
-        if (await ssh.Warning(ct).ConfigureAwait(false) is { } warning)
-        {
-            await output.Notice(warning).ConfigureAwait(false);
-        }
-
-        return launcher.Launch();
     }
 }
