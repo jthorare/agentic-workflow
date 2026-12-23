@@ -240,7 +240,8 @@ selftest() {
   shared_warnings
   if fetch_main; then echo "repo: $repo at $(main_sha | cut -c1-7)"; else no_ "repo: could not fetch https://github.com/$repo.git"; fi
   rm -rf "$MACBOX/selftest"; mkdir -p "$MACBOX/selftest"
-  if git_ -C "$CLONE" archive --format=tar refs/heads/main 2>/dev/null | tar -xf - -C "$MACBOX/selftest" && m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "${m:-the tree of main could not be written}"; fi
+  if ! m=$(aw_unpack "$CLONE" refs/heads/main "$MACBOX/selftest"); then no_ "the tree of main could not be written: $m"
+  elif m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "$m"; fi
   rm -rf "$MACBOX/selftest"
   if [ "$sandbox" = 0 ]; then echo "$NO_SANDBOX"; elif sandbox_holds; then
     if m=$(sandbox_tools); then echo "Seatbelt: stops a job from reading the denied folders, and the iOS tools run under it"; else no_ "Seatbelt: $m; the box won't run a job"; fi

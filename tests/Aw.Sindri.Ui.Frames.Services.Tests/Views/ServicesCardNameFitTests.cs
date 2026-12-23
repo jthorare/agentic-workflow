@@ -10,7 +10,7 @@ using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Frames.Pages.Tests.Views;
+namespace Aw.Sindri.Ui.Frames.Services.Tests.Views;
 
 /// <summary>The System page's Services card shows each built-in service name whole, clear of its cadence (#3747). The floor
 /// between name and cadence is Space.XXS: the row gives Space.SM to the cadence and last-run gap instead (#4027).</summary>
