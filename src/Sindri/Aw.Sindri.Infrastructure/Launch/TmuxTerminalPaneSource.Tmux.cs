@@ -47,6 +47,24 @@ internal sealed partial class TmuxTerminalPaneSource
             return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
         }
 
+        private string[] ResizeArgs(HostSize size) =>
+            ["resize-window", "-t", target.Session, "-x", size.Cols.ToString(CultureInfo.InvariantCulture), "-y", size.Rows.ToString(CultureInfo.InvariantCulture)];
+
+        /// <summary>The size of the session's window, or null when tmux can't say or another server answers now.</summary>
+        private async ValueTask<HostSize?> WindowSize(CancellationToken cancellationToken)
+        {
+            var run = await Call(["display-message", "-p", "-t", target.Session, "#{window_width} #{window_height} #{pid}"], stdin: null, cancellationToken).ConfigureAwait(false);
+            var server = Volatile.Read(ref _server);
+            return run.ExitCode == 0
+                && run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var w, var h, var pid]
+                && int.TryParse(w, NumberStyles.None, CultureInfo.InvariantCulture, out var cols)
+                && int.TryParse(h, NumberStyles.None, CultureInfo.InvariantCulture, out var rows)
+                && int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out var answering)
+                && (server == 0 || server == answering)
+                    ? new HostSize(cols, rows)
+                    : null;
+        }
+
         private static List<string> Rows(string output, int height)
         {
             var rows = output.Split('\n').ToList();

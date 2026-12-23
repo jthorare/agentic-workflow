@@ -72,6 +72,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private int _server;   // the pid of the tmux server that answered first; 0 until then
         private bool _gone;   // set when a later answer came from another server
         private bool _resized;
+        private HostSize? _before;   // the window's size before this stream first resized it
+        private HostSize? _given;   // the size this stream gave it last
 
         public bool ReadOnly => false;
 
@@ -218,11 +220,11 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 return Unit.Value;
             }
 
-            var resized = await Typed(
-                ["resize-window", "-t", target.Session, "-x", newSize.Cols.ToString(CultureInfo.InvariantCulture), "-y", newSize.Rows.ToString(CultureInfo.InvariantCulture)],
-                stdin: null, cancellationToken).ConfigureAwait(false);
+            var before = Volatile.Read(ref _resized) ? _before : await WindowSize(cancellationToken).ConfigureAwait(false);   // never this stream's own size
+            var resized = await Typed(ResizeArgs(newSize), stdin: null, cancellationToken).ConfigureAwait(false);
             if (resized.IsSuccess)
             {
+                (_before, _given) = (before, newSize);
                 Volatile.Write(ref _resized, true);
                 WakeCapture();
             }
@@ -281,6 +283,12 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         {
             if (Volatile.Read(ref _resized) && !target.Foreign)
             {
+                // why: a detached session has no client for 'latest' to follow, so the old size is put back first; a size someone else gave since then stays
+                if (_before is { } old && await WindowSize(CancellationToken.None).ConfigureAwait(false) == _given)
+                {
+                    _ = await Typed(ResizeArgs(old), stdin: null, CancellationToken.None).ConfigureAwait(false);
+                }
+
                 _ = await Call(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
             }
             _kick.Dispose();
