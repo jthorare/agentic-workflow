@@ -59,6 +59,17 @@ public sealed class AddComputerFlowTests
         Assert.Equal(0, _rig.Transport.Opens);
     });
 
+    [Theory]
+    [InlineData(253, null)]
+    [InlineData(254, "Type the host name or address only, such as studio-mac.local.")]
+    public void The_host_length_limit_reports_the_host_field(int length, string? problem) => _rig.Run(async () =>
+    {
+        var form = await _rig.Form();
+        form.Host = new string('a', length);
+        await form.Submit.Run();
+        Assert.Equal(problem, form.Problem);
+    });
+
     [Fact]
     public void An_empty_password_is_said() => _rig.Run(async () =>
     {
