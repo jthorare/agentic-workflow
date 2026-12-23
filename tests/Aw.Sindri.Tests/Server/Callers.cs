@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Auth;
-using Aw.Sindri.Host;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 

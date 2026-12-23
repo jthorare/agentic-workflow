@@ -52,13 +52,14 @@ public static class LinkRules
 
     /// <summary>
     /// Whether a reconnect tries again by itself after this failure. Anything a person must fix ends the reconnect. A Sindri that isn't running gets the first
-    /// <see cref="RestartTries"/> tries: 'sindri restart' and an update take it away for a moment.
+    /// <see cref="RestartTries"/> tries: 'sindri restart' and an update take it away for a moment. So does a refused forward: on a server that allows only Sindri's
+    /// port, a port where nothing listens yet can look the same.
     /// </summary>
     /// <param name="failure">What went wrong.</param>
     /// <param name="attempt">The try that failed, from 1.</param>
     /// <returns>True to wait and try again.</returns>
     public static bool Retries(LinkFailure failure, int attempt) =>
-        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other || (failure == LinkFailure.SindriNotRunning && attempt < RestartTries);
+        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other || (failure is LinkFailure.SindriNotRunning or LinkFailure.ForwardingRefused && attempt < RestartTries);
 
     /// <summary>
     /// Makes text from a remote machine safe to show: drops every control character (C0 and C1, so no terminal escape survives), turns each run
