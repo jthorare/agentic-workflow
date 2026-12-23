@@ -311,21 +311,18 @@ public sealed class FakeProvider : HttpMessageHandler
     private string? GitHubPage(Uri uri, out string? link)
     {
         link = null;
-        var segments = uri.AbsolutePath.Trim('/').Split('/');
-        switch (segments)
+        return uri.AbsolutePath.Trim('/').Split('/') switch
         {
-            case ["repos", _, _, "pulls"]:
-                return "[" + string.Join(',', _githubOpenPulls) + "]";
-            case ["repos", _, _, "pulls", var number]:
-                return _githubPullDetails.GetValueOrDefault(number);
-            case ["repos", _, _, "commits", var sha, "check-runs"]:
-                return _githubCheckRuns.GetValueOrDefault(sha) ?? "{\"total_count\":0,\"check_runs\":[]}";
-            case ["repos", _, _, "check-runs", var run, "annotations"]:
-                return _githubAnnotations.GetValueOrDefault(run) ?? "[]";
-            default:
-                break;
-        }
+            ["repos", _, _, "pulls"] => "[" + string.Join(',', _githubOpenPulls) + "]",
+            ["repos", _, _, "pulls", var number] => _githubPullDetails.GetValueOrDefault(number),
+            ["repos", _, _, "commits", var sha, "check-runs"] => _githubCheckRuns.GetValueOrDefault(sha) ?? "{\"total_count\":0,\"check_runs\":[]}",
+            ["repos", _, _, "check-runs", var run, "annotations"] => _githubAnnotations.GetValueOrDefault(run) ?? "[]",
+            _ => GitHubEventsPage(uri, out link),
+        };
+    }
 
+    private string GitHubEventsPage(Uri uri, out string? link)
+    {
         var page = int.TryParse(System.Web.HttpUtility.ParseQueryString(uri.Query)["page"], out var asked) && asked > 0 ? asked : 1;
         var all = Enumerable.Reverse(_githubEvents).ToList();
         link = page * GitHubPageSize < all.Count ? $"<https://{GitHubHost}{uri.AbsolutePath}?per_page={GitHubPageSize}&page={(page + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}>; rel=\"next\"" : null;

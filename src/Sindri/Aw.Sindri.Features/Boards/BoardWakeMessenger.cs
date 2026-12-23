@@ -58,7 +58,7 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, CardReplyTargets tar
             return sent.Error;
         }
 
-        return sent.Value.Outcome is "delivered" or "sent"
+        return string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal) || string.Equals(sent.Value.Outcome, "sent", StringComparison.Ordinal)
             ? new BoardWoken(BoardWakeBranch.Told, card.Id, $"the card's agent was told ({sent.Value.Outcome})")
             : SindriErrors.GraphBlockFailed.With($"board_card_wake: delivery of reply {sent.Value.ReplyId.Value} on card {card.Id.Value} is uncertain. Check the conversation before releasing the reply.");
     }

@@ -19,7 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Finds the one place a card's reply goes, from trusted records: first the question the card's run is waiting on, else the terminal of the run's live launch,
 /// else the terminal of a live launch linked to the card. Never a new session.
 /// </summary>
-internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal)
+internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, CardRunIndex? cardRuns = null)
 {
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";
@@ -31,7 +31,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return Unavailable(detail.Card.HandsOff ? "The card is hands-off." : "The card is archived.");
         }
 
-        var listed = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
+        var listed = cardRuns is null ? await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false) : await cardRuns.Read(views, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
         {
             return listed.Error;
@@ -58,7 +58,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
     /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
     internal async ValueTask<Result<bool>> HasAgent(BoardCardDetail detail, CancellationToken cancellationToken)
     {
-        var listed = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
+        var listed = cardRuns is null ? await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false) : await cardRuns.Read(views, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
         {
             return listed.Error;
@@ -68,8 +68,9 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return launch.IsError ? launch.Error : launch.Value is not null;
     }
 
-    private static WorkflowRunRow? LiveRun(IReadOnlyList<WorkflowRunRow> runs, BoardCardId card) =>
-        runs.Where(r => !string.Equals(r.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) && CardBoundRun.CardOf(r.Trigger) == card && IsOpen(r.Status))
+    // the card's runs come from the index, which holds no test run
+    private static WorkflowRunRow? LiveRun(CardRunLookup runs, BoardCardId card) =>
+        runs.Of(card.Value).Where(static r => IsOpen(r.Status))
             .OrderByDescending(static r => r.StartedAt).ThenByDescending(static r => r.Sequence)
             .FirstOrDefault();
 

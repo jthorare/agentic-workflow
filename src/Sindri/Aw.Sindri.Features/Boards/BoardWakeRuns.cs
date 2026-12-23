@@ -157,7 +157,8 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         || string.Equals(SkillOf(node), ChampionSkill, StringComparison.Ordinal);
 
     // why: a reviewer or an investigator told to push would change the code it judges, and the commit would count as told
-    private static bool OnlyReads(GraphNode node) => SkillOf(node) is "review" or "root-cause";
+    private static bool OnlyReads(GraphNode node) => SkillOf(node) is { } skill
+        && (string.Equals(skill, "review", StringComparison.Ordinal) || string.Equals(skill, "root-cause", StringComparison.Ordinal));
 
     private static string? SkillOf(GraphNode node) => string.Equals(node.Type, "run_skill", StringComparison.Ordinal) ? JsonObjects.Text(node.Config, "skill") : null;
 

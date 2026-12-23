@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Setup;
 
 namespace Aw.Sindri.Ui.ViewModels.Setup;
 
-/// <summary>Reading the list (<see cref="SetupViewModel"/>, continued): on connect and with every event, newest answer wins, and what is shown when a read fails.</summary>
+/// <summary>Reading the list (<see cref="SetupViewModel"/>, continued): on connect and after the events that can change it, newest answer wins, and what is shown when a read fails.</summary>
 internal sealed partial class SetupViewModel
 {
     /// <summary>Re-reads the list (on connect and on every event).</summary>
@@ -22,13 +22,23 @@ internal sealed partial class SetupViewModel
     /// <returns>A task that completes when the answer is shown.</returns>
     internal Task Retry(CancellationToken cancellationToken) => _url is { } url ? Read(url, cancellationToken) : Task.CompletedTask;
 
-    private async Task Read(Uri url, CancellationToken cancellationToken)
+    /// <summary>Re-reads the list and says whether the answer was shown (the shell's slow follow reads again soon after a read that failed; #2775).</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when the list was read and shown.</returns>
+    internal Task<bool> TryRefresh(Uri url, CancellationToken cancellationToken)
+    {
+        _url = url;
+        return Read(url, cancellationToken);
+    }
+
+    private async Task<bool> Read(Uri url, CancellationToken cancellationToken)
     {
         var read = ++_reads;
         var answer = await _api.Setup(url, cancellationToken).ConfigureAwait(true);
         if (read != _reads)
         {
-            return;   // a newer read was asked for since: its answer is the one to show
+            return false;   // a newer read was asked for since: its answer is the one to show
         }
 
         if (answer.IsSuccess)
@@ -39,6 +49,8 @@ internal sealed partial class SetupViewModel
         {
             Fail(answer.Error);
         }
+
+        return answer.IsSuccess;
     }
 
     // A route this Sindri doesn't have marks only the card (it draws none); a shape this build can't read is a sentence; nothing answering is "Sindri isn't running" when there are

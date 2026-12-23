@@ -23,8 +23,7 @@ internal sealed partial class GitHubPullStates
         var settled = string.Create(CultureInfo.InvariantCulture, $"{head}:{Cancelled}:{runs.Max(RunId)}");
         var superseded = settled + ":green";
         var before = PollJson.Text(PollJson.Member(pull, "number")) is { } number ? walk.Before(number) : null;
-        if (string.Equals(before, settled, StringComparison.Ordinal) || string.Equals(before, superseded, StringComparison.Ordinal)
-            || string.Equals(before, head + ":" + Red, StringComparison.Ordinal))
+        if (IsAnyOf(before, settled, superseded, head + ":" + Red))
         {
             return new Step(before, Event: null, Limited: null);
         }
@@ -73,6 +72,8 @@ internal sealed partial class GitHubPullStates
 
         return new TimedOutRuns(found, Limited: null, allSuperseded);
     }
+
+    private static bool IsAnyOf(string? state, params string[] states) => state is not null && states.Contains(state, StringComparer.Ordinal);
 
     private static bool EndedJustNow(Walk walk, List<JsonElement> runs) =>
         runs.Max(static r => PollJson.Time(PollJson.Text(PollJson.Member(r, "completed_at")))) is { } ended && walk.Now - ended < _annotationsSettle;

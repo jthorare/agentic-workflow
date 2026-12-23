@@ -74,13 +74,7 @@ public sealed class GitHubPullStatePollTests
         var provider = new FakeProvider();
         provider.SetGitHubAnnotations(7001, timeout ? "The job has exceeded the maximum execution time of 45m0s" : "Canceling since a higher priority waiting request for pr-description-5569 exists");
         var suite = newerSuite?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null";
-        var checks = $$$"""
-            {"check_runs":[
-              {"id":7001,"app":{"id":15368},"check_suite":{"id":42},"name":"PR description","status":"completed","conclusion":"cancelled"},
-              {"id":7002,"app":{"id":15368},"check_suite":{"id":{{{suite}}}},"name":"PR description","status":"completed","conclusion":"success"},
-              {"id":7003,"name":"build","status":"completed","conclusion":"success"}
-            ]}
-            """;
+        var checks = $$$"""{"check_runs":[{"id":7001,"app":{"id":15368},"check_suite":{"id":42},"name":"PR description","status":"completed","conclusion":"cancelled"},{"id":7002,"app":{"id":15368},"check_suite":{"id":{{{suite}}}},"name":"PR description","status":"completed","conclusion":"success"},{"id":7003,"name":"build","status":"completed","conclusion":"success"}]}""";
 
         var fired = Assert.Single(await AfterBaseline(provider, checks));
 
@@ -107,10 +101,8 @@ public sealed class GitHubPullStatePollTests
     }
 
     [Fact]
-    public async Task A_cancelled_run_that_nothing_replaced_is_neither_red_nor_green()
-    {
+    public async Task A_cancelled_run_that_nothing_replaced_is_neither_red_nor_green() =>
         Assert.Empty(await AfterBaseline(("lint", "completed", "success", "2026-11-08T10:01:00Z"), ("build", "completed", "cancelled", "2026-11-08T10:05:00Z")));
-    }
 
     [Fact]
     public async Task A_job_that_ran_past_its_time_limit_is_red_although_GitHub_calls_it_cancelled()
