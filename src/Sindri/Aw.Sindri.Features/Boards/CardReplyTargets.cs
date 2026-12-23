@@ -76,25 +76,18 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         foreach (var node in nodes.Value.Where(static n => n.Status is NodeRunStatus.Running or NodeRunStatus.Waiting))
         {
             var answer = new GraphAnswer(run.Id, node.NodeId, Text: null, Choice: null, By: string.Empty) { Item = node.ItemIndex > 0 ? node.ItemIndex : null };
-            var asked = await ledger.ByKey(QuestionAsks.Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
-            var answered = await ledger.ByKey(QuestionAsks.Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
-            if (asked.IsError || answered.IsError)
+            var asked = await new QuestionAsks(views, ledger, events).Open(answer, cancellationToken).ConfigureAwait(false);
+            if (asked.IsError)
             {
-                return asked.IsError ? asked.Error : answered.Error;
+                return asked.Error;
             }
 
-            if (asked.Value is null || answered.Value is not null)
+            if (asked.Value is not { } open)
             {
                 continue;
             }
 
-            var payload = events.Payload<WorkflowQuestionPayload>(asked.Value);
-            if (payload.IsError)
-            {
-                return payload.Error;
-            }
-
-            found.Add(Asked(answer, asked.Value.Sequence, payload.Value));
+            found.Add(Asked(answer, open.Sequence, open.Payload));
         }
 
         return Results.Success<IReadOnlyList<CardReplyTarget>>(found);
