@@ -3,12 +3,11 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <summary>What GET /sindri/mate and POST /sindri/mate/restart answer: where the Centralized Mate stands.</summary>
 /// <param name="State">'running' when the session exists and the forwarder listens, 'stale' when the session exists but its forwarder is gone, else 'stopped'.</param>
 /// <param name="Session">The Mate's tmux session name; it is also the id the terminal route takes.</param>
-/// <param name="Provider">The agent whose session it is, sent to a paired device only.</param>
 /// <param name="ForwarderPort">The Mate forwarder's loopback port, or null while it is not listening.</param>
 /// <param name="Socket">The tmux socket the session lives on.</param>
 /// <param name="Attach">The command that attaches a terminal to the session, or null when it is stopped.</param>
 /// <param name="RexBlock">The live Rex terminal block id when hosted natively in Rex, or null.</param>
-internal sealed record MateStatusView(string State, string Session, int? ForwarderPort = null, string? Socket = null, string? Attach = null, string? RexBlock = null, string? Provider = null)
+internal sealed record MateStatusView(string State, string Session, int? ForwarderPort = null, string? Socket = null, string? Attach = null, string? RexBlock = null)
 {
     /// <summary>True when the session exists but its forwarder is gone, so its tools fail until a restart.</summary>
     public bool IsStale => string.Equals(State, "stale", StringComparison.Ordinal);

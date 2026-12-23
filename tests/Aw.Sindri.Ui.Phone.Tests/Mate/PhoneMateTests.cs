@@ -20,7 +20,7 @@ public sealed class PhoneMateTests
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    private static MateStatusView Status(string state) => new(state, "snd-mate", Provider: "claude-code");
+    private static MateStatusView Status(string state) => new(state, "snd-mate");
 
     private PhoneMateViewModel Mate() => new(
         _ => Task.FromResult(_status),

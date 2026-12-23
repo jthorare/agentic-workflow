@@ -19,7 +19,8 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 {
     private const string Stopped = "The Mate isn't running.";
     private const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools. Restart it.";
-    private const string DefaultProvider = "claude-code";
+    // why: the terminal route finds the Mate by its session name, whatever agent it runs, so this segment is fixed, as in the desktop app
+    private const string RouteProvider = "claude-code";
 
     private readonly Func<CancellationToken, Task<Result<MateStatusView>>> _read;
     private readonly Func<CancellationToken, Task<Result<MateStatusView>>> _restart;
@@ -224,7 +225,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
             return;
         }
 
-        _terminal = _open(new WallTarget(status.Provider ?? DefaultProvider, status.Session));
+        _terminal = _open(new WallTarget(RouteProvider, status.Session));
         Pane = _terminal.View;
     }
 
