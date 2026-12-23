@@ -285,6 +285,16 @@ public sealed class BoardCardViewModelTests
     }
 
     [Theory]
+    [InlineData(1, "Agent working \u00b7 1 session", true)]
+    [InlineData(0, "1 session", false)]     // linked, but idle or gone
+    public void A_card_says_working_only_while_a_linked_session_runs(int working, string line, bool active)
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Work", sessions: 1, working: working), Ports);
+
+        Assert.Equal((line, active), (card.StatusLine, card.IsActive));
+    }
+
+    [Theory]
     [InlineData("fail", false, "none", 0, true, false, false)]      // a failing check
     [InlineData("pass", true, "none", 0, true, false, false)]       // a conflict
     [InlineData("pass", false, "waiting", 1, false, true, false)]   // a review asked for, even with a session
