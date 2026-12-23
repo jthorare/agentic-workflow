@@ -168,6 +168,20 @@ make_computer "$BOX2" "$HOME2" || setup_fail "no second scratch computer"
 # shellcheck disable=SC1091
 . "$BOX/env"
 SSH_PORT="$(cat "$BOX/ssh-port")"
+# Both Sindris read their agents' usage from this stand-in, never from the aw-meta of the box: one made-up agent is out until a made-up time.
+OUT_OF_USAGE="demo-agent: stopped at its weekly limit, resets Jan 2 03:04 UTC"
+cat > "$BOX/aw-meta" <<'META'
+#!/bin/sh
+case "$1" in
+  lanes-context) echo '{"lanes":[]}' ;;
+  status) echo '{"lanes":[],"mergeQueue":[]}' ;;
+  usage) echo '{"subjects":[{"subject":"demo-agent","state":"Limited","kind":"Weekly","resetsAt":"2030-01-02T03:04:00Z"}]}' ;;
+  team-list) echo '{"teams":[]}' ;;
+  *) exit 2 ;;
+esac
+META
+chmod +x "$BOX/aw-meta"
+export AW_SINDRI_AW_META="$BOX/aw-meta"
 
 cli() { timeout 60 "$SINDRI" "$@"; }
 # on_second <command...>: the same as the person at the second computer.
@@ -579,17 +593,12 @@ step_paste() {
   snap 37-pasted
 }
 
-# What the tab says must be what this Sindri knows: nobody is out, or it can't see usage. No agent runs here, so nobody is ever out.
+# Sindri reads usage once a minute, so the row can take that long after serve started.
+usage_row() { prove_get /sindri/home | tee "$OUT/home.json" | jq -e --arg t "$OUT_OF_USAGE" 'any((.needsYou + .moving)[]; .kind == "agent-limited" and .title == $t)' > /dev/null 2>&1; }
 step_usage() {
-  local state want
-  tap "Usage" && see "Sindri doesn't know yet how much is left." 20000 || return 1
-  state="$(prove_get /sindri/home | tee "$OUT/home.json" | jq -r 'first(.sources[]? | select(.name == "home-lanes")) | .state // empty')"
-  case "$state" in
-    ok) want="Nobody is out of usage" ;;
-    stale) want="Not read lately." ;;
-    *) want="Sindri can't see agent usage on this computer" ;;
-  esac
-  see "$want" 20000 || { miss "Sindri says '${state:-no such source}', and the Usage tab doesn't say '$want'"; return 1; }
+  wait_until 90 usage_row || { miss "Sindri never listed the made-up agent that is out of usage (see $OUT/home.json)"; return 1; }
+  tap "Usage" && see "$OUT_OF_USAGE" 20000 || return 1
+  ! d wait-for --contains "Nobody is out of usage" --wait-ms 200 > /dev/null 2>&1 || { miss "the tab names an agent and says nobody is out"; return 1; }
   [ -z "$(phone_problem)" ] || { miss "the Usage tab shows a problem: $(phone_problem)"; return 1; }
   snap 38-usage
 }
@@ -755,7 +764,7 @@ check S18 "a half-typed answer keeps its text and focus when a second question a
 check S21 "the open Duo: list and picked item side by side, a half-typed answer stays" step_duo
 check S11 "open two sessions' terminals, live" step_wall
 check S22 "several lines ask before they go to the terminal" step_paste
-check S23 "Usage says what Sindri knows" step_usage
+check S23 "Usage names the agent that is out of usage" step_usage
 check S15 "add a second computer while connected to the first" step_second_add
 check S16 "the second computer's screens show only its own things" step_second_screens
 check S17 "switch between the two computers" step_switch
