@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Text;
-using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -27,42 +25,7 @@ public sealed class ReviewDiffVirtualTests : FrameHost
     private const int LinesPerFile = 100;
 
     // The full golden with one open group of 50 added files, 100 lines each: 5,000 diff lines.
-    private static string BigDiff() => BigDiff(FileTotal, LinesPerFile);
-
-    // The full golden with one open group of `fileTotal` added files, `linesPerFile` lines each.
-    internal static string BigDiff(int fileTotal, int linesPerFile)
-    {
-        var json = ReviewPageFixture.Golden("full");
-        var files = new JsonArray();
-        for (var f = 0; f < fileTotal; f++)
-        {
-            var patch = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"@@ -0,0 +1,{linesPerFile} @@"));
-            for (var l = 1; l <= linesPerFile; l++)
-            {
-                patch.Append(CultureInfo.InvariantCulture, $"\n+var line{l} = {l};");
-            }
-
-            files.Add(new JsonObject
-            {
-                ["path"] = FilePath(f),
-                ["status"] = "added",
-                ["previousPath"] = null,
-                ["similarity"] = null,
-                ["additions"] = linesPerFile,
-                ["deletions"] = 0,
-                ["patch"] = patch.ToString(),
-                ["omitted"] = null,
-                ["note"] = null,
-                ["url"] = "https://github.com/acme/api/pull/2071/files#diff-" + f.ToString(CultureInfo.InvariantCulture),
-            });
-        }
-
-        json["diff"]!["fileCount"] = fileTotal;
-        json["diff"]!["groups"] = new JsonArray(new JsonObject { ["name"] = "Core", ["folded"] = false, ["files"] = files });
-        return json.ToJsonString();
-    }
-
-    internal static string FilePath(int file) => string.Create(CultureInfo.InvariantCulture, $"src/Big/F{file:00}.cs");
+    private static string BigDiff() => ReviewDiffFixture.BigDiff(FileTotal, LinesPerFile);
 
     private async Task<(ShellWindow Window, ShellViewModel Shell)> OnBigPage()
     {
@@ -97,7 +60,7 @@ public sealed class ReviewDiffVirtualTests : FrameHost
     public Task J_to_the_last_file_focuses_its_first_line_though_that_row_was_never_built() => OnUi(async () =>
     {
         var (window, shell) = await OnBigPage();
-        var target = FilePath(FileTotal - 1) + ":+1";
+        var target = ReviewDiffFixture.FilePath(FileTotal - 1) + ":+1";
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Control>(), c => c.Name == "ReviewDiffLine" && string.Equals(c.Tag as string, target, StringComparison.Ordinal));
 
         for (var i = 0; i < FileTotal; i++)
