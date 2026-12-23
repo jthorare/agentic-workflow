@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Meta.Core.Commands;
 using Aw.Meta.Core.Config;
+using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Ids;
 using Aw.Meta.Core.Messages;
 using Aw.Meta.Features.MergeRun;
@@ -18,7 +19,7 @@ public sealed class MergeRunSyncTests
     private readonly MetaWorld _world = new();
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
-    private MergeRunService Service() => new(_world.Readiness, _world.Repo, _world.Gates, new MergeRecorder(_world.Repo, _world.Values, _world.Gates, _world.Log, Worlds.Reservation(_world), _world.Clock, _world.Board));
+    private MergeRunService Service() => new(_world.Readiness, _world.Repo, _world.Gates, new MergeRecorder(_world.Repo, _world.Values, _world.Gates, _world.Log, Worlds.Reservation(_world), _world.Clock, _world.Board), new CiGateReader(_world.Config, _world.Repo, _world.Gates, _world.Clock));
 
     private async Task Team()
     {
