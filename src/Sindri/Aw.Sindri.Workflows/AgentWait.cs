@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -7,8 +6,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="node">The node.</param>
 /// <param name="itemIndex">The item's position, 0 for a node that runs once.</param>
 /// <param name="launch">Holds the current launch ('LCH-…'): the one box the node's cancel reads, so a follow-up or a continuation is stopped.</param>
-internal sealed class AgentWait(NodeId node, int itemIndex, StrongBox<string> launch)
+internal sealed class AgentWait(NodeId node, int itemIndex, LaunchBox launch)
 {
+    private readonly LaunchBox _launch = launch;
+
     /// <summary>The node.</summary>
     public NodeId Node { get; } = node;
 
@@ -18,8 +19,8 @@ internal sealed class AgentWait(NodeId node, int itemIndex, StrongBox<string> la
     /// <summary>The launch ('LCH-…').</summary>
     public string Launch
     {
-        get => launch.Value!;
-        set => launch.Value = value;
+        get => _launch.Value;
+        set => _launch.Value = value;
     }
 
     /// <summary>True from a takeover until the handback: the node's clock stops and only the human reports.</summary>

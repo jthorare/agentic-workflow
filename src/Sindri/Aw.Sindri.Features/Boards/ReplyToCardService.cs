@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -142,11 +141,18 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         }
 
         var (sent, why) = await sender.Send(target, text, intent.Caller).ConfigureAwait(false);
+        return await Record(attempt, intent.ReplyId, text, (sent, why), grant).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Result<ReplyToCardResponse>> Record(ICardReplyAttempt attempt, BoardReplyId reply, string text, (CardReplySend Sent, Error? Why) send, LeaseGrant grant)
+    {
+        var uncertain = new ReplyToCardResponse(reply, "uncertain");
+        var (sent, why) = send;
         switch (sent)
         {
             case CardReplySend.Sent:
                 var confirmed = await attempt.Confirm(text, grant, CancellationToken.None).ConfigureAwait(false);
-                return confirmed.IsError ? uncertain : new ReplyToCardResponse(intent.ReplyId, "delivered");
+                return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, "delivered");
             case CardReplySend.Refused:
                 return await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false);
             case CardReplySend.Unknown:
