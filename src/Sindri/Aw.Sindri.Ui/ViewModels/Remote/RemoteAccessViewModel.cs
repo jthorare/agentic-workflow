@@ -154,6 +154,8 @@ internal sealed class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, Time
         Show(status.Value);
     }
 
+    internal Task Watch(Func<bool> shown, CancellationToken cancellationToken) => Task.CompletedTask;
+
     internal Task Toggle(CancellationToken cancellationToken) => Write(
         async address =>
         {

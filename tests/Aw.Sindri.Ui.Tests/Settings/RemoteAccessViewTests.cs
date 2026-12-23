@@ -32,8 +32,14 @@ public sealed class RemoteAccessViewTests : FrameHost
 
         Assert.True(Visible(window, "RemoteAccessSettingsSlot"));
         var remove = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Remove Example phone");
+        _ = remove.Focus();
+        await shell.RemoteAccess.Refresh(TestContext.Current.CancellationToken);
+        Settle(window);
+        Assert.True(remove.IsFocused, "a re-read took the focus off Remove");
+
         remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
+        Assert.True(Named<Button>(window, "RemoteRemoveKeep").IsFocused);
 
         Assert.True(Visible(window, "RemoteRemoveAsk"));
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Remove Example phone" && b.IsEffectivelyVisible);
@@ -42,6 +48,8 @@ public sealed class RemoteAccessViewTests : FrameHost
 
         Named<Button>(window, "RemoteRemoveKeep").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
+        Assert.True(remove.IsFocused);
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(Named<TextBlock>(window, "RemoteStatusText")));
         Frame(window, "remote-access", "remote-");
         Assert.False(Visible(window, "RemoteRemoveAsk"));
     });

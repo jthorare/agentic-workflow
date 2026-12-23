@@ -12,6 +12,7 @@ public sealed class RemoteAccessCardTests
 
     private readonly FakeSindriApi _server = new();
     private readonly FakeClipboard _clipboard = new();
+    private readonly FakeTimeProvider _clock = new(DateTimeOffset.Parse("2026-01-02T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -72,7 +73,7 @@ public sealed class RemoteAccessCardTests
 
         card.AskRemove("dev_1");
 
-        Assert.Equal("Remove Phone? It has to pair again to get back in.", card.RemoveQuestion);
+        Assert.Equal("Remove Phone? Its open connections end now. It can still sign in over ssh and pair again. If you lost it, also remove its key from ~/.ssh/authorized_keys on this computer, or change your password if it signs in with that.", card.RemoveQuestion);
         Assert.Empty(_server.RemoteWrites);
 
         card.KeepDevice();
@@ -109,10 +110,13 @@ public sealed class RemoteAccessCardTests
     {
         var card = await Read(Status());
 
-        _server.RemoteAnswer = RouteAnswer.Refused("Only the owner may do this.");
+        _server.RemoteWriteAnswer = RouteAnswer.Refused("Only the owner may do this.");
         await card.Toggle(Ct);
 
         Assert.True(card.IsOn);
+        Assert.Contains("Only the owner may do this.", card.ErrorText, StringComparison.Ordinal);
+
+        await card.Refresh(Ct);
         Assert.Contains("Only the owner may do this.", card.ErrorText, StringComparison.Ordinal);
     }
 
@@ -184,6 +188,74 @@ public sealed class RemoteAccessCardTests
     }
 
     [Fact]
+    public async Task A_failed_switch_reads_the_card_again()
+    {
+        var card = await Read(Status());
+
+        _server.RemoteWriteAnswer = RouteAnswer.Refused("The port is closed, but that isn't recorded.");
+        _server.RemoteAnswer = Status(enabled: false, listening: false);
+        await card.Toggle(Ct);
+
+        Assert.False(card.IsOn);
+        Assert.Contains("isn't recorded", card.ErrorText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_later_stops_saying_it_listens()
+    {
+        var card = await Read(Status(devices: Device("dev_1", "Phone")));
+
+        _server.RemoteAnswer = RouteAnswer.Refused("Sindri did not answer.");
+        await card.Refresh(Ct);
+
+        Assert.False(card.HasStatus);
+        Assert.Equal("Remote access can't be shown.", card.StatusLine);
+        Assert.Empty(card.TunnelText);
+        Assert.Empty(card.Devices);
+    }
+
+    [Fact]
+    public async Task A_read_keeps_the_rows_it_already_has()
+    {
+        var card = await Read(Status(devices: Device("dev_1", "Phone")));
+        var row = card.Devices[0];
+
+        await card.Refresh(Ct);
+
+        Assert.Same(row, card.Devices[0]);
+    }
+
+    [Fact]
+    public async Task Two_devices_of_one_name_are_told_apart_by_when_they_paired()
+    {
+        var card = await Read(Status(devices: Device("dev_1", "iPhone") + "," + Device("dev_2", "iPhone")));
+
+        card.AskRemove("dev_2");
+
+        Assert.StartsWith("Remove iPhone, paired 1 Jan 09:00?", card.RemoveQuestion, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task While_the_page_is_shown_a_phone_that_pairs_appears()
+    {
+        var card = await Read(Status());
+        var shown = true;
+        var watch = card.Watch(() => shown, Ct);
+
+        _server.RemoteAnswer = Status(devices: Device("dev_1", "Phone"));
+        for (var i = 0; i < 200 && card.HasNoDevices; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(5));
+            await Task.Delay(5, Ct);
+        }
+
+        Assert.Single(card.Devices);
+        shown = false;
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        await watch.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+    }
+
+    [Fact]
     public async Task An_older_Sindri_has_no_card()
     {
         var card = await Read(new RouteAnswer(HttpStatusCode.NotFound, string.Empty));
@@ -194,7 +266,7 @@ public sealed class RemoteAccessCardTests
     private async Task<RemoteAccessViewModel> Read(RouteAnswer answer, bool mac = false)
     {
         _server.RemoteAnswer = answer;
-        var card = new RemoteAccessViewModel(() => _url, _server, new FakeTimeProvider(DateTimeOffset.Parse("2026-01-02T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)), _clipboard, mac);
+        var card = new RemoteAccessViewModel(() => _url, _server, _clock, _clipboard, mac);
         await card.Refresh(Ct);
         return card;
     }

@@ -12,6 +12,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>GET /sindri/remote's answer: a bare 404 (an older Sindri) until a test sets one, so the card stays off other pages' tests.</summary>
     public RouteAnswer RemoteAnswer { get; set; } = new(HttpStatusCode.NotFound, string.Empty);
 
+    /// <summary>The answer of a switch; null answers like <see cref="RemoteAnswer"/>.</summary>
+    public RouteAnswer? RemoteWriteAnswer { get; set; }
+
     /// <summary>The answer of a removal.</summary>
     public RouteAnswer RemoteRevokeAnswer { get; set; } = new(HttpStatusCode.OK, """{"closed":1}""");
 
@@ -29,7 +32,7 @@ internal sealed partial class FakeSindriApi
             _remoteWrites.Add(route);
         }
 
-        return Task.FromResult(Answer<RemoteStatusView>(api, route, RemoteAnswer));
+        return Task.FromResult(Answer<RemoteStatusView>(api, route, RemoteWriteAnswer ?? RemoteAnswer));
     }
 
     public Task<Result<RemoteRevokedView>> RevokeRemoteDevice(Uri api, string device, CancellationToken cancellationToken)
