@@ -149,6 +149,7 @@ internal sealed class ReviewRowViewModel : ObservableObject
             "pass" => (Labels.ReviewsCiPassing, StateGlyph.Ok),
             "fail" => (Labels.ReviewsCiFailing, StateGlyph.Down),
             "running" => (Labels.ReviewsCiRunning, StateGlyph.Stale),
+            "notRead" => (Labels.ReviewsCiUnread, StateGlyph.None),
             _ => (Labels.ReviewsCiNone, StateGlyph.None),
         };
         Required = row.RequiredText ?? (string.Equals(row.RequiredState, "noneNamed", StringComparison.Ordinal) ? Labels.ReviewsRequiredNone : Labels.ReviewsRequiredUnread);
