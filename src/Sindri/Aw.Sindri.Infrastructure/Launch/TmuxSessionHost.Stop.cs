@@ -20,7 +20,7 @@ internal sealed partial class TmuxSessionHost
             {
                 // why (#3434): a server that is exiting (its last session just ended) answers "server exited unexpectedly" or "no current target";
                 // asked once more it says "no server running". Only that second answer decides, so an unknown text is never taken as "gone".
-                await Task.Delay(_stopRetryPause, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(_stopRetryPause, clock ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
                 killed = await Run(["kill-session", "-t", Target(host)], cancellationToken, _callBudget).ConfigureAwait(false);
             }
 
