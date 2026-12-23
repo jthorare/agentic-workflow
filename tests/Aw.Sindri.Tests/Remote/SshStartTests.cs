@@ -169,6 +169,8 @@ public sealed class SshStartTests : IDisposable
         }
     }
 
+    private static UnixFileMode Mode(string path) => OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(path);
+
     [Fact]
     public async Task The_state_folder_and_the_log_are_the_owners_only()
     {
@@ -180,8 +182,8 @@ public sealed class SshStartTests : IDisposable
         _ = await new SshStart(Tool, isMacOs: true, "/opt/sindri", home, static _ => null).InLoginSession(Ct);
 
         const UnixFileMode folder = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
-        Assert.Equal((folder, folder), (File.GetUnixFileMode(home), File.GetUnixFileMode(Path.Combine(home, "logs"))));
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(home, "logs", "serve.log")));
+        Assert.Equal((folder, folder), (Mode(home), Mode(Path.Combine(home, "logs"))));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, Mode(Path.Combine(home, "logs", "serve.log")));
         Assert.Contains("<key>Umask</key>\n  <integer>63</integer>", await File.ReadAllTextAsync(Path.Combine(home, "serve-once.plist"), Ct), StringComparison.Ordinal);
     }
 
