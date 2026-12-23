@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Graph.Ids;
@@ -13,6 +14,8 @@ using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Connections.GitHub;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -21,6 +24,7 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class BoardClosedIssueSweepTests
 {
     private static readonly DateTimeOffset _now = KnownInstants.Epoch;
+    private static readonly DateTimeOffset _enteredDone = _now.AddDays(-2);
     private static readonly BoardId _board = BoardId.From("brd_roadmap");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -65,8 +69,8 @@ public sealed class BoardClosedIssueSweepTests
     public async Task A_card_in_done_for_less_than_a_day_stays()
     {
         var rig = new Rig(
-            Card("crd_fresh", "Done", issueKey: null) with { UpdatedAt = _now - BoardClosedIssueSweep.Visible + TimeSpan.FromMinutes(1) },
-            Card("crd_rested", "Done", issueKey: null) with { UpdatedAt = _now - BoardClosedIssueSweep.Visible });
+            Card("crd_fresh", "Done", issueKey: null) with { UpdatedAt = _now - BoardRestingCards.Visible + TimeSpan.FromMinutes(1) },
+            Card("crd_rested", "Done", issueKey: null) with { UpdatedAt = _now - BoardRestingCards.Visible });
 
         Assert.Equal(1, await rig.Run());
 
@@ -83,14 +87,50 @@ public sealed class BoardClosedIssueSweepTests
         Assert.Empty(rig.Writer.Moves);
     }
 
+    [Fact]
+    public async Task A_done_card_stays_until_somebody_saw_the_run_that_failed_after_it_was_done()
+    {
+        var failed = FailedRun("crd_gate", _enteredDone.AddMinutes(1), _enteredDone.AddMinutes(5));
+        var unseen = new Rig(Card("crd_gate", "Done", issueKey: null)) { Runs = [failed] };
+        _ = await unseen.Store.Insert(Stored(failed, seenAt: null), Token);
+        var seen = new Rig(Card("crd_gate", "Done", issueKey: null)) { Runs = [failed] };
+        _ = await seen.Store.Insert(Stored(failed, _now), Token);
+
+        Assert.Equal((0, 1), (await unseen.Run(), await seen.Run()));
+    }
+
+    [Fact]
+    public async Task A_failure_from_before_done_does_not_keep_the_card()
+    {
+        var failed = FailedRun("crd_done", _enteredDone.AddHours(-1), _enteredDone.AddMinutes(-30));
+        var rig = new Rig(Card("crd_done", "Done", issueKey: null)) { Runs = [failed] };
+        _ = await rig.Store.Insert(Stored(failed, seenAt: null), Token);
+
+        Assert.Equal(1, await rig.Run());
+    }
+
+    [Fact]
+    public async Task The_day_starts_again_with_a_run_that_ended_a_link_or_a_reply()
+    {
+        var hourAgo = _now.AddHours(-1);
+        var card = Card("crd_done", "Done", issueKey: null);
+        var ran = new Rig(card) { Runs = [FailedRun("crd_done", _enteredDone.AddMinutes(1), hourAgo) with { Status = RunWords.Of(WorkflowRunStatus.Succeeded) }] };
+        var linked = new Rig(card) { History = [new BoardCardHistoryRow(card.Id, _board, 2, hourAgo, "human:cli", BoardCardChange.Linked, "session:s9")] };
+        var replied = new Rig(card) { Replies = [new BoardCardReplyRow(card.Id, BoardReplyId.From("7c9e6679-7425-40de-944b-e07fc1f90ae7"), "human:cli", "LCH-1", "terminal", "target", 3, hourAgo, "yes")] };
+
+        Assert.Equal((0, 0, 0), (await ran.Run(), await linked.Run(), await replied.Run()));
+    }
+
     [Theory]
-    [InlineData(SessionState.Running, 0)]
-    [InlineData(SessionState.Asking, 0)]
-    [InlineData(SessionState.Idle, 1)]    // the agent's turn ended; a link outlives its session
-    public async Task A_done_card_stays_while_an_agent_works_on_it_or_asks(SessionState state, int archived)
+    [InlineData(SessionState.Running, 48, 0)]
+    [InlineData(SessionState.Asking, 48, 0)]
+    [InlineData(SessionState.Unknown, 48, 0)]   // nobody can say what it does
+    [InlineData(SessionState.Idle, 1, 0)]       // its answer is an hour old
+    [InlineData(SessionState.Idle, 48, 1)]
+    public async Task A_done_card_stays_while_an_agent_works_on_it_and_for_a_day_after(SessionState state, int hours, int archived)
     {
         var rig = new Rig(Card("crd_done", "Done", issueKey: null)) { Links = [Link("crd_done")] };
-        rig.Sessions.Publish(new SessionSnapshot([Session(state)], [], [], _now));
+        rig.Sessions.Publish(new SessionSnapshot([Session(state, _now.AddHours(-hours))], [], [], _now));
 
         Assert.Equal(archived, await rig.Run());
     }
@@ -99,7 +139,7 @@ public sealed class BoardClosedIssueSweepTests
     public async Task A_done_card_stays_while_an_agent_named_after_its_issue_runs()
     {
         var rig = new Rig(Card("crd_named", "Done", "FRN-8949"), Card("crd_other", "Done", "FRN-1"));
-        rig.Sessions.Publish(new SessionSnapshot([Session(SessionState.Running) with { Title = "FRN-8949 census cap" }], [], [], _now));
+        rig.Sessions.Publish(new SessionSnapshot([Session(SessionState.Running, _now) with { Title = "FRN-8949 census cap" }], [], [], _now));
 
         Assert.Equal(1, await rig.Run());
 
@@ -107,36 +147,52 @@ public sealed class BoardClosedIssueSweepTests
     }
 
     [Fact]
-    public async Task Without_a_fresh_look_at_the_sessions_a_linked_one_counts_as_working()
+    public async Task Without_a_fresh_look_at_the_sessions_no_card_is_archived()
     {
-        var rig = new Rig(Card("crd_linked", "Done", issueKey: null), Card("crd_free", "Done", issueKey: null)) { Links = [Link("crd_linked")] };
-        rig.Sessions.Publish(new SessionSnapshot([Session(SessionState.Idle)], [], [], _now.AddMinutes(-5)));
+        var rig = new Rig(Card("crd_done", "Done", issueKey: null), Card("crd_closed", "To Do", "GH-1")) { Closed = ["GH-1"] };
+        rig.Sessions.Publish(new SessionSnapshot([], [], [], _now.AddMinutes(-5)));
 
         Assert.Equal(1, await rig.Run());
 
-        Assert.Equal([("crd_free", "Done", true)], rig.Moved);
+        Assert.Equal([("crd_closed", "Done", false)], rig.Moved);   // the move to Done needs no look at the sessions
     }
 
     [Fact]
-    public async Task A_done_card_stays_while_its_pr_is_open_or_nobody_can_say()
+    public async Task A_done_card_with_a_pr_leaves_only_when_a_stored_record_says_the_pr_closed()
     {
-        var card = Card("crd_done", "Done", issueKey: null) with { PrimaryPr = "acme/app#7" };
-        var open = new Rig(card) { Open = [new OpenPrHead("Acme/app", 7, HeadRepo: null, HeadRef: null)] };
-        var unknown = new Rig(card, Card("crd_no_pr", "Done", issueKey: null)) { Open = null };
-        var merged = new Rig(card) { Open = [new OpenPrHead("acme/app", 8, HeadRepo: null, HeadRef: null)] };
+        var card = Card("crd_done", "Done", issueKey: null) with { PrimaryPr = "Acme/app#7" };
+        var unknown = new Rig(card);
+        var merged = new Rig(card);
+        _ = merged.Pulls.Answer(("acme/app#7", true));
+        var untrusted = new Rig(card, Card("crd_no_pr", "Done", issueKey: null));
+        _ = untrusted.Pulls.Untrusted();
 
-        Assert.Equal((0, 1, 1), (await open.Run(), await unknown.Run(), await merged.Run()));
-        Assert.Equal([("crd_no_pr", "Done", true)], unknown.Moved);
+        Assert.Equal((0, 1, 1), (await unknown.Run(), await merged.Run(), await untrusted.Run()));
+        Assert.Equal([("crd_no_pr", "Done", true)], untrusted.Moved);
     }
 
     [Fact]
     public async Task A_card_that_changed_since_the_read_stays()
     {
-        var rig = new Rig(Card("crd_moved", "Done", issueKey: null) with { Version = 0 });   // the gate hands out version 1
+        var card = Card("crd_changed", "Done", issueKey: null);
+        var moved = new Rig(card) { Fresh = c => c with { Version = 2 } };
+        var noted = new Rig(card) { Fresh = c => c with { UpdatedAt = _now } };   // a notes edit keeps the version
 
-        Assert.Equal(0, await rig.Run());
+        Assert.Equal((0, 0), (await moved.Run(), await noted.Run()));
 
-        Assert.Empty(rig.Writer.Moves);
+        Assert.Empty(moved.Writer.Moves);
+        Assert.Empty(noted.Writer.Moves);
+    }
+
+    [Fact]
+    public async Task A_card_that_changes_during_the_write_is_skipped_and_the_others_go()
+    {
+        var rig = new Rig(Card("crd_a", "Done", issueKey: null), Card("crd_b", "Done", issueKey: null));
+        rig.Writer.Conflicts = "crd_a";
+
+        Assert.Equal(1, await rig.Run());
+
+        Assert.All(rig.Writer.Moves, static m => Assert.Equal(1, m.Version));   // the version it decided on, so a later change refuses the write
     }
 
     [Fact]
@@ -182,11 +238,17 @@ public sealed class BoardClosedIssueSweepTests
     }
 
     private static BoardCardRow Card(string id, string column, string? issueKey) =>
-        new(BoardCardId.From(id), _board, column, $"Title {id}", issueKey, PrimaryPr: null, HandsOff: false, Version: 1, _now.AddDays(-2), BoardCardIds.Local(id));
+        new(BoardCardId.From(id), _board, column, $"Title {id}", issueKey, PrimaryPr: null, HandsOff: false, Version: 1, _enteredDone, BoardCardIds.Local(id));
 
     private static SessionLinkRow Link(string card) => new(SessionId.From("s1"), ProjectId: null, IssueKey: null, PrimaryPr: null, BoardCardId.From(card), _now);
 
-    private static ObservedSession Session(SessionState state) => new(new SessionRef(AgentId.From("claude-code"), SessionId.From("s1")), 1, 1, state, default, _now);
+    private static ObservedSession Session(SessionState state, DateTimeOffset since) => new(new SessionRef(AgentId.From("claude-code"), SessionId.From("s1")), 1, 1, state, default, since);
+
+    private static WorkflowRunRow FailedRun(string card, DateTimeOffset startedAt, DateTimeOffset endedAt) =>
+        ActiveRun(card) with { Status = RunWords.Of(WorkflowRunStatus.Failed), StartedAt = startedAt, EndedAt = endedAt };
+
+    private static WorkflowRun Stored(WorkflowRunRow run, DateTimeOffset? seenAt) =>
+        new(run.Id, run.WorkflowId, run.Revision, run.Trigger, WorkflowRunStatus.Failed, Outputs: null, Error: "boom", ItemId: null, run.StartedAt, run.EndedAt, SeenAt: seenAt);
 
     private static WorkflowRunRow ActiveRun(string cardId) =>
         new(
@@ -226,8 +288,12 @@ public sealed class BoardClosedIssueSweepTests
         public IReadOnlyList<string> Closed { get; init; } = [];
         public IReadOnlyList<WorkflowRunRow> Runs { get; init; } = [];
         public IReadOnlyList<SessionLinkRow> Links { get; init; } = [];
-        public IReadOnlyList<OpenPrHead>? Open { get; init; } = [];
-        public InMemorySessionSnapshot Sessions { get; } = new();
+        public IReadOnlyList<BoardCardHistoryRow> History { get; init; } = [];
+        public IReadOnlyList<BoardCardReplyRow> Replies { get; init; } = [];
+        public Func<BoardCardRow, BoardCardRow> Fresh { get; init; } = static card => card;
+        public FakeOpenPrIndex Pulls { get; } = new();
+        public InMemoryWorkflowRunStore Store { get; } = new(new FakeTimeProvider(_now));
+        public InMemorySessionSnapshot Sessions { get; } = LookedAt(_now);
         public FakeClosedIssueIndex Index => field ??= new FakeClosedIssueIndex(Closed);
         public RecordingBoardCards Writer { get; } = new();
         public IEnumerable<(string Card, string Column, bool Archive)> Moved => Writer.Moves.Select(static m => (m.Card.Value, m.Column, m.Archive)).OrderBy(static m => m.Value, StringComparer.Ordinal);
@@ -235,14 +301,18 @@ public sealed class BoardClosedIssueSweepTests
         public async Task<int> Run()
         {
             var board = new BoardRow(_board, "Roadmap", Columns, "jthorare/agentic-workflow", DateTimeOffset.UnixEpoch);
-            var views = new StubViewReader([board], cards, Runs, Links);
-            return (await new BoardClosedIssueSweep(views, Index, Writer, new PassThroughGate(), new Heads(Open), Sessions, new FakeTimeProvider(_now)).Run(Token)).Value;
+            BoardCardHistoryRow[] history = [.. cards.Select(static c => new BoardCardHistoryRow(c.Id, _board, 1, c.UpdatedAt, "human:cli", BoardCardChange.Added, Column: c.Column)), .. History];
+            var views = new StubViewReader([board], cards, Runs, Links) { History = history, Replies = Replies };
+            var resting = new BoardRestingCards(views, Pulls, Store, Sessions, new FakeTimeProvider(_now));
+            return (await new BoardClosedIssueSweep(views, Index, Writer, new CardsGate([.. cards.Select(Fresh)]), resting).Run(Token)).Value;
         }
-    }
 
-    private sealed class Heads(IReadOnlyList<OpenPrHead>? open) : IOpenPrHeads
-    {
-        public ValueTask<Result<IReadOnlyList<OpenPrHead>?>> Open(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(open));
+        private static InMemorySessionSnapshot LookedAt(DateTimeOffset at)
+        {
+            var sessions = new InMemorySessionSnapshot();
+            sessions.Publish(new SessionSnapshot([], [], [], at));
+            return sessions;
+        }
     }
 
     private sealed class StubViewReader(
@@ -251,6 +321,9 @@ public sealed class BoardClosedIssueSweepTests
         IReadOnlyList<WorkflowRunRow> runs,
         IReadOnlyList<SessionLinkRow> links) : IViewReader
     {
+        public IReadOnlyList<BoardCardHistoryRow> History { get; init; } = [];
+        public IReadOnlyList<BoardCardReplyRow> Replies { get; init; } = [];
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class =>
             view switch
@@ -267,7 +340,14 @@ public sealed class BoardClosedIssueSweepTests
         public ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken) where TRow : class => throw new NotSupportedException();
 
         public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken) where TRow : class => throw new NotSupportedException();
-        public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken) where TRow : class => throw new NotSupportedException();
+        public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken) where TRow : class =>
+            (view, column) switch
+            {
+                (ViewNames.BoardCardHistory, ViewColumn.Card) => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)History.Where(r => string.Equals(r.Card.Value, value, StringComparison.Ordinal)).ToList())),
+                (ViewNames.BoardCardReplies, ViewColumn.Card) => ValueTask.FromResult(Results.Success((IReadOnlyList<TRow>)Replies.Where(r => string.Equals(r.Card.Value, value, StringComparison.Ordinal)).ToList())),
+                _ => throw new NotSupportedException(),
+            };
+
         public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) => throw new NotSupportedException();
         public ValueTask<Result<ProjectorState?>> State(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
@@ -289,10 +369,16 @@ public sealed class BoardClosedIssueSweepTests
     private sealed class RecordingBoardCards : IBoardCards
     {
         public List<BoardCardMoving> Moves { get; } = [];
+        public string? Conflicts { get; set; }
 
         public ValueTask<Result<BoardCardWritten>> Move(BoardCardMoving move, CancellationToken cancellationToken)
         {
             Moves.Add(move);
+            if (string.Equals(move.Card.Value, Conflicts, StringComparison.Ordinal))
+            {
+                return ValueTask.FromResult<Result<BoardCardWritten>>(SindriErrors.CardConflict.With("it changed"));
+            }
+
             var card = new BoardCardRow(move.Card, BoardId.From("brd_roadmap"), move.Column, "Title", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 2, DateTimeOffset.UnixEpoch, BoardCardIds.Local(move.Card.Value)) { Archived = move.Archive };
             return ValueTask.FromResult(Results.Success(new BoardCardWritten(card, Sequence: 1, Changed: true)));
         }
@@ -306,10 +392,10 @@ public sealed class BoardClosedIssueSweepTests
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed class PassThroughGate : ICardAutomationGate
+    private sealed class CardsGate(IReadOnlyList<BoardCardRow> fresh) : ICardAutomationGate
     {
         public ValueTask<Result<T>> Automated<T>(BoardCardId card, Func<BoardCardRow, CancellationToken, ValueTask<Result<T>>> work, CancellationToken cancellationToken) =>
-            work(new BoardCardRow(card, BoardId.From("brd_roadmap"), "Backlog", "Title", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, DateTimeOffset.UnixEpoch, BoardCardIds.Local(card.Value)), cancellationToken);
+            work(fresh.Single(c => c.Id == card), cancellationToken);
         public ValueTask<Result<T>> Owner<T>(BoardCardId card, Func<CancellationToken, ValueTask<Result<T>>> work, CancellationToken cancellationToken) => work(cancellationToken);
     }
 

@@ -139,7 +139,7 @@ public sealed class OpenPrBoardComposerTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_done_cards_pr_is_not_counted_as_left_behind()
+    public async Task A_done_card_whose_pr_is_still_open_counts_as_left_behind()
     {
         await Board();
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Done", "Radar", "ENG-1", Pr(7)));
@@ -148,7 +148,7 @@ public sealed class OpenPrBoardComposerTests
 
         var composed = await Compose();
 
-        Assert.Equal((BoardRadar.ReadyMerge, 0), (composed.Cards.Single().Pr!.Radar, composed.LeftBehind));
+        Assert.Equal((BoardRadar.ReadyMerge, 1), (composed.Cards.Single().Pr!.Radar, composed.LeftBehind));
     }
 
     [Fact, Trait("Lane", "unit")]

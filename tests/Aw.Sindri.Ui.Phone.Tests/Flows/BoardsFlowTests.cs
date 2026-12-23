@@ -63,18 +63,22 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.Equal([agent, checks, reviewed], coloured, StringComparer.Ordinal);
     }
 
-    [Fact]
-    public async Task A_done_card_shows_no_failure()
+    [Theory]
+    [InlineData("true", "run stopped")]
+    [InlineData("false", "run failed")]    // Done itself started it
+    public async Task A_done_card_shows_its_open_pull_request_and_its_run_without_red(string beforeDone, string run)
     {
         _sindri.On("GET /sindri/boards/brd_1", Board
             .Replace("In Progress", "Done", StringComparison.Ordinal)
             .Replace("\"conflict\":null", "\"conflict\":true", StringComparison.Ordinal)
-            .Replace("\"updatedAt\":\"2026-01-01T00:00:00Z\"}", "\"updatedAt\":\"2026-01-01T00:00:00Z\"},\"latestRun\":{\"runId\":\"r1\",\"workflow\":\"w\",\"status\":\"failed\"}", StringComparison.Ordinal));
+            .Replace("\"updatedAt\":\"2026-01-01T00:00:00Z\"}", "\"updatedAt\":\"2026-01-01T00:00:00Z\"},\"latestRun\":{\"runId\":\"r1\",\"workflow\":\"w\",\"status\":\"failed\",\"beforeDone\":" + beforeDone + "}", StringComparison.Ordinal));
         await _tab.Load();
 
         await _tab.Columns[1].Open.Run();
 
-        Assert.Equal([new("AW-1", PhoneTone.Neutral), new PhoneChip("o/r#2", PhoneTone.Neutral)], Assert.Single(_tab.Cards).Chips);
+        var chips = Assert.Single(_tab.Cards).Chips;
+        Assert.Equal(["AW-1", run, "o/r#2", "checks fail", "conflict"], chips.Select(static c => c.Text), StringComparer.Ordinal);
+        Assert.All(chips, static c => Assert.Equal(PhoneTone.Neutral, c.Tone));
     }
 
     [Theory]

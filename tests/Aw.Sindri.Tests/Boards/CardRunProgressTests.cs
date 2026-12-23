@@ -273,6 +273,32 @@ public sealed class CardRunProgressTests
         Assert.Equal("running", card.Steps!.Single(s => s.Id == NodeId.From("bugfix")).Status);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]    // Done itself started it
+    public async Task A_failed_run_of_a_done_card_says_whether_it_started_before_the_card_was_done(bool before)
+    {
+        await SeedBoardAndWorkflow(BoardCardId.From("crd-gate-1"));
+        var moved = new BoardCardMoved(BoardCardId.From("crd-gate-1"), "Done", Version: 2);
+        if (!before)
+        {
+            await _h.Fold(EventTypes.BoardCardMoved, moved);
+            _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var runId = WorkflowRunId.From("stage-build@1:8");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, """{"kind":"board_binding","payload":{"cardId":"crd-gate-1"}}""", "owner", WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(runId, "failed", "boom", "owner", WorkflowRunMode.Live));
+        if (before)
+        {
+            Assert.False((await OnlyCardRun()).BeforeDone);
+            _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+            await _h.Fold(EventTypes.BoardCardMoved, moved);
+        }
+
+        Assert.Equal(before, (await OnlyCardRun()).BeforeDone);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Completed_and_failed_runs_preserve_step_counts_and_failed_step_identity()
     {
