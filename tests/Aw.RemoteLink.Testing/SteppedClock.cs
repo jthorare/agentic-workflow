@@ -34,8 +34,12 @@ public sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
     /// <returns>A task that completes after the step.</returns>
     public async Task Step(TimeSpan by, Func<bool>? orElse = null)
     {
-        _ = orElse;
-        await Armed().ConfigureAwait(false);
+        await Armed(orElse).ConfigureAwait(false);
+        if (orElse is not null && Volatile.Read(ref _armed) == 0)
+        {
+            return;   // the loop finished instead of waiting again
+        }
+
         fake.Advance(by);
     }
 

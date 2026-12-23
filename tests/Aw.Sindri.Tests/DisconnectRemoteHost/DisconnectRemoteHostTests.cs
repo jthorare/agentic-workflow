@@ -77,7 +77,7 @@ public sealed class DisconnectRemoteHostTests
             await stepped.Armed(() => run.IsCompleted);
             if (!run.IsCompleted)
             {
-                await stepped.Step(TimeSpan.FromSeconds(1));
+                await stepped.Step(TimeSpan.FromSeconds(1), () => run.IsCompleted);
             }
         }
 
