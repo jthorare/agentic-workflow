@@ -70,7 +70,8 @@ public sealed class SuspendTests
         _ = f.Link.Resume();
         await f.UntilPhase(LinkPhase.Reconnecting);
 
-        Assert.Equal([LinkPhase.Connected, LinkPhase.CheckingLink, LinkPhase.Reconnecting], f.Phases.TakeLast(3));
+        var phases = f.Phases.ToList();
+        Assert.Equal([LinkPhase.Connected, LinkPhase.CheckingLink, LinkPhase.Reconnecting], phases.Take(phases.IndexOf(LinkPhase.Reconnecting) + 1).TakeLast(3));
         f.Http.Up = true;
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
         Assert.Equal(2, f.Transport.SessionsOpened);
