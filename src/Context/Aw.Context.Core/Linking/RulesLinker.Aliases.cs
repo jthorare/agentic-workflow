@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Sources;
 
@@ -7,6 +8,9 @@ namespace Aw.Context.Core.Linking;
 public static partial class RulesLinker
 {
     private const double ByAlias = 0.8;
+
+    // Each alias is normalised once for as long as its string is held: a sync asks for the same pins' aliases once per record (#5852).
+    private static readonly ConditionalWeakTable<string, List<string>> _normalised = [];
 
     /// <summary>The alias rule alone (concept pins spec §3.4): the pins' aliases found in one record's text, for the pins whose concept node is in the map. Writes nothing, so a count of what it would link can call it.</summary>
     /// <param name="record">The record the text belongs to.</param>
@@ -33,7 +37,7 @@ public static partial class RulesLinker
                 continue;
             }
 
-            if (pin.Aliases.FirstOrDefault(a => Contains(words, Significant(a))) is { } alias)
+            if (FirstFound(words, pin.Aliases) is { } alias)
             {
                 found[target.Value] = new IntentLink(record, target, LinkRule.Alias, ByAlias, Hash(alias));
             }
@@ -51,19 +55,40 @@ public static partial class RulesLinker
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(words);
         var found = Significant(text);
-        return [.. words.Where(w => Contains(found, Significant(w)))];
+        return [.. words.Where(w => Contains(found, Normalised(w)))];
     }
 
     // The words of a text as the alias rule reads them: letter and digit runs, lower-case, a plural 's' dropped, small words left out.
     internal static List<string> Significant(string text) =>
         [.. LowerWords(text).Select(AnchorMatch.Significant).OfType<string>()];
 
-    // An alias that normalises to nothing never matches; one word is enough.
+    private static List<string> Normalised(string alias) => _normalised.GetValue(alias, Significant);
+
+    private static string? FirstFound(List<string> words, IReadOnlyList<string> aliases)
+    {
+        for (var i = 0; i < aliases.Count; i++)
+        {
+            if (Contains(words, Normalised(aliases[i])))
+            {
+                return aliases[i];
+            }
+        }
+
+        return null;
+    }
+
+    // An alias that normalises to nothing never matches; one word is enough. Runs for every alias at every word, so it allocates nothing.
     private static bool Contains(List<string> words, List<string> alias)
     {
         for (var start = 0; alias.Count > 0 && start + alias.Count <= words.Count; start++)
         {
-            if (words.GetRange(start, alias.Count).SequenceEqual(alias, StringComparer.Ordinal))
+            var matched = 0;
+            while (matched < alias.Count && string.Equals(words[start + matched], alias[matched], StringComparison.Ordinal))
+            {
+                matched++;
+            }
+
+            if (matched == alias.Count)
             {
                 return true;
             }
