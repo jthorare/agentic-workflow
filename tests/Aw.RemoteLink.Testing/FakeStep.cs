@@ -21,6 +21,9 @@ public enum FakeStep
     /// <summary>The credential check through the forward.</summary>
     HttpCheck,
 
+    /// <summary>A credential check that cannot observe cancellation until the test releases it.</summary>
+    HttpCheckInFlight,
+
     /// <summary>Writing to the phone's store.</summary>
     Save,
 }

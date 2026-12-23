@@ -1,0 +1,189 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The phone's look (proof: the approved mockups). Every touch target is 44 or taller. Colours are the desktop's Brush.* tokens. -->
+  <Style Selector="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.phone-large">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Large}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.phone-heading">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Heading}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="TextBlock.phone-title">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.phone-strong">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="TextBlock.phone-body">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
+  </Style>
+  <Style Selector="TextBlock.phone-text">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="TextBlock.phone-caption">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="TextBlock.phone-label">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="TextBlock.phone-problem">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Error}" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="SelectableTextBlock.phone-mono">
+    <Setter Property="FontFamily" Value="{DynamicResource Font.Mono}" />
+    <Setter Property="FontFeatures" Value="calt=0, liga=0" />
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <Style Selector=":is(Panel).nav">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Margin" Value="8,0" />
+  </Style>
+  <Style Selector="StackPanel.centered">
+    <Setter Property="Margin" Value="24" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.phone-card">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.LG}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.phone-note">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.MD}" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="Border.phone-note TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Border.phone-code">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.SM}" />
+    <Setter Property="Padding" Value="12" />
+  </Style>
+
+  <Style Selector="Border.dot">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Border.dot.ok"><Setter Property="Background" Value="{DynamicResource Brush.Success}" /></Style>
+  <Style Selector="Border.dot.primary"><Setter Property="Background" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Border.dot.warning"><Setter Property="Background" Value="{DynamicResource Brush.Attention}" /></Style>
+  <Style Selector="Border.dot.error"><Setter Property="Background" Value="{DynamicResource Brush.Error}" /></Style>
+
+  <Style Selector="Border.glyph">
+    <Setter Property="Width" Value="56" />
+    <Setter Property="Height" Value="56" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.LG}" />
+  </Style>
+  <Style Selector="Border.glyph > TextBlock">
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.glyph.primary"><Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" /></Style>
+  <Style Selector="Border.glyph.primary > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Border.glyph.warning"><Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" /></Style>
+  <Style Selector="Border.glyph.warning > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
+  <Style Selector="Border.glyph.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
+  <Style Selector="Border.glyph.error > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
+
+  <Style Selector="Panel.tick > Border.ring">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Panel.tick > Path.check">
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Canvas}" />
+    <Setter Property="StrokeThickness" Value="2" />
+  </Style>
+  <Style Selector="StackPanel.step > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.step.done > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" /></Style>
+  <Style Selector="StackPanel.step.now > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="StackPanel.step.done Border.ring">
+    <Setter Property="Background" Value="{DynamicResource Brush.Success}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Success}" />
+  </Style>
+  <Style Selector="StackPanel.step.done Path.check"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="StackPanel.step.now Border.ring"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Path.chosen">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Link}" />
+    <Setter Property="StrokeThickness" Value="2" />
+  </Style>
+
+  <Style Selector="Border.banner">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
+  </Style>
+  <Style Selector="Border.banner > Grid > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+  </Style>
+  <Style Selector="Border.banner.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
+  <Style Selector="Border.banner.error > Grid > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
+  <Style Selector="DockPanel.content:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
+  <Style Selector="Border.tab-bar">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+
+  <Style Selector="TextBox.phone">
+    <Setter Property="MinHeight" Value="48" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+  </Style>
+  <StyleInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneButtons.axaml" />
+</Styles>

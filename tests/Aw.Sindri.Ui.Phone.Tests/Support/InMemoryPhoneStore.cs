@@ -1,0 +1,19 @@
+using Aw.Sindri.Ui.Phone.Platform;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Support;
+
+/// <summary>The app's settings in memory, with every write kept so a test can look for what must not be there.</summary>
+internal sealed class InMemoryPhoneStore : IPhoneStore
+{
+    internal PhoneData Data { get; set; } = PhoneData.New;
+
+    internal List<string> Writes { get; } = [];
+
+    public PhoneData Load() => Data;
+
+    public void Save(PhoneData data)
+    {
+        Data = data;
+        Writes.Add(string.Join(';', data.Computers.Select(static c => c.ToString())) + $" lock={data.LockOn} after={data.LockAfter}");
+    }
+}

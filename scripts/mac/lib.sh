@@ -57,6 +57,13 @@ may_run_prs() { ! has_release || [ "$let_apps_read_key" = 1 ]; }
 shared_text() {
   echo "this macOS user holds the TestFlight release (its key, config or hourly agent), and a pull request's app in the simulator can read it. Run the box as another macOS user (docs/ios/mac-box.md), or set LET_PR_APPS_READ_MY_RELEASE_KEY=1 in $CONF"
 }
+# gh_push_scopes: the scopes of gh's token when they let it push code, else nothing. Only classic and sign-in tokens list
+# their scopes. A fine-grained one says nothing about itself, so nothing is guessed.
+gh_push_scopes() {
+  local u
+  u=$(gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Oo][Aa]uth-[Ss]copes: *//p')
+  case ", $u," in *", repo,"* | *", public_repo,"*) printf '%s\n' "$u" ;; esac
+}
 # shared_warnings: what else this user holds that such an app can read. Many people have these, so it is said, not refused.
 shared_warnings() {
   if has_release && may_run_prs; then echo "WARNING: LET_PR_APPS_READ_MY_RELEASE_KEY=1: a pull request's app in the simulator can read the TestFlight release's key"; fi
