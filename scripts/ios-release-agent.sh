@@ -48,6 +48,12 @@ for f in "$HOME_DIR/release.conf" "$HOME_DIR/AuthKey.p8"; do
   aw_private "$f" || die "others can read $f: chmod 600 $f"
 done
 aw_private "$HOME_DIR" || die "others can read $HOME_DIR: chmod 700 $HOME_DIR"
+# the box runs pull requests' apps in the simulator, outside its sandbox: in this macOS user they could read the key
+if [ -e "$HOME/Library/LaunchAgents/dev.agentic-workflow.macbox.plist" ]; then
+  [ "$(aw_conf "$HOME_DIR/release.conf" LET_PR_APPS_READ_MY_RELEASE_KEY 0)" = 1 ] \
+    || die "the Mac box runs as this macOS user, and a pull request's app could read the signing key. Uninstall the box here and run it as another user (docs/ios/mac-box.md), or set LET_PR_APPS_READ_MY_RELEASE_KEY=1 in $HOME_DIR/release.conf"
+  echo "WARNING: LET_PR_APPS_READ_MY_RELEASE_KEY=1: a pull request's app in the Mac box can read the signing key"
+fi
 # launchd starts an agent with a bare PATH: give it the folders the tools are in now
 path=""
 for t in git gh node dotnet python3 xcodebuild; do

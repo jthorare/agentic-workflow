@@ -85,7 +85,7 @@ The build runs the code of main and the packages it uses. These things hold it b
 - The release tries the profile first. It builds nothing when the build could still read the signing folder.
 - Signing and uploading run outside the profile. Only they get the key.
 
-**What this does not stop.** The profile limits accidents and is no barrier against hostile code: it allows what it does not name. The release script itself comes from main, so whoever can merge to main can use your key. The build also shares `~/.dotnet`, the folders on your `PATH` and your shell's files with everything else in your account. With one macOS account for the Mac box and the release, the key is only as safe as every pull request the box has run. Use a separate account for the box ([first-run.md](first-run.md)).
+**What this does not stop.** The profile limits accidents and is no barrier against hostile code: it allows what it does not name. The release script itself comes from main, so whoever can merge to main can use your key. The build also shares `~/.dotnet`, the folders on your `PATH` and your shell's files with everything else in your account. With one macOS account for the Mac box and the release, the key is only as safe as every pull request the box has run. Use a separate account for the box ([first-run.md](first-run.md)). `ios-release-agent.sh install` refuses in an account that runs the box, unless `release.conf` has `LET_PR_APPS_READ_MY_RELEASE_KEY=1`.
 
 Only a Mac can show that the build works under this profile, and that Seatbelt keeps each rule.
 

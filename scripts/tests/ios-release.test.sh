@@ -166,6 +166,9 @@ echo "== the hourly agent"
 ag() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release-agent.sh" "$@"; }
 PL=$H/Library/LaunchAgents/dev.agentic-workflow.ios-release.plist
 fresh; ag install --interval 60; expect "not more than every 5 minutes" 2 "300"; mv "$R/AuthKey.p8" "$T/k"; ag install; expect "no key: installs nothing" 1 "AuthKey.p8"; check_not "no plist" test -e "$PL"; mv "$T/k" "$R/AuthKey.p8"
+MB=$H/Library/LaunchAgents/dev.agentic-workflow.macbox.plist
+mkdir -p "$H/Library/LaunchAgents"; : >"$MB"; ag install; expect "the box runs as this user: no hourly release" 1 "Mac box" "LET_PR_APPS_READ_MY_RELEASE_KEY=1"; check_not "no plist" test -e "$PL"
+conf LET_PR_APPS_READ_MY_RELEASE_KEY 1; ag install; expect "the owner may allow it" 0 "every 3600 s" "WARNING"; conf LET_PR_APPS_READ_MY_RELEASE_KEY 0; rm "$MB"; ag uninstall
 ag install; expect "install" 0 "every 3600 s"
 check "an hourly agent that does not run at load, with no id in it" python3 -I -c 'import plistlib,sys; b=open(sys.argv[1],"rb").read(); d=plistlib.loads(b); assert d["StartInterval"]==3600 and not d.get("RunAtLoad") and b"fixture" not in b and sys.argv[2] in d["EnvironmentVariables"]["PATH"]' "$PL" "$MAC/bin"
 stub() { mac_run /usr/bin/env AW_IOS_RELEASE_HOME="$R" "$MAC_BASH" "$R/bin/ios-release.sh"; }

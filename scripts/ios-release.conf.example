@@ -16,6 +16,10 @@ REQUIRED_CHECKS=CI result
 # 1: the build can go to your own team's testers only, never to outside testers or the App Store.
 INTERNAL_ONLY=1
 
+# The hourly release refuses to install in a macOS user that runs the Mac box: a pull request's app there can read the
+# signing key. Use separate users. 1 allows it anyway.
+LET_PR_APPS_READ_MY_RELEASE_KEY=0
+
 # Tries of one commit before it waits for the next one.
 MAX_FAILURES=3
 
