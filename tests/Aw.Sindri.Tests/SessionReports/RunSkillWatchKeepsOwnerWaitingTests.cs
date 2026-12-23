@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Features.SweepLostSessions;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
@@ -125,6 +127,67 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(600));
         _s.Liveness.Beat(Launch, _s.Now);
         Assert.Equal(0, await Sweeper().Sweep(Token));
+    }
+
+    [Fact]
+    public async Task An_answer_typed_in_the_terminal_names_the_result_file_and_the_rewrite_finishes_the_step()   // issue 5956
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        _s.Liveness.Beat(Launch, _s.Now);
+        Question();
+        var result = SkillLaunchEnv.ResultFileOf(_directory, Launch);
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
+        using var limit = new CancellationTokenSource(_limit, TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
+        var settled = _s.Now - SkillStepWatching.Settle;
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-3));   // the turn that asked
+        var watched = Watching().Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        await TwoMorePolls(stop.Token);
+
+        // the owner types in the terminal: the prompt hook is all the agent hears beside the typed words
+        var heard = await PromptHook(result, stop.Token);
+        Assert.Contains("overwrite " + result, heard, StringComparison.Ordinal);
+        _s.Files.StartTurn(Launch);
+        _s.Files.Prompt(Launch, settled.AddSeconds(-2));
+        var review = Path.Combine(_directory, "review.md");
+        await File.WriteAllTextAsync(review, "fine", stop.Token);
+        await File.WriteAllTextAsync(result, $$"""{"skill":"review","verdict":"PASS","review_file":"{{review}}"}""", stop.Token);
+        File.SetLastWriteTimeUtc(result, settled.AddSeconds(-1.5).UtcDateTime);
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-1));
+
+        var ended = await watched;
+
+        Assert.Equal(("pass", false), (ended.Outcome, _s.Files.OwnerWaiting(Launch)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"skill":"review","verdict":"PASS"}""")]
+    public async Task A_prompt_hook_says_nothing_when_no_question_stands(string? content)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
+        var result = Path.Combine(_directory, "result.json");
+        if (content is not null)
+        {
+            await File.WriteAllTextAsync(result, content, Token);
+        }
+
+        Assert.Empty(await PromptHook(result, Token));
+    }
+
+    private async Task<string> PromptHook(string resultFile, CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo("/bin/sh") { RedirectStandardOutput = true, UseShellExecute = false };
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add(TurnHookCommands.Prompt(markers: true));
+        start.Environment["AW_SINDRI_HOME"] = _directory;
+        start.Environment["AW_SINDRI_LAUNCH"] = Launch.Value;
+        start.Environment["AW_RESULT_FILE"] = resultFile;
+        using var process = Process.Start(start)!;
+        var said = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        return said;
     }
 
     [Theory]
