@@ -34,7 +34,7 @@ public static partial class HostRules
         return rexBlock is null ? detected : detected with { RexBlock = rexBlock };
     }
 
-    /// <summary>The kind of a tmux socket: 'sindri' for a path ending /sindri or /sindri-launch (the launcher's own socket), 'default' for /default, 'team' for a team's lane session or a socket named for a team, else 'other'.</summary>
+    /// <summary>The kind of a tmux socket: 'sindri' for a path ending /sindri, /sindri-launch or /sindri-launch-&lt;8 hex&gt; (the launcher's own sockets), 'default' for /default, 'team' for a team's lane session or a socket named for a team, else 'other'.</summary>
     /// <param name="socket">The socket path, or null.</param>
     /// <param name="session">The tmux session name, or null.</param>
     /// <param name="teams">The Meta teams.</param>
@@ -43,7 +43,7 @@ public static partial class HostRules
     {
         ArgumentNullException.ThrowIfNull(teams);
         var name = socket?[(socket.LastIndexOf('/') + 1)..];
-        if (string.Equals(name, "sindri", StringComparison.Ordinal) || string.Equals(name, "sindri-launch", StringComparison.Ordinal))
+        if (string.Equals(name, "sindri", StringComparison.Ordinal) || IsLaunchSocket(name))
         {
             return "sindri";
         }
@@ -56,6 +56,10 @@ public static partial class HostRules
         var named = name is not null && teams.Any(t => string.Equals(t.Team, name, StringComparison.Ordinal));
         return named || (session is not null && teams.Any(t => t.Lanes.Any(l => string.Equals(session, t.Team + "-" + l, StringComparison.Ordinal)))) ? "team" : "other";
     }
+
+    private static bool IsLaunchSocket(string? name) =>
+        string.Equals(name, "sindri-launch", StringComparison.Ordinal)
+        || (name is { Length: 22 } && name.StartsWith("sindri-launch-", StringComparison.Ordinal) && name[14..].All(char.IsAsciiHexDigitLower));
 
     private static HostInfo Fallback(HostQuery query, string? rexBlock)
     {

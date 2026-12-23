@@ -355,6 +355,11 @@ response carries it as `viewer` beside `attach`, with the launch's own viewer re
   "attach": ["tmux", "-L", "sindri-launch", "attach", "-t", "=snd-LCH-…"] }
 ```
 
+The socket name (`-L`) depends on the home, because tmux sockets are per user and not per home (issue 5792). The account's
+default home (`~/.agentic-workflow/sindri-app`, found from the password database, not `$HOME`) uses `sindri-launch`. Every
+other home uses `sindri-launch-<8 hex of the sha256 of its resolved path>`. Serve decides the name once per start. A home
+with a launch still open on `sindri-launch` from before this rule stays there for that run, and `sindri doctor` says so.
+
 `outcome` is `failed` with a `reason` when nothing opened: `code` `no-viewer` when no viewer on the box can open a window, `SND-LAUNCH-001` when the viewer was tried and failed, `SND-LAUNCH-009` on a timeout. (`skipped` is only a background launch's.) Both fields are absent when the instance has no live session, and on a repeat of a takeover that had already applied.
 
 ## A launched Step's environment and pushes

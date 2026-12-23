@@ -87,7 +87,7 @@ internal sealed class ProcessLaunch(LaunchOutcomes outcomes, TakeoverWait takeov
                 throw;   // shutting down: the next start's sweep gives the request its outcome
             }
 
-            return await Fail(grant, plan, new FailedLaunch(SindriErrors.LaunchTimedOut.With("the launcher did not answer within its limit (a tab may have opened: run `tmux -L sindri-launch ls`)"), LaunchStage.Backstop), CancellationToken.None).ConfigureAwait(false);
+            return await Fail(grant, plan, new FailedLaunch(SindriErrors.LaunchTimedOut.With("the launcher did not answer within its limit (a tab may have opened: look for it in `sindri agents`)"), LaunchStage.Backstop), CancellationToken.None).ConfigureAwait(false);
         }
 
         return result is StartedLaunch started

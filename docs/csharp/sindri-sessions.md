@@ -74,7 +74,7 @@ Optional, additive, in schema 1 (`schemas/launcher.schema.json`, `$defs.sessions
 | `sessions.claudeSessionsDir` | `~/.claude/sessions` | For a relocated Claude config (`CLAUDE_CONFIG_DIR`) |
 
 `sessions.scope: own` is for a scratch Sindri home (UI proofs, owner checks, check scripts). It compares the socket **path**,
-never the socket name or kind: a lane socket (`tmux -L sindri-v4`) and another home's `sindri` or `sindri-launch` socket
+never the socket name or kind: a lane socket (`tmux -L sindri-v4`) and another home's `sindri` or `sindri-launch*` socket
 are foreign, so they give no row. A foreign claude or codex process found through `/proc` gives no row either. Point the
 scratch home's tmux at its folder (`TMUX_TMPDIR=$AW_SINDRI_HOME/tmux`) for its sessions to count as own.
 
@@ -151,7 +151,7 @@ socket, the terminals and the Meta teams), which `Features/Sessions/PassHostSour
   fills in only when the table gives none and the server pid in it is this server's. The pane is the one whose pid is the agent or an ancestor. The terminal that shows a
   tmux session comes from the chain of an attached client of that session only: the agent inherited `TERM_PROGRAM` and `WARP_*` through the server, which say nothing.
   The label is `tmux · <terminal>`, or `tmux` with no client or a server that can't be read (that is not a problem row; only a pass-deadline timeout is).
-- **Socket kind:** `sindri` (path ends `/sindri`, or `/sindri-launch` for the launcher's own socket), `default` (ends `/default`, whatever the session is named, so the owner's lanes there show `default`), `team` (the socket
+- **Socket kind:** `sindri` (path ends `/sindri`, or `/sindri-launch` and `/sindri-launch-<8 hex>` for a home's launcher socket), `default` (ends `/default`, whatever the session is named, so the owner's lanes there show `default`), `team` (the socket
   is named for a Meta team, or the session is `<team>-<lane>`), else `other`. Teams come from `<state>/meta/team.json` and `<state>/meta/teams/*/team.json` (`team` and `lanes` only).
 - **Facts for human callers only** (never in the ledger payload): `TerminalFacts` (`XWindow` from `WINDOWID`, `KittyWindow`, `KittyListenOn`, `WeztermPane`, `WarpFocusUrl` only when it
   has the form `warp://session/<32 lower-case hex>`) and `TmuxFacts` (`Socket`, `SocketKind`, `Session`, `Pane`).
