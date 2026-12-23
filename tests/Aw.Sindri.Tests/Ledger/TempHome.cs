@@ -18,6 +18,9 @@ public sealed class TempHome : IDisposable
 
     public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aw-sindri-" + System.IO.Path.GetRandomFileName());
 
+    /// <summary>The same directory with no symlink in its path (macOS's temp root is under /var, a link to /private/var), for what compares real paths.</summary>
+    public string RealPath => OperatingSystem.IsMacOS() && Path.StartsWith("/var/", StringComparison.Ordinal) ? "/private" + Path : Path;
+
     public void Dispose()
     {
         try
