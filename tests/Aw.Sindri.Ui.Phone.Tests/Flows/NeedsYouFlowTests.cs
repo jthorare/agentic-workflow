@@ -85,6 +85,24 @@ public sealed class NeedsYouFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_card_that_did_not_change_stays_and_one_that_became_risky_asks_for_the_owner()
+    {
+        const string Route = "GET /sindri/needs-you";
+        string Risk(string value) => Rows.Replace("\"recordedOnly\":false", "\"recordedOnly\":false,\"highRisk\":" + value, StringComparison.Ordinal);
+        _sindri.On(Route, Risk("false"));
+        await _tab.Load();
+        var first = Assert.Single(_tab.Cards);
+
+        await _tab.Load();
+        Assert.Same(first, Assert.Single(_tab.Cards));
+
+        _sindri.On(Route, Risk("true"));
+        await _tab.Load();
+        await _tab.Cards[0].Choices[1].Send.Run();
+        Assert.Single(_owner.Asked);
+    }
+
+    [Fact]
     public async Task A_connection_that_drops_on_the_answer_sends_it_once_and_reads_again()
     {
         await _tab.Load();
