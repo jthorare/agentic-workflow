@@ -84,7 +84,7 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
     /// <param name="w">The worktree.</param>
     /// <returns>The line, without its end.</returns>
     internal static string One(WorktreeView w) =>
-        $"{w.WorktreeId?.Value ?? "(untracked)"}  {w.Repo}  {w.Branch}  {w.Path}{(w.Missing ? "  missing" : w.NotRead ? "  not read in time" : w.Reclaimable ? "  reclaimable" : w.Dirty ? "  dirty" : string.Empty)}{Extras(w)}";
+        $"{w.WorktreeId?.Value ?? "(untracked)"}  {w.Repo}  {w.Branch}  {w.Path}{(w.RemovingSince is { } since ? string.Create(CultureInfo.InvariantCulture, $"  being removed since {since.UtcDateTime:HH:mm:ss} UTC") : w.Missing ? "  missing" : w.NotRead ? "  not read in time" : w.Reclaimable ? "  reclaimable" : w.Dirty ? "  dirty" : string.Empty)}{Extras(w)}";
 
     // what the list knows beyond git (issue 5042), each only when it is known: the folder's size, the PR's state and the live session
     private static string Extras(WorktreeView w) =>

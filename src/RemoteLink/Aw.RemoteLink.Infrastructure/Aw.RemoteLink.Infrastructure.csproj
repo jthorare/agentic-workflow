@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Aw.RemoteLink.Infrastructure (scaffolded by /new-package): the adapters behind Core's ports (SQL repositories,
-       processes, HTTP, files) and this package's settings, read from the environment Composition passes (spec §4b.1,
-       .agents/rules/csharp.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001). -->
+  <!-- Aw.RemoteLink.Infrastructure: the adapters behind Core's ports. Ssh holds the in-process ssh client (SSH.NET), Http the calls through the
+       forward. Every type stays internal (ARCH-INFRA-001); the app calls AddRemoteLinkInfrastructure(). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.RemoteLink.Infrastructure</RootNamespace>
@@ -9,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="SSH.NET" />
   </ItemGroup>
 
   <ItemGroup>

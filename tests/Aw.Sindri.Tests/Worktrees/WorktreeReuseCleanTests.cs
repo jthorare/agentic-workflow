@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
@@ -265,7 +266,7 @@ public sealed class WorktreeReuseCleanTests
         var same = await rig.Create(human, "feat/new", from: await rig.Repo.Git("rev-parse", "HEAD"), reuseClean: true);
 
         Assert.True(again.IsError);
-        Assert.Equal(Core.SindriErrors.WorktreeConflict.Code, again.Error.Code);
+        Assert.Equal(SindriErrors.WorktreeConflict.Code, again.Error.Code);
         Assert.True(same.IsSuccess, same.IsError ? same.Error.Message : null);
     }
 
@@ -351,7 +352,7 @@ public sealed class WorktreeReuseCleanTests
                     throw new OperationCanceledException();
                 }
 
-                return owner.ReuseVia is { } via ? via.Reuse(path, branch, baseCommit, cancellationToken) : owner.FailReuse ? ValueTask.FromResult<Result<Unit>>(Core.SindriErrors.WorktreeGitFailed.With("forced")) : inner.Reuse(path, branch, baseCommit, cancellationToken);
+                return owner.ReuseVia is { } via ? via.Reuse(path, branch, baseCommit, cancellationToken) : owner.FailReuse ? ValueTask.FromResult<Result<Unit>>(SindriErrors.WorktreeGitFailed.With("forced")) : inner.Reuse(path, branch, baseCommit, cancellationToken);
             }
 
             public ValueTask<Result<string>> BaseOf(string repoRoot, string reference, CancellationToken cancellationToken) => inner.BaseOf(repoRoot, reference, cancellationToken);
@@ -360,5 +361,55 @@ public sealed class WorktreeReuseCleanTests
 
             public ValueTask<Result<string>> Root(string repoRoot, CancellationToken cancellationToken) => inner.Root(repoRoot, cancellationToken);
         }
+    }
+
+    // issue 5497: a remove deletes outside the command gate, so a create can run while the tree it would re-point is being deleted
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tree_that_is_being_removed_is_never_reused()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var old = await MergedTree(rig, human, "feat/old");
+        var (removing, go) = await HeldRemove(rig, human, old);
+
+        var view = await rig.Create(human, "feat/new", reuseClean: true);
+
+        Assert.True(view.IsSuccess, view.IsError ? view.Error.ToString() : null);
+        Assert.NotEqual(old.Path, view.Value.Path, StringComparer.Ordinal);
+        go.SetResult();
+        Assert.True((await removing).IsSuccess);
+        Assert.True(Directory.Exists(view.Value.Path));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Asking_again_for_a_re_pointed_branch_while_its_tree_is_being_removed_is_SND_WT_007()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var old = await MergedTree(rig, human, "feat/old");
+        var repointed = (await rig.Create(human, "feat/new", reuseClean: true)).Value;
+        Assert.Equal(old.Path, repointed.Path);
+        var (removing, go) = await HeldRemove(rig, human, repointed);
+
+        var again = await rig.Create(human, "feat/new", reuseClean: true);
+
+        Assert.True(again.IsError, "a tree that is being deleted was handed out");
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, again.Error.Code);
+        go.SetResult();
+        Assert.True((await removing).IsSuccess);
+    }
+
+    private static async Task<(Task<Result<Features.RemoveWorktree.RemovedManagedWorktree>> Removing, TaskCompletionSource Go)> HeldRemove(WorktreeRig rig, CallerContext caller, WorktreeView tree)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.BeforeGitRemove = async (_, _) =>
+        {
+            reached.SetResult();
+            await go.Task;
+        };
+        var removing = rig.Remove(caller, tree.WorktreeId!.Value.Value).AsTask();
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+        return (removing, go);
     }
 }

@@ -112,6 +112,16 @@ contain explicit `Goal:`, `Acceptance criteria:` and `Proof command:` lines.
    If the ticket has no clear expected behaviour, **Ask the user** once for it — that sentence is the
    acceptance target for everything after it.
 3. `bugfix-state init --state "$STATE" --ticket "$STATE/ticket.json"`
+4. When the ticket has an id, look for work already started on it:
+
+   ```bash
+   bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prior-work.sh" <ticket>
+   ```
+
+   For each pull request or branch it lists, read the diff and the ticket's handover comments. Continue from it:
+   start the working branch at its head (`origin/<branch>`) and keep its failing test if it fails for the ticket's
+   symptom. Don't continue when it is wrong, stale or not fetched here; write which and why in `resolution.md`, so
+   two branches never carry the same fix unexplained. Exit 1 means nobody knows whether work exists; say so there.
 
 ## Phase 2 — Investigate
 

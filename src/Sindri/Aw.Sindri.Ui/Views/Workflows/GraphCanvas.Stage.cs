@@ -33,7 +33,7 @@ internal sealed partial class GraphCanvas
     internal void ZoomOut() => StepTo(GraphZoom.Previous(ZoomPercent));
 
     /// <summary>The canvas's zoom keys (#3684): 0 is 100 %, + (also Shift+=, the keypad's +) the next step up, - the next step down. The shell passes digits,
-    /// = and - on to the focused control (ShellWindow.Keys.cs names only letters, Enter, "." and "/"), so the canvas takes them itself.</summary>
+    /// = and - on to the focused control (ShellView.Keys.cs names only letters, Enter, "." and "/"), so the canvas takes them itself.</summary>
     /// <param name="key">The key.</param>
     /// <param name="modifiers">The modifiers held: none, or Shift for the + on the = key.</param>
     /// <returns>True when the key zoomed.</returns>

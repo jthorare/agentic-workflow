@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels.Memory;
 
 namespace Aw.Sindri.Ui.Views.Memory;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Memory page: each button sends one API call through its row's view model and shows the answer.</summary>
 internal sealed partial class MemoryPage : UserControl
 {
