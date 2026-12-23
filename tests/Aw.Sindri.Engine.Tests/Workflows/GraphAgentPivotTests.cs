@@ -29,7 +29,7 @@ public sealed class GraphAgentPivotTests
         Assert.Contains("usage limit", (await AgentNodeRig.Row(rig, run)).Error, StringComparison.Ordinal);
         Assert.Equal([false, true], runtime.Launches.Select(static l => l.Pivot));
         Assert.Equal(["launch-returned", "close", "launch-returned", "close"], runtime.Order);
-        Assert.NotEqual(runtime.Closes[0].Launch, runtime.Closes[1].Launch);
+        Assert.NotEqual(runtime.Closes[0].Launch, runtime.Closes[1].Launch, StringComparer.Ordinal);
         Assert.Equal(runtime.Closes[0].StartHead, runtime.Closes[1].StartHead);   // the diff signal covers both sessions
     }
 
@@ -46,7 +46,7 @@ public sealed class GraphAgentPivotTests
         runtime.EndContinuation(Limit);
         _ = await rig.Final(run);
 
-        Assert.Equal([null, "claude-code"], runtime.Launches.Select(static l => l.From));
+        Assert.Equal([null, "claude-code"], runtime.Launches.Select(static l => l.From), StringComparer.Ordinal);
         Assert.Equal(["launch-returned", "close", "launch-returned", "close"], runtime.Order);
     }
 
