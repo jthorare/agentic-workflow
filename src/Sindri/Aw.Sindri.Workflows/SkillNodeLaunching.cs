@@ -71,7 +71,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
         if (skills.Loaded.FirstOrDefault(b => string.Equals(b.Manifest.Name, parsed.Value.Skill, StringComparison.Ordinal)) is not { } loaded)
         {
-            return SindriErrors.RequestInvalid.With($"the skill block '{parsed.Value.Skill}' is not loaded (fix: check 'sindri skills' for the reason, then restart serve)");
+            return SindriErrors.RequestInvalid.With($"the skill block '{parsed.Value.Skill}' is not loaded (fix: check 'sindri skills' for the reason, then fix that skill's block.yaml)");
         }
 
         var raw = read.Spec.Nodes.FirstOrDefault(n => n.Id == node.Node)?.Config ?? throw new ApplicationFailureException($"the spec has no node '{node.Node.Value}'", nonRetryable: true);

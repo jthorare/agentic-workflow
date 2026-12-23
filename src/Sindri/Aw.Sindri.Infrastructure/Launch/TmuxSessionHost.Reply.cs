@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
@@ -9,6 +10,9 @@ internal sealed partial class TmuxSessionHost
     // why: Codex reads an Enter that follows typed text at once as part of a paste, so it adds a new line and submits nothing
     private static readonly TimeSpan _submitPause = TimeSpan.FromMilliseconds(500);
     private static readonly Func<ValueTask<bool>> _always = static () => ValueTask.FromResult(true);
+
+    // why: text and Enter are two tmux calls with a pause between, and what another caller types in it is submitted with them as one message (issue 5823)
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _typing = new(StringComparer.Ordinal);
 
     // The session's command is exec'ed (TmuxLaunchScript), so no shell is behind the agent: when it exits, the pane is dead and takes no input.
     internal async ValueTask<bool> AcceptsInput(HostRef host, CancellationToken cancellationToken)
@@ -28,9 +32,28 @@ internal sealed partial class TmuxSessionHost
         }
     }
 
+    /// <summary>Whether a line is being typed into the session now.</summary>
+    /// <param name="host">The session.</param>
+    /// <returns>True from the first key until the last.</returns>
+    internal bool Typing(HostRef host) => _typing.TryGetValue(OptionTarget(host), out var pane) && pane.CurrentCount == 0;
+
+    // waits for the line being typed, then keeps every other one out until the result is disposed
+    private async ValueTask<IDisposable> Keyboard(HostRef host, CancellationToken cancellationToken)
+    {
+        var pane = _typing.GetOrAdd(OptionTarget(host), static _ => new SemaphoreSlim(1, 1));
+        await pane.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return new Release(pane);
+    }
+
+    private sealed class Release(SemaphoreSlim pane) : IDisposable
+    {
+        public void Dispose() => pane.Release();
+    }
+
     // mayType is asked right before the text and again before Enter: a session's name alone doesn't say which agent runs in it by then
     internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null)
     {
+        using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
         if (!await AcceptsInput(host, cancellationToken).ConfigureAwait(false))
         {
             return CardReplySend.Refused;

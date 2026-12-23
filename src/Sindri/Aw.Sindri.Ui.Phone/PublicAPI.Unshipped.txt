@@ -8,7 +8,7 @@ Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Reached(int localPort, System.Threading.Ca
 Aw.Sindri.Ui.Phone.Platform.IAppLock
 Aw.Sindri.Ui.Phone.Platform.IAppLock.IsAvailable.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Name.get -> string!
-Aw.Sindri.Ui.Phone.Platform.IAppLock.Unlock(Aw.Sindri.Ui.Phone.Platform.UnlockMethod method, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Ui.Phone.Platform.IAppLock.Unlock(Aw.Sindri.Ui.Phone.Platform.UnlockMethod method, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void

@@ -86,10 +86,12 @@ S
   mac_stub sandbox-exec <<'S'
 [ "$1" = -f ] || exit 64
 cp "$2" "$F/last-profile"; prof=$2; shift 2
+case " $* " in *" dotnet restore "*) cp "$prof" "$F/restore-profile" ;; esac
+[ ! -f "$F/keychains-open" ] || [ "$1" != /bin/ls ] || exit 0
 [ -f "$F/sandbox-open" ] || for a; do
   # a later allow wins, as in Seatbelt
   while IFS= read -r d; do case "$a" in "$d"/*) continue 2 ;; esac; done < <(sed -n 's/^(allow file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
-  while IFS= read -r d; do case "$a" in "$d"/*) echo "$a: Operation not permitted" >&2; exit 1 ;; esac; done < <(sed -n 's/^(deny file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
+  while IFS= read -r d; do case "$a" in "$d" | "$d"/*) echo "$a: Operation not permitted" >&2; exit 1 ;; esac; done < <(sed -n 's/^(deny file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
 done
 case "$(basename "$1")" in "$(cat "$F/sandbox-breaks" 2>/dev/null || echo -)") echo "$1: Operation not permitted" >&2; exit 71 ;; esac
 exec "$@"
@@ -128,6 +130,7 @@ case "$1" in
   --version) [ -s "$F/dotnet-version" ] || { echo "A compatible .NET SDK was not found." >&2; exit 155; }; cat "$F/dotnet-version" ;;
   workload) echo "Installed Workload Id"; cat "$F/workloads" ;;
   msbuild) for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
+  restore) [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;
   build)
     cat "$F/build.out"; code=$(cat "$F/build.exit"); [ "$code" = 0 ] || exit "$code"
     cfg=Debug; rid=; ver=1; id=$(cat "$F/bundle"); prev=

@@ -9,7 +9,7 @@ using Aw.Sindri.Infrastructure.Ledger;
 namespace Aw.Sindri.Infrastructure.Remote;
 
 /// <summary>
-/// The 'pair_codes', 'paired_devices' and 'remote_state' tables of the ledger file (migration 32, boards PR 13). A ledger older than 32 has no devices and no choice yet, so remote access reads as on.
+/// The 'pair_codes', 'paired_devices' and 'remote_state' tables of the ledger file (migration 33, boards PR 13). A ledger older than 33 has no devices and no choice yet, so remote access reads as on.
 /// It stores hashes only; the code and the token never reach it.
 /// </summary>
 /// <param name="database">The ledger file.</param>
