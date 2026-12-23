@@ -13,4 +13,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Clock">The clock.</param>
 /// <param name="Show">Puts a page over the tabs, with Back: a session's terminal, say.</param>
 internal sealed record PhoneTabContext(
-    Computer Computer, SindriApiClient Api, Func<Uri> Address, IAppLock Owner, ILinkSecrets Secrets, TimeProvider Clock, Action<PhonePage> Show);
+    Computer Computer, SindriApiClient Api, Func<Uri> Address, IAppLock Owner, ILinkSecrets Secrets, TimeProvider Clock, Action<PhonePage> Show)
+{
+    /// <summary>Gets the way to a question in Needs You.</summary>
+    public NeedsYouDoor NeedsYou { get; } = new();
+}

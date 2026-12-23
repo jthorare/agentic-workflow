@@ -9,6 +9,6 @@
     <TextBlock Classes="phone-heading" HorizontalAlignment="Center" Text="Sindri is locked" IsVisible="{Binding Asks}" />
     <TextBlock Classes="phone-text" HorizontalAlignment="Center" Text="Unlock to reach your computers." IsVisible="{Binding Asks}" />
     <Button Classes="phone primary" Content="{Binding Label}" Command="{Binding Unlock}" IsVisible="{Binding Asks}" />
-    <Button Classes="phone quiet" Content="Use passcode" Command="{Binding UsePasscode}" IsVisible="{Binding Asks}" />
+    <Button Classes="phone quiet" Content="Use passcode" Command="{Binding UsePasscode}" IsVisible="{Binding OffersPasscode}" />
   </StackPanel>
 </UserControl>

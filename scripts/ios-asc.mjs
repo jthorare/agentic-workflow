@@ -36,8 +36,8 @@ async function get(url) {
   return json;
 }
 
-const apps = await get(new URL(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundle)}&limit=1`, base));
-const app = apps.data?.[0];
+const apps = await get(new URL(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundle)}&limit=200`, base));
+const app = apps.data?.find((a) => a.attributes?.bundleId === bundle); // the filter may also give an app whose id only looks like it
 if (!app) fail("App Store Connect has no app with the BUNDLE_ID of release.conf: make it under Apps first");
 let highest = 0;
 let next = new URL(`/v1/builds?filter[app]=${encodeURIComponent(app.id)}&fields[builds]=version&limit=200`, base);

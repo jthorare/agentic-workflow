@@ -8,6 +8,9 @@ namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 /// <param name="Sentence">The served sentence ("Nothing needs you. N running, M queued." when empty; the stalled or rebuilding sentence when those hold).</param>
 internal sealed record NeedsYouFeed(IReadOnlyList<NeedsYouEntry> Rows, string Sentence)
 {
+    /// <summary>The workflows' plain notices: nothing to answer, so they are not among <see cref="Rows"/> and are not counted (issue 5814).</summary>
+    internal IReadOnlyList<NeedsYouEntry> Notices { get; init; } = [];
+
     /// <summary>The views are stalled: rows still show, marked stale, under the banner.</summary>
     internal bool Stalled { get; init; }
 

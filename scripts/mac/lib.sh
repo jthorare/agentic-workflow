@@ -158,12 +158,13 @@ boxed() {
   if [ -n "${DOTNET_ROOT:-}" ]; then e+=("DOTNET_ROOT=$DOTNET_ROOT"); fi
   if [ "$sandbox" = 0 ]; then "${e[@]}" "$@"; else "${e[@]}" sandbox-exec -f "$MACBOX/job.sb" "$@"; fi
 }
-# sandbox_holds [RESULTS]: write the profile; it really stops a read, tried on a probe file each time before a job
+# sandbox_holds [RESULTS]: write the profile; it really stops a read, tried on a probe file and both keychain folders before each job
 sandbox_holds() {
   [ "$sandbox" = 0 ] && return 0
   write_profile "$MACBOX/job.sb" "${1:-}" || return 1
   boxed /bin/cat "$(real "$MACBOX")/bin/config.example" >/dev/null 2>&1 || return 1
-  ! boxed /bin/cat "$(real "$MACBOX")/denied/probe" >/dev/null 2>&1
+  ! boxed /bin/cat "$(real "$MACBOX")/denied/probe" >/dev/null 2>&1 || return 1
+  aw_sb_keychains_closed boxed
 }
 # sandbox_tools: 1 and the name when a tool that works outside the profile does not work inside it. Call it after sandbox_holds.
 sandbox_tools() {

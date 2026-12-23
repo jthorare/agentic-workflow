@@ -43,5 +43,6 @@ public static class GraphTestBindings
         typeof(IGraphTranscriptPort),
         typeof(Skills.ISkillBlocks),
         typeof(Forge.IPullRequests),
+        typeof(Remote.IOwnerDevices),
     };
 }

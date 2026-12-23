@@ -31,7 +31,7 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeRemove(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeRemove(type) && !IsRemoteOff(type) && !IsMateRestart(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -122,6 +122,11 @@ public sealed class ChainRegistrationTests : IDisposable
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
         AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 10);
 
+    // Whoever types 'sindri remote off' or 'revoke' may have just lost a phone: neither waits behind another command, the one that phone started included (issue 5561).
+    [Fact, Trait("Lane", "unit")]
+    public void Remote_off_and_revoke_are_audited_and_authorized_but_do_not_wait_on_the_command_gate() =>
+        AssertUngatedCommands(IsRemoteOff, expectedCount: 2);
+
     // A remove and a sweep wait for 'git worktree remove', which takes as long as the tree is big and is never killed on a timer (issue 5497): TrackedWorktreeRemoval takes the gate around its mark and around the record's drop only, and the remove of a session's one-off tree writes nothing under it.
     [Fact, Trait("Lane", "unit")]
     public void The_worktree_remove_and_sweep_are_audited_and_authorized_but_do_not_hold_the_gate_while_git_deletes() =>
@@ -130,6 +135,12 @@ public sealed class ChainRegistrationTests : IDisposable
     private static bool IsWorktreeRemove(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoveWorktree.RemoveWorktreeRequest)
         || service.GenericTypeArguments[0] == typeof(Features.SweepWorktrees.SweepWorktreesRequest)
         || service.GenericTypeArguments[0] == typeof(Features.RemoveSessionWorktree.RemoveSessionWorktreeRequest);
+
+    // A restart starts an agent, which takes seconds, and a paired phone can ask for one; restarts wait for each other inside the service.
+    [Fact, Trait("Lane", "unit")]
+    public void The_mate_restart_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateRestart, expectedCount: 1);
+
+    private static bool IsMateRestart(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.RestartMateRequest);
 
     private void AssertUngatedCommands(Func<Type, bool> match, int expectedCount)
     {
@@ -155,6 +166,9 @@ public sealed class ChainRegistrationTests : IDisposable
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReleaseCardReplyRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.UpsertBoardCardRequest);
+
+    private static bool IsRemoteOff(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.TurnRemoteOffRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.RevokeDeviceRequest);
 
     private static bool IsWorkflowWrite(Type service) => service.GenericTypeArguments[0] == typeof(Features.CreateWorkflow.CreateWorkflowRequest)
         || service.GenericTypeArguments[0] == typeof(Features.ApplyWorkflowOps.ApplyWorkflowOpsRequest)

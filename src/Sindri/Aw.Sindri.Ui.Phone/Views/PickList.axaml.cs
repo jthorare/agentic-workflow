@@ -36,7 +36,11 @@ internal sealed partial class PickList : UserControl
             Fit(view, panes(), e.NewSize.Width, inFront);
             inFront = e.NewSize.Width < Wide ? inFront : null;
         };
-        view.DataContextChanged += (_, _) => Fit(view, panes(), view.Bounds.Width, inFront);
+        view.DataContextChanged += (_, _) =>
+        {
+            panes()?.BringUp = () => BringUp(view, panes());
+            Fit(view, panes(), view.Bounds.Width, inFront);
+        };
         view.AddHandler(
             ScrollViewer.ScrollChangedEvent,
             (_, e) =>
@@ -82,23 +86,42 @@ internal sealed partial class PickList : UserControl
         }
 
         // Opened: a person who only scrolled goes on with the card they had in front of them. One who types stays with that card.
-        if (!panes.IsWide && inFront is not null && !IsTyping(view))
+        if (panes is { IsWide: false, IsPage: false } && inFront is not null && !IsTyping(view))
         {
-            panes.Pick(inFront);
+            panes.Lead(inFront);
         }
 
         panes.IsWide = width >= Wide;
-        Dispatcher.UIThread.Post(() => Place(view, panes)?.BringIntoView(), DispatcherPriority.Background);
+        BringUp(view, panes);
     }
+
+    // why: the item has its place only after the next layout
+    private static void BringUp(Control view, ListDetail? panes) => Dispatcher.UIThread.Post(
+        () =>
+        {
+            if (panes is not null)
+            {
+                Place(view, panes)?.BringIntoView();
+            }
+        },
+        DispatcherPriority.Background);
 
     // The card at the top of what a person scrolled to, or null while the picked one is still in view. A sliver too small to tap is not in view.
     private static string? InFront(Control view, ItemsControl stacked, ListDetail panes)
     {
         var cards = stacked.GetRealizedContainers()
-            .SelectMany<Control, (IListed Item, double Height)>(c => c.DataContext is IListed item ? [(item, InView(c, view))] : [])
+            .Where(static c => c.IsEffectivelyVisible)
+            .SelectMany<Control, (string Id, double Height)>(c => IdOf(c.DataContext) is { } id ? [(id, InView(c, view))] : [])
             .Where(static c => c.Height >= Tap).ToList();
-        return cards.Count == 0 || cards.Exists(c => ReferenceEquals(c.Item, panes.Picked)) ? null : cards[0].Item.Id;
+        return cards.Count == 0 || cards.Exists(c => string.Equals(c.Id, panes.Picked?.Id, StringComparison.Ordinal)) ? null : cards[0].Id;
     }
+
+    private static string? IdOf(object? drawn) => drawn switch
+    {
+        IListed item => item.Id,
+        ListRow row => row.Id,
+        _ => null,
+    };
 
     private static bool IsTyping(Control view) =>
         TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() is TextBox box && view.IsVisualAncestorOf(box);

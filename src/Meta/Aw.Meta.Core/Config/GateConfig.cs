@@ -13,8 +13,9 @@ public sealed record GateConfig
     /// <param name="mode">"local" (the default; a file without the key reads so): gate-run runs the scopes' steps in a gate tree on this box. "ci": gate-run only reads the pull request's required checks, review decision and merge state from GitHub. Any other value is AW-META-003 at load.</param>
     /// <param name="checks">In ci mode, which checks count: "required" (the default) is the base branch's required checks; "all" is every check on the pull request's head, for a repo with no branch protection. Any other value is AW-META-003 at load.</param>
     /// <param name="requireApproval">In ci mode, whether the review decision must be APPROVED (the default). False: only requested changes refuse.</param>
+    /// <param name="localFallback">In ci mode, whether a passing local gate run (gate-run --local) at the exact head and base stands in while GitHub has no finished verdict: queued, pending, none, or not started for quota or billing. Off by default.</param>
     [JsonConstructor]
-    public GateConfig(IReadOnlyList<string>? always = null, IReadOnlyList<string>? docsOnly = null, IReadOnlyDictionary<string, ScopeConfig>? scopes = null, int? parallelSteps = null, string mode = LocalMode, string checks = RequiredChecksOnly, bool requireApproval = true)
+    public GateConfig(IReadOnlyList<string>? always = null, IReadOnlyList<string>? docsOnly = null, IReadOnlyDictionary<string, ScopeConfig>? scopes = null, int? parallelSteps = null, string mode = LocalMode, string checks = RequiredChecksOnly, bool requireApproval = true, bool localFallback = false)
     {
         Always = always ?? [];
         DocsOnly = docsOnly ?? [];
@@ -23,6 +24,7 @@ public sealed record GateConfig
         Mode = mode;
         Checks = checks;
         RequireApproval = requireApproval;
+        LocalFallback = localFallback;
     }
 
     /// <summary>Scopes that run for every pull request.</summary>
@@ -45,6 +47,9 @@ public sealed record GateConfig
 
     /// <summary>Whether a ci gate needs an APPROVED review decision; see the constructor.</summary>
     public bool RequireApproval { get; init; }
+
+    /// <summary>Whether a local gate run stands in for a CI with no verdict; see the constructor.</summary>
+    public bool LocalFallback { get; init; }
 
     /// <summary>The base branch's required checks count (the default).</summary>
     public const string RequiredChecksOnly = "required";

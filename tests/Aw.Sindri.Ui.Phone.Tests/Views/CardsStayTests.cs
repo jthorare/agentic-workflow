@@ -113,6 +113,7 @@ public sealed class CardsStayTests : IDisposable
         Board(Card("card_1", "Fix the thing"));
         var tab = new BoardsViewModel(_api, static () => RemoteSindri.Address(5000));
         await tab.Load();
+        tab.Panes.Pick("card_1");
         var window = Open(new BoardsView { DataContext = tab });
         var moves = Assert.Single(window.GetVisualDescendants().OfType<Expander>());
         moves.IsExpanded = true;
