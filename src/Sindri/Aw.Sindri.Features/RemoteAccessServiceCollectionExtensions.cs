@@ -23,7 +23,7 @@ internal static class RemoteAccessServiceCollectionExtensions
             .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddUngatedCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()   // a command that holds the gate (one waiting for a locked ledger, say) must not keep the port open; RemoteSwitch keeps an off and an on apart
             .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>().AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()
             .AddScoped<IValidator<RevokeDeviceRequest>, AcceptAllValidator<RevokeDeviceRequest>>().AddUngatedCommand<RevokeDeviceRequest, RevokeDeviceResponse, RevokeDeviceService>()   // a lost phone's own long command holds the gate; its write is one ledger transaction, as a pairing's is
-            .AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>()
+            .AddScoped<PairedNotice>().AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>()
             .AddScoped<IValidator<IssueSocketTicketRequest>, AcceptAllValidator<IssueSocketTicketRequest>>().AddIssue<IssueSocketTicketRequest, IssueSocketTicketResponse, IssueSocketTicketService>();
     }
 }
