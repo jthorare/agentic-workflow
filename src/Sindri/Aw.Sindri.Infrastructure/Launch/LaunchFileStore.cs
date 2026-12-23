@@ -81,7 +81,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
 
         OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
-        OwnerOnly.WriteAtomically(path, System.Text.Encoding.UTF8.GetBytes(agent + "\n" + worktree));
+        OwnerOnly.WriteAtomically(path, Encoding.UTF8.GetBytes(agent + "\n" + worktree));
     }
 
     public LaunchSessionNote? SessionNote(LaunchId launch)
