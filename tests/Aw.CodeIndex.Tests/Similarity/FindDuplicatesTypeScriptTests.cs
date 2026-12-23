@@ -55,9 +55,9 @@ public sealed class FindDuplicatesTypeScriptTests
         Assert.Equal(1, answer.Checked);
     }
 
-    // The graph layer names every non-C# file too; it must not replace a parsed file's rows with symbols that have no shape.
+    // A file the TypeScript parser covers is never given to the graph tool (#5981), so its rows stay the parser's and the tool's own call edge between two parsed symbols is not stored.
     [Fact]
-    public async Task A_copy_of_indexed_ts_code_matches_the_index_when_the_graph_layer_runs()
+    public async Task A_copy_of_indexed_ts_code_matches_the_index_and_the_graph_tool_never_reads_a_parsed_file()
     {
         var graph = new FakeGraphRunner { Graph = new GraphSnapshot([new GraphNode("n1", "web/pricing.ts", "lineTotal", 1, Community: null), new GraphNode("n2", "web/pricing.ts", "clamp", 12, Community: null)], [new GraphEdge("n1", "n2", "calls", "EXTRACTED", Line: 6)]) };
         var copy = Pricing.Replace("lineTotal", "orderSum", StringComparison.Ordinal).Replace("clamp", "clampCopy", StringComparison.Ordinal);
@@ -65,10 +65,10 @@ public sealed class FindDuplicatesTypeScriptTests
         var harness = await new DuplicatesHarness().Branch(Files(("web/pricing.ts", Pricing)), Files(("web/pricing.ts", Pricing), ("web/orders.ts", copy)), indexed: true, graph);
         var answer = (await harness.Check()).Value;
 
-        Assert.Equal(1, graph.Runs);
+        Assert.Equal(0, graph.Runs);
         var without = new FakeGraphRunner { Graph = new GraphSnapshot(graph.Graph!.Nodes, []) };
         var baseline = await new DuplicatesHarness().Branch(Files(("web/pricing.ts", Pricing)), Files(("web/pricing.ts", Pricing)), indexed: true, without);
-        Assert.Equal(baseline.Report!.Counts.Edges + 1, harness.Report!.Counts.Edges);
+        Assert.Equal(baseline.Report!.Counts.Edges, harness.Report!.Counts.Edges);
         Assert.Contains(answer.Findings, f => f.Path == "web/orders.ts" && f.Symbol == "orderSum" && f.ExistingPath == "web/pricing.ts" && f.ExistingSymbol == "lineTotal");
     }
 

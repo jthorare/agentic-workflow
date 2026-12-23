@@ -10,7 +10,7 @@ namespace Aw.CodeIndex.Core.Ports;
 /// </summary>
 public interface IGraphRunner
 {
-    /// <summary>What names the tool: its pinned version and requirements. The same files under the same pin give the same graph, so a build that changed no code file keeps the graph stored under this pin.</summary>
+    /// <summary>What names the tool: its pinned version and requirements. The same files under the same pin give the same graph, so a build keeps the graph stored under this pin until one of the tool's files changes.</summary>
     public string Pin { get; }
 
     /// <summary>The lock and tool check a build does, with no work.</summary>

@@ -49,7 +49,7 @@ Aw.CodeIndex.Features.BuildCodeIndex.BuildLayers.Graph.get -> Aw.CodeIndex.Featu
 Aw.CodeIndex.Features.BuildCodeIndex.BuildLayers.Graph.init -> void
 Aw.CodeIndex.Features.BuildCodeIndex.GraphLayer
 Aw.CodeIndex.Features.BuildCodeIndex.GraphLayer.GraphLayer(Aw.CodeIndex.Core.Ports.IRepoSnapshot! snapshot, System.TimeProvider! clock, Aw.CodeIndex.Core.Ports.IBodyScrubber! scrubber, Aw.CodeIndex.Core.Ports.IGraphRunner? graph = null) -> void
-Aw.CodeIndex.Features.BuildCodeIndex.GraphLayer.Run(Aw.CodeIndex.Core.Ports.IIndexBuild! build, Aw.CodeIndex.Features.BuildCodeIndex.BuildCodeIndexRequest! request, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.SnapshotFile!>! code, bool unchanged, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.LayerRecord!>!>
+Aw.CodeIndex.Features.BuildCodeIndex.GraphLayer.Run(Aw.CodeIndex.Core.Ports.IIndexBuild! build, Aw.CodeIndex.Features.BuildCodeIndex.BuildCodeIndexRequest! request, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.SnapshotFile!>! code, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.SnapshotFile!>! rewritten, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.LayerRecord!>!>
 override Aw.CodeIndex.Features.BuildCodeIndex.BuildLayers.Equals(object? obj) -> bool
 override Aw.CodeIndex.Features.BuildCodeIndex.BuildLayers.GetHashCode() -> int
 override Aw.CodeIndex.Features.BuildCodeIndex.BuildLayers.ToString() -> string!

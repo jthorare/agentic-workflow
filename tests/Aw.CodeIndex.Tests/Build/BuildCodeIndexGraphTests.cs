@@ -202,7 +202,7 @@ public sealed class BuildCodeIndexGraphTests
         Assert.Equal(["src/a.ts"], request.Files.Select(f => f.Path), StringComparer.Ordinal);
         Assert.Equal(BuildHarness.First, request.Commit);
         var header = await harness.Header();
-        Assert.Equal(tool.Pin, header!.Layers.Single(l => l.Layer == LayerName.Graph).Stamp);
+        Assert.StartsWith(tool.Pin + ":", header!.Layers.Single(l => l.Layer == LayerName.Graph).Stamp, StringComparison.Ordinal);
         Assert.Equal(LayerState.Ok, report.Layers.Single(l => l.Layer == LayerName.Graph).State);
     }
 

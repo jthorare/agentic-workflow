@@ -20,30 +20,52 @@ public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider cloc
 
     private static readonly string[] _layerCodes = [CodeIndexErrors.NoSandbox.Code, CodeIndexErrors.GraphUnavailable.Code, CodeIndexErrors.PinMismatch.Code];
 
-    // The tool's turn: nothing of the last graph could be kept (GraphLayer.Kept.cs).
-    private async ValueTask<Result<LayerRecord>> RunTool(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
+    // The layer without a run: disabled by the profile (the graph is emptied), or no tool registered.
+    private async ValueTask<Result<LayerRecord>> Off(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        if (!request.Repo.Settings.Graph.Enabled)
-        {
-            var cleared = await StoreGraph(build, await EmptyGraph(build, request, code, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-            return cleared.IsError ? cleared.Error : new LayerRecord(LayerName.Graph, "none", LayerState.Disabled, Code: null, "disabled by the profile", now);
-        }
-
-        if (graph is null)
+        if (request.Repo.Settings.Graph.Enabled)
         {
             return new LayerRecord(LayerName.Graph, "none", LayerState.Unavailable, Code: null, "not built by this version", now);
         }
 
-        // A fresh repo with no code file (#3256): the tool would only say its graph is empty, which is no failure; SND-CODEIDX-008 stays for a repo with code.
-        if (code.Count == 0)
+        var cleared = await StoreGraph(build, await EmptyGraph(build, request, code, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return cleared.IsError ? cleared.Error : new LayerRecord(LayerName.Graph, "none", LayerState.Disabled, Code: null, "disabled by the profile", now);
+    }
+
+    // No file for the tool: an empty graph is stored and the layer is ok. A fresh repo with no code file (#3256) never asks for the tool. A repo whose every code file a parser covers
+    // (#5981) still checks it, so a box without graphify or a sandbox says so as it did when the tool read every file.
+    private async ValueTask<Result<LayerRecord>> Nothing(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, string stamp, CancellationToken cancellationToken)
+    {
+        if (code.Count > 0 && graph is not null)
         {
-            var nothing = await StoreGraph(build, await EmptyGraph(build, request, code, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-            return nothing.IsError ? nothing.Error : new LayerRecord(LayerName.Graph, request.Commit.Value, LayerState.Ok, Code: null, "nothing to index yet", now);
+            var probe = await graph.Probe(cancellationToken).ConfigureAwait(false);
+            if (probe.IsError)
+            {
+                return await Failed(build, request, code, probe.Error, cancellationToken).ConfigureAwait(false);
+            }
         }
 
+        var stored = await StoreGraph(build, await EmptyGraph(build, request, code, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return stored.IsError ? stored.Error : new LayerRecord(LayerName.Graph, stamp, LayerState.Ok, Code: null, code.Count == 0 ? "nothing to index yet" : "0 files outside the parsers", clock.GetUtcNow());
+    }
+
+    // The tool's turn: nothing of the last graph could be kept (GraphLayer.Kept.cs). It reads the scope's files only.
+    private async ValueTask<Result<LayerRecord>> RunTool(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, GraphScope scope, CancellationToken cancellationToken)
+    {
+        if (graph is null)
+        {
+            return await Off(build, request, code, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (scope.Files.Count == 0)
+        {
+            return await Nothing(build, request, code, scope.Stamp, cancellationToken).ConfigureAwait(false);
+        }
+
+        var now = clock.GetUtcNow();
         request.Progress.Report("graph");
-        var ran = await RunGraph(graph, request, code, cancellationToken).ConfigureAwait(false);
+        var ran = await RunGraph(graph, request, scope.Files, cancellationToken).ConfigureAwait(false);
         if (ran.IsError)
         {
             return await Failed(build, request, code, ran.Error, cancellationToken).ConfigureAwait(false);
@@ -57,7 +79,7 @@ public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider cloc
 
         var (planned, unread) = merged.Value;
         var detail = string.Create(CultureInfo.InvariantCulture, $"{planned.Files.Sum(f => f.Symbols.Count)} symbols, {planned.Edges.Count} calls, {ran.Value.Dropped + planned.Dropped} dropped{(unread > 0 ? $", {unread} files without text" : string.Empty)}");
-        return new LayerRecord(LayerName.Graph, graph.Pin, LayerState.Ok, Code: null, detail, now);
+        return new LayerRecord(LayerName.Graph, scope.Stamp, LayerState.Ok, Code: null, detail, now);
     }
 
     // A failed run empties the graph, so a layer that is not ok never serves an edge of an earlier build, except a run that ran out of time:
@@ -180,7 +202,7 @@ public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider cloc
             : null;
     }
 
-    private async ValueTask<Result<GraphSnapshot>> RunGraph(IGraphRunner tool, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
+    private async ValueTask<Result<GraphSnapshot>> RunGraph(IGraphRunner tool, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> files, CancellationToken cancellationToken)
     {
         var blobs = await snapshot.OpenBlobs(request.Repo, cancellationToken).ConfigureAwait(false);
         if (blobs.IsError)
@@ -190,7 +212,7 @@ public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider cloc
 
         await using (blobs.Value.ConfigureAwait(false))
         {
-            return await tool.Run(new GraphRequest(request.Repo.Name, request.Commit, code, blobs.Value, request.Repo.Settings.Graph), cancellationToken).ConfigureAwait(false);
+            return await tool.Run(new GraphRequest(request.Repo.Name, request.Commit, files, blobs.Value, request.Repo.Settings.Graph), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -241,7 +263,7 @@ public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider cloc
         return (empty, GraphMerge.Plan(request.Repo.Name, empty, code, cover.IsError ? ParsedCover.None : cover.Value));
     }
 
-    // The files a parser stored (their rows are the parser's, never the graph's) and their symbols, so graph nodes in them map onto the parser's refs.
+    // The files a parser stored: their rows are the parser's, never the graph's. The tool reads none of them (#5981), so no graph node lies in one and no parser symbol is needed to place a node.
     private static async ValueTask<Result<ParsedCover>> Cover(IIndexBuild build, CancellationToken cancellationToken)
     {
         var files = await build.StoredFiles(cancellationToken).ConfigureAwait(false);
@@ -250,14 +272,7 @@ public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider cloc
             return files.Error;
         }
 
-        var symbols = await build.ReadSymbols(cancellationToken).ConfigureAwait(false);
-        if (symbols.IsError)
-        {
-            return symbols.Error;
-        }
-
-        var parsed = files.Value.Where(f => f.Parsed).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
-        return new ParsedCover(parsed, [.. symbols.Value.Where(s => parsed.Contains(s.File))]);
+        return new ParsedCover(files.Value.Where(f => f.Parsed).Select(f => f.Path).ToHashSet(StringComparer.Ordinal), []);
     }
 
     // Only the three layer codes and their closed-set detail reach the layer row; any other failure reads as 'failed'.
