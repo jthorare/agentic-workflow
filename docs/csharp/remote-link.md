@@ -2,7 +2,7 @@
 
 `RemoteLink` is the ssh link from the phone app to the Sindri on the person's computer. It signs in, pins the host key, pairs the phone, opens a port forward to Sindri and reconnects when the link drops.
 
-The package holds no ssh library. iOS has no ssh program, so the head supplies the transport (SSH.NET, written apart from this package) through five ports. The package is Core, Features and Infrastructure like any full package, and the head is the Avalonia phone app.
+iOS has no ssh program, so the link runs an ssh client inside the app: SSH.NET, behind a port. The package is Core, Features and Infrastructure like any full package. The app around it is the Avalonia phone app.
 
 ## What it is made of
 
@@ -10,12 +10,12 @@ The package holds no ssh library. iOS has no ssh program, so the head supplies t
 |------|-------|
 | `Aw.RemoteLink.Core` | Pure rules, the ports, and the link state machine (`ComputerLink`, `ComputerLinks`, `LinkDialer`, `LinkKeeper`). No I/O. |
 | `Aw.RemoteLink.Features` | One slice per call a view model makes. Each slice is a thin wrapper over `ComputerLinks`. Also the parser for the two JSON answers. |
-| `Aw.RemoteLink.Infrastructure` | Only what the scaffold generated. |
+| `Aw.RemoteLink.Infrastructure` | The ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1) and the HTTP calls through the forward (`Http/ForwardedHttp`). |
 | `Aw.RemoteLink.Testing` | Fakes (`FakeSshTransport`, `FakeLinkHttp`, `InMemoryLinkSecrets`, `FakeLinkKeys`), `LinkRig`, and the abstract `SshTransportContract`. |
 
 ## The port for the head
 
-The head implements these and registers them, together with a `LinkEnvironment`, before it calls `AddRemoteLinkFeatures()`.
+The head calls `AddRemoteLinkInfrastructure()` and `AddRemoteLinkFeatures()`. It registers `ILinkSecrets`, `ILinkKeys` and a `LinkEnvironment` itself. `AddRemoteLinkInfrastructure()` gives `ISshTransport` and `ILinkHttp`.
 
 | Port | Job |
 |------|-----|
@@ -68,7 +68,7 @@ An app that closes the link when it locks calls `Disconnect` at the lock, waits 
 | `SindriNotInstalled` | No `sindri` command on the computer. | No |
 | `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment |
 | `RemoteOff` | A person ran `sindri remote off`. | No |
-| `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | No |
+| `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | For the first 5 tries, like `SindriNotRunning` |
 | `HostKeyChanged` | The computer shows another host key than the pin. | No |
 | `ComputerChanged` | Another Sindri answers than the one the phone paired with. | No |
 | `AccessEnded` | The computer no longer knows this phone. The credential stays until the person pairs again. | No |
@@ -96,6 +96,29 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 15. A failed `ComputerChanged` carries the old and the new install id in `LinkState.InstallChange`, and the detail names them.
 16. Start on Linux uses `setsid nohup`. Whether Sindri survives a logout without `loginctl enable-linger` is to be proven on a real box. The macOS start form is to be proven on a real Mac.
 
+## The ssh client
+
+SSH.NET has some habits that `Aw.RemoteLink.Infrastructure/Ssh` works around:
+
+1. After a drop `IsConnected` stays true, and a disconnect can wait for an answer that never comes. The drop comes from `ErrorOccurred`. A server that sends a goodbye message first raises no such event, so the session also reads `IsConnected` each second: after a goodbye it is false. Each close runs on its own background thread. The caller waits at most 2 seconds for a live session, and not at all for a dropped one.
+2. It raises the host key event again each time the session changes its keys. `HostKeyGate` asks the trust callback once. The same key gets the same answer, and another key ends the session.
+3. It doesn't say why a forwarded connection failed. `SshNetSession.Forward` sends one connection through the new forward. When that closes, it tries the port of the ssh server itself, which surely listens. When that one gives no greeting either, the result is `ForwardRefused`. A server that allows only Sindri's port (`PermitOpen`) gives the same result while Sindri restarts. So the text names both causes, and a reconnect tries again a few times. A server that forbids only Sindri's port (`PermitOpen`) is not told apart from a Sindri that doesn't answer.
+4. It signs in with blocking waits, also in `ConnectAsync`. The connect runs on the thread pool, and a cancelled caller leaves at once.
+
+A password goes out as `password`, and as the answer to a `keyboard-interactive` question that hides what is typed. A question that shows what is typed gets an empty answer.
+
+`ForwardedHttp` calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
+
+## Real ssh tests
+
+`tests/Aw.RemoteLink.Tests/Ssh` starts an sshd of its own: the current user, a free loopback port, a throwaway host key and key file. Each command runs with HOME in a temp folder. The tests are in the heavy lane and skip a box without an sshd program:
+
+```bash
+dotnet test --project tests/Aw.RemoteLink.Tests --filter-trait "Lane=heavy"
+```
+
+An sshd without root can't check a password, so the password sign-in is tried by hand against a throwaway server.
+
 ## Shell script tests
 
 The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `SindriCommands`. The tests in `tests/Aw.RemoteLink.Tests/Scripts` run those exact strings under `sh`, `dash`, `bash --posix`, `zsh` and `busybox sh`, each test in its own temp HOME (integration lane). They skip a shell that is not installed and skip everything on Windows.
@@ -113,7 +136,7 @@ Not simulated: macOS itself (`stat` and `readlink` are stubbed), a file owner ot
 
 ## Not built
 
-- The SSH.NET adapter for `ISshTransport`.
 - The iOS head and its view models.
 - Extra-forward calls on `ComputerLink`. The transport already allows several forwards.
-- The heavy-lane run of `SshTransportContract` against a user-level sshd.
+- A run on iOS or macOS, and a NativeAOT build for iOS.
+- `mlkem768x25519-sha256`: the sshd on the test box is OpenSSH 9.6, which doesn't have it.
