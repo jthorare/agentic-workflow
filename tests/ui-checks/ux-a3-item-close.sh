@@ -95,7 +95,7 @@ sleep 2
 [ "$(changed)" = "$before" ] || fail "Close item closed with no confirm (screenshots in $OUT)"
 
 # 5. Confirm: now the item closes, by the UI.
-confirm=(--type Button --contains "Confirm")
+confirm=(--type Button --name "Confirm: Close item $item?")
 "$DRIVER" click "${confirm[@]}" >/dev/null 2>&1 || fail "Close item closed with no confirm: no Confirm button after the click (screenshots in $OUT)"
 sent=0
 for _ in $(seq 1 10); do

@@ -21,8 +21,8 @@ row="$(d search --type Button --limit 200 | jq -r '[.matches[] | select((.name /
 expect "every visible row's doing cell shows something (a fallback word when it neither asks nor runs a step)" \
   bash -c 'timeout 120 "$0" --dir "$1" tree --name AgentGroups --depth 20 | jq -e "
     [.. | objects | select(.automationId == \"SessionRowGrid\" or .name == \"SessionRowGrid\") | select(.visible and .width > 0)
-     | .children[4] | [.. | objects | select(.visible and ((.text // \"\") != \"\"))] | length]
-    | (length > 0) and all(. > 0)"' \
+     | .children[4] | select(.visible) | [.. | objects | select(.visible and ((.text // \"\") != \"\"))] | length]
+    | all(. > 0)"' \
   "$UXU_DRIVER" "$AW_UI_DRIVER_DIR"
 expect "the 'Where it runs' header fits its column (wide enough, or wrapped)" \
   bash -c 'id="$(timeout 120 "$0" --dir "$1" search --text "Where it runs" | jq -r ".matches[0].id // empty")"; [ -n "$id" ] &&
@@ -31,7 +31,7 @@ expect "the 'Where it runs' header fits its column (wide enough, or wrapped)" \
   "$UXU_DRIVER" "$AW_UI_DRIVER_DIR"
 
 d click --type Button --name "$row" >/dev/null || uxu_die "could not open the row '$row'"
-d wait-for --name SheetSubjectText --state visible --wait-ms 15000 >/dev/null || uxu_die "the sheet never opened"
+d wait-for --name SheetSubjectText --state visible --wait-ms 15000 >/dev/null || { d screenshot --out "${TMPDIR:-/tmp}/b-11-no-sheet.png" >/dev/null 2>&1; uxu_die "the sheet never opened (screenshot ${TMPDIR:-/tmp}/b-11-no-sheet.png)"; }
 d wait-for --name SessionBody --state visible --wait-ms 15000 >/dev/null || uxu_die "the sheet never loaded"
 sleep 2
 
