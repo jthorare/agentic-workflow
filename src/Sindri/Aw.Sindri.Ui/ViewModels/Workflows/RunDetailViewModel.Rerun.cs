@@ -82,7 +82,7 @@ internal sealed partial class RunDetailViewModel
         Note(string.Empty);
         try
         {
-            var sent = await api.RerunWorkflowRun(url, id, node, cancellationToken).ConfigureAwait(true);
+            var sent = await api.RerunWorkflowRun(url, id, node, carryOn: false, cancellationToken).ConfigureAwait(true);
             if (!string.Equals(Id, id, StringComparison.Ordinal))
             {
                 return;   // another run is open now
