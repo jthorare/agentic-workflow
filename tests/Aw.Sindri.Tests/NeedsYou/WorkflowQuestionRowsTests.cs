@@ -50,16 +50,14 @@ public sealed class WorkflowQuestionRowsTests
         Assert.Equal(asked.Sequence, row.Sequence);
     }
 
-    // why: a node id may hold '_', which a filled command form refuses, so the command keeps the template and the reason names what goes in it
     [Fact]
-    public async Task A_node_that_cannot_be_typed_into_the_command_is_named_in_the_reason()
+    public async Task A_node_id_with_an_underscore_is_typed_into_the_command()
     {
         await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, NodeId.From("ask_owner"), "Ship?", [], Default: null, TimeoutAt: null, "service:workflow"))]);
 
         var row = Assert.Single(await Rows()).Row;
 
-        Assert.Equal("sindri answer <run>/<node> [--text <text>] [--choice <choice>]", row.Cli);
-        Assert.EndsWith("In the command, use nightly@3:12/ask_owner.", row.Reason, StringComparison.Ordinal);
+        Assert.Equal("sindri answer nightly@3:12/ask_owner [--text <text>] [--choice <choice>]", row.Cli);
     }
 
     private LedgerEvent ItemQuestion(int item) =>

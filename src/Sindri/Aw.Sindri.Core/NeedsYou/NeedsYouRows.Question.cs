@@ -26,7 +26,7 @@ public static partial class NeedsYouRows
             return cli.Error;
         }
 
-        var reason = QuestionReason(question, cli.Value);
+        var reason = QuestionReason(question);
         return new NeedsYouRow(
             NeedsYouRowIds.WorkflowQuestion(question.Run, question.Node, question.Item),
             NeedsYouKind.Question,
@@ -50,7 +50,7 @@ public static partial class NeedsYouRows
         };
     }
 
-    private static string QuestionReason(WorkflowQuestionPayload question, CliForm cli)
+    private static string QuestionReason(WorkflowQuestionPayload question)
     {
         var workflow = question.Run.Value[..question.Run.Value.IndexOf('@', StringComparison.Ordinal)];
         var reason = new List<string> { $"The workflow {workflow} asks" + (question.Item is { } item ? $" about item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}." : ".") };
@@ -64,25 +64,14 @@ public static partial class NeedsYouRows
             reason.Add($"If nobody answers by {deadline.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC it " + (question.Default is { } fallback ? $"answers '{fallback}'." : "answers with nothing."));
         }
 
-        if (cli.Text.Contains("<run>", StringComparison.Ordinal))
-        {
-            reason.Add($"In the command, use {question.Run.Value}/{question.Node.Value}.");
-        }
-
         return string.Join(' ', reason);
     }
 
-    // why: the run and node are typed in when both are safe on a command line; a node id with '_' is not, and then the form stays a template
+    // why: a run id and a node id are always safe on a command line (their shapes allow only what Fill allows), so the command names the real ones
     private static Result<CliForm> AnswerForm(WorkflowQuestionPayload question)
     {
         var form = CliForm.Parse(question.Item is null ? "sindri answer <run>/<node> [--text <text>] [--choice <choice>]" : "sindri answer <run>/<node> --item <item> [--text <text>] [--choice <choice>]");
-        if (form.IsError)
-        {
-            return form;
-        }
-
-        var filled = form.Value.Fill("run", question.Run);
-        filled = filled.IsError ? filled : filled.Value.Fill("node", question.Node);
-        return filled.IsError ? form : filled;
+        var filled = form.IsError ? form : form.Value.Fill("run", question.Run);
+        return filled.IsError ? filled : filled.Value.Fill("node", question.Node);
     }
 }
