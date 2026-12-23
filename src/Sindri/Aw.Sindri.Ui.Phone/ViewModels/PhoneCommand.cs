@@ -61,8 +61,8 @@ internal sealed class PhoneCommand : ICommand
         }
         finally
         {
-            asked?.TrySetResult();
-            _again?.TrySetResult();
+            _ = asked?.TrySetResult();
+            _ = _again?.TrySetResult();
             _again = null;
             SetBusy(busy: false);
         }

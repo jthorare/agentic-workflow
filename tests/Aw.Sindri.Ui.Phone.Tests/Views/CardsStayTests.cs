@@ -99,7 +99,7 @@ public sealed class CardsStayTests : IDisposable
     private void Board(string cards) =>
         _sindri.On("GET /sindri/boards/brd_1", $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{cards}}}],"prOnly":[],"leftBehind":0}}""");
 
-    private static Task OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(CardsStayTests).Assembly).Dispatch(
+    private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(CardsStayTests).Assembly).Dispatch(
         async () =>
         {
             await body();
