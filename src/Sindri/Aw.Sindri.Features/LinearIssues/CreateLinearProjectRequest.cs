@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.LinearIssues;
 
-/// <summary>Create a Linear project (POST /sindri/linear/projects; boards spec D5, #4980): desk class, the owner's only. The teams and the lead are checked against the stored lookups before anything is sent.</summary>
+/// <summary>Create a Linear project (POST /sindri/linear/projects; boards spec D5, #4980): desk class, a person or an agent session. The teams and the lead are checked against the stored lookups before anything is sent.</summary>
 /// <param name="ClientId">The caller's uuid; a retry sends the same one, so the project is never created twice.</param>
 /// <param name="Name">The name, 1 to 255 characters.</param>
 /// <param name="Teams">The keys of the project's teams, 'ENG'; at least one, each one the profile picked (SND-LINEAR-003).</param>
