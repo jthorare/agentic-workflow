@@ -26,7 +26,7 @@ internal sealed partial class PhoneScreens
     {
         (_ports, _book, _session) = (ports, book, session);
         _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent));
-        _computers = new ComputersViewModel(Add, Fill, openLock);
+        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
     }
@@ -74,7 +74,13 @@ internal sealed partial class PhoneScreens
         }
     }
 
-    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter));
+    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside);
+
+    private void SeenSetAside()
+    {
+        _book.SeenSetAside();
+        Fill();
+    }
 
     private ComputerRow Row(SavedComputer saved)
     {
