@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;

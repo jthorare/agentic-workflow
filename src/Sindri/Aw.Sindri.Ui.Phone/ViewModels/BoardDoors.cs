@@ -1,5 +1,3 @@
-using Aw.Sindri.Ui.Phone.Terminal;
-
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>Where a card leads to outside the Boards tab.</summary>
