@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 [Trait("Lane", "unit")]
 public sealed class LiveReadsTests
 {
-    private static string Event(long sequence) => $"data: {{\"sequence\":{sequence},\"type\":\"x\",\"occurredAt\":\"2026-01-01T00:00:00Z\"}}\n\n";
+    private static string Event(long sequence) => $"data: {{\"sequence\":{sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"type\":\"x\",\"occurredAt\":\"2026-01-01T00:00:00Z\"}}\n\n";
 
     [Fact]
     public async Task A_newer_event_reads_everything_again_and_one_already_shown_does_not()
