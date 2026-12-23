@@ -1,0 +1,68 @@
+using Aw.Kernel;
+using Aw.Kernel.Data;
+using Aw.Kernel.Ids;
+using Aw.Sindri.Core.Missions;
+using Aw.Sindri.Infrastructure.Workflow;
+
+namespace Aw.Sindri.Infrastructure.Ledger;
+
+internal sealed class SqliteMissionStore(LedgerDatabase database, IIdGenerator ids) : IMissionStore
+{
+    private const int DefaultCap = 2;
+
+    public ValueTask<Result<string>> Add(string repo, MissionPlan plan, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var id = "msn_" + ids.NewId().ToString("N");
+        return RecipeSessions.Write<string>(
+            database,
+            async (session, ct) =>
+            {
+                foreach (var statement in Statements(id, repo, plan))
+                {
+                    var written = await RecipeSessions.Execute(session, statement, ct).ConfigureAwait(false);
+                    if (written.IsError)
+                    {
+                        return written.Error;
+                    }
+                }
+
+                return id;
+            },
+            cancellationToken);
+    }
+
+    private static IEnumerable<SqlStatement> Statements(string id, string repo, MissionPlan plan)
+    {
+        yield return new SqlStatement(
+            "INSERT INTO missions(mission_id,repo,goal,cap,state,current_revision,decisions_json) VALUES ($id,$repo,$goal,$cap,'planning',1,$decisions)",
+            c =>
+            {
+                c.Bind("$id", id);
+                c.Bind("$repo", repo);
+                c.Bind("$goal", plan.Goal);
+                c.Bind("$cap", DefaultCap);
+                c.Bind("$decisions", plan.DecisionsJson);
+            });
+        yield return new SqlStatement(
+            "INSERT INTO mission_revisions(mission_id,revision,tasks_json,hash) VALUES ($id,1,$tasks,$hash)",
+            c =>
+            {
+                c.Bind("$id", id);
+                c.Bind("$tasks", plan.TasksJson);
+                c.Bind("$hash", plan.TasksHash);
+            });
+        foreach (var stage in plan.Stages)
+        {
+            yield return new SqlStatement(
+                "INSERT INTO mission_cards(mission_id,revision,stage_id,attempt,state,merge_suggest,card_text) VALUES ($id,1,$stage,1,'waiting',$suggest,$text)",
+                c =>
+                {
+                    c.Bind("$id", id);
+                    c.Bind("$stage", stage.Id);
+                    c.Bind("$suggest", stage.MergeSuggest);
+                    c.Bind("$text", stage.CardText);
+                });
+        }
+    }
+}

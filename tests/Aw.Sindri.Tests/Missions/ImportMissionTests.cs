@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Missions;
 using Aw.Sindri.Features.Missions;
+using Aw.Sindri.Host.Missions;
 using static Aw.Sindri.Tests.Missions.MissionPacketFixture;
 
 namespace Aw.Sindri.Tests.Missions;
@@ -9,7 +10,7 @@ namespace Aw.Sindri.Tests.Missions;
 public sealed class ImportMissionTests
 {
     private static async System.Threading.Tasks.Task<Aw.Kernel.Result<MissionImported>> Import(ImportMissionRequest request) =>
-        await new ImportMissionService().Handle(request, TestContext.Current.CancellationToken);
+        await new ImportMissionService(new MissionPlanReader(), new FakeMissionStore()).Handle(request, TestContext.Current.CancellationToken);
 
     [Fact]
     public async System.Threading.Tasks.Task Hand_written_packet_imports()

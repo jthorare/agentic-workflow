@@ -17,6 +17,11 @@ internal static class StructureChecks
                 $"task {t.Id.Value}",
                 $"workstream '{t.Workstream.Value}' isn't declared in the task plan",
                 "Declare the workstream under 'workstreams', or move the task to one that is.")));
+        Graph(plan, checks);
+    }
+
+    internal static void Graph(TaskPlan plan, CheckList checks)
+    {
         var known = plan.Tasks.Select(static t => t.Id).ToHashSet();
         checks.Rule(
             PacketRules.KnownDependencies,
