@@ -8,13 +8,16 @@ using Aw.Sindri.Infrastructure.Processes;
 namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
-/// Hosts the Centralized Mate natively as a Rex terminal session (<see cref="MateSession.RexLabel"/>) when Rex is
-/// installed and answering. Returns null when Rex is unavailable so MateStarter falls back to tmux.
+/// Hosts the Centralized Mate natively as a Rex terminal session when Rex is installed and answering. Returns null when Rex is
+/// unavailable so MateStarter falls back to tmux. Every Sindri of the user talks to the same Rex, so the session's label carries
+/// the home (issue 5954): <see cref="MateSession.RexLabel"/> for the default home, that plus a hash of the path for any other.
+/// A session with another label is never found, typed into or stopped.
 /// </summary>
-internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null) : IMateRexHost
+internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, string? label = null) : IMateRexHost
 {
     private static readonly string[] _common = ["--autostart=false", "--timeout", "5s"];
     private readonly RexCli _cli = new(runner, environment, systemFolders);
+    private readonly string _label = label ?? MateSession.RexLabel;
 
     /// <inheritdoc/>
     public async ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken)
@@ -77,7 +80,7 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
         }
 
         StopSync(rex, cancellationToken);
-        var created = _cli.Call(rex, BuildNewArgv(workDir, argv, env), standardInput: null, cancellationToken);
+        var created = _cli.Call(rex, BuildNewArgv(_label, workDir, argv, env), standardInput: null, cancellationToken);
         if (created is null || ParseCreated(created) is not { } block)
         {
             return SindriErrors.MateStartFailed.With("rex could not start the Mate session");
@@ -105,10 +108,10 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
     private List<string> FindAllSessionIds(RexBinary rex, CancellationToken cancellationToken)
     {
         var json = _cli.Call(rex, [.. _common, "ls", "--json"], standardInput: null, cancellationToken);
-        return string.IsNullOrWhiteSpace(json) ? [] : ParseSessionIds(json);
+        return string.IsNullOrWhiteSpace(json) ? [] : ParseSessionIds(json, _label);
     }
 
-    private static List<string> ParseSessionIds(string json)
+    private static List<string> ParseSessionIds(string json, string label)
     {
         var ids = new List<string>();
         try
@@ -121,7 +124,7 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
 
             foreach (var item in sessions.EnumerateArray())
             {
-                if (string.Equals(Str(item, "label"), MateSession.RexLabel, StringComparison.Ordinal) && ValidId(Str(item, "session_id")) is { } sid)
+                if (string.Equals(Str(item, "label"), label, StringComparison.Ordinal) && ValidId(Str(item, "session_id")) is { } sid)
                 {
                     ids.Add(sid);
                 }
@@ -135,12 +138,12 @@ internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> envi
         return ids;
     }
 
-    private static string[] BuildNewArgv(string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env)
+    private static string[] BuildNewArgv(string label, string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env)
     {
         var args = new List<string>(_common.Length + 8 + (env.Count * 2) + argv.Count);
         args.AddRange(_common);
         args.Add("new");
-        args.Add(MateSession.RexLabel);
+        args.Add(label);
         args.Add("--json");
         args.Add("--cwd");
         args.Add(workDir);
