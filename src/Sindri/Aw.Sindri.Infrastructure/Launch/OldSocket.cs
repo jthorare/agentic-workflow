@@ -26,15 +26,14 @@ internal static class OldSocket
         try
         {
             using var process = Process.Start(start) ?? throw new Win32Exception("tmux did not start");
-            var output = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(_budget))
             {
                 process.Kill();
                 return [];
             }
 
-            return process.ExitCode == 0 ? output.GetAwaiter().GetResult().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+            // why: read after the exit: a list of session names fits the pipe, and a client that hung on a full one is killed above
+            return process.ExitCode == 0 ? process.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {

@@ -30,7 +30,7 @@ internal sealed class LaunchSocketDoctorChecks(LaunchSocketChoice choice, string
 
         // why: only a home that has had a Mate can have left one; the session there may also be the default home's, so nothing stops it
         return Directory.Exists(Path.Combine(home, "mate")) && oldSessions().Contains(MateSession.Name, StringComparer.Ordinal)
-            ? [new DoctorCheck(Id, CheckState.Warn, $"a Mate runs on the old shared tmux socket; it may be the one this home left, or another home's", $"look at it: tmux -L {TmuxHostOptions.DefaultSocket} attach -r -t ={MateSession.Name}")]
+            ? [new DoctorCheck(Id, CheckState.Warn, "a Mate runs on the old shared tmux socket; it may be the one this home left, or another home's", $"look at it: tmux -L {TmuxHostOptions.DefaultSocket} attach -r -t ={MateSession.Name}")]
             : [];
     }
 }

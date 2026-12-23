@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Doctor;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;

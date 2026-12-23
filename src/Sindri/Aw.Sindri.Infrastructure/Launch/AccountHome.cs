@@ -13,12 +13,8 @@ internal static partial class AccountHome
     /// <summary>The folder, or null when it can't be read.</summary>
     internal static string? Read()
     {
-        if (!Environment.Is64BitProcess || OwnUid.Read() is var uid && uid < 0)
-        {
-            return null;
-        }
-
-        var entry = GetPwUid((uint)uid);
+        var uid = Environment.Is64BitProcess ? OwnUid.Read() : -1;
+        var entry = uid < 0 ? 0 : GetPwUid((uint)uid);
         if (entry == 0)
         {
             return null;
