@@ -92,6 +92,20 @@ public sealed class MateSessionTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_start_only_starts_a_mate_that_is_stopped()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var restart = Restart(new FakeMateForwarder(port: 4242));
+
+        var first = await restart.Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+        var again = await restart.Handle(new RestartMateRequest(OnlyIfStopped: true), ct);
+
+        Assert.Equal("running", first.Value.State);
+        Assert.Equal("running", again.Value.State);
+        _ = Assert.Single(_host.Started);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task The_mcp_config_names_the_forwarder_and_holds_no_secret()
     {
         _ = await Starter().Start(4242, TestContext.Current.CancellationToken);

@@ -22,6 +22,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
     private const string Restart = "/sindri/mate/restart";
 
     private readonly GatedStarter _starter = new();
+    private readonly FakeSessionHost _sessions = new();
     private readonly RemoteHost _host;
 
     public RemoteMateTests()
@@ -30,10 +31,9 @@ public sealed class RemoteMateTests : IAsyncLifetime
         {
             More = services =>
             {
-                var sessions = new FakeSessionHost();
                 _ = services.AddSingleton<IMateStarter>(_starter)
-                    .AddSingleton<ISessionHost>(sessions)
-                    .AddSingleton<ISessionPanes>(sessions)
+                    .AddSingleton<ISessionHost>(_sessions)
+                    .AddSingleton<ISessionPanes>(_sessions)
                     .AddSingleton<IMateForwarder>(new FakeMateForwarder(45_001))
                     .AddSingleton<IMateRexHost>(new NoRex());
             },
@@ -177,6 +177,23 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.True(other.Status == HttpStatusCode.OK, other.Status + " " + other.Body);
         _starter.Release.SetResult();
         Assert.Equal(HttpStatusCode.OK, (await restart).Status);
+    }
+
+    // issue 5668: the phone's "Start" may rest on an old reading; a start must never stop a Mate that runs
+    [Fact]
+    public async Task A_start_leaves_a_running_mate_alone()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, credential) = await _host.Device();
+        var mate = new HostSession(MateSession.Name, "/tmp", ["agent"], new Dictionary<string, string>(StringComparer.Ordinal));
+        var running = (await _sessions.Start(mate, TimeSpan.FromSeconds(1), ct)).Value;
+
+        var start = await _host.Remote.Ask(CallerRequests.Post(Restart + "?onlyIfStopped=true", "{}", RemoteHost.Bearer(credential)));
+
+        Assert.Equal(HttpStatusCode.OK, start.Status);
+        Assert.Contains("\"running\"", start.Body, StringComparison.Ordinal);
+        Assert.Equal(0, _starter.Starts);
+        Assert.True(await _sessions.Exists(running, ct));
     }
 
     // the watch moves its saved progress when read, and the MCP route opens only for the Mate's own launch
