@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 
@@ -20,17 +21,30 @@ internal static class BoardWorkingSessions
 
         foreach (var session in snapshot.Sessions.Where(static s => s.State == SessionState.Running))
         {
-            _ = running.Add(session.Ref.Id.Value);
-            if (session.LaunchId is { } launch)
-            {
-                _ = running.Add(LaunchSessionName.For(launch));
-            }
+            running.UnionWith(Names(session));
         }
 
         return running;
     }
 
+    /// <summary>
+    /// Whether an agent runs or asks on <paramref name="card"/>, linked to it or named after its issue. Without a fresh pass nobody can say, so any link counts.
+    /// </summary>
+    public static bool AtWork(BoardCardRow card, LocalWork local, SessionSnapshot? snapshot, DateTimeOffset now)
+    {
+        var linked = local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey).Select(BoardLiveSessionMetadata.BareId).ToHashSet(StringComparer.Ordinal);
+        return snapshot is null || now - snapshot.ObservedAt > _fresh
+            ? linked.Count > 0
+            : snapshot.Sessions.Any(s => s.State is SessionState.Running or SessionState.Asking && (linked.Overlaps(Names(s)) || IsNamedAfter(card, s)));
+    }
+
     /// <summary>How many of <paramref name="sessions"/> are in <paramref name="running"/>.</summary>
     public static int Count(IReadOnlyList<string> sessions, IReadOnlySet<string> running) =>
         sessions.Count(s => running.Contains(BoardLiveSessionMetadata.BareId(s)));
+
+    private static bool IsNamedAfter(BoardCardRow card, ObservedSession session) =>
+        BoardLiveSessionMetadata.MatchCardByIssueKey([card], BoardLiveSessionMetadata.ExtractIssueKey(session, worktree: null), session, worktree: null) is not null;
+
+    private static string[] Names(ObservedSession session) =>
+        session.LaunchId is { } launch ? [session.Ref.Id.Value, LaunchSessionName.For(launch)] : [session.Ref.Id.Value];
 }

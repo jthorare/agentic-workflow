@@ -89,9 +89,9 @@ internal sealed class OpenPrBoardComposer(
         var running = BoardWorkingSessions.Running(collector.Current, now);
 
         var bound = boardCards.Select(c => (c, c.PrimaryPr is { } pr && open.TryGetValue(Key(pr), out var pull) ? pull : null)).ToList();
-        var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
+        var (cards, uncounted) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
-        var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
+        var leftBehind = statuses.Values.Count(s => s.Radar is not null && !uncounted.Contains(s.Pr));
         var removed = Removed(local, board.Id);
         return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
@@ -110,26 +110,26 @@ internal sealed class OpenPrBoardComposer(
     private static List<BoardCardRow> Removed(LocalWork local, BoardId board) =>
         [.. local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
 
-    // the board's own cards, each with its open PR's state; also the PRs a hands-off card holds, which don't count as left behind
-    private async ValueTask<(List<BoardCardView> Cards, HashSet<string> HandsOff)> Cards(
+    // the board's own cards, each with its open PR's state; also the PRs a hands-off or done card holds, which don't count as left behind
+    private async ValueTask<(List<BoardCardView> Cards, HashSet<string> Uncounted)> Cards(
         List<(BoardCardRow Card, ReviewPull? Pull)> bound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live, IReadOnlySet<string> Running) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
     {
         var cards = new List<BoardCardView>(bound.Count);
-        var handsOff = new HashSet<string>(StringComparer.Ordinal);
+        var uncounted = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (card, pull) in bound)
         {
             var pr = pull is null ? null : await Status(pull, at.Sync, at.Now, cancellationToken).ConfigureAwait(false);
             if (pr is not null)
             {
                 statuses[pr.Pr] = pr;
-                _ = card.HandsOff && handsOff.Add(pr.Pr);
+                _ = (card.HandsOff || BoardDoneColumn.Is(card.Column)) && uncounted.Add(pr.Pr);
             }
 
             var sessions = at.Live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
             cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running) });
         }
 
-        return (cards, handsOff);
+        return (cards, uncounted);
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review
