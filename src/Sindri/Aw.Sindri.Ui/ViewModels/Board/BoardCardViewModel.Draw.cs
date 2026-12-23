@@ -58,7 +58,7 @@ internal sealed partial class BoardCardViewModel
             Version = version.Value;
         }
 
-        Column = column;
+        (Column, DrawnAs) = (column, null);
         RebuildVisualDerived();
     }
 
@@ -70,7 +70,7 @@ internal sealed partial class BoardCardViewModel
             Version = version.Value;
         }
 
-        IsHandsOff = on;
+        (IsHandsOff, DrawnAs) = (on, null);
         RebuildVisualDerived();
     }
 

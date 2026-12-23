@@ -65,6 +65,20 @@ public sealed class WorkflowWritesClientTests
         _ = Assert.Single(canned.Seen);
     }
 
+    [Theory]
+    [InlineData(false, """{"fromNode":"build","continue":false}""")]
+    [InlineData(true, """{"fromNode":"build","continue":true}""")]
+    public async Task RerunWorkflowRun_posts_the_step_and_whether_to_continue_it(bool carryOn, string body)
+    {
+        var canned = new Canned("""{"run":"morning-check@1:4","status":"started","source":"morning-check@1:3","restored":[],"rerun":["build"]}""");
+
+        var started = await Client(canned).RerunWorkflowRun(_api, "morning-check@1:3", "build", carryOn, Token);
+
+        var sent = Assert.Single(canned.Seen);
+        Assert.Equal(("POST", body), (sent.Method, sent.Body));
+        Assert.Equal("morning-check@1:4", started.Value.Run);
+    }
+
     [Fact]
     public async Task CancelWorkflowRun_posts_to_the_cancel_path_with_the_run_id_as_one_segment()
     {

@@ -285,7 +285,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         BoardCardChange.LinkConflict => $"link refused: {line.Target} is held by the card {line.HeldBy?.Value}",
         BoardCardChange.Reopened => $"reopened in {line.Column}: {line.Reason}",
         BoardCardChange.Moved => $"moved to {line.Column}{Opt(" by ", line.From)}",
-        BoardCardChange.HandsOff => "hands-off " + line.HandsOff,
+        BoardCardChange.HandsOff => "hands-off " + line.HandsOff + Opt("; ", line.Reason),
         BoardCardChange.Removed => "removed from the board",
         BoardCardChange.Restored => "restored" + Opt("; ", line.Reason),
         BoardCardChange.AutoMove => line.Reason ?? string.Empty,
