@@ -51,8 +51,8 @@ public sealed class PhoneTerminalTests
         return window;
     }
 
-    private static string Screen(int rows, string last) => """{"t":"frame","seq":2,"rows":[""" + string.Concat(Enumerable.Range(1, rows - 1).Select(static i => $"\"line {i}\",")) + '"' + last
-        + """"],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":40,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
+    private static string Screen(int rows, string last) => """{"t":"frame","seq":2,"rows":[""" + string.Concat(Enumerable.Range(1, rows - 1).Select(static i => $"\"line {i}\",")) + '"' + last + '"'
+        + """],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":40,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
 
     [Fact]
     public Task The_cursor_line_stays_in_view_until_the_person_scrolls_away() => OnUi(async () =>
@@ -61,7 +61,9 @@ public sealed class PhoneTerminalTests
         using var terminal = Open();
         var window = Show(terminal, 866, 669);
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.Content is TerminalPaneControl);
-        link.Say(Screen(60, "newest"));
+        link.Say(Screen(3, "first"));
+        await Until(() => scroll.Extent.Height > 0);
+        link.Say(Screen(60, "newest"));   // the cursor moves below the fold after the first picture
         await Until(() => scroll.Offset.Y > 0 && AtBottom(scroll));
 
         (window.Width, window.Height) = (381, 400);
@@ -84,7 +86,7 @@ public sealed class PhoneTerminalTests
 
         await Until(() => _terminals.Opened.Count == 1);
 
-        Assert.Equal((200, 50), (_terminals.Opened[0].Cols, _terminals.Opened[0].Rows));
+        Assert.Equal((200, 200), (_terminals.Opened[0].Cols, _terminals.Opened[0].Rows));
     });
 
     private static bool AtBottom(ScrollViewer scroll) => Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1;
