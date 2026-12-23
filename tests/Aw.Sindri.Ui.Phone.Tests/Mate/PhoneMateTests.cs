@@ -123,9 +123,14 @@ public sealed class PhoneMateTests
         await mate.Confirm.Run();
 
         await mate.Refresh(Cancel);
+        mate.Shown(on: false);
+        mate.Shown(on: true);
+        await mate.Reload.Run();
+        await mate.Confirm.Run();
 
         Assert.Equal(1, _restarts);
         Assert.Contains("not running", mate.Message, StringComparison.Ordinal);
+        _ = Assert.Single(Streaming);
     }
 
     [Fact]

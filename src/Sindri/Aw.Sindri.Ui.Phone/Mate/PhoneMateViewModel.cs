@@ -27,6 +27,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     private MateStatusView? _status;
     private bool _shown;
     private int _answers;
+    private string? _failed;
 
     /// <summary>The tab over its ports.</summary>
     /// <param name="read">Reads where the Mate stands.</param>
@@ -173,6 +174,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         IsAsking = false;
         IsStarting = true;
         Detach();
+        _failed = null;
         Message = "Starting the Mate…";
         try
         {
@@ -180,27 +182,36 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
             _answers++;
             if (answer.IsError)
             {
-                Message = "Couldn't start the Mate: " + answer.Error.Message;
-                return;
+                _failed = Message = "Couldn't start the Mate: " + answer.Error.Message;
             }
-
-            Take(answer.Value);
+            else
+            {
+                Take(answer.Value);
+            }
         }
         finally
         {
             IsStarting = false;
         }
 
-        Attach();
+        if (_failed is null)
+        {
+            Attach();
+            return;
+        }
+
+        // why: what the computer runs now is read, never guessed; the restart itself is not sent again
+        await Refresh(CancellationToken.None).ConfigureAwait(true);
     }
 
     private void Take(MateStatusView status)
     {
         var replaced = _status is null || !Is(_status, status.State);
         _status = status;
+        _failed = replaced ? null : _failed;   // a failed start is said until the Mate's state changes or the next try
         Message = status.State switch
         {
-            "running" => string.Empty,
+            "running" => _failed ?? string.Empty,
             "stale" => Stale,
             _ => Stopped,
         };
