@@ -145,7 +145,7 @@ public sealed class SshStartTests : IDisposable
         await using var taken = new FileStream(Path.Combine(_home.Path, "serve-once.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var start = new SshStart(Tool, isMacOs: true, "/opt/sindri", _home.Path, static _ => null) { LockWait = TimeSpan.FromMilliseconds(200) };
 
-        var job = (await start.InLoginSession(Ct))!.Value;
+        var job = (await start.InLoginSession(Ct))!;
 
         Assert.True(job.IsError);
         Assert.Contains("serve-once.lock", job.Error.Message, StringComparison.Ordinal);
