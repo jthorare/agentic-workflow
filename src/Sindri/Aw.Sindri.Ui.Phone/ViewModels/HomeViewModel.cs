@@ -16,9 +16,10 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="retry">What Retry does.</param>
     /// <param name="computers">Goes to the computers.</param>
     /// <param name="needsYou">The Needs You tab, or null in a screen with no link.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null)
+    /// <param name="boards">The Boards tab, or null in a screen with no link.</param>
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, NeedsYouViewModel? needsYou = null, BoardsViewModel? boards = null)
     {
-        NeedsYou = needsYou;
+        (NeedsYou, Boards) = (needsYou, boards);
         (Computer, Retry, OpenComputers) = (computer, new PhoneCommand(retry), new PhoneCommand(computers));
     }
 
@@ -31,8 +32,14 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Gets a value indicating whether the Needs You tab shows.</summary>
     public bool ShowsNeedsYou => NeedsYou is not null && Tab == PhoneTab.NeedsYou;
 
+    /// <summary>Gets the Boards tab.</summary>
+    public BoardsViewModel? Boards { get; }
+
+    /// <summary>Gets a value indicating whether the Boards tab shows.</summary>
+    public bool ShowsBoards => Boards is not null && Tab == PhoneTab.Boards;
+
     /// <summary>Gets a value indicating whether the shown tab isn't built yet.</summary>
-    public bool ShowsLater => !ShowsNeedsYou;
+    public bool ShowsLater => !ShowsNeedsYou && !ShowsBoards;
 
     /// <summary>Gets the computer's name.</summary>
     public string Name => Computer.Name;
@@ -47,6 +54,7 @@ internal sealed class HomeViewModel : ObservableObject
             OnChanged(nameof(Tabs));
             OnChanged(nameof(Title));
             OnChanged(nameof(ShowsNeedsYou));
+            OnChanged(nameof(ShowsBoards));
             OnChanged(nameof(ShowsLater));
             Refresh();
         }
@@ -103,9 +111,9 @@ internal sealed class HomeViewModel : ObservableObject
     // The tab reads when it comes up and when the link is back.
     private void Refresh()
     {
-        if (IsLive && ShowsNeedsYou)
+        if (IsLive)
         {
-            NeedsYou?.Reload.Execute(parameter: null);
+            (ShowsNeedsYou ? NeedsYou?.Reload : ShowsBoards ? Boards?.Reload : null)?.Execute(parameter: null);
         }
     }
 }

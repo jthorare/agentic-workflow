@@ -61,7 +61,8 @@ internal sealed class LinkScreens
         if (_home?.Computer != computer)
         {
             // The port is read at each call: a reconnect may forward another one.
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, _taps.NeedsYou(computer, () => RemoteSindri.Address(_session.State.LocalPort ?? 0)));
+            Uri Forward() => RemoteSindri.Address(_session.State.LocalPort ?? 0);
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, _taps.NeedsYou(computer, Forward), _taps.Boards(computer, Forward));
         }
 
         _home.Follow(state);

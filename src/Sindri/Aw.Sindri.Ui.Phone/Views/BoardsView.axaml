@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
+             x:DataType="vm:BoardsViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Boards}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhoneChoice">
+              <Button Classes="phone pill" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Columns}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhoneChoice">
+              <Button Classes="phone pill" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <Border Classes="phone-card" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <TextBlock Classes="phone-heading" Text="{Binding Empty}" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ItemsControl ItemsSource="{Binding Cards}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PhoneBoardCard">
+            <Border Classes="phone-card" Margin="0,0,0,12">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding Chips}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String"><TextBlock Classes="phone-caption" Margin="0,0,10,0" Text="{Binding}" /></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Expander Header="Move to" IsVisible="{Binding CanMove}">
+                  <ItemsControl ItemsSource="{Binding Moves}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PhoneChoice">
+                        <Button Classes="phone small" Margin="0,0,0,6" HorizontalAlignment="Stretch" Content="{Binding Label}" Command="{Binding Open}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Expander>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

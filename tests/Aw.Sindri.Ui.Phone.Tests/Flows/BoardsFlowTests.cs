@@ -1,0 +1,67 @@
+using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Flows;
+
+[Trait("Lane", "unit")]
+public sealed class BoardsFlowTests : IDisposable
+{
+    private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress"],"autoMove":false}""";
+    private const string List = $$"""{"boards":[{{Row}}]}""";
+    private const string Board = $$"""
+        {"boards":null,"board":{"board":{{Row}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","issueKey":"AW-1","version":3},
+        "pr":{"pr":"o/r#2","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"failing","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}],"prOnly":[],"leftBehind":0}}
+        """;
+
+    private readonly CannedSindri _sindri = new();
+    private readonly HttpClient _http;
+    private readonly BoardsViewModel _tab;
+
+    public BoardsFlowTests()
+    {
+        var secrets = new InMemoryLinkSecrets(new FakeStepGate());
+        var computer = ComputerId.Create("studio").Value;
+        _http = new HttpClient(_sindri);
+        _tab = new BoardsViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000));
+        _sindri.On("GET /sindri/boards", List);
+        _sindri.On("GET /sindri/boards/brd_1", Board);
+    }
+
+    public void Dispose() => _http.Dispose();
+
+    [Fact]
+    public async Task The_column_shows_its_cards_with_only_what_Sindri_sent()
+    {
+        await _tab.Load();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal(["AW-1", "o/r#2", "checks failing"], card.Chips, StringComparer.Ordinal);
+        Assert.Equal(["To Do 0", "In Progress 1"], _tab.Columns.Select(static c => c.Label), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_move_whose_connection_drops_is_sent_once()
+    {
+        await _tab.Load();
+
+        await _tab.Cards[0].Moves[0].Open.Run();
+
+        Assert.Equal(1, _sindri.Calls.Count(static c => c.StartsWith("POST ", StringComparison.Ordinal)));
+        Assert.NotNull(_tab.Problem);
+    }
+
+    [Fact]
+    public async Task An_empty_column_says_so()
+    {
+        await _tab.Load();
+
+        await _tab.Columns[0].Open.Run();
+
+        Assert.Equal("Nothing in To Do", _tab.Empty);
+    }
+}
