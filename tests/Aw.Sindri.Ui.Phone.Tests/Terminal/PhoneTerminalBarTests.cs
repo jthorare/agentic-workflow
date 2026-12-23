@@ -24,7 +24,7 @@ public sealed class PhoneTerminalBarTests
         {
             using var terminal = new PhoneTerminal(new FakeTerminals(), static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
             var window = Show(terminal);
-            var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is "Type" or "Fit to phone").ToList();
+            var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string face && (string.Equals(face, "Type", StringComparison.Ordinal) || string.Equals(face, "Fit to phone", StringComparison.Ordinal))).ToList();
             Assert.Equal(2, buttons.Count);
             foreach (var button in buttons)
             {
