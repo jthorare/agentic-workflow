@@ -36,6 +36,8 @@ POST /sindri/board-cards/hands-off
 POST /sindri/board-cards/link
 POST /sindri/board-cards/move
 POST /sindri/board-cards/reopen
+POST /sindri/boards/cards/{}/reply
+POST /sindri/boards/cards/{}/reply/release
 POST /sindri/boards/{}/sync-linear
 POST /sindri/boards/{}/wall
 POST /sindri/decisions/{}

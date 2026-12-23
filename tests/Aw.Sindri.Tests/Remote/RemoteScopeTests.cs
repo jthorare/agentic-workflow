@@ -21,6 +21,8 @@ public sealed class RemoteScopeTests
     [InlineData("MoveBoardCard")]
     [InlineData("ActOnDecision")]
     [InlineData("AnswerQuestion")]
+    [InlineData("ReplyToCard")]
+    [InlineData("ReleaseCardReply")]
     [InlineData("ChangeLinearIssue")]
     [InlineData("PairDevice")]
     public void A_paired_device_runs_the_named_commands(string action)
