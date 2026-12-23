@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -45,6 +46,21 @@ public sealed class DesignFindingsTests
         }
 
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"findings-{name}-{width}"));
+        // why: the boxes alone don't say what is painted; an ancestor that clips cuts the colour off at the safe area
+        using var frame = window.CaptureRenderedFrame()!;
+        using var pixels = frame.Lock();
+        int At(int x, int y) => Marshal.ReadInt32(pixels.Address, (y * pixels.RowBytes) + (x * 4));
+        foreach (var bar in bars)
+        {
+            var row = (int)bar.TranslatePoint(default, window)!.Value.Y + 4;
+            var path = string.Join(" < ", bar.GetVisualAncestors().Select(static a => string.Create(CultureInfo.InvariantCulture, $"{a.GetType().Name}(clips={a.ClipToBounds}, {a.Bounds})")));
+            Assert.True(At(2, row) == At(width - 3, row), $"the bar's colour stops before the right edge; {path}");
+            if (bar.Classes.Contains("tab-bar"))
+            {
+                Assert.True(At(2, row) == At(2, height - 3), $"the tab bar's colour stops before the bottom edge; {path}");
+            }
+        }
+
         window.Close();
     });
 
