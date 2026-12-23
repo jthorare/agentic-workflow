@@ -122,7 +122,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         }
 
         var (board, card) = found.Value;
-        var step = new UpsertStep(upsert, id, board, grant);
+        var step = new UpsertStep(Keyed(upsert, board, card), id, board, grant);
         var prLines = await CheckOptionalPrimaryPr(step, card, cancellationToken).ConfigureAwait(false);
         if (prLines.IsError)
         {
@@ -139,6 +139,12 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             ? await AttachPrimaryPr(done, primaryPr, lines, grant, cancellationToken).ConfigureAwait(false)
             : done;
     }
+
+    // a typed title that names a GitHub issue gives a card without a key that issue's key; the syncs name their own (issue 5809)
+    private static BoardCardUpsert Keyed(BoardCardUpsert upsert, BoardRow board, BoardCardRow? card) =>
+        upsert.IssueKey is null && card?.IssueKey is null && !upsert.Synced && upsert.Source.Kind != BoardCardSource.Linear && GitHubIssueKey.InTitle(upsert.Title, board.Repo) is { } key
+            ? upsert with { IssueKey = key }
+            : upsert;
 
     // the live board and the card the upsert lands on (null when it adds one)
     private async ValueTask<Result<(BoardRow Board, BoardCardRow? Card)>> Upserting(BoardCardUpsert upsert, BoardCardId id, CancellationToken cancellationToken)

@@ -5,6 +5,7 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.CodeIndex;
 using Aw.Sindri.Ui.Api.Connections;
 using Aw.Sindri.Ui.Api.Context;
@@ -47,6 +48,8 @@ public sealed class GoldenContractTests
         ["items-id-timeline"] = As<TimelineView>,
         ["items"] = As<ItemCreatedView>,   // POST /items' created* goldens only
         ["items-id-close"] = As<CommandAcceptedView>,
+        ["boards-cards-card-reply"] = As<CardReplyResult>,
+        ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,

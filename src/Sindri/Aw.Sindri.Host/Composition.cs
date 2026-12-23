@@ -8,6 +8,7 @@ using Aw.Context.Features;
 using Aw.Context.Infrastructure;
 using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -43,7 +44,7 @@ internal static partial class Composition
     /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
     /// <param name="environment">Reads an environment variable.</param>
     /// <returns>The directory's path.</returns>
-    internal static string StateHome(Func<string, string?> environment) => Infrastructure.SettingsFromEnvironment.Read(environment).Home;
+    internal static string StateHome(Func<string, string?> environment) => SettingsFromEnvironment.Read(environment).Home;
 
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
@@ -74,6 +75,7 @@ internal static partial class Composition
             .AddSingleton<IModelPort>(sp => new RoutedModelPort(sp.GetRequiredService<JudgeCatalog>().Get,
                 sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IJobContextAccessor>(), sp.GetRequiredService<IModelCallLog>(), sp.GetRequiredService<Kernel.Ids.IIdGenerator>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IModelCatalog>()))
             .AddScoped<IWorkflowChecker, ProfileWorkflowChecker>().AddScoped<WorkflowChangeLog>()   // the workflow write slices (#2258, PR 8b): the validator with this Sindri's blocks and repos, and the lifecycle events
+            .AddSingleton<IAgentLastMessage, CorpusAgentLastMessage>()
             .AddSingleton<IGraphTranscriptPort, CorpusTranscriptPort>()   // the transcript blocks (issue 3787): the corpus AddTranscriptsInfrastructure registered, read-only
             .AddSingleton<IGraphModelPort, GraphModelPortAdapter>().AddSingleton<INotifyPort, LedgerNotifyPort>()   // the prompt and notify blocks of the graph engine (#2258, PR 6): the routed model port and a 'workflow.notify' event
             .AddSingleton<IQuestionPort, LedgerQuestionPort>()   // the ask_owner block (#2258, PR 9): a 'workflow.question' event

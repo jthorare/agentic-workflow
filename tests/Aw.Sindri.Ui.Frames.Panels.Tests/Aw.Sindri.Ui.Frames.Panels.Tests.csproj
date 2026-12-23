@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- System, health, Linear, map and keyboard panels. -->
+  <!-- Health, Linear, map and keyboard panels. -->
   <Import Project="../Aw.Sindri.Ui.Frames.props" />
 </Project>

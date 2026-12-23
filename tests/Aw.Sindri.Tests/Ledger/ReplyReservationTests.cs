@@ -40,8 +40,8 @@ public sealed class ReplyReservationTests
         Assert.True((await competitor.Claim(target, grant, Token)).IsError);
         using var restart = replies.Open(request).Value;
         Assert.True((await restart.Claim(target, grant, Token)).Value.AlreadyRecorded);
-        Assert.True((await restart.Reconcile(new ReplyInspection(Human: true, Inspected: true, static (_, _, _) => ValueTask.FromResult(false)), grant, Token)).IsError);
-        Assert.True((await restart.Reconcile(new ReplyInspection(Human: true, Inspected: true, static (key, seq, _) => ValueTask.FromResult(key.StartsWith("board.card.reply.requested:", StringComparison.Ordinal) && seq == 2)), grant, Token)).IsSuccess);
+        Assert.True((await restart.Reconcile(new ReplyInspection("human:cli", Inspected: true, static (_, _, _) => ValueTask.FromResult(false)), grant, Token)).IsError);
+        Assert.True((await restart.Reconcile(new ReplyInspection("human:cli", Inspected: true, static (key, seq, _) => ValueTask.FromResult(key.StartsWith("board.card.reply.requested:", StringComparison.Ordinal) && seq == 2)), grant, Token)).IsSuccess);
         Assert.False((await competitor.Claim(target, grant, Token)).Value.AlreadyRecorded);
         LedgerFileTests.Execute(path, "CREATE TRIGGER stop_release AFTER DELETE ON reply_reservations BEGIN SELECT RAISE(ABORT, 'interrupted'); END");
         Assert.True((await competitor.Reject("invalid_choice", grant, Token)).IsError);

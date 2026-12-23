@@ -1,0 +1,65 @@
+using System.Windows.Input;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>One tap. While it runs, a second tap does nothing.</summary>
+internal sealed class PhoneCommand : ICommand
+{
+    private readonly Func<Task> _run;
+    private bool _busy;
+
+    /// <summary>A command that waits for something.</summary>
+    /// <param name="run">What the tap does.</param>
+    internal PhoneCommand(Func<Task> run)
+    {
+        _run = run;
+    }
+
+    /// <summary>A command that is done at once.</summary>
+    /// <param name="run">What the tap does.</param>
+    internal PhoneCommand(Action run)
+        : this(() =>
+        {
+            run();
+            return Task.CompletedTask;
+        })
+    {
+    }
+
+    /// <inheritdoc />
+    public event EventHandler? CanExecuteChanged;
+
+    /// <inheritdoc />
+    public bool CanExecute(object? parameter) => !_busy;
+
+#pragma warning disable MA0155 // why: ICommand.Execute returns void, so a tap that waits can only be async void
+    /// <inheritdoc />
+    public async void Execute(object? parameter) => await Run().ConfigureAwait(true);
+#pragma warning restore MA0155
+
+    /// <summary>Does what a tap does and ends when it is done.</summary>
+    /// <returns>The task.</returns>
+    internal async Task Run()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        SetBusy(busy: true);
+        try
+        {
+            await _run().ConfigureAwait(true);
+        }
+        finally
+        {
+            SetBusy(busy: false);
+        }
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+    }
+}
