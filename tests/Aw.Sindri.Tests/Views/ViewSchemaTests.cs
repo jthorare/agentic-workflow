@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_52() =>
-        Assert.Equal(52, ViewSchema.Version);   // removed cards, assigned boards and card replies changed the row shapes
+    public void Version_is_53() =>
+        Assert.Equal(53, ViewSchema.Version);   // BoardAssignee's namespace is part of the row-shape hash (#5799)
 }
