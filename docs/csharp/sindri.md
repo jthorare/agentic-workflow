@@ -913,21 +913,26 @@ A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wai
 
 The `board-pr-sweep` service clears finished cards every 5 minutes (`BoardClosedIssueSweep`). A finished column is one named Done, Merged, Shipped or Closed.
 
-1. A card whose GitHub or Linear issue is closed moves to Done.
-2. A card that stood in a finished column for 24 hours without a change is archived there. It doesn't matter whether a person, a sync or a workflow moved it.
+1. A card whose GitHub or Linear issue is closed moves to Done. A card you reopen goes back to Done while its issue is closed, unless you turn hands-off on.
+2. A finished card on which nothing happened for 24 hours is archived where it stands (`BoardRestingCards`). It doesn't matter whether a person, a sync or a workflow moved it.
 
-The 24 hours are fixed; there is no setting. In a last column with another name, only a card with a closed issue is archived.
+The 24 hours are fixed; there is no setting. They start again with each change of the card, each link, each reply, each end of a run and each state change of a linked session.
+In a last column with another name, only a card with a closed issue is archived.
 
 These cards stay on the board:
 
 - a hands-off card, until `sindri board card hands-off <card> --off` or `remove`;
 - a card with a queued, running or waiting run;
-- a card with an agent that runs or asks (without a session scan from the last minute, any linked session counts);
-- a card with an open PR, or with any PR while the GitHub source can't say what is open.
+- a card with a failed run that started after the card entered the finished column, until you mark that run as seen;
+- a card with a session that isn't idle;
+- a card with a PR, until a stored record says that the PR is closed or merged.
+
+Without a session scan from the last minute, no card is archived in that pass.
 
 Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card reopen` brings it back.
 
-The same tick marks the failed runs of finished cards as seen (`BoardDoneRunsSweep`), so they leave Home and Needs you. A run that failed after the card's last change stays there.
+The same tick marks old failed runs as seen (`BoardDoneRunsSweep`), so they leave Home and Needs you. It marks only runs that started before the card entered its finished column, and only
+after the card stood there for an hour. A run that Done itself started, such as a merge gate, stays there until you mark it as seen.
 
 ### Hands-off
 
