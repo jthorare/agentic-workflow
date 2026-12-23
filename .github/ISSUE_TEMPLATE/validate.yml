@@ -1,5 +1,5 @@
 name: Validate on the Mac
-description: Ask the Mac session to check a PR's head in the simulator (docs/ios/mac-handoff.md). Title it "[validate] #<PR> <full sha>".
+description: Ask the Mac session to check a PR's head in the simulator (docs/ios/mac-handoff.md). Title it "[validate] #<PR> <full sha>", or "[validate] main <full sha>" for a merged state.
 labels: ["for:mac"]
 body:
   - type: markdown

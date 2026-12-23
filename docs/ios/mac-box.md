@@ -49,7 +49,7 @@ gh issue create --label for:mac --body "" --title "[validate] #<PR> $(gh pr view
 
 `[validate] main` checks the newest commit of main. That run also becomes the list of reds main already has, so a PR is not blamed for them.
 
-A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. With `WALK=1` it also taps through the app with the steps in `scripts/mac/walk.txt`. The report and the pictures stay on the Mac, in `~/.aw-macbox/runs/<commit>` (`report.md` and `shots`). `macbox.sh status` says when a job finished. Close the issue yourself.
+A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. With `WALK=1` it also taps through the app with the steps in `scripts/mac/walk.txt`. The report and the pictures stay on the Mac, in `~/.aw-macbox/runs/<commit>` (`report.md` and `shots`). `macbox.sh status` says when a job finished. You close the issue, or the Mac session does (`mac-handoff.md`).
 
 A problem of the Mac itself posts and labels nothing. The box pauses, and `status` says what to fix. Examples are a wrong Xcode, no network or a full disk. After a full disk it goes on by itself.
 
