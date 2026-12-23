@@ -19,9 +19,17 @@ internal sealed partial class RexCliSessions
     private static readonly TimeSpan _startLimit = TimeSpan.FromSeconds(15);
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
-    private bool ServerAnswers(RexBinary rex, long pressed, CancellationToken cancellationToken) =>
-        _cli.Answers(rex, cancellationToken)
-        || (RaiseApp(cancellationToken) && Within(pressed, left => _cli.Answers(rex, cancellationToken, left), cancellationToken));
+    // The CLI can print its version offline. Listing sessions requires a server and also supplies the tmux lookup.
+    private string? ListSessions(RexBinary rex, long pressed, CancellationToken cancellationToken)
+    {
+        var sessions = _cli.Call(rex, RexArgv.ListSessions(), standardInput: null, cancellationToken);
+        if (sessions is null && RaiseApp(cancellationToken))
+        {
+            _ = Within(pressed, left => (sessions = _cli.Call(rex, RexArgv.ListSessions(), standardInput: null, cancellationToken, left)) is not null, cancellationToken);
+        }
+
+        return sessions;
+    }
 
     private TimeSpan Left(long pressed) => _startLimit - _clock.GetElapsedTime(pressed);
 

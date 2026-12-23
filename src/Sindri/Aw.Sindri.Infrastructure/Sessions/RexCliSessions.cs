@@ -9,7 +9,7 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <summary>
 /// <see cref="IRexSessions"/> over the `rex` CLI (boards spec D6, review R3-07). The block id is checked with <see cref="RexBlockId"/> again here, so it can't start with '-' and is never a flag. `rex` is found and run by
 /// <see cref="RexCli"/> (a safe PATH, the full path). The calls (<see cref="RexArgv"/>), each with --autostart=false (no call starts a Rex server; opening the Rex app may) and --timeout 3s:
-/// `rex version` (the probe: 1.0.2 has no --version), `rex block inspect &lt;block&gt; --json` (its top-level 'session_id'), then `rex focus -s &lt;session&gt; -b &lt;block&gt;`. Any other ending is SND-BOARD-005.
+/// `rex ls --json`, `rex block inspect &lt;block&gt; --json` (its top-level 'session_id'), then `rex focus -s &lt;session&gt; -b &lt;block&gt;`. Any other ending is SND-BOARD-005.
 /// </summary>
 /// <param name="runner">Runs `rex`.</param>
 /// <param name="environment">Reads an environment variable (PATH).</param>
@@ -57,9 +57,9 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
     private Result<string> Run(RexBinary rex, string block, CancellationToken cancellationToken)
     {
         var pressed = _clock.GetTimestamp();
-        if (!ServerAnswers(rex, pressed, cancellationToken))
+        if (ListSessions(rex, pressed, cancellationToken) is null)
         {
-            return Unavailable("the Rex server did not answer `rex version`");
+            return Unavailable("the Rex server did not answer `rex ls --json`");
         }
 
         if (_cli.Inspect(rex, block, cancellationToken) is not { } facts)
@@ -82,12 +82,12 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
     private Result<RexOpenedBlock> RunOpenTmux(RexBinary rex, TmuxOpenTarget target, CancellationToken cancellationToken)
     {
         var pressed = _clock.GetTimestamp();
-        if (!ServerAnswers(rex, pressed, cancellationToken))
+        if (ListSessions(rex, pressed, cancellationToken) is not { } sessions)
         {
-            return Unavailable("the Rex server did not answer `rex version`");
+            return Unavailable("the Rex server did not answer `rex ls --json`");
         }
 
-        if (FindExistingPlaced(rex, target.Label, cancellationToken) is { } existing)
+        if (FindExistingPlaced(rex, sessions, target.Label, cancellationToken) is { } existing)
         {
             if (_cli.Call(rex, RexArgv.Focus(existing.Session, existing.Block), standardInput: null, cancellationToken) is null)
             {
@@ -110,9 +110,9 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         return shown.IsError ? shown.Error : new RexOpenedBlock(opened.Block, opened.Session);
     }
 
-    private (string Session, string Block, string? Window)? FindExistingPlaced(RexBinary rex, string label, CancellationToken cancellationToken)
+    private (string Session, string Block, string? Window)? FindExistingPlaced(RexBinary rex, string sessions, string label, CancellationToken cancellationToken)
     {
-        if (FindSessionId(rex, label, cancellationToken) is not { } sid)
+        if (FindSessionId(sessions, label) is not { } sid)
         {
             return null;
         }
@@ -127,13 +127,8 @@ internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, st
         return null;
     }
 
-    private string? FindSessionId(RexBinary rex, string label, CancellationToken cancellationToken)
+    private static string? FindSessionId(string json, string label)
     {
-        if (_cli.Call(rex, RexArgv.ListSessions(), standardInput: null, cancellationToken) is not { } json)
-        {
-            return null;
-        }
-
         try
         {
             using var doc = JsonDocument.Parse(json);
