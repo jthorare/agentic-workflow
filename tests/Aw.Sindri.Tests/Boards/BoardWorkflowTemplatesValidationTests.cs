@@ -118,7 +118,7 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
         // board_card fails on a pull request no card holds, so the card is looked up by board_settle, which answers with an empty id
         Assert.Contains(spec.Nodes, static n => HasConfig(n, "board_settle", "cardId", "{{pr_merged.repo}}#{{pr_merged.number}}"));
         Assert.DoesNotContain(spec.Nodes, static n => n.Config.ContainsKey("pr") && string.Equals(n.Type, "board_card", StringComparison.Ordinal));
-        Assert.Equal(["settle_card", "has_card", "read_card", "has_issue", "move_done"], Chain(spec, "settle_card"));
+        Assert.Equal(["settle_card", "has_card", "read_card", "has_issue", "partial_fix", "fully_fixed", "move_done"], Chain(spec, "settle_card"));
         Assert.False(Holds(spec, "has_card", "settle_card.cardId", value: string.Empty));
         Assert.True(Holds(spec, "has_card", "settle_card.cardId", "crd-1"));
         Assert.False(Holds(spec, "has_issue", "read_card.issueKey", value: null));
@@ -126,6 +126,26 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
 
         // a move that fails for a card with an issue is a real failure
         Assert.Null(spec.Nodes.Single(static n => n.Id.Value == "move_done").OnFailure);
+    }
+
+    // why: merging the pull request of a fix the judge called partial must not close its issue (issue 5960)
+    [Fact, Trait("Lane", "unit")]
+    public void A_partial_fix_is_marked_on_its_card_and_auto_settle_leaves_its_issue_open()
+    {
+        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
+        var bug = LoadSpec(Path.Combine(templateDir, "bug-to-pr.yaml"));
+        var settle = LoadSpec(Path.Combine(templateDir, "pr-auto-settle.yaml"));
+
+        var mark = Assert.Single(bug.Nodes, static n => HasConfig(n, "board_card_link", "reference", "{{bug_fix.pr}}#not-proven"));
+        Assert.Equal("evidence", mark.Config["kind"]?.GetValue<string>());
+        Assert.Contains(bug.Edges, e => e.From.Value == "bug_fix" && e.To.Value == mark.Id.Value && string.Equals(e.Output, "partial", StringComparison.Ordinal));
+        Assert.DoesNotContain(bug.Edges, static e => e.From.Value == "bug_fix" && e.Output is null);
+
+        var when = settle.Nodes.Single(static n => n.Id.Value == "fully_fixed").Config["when"]!.GetValue<string>();
+        Assert.True(ConditionExpression.TryParse(when, out var expression, out var error), error);
+        Assert.False(expression!.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(true) : null));
+        Assert.True(expression.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(false) : null));
+        Assert.Contains("#not-proven", settle.Nodes.Single(static n => n.Id.Value == "partial_fix").Config["code"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     private static List<string> Chain(GraphSpec spec, string from)
