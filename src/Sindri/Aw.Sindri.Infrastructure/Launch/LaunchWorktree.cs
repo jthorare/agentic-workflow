@@ -35,6 +35,11 @@ internal static class LaunchWorktree
             return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
+        return await Make(worktrees, request, worktree, prStartRef, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Error?> Make(ILaunchWorktrees worktrees, LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
+    {
         string? why = null;
         try
         {
