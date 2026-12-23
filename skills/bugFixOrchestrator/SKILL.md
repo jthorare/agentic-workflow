@@ -351,7 +351,9 @@ already are. The candidate's branch stays checked out in its worktree, so detach
      with no answer and `judge why` shows no process still running, `start-attempt --abandon-judge`.
 5. **Sweep and prevention check** (yours, separate from the judge, which still judges only the reported problem): the candidate
    either ran the mechanism's own proof from the handoff block, or its Prevention decision is "existing guard
-   <which>" or "deferred: <link>". A candidate with none of these goes back to Phase 4 with that reason. Also write
+   <which>" or "deferred: <link>". A candidate with none of these goes back to Phase 4 with that reason. When no attempt can follow
+   (the cap is reached, or the helper refuses one after a deploy-only `partial`), don't send it back: file the follow-up,
+   write the decision as `deferred: <link>` and report the candidate. Also write
    `$STATE/sweep.md` now: the "Where else we checked" table (every row `fixed`, `not affected (why)` or `follow-up <link>`)
    and a `## Prevention decision` section whose first words are `existing guard`, `new mechanism` or `deferred`. Phase 6
    hands this file to the helper, which refuses a decision that starts with anything else, and a resolved report with an empty table unless the decision is
@@ -364,10 +366,13 @@ Outcome:
   candidates, pick the smaller diff and say why.
 - `partial` / `unresolved` / a failing run → back to Phase 4 with the failure reasons.
 - Every reason of a `partial` verdict starts with `Only provable after deploy:` → no attempt can add to it: Phase 6
-  with that candidate, as partial. The helper refuses another attempt.
+  with that candidate, as partial. The helper refuses another attempt. In mode B evaluate the other candidate first: it
+  may resolve the ticket.
 - Attempt cap reached (the helper refuses a 6th) → Phase 6. When the last attempt has a passing run that the judge
   called `partial`, report that candidate (partial; two in mode B: the smaller diff). Otherwise report unresolved.
   The helper refuses `--unresolved` while such a candidate is there. The same holds for any other stop after it.
+  A `partial` candidate of an earlier attempt is never reported: when the last attempt's run fails, the outcome is
+  unresolved, and the helper refuses the earlier candidate.
 - Outside a meta lane, remove every worktree except the winning candidate's once it is evaluated
   (`git worktree remove <path>`, then `"$SHARED_DIR/sindri-worktree.sh" forget <path>`: in a profiled repo that drops
   Sindri's record of the tree; elsewhere it does nothing). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
@@ -398,9 +403,13 @@ Outcome:
    any line this prints must be reworded (a commit message needs a new commit history, so say it in the PR and tell
    the person):
    ```bash
-   { cat <body.md>; echo "<title>"; git -C "$REPO" log --format=%B <baseline-commit>~1..HEAD; } |
-     grep -nEi '\b(close[sd]?|fix(es|ed)?|resolve[sd]?)\b:?[[:space:]]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?(#[0-9]+|[A-Z][A-Z0-9]*-[0-9]+|https?://)'
+   { cat <body.md>; echo "<title>"; git -C "$REPO" log --format=%B <baseline-commit>~1..<candidate commit>; } |
+     grep -nEi '\b(clos(e[sd]?|ing)|fix(es|ed|ing)?|resolv(e[sd]?|ing)|complet(e[sd]?|ing))\b:?[[:space:]]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?(#[0-9]+|[A-Z][A-Z0-9]*-[0-9]+|https?://)'
    ```
+   The range is the pushed commits (the check's commit and the candidate's), not `HEAD`: `$REPO` is on
+   `bugfix/<ticket-slug>` by now. Keep the issue id out of the title. Linear also links a PR by an id in its branch
+   name: when the branch carries one (`bugfix/<ticket-slug>`), say in the report that Linear may still move the issue
+   on merge.
 6. **Ship (default).** A resolved fix ships unless the person said not to. An explicit "do not open a PR" or "stop at the branch" wins over everything here.
    - **Spawn a subagent** (tier: default) whose brief is **Invoke skill `shipRelease`** with args `--no-deploy --skip-docs` for the winning branch. Outside a meta lane it runs in the main checkout; in one, in the worktree that holds the branch.
    - `shipRelease` opens the PR and runs `/prChampion` on it (one review, then the watch until all four HEAD gates hold). `--no-champion` passes on to it.
@@ -472,7 +481,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/bugFixOrchestrator-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=bugFixOrchestrator`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`bugFixOrchestrator`), `artifacts` (absolute paths: `<state>/resolution.md` and the fix branch's changed files), `summary` (one line),
-plus `status` (`resolved | partial | unresolved`, the judge's recorded decision); `branch` (fix branch); `commit` (fix commit sha); `judge_decision` (the judge's decision id); `pr` (the draft PR's URL, only under `AW_RESULT_SKILL` and only when `status` is `resolved` or `partial`; otherwise absent). `summary` is shown on the card when the run stops, so for anything but `resolved` it says why.
+plus `status` (`resolved | partial | unresolved`: the `status` that `advance report` printed, never a judge decision of an earlier attempt); `branch` (fix branch); `commit` (fix commit sha); `judge_decision` (the judge's decision id); `pr` (the draft PR's URL, only under `AW_RESULT_SKILL` and only when `status` is `resolved` or `partial`; otherwise absent). `summary` is shown on the card when the run stops, so for anything but `resolved` it says why.
 
 ```aw-result
 {
