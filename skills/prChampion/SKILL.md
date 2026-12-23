@@ -167,17 +167,17 @@ CI can sit queued for hours, never start, or be refused for quota. Don't report 
 
 A check that ran and failed goes to Step 4 as before. A cancelled check is rerun first, as Step 4 says.
 
-**Run the gate at `HEAD`**, in `WT`, with the tree clean. Use the first that fits:
+**Run the gate on `HEAD` merged with the base**, in `WT`, with the tree clean. A head that passes alone can fail on the base it will land on. Use the first that fits:
 
-1. An `aw-meta` team owns this repo (`aw-meta status` names it): `aw-meta gate-run <n>`, with `--local` when its `gate.mode` is `ci`. It needs `gate.localFallback` there; without it, use the next item. Never edit the team file.
-2. The commands the repo's `AGENTS.md` lists for its merge gate (else its build, lint and test commands), for the parts the diff touches. Follow that file's limits on heavy jobs.
+1. An `aw-meta` team owns this repo (`aw-meta status` names it) and the PR's base is `main`: `aw-meta gate-run <n>`, with `--local` when its `gate.mode` is `ci`. It merges the head onto `origin/main` itself. It needs `gate.localFallback` in `ci` mode; without it, use the next item. Never edit the team file.
+2. The commands the repo's `AGENTS.md` lists for its merge gate (else its build, lint and test commands), for the parts the diff touches. Follow that file's limits on heavy jobs. First fetch the PR's base branch, note its sha as `<base>`, and run `git merge --no-commit --no-ff <base>`. A conflict goes the way any merge conflict of this PR goes. After the run, `git merge --abort` (nothing to abort when `HEAD` already holds `<base>`). Never commit or push that merge.
 3. Neither exists: stop as a blocker ("CI gave no verdict on `<sha>` and the repo has no local gate").
 
 **Spawn a subagent** (tier: default) for the run. It writes the full output to `$AW_DIR/pr-champion/<n>-local-gate.log` and answers with each command, its exit code and its test counts.
 
 A test that fails here is checked alone on the base branch. When it fails there the same way, name it in the report and don't count it (under `aw-meta`, `gate-rerun` records this). Any other failure is a red check: Step 4 fixes it.
 
-With the local gate passing at `HEAD`, gate 1 holds. Write `checks: local gate passed at <sha>; CI: <pending, refused or absent>` in the gates file. A push makes the local run stale, like every other gate. CI that finishes before the report decides again: its red is red.
+With the local gate passing, gate 1 holds. Write `checks: local gate passed at head <sha> on base <base sha>; CI: <pending, refused or absent>` in the gates file, and say the same in the report. A push or a moved base makes the local run stale. CI that finishes before the report decides again: its red is red.
 
 Skip this in `readonly`. Under Sindri, a refused check runs the local gate at once, and a pending one stays `waiting-on-ci`, since a Step doesn't wait.
 

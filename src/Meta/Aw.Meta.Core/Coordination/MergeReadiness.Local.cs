@@ -11,15 +11,13 @@ public sealed partial class MergeReadiness
     // Null when CI has a verdict, or when the checks can't be read: the CI gate then decides, and refuses what it can't read.
     private async ValueTask<string?> NoVerdict(TeamConfig team, int pr, string head)
     {
-        var checks = team.Gate.UsesAllChecks
-            ? await repo.AllChecks(team.Repo, pr, head).ConfigureAwait(false)
-            : await repo.RequiredChecks(team.Repo, pr).ConfigureAwait(false);
-        if (checks.IsError || (!team.Gate.UsesAllChecks && checks.Value.Count == 0))
+        var checks = await Judged(team, pr, head).ConfigureAwait(false);
+        if (checks.IsError)
         {
             return null;
         }
 
-        IReadOnlySet<string> notStarted = new HashSet<string>(StringComparer.Ordinal);
+        IReadOnlySet<long> notStarted = new HashSet<long>();
         if (checks.Value.Any(check => string.Equals(check.Bucket, "fail", StringComparison.OrdinalIgnoreCase)))
         {
             var refused = await repo.NotStarted(team.Repo, head).ConfigureAwait(false);
@@ -27,6 +25,22 @@ public sealed partial class MergeReadiness
         }
 
         return CiStanding.NoVerdict(checks.Value, notStarted);
+    }
+
+    // The checks that count. With no required check reported, every check on the head is judged: none at all is no verdict,
+    // and one that ran and failed still refuses.
+    private async ValueTask<Kernel.Result<IReadOnlyList<RequiredCheck>>> Judged(TeamConfig team, int pr, string head)
+    {
+        if (!team.Gate.UsesAllChecks)
+        {
+            var required = await repo.RequiredChecks(team.Repo, pr).ConfigureAwait(false);
+            if (required.IsError || required.Value.Count > 0)
+            {
+                return required;
+            }
+        }
+
+        return await repo.AllChecks(team.Repo, pr, head).ConfigureAwait(false);
     }
 
     private async ValueTask<MergeAssessment> LocalStandIn(TeamConfig team, int pr, ReviewFacts? review, (PrDetails View, string Main) current, (Kernel.Result<PrCiState> Live, string Reason) ci)
@@ -45,6 +59,7 @@ public sealed partial class MergeReadiness
             MergeOrder = team.MergeOrder,
             CiGate = true,
             LocalReason = ci.Reason,
+            LiveBase = ci.Live.IsSuccess ? ci.Live.Value.Base : null,
             LiveMergeState = ci.Live.IsSuccess ? ci.Live.Value.MergeState : null,
             LiveReviewDecision = ci.Live.IsSuccess ? ci.Live.Value.ReviewDecision : null,
             LiveChangesRequested = ci.Live.IsSuccess ? ci.Live.Value.ChangesRequestedBy : null,

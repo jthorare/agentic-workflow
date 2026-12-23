@@ -21,10 +21,11 @@ public sealed class CiDraftMarkerTests
     {
         Assert.Empty(Failed(_lint, _draft, _full));
         Assert.Empty(Failed(_lint, _cancelled, _full));
-        Assert.Null(CiStanding.NoVerdict([_lint, _cancelled, _full], new HashSet<string>(StringComparer.Ordinal)));
+        Assert.Null(CiStanding.NoVerdict([_lint, _draft, _full], new HashSet<long>()));
+        Assert.Null(CiStanding.NoVerdict([_lint, _cancelled, _full], new HashSet<long>()));
     }
 
     [Fact, Trait("Lane", "unit")]
     public void A_cancelled_draft_result_is_not_a_red_check() =>
-        Assert.NotNull(CiStanding.NoVerdict([_lint, _cancelled], new HashSet<string>(StringComparer.Ordinal)));
+        Assert.NotNull(CiStanding.NoVerdict([_lint, _cancelled], new HashSet<long>()));
 }

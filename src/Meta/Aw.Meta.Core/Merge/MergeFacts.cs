@@ -36,6 +36,9 @@ public sealed record MergeFacts
     /// <summary>In ci mode: why the live read of the merge state and review decision failed; null when it worked.</summary>
     public string? LiveError { get; init; }
 
+    /// <summary>In ci mode: the branch the pull request targets now; null when not read.</summary>
+    public string? LiveBase { get; init; }
+
     /// <summary>The pull request's head now.</summary>
     public required string CurrentHead { get; init; }
 

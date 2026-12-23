@@ -14,9 +14,10 @@ public static partial class MergeGate
     {
         var rest = facts.Review is null ? [Order(facts), Draft(facts)] : ReviewChecks(facts, facts.Review);
         var pr = facts.Pr.ToString(CultureInfo.InvariantCulture);
-        if (facts.Gate is not { } gate)
+        if (facts.Gate is not { } gate || gate.Steps.Count == 0)
         {
-            return [new MergeCheck("gate", Ok: false, $"CI has no finished verdict ({reason}); run aw-meta gate-run {pr} --local"), .. rest];
+            var lacking = facts.Gate is null ? string.Empty : "the local gate ran no step (no scope matched the diff); ";
+            return [new MergeCheck("gate", Ok: false, $"CI has no finished verdict ({reason}); {lacking}run aw-meta gate-run {pr} --local"), .. rest];
         }
 
         var result = GateResult(gate, facts.FailingTests, facts.FailureCounts);
@@ -32,10 +33,17 @@ public static partial class MergeGate
             gate.Stack.Count == 0 && gate.Main == facts.CurrentMain
                 ? new MergeCheck("main", Ok: true, $"gate ran on main {gate.Main}")
                 : new MergeCheck("main", Ok: false, $"main moved from {gate.Main} to {facts.CurrentMain} since the local gate; run aw-meta gate-run {pr} --local"),
+            Base(facts),
             .. LocalLive(facts),
             .. rest,
         ];
     }
+
+    // gate-run merges the head onto origin/main, so it proves nothing about another base branch.
+    private static MergeCheck Base(MergeFacts facts) =>
+        string.Equals(facts.LiveBase, "main", StringComparison.Ordinal)
+            ? new MergeCheck("base", Ok: true, "targets main")
+            : new MergeCheck("base", Ok: false, $"the pull request targets {facts.LiveBase ?? "an unread branch"}, and a local gate only merges onto main");
 
     private static MergeCheck[] LocalLive(MergeFacts facts)
     {

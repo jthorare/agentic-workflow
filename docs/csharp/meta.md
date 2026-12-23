@@ -794,6 +794,13 @@ GitHub did not start the failed jobs (their annotations say "The job was not sta
 the long jobs for a draft. A check that ran and failed or was cancelled refuses. When every check is green, the CI gate
 decides as before.
 
+A refusal excuses one job, matched by its check run id, and the workflow run that job is in. Another check of the same
+name, another run or a cancelled run stays red. With `gate.checks: "required"` and no required check reported, every
+check on the head is judged.
+
+A local run that ran no step (no scope matched the diff) proves nothing and refuses. A pull request that targets a
+branch other than `main` refuses too, since `gate-run` merges the head onto `origin/main` only.
+
 The local run is held to the exact head and the exact `origin/main`: when either moves, run it again. The merge state may
 be `CLEAN`, `UNSTABLE`, `BLOCKED` or `HAS_HOOKS`, since GitHub doesn't report `CLEAN` while checks are open. `merge-run`
 passes `--match-head-commit`. A branch protection rule that requires checks still applies: GitHub itself refuses the merge.
