@@ -164,20 +164,20 @@
               </Grid>
               <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
                 <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailPriorityLabel}" VerticalAlignment="Center" />
-                <ComboBox x:Name="DetailPriorityPicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                <ComboBox x:Name="DetailPriorityPicker" SelectionChanged="OnPriorityChanged" Grid.Column="1" HorizontalAlignment="Stretch"
                           ItemsSource="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).PriorityChoices}"
                           SelectedItem="{Binding Priority, Mode=TwoWay}"
                           AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailPriorityLabel}" />
               </Grid>
               <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
                 <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDueLabel}" VerticalAlignment="Center" />
-                <TextBox x:Name="DetailDueBox" Grid.Column="1" Text="{Binding DueText, Mode=TwoWay}"
+                <TextBox x:Name="DetailDueBox" LostFocus="OnDetailEdited" Grid.Column="1" Text="{Binding DueText, Mode=TwoWay}"
                          PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDuePrompt}"
                          AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDueLabel}" />
               </Grid>
               <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
                 <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsLabel}" VerticalAlignment="Center" />
-                <TextBox x:Name="DetailLabelsBox" Grid.Column="1" Text="{Binding LabelsText, Mode=TwoWay}"
+                <TextBox x:Name="DetailLabelsBox" LostFocus="OnDetailEdited" Grid.Column="1" Text="{Binding LabelsText, Mode=TwoWay}"
                          PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsPrompt}"
                          AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsLabel}" />
               </Grid>
@@ -201,7 +201,7 @@
           <StackPanel Spacing="6">
             <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
             <Border Classes="board-detail-section">
-              <TextBox x:Name="DetailNotesBox" Text="{Binding Notes, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+              <TextBox x:Name="DetailNotesBox" LostFocus="OnDetailEdited" Text="{Binding Notes, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
                        PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesPrompt}"
                        AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
             </Border>

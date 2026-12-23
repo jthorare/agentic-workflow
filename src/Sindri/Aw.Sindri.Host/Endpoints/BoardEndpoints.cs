@@ -134,6 +134,11 @@ internal static class BoardEndpoints
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
         });
+        _ = group.MapPost("/board-cards/details", static async Task<IResult> (SetBoardCardDetailsRequest request, string? fence, IService<SetBoardCardDetailsRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
+        });
         _ = group.MapPost("/board-cards/hands-off", static async Task<IResult> (SetBoardCardHandsOffRequest request, string? fence, IService<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);

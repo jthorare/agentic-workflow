@@ -136,6 +136,18 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         }
     }
 
+    private void OnDetailEdited(object? sender, RoutedEventArgs e) => SaveDetails();
+
+    private void OnPriorityChanged(object? sender, SelectionChangedEventArgs e) => SaveDetails();
+
+    private void SaveDetails()
+    {
+        if (CurrentCard is { } card)
+        {
+            _ = Hub?.SaveDetails(card, CancellationToken.None);
+        }
+    }
+
     private async void OnHandsOffChanged(object? sender, RoutedEventArgs e)
     {
         if (sender is ToggleSwitch toggle && CurrentCard is { } card)
