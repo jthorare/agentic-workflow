@@ -37,6 +37,26 @@ public sealed class HomeFlowTests
         await _rig.Until(() => home.IsLive);
     });
 
+    // Removing the phone on the computer ends the event stream. No time passes here, so no probe on a timer can be what notices.
+    [Fact]
+    public void A_removed_phone_shows_access_ended_at_once_and_keeps_nothing_it_had_read()
+    {
+        _rig.Sindri.On("GET /sindri/events", string.Empty);
+        _rig.Sindri.PausedRoute = "GET /sindri/events";
+        Flow(async home =>
+        {
+            await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
+            _rig.Http.RevokeAll();
+            _rig.Sindri.Resume.SetResult();
+            var ended = await _rig.Until<FailureViewModel>();
+            Assert.Equal("This phone's access ended", ended.Title);
+
+            await ended.Buttons[0].Tap.Run();
+
+            Assert.NotSame(home, await _rig.Until<HomeViewModel>());
+        });
+    }
+
     [Fact]
     public void Coming_back_soon_probes_the_link_and_keeps_the_screen() => Flow(async home =>
     {

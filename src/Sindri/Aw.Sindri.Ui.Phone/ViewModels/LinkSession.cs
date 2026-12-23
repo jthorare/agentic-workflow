@@ -145,6 +145,10 @@ internal sealed partial class LinkSession
         }
     }
 
+    /// <summary>Probes a computer's live link now.</summary>
+    /// <param name="computer">Which computer.</param>
+    internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();
+
     /// <summary>The app is back: the connected computer is probed, or dialled again when the lock closed it. It never pairs and never asks for a password.</summary>
     internal void Resume()
     {

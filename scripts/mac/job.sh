@@ -68,14 +68,14 @@ walk_app() {
         wait) drive wait-for --state visible --name "$arg" ;;
         see) drive wait-for --state visible --contains "$arg" ;;
         type) drive type --name "${arg%%=*}" --value "${arg#*=}" --replace ;;
-        shot) sleep 1; xcrun simctl io "$u" screenshot "$O/shots/walk-$arg.png" ;;
+        shot) sleep 1; sim_shot "$u" "$O/shots/walk-$arg.png" ;;
         *) echo "no such step" >"$O/walk.err"; false ;;
-      esac >>"$O/walk.log" 2>"$O/walk.err" || why=$(tail -n 1 "$O/walk.err")
+      esac >>"$O/walk.log" 2>"$O/walk.err" || { why=$(tail -n 1 "$O/walk.err"); why=${why:-it failed}; }
       [ "$verb" != screen ] || [ ! -s "$O/walk.err" ] || why=$(tail -n 1 "$O/walk.err")
       [ -n "$why" ] || continue
     fi
     problem "Walk, line $line, \`$(quoted "$verb $arg" 80)\`: \`$(quoted "${why:-it failed}" 200)\`"
-    xcrun simctl io "$u" screenshot "$O/shots/walk-stopped.png" >/dev/null 2>&1; break
+    sim_shot "$u" "$O/shots/walk-stopped.png" 2>/dev/null; break
   done 3<"$f"
   unset SIMCTL_CHILD_AW_UI_DRIVER SIMCTL_CHILD_AW_UI_DRIVER_DIR
 }
@@ -85,7 +85,7 @@ rm -f "$O/box-error.txt" "$O/box-error.detail" "$O/build.exit" "$O/verdict"
 if [ "$(cat "$MACBOX/src.sha" 2>/dev/null)" != "$sha" ] || [ ! -d "$SRC" ]; then
   step "checkout"
   rm -rf "$SRC" "$MACBOX/src.sha"; mkdir -p "$SRC"
-  git_ -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || box_error "could not write the tree of $sha"
+  m=$(aw_unpack "$CLONE" "$sha" "$SRC") || box_error "could not write the tree of $sha" "$m"
   echo "$sha" >"$MACBOX/src.sha"
 fi
 sandbox_holds "$O/tests" || box_error "Seatbelt does not stop a job from reading a denied folder (sandbox-exec). Nothing ran."
@@ -146,7 +146,7 @@ if did build; then
         sleep "$settle"
         # a simulator app is a process of this Mac. ps, not kill -0: it also sees a process of another user
         if ! ps -p "$pid" >/dev/null 2>&1; then problem "The app closed by itself on the screen $s."; continue; fi
-        xcrun simctl io "$u" screenshot "$O/shots/$s.png" >/dev/null 2>&1 || { problem "No picture of the screen $s."; continue; }
+        sim_shot "$u" "$O/shots/$s.png" 2>/dev/null || { problem "No picture of the screen $s."; continue; }
         if python3 -I "$HERE/report.py" blank "$O/shots/$s.png"; then problem "The screen $s looks blank."; fi
       done
       [ "$walk" = 0 ] || walk_app

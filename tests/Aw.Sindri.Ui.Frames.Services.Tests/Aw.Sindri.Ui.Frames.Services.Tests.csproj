@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The System page's Services card and the cards that share its rows. -->
+  <Import Project="../Aw.Sindri.Ui.Frames.props" />
+  <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Frames.SystemPage.Tests/Views/ScreenshotPixels.cs" Link="Shared/ScreenshotPixels.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Frames.SystemPage.Tests/Views/SystemPageFrames.cs" Link="Shared/SystemPageFrames.cs" />
+  </ItemGroup>
+</Project>
