@@ -264,7 +264,7 @@ On each mission, card and PR ledger event the service calls `Scheduler.Next(stat
 
 ### PR 4: Mission agent session and its tools
 
-Start planning launches one agent session for the mission, the way the Mate starts. MCP tools: `mission_ask`, `mission_default`, `mission_propose_plan`, `mission_post_review`. Sindri stores questions, decisions and defaults, so a restarted agent is briefed from them. An answer is typed into the session and recorded. The proposed plan passes the same graph and scope rules as a packet. The session ends when the mission is done or cancelled. Size L. Needs: PR 3. Built after PR 5 and one real packet run by CLI. It is an ordinary session launch with its own secret, never `human:mate`, in the sandbox: it cannot read the owner token and cannot push. It has a read-only copy of the repo, its run area and the mission tools. An answer counts as yours only when it comes from the question card or a call proven to be yours. Whatever the agent writes down itself, even your typed words, is an agent default. The card stays until you answer it or press Clear. Each review verdict stores the review file and its hash, and only this mission's launch may post it. An open question makes a Needs You row. When a session switches a card to on its own, a Needs You row says which one. `mission_post_review` takes a one-line reason, shown beside the verdict. `mission_propose_plan` takes an optional `fixStage`, which must name a new stage of that revision. A `fixStage` that needs an unmerged stage is refused, because it could not merge while main is red. Suggested merge when this plan runs as a mission: needs me (agent default). Rollback: Turn off `missions.agent: false`; missions come only from imported packets.
+Start planning launches one agent session for the mission, the way the Mate starts. MCP tools: `mission_ask`, `mission_default`, `mission_propose_plan`, `mission_post_review`. Sindri stores questions, decisions and defaults, so a restarted agent is briefed from them. An answer is typed into the session and recorded. The proposed plan passes the same graph and scope rules as a packet. The session ends when the mission is done or cancelled. Size L. Needs: PR 3. Built after PR 5 and one real packet run by CLI. It is an ordinary session launch with its own secret, never `human:mate`, in the sandbox: it cannot read the owner token and cannot push. It has a read-only copy of the repo, its run area and the mission tools. An answer counts as yours only when it comes from the question card or a call proven to be yours. Whatever the agent writes down itself, even your typed words, is an agent default. The card stays until you answer it or press Clear. Each review verdict stores the review file and its hash, and only this mission's launch may post it. An open question makes a Needs You row. When a session switches a card to on its own, a Needs You row names the card and the agent that switched it, and has Undo, which sets it back to needs me. After the merge intent, Undo says it is too late. `mission_post_review` takes a one-line reason, shown beside the verdict. `mission_propose_plan` takes an optional `fixStage`, which must name a new stage of that revision. A `fixStage` that needs an unmerged stage is refused, because it could not merge while main is red. Suggested merge when this plan runs as a mission: needs me (agent default). Rollback: Turn off `missions.agent: false`; missions come only from imported packets.
 
 | path:line | change |
 |---|---|
@@ -493,101 +493,103 @@ Exit check: every finding is an issue in the repo's tracker, and a merged fix or
 | TP-64 | mission_agent_cannot_push | Ph4 |
 | TP-65 | fix_stage_must_name_a_new_stage | Ph4 |
 | TP-66 | fix_stage_with_an_unmerged_dependency_is_refused | Ph4 |
-| TP-67 | approve_creates_one_board_and_one_card_per_stage, approve_twice_creates_none | Ph5 |
-| TP-68 | drift_in_other_stage_scope_holds | Ph5 |
-| TP-69 | drift_elsewhere_is_noted | Ph5 |
-| TP-70 | failed_run_then_retry_is_attempt_2 | Ph5 |
-| TP-71 | stage_run_without_sandbox_is_refused | Ph5 |
-| TP-72 | stage_launch_is_added_to_the_card_session_list | Ph5 |
-| TP-73 | two_stages_in_one_wave_build_their_own_stage | Ph5 |
-| TP-74 | review_runs_in_its_own_launch | Ph5 |
-| TP-75 | child_launch_is_recorded | Ph5 |
-| TP-76 | ready_needs_me_stage_makes_a_needs_you_row | Ph5 |
-| TP-77 | held_and_failed_stages_make_rows | Ph5 |
-| TP-78 | stage_agent_gh_merge_is_denied | Ph5 |
-| TP-79 | approving_a_revision_adds_only_the_new_cards | Ph5 |
-| TP-80 | approved_fix_stage_gets_a_card_and_starts_on_red_main | Ph5 |
-| TP-81 | wave_toggle_sets_all_cards | Ph6 |
-| TP-82 | card_differs_shows_mixed | Ph6 |
-| TP-83 | suggestion_is_shown_and_not_applied | Ph6 |
-| TP-84 | stale_version_is_refused_and_reloaded | Ph6 |
-| TP-85 | merged_cards_have_no_switch | Ph6 |
-| TP-86 | card_shows_who_set_the_switch | Ph6 |
-| TP-87 | stage_row_opens_with_scope_proof_review_pr | Ph6 |
-| TP-88 | five_verdicts_and_disagreements_show | Ph6 |
-| TP-89 | on_its_own_is_disabled_with_reason_until_5222 | Ph6 |
-| TP-90 | approve_with_needs_work_is_allowed_and_shown | Ph6 |
-| TP-91 | keyboard_only_toggle | Ph6 |
-| TP-92 | aw-ui-driver before and after shots at 1000 and 1728 | Ph6 |
-| TP-93 | approve_waits_for_running_reviews | Ph6 |
-| TP-94 | failed_lens_shows_not_run | Ph6 |
-| TP-95 | phone_390_review_page_no_sideways_scroll | Ph6 |
-| TP-96 | review_page_loading_and_load_error | Ph6 |
-| TP-97 | header_and_who_merges_counts_match_the_cards | Ph6 |
-| TP-98 | fix_revision_can_be_approved_without_the_five_reviews | Ph6 |
-| TP-99 | question_card_answers_and_clears | Ph7 |
-| TP-100 | typed_answer_keeps_the_card_and_marks_the_agent_record | Ph7 |
-| TP-101 | update_rows_follow_events | Ph7 |
-| TP-102 | pane_hide_is_remembered_per_mission | Ph7 |
-| TP-103 | phone_width_390_shows_card_without_sideways_scroll | Ph7 |
-| TP-104 | aw-ui-driver before and after shots at 390, 1000 and 1728 | Ph7 |
-| TP-105 | new_mission_form_starts_planning | Ph7 |
-| TP-106 | refused_import_shows_the_reason | Ph7 |
-| TP-107 | each_option_names_its_effect_on_the_stage | Ph7 |
-| TP-108 | keyboard_only_answer_from_the_terminal | Ph7 |
-| TP-109 | phone_keyboard_open_keeps_reply_visible | Ph7 |
-| TP-110 | chat_loading_and_load_error | Ph7 |
-| TP-111 | phone_terminal_takes_no_input | Ph7 |
-| TP-112 | open_in_rex_focuses_the_mission_session | Ph7 |
-| TP-113 | draft_fix_stage_makes_a_revision_to_approve | Ph7 |
-| TP-114 | planning_header_cancel_opens_the_dialog | Ph7 |
-| TP-115 | draft_fix_stage_starts_a_stopped_or_missing_agent | Ph7 |
-| TP-116 | no_draft_button_when_the_agent_is_off | Ph7 |
-| TP-117 | mission_board_is_listed_under_missions | Ph8 |
-| TP-118 | done_or_cancelled_mission_archives_its_board | Ph8 |
-| TP-119 | mission_board_cannot_be_deleted | Ph8 |
-| TP-120 | card_without_mission_has_no_chip | Ph8 |
-| TP-121 | board_api_golden_updated | Ph8 |
-| TP-122 | cancel_dialog_default_is_keep | Ph8 |
-| TP-123 | cancel_names_an_in_flight_merge | Ph8 |
-| TP-124 | archived_mission_opens_read_only | Ph8 |
-| TP-125 | each_state_has_its_line_and_action | Ph8 |
-| TP-126 | keyboard_only_board_strip | Ph8 |
-| TP-127 | phone_390_board_no_sideways_scroll | Ph8 |
-| TP-128 | each_state_line_is_shown_verbatim | Ph8 |
-| TP-129 | missing_screens_hide_their_buttons | Ph8 |
-| TP-130 | red_main_banner_and_disabled_resume | Ph8 |
-| TP-131 | list_entry_status_per_phase | Ph8 |
-| TP-132 | stage_launch_is_recorded_as_author | Ph9 |
-| TP-133 | fix_launch_on_an_open_pr_is_recorded_as_fixer | Ph9 |
-| TP-134 | builder_session_cannot_clear_its_own_review | Ph9 |
-| TP-135 | review_result_is_bound_to_head_and_diff | Ph9 |
-| TP-136 | commit_from_an_unrecorded_session_holds | Ph9 |
-| TP-137 | each_missing_gate_makes_a_needs_you_row_and_no_merge (table) | Ph10 |
-| TP-138 | flip_before_intent_no_merge; flip_after_intent_is_told_too_late | Ph10 |
-| TP-139 | cancel_vs_merge same two orders | Ph10 |
-| TP-140 | crash_after_forge_call_reads_the_PR_first | Ph10 |
-| TP-141 | head_moved_409_restarts_the_gate | Ph10 |
-| TP-142 | red_main_stops_starts_and_merges | Ph10 |
-| TP-143 | resume_refused_while_base_red_and_allowed_when_green | Ph10 |
-| TP-144 | session_set_switch_merges_under_the_same_gates | Ph10 |
-| TP-145 | merge_intent_records_who_set_the_switch | Ph10 |
-| TP-146 | setter_that_later_worked_on_the_card_counts_as_needs_me | Ph10 |
-| TP-147 | receipt_with_findings_does_not_merge | Ph10 |
-| TP-148 | missing_review_result_holds | Ph10 |
-| TP-149 | stage_proof_must_name_the_head | Ph10 |
-| TP-150 | zero_or_pending_base_checks_hold | Ph10 |
-| TP-151 | gate_path_change_needs_the_owner | Ph10 |
-| TP-152 | tlc_gates_step_includes_the_review_result | Ph10 |
-| TP-153 | proof_gate_passes_through_the_real_host_registration | Ph10 |
-| TP-154 | stage_run_writes_evidence_per_acceptance_item | Ph10 |
-| TP-155 | resume_stays_locked_with_zero_or_pending_base_checks | Ph10 |
-| TP-156 | builder_cannot_mark_its_own_evidence_passed | Ph10 |
-| TP-157 | non_mission_pr_proof_is_unavailable | Ph10 |
-| TP-158 | each_missing_piece_shows_its_reason_on_the_card | Ph10 |
-| TP-159 | not_done_until_both_checks_pass | Ph11 |
-| TP-160 | a_miss_needs_an_owner_note | Ph11 |
-| TP-161 | bug_sweep_start_waits_for_performance | Ph11 |
-| TP-162 | Performance sweep: every data or interactive surface has a measured time in the real app at or under its budget. A miss passes only when the owner accepts it in writing (a D-number). | Ph12 |
-| TP-163 | Bug sweep: every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. A second walk of every surface finds nothing new. | Ph13 |
+| TP-67 | switch_row_names_card_and_agent_and_undo_sets_needs_me | Ph4 |
+| TP-68 | undo_after_merge_intent_says_too_late | Ph4 |
+| TP-69 | approve_creates_one_board_and_one_card_per_stage, approve_twice_creates_none | Ph5 |
+| TP-70 | drift_in_other_stage_scope_holds | Ph5 |
+| TP-71 | drift_elsewhere_is_noted | Ph5 |
+| TP-72 | failed_run_then_retry_is_attempt_2 | Ph5 |
+| TP-73 | stage_run_without_sandbox_is_refused | Ph5 |
+| TP-74 | stage_launch_is_added_to_the_card_session_list | Ph5 |
+| TP-75 | two_stages_in_one_wave_build_their_own_stage | Ph5 |
+| TP-76 | review_runs_in_its_own_launch | Ph5 |
+| TP-77 | child_launch_is_recorded | Ph5 |
+| TP-78 | ready_needs_me_stage_makes_a_needs_you_row | Ph5 |
+| TP-79 | held_and_failed_stages_make_rows | Ph5 |
+| TP-80 | stage_agent_gh_merge_is_denied | Ph5 |
+| TP-81 | approving_a_revision_adds_only_the_new_cards | Ph5 |
+| TP-82 | approved_fix_stage_gets_a_card_and_starts_on_red_main | Ph5 |
+| TP-83 | wave_toggle_sets_all_cards | Ph6 |
+| TP-84 | card_differs_shows_mixed | Ph6 |
+| TP-85 | suggestion_is_shown_and_not_applied | Ph6 |
+| TP-86 | stale_version_is_refused_and_reloaded | Ph6 |
+| TP-87 | merged_cards_have_no_switch | Ph6 |
+| TP-88 | card_shows_who_set_the_switch | Ph6 |
+| TP-89 | stage_row_opens_with_scope_proof_review_pr | Ph6 |
+| TP-90 | five_verdicts_and_disagreements_show | Ph6 |
+| TP-91 | on_its_own_is_disabled_with_reason_until_5222 | Ph6 |
+| TP-92 | approve_with_needs_work_is_allowed_and_shown | Ph6 |
+| TP-93 | keyboard_only_toggle | Ph6 |
+| TP-94 | aw-ui-driver before and after shots at 1000 and 1728 | Ph6 |
+| TP-95 | approve_waits_for_running_reviews | Ph6 |
+| TP-96 | failed_lens_shows_not_run | Ph6 |
+| TP-97 | phone_390_review_page_no_sideways_scroll | Ph6 |
+| TP-98 | review_page_loading_and_load_error | Ph6 |
+| TP-99 | header_and_who_merges_counts_match_the_cards | Ph6 |
+| TP-100 | fix_revision_can_be_approved_without_the_five_reviews | Ph6 |
+| TP-101 | question_card_answers_and_clears | Ph7 |
+| TP-102 | typed_answer_keeps_the_card_and_marks_the_agent_record | Ph7 |
+| TP-103 | update_rows_follow_events | Ph7 |
+| TP-104 | pane_hide_is_remembered_per_mission | Ph7 |
+| TP-105 | phone_width_390_shows_card_without_sideways_scroll | Ph7 |
+| TP-106 | aw-ui-driver before and after shots at 390, 1000 and 1728 | Ph7 |
+| TP-107 | new_mission_form_starts_planning | Ph7 |
+| TP-108 | refused_import_shows_the_reason | Ph7 |
+| TP-109 | each_option_names_its_effect_on_the_stage | Ph7 |
+| TP-110 | keyboard_only_answer_from_the_terminal | Ph7 |
+| TP-111 | phone_keyboard_open_keeps_reply_visible | Ph7 |
+| TP-112 | chat_loading_and_load_error | Ph7 |
+| TP-113 | phone_terminal_takes_no_input | Ph7 |
+| TP-114 | open_in_rex_focuses_the_mission_session | Ph7 |
+| TP-115 | draft_fix_stage_makes_a_revision_to_approve | Ph7 |
+| TP-116 | planning_header_cancel_opens_the_dialog | Ph7 |
+| TP-117 | draft_fix_stage_starts_a_stopped_or_missing_agent | Ph7 |
+| TP-118 | no_draft_button_when_the_agent_is_off | Ph7 |
+| TP-119 | mission_board_is_listed_under_missions | Ph8 |
+| TP-120 | done_or_cancelled_mission_archives_its_board | Ph8 |
+| TP-121 | mission_board_cannot_be_deleted | Ph8 |
+| TP-122 | card_without_mission_has_no_chip | Ph8 |
+| TP-123 | board_api_golden_updated | Ph8 |
+| TP-124 | cancel_dialog_default_is_keep | Ph8 |
+| TP-125 | cancel_names_an_in_flight_merge | Ph8 |
+| TP-126 | archived_mission_opens_read_only | Ph8 |
+| TP-127 | each_state_has_its_line_and_action | Ph8 |
+| TP-128 | keyboard_only_board_strip | Ph8 |
+| TP-129 | phone_390_board_no_sideways_scroll | Ph8 |
+| TP-130 | each_state_line_is_shown_verbatim | Ph8 |
+| TP-131 | missing_screens_hide_their_buttons | Ph8 |
+| TP-132 | red_main_banner_and_disabled_resume | Ph8 |
+| TP-133 | list_entry_status_per_phase | Ph8 |
+| TP-134 | stage_launch_is_recorded_as_author | Ph9 |
+| TP-135 | fix_launch_on_an_open_pr_is_recorded_as_fixer | Ph9 |
+| TP-136 | builder_session_cannot_clear_its_own_review | Ph9 |
+| TP-137 | review_result_is_bound_to_head_and_diff | Ph9 |
+| TP-138 | commit_from_an_unrecorded_session_holds | Ph9 |
+| TP-139 | each_missing_gate_makes_a_needs_you_row_and_no_merge (table) | Ph10 |
+| TP-140 | flip_before_intent_no_merge; flip_after_intent_is_told_too_late | Ph10 |
+| TP-141 | cancel_vs_merge same two orders | Ph10 |
+| TP-142 | crash_after_forge_call_reads_the_PR_first | Ph10 |
+| TP-143 | head_moved_409_restarts_the_gate | Ph10 |
+| TP-144 | red_main_stops_starts_and_merges | Ph10 |
+| TP-145 | resume_refused_while_base_red_and_allowed_when_green | Ph10 |
+| TP-146 | session_set_switch_merges_under_the_same_gates | Ph10 |
+| TP-147 | merge_intent_records_who_set_the_switch | Ph10 |
+| TP-148 | setter_that_later_worked_on_the_card_counts_as_needs_me | Ph10 |
+| TP-149 | receipt_with_findings_does_not_merge | Ph10 |
+| TP-150 | missing_review_result_holds | Ph10 |
+| TP-151 | stage_proof_must_name_the_head | Ph10 |
+| TP-152 | zero_or_pending_base_checks_hold | Ph10 |
+| TP-153 | gate_path_change_needs_the_owner | Ph10 |
+| TP-154 | tlc_gates_step_includes_the_review_result | Ph10 |
+| TP-155 | proof_gate_passes_through_the_real_host_registration | Ph10 |
+| TP-156 | stage_run_writes_evidence_per_acceptance_item | Ph10 |
+| TP-157 | resume_stays_locked_with_zero_or_pending_base_checks | Ph10 |
+| TP-158 | builder_cannot_mark_its_own_evidence_passed | Ph10 |
+| TP-159 | non_mission_pr_proof_is_unavailable | Ph10 |
+| TP-160 | each_missing_piece_shows_its_reason_on_the_card | Ph10 |
+| TP-161 | not_done_until_both_checks_pass | Ph11 |
+| TP-162 | a_miss_needs_an_owner_note | Ph11 |
+| TP-163 | bug_sweep_start_waits_for_performance | Ph11 |
+| TP-164 | Performance sweep: every data or interactive surface has a measured time in the real app at or under its budget. A miss passes only when the owner accepts it in writing (a D-number). | Ph12 |
+| TP-165 | Bug sweep: every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. A second walk of every surface finds nothing new. | Ph13 |
 
