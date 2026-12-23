@@ -133,23 +133,6 @@ public sealed class SetupViewModelTests
         Assert.Equal(("Run hello-sindri", "Done"), (Step(setup, "first-workflow").Title, Step(setup, "first-workflow").ChipWord));
     }
 
-    private const string UnreadableFix = "The profile file is there but can't be read; check its permissions.";
-
-    internal static System.Text.Json.Nodes.JsonNode UnreadableProfile()
-    {
-        var list = Golden("first-run");
-        foreach (var (step, why) in (ReadOnlySpan<(string, string)>)[
-            ("repo", "Sindri couldn't read your profile, so it can't tell which repositories are added."),
-            ("profile", "Sindri couldn't read your profile."),
-            ("agent", "Sindri couldn't read your profile, so it can't tell which agent runs workflows."),
-            ("first-workflow", "Sindri couldn't read your profile, so it can't run a workflow.")])
-        {
-            list = WithFailure(list, step, why, why, UnreadableFix);
-        }
-
-        return list;
-    }
-
     [Fact]
     public async Task An_unreadable_profile_says_its_fix_once_for_the_page_and_on_no_step()
     {

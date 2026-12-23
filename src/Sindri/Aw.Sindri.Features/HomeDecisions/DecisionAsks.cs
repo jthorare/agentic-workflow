@@ -94,7 +94,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
     private async ValueTask<Result<AskedQuestion?>> Question(HomeDecision decision, CancellationToken cancellationToken)
     {
         var surface = decision.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal));
-        if (surface is null || QuestionRef.Of(surface.Ref) is not { } asks)
+        if (surface is null || WorkflowQuestionRef.Of(surface.Ref) is not { } asks)
         {
             return Results.Success<AskedQuestion?>(value: null);
         }
@@ -173,7 +173,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         return TargetOf(BaseTarget(decision, question?.Ref), item, branch.Value, card);
     }
 
-    private static HomeAskTarget BaseTarget(HomeDecision decision, QuestionRef? asked)
+    private static HomeAskTarget BaseTarget(HomeDecision decision, WorkflowQuestionRef? asked)
     {
         var surface = PrimarySurface(decision);
         var source = surface?.Source ?? HomeDecisionReconcile.SourceName;

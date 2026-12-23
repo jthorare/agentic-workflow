@@ -9,11 +9,6 @@ nodes:
     config:
       connection: "github:work"
       event: "github.pr.merged"
-  - id: read_card
-    type: board_card
-    title: Read bound board card
-    config:
-      pr: "{{pr_merged.repo}}#{{pr_merged.number}}"
   - id: post_merge_check
     type: meta_gate_run
     title: Run aw-meta post-merge check
@@ -25,7 +20,23 @@ nodes:
     type: board_settle
     title: Settle board card and clean worktrees
     config:
-      cardId: "{{read_card.cardId}}"
+      cardId: "{{pr_merged.repo}}#{{pr_merged.number}}"
+  # most merged pull requests have no card: board_settle then answers with an empty id and the run ends here
+  - id: has_card
+    type: condition
+    title: The pull request has a card
+    config:
+      when: 'settle_card.cardId != ""'
+  - id: read_card
+    type: board_card
+    title: Read the settled card
+    config:
+      cardId: "{{settle_card.cardId}}"
+  - id: has_issue
+    type: condition
+    title: The card has a Linear issue
+    config:
+      when: "exists(read_card.issueKey)"
   - id: move_done
     type: linear_move_state
     title: Move Linear issue to Done
@@ -39,8 +50,6 @@ nodes:
       body: "aw-meta check reported: {{post_merge_check.detail}}"
 edges:
   - from: pr_merged
-    to: read_card
-  - from: read_card
     to: post_merge_check
   - from: post_merge_check
     to: settle_card
@@ -52,4 +61,12 @@ edges:
     to: notify_failed
     output: failed
   - from: settle_card
+    to: has_card
+  - from: has_card
+    to: read_card
+    output: "true"
+  - from: read_card
+    to: has_issue
+  - from: has_issue
     to: move_done
+    output: "true"

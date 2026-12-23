@@ -45,18 +45,58 @@ public sealed class BoardSettlerTests
     [InlineData("open")]
     [InlineData("closed")]
     [InlineData("source down")]
-    public async Task A_pr_no_stored_record_says_merged_is_refused_whatever_the_trigger_says(string record)
+    public async Task A_start_by_hand_is_refused_until_a_stored_record_says_the_pr_merged(string record)
     {
         using var rig = await BoardSettleRig.Start();
-        var (card, run) = await Ready(rig);
+        await rig.Activate();
+        var card = await rig.Card();
+        var run = await rig.Run(BoardSettleRig.ManualStart(card));
         var tree = await rig.Tree();
-        rig.Pulls.Trusted = !string.Equals(record, "source down", StringComparison.Ordinal);
-        rig.Pulls.Set(BoardSettleRig.Pr, string.Equals(record, "closed", StringComparison.Ordinal) ? false : null);
+        Stored(rig, record);
 
         var refused = await rig.Settle(run, card);
 
         await Untouched(rig, card, refused.IsError ? refused.Error : null, SindriErrors.GraphBlockFailed.Code);
         Assert.True(Directory.Exists(tree.Path));
+    }
+
+    // why: the merge event starts the run at once; the stored PR record only learns of the merge at the next GitHub sync (issue 5849)
+    [Theory]
+    [InlineData("open")]
+    [InlineData("source down")]
+    public async Task The_merge_event_settles_the_card_before_the_stored_record_says_merged(string record)
+    {
+        using var rig = await BoardSettleRig.Start();
+        await rig.Activate();
+        var card = await rig.Card();
+        var tree = await rig.Tree("feat/squashed");
+        var head = await rig.Trees.SquashMerge(tree.Path, "feat/squashed", Token);
+        var run = await rig.Run(BoardSettleRig.PullEvent(headSha: head));
+        Stored(rig, record);
+
+        var settled = await rig.Settle(run, card);
+
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        Assert.False(Directory.Exists(tree.Path));
+        Assert.Equal("Done", await rig.Column(card));
+    }
+
+    [Fact]
+    public async Task A_record_that_says_closed_without_a_merge_is_not_overruled_by_the_event()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        Stored(rig, "closed");
+
+        var refused = await rig.Settle(run, card);
+
+        await Untouched(rig, card, refused.IsError ? refused.Error : null, SindriErrors.GraphBlockFailed.Code);
+    }
+
+    private static void Stored(BoardSettleRig rig, string record)
+    {
+        rig.Pulls.Trusted = !string.Equals(record, "source down", StringComparison.Ordinal);
+        rig.Pulls.Set(BoardSettleRig.Pr, string.Equals(record, "closed", StringComparison.Ordinal) ? false : null);
     }
 
     [Fact]
