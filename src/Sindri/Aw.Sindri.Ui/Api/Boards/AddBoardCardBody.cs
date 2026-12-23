@@ -6,4 +6,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Column">The column to place it in, or null for the board's first column.</param>
 /// <param name="LocalKey">Optional stable caller key for idempotent local card creation (e.g. 'pr:owner/name#42').</param>
 /// <param name="PrimaryPr">Optional primary PR ('owner/name#42') to bind on the same call.</param>
-internal sealed record AddBoardCardBody(string Board, string Title, string? Column = null, string? LocalKey = null, string? PrimaryPr = null);
+/// <param name="TitleMayNameIssue">True for the add box: a title that is only an issue key or link makes that issue's card.</param>
+internal sealed record AddBoardCardBody(string Board, string Title, string? Column = null, string? LocalKey = null, string? PrimaryPr = null, bool TitleMayNameIssue = false);

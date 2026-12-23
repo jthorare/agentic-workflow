@@ -39,7 +39,11 @@ internal static class PhoneFixtures
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
+        ["6b-boards-left-behind"] = () => PhoneCardFixtures.LeftBehind(Home(LinkState.Connected(7415))),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
+        ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)),
+        ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)), "That question has changed. Read it again, then answer."),
+        ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["6c-card"] = () => Opened(PhoneCardFixtures.Terminal),
@@ -54,11 +58,13 @@ internal static class PhoneFixtures
         }),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
-        ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", older: true),
+        ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
+        ["9-mate"] = () => Home(LinkState.Connected(7415), "Mate"),
+        ["9b-mate-restart"] = MateAsking,
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
-        ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", empty: true),
-        ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), empty: true),
-        ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", empty: true),
+        ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
+        ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), sample: new Sample(Empty: true)),
+        ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Empty: true)),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
         ["5.2-refused"] = () => Failure(LinkFailure.ConnectionRefused),
         ["5.3-unreachable"] = () => Failure(LinkFailure.Unreachable),
@@ -83,6 +89,7 @@ internal static class PhoneFixtures
         ["11d-other-install-key-off"] = () => Told(KeyRemovalText.OffOther(_studio)),
         ["11e-other-install-key-maybe"] = () => Told(KeyRemovalText.MaybeOnOther(_studio, KeyRemovalText.Stopped)),
         ["L1-locked"] = () => new LockViewModel("Touch ID", asks: true, static _ => Task.CompletedTask),
+        ["L1b-locked-passcode-only"] = () => new LockViewModel(IAppLock.Passcode, asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Touch ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
     };
@@ -118,10 +125,17 @@ internal static class PhoneFixtures
         return view;
     }
 
+    private static HomeViewModel MateAsking()
+    {
+        var home = Home(LinkState.Connected(7415), "Mate");
+        ((Phone.Mate.PhoneMateViewModel)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Act.Execute(parameter: null);
+        return home;
+    }
+
     // The page of one card, with what its agent said and did.
     private static HomeViewModel Opened(string replies, string card = "card_1", Action<CardTalk>? then = null)
     {
-        var home = Home(LinkState.Connected(7415), replies: replies);
+        var home = Home(LinkState.Connected(7415), sample: new Sample(Replies: replies));
         var boards = (BoardsViewModel)home.Pages[0].Model;
         boards.Panes.Pick(card);
         if (boards.Panes.Beside is [PhoneBoardCard { Talk: { } talk }])
@@ -132,13 +146,17 @@ internal static class PhoneFixtures
         return home;
     }
 
-    private static HomeViewModel Home(LinkState state, string tab = "Boards", bool empty = false, string replies = "{}", bool older = false)
+    // What the made-up computer answers.
+    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false);
+
+    private static HomeViewModel Home(LinkState state, string tab = "Boards", Sample? sample = null)
     {
+        sample ??= new Sample();
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned(empty, replies)), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, k.Label == "Wall" ? CannedWall(context, older) : k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample.Older) ?? k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -148,6 +166,14 @@ internal static class PhoneFixtures
         home.Follow(state);
         return home;
     }
+
+    // The tabs that would reach the computer draw made-up data instead.
+    private static IPhoneTab? SampleTab(string label, PhoneTabContext context, bool older) => label switch
+    {
+        "Wall" => CannedWall(context, older),
+        "Mate" => MateFixtures.Running(),
+        _ => null,
+    };
 
     // A tap that didn't count, with its reason under the cards.
     private static HomeViewModel NotSent(HomeViewModel home, string why)
@@ -211,7 +237,7 @@ internal static class PhoneFixtures
     }
 
     // Sindri's answers to the tabs, with made-up cards like the mockups'.
-    private sealed class Canned(bool empty, string replies) : HttpMessageHandler
+    private sealed class Canned(bool empty, bool offers, string replies) : HttpMessageHandler
     {
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
@@ -229,16 +255,17 @@ internal static class PhoneFixtures
             (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}]}""",
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
+            (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
             _ => Body(path),
         };
 
         private static string Card(string id, string title, string key, string pr, string ci) =>
-            $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},{{{PhoneCardFixtures.RunOf(id)}}}"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";
+            $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},{{{PhoneCardFixtures.RunOf(id)}}}"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","radar":{{{(string.Equals(id, "card_1", StringComparison.Ordinal) ? "\"ready_merge\"" : "null")}}},"conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";
 
         private static string Body(string path) => path switch
         {
             "/sindri/boards" => $$$"""{"boards":[{{{Row}}}]}""",
-            "/sindri/boards/brd_1" => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Card("card_1", "Retry the order export when the bucket is slow", "AW-412", "acme/shop#88", "pass")}}},{{{Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail")}}},{{{PhoneCardFixtures.LongCard}}},{{{PhoneCardFixtures.LongestTitle}}}],"prOnly":[],"leftBehind":0}}""",
+            "/sindri/boards/brd_1" => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Card("card_1", "Retry the order export when the bucket is slow", "AW-412", "acme/shop#88", "pass")}}},{{{Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail")}}},{{{PhoneCardFixtures.LongCard}}},{{{PhoneCardFixtures.LongestTitle}}}],"prOnly":[],"leftBehind":1}}""",
             "/sindri/home" => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":1,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{LimitedRow}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T00:00:00Z"}]}""",
             "/sindri/needs-you" => $$$"""{"rows":[{"id":"decision:DEC-1","kind":"decision","label":"decision","subject":{"kind":"decision","id":"DEC-1"},"item":null,"title":"Approve push to main?","reason":"asked by a session in acme/shop","repo":"shop","urgency":"pulse","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":"Decide","actions":["Decide"],"cli":"x","highRisk":true}],"empty":null,"asOf":{{{AsOf}}}}""",
             "/sindri/decisions" => $$$"""{"decisions":[{"id":"DEC-1","kind":"accept-request","class":"decision","label":"decision","item":null,"itemVersion":0,"repo":"shop","question":"The fix is committed and the checks pass. Push it?","options":[{"id":"accept","label":"Approve","rejectLike":false,"cli":"x"},{"id":"decline","label":"Decline","rejectLike":true,"cli":"y"}],"recommended":"accept","state":"pending","filedBy":"session:cli","filedAt":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"actions":["Decide"],"cli":"x"}],"empty":null,"asOf":{{{AsOf}}}}""",

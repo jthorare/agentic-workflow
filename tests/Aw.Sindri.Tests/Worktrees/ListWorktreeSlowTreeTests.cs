@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
@@ -249,7 +250,7 @@ public sealed class ListWorktreeSlowTreeTests
             using var patience = new CancellationTokenSource(_patience, TimeProvider.System);
             while (_stuck.Count < stuckReads || (quickReads > 0 && (Volatile.Read(ref _returned) < quickReads || clock.Made - clock.Gone != stuckReads)))
             {
-                Assert.False(patience.IsCancellationRequested, $"stuck {_stuck.Count}/{stuckReads}, returned {Volatile.Read(ref _returned)}/{quickReads}, timers made {clock.Made} gone {clock.Gone}");
+                Assert.False(patience.IsCancellationRequested, string.Create(CultureInfo.InvariantCulture, $"stuck {_stuck.Count}/{stuckReads}, returned {Volatile.Read(ref _returned)}/{quickReads}, timers made {clock.Made} gone {clock.Gone}"));
                 await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, TestContext.Current.CancellationToken).ConfigureAwait(false);
             }
 

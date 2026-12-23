@@ -26,6 +26,25 @@ public sealed class NeedsYouOrderTests
     }
 
     [Fact]
+    public void Questions_come_first_newest_first_and_failed_runs_group_by_workflow()
+    {
+        var connection = Waiting("connection:linear:work", NeedsYouKind.Connection, "linear", 1);
+        var oldQuestion = Waiting("question:a@1:1:ask", NeedsYouKind.Question, "a.1:1", 2);
+        var newQuestion = Waiting("question:a@1:2:ask", NeedsYouKind.Question, "a.1:2", 9);
+        var digestOld = Waiting("run-failed:digest@1:1", NeedsYouKind.RunFailed, "digest.1:1", 3);
+        var watchNewest = Waiting("run-failed:watch@1:2", NeedsYouKind.RunFailed, "watch.1:2", 8);
+        var digestNew = Waiting("run-failed:digest@1:2", NeedsYouKind.RunFailed, "digest.1:2", 7);
+        var watchOld = Waiting("run-failed:watch@1:1", NeedsYouKind.RunFailed, "watch.1:1", 4);
+
+        var sorted = NeedsYouOrder.Sort([digestOld, connection, oldQuestion, watchOld, newQuestion, digestNew, watchNewest]);
+
+        Expect.Sequence([newQuestion, oldQuestion, connection, watchNewest, watchOld, digestNew, digestOld], sorted);
+    }
+
+    private static NeedsYouRow Waiting(string id, NeedsYouKind kind, string subject, int minutes) =>
+        Row(id, Urgency.Colour, _t.AddMinutes(minutes)) with { Kind = kind, Subject = new NeedsYouSubject(SubjectKind.WorkflowRun, SubjectId.From(subject)) };
+
+    [Fact]
     public void Compare_is_zero_for_the_same_row_and_antisymmetric()
     {
         var a = Row("decision:DEC-" + new string('a', 32), Urgency.Pulse, _t);

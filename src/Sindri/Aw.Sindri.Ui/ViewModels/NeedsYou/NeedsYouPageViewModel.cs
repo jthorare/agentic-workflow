@@ -202,7 +202,7 @@ internal sealed partial class NeedsYouPageViewModel : ObservableObject
     {
         NeedsYouGroupKind.Decisions => Labels.NeedsYouKindDecision,
         NeedsYouGroupKind.Settings => Labels.NeedsYouKindSettings,
-        NeedsYouGroupKind.Failures => Labels.NeedsYouKindFailure,
+        NeedsYouGroupKind.Failures or NeedsYouGroupKind.FailedRuns => Labels.NeedsYouKindFailure,
         NeedsYouGroupKind.Other => entry.Kind,
         _ => throw new InvalidOperationException("a group the app doesn't know"),
     };

@@ -16,6 +16,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _prompts = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _ownerPrompts = [];
     private readonly HashSet<LaunchId> _tools = [];
     private readonly HashSet<LaunchId> _held = [];
     private readonly HashSet<LaunchId> _waiting = [];
@@ -86,7 +87,18 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <summary>Says <paramref name="launch"/>'s session started a turn from a prompt at <paramref name="at"/> (a skill launch's UserPromptSubmit hook touched its file).</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="at">When.</param>
-    public void Prompt(LaunchId launch, DateTimeOffset at) => _prompts[launch] = at;
+    /// <param name="owner">True for the owner's own prompt, false for a background task's notice.</param>
+    public void Prompt(LaunchId launch, DateTimeOffset at, bool owner = true)
+    {
+        _prompts[launch] = at;
+        if (owner)
+        {
+            _ownerPrompts[launch] = at;
+        }
+    }
+
+    /// <inheritdoc/>
+    public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => _ownerPrompts.TryGetValue(launch, out var at) ? at : PromptedAt(launch);
 
     /// <inheritdoc/>
     public DateTimeOffset? PromptedAt(LaunchId launch) => _prompts.TryGetValue(launch, out var at) ? at : null;
