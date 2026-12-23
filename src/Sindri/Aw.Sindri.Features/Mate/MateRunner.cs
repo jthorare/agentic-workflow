@@ -57,14 +57,15 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
             at = await Started(cancellationToken).ConfigureAwait(false);
         }
 
-        _ = records.Save(record with { Wanted = at.Alive });   // an agent that is already gone is not brought back at the next restart
+        _ = records.Save(record);   // wanted: only the keeper's look records an ended Mate, so one early read can't lose it for good
         return seat.Status(at, port.Value) with { Note = at.Alive ? record.Note : null };
     }
 
     // An agent that refuses the conversation it was told to resume ends within a second or two of its start.
     private async ValueTask<MateSeatState> Settled(CancellationToken cancellationToken)
     {
-        for (var waited = TimeSpan.Zero; waited < Settle; waited += _step)
+        var until = clock.GetUtcNow() + Settle;   // by the clock: a slow host read must not stretch the wait
+        while (clock.GetUtcNow() < until)
         {
             await Task.Delay(_step, clock, cancellationToken).ConfigureAwait(false);
             if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: false } ended)
@@ -78,5 +79,5 @@ internal sealed class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateS
 
     // Right after a start: a host that does not answer is no sign that the new agent ended, so it counts as up and no second one is started.
     private async ValueTask<MateSeatState> Started(CancellationToken cancellationToken) =>
-        await seat.Confirm(cancellationToken).ConfigureAwait(false) ?? new MateSeatState(Exists: true, Alive: true);
+        await seat.Confirm(cancellationToken).ConfigureAwait(false) ?? MateSeatState.Unseen;
 }
