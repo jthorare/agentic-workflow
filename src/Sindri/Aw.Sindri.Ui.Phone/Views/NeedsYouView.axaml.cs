@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -12,5 +13,6 @@ internal sealed partial class NeedsYouView : UserControl
     public NeedsYouView()
     {
         InitializeComponent();
+        PickList.Follow(this, () => (DataContext as NeedsYouViewModel)?.Panes);
     }
 }

@@ -23,11 +23,14 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner)
     {
         (_api, _address, _owner) = (api, address, owner);
+        Panes = new ListDetail(_cards);
         Reload = new PhoneCommand(Load);
     }
 
     /// <summary>Gets what waits.</summary>
     public IReadOnlyList<NeedsYouCard> Cards => _cards;
+
+    public ListDetail Panes { get; }
 
     /// <inheritdoc />
     public string? Badge => Cards.Count > 0 ? Cards.Count.ToString(CultureInfo.InvariantCulture) : null;
@@ -85,6 +88,7 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
         _cards.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))], static c => c.Key);
+        Panes.Update();
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(Badge));
     }
@@ -95,6 +99,8 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         decision?.Question,
         decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o, row.HighRisk != false))])
     {
+        Id = row.Id,
+
         // why: the risk comes before every text an agent wrote, so no text can make a risky card read like the harmless one it replaces
         Key = string.Join(
             '\n',
@@ -120,6 +126,7 @@ internal sealed class NeedsYouViewModel : ObservableObject, IPhoneTab
         // why: the command runs only after this statement has set card
         card = new NeedsYouCard(row.Title, row.Reason, Question: null, [])
         {
+            Id = row.Id,
             Key = key,
             Reply = previous.GetValueOrDefault(row.Id)?.Reply ?? string.Empty,
             SendReply = new PhoneCommand(() => Reply($"{at}:{occurrence}", node, item, card!.Reply)),

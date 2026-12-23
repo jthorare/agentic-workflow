@@ -25,10 +25,13 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     internal BoardsViewModel(ISindriApi api, Func<Uri> address)
     {
         (_api, _address) = (api, address);
+        Panes = new ListDetail(_cards);
         Reload = new PhoneCommand(Load);
     }
 
     /// <summary>Gets the boards to pick from, empty with one board.</summary>
+    public ListDetail Panes { get; }
+
     public IReadOnlyList<PhoneChoice> Boards { get; private set => Set(ref field, value); } = [];
 
     /// <summary>Gets the columns of the board.</summary>
@@ -103,6 +106,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         if (_board is null)
         {
             _cards.Clear();
+            Panes.Update();
             (Columns, Empty, EmptyHint) = ([], "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
@@ -112,15 +116,16 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         Columns = [.. columns.Select(c => new PhoneChoice(
             string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         _cards.Follow(_column is null ? [] : In(_column), static c => c.Key);
+        Panes.Update();
         (Empty, EmptyHint) = Cards.Count == 0 ? ($"{_column} is empty", "Cards show here when they move to this column.") : (null, null);
     }
 
     private List<PhoneBoardCard> In(string column) =>
     [
         .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Card),
-        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), [])),
+        .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal)).Select(static c => new PhoneBoardCard(c.Pr.Title, PrChips(c.Pr), []) { Id = "pr:" + c.Pr.Pr }),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], [])),
+            .Select(static c => new PhoneBoardCard(c.Title, [.. Plain(Some(c.IssueKey)), .. Agent(c.State)], []) { Id = "session:" + c.IssueKey + "\n" + c.Title }),
     ];
 
     private PhoneBoardCard Card(BoardCardView card) => new(
@@ -134,6 +139,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
         [.. (_board?.Board.Columns ?? []).Where(c => !string.Equals(c, card.Card.Column, StringComparison.Ordinal))
             .Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => Move(card.Card, c))))])
     {
+        Id = card.Card.Id,
         Of = string.Create(CultureInfo.InvariantCulture, $"{card.Card.Id}@{card.Card.Version}"),
     };
 
@@ -183,6 +189,7 @@ internal sealed class BoardsViewModel : ObservableObject, IPhoneTab
     private void Turn(string column)
     {
         _column = column;
+        Panes.Forget();
         Show();
     }
 

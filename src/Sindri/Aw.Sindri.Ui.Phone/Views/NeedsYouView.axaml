@@ -4,23 +4,8 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.NeedsYouView"
              x:DataType="vm:NeedsYouViewModel">
-  <ScrollViewer>
-    <StackPanel Margin="16,0,16,16" Spacing="12">
-      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
-          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
-        </StackPanel>
-      </Border>
-      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
-      <StackPanel Margin="8,96,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
-        <Border Classes="glyph ok"><Path Data="M 0,6 L 5,11 L 15,0" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-        <TextBlock Classes="phone-heading" Text="Nothing needs you" />
-        <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
-      </StackPanel>
-      <ItemsControl ItemsSource="{Binding Cards}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:NeedsYouCard">
+  <UserControl.Resources>
+          <DataTemplate x:Key="Card" x:DataType="vm:NeedsYouCard">
             <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
               <StackPanel Spacing="6">
                 <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
@@ -41,8 +26,29 @@
               </StackPanel>
             </Border>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+  </UserControl.Resources>
+  <Grid ColumnDefinitions="2*,3*">
+  <ScrollViewer Grid.ColumnSpan="{Binding Panes.ListSpan}">
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <Panel MinHeight="120" IsVisible="{Binding IsEmpty}" />
+      <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
+        <Border Classes="glyph ok"><Path Data="M 0,6 L 5,11 L 15,0" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+        <TextBlock Classes="phone-heading" Text="Nothing needs you" />
+        <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
+      </StackPanel>
+      <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
+      <ItemsControl ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>
+  <ScrollViewer Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
+    <ItemsControl Margin="0,0,16,16" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
+  </ScrollViewer>
+  </Grid>
 </UserControl>
