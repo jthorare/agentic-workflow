@@ -29,7 +29,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private int _reads;   // counts the reads asked for, so a slow older answer is dropped
     private CancellationTokenSource? _shownCts;
     private CancellationTokenSource? _followUpCts;
-    private CancellationTokenSource? _sessionsCts;
 
     /// <summary>The board over its ports.</summary>
     /// <param name="api">The API.</param>
@@ -236,11 +235,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         var was = IsActive;
         IsActive = shown;
-        if (shown && !was)
-        {
-            WatchSessions();
-        }
-
+        WatchSessions(shown && !was);
         if (shown && !was && _url is { } url)
         {
             CancelShown();

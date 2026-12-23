@@ -6,9 +6,16 @@ internal sealed partial class BoardHubViewModel
     /// <summary>How often a shown board with a session on a card is read again.</summary>
     internal static readonly TimeSpan SessionReadEvery = TimeSpan.FromSeconds(5);
 
+    private CancellationTokenSource? _sessionsCts;
+
     // why: a session going busy or idle is collector state, not a ledger event, so no event tells the app to read again (#5810).
-    private void WatchSessions()
+    private void WatchSessions(bool start)
     {
+        if (!start)
+        {
+            return;
+        }
+
         StopWatchingSessions();
         _sessionsCts = new CancellationTokenSource();
         _ = WatchSessionsAsync(_sessionsCts.Token);
