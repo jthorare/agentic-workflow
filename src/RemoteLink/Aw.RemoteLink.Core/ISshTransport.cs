@@ -1,7 +1,7 @@
 namespace Aw.RemoteLink.Core;
 
 /// <summary>
-/// The ssh client the link runs on: in process, because iOS has no ssh program. The adapter (SSH.NET) fills this port.
+/// The ssh client the link runs on. A phone uses one in process (SSH.NET), because iOS has no ssh program. A computer uses the person's own ssh program.
 /// <para>
 /// Contract ('SshTransportContract'): a failure is one of <see cref="SshOpenFailureKind"/>, never an exception; <see cref="Open"/> calls the
 /// trust callback on the thread of the library's host-key event and waits for no person (the answer is a plain bool); a refused key ends the open

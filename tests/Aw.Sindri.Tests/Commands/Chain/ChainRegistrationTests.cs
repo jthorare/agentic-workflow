@@ -120,12 +120,12 @@ public sealed class ChainRegistrationTests : IDisposable
     // The Linear project sync pulls Linear issues over HTTPS and moves cards under the same per-card gate, so it is ungated too (issue 5524). Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 8);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 9);
 
-    // Whoever types 'sindri remote off' may have just lost a phone: it closes the port at once and takes its turn only to record the choice, so it never waits behind another command (issue 5561).
+    // Whoever types 'sindri remote off' or 'revoke' may have just lost a phone: neither waits behind another command, the one that phone started included (issue 5561).
     [Fact, Trait("Lane", "unit")]
-    public void Remote_off_is_audited_and_authorized_but_does_not_wait_on_the_command_gate() =>
-        AssertUngatedCommands(IsRemoteOff, expectedCount: 1);
+    public void Remote_off_and_revoke_are_audited_and_authorized_but_do_not_wait_on_the_command_gate() =>
+        AssertUngatedCommands(IsRemoteOff, expectedCount: 2);
 
     // A remove and a sweep wait for 'git worktree remove', which takes as long as the tree is big and is never killed on a timer (issue 5497): TrackedWorktreeRemoval takes the gate around its mark and around the record's drop only, and the remove of a session's one-off tree writes nothing under it.
     [Fact, Trait("Lane", "unit")]
@@ -151,6 +151,7 @@ public sealed class ChainRegistrationTests : IDisposable
     }
 
     private static bool IsBoardCardGateCommand(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardHandsOffRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardDetailsRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.MoveBoardCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.LinkBoardCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest)
@@ -159,7 +160,8 @@ public sealed class ChainRegistrationTests : IDisposable
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReleaseCardReplyRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest);
 
-    private static bool IsRemoteOff(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.TurnRemoteOffRequest);
+    private static bool IsRemoteOff(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.TurnRemoteOffRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.RevokeDeviceRequest);
 
     private static bool IsWorkflowWrite(Type service) => service.GenericTypeArguments[0] == typeof(Features.CreateWorkflow.CreateWorkflowRequest)
         || service.GenericTypeArguments[0] == typeof(Features.ApplyWorkflowOps.ApplyWorkflowOpsRequest)

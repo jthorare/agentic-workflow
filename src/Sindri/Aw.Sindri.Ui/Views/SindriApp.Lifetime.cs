@@ -16,7 +16,7 @@ public sealed partial class SindriApp
         }
 
 #pragma warning disable CA2000 // disposed by the desktop's Exit handler below
-        var lifetime = new AppLifetime(window, platform.Tray, shell.Navigate, () => End(desktop, 0), () => Settle(window, preferences), clock, platform.DockBadge);
+        var lifetime = new AppLifetime(window, platform.Tray, shell.Navigate, () => End(desktop, 0), () => Settle(window, preferences, shell), clock, platform.DockBadge);
 #pragma warning restore CA2000
         lifetime.Quitting += (_, _) => platform.Instance.Retire();
         lifetime.Start(desktop, shell);
@@ -25,10 +25,10 @@ public sealed partial class SindriApp
     }
 
     // Before the app ends: the window's bounds go into the preferences while the window is still open, and the writes
-    // still queued (Settings' too) are what the app waits for.
-    private static Task Settle(ShellWindow window, Preferences preferences)
+    // still queued (Settings' too) are what the app waits for, with what was typed on the open card.
+    private static Task Settle(ShellWindow window, Preferences preferences, ShellViewModel shell)
     {
         window.RememberBounds();
-        return preferences.Flush();
+        return Task.WhenAll(preferences.Flush(), shell.Board.SaveOpenCard());
     }
 }

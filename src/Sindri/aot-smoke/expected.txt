@@ -39,6 +39,7 @@ ok    context:surfacepick product surface choice is off
 ok    model:pick        model choice is off
 ok    forge:credential  no forge configured
 warn  skills:folder     no skills folder (fix: set AW_SINDRI_SKILLS_DIR, or run ./setup.sh from the agentic-workflow checkout)
+warn  remote            remote access is on, but 127.0.0.1:PORT doesn't answer as Sindri: serve isn't running, or another program holds the port (fix: start Sindri (open the app, or sindri --headless); when it runs, sindri remote status says why the port is closed)
 ok    codex:read-only   pending owner probe: provisional markers
 ok    codex:workspace-write pending owner probe: provisional markers
 ok    codex:danger-full-access pending owner probe: provisional markers
@@ -317,6 +318,7 @@ ok    context:surfacepick product surface choice is off
 ok    model:pick        model choice is off
 ok    forge:credential  no forge configured
 warn  skills:folder     no skills folder (fix: set AW_SINDRI_SKILLS_DIR, or run ./setup.sh from the agentic-workflow checkout)
+warn  remote            remote access is on, but 127.0.0.1:PORT doesn't answer as Sindri: serve isn't running, or another program holds the port (fix: start Sindri (open the app, or sindri --headless); when it runs, sindri remote status says why the port is closed)
 ok    codex:read-only   pending owner probe: provisional markers
 ok    codex:workspace-write pending owner probe: provisional markers
 ok    codex:danger-full-access pending owner probe: provisional markers

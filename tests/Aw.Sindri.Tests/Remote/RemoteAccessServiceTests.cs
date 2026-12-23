@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
 /// The remote access slices over the in-memory store (REQ-13, REQ-14, REQ-15): the owner turns it on and off, mints a code and revokes; a device pairs with
-/// the code; a session and a paired device are refused every owner step before anything is touched.
+/// the code; a paired device is refused every owner step before anything is touched.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class RemoteAccessServiceTests
@@ -32,7 +32,7 @@ public sealed class RemoteAccessServiceTests
 
     private static FixedCallerContextAccessor Session => new(A.Caller().Session().Build() with { HoldsHomeToken = true });
 
-    private static FixedCallerContextAccessor Mate => new(A.Caller().Build() with { IsMate = true });
+    private static FixedCallerContextAccessor Mate => new(A.Caller().Build() with { IsMate = true, HoldsHomeToken = true });
 
     private static FixedCallerContextAccessor Device(DeviceId? id = null) => new(CallerContext.Remote(id ?? DeviceId.From("dev_" + new string('7', 32)), new SequentialIdGenerator()));
 
@@ -276,11 +276,15 @@ public sealed class RemoteAccessServiceTests
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
         var unproven = new FixedCallerContextAccessor(A.Caller().Session().Build());
+        var unprovenMate = new FixedCallerContextAccessor(A.Caller().Build() with { IsMate = true });
 
-        var answer = await new MintPairCodeService(_store, _entropy, _listener, unproven).Handle(new MintPairCodeRequest(), Cancel);
+        foreach (var caller in (FixedCallerContextAccessor[])[unproven, unprovenMate])
+        {
+            var answer = await new MintPairCodeService(_store, _entropy, _listener, caller).Handle(new MintPairCodeRequest(), Cancel);
 
-        Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
-        Assert.Contains("sandbox", answer.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
+            Assert.Contains("sandbox", answer.Error.Message, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -295,7 +299,7 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
-    public async Task The_status_is_the_owners_and_lists_devices_without_any_credential()
+    public async Task The_status_lists_devices_without_any_credential()
     {
         var phone = await Pair("phone");
 

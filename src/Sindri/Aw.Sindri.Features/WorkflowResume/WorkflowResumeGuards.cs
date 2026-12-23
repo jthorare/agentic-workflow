@@ -233,7 +233,7 @@ internal sealed partial class WorkflowResumeGuards(
             return SindriErrors.GraphQuestionExpired.With($"question at '{target.Node.Value}' expired at {timeoutAt:O}; nothing was sent and prior evidence was preserved");
         }
 
-        return AskOwnerBlock.CheckAnswer(question.Payload.Choices, target.Text, target.Choice) is { } invalidAnswer
+        return AskOwnerBlock.CheckAnswer(question.Payload.Choices, target.Text, target.Choice, question.Payload.FreeText) is { } invalidAnswer
             ? SindriErrors.InvalidInput.With(invalidAnswer)
             : question.Payload;
     }
