@@ -270,6 +270,10 @@ public sealed class SshNetTransportTests : IDisposable
         {
             // The test stopped the listener.
         }
+        catch (InvalidOperationException) when (!far.Server.IsBound)
+        {
+            // The test stopped the listener between two accepts: "Not listening".
+        }
     }
 
     private static async Task<byte[]> Download(int port, int length)

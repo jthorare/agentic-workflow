@@ -72,6 +72,16 @@ out="$(
 check_eq "BOARD_E2E_FAIL_AT fails the named check on purpose" "$(echo "$out" | sed 's/ (screenshot [^)]*)//' | tr '\n' ';')" \
   "PASS c1 first;FAIL c2 second: failed on purpose (BOARD_E2E_FAIL_AT=c2);1 passed, 0 skipped, 1 failed;exit=1;"
 
+out="$(
+  source "$LIB"
+  OUT="$W/skips"; mkdir -p "$OUT"; E2E_RESULTS="$OUT/results.txt"; : > "$E2E_RESULTS"
+  shot() { :; }
+  good() { return 0; }
+  check c1 "first" good; e2e_skip c2 "second" "not here"
+  e2e_finish; echo "exit=$?"
+)"
+check_eq "a skipped step is counted as skipped, not as passed" "$(echo "$out" | tr '\n' ';')" "PASS c1 first;SKIP c2 second: not here;1 passed, 1 skipped, 0 failed;exit=0;"
+
 # 4. run-e2e.sh with a command of its own: a stand-in check that starts two processes (one with setsid, so it leaves the check's process group and
 #    only the guard's token sweep finds it), records them through the lib's snapshot and ends 0, 1 or never. Every recorded process is gone
 #    afterwards and the exit code is the run's.
@@ -159,6 +169,12 @@ bash "$RUN" --runs 0 > /dev/null 2>&1; check_eq "--runs 0 is a usage error" "$?"
 bash "$RUN" --timeout soon > /dev/null 2>&1; check_eq "a timeout that is not a number is a usage error" "$?" "2"
 bash "$RUN" --nope > /dev/null 2>&1; check_eq "an unknown option is a usage error" "$?" "2"
 SINDRI="$W/no-such-sindri" bash "$RUN" --out "$W/out-nobin" > "$W/nobin.log" 2>&1; check_eq "a missing binary exits 2 before anything starts" "$? $(grep -c 'no binary at' "$W/nobin.log")" "2 1"
+
+# 6. phone-e2e.sh names a missing program and exits 4, and starts nothing: a state folder without the Temporal program is enough to miss one.
+PHONE="$DIR/tests/ui-checks/phone-e2e.sh"
+bash "$PHONE" --nope > /dev/null 2>&1; check_eq "phone-e2e.sh: an unknown option is a usage error" "$?" "2"
+AW_STATE_DIR="$W/no-state" bash "$PHONE" --out "$W/out-phone" > "$W/phone.log" 2>&1
+check_eq "phone-e2e.sh: a missing program is named, exit 4" "$? $(grep -c 'missing: temporal' "$W/phone.log") $([ -e "$W/out-phone" ] && echo started || echo nothing)" "4 1 nothing"
 
 kill "$WATCHDOG" 2>/dev/null
 rm -rf -- "$W"
