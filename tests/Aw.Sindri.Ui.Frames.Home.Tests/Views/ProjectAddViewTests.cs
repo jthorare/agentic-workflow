@@ -12,7 +12,7 @@ using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.Projects;
+namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
 /// <summary>The Add project sheet in the window (projects page spec §3.2): the buttons that open it, its By hand form, and Esc.</summary>
 [Lane(TestLane.Integration)]

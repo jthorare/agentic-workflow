@@ -94,7 +94,7 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
     }
 
     [Fact]
-    public async Task A_turn_the_owner_prompted_that_ends_without_rewriting_the_question_file_keeps_the_marker_and_the_idle_sweep_leaves_the_session_alone()
+    public async Task A_turn_the_owner_prompted_that_ends_without_rewriting_the_question_file_is_a_wait_with_no_question_the_idle_sweep_leaves_alone()
     {
         await _s.Started(run: "pr-review@1:1", node: "skill");
         _s.Liveness.Beat(Launch, _s.Now);
@@ -119,7 +119,9 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         _ = await watched;
 
         Assert.True(_s.Files.OwnerWaiting(Launch), "a prompted turn that ends over the old question file keeps the owner-waiting marker");
-        Assert.Equal(1, OwnerWaitingRows());
+        Assert.Equal(2, OwnerWaitingRows());
+        var last = _s.Views.Slice.Events.Payload<LaunchOwnerWaiting>(_s.Views.Slice.Store.Events.Last(static e => e.Envelope.Type == EventTypes.LaunchOwnerWaiting)).Value;
+        Assert.Equal(("noResult", null), (last.Reason, last.Text));   // why: the agent sits at its prompt for a new reason; the answered question is not asked again (GH-5917)
         _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(600));
         _s.Liveness.Beat(Launch, _s.Now);
         Assert.Equal(0, await Sweeper().Sweep(Token));

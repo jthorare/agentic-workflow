@@ -69,6 +69,27 @@ public sealed class CardsStayTests : IDisposable
     });
 
     [Fact]
+    public Task The_box_being_typed_in_stays_where_it_is_after_an_answer_that_was_not_taken() => OnUi(async () =>
+    {
+        Waiting(Asked);
+        var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch));
+        await tab.Load();
+        var window = Open(new NeedsYouView { DataContext = tab });
+        var box = Assert.Single(window.GetVisualDescendants().OfType<TextBox>());
+        Assert.True(box.Focus());
+        box.Text = "not yet";
+        Waiting(Asked.Replace(":12:ask", ":13:ask", StringComparison.Ordinal) + "," + Asked);
+
+        await Assert.Single(tab.Cards).SendReply!.Run();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotNull(tab.Refused.Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal(["not yet", ""], tab.Cards.Select(static c => c.Reply), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
     public Task Send_answer_is_off_until_something_is_typed() => OnUi(async () =>
     {
         Waiting(Asked);

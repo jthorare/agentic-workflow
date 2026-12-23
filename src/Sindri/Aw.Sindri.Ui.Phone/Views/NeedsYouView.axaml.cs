@@ -22,7 +22,7 @@ internal sealed partial class NeedsYouView : UserControl
     {
         InitializeComponent();
         PickList.Follow(this, () => Tab?.Panes);
-        AddHandler(PointerPressedEvent, (_, e) => Now(hands => hands.Down(e.Pointer.Id)), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, (_, e) => Landed(e.Pointer.Id), RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, (_, e) => Later(hands => hands.Up(e.Pointer.Id)), RoutingStrategies.Tunnel, handledEventsToo: true);
         // why: a touch the system takes away, or that turns into a scroll, ends without a release
         AddHandler(PointerCaptureLostEvent, (_, e) => Later(hands => hands.Up(e.Pointer.Id)), handledEventsToo: true);
@@ -44,6 +44,12 @@ internal sealed partial class NeedsYouView : UserControl
         Now(static hands => hands.Left());
     }
 
+    private void Landed(int finger)
+    {
+        Tab?.Landed(finger);
+        Tell();
+    }
+
     private void Focused()
     {
         if (IsTyping)
@@ -62,7 +68,11 @@ internal sealed partial class NeedsYouView : UserControl
         if (Tab is { } tab)
         {
             change(tab.Hands);
-            Dispatcher.UIThread.Post(Tell);
+            Dispatcher.UIThread.Post(() =>
+            {
+                tab.Hands.Tapped();
+                Tell();
+            });
         }
     }
 

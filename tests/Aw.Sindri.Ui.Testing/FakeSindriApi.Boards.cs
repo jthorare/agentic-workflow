@@ -351,10 +351,12 @@ internal sealed partial class FakeSindriApi
 
     internal List<CardReplyBody> SentReplies { get; } = [];
 
+    internal string ReplyOutcome { get; set; } = "delivered";
+
     public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken)
     {
         SentReplies.Add(body);
-        return Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "delivered"));
+        return Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, ReplyOutcome));
     }
 
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
