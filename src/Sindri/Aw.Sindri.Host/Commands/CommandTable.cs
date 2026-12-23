@@ -81,7 +81,7 @@ internal static partial class CommandTable
 
     /// <summary>How serve starts when this command came over ssh; null in an ordinary terminal.</summary>
     private static SshStart? FromSsh(Func<string, string?> environment) => environment(SshStart.Variable) is { Length: > 0 } && Environment.ProcessPath is { } sindri
-        ? new SshStart(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), sindri, Composition.StateHome(environment), environment)
+        ? new SshStart(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), sindri, Composition.StateHome(environment), environment, Composition.OwnerFolder)
         : null;
 
     private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)

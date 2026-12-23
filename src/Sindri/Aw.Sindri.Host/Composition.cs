@@ -49,6 +49,10 @@ internal static partial class Composition
     /// <returns>The directory's path.</returns>
     internal static string StateHome(Func<string, string?> environment) => SettingsFromEnvironment.Read(environment).Home;
 
+    /// <summary>Creates a folder only the owner can open (Infrastructure's), for the Host code that runs before or beside the container.</summary>
+    /// <param name="path">The folder.</param>
+    internal static void OwnerFolder(string path) => OwnerOnly.EnsureDirectory(path);
+
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
             .AddSingleton(clock)

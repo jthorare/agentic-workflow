@@ -4,7 +4,6 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Infrastructure;
 
 namespace Aw.Sindri.Host.Daemon;
 
@@ -19,7 +18,8 @@ namespace Aw.Sindri.Host.Daemon;
 /// <param name="sindri">The sindri binary to run.</param>
 /// <param name="home">The state directory.</param>
 /// <param name="environment">Reads the variables the job carries.</param>
-internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, string home, Func<string, string?> environment)
+/// <param name="ownerFolder">Creates a folder only the owner can open.</param>
+internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, string home, Func<string, string?> environment, Action<string> ownerFolder)
 {
     private const string Launchctl = "/bin/launchctl";
     private string? _refused;
@@ -99,7 +99,7 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         {
             try
             {
-                OwnerOnly.EnsureDirectory(home);
+                ownerFolder(home);
                 return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -160,8 +160,8 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
 
     private void Write()
     {
-        OwnerOnly.EnsureDirectory(home);
-        OwnerOnly.EnsureDirectory(Path.Combine(home, "logs"));
+        ownerFolder(home);
+        ownerFolder(Path.Combine(home, "logs"));
         OwnLog();
         var carried = ServeDaemonInstaller.Carried.Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty)).Where(static pair => pair.Value.Length > 0).ToList();
         File.WriteAllText(PlistPath, LaunchdPlist.Text(sindri, carried, Log, Label));

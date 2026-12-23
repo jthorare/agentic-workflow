@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Daemon;
 using Aw.Sindri.Testing;
@@ -131,7 +132,7 @@ public sealed class StartCommandTests : IDisposable
             });
         }
 
-        var ssh = new SshStart(Launchd, isMacOs: true, "/opt/sindri", home.Path, static _ => null);
+        var ssh = new SshStart(Launchd, isMacOs: true, "/opt/sindri", home.Path, static _ => null, Composition.OwnerFolder);
         var command = new StartCommand(_probe, new FakeControlPlaneLauncher(), _client, new Output(TextWriter.Null, TextWriter.Null, SliceHarness.Json), _clock, ssh: ssh);
         _probe.Answers.Enqueue(SindriErrors.NotRunning.With("no control plane is recorded"));
         _probe.Answers.Enqueue(SindriErrors.NotRunning.With("not yet"));

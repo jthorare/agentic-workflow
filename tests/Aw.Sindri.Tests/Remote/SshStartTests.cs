@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Host;
 using Aw.Sindri.Host.Daemon;
 using Aw.Sindri.Tests.Ledger;
 
@@ -94,7 +95,7 @@ public sealed class SshStartTests : IDisposable
         _prints.Enqueue(new DaemonToolResult(113, string.Empty, string.Empty));
         _prints.Enqueue(Printed("state = running"));
 
-        _ = await new SshStart(Tool, isMacOs: true, "/opt/sindri", home, static _ => null).InLoginSession(Ct);
+        _ = await new SshStart(Tool, isMacOs: true, "/opt/sindri", home, static _ => null, Composition.OwnerFolder).InLoginSession(Ct);
 
         using var reader = XmlReader.Create(Path.Combine(home, "serve-once.plist"), new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore });
         Assert.Contains(XDocument.Load(reader).Descendants("string"), e => string.Equals(e.Value, Path.Combine(home, "logs", "serve.log"), StringComparison.Ordinal));
@@ -143,7 +144,7 @@ public sealed class SshStartTests : IDisposable
     public async Task A_lock_that_is_never_released_ends_the_start_with_a_message()
     {
         await using var taken = new FileStream(Path.Combine(_home.Path, "serve-once.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        var start = new SshStart(Tool, isMacOs: true, "/opt/sindri", _home.Path, static _ => null) { LockWait = TimeSpan.FromMilliseconds(200) };
+        var start = new SshStart(Tool, isMacOs: true, "/opt/sindri", _home.Path, static _ => null, Composition.OwnerFolder) { LockWait = TimeSpan.FromMilliseconds(200) };
 
         var job = (await start.InLoginSession(Ct))!;
 
@@ -157,7 +158,7 @@ public sealed class SshStartTests : IDisposable
     {
         _prints.Enqueue(new DaemonToolResult(113, string.Empty, string.Empty));
         _prints.Enqueue(Printed("state = running"));
-        var start = new SshStart(Tool, isMacOs: true, "/opt/sindri", _home.Path, static name => "value-of-" + name);
+        var start = new SshStart(Tool, isMacOs: true, "/opt/sindri", _home.Path, static name => "value-of-" + name, Composition.OwnerFolder);
 
         _ = await start.InLoginSession(Ct);
 
@@ -179,7 +180,7 @@ public sealed class SshStartTests : IDisposable
         _prints.Enqueue(new DaemonToolResult(113, string.Empty, string.Empty));
         _prints.Enqueue(Printed("state = running"));
 
-        _ = await new SshStart(Tool, isMacOs: true, "/opt/sindri", home, static _ => null).InLoginSession(Ct);
+        _ = await new SshStart(Tool, isMacOs: true, "/opt/sindri", home, static _ => null, Composition.OwnerFolder).InLoginSession(Ct);
 
         const UnixFileMode folder = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
         Assert.Equal((folder, folder), (Mode(home), Mode(Path.Combine(home, "logs"))));
@@ -205,7 +206,7 @@ public sealed class SshStartTests : IDisposable
 
     [Fact]
     public void Two_state_directories_have_two_jobs() =>
-        Assert.NotEqual(Start(isMacOs: true).Label, new SshStart(Tool, isMacOs: true, "/opt/sindri", "/another", static _ => null).Label, StringComparer.Ordinal);
+        Assert.NotEqual(Start(isMacOs: true).Label, new SshStart(Tool, isMacOs: true, "/opt/sindri", "/another", static _ => null, Composition.OwnerFolder).Label, StringComparer.Ordinal);
 
     private static DaemonToolResult Printed(string facts) => new(0, "gui/501/job = {\n\t" + facts + "\n}", string.Empty);
 
