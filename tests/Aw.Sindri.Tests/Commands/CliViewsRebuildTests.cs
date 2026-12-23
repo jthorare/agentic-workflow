@@ -6,7 +6,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
