@@ -16,15 +16,22 @@ public sealed class InMemoryWorkflowRunStoreContractTests : WorkflowRunStoreCont
         return Task.CompletedTask;
     }
 
-    protected override Task Ask(IWorkflowRunStore store, WorkflowRunId run)
+    protected override Task Ask(IWorkflowRunStore store, RunStep step, string? launch)
     {
-        _ = ((InMemoryWorkflowRunStore)store).Asking.Add(run);
+        ((InMemoryWorkflowRunStore)store).Questions[step] = (launch, Answered: false);
         return Task.CompletedTask;
     }
 
-    protected override Task Answer(IWorkflowRunStore store, WorkflowRunId run)
+    protected override Task Answer(IWorkflowRunStore store, RunStep step)
     {
-        _ = ((InMemoryWorkflowRunStore)store).Asking.Remove(run);
+        var questions = ((InMemoryWorkflowRunStore)store).Questions;
+        questions[step] = (questions[step].Launch, Answered: true);
+        return Task.CompletedTask;
+    }
+
+    protected override Task Session(IWorkflowRunStore store, RunStep step, string launch)
+    {
+        ((InMemoryWorkflowRunStore)store).Sessions[step] = launch;
         return Task.CompletedTask;
     }
 }

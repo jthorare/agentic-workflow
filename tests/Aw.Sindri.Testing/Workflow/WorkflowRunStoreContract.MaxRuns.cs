@@ -16,17 +16,45 @@ public abstract partial class WorkflowRunStoreContract
     /// <returns>Completes when it is set.</returns>
     protected abstract Task SetMaxRuns(IWorkflowRunStore store, WorkflowId workflow, int maxRuns);
 
-    /// <summary>Records that a step of <paramref name="run"/> asked a person and has no answer.</summary>
+    /// <summary>Records that a step asked a person a new question; a step that asked before now has this one as its newest.</summary>
     /// <param name="store">The store under test.</param>
-    /// <param name="run">The run.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="launch">The agent session that asked, or null for an 'ask_owner' node.</param>
     /// <returns>Completes when it is recorded.</returns>
-    protected abstract Task Ask(IWorkflowRunStore store, WorkflowRunId run);
+    protected abstract Task Ask(IWorkflowRunStore store, RunStep step, string? launch);
 
-    /// <summary>Records the answer to the question <see cref="Ask"/> asked.</summary>
+    /// <summary>Records the answer to the step's newest question.</summary>
     /// <param name="store">The store under test.</param>
-    /// <param name="run">The run.</param>
+    /// <param name="step">The step.</param>
     /// <returns>Completes when it is recorded.</returns>
-    protected abstract Task Answer(IWorkflowRunStore store, WorkflowRunId run);
+    protected abstract Task Answer(IWorkflowRunStore store, RunStep step);
+
+    /// <summary>Records that the step's agent session is now <paramref name="launch"/>.</summary>
+    /// <param name="store">The store under test.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="launch">The session.</param>
+    /// <returns>Completes when it is recorded.</returns>
+    protected abstract Task Session(IWorkflowRunStore store, RunStep step, string launch);
+
+    private static RunStep Step(int occurrence, string node = "fix", int item = 0) => new(Run(occurrence).Id, NodeId.From(node), item);
+
+    private static async Task Row(IWorkflowRunStore store, RunStep step, NodeRunStatus status = NodeRunStatus.Running) =>
+        _ = (await store.RecordNodeRun(new NodeRun(step.Run, step.Node, step.Item, status, Input: null, Output: null, Truncated: false, Error: null, Usage: null), Token)).Value;
+
+    private async Task Stops(IWorkflowRunStore store, RunStep step, string? launch = null)
+    {
+        await Row(store, step);
+        await Ask(store, step, launch);
+    }
+
+    // A queue of one place whose first run is running; the answer says whether a second run got a place.
+    private async Task<IWorkflowRunStore> OnePlaceTaken()
+    {
+        var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
+        await SetMaxRuns(store, _workflow, 1);
+        _ = await Queued(store, 1);
+        return store;
+    }
 
     private static async Task<GraphStartKind> Queued(IWorkflowRunStore store, int occurrence) =>
         (await store.Admit(Run(occurrence), GraphConcurrency.Queue, Token)).Value;
@@ -93,7 +121,7 @@ public abstract partial class WorkflowRunStoreContract
         _ = await Queued(store, 1);
         _ = await Queued(store, 2);
 
-        await Ask(store, Run(1).Id);
+        await Stops(store, Step(1));
 
         Expect.Equal(Run(2).Id, await Promoted(store));
     }
@@ -106,11 +134,11 @@ public abstract partial class WorkflowRunStoreContract
         var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
         await SetMaxRuns(store, _workflow, 1);
         _ = await Queued(store, 1);
-        await Ask(store, Run(1).Id);
+        await Stops(store, Step(1));
         Expect.Equal(GraphStartKind.Started, await Queued(store, 2));
         _ = await Queued(store, 3);
 
-        await Answer(store, Run(1).Id);
+        await Answer(store, Step(1));
         await End(store, 2);
 
         Expect.Equal(expected: null, await Promoted(store));
@@ -127,8 +155,66 @@ public abstract partial class WorkflowRunStoreContract
         _ = await Queued(store, 1);
         _ = await Queued(store, 2);
 
-        await Ask(store, Run(1).Id);
+        await Stops(store, Step(1));
 
         Expect.Equal(expected: null, await Promoted(store));
+    }
+
+    /// <summary>Only the newest question of a step counts: once the rewritten question is answered, the agent works again and holds its place.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task An_older_question_left_unanswered_does_not_free_the_place()
+    {
+        var store = await OnePlaceTaken();
+        await Stops(store, Step(1));
+        await Ask(store, Step(1), launch: null);
+        await Answer(store, Step(1));
+
+        Expect.Equal(GraphStartKind.Queued, await Queued(store, 2));
+    }
+
+    /// <summary>A question frees the place only while the session that asked it is the step's session.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_question_of_a_session_that_was_replaced_does_not_free_the_place()
+    {
+        var store = await OnePlaceTaken();
+        await Session(store, Step(1), "LCH-1");
+        await Stops(store, Step(1), "LCH-1");
+        Expect.Equal(GraphStartKind.Started, await Queued(store, 2));
+        await End(store, 2);
+
+        await Session(store, Step(1), "LCH-2");
+
+        Expect.Equal(GraphStartKind.Queued, await Queued(store, 3));
+    }
+
+    /// <summary>A run that asks on one branch while another branch works holds its place until that branch ends.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_question_beside_a_working_step_does_not_free_the_place()
+    {
+        var store = await OnePlaceTaken();
+        await Row(store, Step(1, "build"));
+        await Stops(store, Step(1));
+
+        Expect.Equal(GraphStartKind.Queued, await Queued(store, 2));
+        Expect.Equal(expected: null, await Promoted(store));
+
+        await Row(store, Step(1, "build"), NodeRunStatus.Succeeded);
+
+        Expect.Equal(Run(2).Id, await Promoted(store));
+    }
+
+    /// <summary>Loop items are steps of their own: one item's question does not free the place while another item works.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_question_of_one_loop_item_does_not_free_the_place_while_another_works()
+    {
+        var store = await OnePlaceTaken();
+        await Stops(store, Step(1, item: 1));
+        await Row(store, Step(1, item: 11));
+
+        Expect.Equal(GraphStartKind.Queued, await Queued(store, 2));
     }
 }
