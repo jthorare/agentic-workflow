@@ -234,9 +234,9 @@ A board has one definition and one permission, and a card has one permission and
 
 The status of a card is worked out at each read and not saved. All contracts other teams read are in [seams.md](seams.md).
 
-## Issues we own: 205
+## Issues we own: 206
 
-From the shared list, where each open issue has one team. Wave 1 is what annoys every day (29). Wave 2 is setup and one clean-up fault (6), wave 3 the roadmap (7), wave 4 later (163). The first eight stop our daily use.
+From the shared list, where each open issue has one team. Wave 1 is what annoys every day (29). Wave 2 is setup and one clean-up fault (6), wave 3 the roadmap (7), wave 4 later (164). The first eight stop our daily use.
 
 | Issue | What | Where it is done |
 |---|---|---|

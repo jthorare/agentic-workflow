@@ -495,6 +495,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 3021	parked	4	?	-	Messages, parked by the owner (#3290)	-
 3020	parked	4	?	-	Messages, parked by the owner (#3290)	-
 2979	parked	4	L	-	Messages, parked by the owner (#3290)	-
+6067	work	4	S	-	texts still say owner only for Linear actions sessions may run	-
 6049	work	4	S	-	board settings show older bindings after a pause or remove	-
 6048	work	4	S	-	Reviews page stops re-reading after one failed read; found in #6015	-
 6023	work	4	S	-	rare: an ignored file is deleted at settle; follow-up to #5849	-
