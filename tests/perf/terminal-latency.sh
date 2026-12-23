@@ -8,9 +8,9 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 mode="${1:-idle}"; keys="${2:-200}"
 [[ "$mode" == idle || "$mode" == flood ]] || { echo "usage: terminal-latency.sh idle|flood [keys]" >&2; exit 2; }
 run="$(mktemp -d "${TMPDIR:-/tmp}/term-latency.XXXXXX")"
-host="$(ls "$ROOT"/src/Sindri/Aw.Sindri.Host/bin/Debug/net10.0/{sindri,Aw.Sindri.Host} 2>/dev/null | head -1)"
-ui="$(ls "$ROOT"/src/Sindri/Aw.Sindri.Ui.Desktop/bin/Debug/net10.0/{sindri-ui,Aw.Sindri.Ui.Desktop} 2>/dev/null | head -1)"
-driver="$(ls "$ROOT"/src/UiDriver/Aw.UiDriver.Cli/bin/Debug/net10.0/{aw-ui-driver,Aw.UiDriver.Cli} 2>/dev/null | head -1)"
+host="$(ls "$ROOT"/artifacts/bin/Aw.Sindri.Host/debug/sindri 2>/dev/null | head -1)"
+ui="$(ls "$ROOT"/artifacts/bin/Aw.Sindri.Ui.Desktop/debug/sindri-ui 2>/dev/null | head -1)"
+driver="$(ls "$ROOT"/artifacts/bin/Aw.UiDriver.Cli/debug/aw-ui-driver 2>/dev/null | head -1)"
 [ -x "$host" ] && [ -x "$ui" ] && [ -x "$driver" ] || { echo "build the host, the desktop app and the driver first" >&2; exit 2; }
 
 unset TMUX TMUX_PANE
