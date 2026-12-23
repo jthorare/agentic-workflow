@@ -18,7 +18,7 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
     internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null)
     {
-        Pages = pages?.Invoke(page => Sheet = page) ?? [];
+        Pages = pages?.Invoke(Open) ?? [];
         _live = live?.Invoke(ReadAll);
         foreach (var page in Pages)
         {
@@ -34,6 +34,19 @@ internal sealed class HomeViewModel : ObservableObject
 
         Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
         (Computer, Retry, OpenComputers, CloseSheet) = (computer, new PhoneCommand(retry), new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
+    }
+
+    // One of the tabs comes up as the tab it is; any other page lies over them.
+    private void Open(PhonePage page)
+    {
+        if (Pages.Count == 0)
+        {
+            (Sheet, Tab) = (null, page.Label);
+        }
+        else
+        {
+            Sheet = page;
+        }
     }
 
     /// <summary>Gets the computer.</summary>
