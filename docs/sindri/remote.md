@@ -8,6 +8,7 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 
 - `sindri remote off` closes the port. Sindri stores that choice, so the port stays closed after a restart and after an upgrade.
 - `sindri remote on` opens the port again after an `off`. A sandboxed agent session can't run it (`SND-AUTH-002`).
+- The app does the same under Settings > Remote access, which also lists the paired devices and removes one.
 - `sindri remote status` says whether the port is open. When it is closed, it says why.
 - The port is 7411 when it is free. If another program holds 7411, Sindri picks a free port and `sindri remote status` names it. A client reads the port from `sindri remote status --json` on every connect and never assumes a number.
 - A port you name with `AW_SINDRI_REMOTE_PORT` is never swapped. If another program holds it, Sindri and the app start all the same, the port stays closed, and `sindri remote status` prints `another program holds 127.0.0.1:<port>` with the fix.

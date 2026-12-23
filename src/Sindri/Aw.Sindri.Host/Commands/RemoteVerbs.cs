@@ -120,7 +120,7 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
     {
         ArgumentNullException.ThrowIfNull(revoked);
         return string.Create(CultureInfo.InvariantCulture, $"{revoked.Device.Id.Value} {Name(revoked.Device.Name, fence)} revoked; {revoked.Closed} open connection(s) ended\n")
-            + "a computer that can still ssh into this account can pair again: for a lost one, also remove its key from ~/.ssh/authorized_keys\n";
+            + "it can still sign in to this computer over ssh and pair again. If it's lost, also take its key out of ~/.ssh/authorized_keys on this computer (a phone's line ends in sindri-phone:), or change your password if it signed in with one.\n";
     }
 
     private static string At(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
