@@ -5,6 +5,9 @@ using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Text;
@@ -33,7 +36,7 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         var payload = new WorkflowQuestionPayload(ask.Run, ask.Node, scrubber.Scrub(ask.Question), [.. ask.Choices.Select(scrubber.Scrub)], Scrubbed(ask.Default), ask.TimeoutAt, by)
         {
             Launch = ask.Launch,
-            TurnEnded = ask.TurnEnded,
+            ResultWritten = ask.ResultWritten,
             FreeText = ask.FreeText,
             Item = ask.Item,
             BatchWorkflow = ask.BatchWorkflow,
@@ -53,7 +56,7 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
                 return latest.IsError ? latest.Error : last!.Value.Error;
             }
 
-            if (last is { } seen && seen.Value.Launch == ask.Launch && seen.Value.TurnEnded == ask.TurnEnded)
+            if (last is { } seen && seen.Value.Launch == ask.Launch && seen.Value.ResultWritten == ask.ResultWritten)
             {
                 return Unit.Value;
             }
@@ -75,6 +78,32 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         }
 
         return Unit.Value;
+    }
+
+    public async ValueTask<Result<Unit>> Close(WorkflowRunId run, NodeId node, int? item, LaunchId launch, CancellationToken cancellationToken)
+    {
+        if (held.Current is not { } grant)
+        {
+            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+        }
+
+        var latest = await QuestionAsks.Latest(reader, run, node, item, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError || latest.Value.Asked is null)
+        {
+            return latest.IsError ? latest.Error : Unit.Value;
+        }
+
+        var asked = events.Payload<WorkflowQuestionPayload>(latest.Value.Asked);
+        if (asked.IsError || asked.Value.Launch != launch)
+        {
+            return asked.IsError ? asked.Error : Unit.Value;
+        }
+
+        // why: one answer per round (the key), so a question already answered from the app stays as it was answered
+        var answer = new GraphAnswer(run, node, Text: null, Choice: null, By: "service:workflow") { Item = item };
+        var closed = new WorkflowAnsweredPayload(run, node, "answered in the terminal", answer.By) { Item = item };
+        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowAnswered, closed, QuestionAsks.RoundKey(EventTypes.WorkflowAnswered, answer, latest.Value.Round)), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : Unit.Value;
     }
 
     private string? Scrubbed(string? text) => text is null ? null : scrubber.Scrub(text);

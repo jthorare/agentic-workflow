@@ -96,13 +96,19 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             return moved;
         }
 
-        return await terminal.Send(launch, given, CancellationToken.None).ConfigureAwait(false) switch
+        var typed = await terminal.Send(launch, given, CancellationToken.None).ConfigureAwait(false);
+        if (typed is CardReplySend.Asking or CardReplySend.Refused)
         {
-            CardReplySend.Sent => await Record(answer, given, grant, round).ConfigureAwait(false),
-            CardReplySend.Asking => SindriErrors.InvalidInput.With("the agent is asking you to pick an option; open its terminal to answer"),
-            CardReplySend.Refused => SindriErrors.GraphNotWaiting.With($"the session of '{answer.Node.Value}' took no input (it may have ended)"),
-            _ => SindriErrors.ServiceFailed.With($"Sindri doesn't know whether the session of '{answer.Node.Value}' got your answer; look at its terminal"),
-        };
+            return typed == CardReplySend.Asking
+                ? SindriErrors.InvalidInput.With("the agent is asking you to pick an option; open its terminal to answer")
+                : SindriErrors.GraphNotWaiting.With($"the session of '{answer.Node.Value}' took no input (it may have ended)");
+        }
+
+        // why: as a card reply, a send Sindri can't confirm is kept as sent, so a second click never types the answer twice
+        var recorded = await Record(answer, given, grant, round).ConfigureAwait(false);
+        return recorded.IsError || typed is CardReplySend.Sent or CardReplySend.Unchecked
+            ? recorded
+            : SindriErrors.ServiceFailed.With($"Sindri doesn't know whether the session of '{answer.Node.Value}' got your answer and will not send it again; look at its terminal");
     }
 
     // why: a run that ended may have ended on this very answer, sent before with its reply lost (issue 5659)

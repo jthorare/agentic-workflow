@@ -141,6 +141,7 @@ is typed into the session, not sent to the workflow. A session may ask again aft
 answers these.
 
 Every line Sindri types into such a session, the answer or a card reply, ends by naming the session's result file and telling the agent to overwrite it with the final result, without a `waiting` key. Sindri reads that file at the next turn end.
+The same result file never asks twice. A turn that runs after you typed in the terminal and leaves the file alone closes the question. A send Sindri cannot confirm counts as sent, so it is never typed again.
 
 ## Known gaps
 

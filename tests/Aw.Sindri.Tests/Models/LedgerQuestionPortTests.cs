@@ -4,6 +4,7 @@ using Aw.Redaction;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Infrastructure.Text;
@@ -23,7 +24,7 @@ public sealed class LedgerQuestionPortTests
 
     private readonly RecordingTriage _triage = new();
 
-    private LedgerQuestionPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, new RedactingScrubber(Redactor.Default), _triage);
+    private LedgerQuestionPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, new RedactingScrubber(Redactor.Default), _triage, _h.Store);
 
     [Fact]
     public async Task A_post_appends_one_event_with_the_question_choices_default_and_deadline()
@@ -105,6 +106,37 @@ public sealed class LedgerQuestionPortTests
         var again = await port.Post(new QuestionAsk(_run, _node, "Ship?", [], Default: null, TimeoutAt: null), Token);
 
         Assert.True(again.IsSuccess);
+        _ = Assert.Single(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task An_agents_unchanged_result_file_never_asks_twice_and_a_rewritten_one_asks_again()
+    {
+        _ = await _h.HoldLease();
+        var port = Port();
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        var ask = new QuestionAsk(_run, _node, "Rerun?", [], Default: null, TimeoutAt: null) { Launch = launch, ResultWritten = 1 };
+        _ = await port.Post(ask, Token);
+        _ = await port.Close(_run, _node, item: null, launch, Token);
+
+        _ = await port.Post(ask, Token);
+        _ = await port.Post(ask with { ResultWritten = 2 }, Token);
+
+        Assert.Equal(["workflow.question:nightly@3:12:ask", "workflow.answered:nightly@3:12:ask", "workflow.question:nightly@3:12:ask:q2"],
+            _h.Store.Events.Select(static e => e.IdempotencyKey), StringComparer.Ordinal);
+        Assert.Empty(_triage.Questions);
+    }
+
+    [Fact]
+    public async Task Closing_leaves_another_sessions_question_open()
+    {
+        _ = await _h.HoldLease();
+        var port = Port();
+        _ = await port.Post(new QuestionAsk(_run, _node, "Ship?", [], Default: null, TimeoutAt: null), Token);
+
+        var closed = await port.Close(_run, _node, item: null, LaunchId.From("LCH-00000000000000000000000000000001"), Token);
+
+        Assert.True(closed.IsSuccess);
         _ = Assert.Single(_h.Store.Events);
     }
 

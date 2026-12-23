@@ -112,7 +112,8 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         var id = LaunchId.From(watch.Launch);
         // why: with no turn end handled yet, the seed's own prompt is no news; only a prompt after a handled turn end says the file may be stale
         var prompt = handled is null ? null : files.PromptedAt(id);
-        var decision = SkillResultReader.Decide(Input(watch, SkillResultFiles.Read(resultFile), handled, prompt));
+        var file = SkillResultFiles.Read(resultFile);
+        var decision = SkillResultReader.Decide(Input(watch, file, handled, prompt));
         if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
         {
             files.MarkOwnerWaiting(id, waiting: false);
@@ -122,6 +123,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         // why: StillWaiting and Working leave the marker as it is: no finished result yet, and a session that asked still waits on its owner (#5028)
         if (decision.Kind != SkillResultKind.OwnerWaiting)
         {
+            // why: a turn ran on a prompt and left the file alone, so the owner answered in the terminal (issue 5895)
+            if (decision.Kind == SkillResultKind.Working)
+            {
+                await Close(watch, id, cancellationToken).ConfigureAwait(false);
+            }
+
             return null;
         }
 
@@ -134,7 +141,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             await recorder.OwnerWaiting(watch, new OwnerWaitingRow(reason, text, resultFile, detail, turn), cancellationToken).ConfigureAwait(false);
             if (reason == SkillWaitReason.Question && text is not null)
             {
-                await Ask(watch, id, text, turn, cancellationToken).ConfigureAwait(false);
+                await Ask(watch, id, text, file!.Modified, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -142,14 +149,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     }
 
     // why: the question shows where an ask_owner one does (run page, Needs you, Home, 'sindri answer'); a failed write is retried with the activity
-    private async Task Ask(SkillWatch watch, LaunchId launch, string question, DateTimeOffset turn, CancellationToken cancellationToken)
+    private async Task Ask(SkillWatch watch, LaunchId launch, string question, DateTimeOffset written, CancellationToken cancellationToken)
     {
         if (questions is null || watch.Asks is not { } at)
         {
             return;
         }
 
-        var ask = new QuestionAsk(at.Run, at.Node, question, [], Default: null, TimeoutAt: null) { Item = at.Item, Launch = launch, TurnEnded = turn.ToUnixTimeMilliseconds() };
+        var ask = new QuestionAsk(at.Run, at.Node, question, [], Default: null, TimeoutAt: null) { Item = at.Item, Launch = launch, ResultWritten = written.ToUnixTimeMilliseconds() };
         var posted = await questions.Post(ask, cancellationToken).ConfigureAwait(false);
         if (posted.IsError)
         {
@@ -163,6 +170,20 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     /// <param name="block">The block, whose outputs the result's facts are named after.</param>
     /// <param name="launch">The launch a report is bound to.</param>
     /// <returns>The answer.</returns>
+    private async Task Close(SkillWatch watch, LaunchId launch, CancellationToken cancellationToken)
+    {
+        if (questions is null || watch.Asks is not { } at)
+        {
+            return;
+        }
+
+        var closed = await questions.Close(at.Run, at.Node, at.Item, launch, cancellationToken).ConfigureAwait(false);
+        if (closed.IsError)
+        {
+            throw new InvalidOperationException($"{closed.Error.Code}: {closed.Error.Message}");
+        }
+    }
+
     internal static SkillNodeEnded Ended(AgentSessionState session, SkillResultDecision decision, SkillBlockManifest block, string? launch = null)
     {
         if (decision.Kind == SkillResultKind.StepFailed)

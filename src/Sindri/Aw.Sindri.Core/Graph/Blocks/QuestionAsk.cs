@@ -21,8 +21,8 @@ public sealed record QuestionAsk(WorkflowRunId Run, NodeId Node, string Question
     /// <summary>The agent session that asks, or null for an 'ask_owner' node.</summary>
     public LaunchId? Launch { get; init; }
 
-    /// <summary>The turn end the session asked at, in Unix milliseconds; null with no <see cref="Launch"/>.</summary>
-    public long? TurnEnded { get; init; }
+    /// <summary>When the result file that asked was written, in Unix milliseconds; null with no <see cref="Launch"/>.</summary>
+    public long? ResultWritten { get; init; }
 
     /// <summary>True when a question with choices also takes a typed answer.</summary>
     public bool FreeText { get; init; }

@@ -32401,12 +32401,12 @@ Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.get -> bool
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.FreeText.init -> void
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Launch.init -> void
-Aw.Sindri.Core.Events.WorkflowQuestionPayload.TurnEnded.get -> long?
-Aw.Sindri.Core.Events.WorkflowQuestionPayload.TurnEnded.init -> void
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.ResultWritten.get -> long?
+Aw.Sindri.Core.Events.WorkflowQuestionPayload.ResultWritten.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Launch.init -> void
-Aw.Sindri.Core.Graph.Blocks.QuestionAsk.TurnEnded.get -> long?
-Aw.Sindri.Core.Graph.Blocks.QuestionAsk.TurnEnded.init -> void
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.ResultWritten.get -> long?
+Aw.Sindri.Core.Graph.Blocks.QuestionAsk.ResultWritten.init -> void
 Aw.Sindri.Core.Answers.AskedQuestion.Round.get -> int
 Aw.Sindri.Core.Answers.AskedQuestion.Round.init -> void
 static Aw.Sindri.Core.Answers.QuestionAsks.RoundKey(string! type, Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, int round) -> string!
@@ -32433,3 +32433,4 @@ Aw.Sindri.Core.Boards.ResultFileTerminal
 Aw.Sindri.Core.Boards.ResultFileTerminal.Ready(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Boards.ResultFileTerminal.ResultFileTerminal(Aw.Sindri.Core.Boards.ICardReplyTerminal! inner, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events) -> void
 Aw.Sindri.Core.Boards.ResultFileTerminal.Send(Aw.Sindri.Core.Launch.LaunchId launch, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.CardReplySend>
+Aw.Sindri.Core.Graph.Blocks.IQuestionPort.Close(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>>

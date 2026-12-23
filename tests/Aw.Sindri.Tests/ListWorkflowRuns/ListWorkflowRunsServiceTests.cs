@@ -83,6 +83,25 @@ public sealed class ListWorkflowRunsServiceTests
     }
 
     [Fact]
+    public async Task A_run_that_ended_with_an_open_question_keeps_its_end()
+    {
+        await Create();
+        _ = await Insert(1, WorkflowRunStatus.Failed, "manual", "timed out");
+        var id = WorkflowRunId.Of(_slug, 1, 1);
+        var node = NodeId.From("fix");
+        _ = (await _runs.RecordNodeRun(new NodeRun(id, node, 0, NodeRunStatus.Running, Input: null, Output: null, Truncated: false, Error: null, Usage: null), Token)).Value;
+        var slice = new SliceHarness();
+        var grant = await slice.HoldLease();
+        var asked = new WorkflowQuestionPayload(id, node, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow");
+        _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.WorkflowQuestion, asked, QuestionAsks.Key(EventTypes.WorkflowQuestion, id, node)), grant, Token)).Value;
+        var service = new ListWorkflowRunsService(_workflows, _runs, new QuestionAsks(new ViewsHarness().Views, slice.Store, slice.Events));
+
+        var result = await service.Handle(new ListWorkflowRunsRequest(_slug), Token);
+
+        Assert.Equal(["failed"], result.Value.Runs.Select(static r => r.Status), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task The_list_keeps_the_newest_fifty_runs()
     {
         await Create();

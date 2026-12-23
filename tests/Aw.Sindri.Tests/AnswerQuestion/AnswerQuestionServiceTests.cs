@@ -87,8 +87,30 @@ public sealed class AnswerQuestionServiceTests
             _h.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal)).Select(static e => e.IdempotencyKey), StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData(CardReplySend.Unchecked, true)]
+    [InlineData(CardReplySend.Unknown, false)]
+    public async Task A_send_that_cannot_be_confirmed_is_never_typed_twice(CardReplySend typed, bool answers)
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(12, WorkflowRunStatus.Running);
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask"), grant, Token);
+        _terminal.Result = typed;
+
+        var first = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner"));
+        _answerer.Fail = SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
+        var again = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner"));
+
+        Assert.Equal(answers, first.IsSuccess);
+        Assert.True(again.IsError);
+        _ = Assert.Single(_terminal.Sent);
+    }
+
     private sealed class TypedReplies : ICardReplyTerminal
     {
+        public CardReplySend Result { get; set; } = CardReplySend.Sent;
+
         public List<(LaunchId Launch, string Line)> Sent { get; } = [];
 
         public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
@@ -96,7 +118,7 @@ public sealed class AnswerQuestionServiceTests
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
             Sent.Add((launch, line));
-            return ValueTask.FromResult(CardReplySend.Sent);
+            return ValueTask.FromResult(Result);
         }
     }
 

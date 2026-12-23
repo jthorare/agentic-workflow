@@ -25,9 +25,9 @@ public sealed record WorkflowQuestionPayload(WorkflowRunId Run, NodeId Node, str
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Launch { get; init; }
 
-    /// <summary>The turn end the session asked at, in Unix milliseconds, so one turn is asked once; null with no <see cref="Launch"/>.</summary>
+    /// <summary>When the result file that asked was written, in Unix milliseconds: the same file never asks twice; null with no <see cref="Launch"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public long? TurnEnded { get; init; }
+    public long? ResultWritten { get; init; }
 
     /// <summary>True when a question with choices also takes a typed answer.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
