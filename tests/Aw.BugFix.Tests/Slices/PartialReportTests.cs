@@ -67,7 +67,10 @@ public sealed class PartialReportTests : IDisposable
     public async Task A_partial_fix_of_an_earlier_attempt_is_not_reported()
     {
         var c1 = await Judged(JudgeDecision.Partial, "the empty list is not covered");
-        _w.Store.Save(World.State, _w.Now with { Attempt = 2 });
+        using (_w.Store.Lock(World.State, create: false).Value)
+        {
+            _w.Store.Save(World.State, _w.Now with { Attempt = 2 });
+        }
 
         var error = World.Refused(await Report(c1), BugFixErrors.ReportRefused);
         var unresolved = World.Ok(await _w.Run<AdvanceReportRequest, AdvanceReportResponse>(new AdvanceReportRequest(World.State, Candidate: null, Unresolved: true)));
