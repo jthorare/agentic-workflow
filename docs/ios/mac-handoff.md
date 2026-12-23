@@ -122,7 +122,7 @@ gh issue close <issue>
 
 ## Design and UX review
 
-The Mac side is also the design and UX review. Judge each screen you see against the approved phone design and `docs/csharp/sindri-ui-design.md`. Ask the owner when you can't find the approved design of a screen.
+The Mac side is also the design and UX review. Judge each screen you see against the approved phone design and `docs/csharp/sindri-ui-design.md`. The approved phone mockups are in [mockups/](mockups/README.md). Ask the owner when you can't find the approved design of a screen.
 
 Look at:
 
