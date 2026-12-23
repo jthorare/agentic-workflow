@@ -235,6 +235,32 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_build_a_restart_interrupted_starts_again_at_once_however_often_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(90));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(45));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_interrupted_build_does_not_hide_the_failure_before_it_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Failed, _minute);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_failed_stamp_read_is_no_news_and_starts_nothing_gh5614()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");

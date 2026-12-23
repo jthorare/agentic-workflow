@@ -135,6 +135,18 @@ public sealed class CodeIndexEmbedServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task An_embed_a_restart_interrupted_starts_again_at_once_gh5680()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Pending);
+        _rig.Interrupted("EmbedCodeIndex", "embed:demo", TimeSpan.FromSeconds(10));
+
+        var result = await Run();
+
+        Assert.Equal([new EmbedCodeIndexRequest("demo")], _start.Requests);
+        Assert.DoesNotContain("failed", result.Value.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_busy_index_is_a_short_wait_and_not_a_failure()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Pending);
