@@ -12,9 +12,9 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     /// <param name="computer">Which computer.</param>
     /// <param name="hasKey">Whether this phone's key may be on the computer.</param>
     /// <param name="remove">Removes it, with or without the key line; says why it stays, or null.</param>
-    /// <param name="hereOnly">Takes it off the phone, whatever is known about the key.</param>
+    /// <param name="hereOnly">Takes it off the phone, whatever is known about the key; says why it stays, or null.</param>
     /// <param name="cancel">What Cancel does.</param>
-    internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task> hereOnly, Func<Task> cancel)
+    internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task<string?>> hereOnly, Func<Task> cancel)
     {
         (Name, HasKey, KeyPlace, _alsoKey) = (computer.Name, hasKey, PhoneLabels.KeyPlace(computer), hasKey);
         Remove = new PhoneCommand(async () =>
@@ -22,7 +22,11 @@ internal sealed class RemoveComputerViewModel : ObservableObject
             Problem = null;
             Problem = await remove(AlsoKey).ConfigureAwait(true);
         });
-        RemoveHereOnly = new PhoneCommand(hereOnly);
+        RemoveHereOnly = new PhoneCommand(async () =>
+        {
+            Problem = null;
+            Problem = await hereOnly().ConfigureAwait(true);
+        });
         Cancel = new PhoneCommand(cancel);
     }
 

@@ -24,7 +24,7 @@ public sealed class RunDetailAnswerTests
         return (page, Row(page));
     }
 
-    private static NodeRunViewModel Row(WorkflowsPageViewModel page) => page.Run.Groups.Single(g => string.Equals(g.Node, "agent", StringComparison.Ordinal)).Runs[0];
+    private static NodeRunViewModel Row(WorkflowsPageViewModel page) => Assert.Single(page.Run.Questions);
 
     private void Serve(int ask, bool freeText = false)
     {
@@ -73,7 +73,7 @@ public sealed class RunDetailAnswerTests
     [Theory]
     [InlineData(7, "half typed")]
     [InlineData(8, "")]
-    public async Task A_typed_answer_survives_a_read_of_the_run_until_the_step_asks_anew(int ask, string kept)
+    public async Task A_typed_answer_and_its_row_stay_across_a_read_until_the_step_asks_anew(int ask, string kept)
     {
         var (page, node) = await Opened();
         node.AnswerDraft = "half typed";
@@ -82,7 +82,7 @@ public sealed class RunDetailAnswerTests
         await page.OpenRun(RunId, Token);
 
         var row = Row(page);
-        Assert.NotSame(node, row);
+        Assert.Equal(ask == 7, ReferenceEquals(node, row));
         Assert.Equal(kept, row.AnswerDraft);
     }
 }

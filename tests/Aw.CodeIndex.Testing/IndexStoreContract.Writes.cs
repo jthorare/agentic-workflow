@@ -190,6 +190,36 @@ public abstract partial class IndexStoreContract
         }
     }
 
+    /// <summary>Syncing writes only the sites that changed, and leaves what clearing and adding would have.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Syncing_edges_writes_only_the_sites_that_changed()
+    {
+        var store = Create();
+        var caller = SymbolOf("src/A.cs", "A.Run");
+        var callee = SymbolOf("src/B.cs", "B.Helper");
+        var build = await Begin(store, incremental: false);
+        await using (build)
+        {
+            Succeeds(await build.WriteFiles([FileOf("src/A.cs", caller), FileOf("src/B.cs", callee)], _none), "writing");
+            var first = Ok(await build.SyncEdges(EdgeBasis.Syntax, [CallEdge(caller, callee), CallEdge(caller, callee, line: 9)], _none), "the first sync");
+            var same = Ok(await build.SyncEdges(EdgeBasis.Syntax, [CallEdge(caller, callee), CallEdge(caller, callee, line: 9)], _none), "the same again");
+            var moved = Ok(await build.SyncEdges(EdgeBasis.Syntax, [CallEdge(caller, callee), CallEdge(caller, callee, line: 12)], _none), "one site moved");
+
+            Expect.That(first == new EdgeSync(0, 2), "the first sync adds both");
+            Expect.That(same == new EdgeSync(0, 0), "an unchanged resolve writes nothing");
+            Expect.That(moved == new EdgeSync(1, 1), "only the moved site is written");
+            Succeeds(await build.Publish(Meta(), _none), "publishing");
+        }
+
+        var reader = await Reader(store);
+        await using (reader)
+        {
+            var walk = Ok(await reader.Walk(caller.Ref, CallDirection.Callees, CallDepth.One, includeImplementations: false, _none), "walking");
+            Expect.That(walk.Edges.Select(static e => e.Line).Order().SequenceEqual([3, 12]), "both sites are stored");
+        }
+    }
+
     /// <summary>The resolver's inputs: every symbol, and every call site with its caller.</summary>
     /// <returns>A task.</returns>
     [Fact]

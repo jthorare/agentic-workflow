@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
   <UserControl.Resources>
@@ -23,7 +24,9 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
   </UserControl.Styles>
-  <ScrollViewer>
+  <DockPanel>
+    <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
+    <ScrollViewer>
     <StackPanel Margin="16,0,16,16" Spacing="12">
       <ItemsControl ItemsSource="{Binding Boards}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -83,5 +86,6 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </StackPanel>
-  </ScrollViewer>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>
