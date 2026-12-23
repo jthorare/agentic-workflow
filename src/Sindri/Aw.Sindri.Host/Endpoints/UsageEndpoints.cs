@@ -1,6 +1,5 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Features.ListUsageLimits;
-using Aw.Sindri.Host.Wire;
 
 namespace Aw.Sindri.Host.Endpoints;
 
