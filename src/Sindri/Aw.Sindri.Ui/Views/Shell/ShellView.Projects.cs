@@ -4,8 +4,8 @@ using Aw.Sindri.Ui.ViewModels.Projects;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>Focus when a project's sheet closes (<see cref="ShellWindow"/>, continued): Esc returns it to the card that opened the sheet.</summary>
-internal sealed partial class ShellWindow
+/// <summary>Focus when a project's sheet closes (<see cref="ShellView"/>, continued): Esc returns it to the card that opened the sheet.</summary>
+internal sealed partial class ShellView
 {
     // The first visible, focusable control of the page whose data is the card that opened the sheet (the card's own frame).
     private Control? OpenerProjectFrame() => Shell?.OpenerAdd == true ? OpenerAddButton() : Shell?.OpenerProject is { } id

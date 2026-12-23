@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels.Workflows;
 
 namespace Aw.Sindri.Ui.Views.Workflows;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Workflows page, continued (#3702): Try again on a run that did not start, from its row or from its run page.</summary>
 internal sealed partial class WorkflowsPage
 {

@@ -3,8 +3,8 @@ using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>The sheet starts at its top (<see cref="ShellWindow"/>, continued; #1100).</summary>
-internal sealed partial class ShellWindow
+/// <summary>The sheet starts at its top (<see cref="ShellView"/>, continued; #1100).</summary>
+internal sealed partial class ShellView
 {
     // Each kind of sheet has its own scroll viewer, which keeps its offset while it is hidden: a sheet that closes and reopens would
     // start where it was left. Every viewer goes home as the sheet opens, and again once the new content has laid out (its extent can

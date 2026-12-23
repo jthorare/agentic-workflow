@@ -10,8 +10,8 @@ using Aw.Sindri.Ui.Views.NeedsYou;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>Focus on Home's Needs-you rows (<see cref="ShellWindow"/>, continued; UI spec §11.2): the selection is the focus, and focus is never lost.</summary>
-internal sealed partial class ShellWindow
+/// <summary>Focus on Home's Needs-you rows (<see cref="ShellView"/>, continued; UI spec §11.2): the selection is the focus, and focus is never lost.</summary>
+internal sealed partial class ShellView
 {
     private string? _needsYouSelected;
 

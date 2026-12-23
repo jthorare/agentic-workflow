@@ -7,8 +7,8 @@ using Aw.Sindri.Ui.Views.Mate;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>The shell window's Centralized Mate drawer (<see cref="ShellWindow"/>, continued; Boards PR 8): focus goes into the drawer when it opens and back to the page when it closes.</summary>
-internal sealed partial class ShellWindow
+/// <summary>The shell's Centralized Mate drawer (<see cref="ShellView"/>, continued; Boards PR 8): focus goes into the drawer when it opens and back to the page when it closes.</summary>
+internal sealed partial class ShellView
 {
     private IInputElement? _beforeMate;
     private bool _mateEntry;

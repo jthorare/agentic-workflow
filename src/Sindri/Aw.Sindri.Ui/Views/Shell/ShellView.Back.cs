@@ -3,8 +3,8 @@ using Avalonia.Interactivity;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>The sheet's Back and where focus goes when the sheet closes (<see cref="ShellWindow"/>, continued; UI spec §11.2).</summary>
-internal sealed partial class ShellWindow
+/// <summary>The sheet's Back and where focus goes when the sheet closes (<see cref="ShellView"/>, continued; UI spec §11.2).</summary>
+internal sealed partial class ShellView
 {
     // The sheet header's Back: closes the sheet like Esc does, after the question a Linear issue with unsaved edits asks.
     private void OnBack(object? sender, RoutedEventArgs e) => Shell?.Back();
