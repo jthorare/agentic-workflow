@@ -150,6 +150,25 @@ public sealed class PhoneWallTests
     }
 
     [Fact]
+    public async Task A_height_change_keeps_the_two_panes_that_show()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c"), Session("d")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+        wall.Step(1);
+        _sessions.RemoveAt(0);
+        await wall.Refresh(Cancel);
+        wall.Select("claude-code/d");
+
+        wall.SetWidth(866);   // the keyboard came up: the tab is lower, as wide as before
+
+        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(4, _opened.Count);
+    }
+
+    [Fact]
     public async Task A_failed_read_says_why_and_keeps_the_pane()
     {
         _sessions.Add(Session("a"));
