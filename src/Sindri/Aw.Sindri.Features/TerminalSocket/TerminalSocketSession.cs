@@ -19,6 +19,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
     private static readonly TimeSpan _helloWithin = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan _pingEvery = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan _pongWithin = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _closeWithin = TimeSpan.FromSeconds(1);
 
     /// <summary>Runs the socket until it closes.</summary>
     /// <param name="session">The session.</param>
@@ -181,6 +182,28 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         }
     }
 
+    private static async Task Answered(Task sent, SemaphoreSlim pong, CancellationToken cancellationToken)
+    {
+        await sent.ConfigureAwait(false);
+        await pong.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a stuck frame holds the channel, so the close frame gets a moment and then the cancel drops the connection
+    private async Task GiveUp(ITerminalChannel channel, CancellationTokenSource stop)
+    {
+        using var within = new CancellationTokenSource(_closeWithin, time);
+        try
+        {
+            await channel.Close(1001, "no pong in 10 s", within.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // the peer is not taking the close either
+        }
+
+        await stop.CancelAsync().ConfigureAwait(false);
+    }
+
     private async Task Ping(ITerminalChannel channel, SemaphoreSlim pong, CancellationTokenSource stop)
     {
         try
@@ -188,15 +211,15 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
             while (true)
             {
                 await Task.Delay(_pingEvery, time, stop.Token).ConfigureAwait(false);
-                await channel.Send("""{"t":"ping"}""", stop.Token).ConfigureAwait(false);
+                // why: the deadline covers the send too. A peer that vanished stops taking bytes, and the send then never finishes by itself
+                var sent = channel.Send("""{"t":"ping"}""", stop.Token).AsTask();
                 try
                 {
-                    await pong.WaitAsync(stop.Token).WaitAsync(_pongWithin, time, stop.Token).ConfigureAwait(false);
+                    await Answered(sent, pong, stop.Token).WaitAsync(_pongWithin, time, stop.Token).ConfigureAwait(false);
                 }
                 catch (TimeoutException)
                 {
-                    await channel.Close(1001, "no pong in 10 s", CancellationToken.None).ConfigureAwait(false);
-                    await stop.CancelAsync().ConfigureAwait(false);
+                    await GiveUp(channel, stop).ConfigureAwait(false);
                     return;
                 }
             }
