@@ -157,7 +157,7 @@ public sealed class PhoneMateTests
     {
         const string Reason = "Sindri can't tell right now whether the Mate is running.";
         _status = Status("stopped");
-        _restarted = new Kernel.Error("SND-MATE-008", Kernel.ErrorKind.Unavailable, Reason);
+        _restarted = new Error("SND-MATE-008", ErrorKind.Unavailable, Reason);
         using var mate = Mate();
         mate.Shown(on: true);
         await mate.Refresh(Cancel);
@@ -174,7 +174,7 @@ public sealed class PhoneMateTests
     public async Task A_mate_that_turns_out_stale_drops_cannot_tell_and_offers_restart()
     {
         _status = Status("stopped");
-        _restarted = new Kernel.Error("SND-MATE-008", Kernel.ErrorKind.Unavailable, "Sindri can't tell right now whether the Mate is running.");
+        _restarted = new Error("SND-MATE-008", ErrorKind.Unavailable, "Sindri can't tell right now whether the Mate is running.");
         using var mate = Mate();
         mate.Shown(on: true);
         await mate.Refresh(Cancel);

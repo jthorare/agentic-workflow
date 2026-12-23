@@ -25,7 +25,7 @@ public sealed class MateChatSettleTests
                 _reads++;
                 return Task.FromResult<Result<MateMessagesView>>(_view);
             },
-            (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, _outcome!)),   // why: an older or newer Sindri may leave it out
+            (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, _outcome)),   // why: an older or newer Sindri may leave it out
             _clock);
     }
 
