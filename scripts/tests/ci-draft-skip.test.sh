@@ -19,8 +19,18 @@ done
 for id in changes gate pr-description; do
   grep -qF 'pull_request.draft' <<<"$(job "$id")" && fail "$id skips a draft" || ok "$id runs on a draft"
 done
-grep -qF "name: \${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}" <<<"$(job ci-result)" \
+grep -qF "name: \"\${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}\"" <<<"$(job ci-result)" \
   && ok "a draft's result check says it was skipped" || fail "the result check's name hides the draft skip"
+
+# GitHub starts no job of a workflow file that isn't valid YAML, so nothing on GitHub can report it.
+if python3 -c 'import yaml' 2>/dev/null; then
+  for f in "$ROOT"/.github/workflows/*.yml; do
+    why="$(python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding="utf-8"))' "$f" 2>&1)" \
+      && ok "${f##*/} is valid YAML" || fail "${f##*/} is not valid YAML: $(tail -1 <<<"$why")"
+  done
+else
+  echo "SKIP: python3 has no yaml module, so the workflow files weren't parsed"
+fi
 
 # The result step's script, run as the workflow runs it.
 step="$(job ci-result | awk '/^        run: \|$/ {on=1; next} on' | sed 's/^          //')"
