@@ -7,8 +7,9 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Core.Answers;
 
 /// <summary>
-/// Delivers a caller's answer to a workflow's question, after it checked that the caller may give it. Every route that answers a question goes through here, so <see cref="OwnerApproval"/> is one
-/// switch for all of them. Triage answers as a service, only what it judged low risk itself, so it uses <see cref="QuestionDelivery"/> directly.
+/// Delivers a caller's answer to a workflow's question, after it checked that the caller may give it. The answer routes go through here, so <see cref="OwnerApproval"/> is one
+/// switch for all of them. Two callers use <see cref="QuestionDelivery"/> directly: triage, which answers as a service only what it judged low risk itself, and a card reply,
+/// whose callers (a person, a paired device, a session) may all approve.
 /// </summary>
 /// <param name="delivery">Delivers the answer.</param>
 /// <param name="callers">The caller's class.</param>
