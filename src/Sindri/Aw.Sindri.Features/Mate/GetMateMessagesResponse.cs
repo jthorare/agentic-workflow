@@ -1,9 +1,10 @@
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>A part of the Mate's conversation, oldest message first.</summary>
-/// <param name="Conversation">Names the conversation; another name means that the Mate started a new one. Null when there is no chat: the Mate isn't running, isn't seen yet, or its agent has none.</param>
+/// <param name="Conversation">Names the conversation; another name means that the Mate started again. Null when there is no chat: the Mate isn't running, isn't seen yet, or its agent has none.</param>
 /// <param name="State">'idle', 'working', 'asking' (it waits for an answer in its terminal) or 'unknown'.</param>
 /// <param name="Messages">The messages.</param>
 /// <param name="Earlier">True when messages before the first one here (and after the asked place) are left out.</param>
 /// <param name="More">True when newer messages follow: ask again with the last one's place.</param>
-internal sealed record GetMateMessagesResponse(string? Conversation, string State, IReadOnlyList<MateMessage> Messages, bool Earlier, bool More);
+/// <param name="Continues">True when this is still the transcript of the asked conversation, also after a restart that resumed it: the messages follow the asked place.</param>
+internal sealed record GetMateMessagesResponse(string? Conversation, string State, IReadOnlyList<MateMessage> Messages, bool Earlier, bool More, bool Continues);

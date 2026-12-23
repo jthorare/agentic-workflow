@@ -24,6 +24,14 @@ public sealed class GetMateMessagesTests
         Assert.Equal((MateChatWorld.Conversation(), "idle", false, false), (read.Conversation, read.State, read.Earlier, read.More));
     }
 
+    [Fact]
+    public async Task It_hides_what_sindri_says_to_a_mate_that_resumes()
+    {
+        Said(new(1, Yours: true, At(1), MateSession.WatchAgainTask), new(2, Yours: false, At(2), "Watching again."));
+
+        Assert.Equal(["Watching again."], (await Read()).Messages.Select(static m => m.Text));
+    }
+
     [Theory]
     [InlineData(SessionState.Running, "working")]
     [InlineData(SessionState.Asking, "asking")]
@@ -53,6 +61,30 @@ public sealed class GetMateMessagesTests
 
         Assert.Equal([1L], (await Read(900, MateChatWorld.Conversation("before"))).Messages.Select(static m => m.Seq));
         Assert.Equal([1L], (await Read(900)).Messages.Select(static m => m.Seq));
+    }
+
+    // why: a restart resumes the old transcript (issue 5966), and a chat that starts over would show its messages twice
+    [Fact]
+    public async Task A_mate_that_resumed_its_conversation_goes_on_after_the_callers_place()
+    {
+        Said(new(1, Yours: true, At(1), "one"), new(2, Yours: false, At(2), "two"));
+        _world.Observe(MateChatWorld.InTmux(startTicks: 20, pid: 2));
+
+        var read = await Read(1, MateChatWorld.Conversation());
+
+        Assert.Equal([2L], read.Messages.Select(static m => m.Seq));
+        Assert.Equal((MateChatWorld.Conversation(pid: 2, startTicks: 20), true), (read.Conversation, read.Continues));
+    }
+
+    [Fact]
+    public async Task Only_the_same_transcript_continues()
+    {
+        Said(new MateLine(1, Yours: true, At(1), "one"));
+
+        Assert.True((await Read(1, MateChatWorld.Conversation())).Continues);
+        Assert.False((await Read(1, MateChatWorld.Conversation("before"))).Continues);
+        Assert.False((await Read(1, "x")).Continues);
+        Assert.False((await Read()).Continues);
     }
 
     [Fact]
