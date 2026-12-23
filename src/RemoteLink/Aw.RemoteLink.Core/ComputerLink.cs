@@ -79,6 +79,21 @@ public sealed partial class ComputerLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// Probes a live link now instead of at its next turn: something said it may be over, such as Sindri ending a stream. The state stays as it is until the
+    /// probe says otherwise. A link that isn't live does nothing.
+    /// </summary>
+    public void CheckNow()
+    {
+        LinkKeeper? keeper;
+        lock (_lock)
+        {
+            keeper = _keeper;
+        }
+
+        keeper?.Wake();
+    }
+
+    /// <summary>
     /// Tells the link the app is back on the screen. What was proven before this call is old, so a connected link reads <see cref="LinkPhase.CheckingLink"/> until a
     /// new probe ends. The probe starts at once. When the session died while the phone slept, the link goes the same way as a drop: reconnecting, then
     /// connected again, maybe on another local port. From idle, and after <see cref="LinkFailure.ConnectionLost"/>, it dials again in the background when a device
@@ -89,13 +104,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
     public LinkState Resume()
     {
         _box.Resume();
-        LinkKeeper? keeper;
-        lock (_lock)
-        {
-            keeper = _keeper;
-        }
-
-        keeper?.Wake();
+        CheckNow();
         if (_box.Current is { Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost })
         {
             StartConnectAgain();
