@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Features.Missions;
 using Aw.Sindri.Features.ProbeLaunchTargets;
 
 namespace Aw.Sindri.Host.Catalog;
@@ -15,6 +16,8 @@ internal static class PendingRows
     [
         new(ActionId.From("ProbeLaunchTargets"), typeof(ProbeLaunchTargetsRequest), Variant: null, ActionClass.Job, ServiceGrants: [], NeedsTerminal: false, SelfAudited: false,
             Destructive: false, ReadsViews: false, Shortcut: null, "POST", "/sindri/launch/targets/probe", ShellRows.Form("sindri launch probe"), "ready"),
+        new(ActionId.From("ImportMission"), typeof(ImportMissionRequest), Variant: null, ActionClass.Request, ServiceGrants: [], NeedsTerminal: false, SelfAudited: false,
+            Destructive: false, ReadsViews: false, Shortcut: null, "POST", "/sindri/missions", ShellRows.Form("sindri mission import <dir>"), "pending:Missions"),   // missions spec: the route and verb ship with the mission events
         Pending("FocusSession", ActionClass.Desk, "POST /sindri/sessions/{provider}/{id}/focus", "sindri agents focus <ref>", "CO-4a"),   // collector spec CA-4, CA-7: CO-4a binds its type
     ];
 
