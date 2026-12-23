@@ -181,6 +181,11 @@ public sealed class CardRunProgressTests
         await Asks("Pick option A or B?");
         Assert.Equal(("waiting", "Pick option A or B?"), ((await Card()).Status, (await Card()).WaitingQuestion));
 
+        // a background task's notice runs a turn: it answers nothing (issue 5956)
+        _launchFiles.Prompt(A.FirstLaunchId, t0.AddMinutes(-1));
+        _launchFiles.Prompt(A.FirstLaunchId, t0.AddSeconds(30), owner: false);
+        Assert.Equal("waiting", (await Card()).Status);
+
         // the answer reaches the agent (the prompt hook), and the agent ends its turn before the engine reads its result
         _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
         _launchFiles.Prompt(A.FirstLaunchId, _h.Slice.Clock.GetUtcNow());

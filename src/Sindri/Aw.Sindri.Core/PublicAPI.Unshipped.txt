@@ -15461,6 +15461,9 @@ Aw.Sindri.Core.Skills.SkillWaitReasons
 static Aw.Sindri.Core.Skills.SkillWaitReasons.Wire(this Aw.Sindri.Core.Skills.SkillWaitReason reason) -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.PromptedSuffix = ".prompted" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.PromptedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.OwnerPromptedSuffix = ".owner-prompted" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.OwnerPromptedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.OwnerPromptedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.ILaunchFiles.PromptedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launch.StepPolicy.TurnMarkers.get -> bool
 Aw.Sindri.Core.Launch.StepPolicy.TurnMarkers.init -> void
@@ -28669,6 +28672,8 @@ Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.get -> long
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.init -> void
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.get -> string!
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Sequences.get -> System.Collections.Generic.IReadOnlyList<long>?
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Sequences.init -> void
 Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.WorkflowNotesClearedPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, long Through, string! By) -> void
 override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.GetHashCode() -> int
@@ -31656,6 +31661,7 @@ const Aw.Sindri.Core.Mate.MateSession.Name = "snd-mate" -> string!
 const Aw.Sindri.Core.Mate.MateSession.RexLabel = "sindri-mate" -> string!
 Aw.Sindri.Core.Mate.IMateRexHost
 Aw.Sindri.Core.Mate.IMateRexHost.Find(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateRexBlock?>
+Aw.Sindri.Core.Mate.IMateRexHost.Presence(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
 Aw.Sindri.Core.Mate.IMateRexHost.Start(string! workDir, System.Collections.Generic.IReadOnlyList<string!>! argv, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! env, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRexBlock?>!>
 Aw.Sindri.Core.Mate.IMateRexHost.Stop(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Mate.MateRexBlock
@@ -32060,6 +32066,7 @@ Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.Interrupted = 5 -> Aw.Sin
 Aw.Sindri.Core.Launch.IContinuationGuard
 Aw.Sindri.Core.Launch.IContinuationGuard.Refusal(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launch.NodeRunAddress! origin, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Launch.ISessionHost.Presence(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
+Aw.Sindri.Core.Launch.ISessionHost.PresenceOrNoHost(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
 Aw.Sindri.Core.Launch.LaunchRequest.Continues.get -> Aw.Sindri.Core.Launch.NodeRunAddress?
 Aw.Sindri.Core.Launch.LaunchRequest.Continues.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.GraphContinueRefused -> Aw.Kernel.ErrorDefinition!
@@ -32344,6 +32351,7 @@ Aw.Sindri.Core.Mate.IMateCursorStore.Save(Aw.Sindri.Core.Mate.MateProgress! prog
 static readonly Aw.Sindri.Core.SindriErrors.MateWatchBusy -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateCursorRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateStandingUnknown -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.get -> bool
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.init -> void
 Aw.Sindri.Core.Remote.PairedDevice.PairedBy.get -> string?

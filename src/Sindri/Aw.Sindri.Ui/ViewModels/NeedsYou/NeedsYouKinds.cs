@@ -19,6 +19,9 @@ internal static class NeedsYouKinds
     /// <summary>A workflow's note: a row's kind. Its MarkWorkflowRunSeen action reads "Dismiss" (issue 5368).</summary>
     internal const string Note = "workflow-notify";
 
+    /// <summary>A failed workflow run: a row's kind. The app heads these by workflow.</summary>
+    internal const string RunFailed = "run-failed";
+
     /// <summary>A workflow's question: a row's kind. A click opens the row itself, never its served route (issue 5368).</summary>
     internal const string Question = "question";
 

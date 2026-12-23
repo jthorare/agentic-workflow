@@ -43,8 +43,8 @@ internal static class MateEndpoints
 
     internal static RouteGroupBuilder MapMateWrites(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/mate/restart", static async (IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
-            (await service.Handle(new RestartMateRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/mate/restart", static async (bool? onlyIfStopped, IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
+            (await service.Handle(new RestartMateRequest(onlyIfStopped ?? false), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 }
