@@ -13,6 +13,7 @@ internal static class BoardRoutes
     internal const string CardMove = "/sindri/board-cards/move";
 
     /// <summary>POST /sindri/board-cards/hands-off: toggle a card's hands-off flag.</summary>
+    internal const string CardLink = "/sindri/board-cards/link";
     internal const string CardHandsOff = "/sindri/board-cards/hands-off";
 
     /// <summary>POST /sindri/board-cards/archive: remove a card from its board, or restore it.</summary>
