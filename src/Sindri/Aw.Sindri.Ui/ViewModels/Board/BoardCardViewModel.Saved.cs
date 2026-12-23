@@ -7,6 +7,9 @@ internal sealed partial class BoardCardViewModel
 {
     private (string Notes, string Priority, string Due, string Labels) _saved = (string.Empty, "None", string.Empty, string.Empty);
 
+    /// <summary>Shows why a save failed on the card.</summary>
+    internal void ShowProblem(string text) => NoteText = text;
+
     /// <summary>What was typed and not yet saved, or null.</summary>
     internal SetBoardCardDetailsBody? UnsavedDetails(string card)
     {

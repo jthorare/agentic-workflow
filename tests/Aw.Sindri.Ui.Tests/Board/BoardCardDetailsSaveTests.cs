@@ -30,4 +30,19 @@ public sealed class BoardCardDetailsSaveTests
         var sent = Assert.Single(_server.DetailSaves);
         Assert.Equal((card.Id, "already scoped", "High", null, null), (sent.Card, sent.Notes, sent.Priority, sent.Due, sent.Labels));
     }
+
+    [Fact]
+    public async Task Quitting_with_the_card_open_sends_what_was_typed()
+    {
+        _server.SeedBoards(BoardSamples.Typical);
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        await hub.Refresh(_url, Token);
+        var card = hub.Columns.SelectMany(static c => c.All).First(static c => c.Id.StartsWith("crd_", StringComparison.Ordinal));
+        hub.SelectCard(card);
+        card.DueText = "2026-12-24";
+
+        await hub.SaveOpenCard();
+
+        Assert.Equal("2026-12-24", Assert.Single(_server.DetailSaves).Due);
+    }
 }

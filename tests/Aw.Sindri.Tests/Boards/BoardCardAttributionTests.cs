@@ -30,7 +30,7 @@ public sealed class BoardCardAttributionTests
     private static readonly string[] _expectedTypes =
     [
         EventTypes.BoardCreated, EventTypes.BoardCardAdded, EventTypes.BoardCardLinked,
-        EventTypes.BoardCardMoved, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardReopened,
+        EventTypes.BoardCardMoved, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardReopened, EventTypes.BoardCardDetailsSet,
     ];
 
     private static readonly string[] _expectedBindingTypes =
@@ -72,6 +72,7 @@ public sealed class BoardCardAttributionTests
 
         _ = await PostAndCatchUp(host, "/sindri/board-cards/link", $$"""{"card":"{{cardId}}","kind":"pr","reference":"acme/web#42","primary":true}""", ct);
         _ = await PostAndCatchUp(host, "/sindri/board-cards/move", $$"""{"card":"{{cardId}}","column":"In Progress"}""", ct);
+        _ = await PostAndCatchUp(host, "/sindri/board-cards/details", $$"""{"card":"{{cardId}}","notes":"scoped"}""", ct);
         _ = await PostAndCatchUp(host, "/sindri/board-cards/hands-off", $$"""{"card":"{{cardId}}","on":true}""", ct);
         _ = await PostAndCatchUp(host, "/sindri/board-cards/reopen", $$"""{"card":"{{cardId}}","reason":"Found regression"}""", ct);
 
