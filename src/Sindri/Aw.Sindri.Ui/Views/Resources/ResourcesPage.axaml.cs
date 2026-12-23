@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.ViewModels.Resources;
 
 namespace Aw.Sindri.Ui.Views.Resources;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Resources page: Purge asks first, and the confirm sends one call through its row's view model.</summary>
 internal sealed partial class ResourcesPage : UserControl
 {
