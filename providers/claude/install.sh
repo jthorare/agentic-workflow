@@ -57,8 +57,9 @@ claude_install_settings() {
 
   # Add statusLine key if absent (use has() so null values are not re-merged)
   if ! jq -e 'has("statusLine")' "$settings" &>/dev/null; then
-    jq '. + {"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}}' \
-      "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
+    jq '. + {"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}}' "$settings" > "$settings.tmp" \
+      && aw_replace_json "$settings" "$settings.tmp" || { rm -f "$settings.tmp"; return 1; }
+    rm -f "$settings.tmp"
     echo "  statusLine config added to existing settings.json"
   fi
 
@@ -68,8 +69,9 @@ claude_install_settings() {
           if .hooks[$e] then
             .hooks[$e] = [ .hooks[$e][] | .hooks = [ (.hooks // [])[] | select(legacy | not) ] | select(.hooks | length > 0) ]
             | if (.hooks[$e] | length) == 0 then .hooks |= del(.[$e]) else . end
-          else . end)' \
-      "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
+          else . end)' "$settings" > "$settings.tmp" \
+      && aw_replace_json "$settings" "$settings.tmp" || { rm -f "$settings.tmp"; return 1; }
+    rm -f "$settings.tmp"
     echo "  resize hooks: migrated $legacy_n legacy global-shell_pid hook(s)"
   fi
   local stop_hook ptu_hook

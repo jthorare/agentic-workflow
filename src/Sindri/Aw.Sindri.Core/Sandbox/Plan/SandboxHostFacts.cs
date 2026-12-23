@@ -33,6 +33,9 @@ public sealed record SandboxHostFacts(
     /// <summary>Null, or the real live profile file (absolute): AW_SINDRI_PROFILE, else &lt;SindriHome&gt;/profile/profile.yaml. The plan binds its folder read-only so the CLI inside reads the profile in process; null binds nothing.</summary>
     public string? ProfilePath { get; init; }
 
+    /// <summary>Null, or the host's answer to where a path really is: every link along it followed, the parts that don't exist kept as written, null when a link loops, can't be read or leads nowhere. The builder closes what it denies there too; null closes the named paths only.</summary>
+    public Func<string, string?>? RealPath { get; init; }
+
     /// <summary>Null, or the resolved toolkit checkout directory (AW_TOOLKIT, else &lt;StateDir&gt;/toolkit with symlinks resolved). The plan binds its read-only subdirs (skills, config, schemas, scripts, docs) and sets AW_TOOLKIT so skill scripts and preambles resolve inside the sandbox; null binds nothing.</summary>
     public string? ToolkitDir { get; init; }
 }

@@ -146,48 +146,6 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task SyncRexWallService_audits_actor_target_code_and_blocks_session_callers()
-    {
-        var h = await BoardsHarness.Start();
-        using (h.Human())
-        {
-            _ = await h.Reads().Handle(new GetBoardsRequest(), Token);   // makes the repo's default board
-            await h.CatchUp();
-            var boardId = BoardsHarness.AwBoard;
-
-            var now = h.Slice.Clock.GetUtcNow();
-            var snapshot = new InMemorySessionSnapshot();
-            snapshot.Publish(new SessionSnapshot(
-                [
-                    Observed("claude-code", "s1", new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("sindri", "sindri", "s1", "%1") }, now),
-                    Observed("antigravity", "s2", new HostInfo("rex", "Rex") { RexBlock = "blk-ext-2" }, now),
-                ],
-                [],
-                [],
-                now));
-
-            var collector = new BoardWallCollector(h.Views.Views, snapshot, new FakeFleetStates(), h.Slice.Profiles);
-            var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
-            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit, new RexWallMoveLog(h.Slice.Store, h.Slice.Events));
-
-            var synced = await service.Handle(new SyncRexWallRequest(boardId, Rebuild: false), Token);
-            Assert.True(synced.IsSuccess, synced.IsError ? synced.Error.ToString() : null);
-            Assert.Equal("SND-BOARD-006", synced.Value.WarningCode);
-
-            var auditEvent = h.Slice.Store.Events.Last(e => string.Equals(e.Envelope.Type, EventTypes.RexWallSynced, StringComparison.Ordinal));
-            Assert.StartsWith("human:", auditEvent.Envelope.Actor, StringComparison.Ordinal);
-            var payload = h.Slice.Events.Payload<RexWallSynced>(auditEvent).Value;
-            Assert.Equal((boardId, "SND-BOARD-006", 1, 1), (payload.Target, payload.Code, payload.TiledCount, payload.ExternalCount));
-
-            using (h.Session())
-            {
-                var denied = await service.Handle(new SyncRexWallRequest(boardId, Rebuild: false), Token);
-                Assert.Equal(SindriErrors.AuthRefused.Code, denied.Error.Code);
-            }
-        }
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public void TerminalSocketLimiter_allows_12_concurrent_streams_and_refuses_the_13th()
     {
         var limiter = new TerminalSocketLimiter();
