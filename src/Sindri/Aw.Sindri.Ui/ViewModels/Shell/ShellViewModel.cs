@@ -243,6 +243,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
             _ = RemoteAccess.Refresh(CancellationToken.None);
+            _ = RemoteAccess.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
         }
 
         if (page == PageId.Context)

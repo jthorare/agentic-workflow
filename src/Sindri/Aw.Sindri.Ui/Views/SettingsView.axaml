@@ -121,7 +121,7 @@
       </StackPanel>
     </StackPanel>
 
-    <!-- Remote access: not drawn until Sindri answers with it (an agent session and an older Sindri see none). -->
+    <!-- Remote access: not drawn until Sindri answers (an older Sindri has none); a refused read draws the reason. -->
     <StackPanel x:Name="RemoteAccessSettingsSlot" IsVisible="{Binding ShowsRemoteAccess}" Spacing="{StaticResource Space.XS}">
       <Border AutomationProperties.Name="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
         <TextBlock Classes="detail-title" Text="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Raw" />

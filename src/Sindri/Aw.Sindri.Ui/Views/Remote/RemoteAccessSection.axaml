@@ -9,13 +9,17 @@
     <StackPanel Spacing="{StaticResource Space.MD}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
         <StackPanel Spacing="{StaticResource Space.XXS}">
-          <TextBlock x:Name="RemoteStatusText" Classes="body-strong" Text="{Binding StatusLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StatusLine}" />
+          <TextBlock x:Name="RemoteStatusText" Classes="body-strong" Text="{Binding StatusLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding StatusLine}" />
           <TextBlock x:Name="RemotePortText" Classes="caption subtle" Text="{Binding PortText}" IsVisible="{Binding HasHowTo}" TextWrapping="Wrap" AutomationProperties.Name="{Binding PortText}" />
           <TextBlock Classes="caption subtle" Text="{Binding Intro}" IsVisible="{Binding !HasHowTo}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Intro}" />
         </StackPanel>
         <Button x:Name="RemoteToggle" Grid.Column="1" Classes="command-control" VerticalAlignment="Top" IsVisible="{Binding HasStatus}" Content="{Binding ToggleText}" IsEnabled="{Binding !IsBusy}" Click="OnToggle"
                 AutomationProperties.Name="{Binding ToggleText}" />
       </Grid>
+      <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasHelp}">
+        <TextBlock x:Name="RemoteHelpText" Classes="caption subtle" Text="{Binding HelpText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding HelpText}" />
+        <Button x:Name="RemoteRetry" Classes="command-control" Content="Try again" HorizontalAlignment="Left" Click="OnRetry" />
+      </StackPanel>
       <StackPanel x:Name="RemoteHowTo" Spacing="{StaticResource Space.XXS}" IsVisible="{Binding HasHowTo}">
         <TextBlock x:Name="RemotePhoneText" Classes="body" Text="{Binding PhoneText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding PhoneText}" />
         <TextBlock x:Name="RemoteMacText" Classes="caption subtle" Text="{Binding MacText}" IsVisible="{Binding HasMacText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding MacText}" />
@@ -29,13 +33,15 @@
       <StackPanel x:Name="RemoteDeviceList" Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasStatus}">
         <TextBlock Classes="body-strong" Text="{Binding DevicesTitle}" AutomationProperties.Name="{Binding DevicesTitle}" />
         <TextBlock x:Name="RemoteNoDevices" Classes="caption subtle" Text="{Binding NoDevicesText}" IsVisible="{Binding HasNoDevices}" TextWrapping="Wrap" AutomationProperties.Name="{Binding NoDevicesText}" />
+        <TextBlock x:Name="RemoteRemovedText" Classes="caption" Text="{Binding RemovedText}" IsVisible="{Binding HasRemoved}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding RemovedText}" />
         <ItemsControl x:Name="RemoteDevices" ItemsSource="{Binding Devices}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="remote:RemoteDeviceItem">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}" Margin="0,4">
                 <StackPanel>
-                  <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Name}" />
-                  <TextBlock Classes="caption subtle" Text="{Binding Detail}" AutomationProperties.Name="{Binding Detail}" />
+                  <TextBlock Classes="body" Text="{Binding Name}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Name}" />
+                  <TextBlock Classes="caption subtle" Text="{Binding Detail}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Detail}" />
                 </StackPanel>
                 <Button Grid.Column="1" Classes="command-control" Content="Remove" IsVisible="{Binding !IsAsked}" VerticalAlignment="Center" Click="OnRemove" AutomationProperties.Name="{Binding RemoveName}" />
               </Grid>
@@ -46,7 +52,7 @@
           <TextBlock x:Name="RemoteRemoveQuestion" Classes="body" Text="{Binding RemoveQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding RemoveQuestion}" />
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
             <Button x:Name="RemoteRemoveConfirm" Classes="command-control" Content="Remove device" IsEnabled="{Binding !IsBusy}" Click="OnConfirmRemove" />
-            <Button x:Name="RemoteRemoveKeep" Classes="command-control" Content="Keep it" Click="OnKeep" />
+            <Button x:Name="RemoteRemoveKeep" Classes="command-control" Content="Keep it" IsEnabled="{Binding !IsBusy}" Click="OnKeep" />
           </StackPanel>
         </StackPanel>
       </StackPanel>
