@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Support;
 /// <summary>The phone around the app, in memory.</summary>
 internal sealed class FakePhoneSystem : IPhoneSystem
 {
-    public bool LocalNetworkDenied { get; set; }
+    public bool AsksForLocalNetwork { get; set; }
 
     internal int SettingsOpened { get; private set; }
 
