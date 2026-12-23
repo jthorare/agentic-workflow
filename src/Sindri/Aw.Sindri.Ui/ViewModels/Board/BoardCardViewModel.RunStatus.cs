@@ -12,6 +12,7 @@ internal sealed partial class BoardCardViewModel
         nameof(LatestRunId), nameof(CanOpenWorkflowRun), nameof(OpenWorkflowRunTip), nameof(OpenWorkflowRunName),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
         nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
+        nameof(CanRerun), nameof(CanContinue), nameof(RerunName), nameof(ContinueName), nameof(RerunStatusText), nameof(IsRerunning), nameof(CanPressRerun),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
     ];

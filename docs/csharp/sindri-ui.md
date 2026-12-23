@@ -923,6 +923,8 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 
 **Card actions and detail panel.** Every card button is live: `▶ Start` creates a Sindri item and advances the card, blue `Review` opens the PR popover (review status, CI, diff stats, link, `Open on GitHub` for https links only), `Open in Rex` sends `POST /sindri/rex/focus`, and `>_ Peek` opens an inline `EmbeddedTerminalPane` preview. Clicking or pressing `Enter` on a card opens the right Card Detail Panel (`BoardCardDetailPanel`) with editable Status, Priority, Due, Labels, a live Hands-off toggle (`POST /sindri/board-cards/hands-off`), Notes, and the `AGENT · REX` section (status, branch, Pull requests list, `Open in Rex`, `>_ Peek`). `Esc` closes Peek, the detail panel, or inline forms.
 
+**A failed run on the card (issue 5976).** When a card's newest run failed, the detail panel offers `Run again`, which starts a new run from the failed step (`POST /sindri/workflow-runs/{run}/rerun`). When the step's session was lost or interrupted, the panel also offers `Continue`, which sends the same call with `continue: true`, so the step picks up on its saved branch. The reason then names the question the step was waiting on, when one was saved. The buttons stay off until the board shows the new run. A refusal shows its text on the panel and turns them back on. A step inside a `for_each` runs again from its `for_each`. A Done card offers neither.
+
 **States.** "Reading the board…" before the first answer, "No board yet" with no board, the reason with Try again when there are no cards of that board to show, and the last cards with the reason above them when a later read fails.
 
 **Tests.** `tests/Aw.Sindri.Ui.Tests/Board/`.
