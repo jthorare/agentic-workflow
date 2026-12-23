@@ -226,10 +226,11 @@ After installing for Codex, open `codex` and run `/hooks` to trust the `aw:*` ho
 
 Many agents share one computer. On 2026-12-23, nine agents compiled at once outside the lock, and the computer ran out of memory (#6050).
 
-- Put `heavy` in front of every command that builds, tests, installs or publishes: `heavy --light dotnet build src/<Pkg>/<Project>`, `heavy --light dotnet test --project tests/<Project>`. This holds for every agent, and for a run of one test class.
-- A build or a test run of the whole solution is `heavy <command>`. The script sees that it is expensive and takes the one slot for the whole computer.
+- `./setup.sh` links the lock script as `~/.agentic-workflow/bin-r1b/heavy`. Below, `heavy` means that path. In a checkout without the link, use `bash scripts/heavy.sh`.
+- Put `heavy` in front of every command that builds, tests or publishes: `heavy --light dotnet build src/<Pkg>/<Project>`, `heavy --light dotnet test --project tests/<Project>`. This holds for every agent, and for a run of one test class.
+- A build of the whole solution is `heavy <command>`. The script sees that it is expensive and takes a slot that the whole computer shares.
+- Run `./setup.sh` and `scripts/install-cs.sh` without `heavy`. They take the lock for their own builds.
 - Let it wait for its slot. Don't start the command again without `heavy`.
-- `heavy` is on the path after `./setup.sh` (`~/.local/bin/heavy`). Without it, run `bash scripts/heavy.sh <command>`. The rules are in the comment at the top of `scripts/heavy.sh`.
 
 ## Merge Gate
 
