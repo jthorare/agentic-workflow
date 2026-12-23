@@ -263,7 +263,7 @@ internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan cal
     private static TmuxPane? Pane(string[] f) =>
         f.Length == 5 && Number(f[0]) is { } pid && Number(f[2]) is { } window && Number(f[3]) is { } index ? new TmuxPane(pid, f[1], window, index, f[4]) : null;
 
-    private static TmuxClient? Client(string[] f) => f.Length == 3 && Number(f[0]) is { } pid ? new TmuxClient(pid, f[1], f[2]) : null;
+    private static TmuxClient? Client(string[] f) => f.Length == 3 && Number(f[0]) is { } pid && !OwnTmuxClients.Has(pid) ? new TmuxClient(pid, f[1], f[2]) : null;
 
     private static int? Number(string text) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
 }

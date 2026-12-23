@@ -14,6 +14,11 @@ public interface IMateRexHost
     /// <returns>The live session and block ids, or null.</returns>
     public ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken);
 
+    /// <summary>Whether any Rex session carries the Mate's label, placed or not.</summary>
+    /// <param name="cancellationToken">Cancels the probe.</param>
+    /// <returns>True when one does; false when Rex is not installed or says it has none; null when Rex did not answer in time.</returns>
+    public ValueTask<bool?> Presence(CancellationToken cancellationToken);
+
     /// <summary>Starts the Mate in a fresh Rex session; returns null (success) when Rex is unavailable so tmux fallback can run.</summary>
     /// <param name="workDir">The Mate working folder.</param>
     /// <param name="argv">The agent command line.</param>
