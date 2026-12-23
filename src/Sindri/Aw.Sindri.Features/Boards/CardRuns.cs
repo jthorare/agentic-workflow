@@ -136,20 +136,29 @@ internal static class CardRuns
     {
         var active = IsActive(run.Status);
         var launch = active && env.LaunchesByRun.TryGetValue(run.Id.Value, out var live) ? live : null;
-        var waiting = IsOwnerWaiting(launch, env.LaunchFiles);
+        var sessionWaits = IsOwnerWaiting(launch, env.LaunchFiles);
         var launchSession = launch is null ? null : $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
-        var baseSummary = Summarize(run) with
-        {
-            Status = waiting ? RunWords.Of(WorkflowRunStatus.Waiting) : run.Status,
-            WaitingQuestion = waiting ? launch?.OwnerWait?.Text : null,
-            LaunchSession = launchSession,
-            LockWait = waiting ? null : LockWaitOf(launch, env),
-        };
-        var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, waiting);
+        var baseSummary = WithWait(Summarize(run), env.Lookup.QuestionFor(run), sessionWaits, launch, env) with { LaunchSession = launchSession };
+        var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, sessionWaits);
         var summary = CardRunProgress.Enrich(baseSummary, input);
         return launchSession is null
             ? card with { LatestRun = summary }
             : card with { LatestRun = summary, Sessions = PrependSession(card.Sessions, launchSession) };
+    }
+
+    // why: a run waits when its ledger holds an open question (ask_owner or an agent's) or its session sits at its prompt; only the first leaves no launch mark (issue 5865)
+    private static BoardCardRunSummary WithWait(BoardCardRunSummary summary, string? question, bool sessionWaits, LaunchRow? launch, AttachContext env)
+    {
+        if (question is null && !sessionWaits)
+        {
+            return summary with { LockWait = LockWaitOf(launch, env) };
+        }
+
+        return summary with
+        {
+            Status = RunWords.Of(WorkflowRunStatus.Waiting),
+            WaitingQuestion = question ?? launch?.OwnerWait?.Text,
+        };
     }
 
     private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchFiles? files) =>
