@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -85,6 +86,41 @@ public sealed class RowsStayPutTests : IDisposable
         await _tab.Load();
 
         await Until(() => _tab.Cards.Count == 1);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("the finger slides off")]
+    [InlineData("the touch is cancelled")]
+    [InlineData("the app leaves with the finger down")]
+    public Task A_touch_that_ends_without_a_tap_lets_the_list_go(string end) => OnUi(async () =>
+    {
+        var window = await Open("DEC-1", "DEC-2");
+        IPointer? pointer = null;
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel, handledEventsToo: true);
+        var at = Middle(Approve(window, 1), window);
+        var finger = window.TouchBegin(at);
+        Waits.Decisions(_sindri, risky: false, "DEC-2");
+        await _tab.Load();
+        Assert.Equal(2, _tab.Cards.Count);
+
+        switch (end)
+        {
+            case "the finger slides off":
+                var off = new Point(at.X, 670);
+                window.TouchMove(finger, off);
+                window.TouchEnd(finger, off);
+                break;
+            case "the touch is cancelled":
+                pointer!.Capture(control: null);
+                break;
+            default:
+                ((IPhoneTab)_tab).Shown(on: false);
+                break;
+        }
+
+        await Until(() => _tab.Cards.Count == 1);
+        Assert.Empty(Sent);
         window.Close();
     });
 
