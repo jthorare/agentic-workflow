@@ -8,5 +8,14 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record NeedsYouCard(string Title, string Line, string? Question, IReadOnlyList<NeedsYouChoice> Choices)
 {
     /// <summary>Gets a value indicating whether it can't be answered here.</summary>
-    public bool OnComputerOnly => Choices.Count == 0;
+    public bool OnComputerOnly => Choices.Count == 0 && SendReply is null;
+
+    /// <summary>Gets what sends the typed answer to a workflow's question, or null when this isn't one.</summary>
+    public PhoneCommand? SendReply { get; init; }
+
+    /// <summary>Gets a value indicating whether an answer can be typed.</summary>
+    public bool TakesReply => SendReply is not null;
+
+    /// <summary>Gets or sets the typed answer.</summary>
+    public string Reply { get; set; } = string.Empty;
 }

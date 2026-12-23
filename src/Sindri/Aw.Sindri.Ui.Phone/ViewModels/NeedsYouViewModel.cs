@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
@@ -11,12 +12,12 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// </summary>
 internal sealed class NeedsYouViewModel : ObservableObject
 {
-    private readonly ISindriApi _api;
+    private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
     private bool _answering;
 
-    internal NeedsYouViewModel(ISindriApi api, Func<Uri> address, IAppLock owner)
+    internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner)
     {
         (_api, _address, _owner) = (api, address, owner);
         Reload = new PhoneCommand(Load);
@@ -76,7 +77,7 @@ internal sealed class NeedsYouViewModel : ObservableObject
         var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
         WasRead = true;
         Problem = null;
-        Cards = [.. rows.Value.Rows.Select(row => Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))];
+        Cards = [.. rows.Value.Rows.Select(row => Question(row) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))];
         OnChanged(nameof(IsEmpty));
     }
 
@@ -86,11 +87,37 @@ internal sealed class NeedsYouViewModel : ObservableObject
         decision?.Question,
         decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o))]);
 
+    // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. An answer in words can be a yes, so it asks too.
+    private NeedsYouCard? Question(NeedsYouRowView row)
+    {
+        if (!string.Equals(row.AnswerKind, "text", StringComparison.Ordinal) || row.Id.Split(':') is not ["question", var at, var occurrence, var node, .. var rest])
+        {
+            return null;
+        }
+
+        int? item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+        NeedsYouCard? card = null;
+        card = new NeedsYouCard(row.Title, row.Reason, Question: null, [])
+        {
+            SendReply = new PhoneCommand(() => Reply($"{at}:{occurrence}", node, item, card!.Reply)),
+        };
+        return card;
+    }
+
+    private Task Reply(string run, string node, int? item, string text) =>
+        string.IsNullOrWhiteSpace(text)
+            ? Task.CompletedTask
+            : Send(asksOwner: true, async () => await _api.AnswerQuestion(_address(), run, node, new AnswerQuestionBodyView(text, item), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
+
     private NeedsYouChoice Choice(string decision, DecisionOptionView option) =>
         new(option.Label, !option.RejectLike, new PhoneCommand(() => Answer(decision, option)));
 
-    // Sindri sends no risk for a row, so every yes asks for the phone's owner.
-    private async Task Answer(string decision, DecisionOptionView option)
+    private Task Answer(string decision, DecisionOptionView option) => Send(
+        !option.RejectLike,
+        async () => await _api.Decide(_address(), decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true) is { IsError: true } failed ? failed.Error : null);
+
+    // One send at a time, never again by itself. Sindri sends no risk for a row, so every yes asks for the phone's owner.
+    private async Task Send(bool asksOwner, Func<Task<Error?>> call)
     {
         if (_answering)
         {
@@ -100,17 +127,17 @@ internal sealed class NeedsYouViewModel : ObservableObject
         _answering = true;
         try
         {
-            if (!option.RejectLike && !await _owner.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true))
+            if (asksOwner && !await _owner.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true))
             {
                 Problem = _owner.IsAvailable ? null : "This phone has no passcode, so it can't confirm a yes. Answer on the computer.";
                 return;
             }
 
-            Result<CommandAcceptedView> sent = await _api.Decide(_address(), decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true);
+            var failed = await call().ConfigureAwait(true);
             await Load().ConfigureAwait(true);
-            if (sent.IsError)
+            if (failed is not null)
             {
-                Problem = sent.Error.Message;
+                Problem = failed.Message;
             }
         }
         finally

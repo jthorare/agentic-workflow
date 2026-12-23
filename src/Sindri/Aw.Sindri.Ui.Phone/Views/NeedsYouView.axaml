@@ -25,6 +25,10 @@
                 <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />
                 <TextBlock Classes="phone-text" Text="{Binding Question}" TextWrapping="Wrap" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-caption" Text="Open Sindri on the computer to act on this." IsVisible="{Binding OnComputerOnly}" />
+                <StackPanel Spacing="6" IsVisible="{Binding TakesReply}">
+                  <TextBox Text="{Binding Reply}" PlaceholderText="Your answer" TextWrapping="Wrap" />
+                  <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Send answer" Command="{Binding SendReply}" />
+                </StackPanel>
                 <ItemsControl ItemsSource="{Binding Choices}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:NeedsYouChoice">

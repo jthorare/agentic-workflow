@@ -75,6 +75,25 @@ public sealed class NeedsYouFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_workflow_question_is_answered_once_after_the_owner_confirms()
+    {
+        const string Answer = "POST /sindri/workflow-runs/nightly%403%3A12/nodes/ask/answer";
+        _sindri.On("GET /sindri/needs-you", $$"""
+            {"rows":[{"id":"question:nightly@3:12:ask","kind":"question","label":"workflow","subject":{"kind":"workflowRun","id":"nightly.3:12"},"item":null,"title":"Ship it?","reason":"a run asks",
+            "repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
+            """);
+        _sindri.On(Answer, """{"run":"nightly@3:12","node":"ask","answer":"yes","answeredBy":"device"}""");
+        await _tab.Load();
+        var card = Assert.Single(_tab.Cards);
+        card.Reply = "yes";
+
+        await card.SendReply!.Run();
+
+        Assert.Equal(1, _sindri.Calls.Count(static c => string.Equals(c, Answer, StringComparison.Ordinal)));
+        Assert.Single(_owner.Asked);
+    }
+
+    [Fact]
     public async Task What_was_read_stays_when_the_next_read_fails()
     {
         await _tab.Load();

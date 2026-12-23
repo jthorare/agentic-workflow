@@ -19,7 +19,7 @@ internal static class RemoteSindri
     /// <summary>The address of the forward.</summary>
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
-    internal static ISindriApi Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
+    internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
         new SindriApiClient(http, new Credential(secrets, computer), clock);
 
     // Read at each call, so a pairing that ends or starts again is what goes out.
