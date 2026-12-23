@@ -91,6 +91,42 @@
     <Setter Property="Padding" Value="12" />
   </Style>
 
+  <Style Selector="Border.chip">
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.SM}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+  </Style>
+  <Style Selector="Border.chip > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Border.chip.ok"><Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" /></Style>
+  <Style Selector="Border.chip.ok > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></Style>
+  <Style Selector="Border.chip.primary"><Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" /></Style>
+  <Style Selector="Border.chip.primary > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Border.chip.warning"><Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" /></Style>
+  <Style Selector="Border.chip.warning > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
+  <Style Selector="Border.chip.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
+  <Style Selector="Border.chip.error > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
+
+  <Style Selector="Border.badge">
+    <Setter Property="MinWidth" Value="17" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Attention}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+
+  <Style Selector="Border.glyph.ok"><Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" /></Style>
+  <Style Selector="Border.glyph.ok > Path">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Success}" />
+    <Setter Property="StrokeThickness" Value="3" />
+  </Style>
+
   <Style Selector="Border.dot">
     <Setter Property="Width" Value="10" />
     <Setter Property="Height" Value="10" />
