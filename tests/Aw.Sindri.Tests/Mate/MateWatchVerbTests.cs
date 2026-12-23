@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Host.Commands;
@@ -38,7 +37,7 @@ public sealed class MateWatchVerbTests
         var tries = 0;
 
         var exit = await new MateWatchVerb(client, new Output(stdout, stderr, SliceHarness.Json),
-            (_, _) => Task.FromResult<Kernel.Error?>(++tries > 0 ? SindriErrors.NotRunning.With("down") : null), patience: TimeSpan.FromMilliseconds(50), pause: TimeSpan.FromMilliseconds(1))
+            (_, _) => Task.FromResult(++tries > 0 ? SindriErrors.NotRunning.With("down") : null), patience: TimeSpan.FromMilliseconds(50), pause: TimeSpan.FromMilliseconds(1))
             .Run(["--until-event"], Token);
 
         Assert.Equal(4, exit);
