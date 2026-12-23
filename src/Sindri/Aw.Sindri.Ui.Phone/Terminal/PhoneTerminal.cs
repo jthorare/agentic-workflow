@@ -14,7 +14,7 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 
 /// <summary>
 /// The live terminal of one session. It is drawn at the computer's own width and panned, so the phone opening, closing or turning keeps the place and
-/// changes nothing on the computer, until a person taps "Fit to phone". Keys go out as they are pressed, only while the picture is live; none is kept for later.
+/// changes nothing on the computer, until a person taps "Fit to phone". A swipe past the top looks at older lines. Keys go out as they are pressed, only while the picture is live; none is kept for later.
 /// </summary>
 internal sealed class PhoneTerminal : IWallTerminal
 {
@@ -34,12 +34,13 @@ internal sealed class PhoneTerminal : IWallTerminal
     private bool _followPosted;
     private readonly TimeProvider _clock;
     private readonly TerminalTyping _typing;
+    private readonly TerminalHistory _history;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
     {
         (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
-        _typing = new TerminalTyping(Say, _closed.Token);
+        _typing = new TerminalTyping(Say, () => _history!.GoLive(), _closed.Token);
         AutomationProperties.SetName(_fit, "Fit to phone");
         AutomationProperties.SetName(_type, "Type");
         _type.Click += (_, _) => _typing.Input.Box.Focus();
@@ -61,9 +62,11 @@ internal sealed class PhoneTerminal : IWallTerminal
         layout.Children.Add(_typing.Input.Bar);
         DockPanel.SetDock(_typing.Question, Dock.Bottom);
         layout.Children.Add(_typing.Question);
-        _scroll = new ScrollViewer { Content = _pane, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var touched = new Panel { Background = Brushes.Transparent, Children = { _pane } };   // why: the pane feels a finger only where it draws
+        _scroll = new ScrollViewer { Content = touched, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, () => _follow = true);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
-        layout.Children.Add(new Panel { Children = { _typing.Input.Box, _scroll } });
+        layout.Children.Add(new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } });
         _scroll.Tapped += (_, _) => _typing.Input.Box.Focus();
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
@@ -122,8 +125,9 @@ internal sealed class PhoneTerminal : IWallTerminal
         _retry.IsVisible = retry;
     }
 
-    private void Draw(TerminalGrid grid)
+    private void Draw(TerminalGrid grid, int older)
     {
+        _history.Drawn(grid.Back, older);
         (_grid, _pane.Dimmed) = (grid, false);
         Fit();
         Follow();
@@ -144,6 +148,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private void Off()
     {
         _typing.Use(link: null);
+        _history.Reset();
         _fitted = default;
         _fit.IsChecked = _type.IsEnabled = _fit.IsEnabled = false;
     }
@@ -230,7 +235,7 @@ internal sealed class PhoneTerminal : IWallTerminal
             () =>
             {
                 _followPosted = false;
-                if (_follow)
+                if (_follow && !_history.Away)
                 {
                     _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
                 }

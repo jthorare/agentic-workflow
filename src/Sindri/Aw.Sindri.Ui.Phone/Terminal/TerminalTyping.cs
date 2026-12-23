@@ -14,16 +14,17 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 internal sealed class TerminalTyping
 {
     private readonly Action<string?> _say;
+    private readonly Action _typed;
     private readonly CancellationToken _whileOpen;
     private readonly TextBlock _question = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 8, 0) };
     private readonly DockPanel _ask = new() { IsVisible = false, Margin = new(0, 0, 0, 4) };
     private (ITerminalLink Link, string Text)? _asked;
     private Task _sending = Task.CompletedTask;
 
-    internal TerminalTyping(Action<string?> say, CancellationToken whileOpen)
+    internal TerminalTyping(Action<string?> say, Action typed, CancellationToken whileOpen)
     {
-        (_say, _whileOpen) = (say, whileOpen);
-        Input = new TerminalInput(Send, () => _ = Paste()) { Enabled = false };
+        (_say, _typed, _whileOpen) = (say, typed, whileOpen);
+        Input = new TerminalInput(Type, () => _ = Paste()) { Enabled = false };
         BuildQuestion();
     }
 
@@ -53,6 +54,12 @@ internal sealed class TerminalTyping
             _say(null);   // what was said about the last key or paste is over
             _sending = After(_sending, link, message);
         }
+    }
+
+    private void Type(string message)
+    {
+        _typed();
+        Send(message);
     }
 
     private async Task After(Task before, ITerminalLink link, string message)
@@ -95,7 +102,7 @@ internal sealed class TerminalTyping
         var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Length;
         if (lines == 1)
         {
-            Send(TerminalSocketMessages.Paste(text.TrimEnd('\r', '\n')));
+            Type(TerminalSocketMessages.Paste(text.TrimEnd('\r', '\n')));
             return;
         }
 
@@ -114,7 +121,7 @@ internal sealed class TerminalTyping
         {
             if (_asked is { } asked && ReferenceEquals(asked.Link, Link))
             {
-                Send(TerminalSocketMessages.Paste(asked.Text));
+                Type(TerminalSocketMessages.Paste(asked.Text));
             }
 
             Ask(question: null);
