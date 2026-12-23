@@ -6,8 +6,6 @@ namespace Aw.Sindri.Tests.PollConnections;
 
 public sealed class BoardPrObservationTests
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     [Fact, Trait("Lane", "unit")]
     public async Task A_linked_repository_with_no_workflow_trigger_records_its_changes_and_starts_nothing()
     {
@@ -32,7 +30,7 @@ public sealed class BoardPrObservationTests
 
         _ = await world.Tick();
 
-        Assert.Equal(["checks:failure", "conflict:conflicting", "review:changes_requested"], world.Observed().Select(static o => $"{o.Kind}:{o.Outcome}").Order(StringComparer.Ordinal));
+        Assert.Equal(["checks:failure", "conflict:conflicting", "review:changes_requested"], world.Observed().Select(static o => $"{o.Kind}:{o.Outcome}").Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.DoesNotContain(EventKind.GitHubPrReviewRequested, world.Poller.Polled);
     }
 
@@ -78,7 +76,7 @@ public sealed class BoardPrObservationTests
         world.Poller.Events[EventKind.GitHubPrMerged] = [.. world.Poller.Events[EventKind.GitHubPrMerged], BoardPrWorld.Pull("d2", EventKind.GitHubPrMerged, "acme/web", 8)];
         _ = await world.Tick();
 
-        Assert.Equal(["d1", "d2"], world.Observed().Select(static o => o.Delivery));
+        Assert.Equal(["d1", "d2"], world.Observed().Select(static o => o.Delivery), StringComparer.Ordinal);
         Assert.Equal("next", (await world.Cursor(EventKind.GitHubPrMerged))?.Value);
     }
 
@@ -96,7 +94,7 @@ public sealed class BoardPrObservationTests
 
         _ = await world.Tick();
 
-        Assert.Single(world.Poll.Starter.Requests);
+        _ = Assert.Single(world.Poll.Starter.Requests);
         Assert.Empty(world.Observed());
     }
 
@@ -112,7 +110,7 @@ public sealed class BoardPrObservationTests
 
         _ = await world.Tick();
 
-        Assert.Single(world.Poll.Starter.Requests);
+        _ = Assert.Single(world.Poll.Starter.Requests);
         Assert.Equal("next", (await world.Cursor(EventKind.GitHubPrChecks))?.Value);
     }
 

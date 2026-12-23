@@ -14,7 +14,6 @@ public sealed class ProfileSetCommandTests : IDisposable
     private readonly StringWriter _error = new();
     private readonly TextWriter _consoleOut = Console.Out;
     private readonly TextWriter _consoleError = Console.Error;
-    private bool _token = true;
 
     public ProfileSetCommandTests()
     {
@@ -39,14 +38,11 @@ public sealed class ProfileSetCommandTests : IDisposable
         File.WriteAllText(Path.Combine(_home.Path, "auth", "human.token"), "a-human-token\n");
     }
 
-    private string? Environment(string name) => name == "AW_SINDRI_HOME" ? _home.Path : null;
+    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
     private Task<int> Run(params string[] args)
     {
-        if (_token)
-        {
-            HumanToken();
-        }
+        HumanToken();
 
         return CommandTable.Run(args, Environment, TimeProvider.System);
     }

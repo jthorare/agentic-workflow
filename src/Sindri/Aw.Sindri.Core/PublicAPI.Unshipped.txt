@@ -20940,6 +20940,7 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Run.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphAnswer.Text.get -> string?
 Aw.Sindri.Core.Graph.Runs.GraphAnswer.Text.init -> void
 Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer.Answer(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer.Taken(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.GraphAnswer?>!>
 override Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Blocks.QuestionAsk.GetHashCode() -> int
 override Aw.Sindri.Core.Graph.Blocks.QuestionAsk.ToString() -> string!
@@ -32137,5 +32138,5 @@ override Aw.Sindri.Core.Launches.LaunchSessionNote.GetHashCode() -> int
 override Aw.Sindri.Core.Launches.LaunchSessionNote.ToString() -> string!
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator !=(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator ==(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
-const Aw.Sindri.Core.Views.ViewSchema.Version = 52 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 53 -> int
 Aw.Sindri.Core.Workflow.Engine.Runtime.IRunDiff.IsUnpublished(string! worktree, string? startHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>

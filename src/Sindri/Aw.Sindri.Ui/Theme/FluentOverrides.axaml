@@ -94,9 +94,9 @@
   </Style>
 
   <!-- Reduced motion (§11.4) for stock controls: their own transitions run on fixed durations the Motion.* tokens don't
-       reach (Fluent's ToggleSwitch knob slides for 200 ms), so under the window's reduce-motion class (SettingsTheme.Follow)
-       they're off. A stock control with its own transitions gets its line here. -->
-  <Style Selector=":is(TopLevel).reduce-motion ToggleSwitch">
+       reach (Fluent's ToggleSwitch knob slides for 200 ms), so under the reduce-motion class (SettingsTheme.Follow: on the
+       desktop's window, or on a phone's one view) they're off. A stock control with its own transitions gets its line here. -->
+  <Style Selector=".reduce-motion ToggleSwitch">
     <Setter Property="KnobTransitions">
       <Transitions />
     </Setter>

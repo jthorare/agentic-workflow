@@ -6,7 +6,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Resume;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.WorkflowResume;
-using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.WorkflowResume;
 
@@ -207,7 +206,7 @@ public sealed class WorkflowResumeServiceTests
         Assert.Equal(SindriErrors.GraphResumeDisabled.Code, result.Error.Code);
         Assert.Empty(_h.Answerer.Answers);
         _ = Assert.Single(_h.Slice.Store.Events);
-        var card = (await _h.Views.Views.Get<Core.Boards.BoardCardRow>(Core.Views.ViewNames.BoardCards, WorkflowResumeHarness.Card.Value, Token)).Value;
+        var card = (await _h.Views.Views.Get<BoardCardRow>(Core.Views.ViewNames.BoardCards, WorkflowResumeHarness.Card.Value, Token)).Value;
         Assert.NotNull(card);
         Assert.Equal(1L, card.Version);
     }
@@ -224,5 +223,7 @@ public sealed class WorkflowResumeServiceTests
             await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
             return Unit.Value;
         }
+
+        public ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken) => ValueTask.FromResult<Result<GraphAnswer?>>((GraphAnswer?)null);
     }
 }

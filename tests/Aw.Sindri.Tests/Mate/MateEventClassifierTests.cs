@@ -110,7 +110,7 @@ public sealed class MateEventClassifierTests
         _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d1", "merged"));
         _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 8, "review", "d2", "approved"));
 
-        Assert.Equal(["acme/web#7", "acme/web#8"], (await world.Scan(cursor)).Select(static e => e.Subject));
+        Assert.Equal(["acme/web#7", "acme/web#8"], (await world.Scan(cursor)).Select(static e => e.Subject), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

@@ -84,7 +84,7 @@ internal sealed partial class BoardRunOutcomes
         }
 
         // why: 'workflow_result' names a run it only read; a called run names this one as its parent
-        return Results.Success<WorkflowRun?>(string.Equals(Text(child.Value.Trigger, "parentRun"), run.Value, StringComparison.Ordinal) ? child.Value : null);
+        return Results.Success(string.Equals(Text(child.Value.Trigger, "parentRun"), run.Value, StringComparison.Ordinal) ? child.Value : null);
     }
 
     private static string? Text(string? json, string key)
