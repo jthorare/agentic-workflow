@@ -1,0 +1,121 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>
+/// The Needs You tab. What was read stays on the screen while the link is gone, with its buttons off. Nothing is kept on disk. An answer is sent once per tap:
+/// after a call that failed the tab reads what Sindri holds, and never sends again by itself.
+/// </summary>
+internal sealed class NeedsYouViewModel : ObservableObject
+{
+    private readonly ISindriApi _api;
+    private readonly Uri _address;
+    private readonly IAppLock _owner;
+    private bool _answering;
+
+    internal NeedsYouViewModel(ISindriApi api, Uri address, IAppLock owner)
+    {
+        (_api, _address, _owner) = (api, address, owner);
+        Reload = new PhoneCommand(Load);
+    }
+
+    /// <summary>Gets what waits.</summary>
+    public IReadOnlyList<NeedsYouCard> Cards
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(IsEmpty));
+        }
+    } = [];
+
+    /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
+    public bool IsLoading
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(IsEmpty));
+        }
+    }
+
+    /// <summary>Gets a value indicating whether Sindri was read and nothing waits.</summary>
+    public bool IsEmpty => !IsLoading && WasRead && Cards.Count == 0;
+
+    /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
+    public string? Problem
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>Gets what reads again.</summary>
+    public PhoneCommand Reload { get; }
+
+    private bool WasRead { get; set; }
+
+    /// <summary>Reads what waits.</summary>
+    /// <returns>The task.</returns>
+    internal async Task Load()
+    {
+        IsLoading = !WasRead;
+        var rows = await _api.NeedsYou(_address, CancellationToken.None).ConfigureAwait(true);
+        var decisions = await _api.Decisions(_address, pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
+        IsLoading = false;
+        if (rows.IsError || decisions.IsError)
+        {
+            Problem = (rows.IsError ? rows.Error : decisions.Error).Message;
+            return;
+        }
+
+        var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
+        WasRead = true;
+        Problem = null;
+        Cards = [.. rows.Value.Rows.Select(row => Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))];
+        OnChanged(nameof(IsEmpty));
+    }
+
+    private NeedsYouCard Card(NeedsYouRowView row, DecisionView? decision) => new(
+        row.Title,
+        row.Reason,
+        decision?.Question,
+        decision is null ? [] : [.. decision.Options.OrderBy(static o => o.RejectLike ? 0 : 1).Select(o => Choice(decision.Id, o))]);
+
+    private NeedsYouChoice Choice(string decision, DecisionOptionView option) =>
+        new(option.Label, !option.RejectLike, new PhoneCommand(() => Answer(decision, option)));
+
+    // Sindri sends no risk for a row, so every yes asks for the phone's owner.
+    private async Task Answer(string decision, DecisionOptionView option)
+    {
+        if (_answering)
+        {
+            return;
+        }
+
+        _answering = true;
+        try
+        {
+            if (!option.RejectLike && !await _owner.Unlock(UnlockMethod.Biometrics, CancellationToken.None).ConfigureAwait(true))
+            {
+                Problem = _owner.IsAvailable ? null : "This phone has no passcode, so it can't confirm a yes. Answer on the computer.";
+                return;
+            }
+
+            Result<CommandAcceptedView> sent = await _api.Decide(_address, decision, new DecideRequest(option.Id, Note: null), CancellationToken.None).ConfigureAwait(true);
+            await Load().ConfigureAwait(true);
+            if (sent.IsError)
+            {
+                Problem = sent.Error.Message;
+            }
+        }
+        finally
+        {
+            _answering = false;
+        }
+    }
+}

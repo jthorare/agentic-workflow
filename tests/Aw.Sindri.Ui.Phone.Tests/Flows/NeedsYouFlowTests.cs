@@ -1,0 +1,88 @@
+using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Flows;
+
+[Trait("Lane", "unit")]
+public sealed class NeedsYouFlowTests : IDisposable
+{
+    private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
+    private const string Rows = $$"""
+        {"rows":[{"id":"decision:DEC-1","kind":"decision","label":"decision","subject":{"kind":"decision","id":"DEC-1"},"item":null,"title":"Approve push to main?","reason":"asked by a session",
+        "repo":"demo","urgency":"pulse","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":"Decide","actions":["Decide"],"cli":"sindri decide DEC-1 accept"}],"empty":null,"asOf":{{AsOf}}}
+        """;
+    private const string Decisions = $$"""
+        {"decisions":[{"id":"DEC-1","kind":"accept-request","class":"decision","label":"decision","item":null,"itemVersion":0,"repo":"demo","question":"Push?","options":[
+        {"id":"accept","label":"Approve","rejectLike":false,"cli":"x"},{"id":"decline","label":"Decline","rejectLike":true,"cli":"y"}],"recommended":"accept","state":"pending","filedBy":"session:cli",
+        "filedAt":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"actions":["Decide"],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
+        """;
+
+    private readonly CannedSindri _sindri = new();
+    private readonly FakeAppLock _owner = new();
+    private readonly HttpClient _http;
+    private readonly NeedsYouViewModel _tab;
+
+    public NeedsYouFlowTests()
+    {
+        var secrets = new InMemoryLinkSecrets(new FakeStepGate());
+        var computer = ComputerId.Create("studio").Value;
+        secrets.Save(computer, new StoredLink(Credential: new DeviceCredential("made-up")), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        _http = new HttpClient(_sindri);
+        _tab = new NeedsYouViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), RemoteSindri.Address(5000), _owner);
+        _sindri.On("GET /sindri/needs-you", Rows);
+        _sindri.On("GET /sindri/decisions", Decisions);
+    }
+
+    public void Dispose() => _http.Dispose();
+
+    [Fact]
+    public async Task What_waits_is_listed_with_the_choice_that_changes_nothing_first()
+    {
+        await _tab.Load();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal(("Approve push to main?", "Push?"), (card.Title, card.Question));
+        Assert.Equal(["Decline", "Approve"], card.Choices.Select(static c => c.Label), StringComparer.Ordinal);
+        Assert.All(_sindri.Tokens, static t => Assert.Equal("made-up", t));
+    }
+
+    [Fact]
+    public async Task A_yes_that_the_owner_does_not_confirm_is_not_sent()
+    {
+        await _tab.Load();
+        _owner.Passes = false;
+
+        await _tab.Cards[0].Choices[1].Send.Run();
+
+        Assert.DoesNotContain("POST /sindri/decisions/DEC-1", _sindri.Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_connection_that_drops_on_the_answer_sends_it_once_and_reads_again()
+    {
+        await _tab.Load();
+
+        await _tab.Cards[0].Choices[1].Send.Run();
+
+        Assert.Equal(1, _sindri.Calls.Count(static c => c.StartsWith("POST ", StringComparison.Ordinal)));
+        Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, "GET /sindri/needs-you", StringComparison.Ordinal)));
+        Assert.NotNull(_tab.Problem);
+    }
+
+    [Fact]
+    public async Task What_was_read_stays_when_the_next_read_fails()
+    {
+        await _tab.Load();
+        _sindri.Drop("GET /sindri/needs-you");
+
+        await _tab.Load();
+
+        Assert.Single(_tab.Cards);
+        Assert.NotNull(_tab.Problem);
+    }
+}
