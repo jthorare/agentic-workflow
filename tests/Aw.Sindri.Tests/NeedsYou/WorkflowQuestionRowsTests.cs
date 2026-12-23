@@ -43,10 +43,23 @@ public sealed class WorkflowQuestionRowsTests
         Assert.Equal(new NeedsYouSubject(SubjectKind.WorkflowRun, SubjectId.From("nightly.3:12")), row.Row.Subject);
         Assert.Equal("Ship the release?", row.Row.Title);
         Assert.Contains("yes", row.Row.Reason, StringComparison.Ordinal);
-        Assert.Contains("sindri answer <run>/<node>", row.Row.Cli, StringComparison.Ordinal);
-        Assert.Contains("nightly@3:12/ask", row.Row.Reason, StringComparison.Ordinal);
+        Assert.Equal(["yes", "no"], row.Row.Choices!, StringComparer.Ordinal);
+        Assert.Equal("sindri answer nightly@3:12/ask [--text <text>] [--choice <choice>]", row.Row.Cli);
+        Assert.StartsWith("The workflow nightly asks. Choices: yes, no.", row.Row.Reason, StringComparison.Ordinal);
         Assert.Equal("Answer the question", row.Row.Open.Label);
         Assert.Equal(asked.Sequence, row.Sequence);
+    }
+
+    // why: a node id may hold '_', which a filled command form refuses, so the command keeps the template and the reason names what goes in it
+    [Fact]
+    public async Task A_node_that_cannot_be_typed_into_the_command_is_named_in_the_reason()
+    {
+        await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, NodeId.From("ask_owner"), "Ship?", [], Default: null, TimeoutAt: null, "service:workflow"))]);
+
+        var row = Assert.Single(await Rows()).Row;
+
+        Assert.Equal("sindri answer <run>/<node> [--text <text>] [--choice <choice>]", row.Cli);
+        Assert.EndsWith("In the command, use nightly@3:12/ask_owner.", row.Reason, StringComparison.Ordinal);
     }
 
     private LedgerEvent ItemQuestion(int item) =>
@@ -60,7 +73,8 @@ public sealed class WorkflowQuestionRowsTests
         var rows = (await Rows()).OrderBy(static r => r.Row.Id.Value, StringComparer.Ordinal).ToList();
 
         Assert.Equal(["question:nightly@3:12:ask:1", "question:nightly@3:12:ask:2"], rows.Select(static r => r.Row.Id.Value), StringComparer.Ordinal);
-        Assert.Contains("nightly@3:12/ask item 2", rows[1].Row.Reason, StringComparison.Ordinal);
+        Assert.StartsWith("The workflow nightly asks about item 2.", rows[1].Row.Reason, StringComparison.Ordinal);
+        Assert.Null(rows[1].Row.Choices);
         Assert.Contains("--item <item>", rows[1].Row.Cli, StringComparison.Ordinal);
         Assert.All(rows, static r => Assert.Equal("nightly@3:12/each/1", r.BatchWorkflow));
     }
