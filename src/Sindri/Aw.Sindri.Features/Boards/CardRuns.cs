@@ -106,7 +106,7 @@ internal static class CardRuns
 
         var worktreeTokens = cardRuns
             .Where(static r => IsActive(r.Status))
-            .Select(static r => "wf-" + r.Id.Value.Replace('@', '-').Replace(':', '-'))
+            .Select(static r => CardRunWorktrees.FolderOf(r.Id))
             .ToList();
         var claimedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var launch in launchesByRun.Values)

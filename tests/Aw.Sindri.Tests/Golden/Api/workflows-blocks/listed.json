@@ -3418,6 +3418,7 @@
             "cardId": "string",
             "column": "string",
             "removedWorktrees": "array",
+            "keptWorktrees": "array",
             "changed": "boolean"
           },
           "branches": [
