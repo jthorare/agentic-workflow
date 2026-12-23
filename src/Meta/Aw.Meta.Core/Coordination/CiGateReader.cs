@@ -3,6 +3,7 @@ using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Gate;
 using Aw.Meta.Core.Github;
 using Aw.Meta.Core.Ports;
+using Aw.Meta.Core.Watch;
 
 namespace Aw.Meta.Core.Coordination;
 
@@ -36,7 +37,30 @@ public sealed class CiGateReader(IMetaConfig config, RepoCommands repo, IGateSto
     /// <param name="pr">The pull request number.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>Success, or why the read failed.</returns>
-    public ValueTask<Result<Unit>> ReadIfStale(int pr, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Results.Ok());
+    public async ValueTask<Result<Unit>> ReadIfStale(int pr, CancellationToken cancellationToken)
+    {
+        var team = await config.Load(cancellationToken).ConfigureAwait(false);
+        if (team.IsError || !team.Value.Gate.IsCi)
+        {
+            return team.IsError ? team.Error : Results.Ok();
+        }
+
+        var view = await repo.Cancelling(cancellationToken).View(team.Value.Repo, pr, Fields).ConfigureAwait(false);
+        var latest = await gates.Latest(pr, cancellationToken).ConfigureAwait(false);
+        if (view.IsError || latest.IsError)
+        {
+            return view.IsError ? view.Error : latest.Error;
+        }
+
+        var current = latest.Value is { Verdict: GateVerdict.Pass } gate && CiGate.IsCiRecord(gate) && string.Equals(gate.Head, view.Value.Head, StringComparison.Ordinal);
+        if (current || view.Value.State != PrState.Open)
+        {
+            return Results.Ok();
+        }
+
+        var read = await Read(team.Value, pr, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : Results.Ok();
+    }
 
     private static async ValueTask<Result<(string Head, IReadOnlyList<GateStep> Steps)>> ReadRequiredChecks(RepoCommands github, TeamConfig team, int pr)
     {

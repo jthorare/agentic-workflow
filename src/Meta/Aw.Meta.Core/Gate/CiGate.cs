@@ -96,8 +96,19 @@ public static class CiGate
 
     private static GateVerdict Verdict(bool ok) => ok ? GateVerdict.Pass : GateVerdict.Fail;
 
-    private static string Reason(RequiredCheck check) =>
-        string.Equals(check.Bucket, "pass", StringComparison.OrdinalIgnoreCase) || string.Equals(check.State, check.Bucket, StringComparison.OrdinalIgnoreCase)
-            ? check.State
-            : $"{check.State} ({check.Bucket})";
+    // The reason says which of pending, cancelled or failed a check is, whatever GitHub calls its state.
+    private static string Reason(RequiredCheck check)
+    {
+        var word = check.Bucket.ToUpperInvariant() switch
+        {
+            "PENDING" => "pending",
+            "CANCEL" => "cancelled",
+            "FAIL" => "failed",
+            "PASS" => check.State,
+            _ => check.Bucket,
+        };
+        return string.Equals(check.State, word, StringComparison.OrdinalIgnoreCase) || string.Equals(check.State, check.Bucket, StringComparison.OrdinalIgnoreCase)
+            ? word
+            : $"{check.State} ({word})";
+    }
 }
