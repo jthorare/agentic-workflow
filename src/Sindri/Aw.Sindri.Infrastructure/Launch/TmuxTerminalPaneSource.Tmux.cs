@@ -47,48 +47,6 @@ internal sealed partial class TmuxTerminalPaneSource
             return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
         }
 
-        public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)
-        {
-            if (newSize.Cols is < 20 or > 400 || newSize.Rows is < 5 or > 200)
-            {
-                return SindriErrors.InvalidInput.With("A size is 20 to 400 columns and 5 to 200 rows");
-            }
-
-            if (target.Foreign)   // only how Sindri draws changes; a foreign window is never resized
-            {
-                return Unit.Value;
-            }
-
-            var before = Volatile.Read(ref _resized) ? _before : await WindowSize(cancellationToken).ConfigureAwait(false);   // never this stream's own size
-            var resized = await Typed(ResizeArgs(newSize), stdin: null, cancellationToken).ConfigureAwait(false);
-            if (resized.IsSuccess)
-            {
-                (_before, _given) = (before, newSize);
-                Volatile.Write(ref _resized, true);
-                WakeCapture();
-            }
-
-            return resized;
-        }
-
-        private string[] ResizeArgs(HostSize size) =>
-            ["resize-window", "-t", target.Session, "-x", size.Cols.ToString(CultureInfo.InvariantCulture), "-y", size.Rows.ToString(CultureInfo.InvariantCulture)];
-
-        /// <summary>The size of the session's window, or null when tmux can't say or another server answers now.</summary>
-        private async ValueTask<HostSize?> WindowSize(CancellationToken cancellationToken)
-        {
-            var run = await Call(["display-message", "-p", "-t", target.Session, "#{window_width} #{window_height} #{pid}"], stdin: null, cancellationToken).ConfigureAwait(false);
-            var server = Volatile.Read(ref _server);
-            return run.ExitCode == 0
-                && run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var w, var h, var pid]
-                && int.TryParse(w, NumberStyles.None, CultureInfo.InvariantCulture, out var cols)
-                && int.TryParse(h, NumberStyles.None, CultureInfo.InvariantCulture, out var rows)
-                && int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out var answering)
-                && (server == 0 || server == answering)
-                    ? new HostSize(cols, rows)
-                    : null;
-        }
-
         // The two facts that are not numbers end the line: the pane's id, and whether tmux destroys sessions nobody is attached to.
         private string[] Extras(string[] parts)
         {
