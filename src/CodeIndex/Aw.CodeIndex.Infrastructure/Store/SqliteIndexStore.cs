@@ -68,6 +68,9 @@ internal sealed class SqliteIndexStore(string directory, TimeProvider time, IRep
         return begun;
     }
 
+    public ValueTask<Result<IIndexBuild>> ResumeOrBegin(RepoName repo, string stamp, CancellationToken cancellationToken)
+        => BeginBuild(repo, incremental: true, cancellationToken);
+
     public ValueTask<Result<Unit>> Sweep(RepoName repo, CancellationToken cancellationToken)
     {
         _files.Sweep(repo, time.GetUtcNow());

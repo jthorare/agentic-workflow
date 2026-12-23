@@ -13,6 +13,12 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
 
     public IndexHeader? Previous { get; } = previous;
 
+    public bool Resumed => false;
+
+    public void Keep()
+    {
+    }
+
     public ValueTask<Result<IReadOnlyList<StoredFile>>> StoredFiles(CancellationToken cancellationToken)
         => Ok<IReadOnlyList<StoredFile>>([.. data.Files.Values.OrderBy(f => f.Path, StringComparer.Ordinal).Select(f => new StoredFile(f.Path, f.Blob, f.Parsed))]);
 

@@ -47,6 +47,10 @@ public sealed class FakeIndexStore : IIndexStore
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<IIndexBuild>> ResumeOrBegin(RepoName repo, string stamp, CancellationToken cancellationToken)
+        => BeginBuild(repo, incremental: true, cancellationToken);
+
+    /// <inheritdoc />
     public ValueTask<Result<Unit>> Sweep(RepoName repo, CancellationToken cancellationToken)
         => ValueTask.FromResult<Result<Unit>>(Unit.Value);
 

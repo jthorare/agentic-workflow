@@ -915,6 +915,9 @@ Aw.CodeIndex.Core.Ports.IIndexStore
 Aw.CodeIndex.Core.Ports.IIndexStore.BeginBuild(Aw.CodeIndex.Core.Values.RepoName repo, bool incremental, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.IIndexBuild!>!>
 Aw.CodeIndex.Core.Ports.IIndexStore.OpenRead(Aw.CodeIndex.Core.Values.RepoName repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.IIndexReader!>!>
 Aw.CodeIndex.Core.Ports.IIndexStore.ReadHeader(Aw.CodeIndex.Core.Values.RepoName repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.IndexHeader?>!>
+Aw.CodeIndex.Core.Ports.IIndexBuild.Keep() -> void
+Aw.CodeIndex.Core.Ports.IIndexBuild.Resumed.get -> bool
+Aw.CodeIndex.Core.Ports.IIndexStore.ResumeOrBegin(Aw.CodeIndex.Core.Values.RepoName repo, string! stamp, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.IIndexBuild!>!>
 Aw.CodeIndex.Core.Ports.IIndexStore.Sweep(Aw.CodeIndex.Core.Values.RepoName repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IManifestReader
 Aw.CodeIndex.Core.Ports.IManifestReader.Handles(string! path) -> bool

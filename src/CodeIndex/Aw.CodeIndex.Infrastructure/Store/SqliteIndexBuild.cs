@@ -18,6 +18,12 @@ internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnect
 
     public IndexHeader? Previous { get; } = previous;
 
+    public bool Resumed => false;
+
+    public void Keep()
+    {
+    }
+
     public ValueTask<Result<IReadOnlyList<StoredFile>>> StoredFiles(CancellationToken cancellationToken)
         => SqliteFailure.Guard("Reading the stored files", async () => await ReadStoredFiles(cancellationToken).ConfigureAwait(false));
 
