@@ -65,9 +65,10 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
     }
 
     [Theory]
-    [InlineData(PaneAttention.Hidden, 1)]
-    [InlineData(PaneAttention.Visible, 2)]
-    public async Task SendKey_wakes_an_unchanged_pane_and_retries_once_only_when_visible(PaneAttention attention, int expectedCaptures)
+    [InlineData(PaneAttention.Hidden, true, 1)]
+    [InlineData(PaneAttention.Visible, true, 2)]
+    [InlineData(PaneAttention.Visible, false, 1)]
+    public async Task An_unchanged_pane_retries_only_for_visible_input(PaneAttention attention, bool key, int expectedCaptures)
     {
         var logPath = Path.Combine(_scratch, "tmux.log");
         await using var pane = await OpenFakePane(logPath);
@@ -81,7 +82,14 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         pane.Attend(attention);
         Assert.True(await frames.MoveNextAsync());
         var before = await CountLinesContainingAsync(logPath, "capture-pane");
-        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        if (key)
+        {
+            Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        }
+        else
+        {
+            TmuxTerminalPaneSource.Output(pane);   // a bell wakes the stream without changing any rows
+        }
 
         // Give the retry time to finish even when starting the fake tmux process is slow.
         // Check for extra reads before the visible pane's next 200 ms periodic poll.

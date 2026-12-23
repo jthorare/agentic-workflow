@@ -93,7 +93,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         public async IAsyncEnumerable<TerminalFrame> Frames([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             string? last = null;   // a new reader gets the current screen at once
-            var kicked = false;
+            var key = Volatile.Read(ref _key);
+            var keyWake = false;
             while (!cancellationToken.IsCancellationRequested)
             {
                 await Pace(cancellationToken).ConfigureAwait(false);
@@ -121,9 +122,12 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                     }
                 }
 
-                // A visible program may not have drawn the echo yet. Retry once if the wake saw no change.
-                var retry = kicked && !step.Emit && step.Wait is not null;
-                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : UntilNext(step), cancellationToken).ConfigureAwait(false);
+                // A visible program may not have drawn the echo yet. Only a key wake gets one retry.
+                var retry = keyWake && !step.Emit && step.Wait is not null;
+                var kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : UntilNext(step), cancellationToken).ConfigureAwait(false);
+                var nextKey = kicked ? Volatile.Read(ref _key) : key;
+                keyWake = !ReferenceEquals(key, nextKey);
+                key = nextKey;
             }
         }
 

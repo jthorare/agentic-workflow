@@ -12,6 +12,9 @@ internal sealed partial class TmuxTerminalPaneSource
     /// <summary>Whether the stream's control client attached; false when it has none.</summary>
     internal static Task<bool> ControlReady(IOpenTerminalPane pane) => ((PaneStream)pane).Control?.Ready ?? Task.FromResult(false);
 
+    /// <summary>Deliver an output notification to a stream backed by a fake tmux without a control client.</summary>
+    internal static void Output(IOpenTerminalPane pane) => ((PaneStream)pane).Wrote();
+
     /// <summary>Ends at the next output tmux reports for the stream's pane.</summary>
     internal static Task NextOutput(IOpenTerminalPane pane) => ((PaneStream)pane).Control?.NextOutput() ?? Task.CompletedTask;
 
@@ -52,7 +55,7 @@ internal sealed partial class TmuxTerminalPaneSource
             Control.PaneId = _paneId;
         }
 
-        private void Wrote()
+        internal void Wrote()
         {
             if ((PaneAttention)Volatile.Read(ref _attention) != PaneAttention.Hidden)
             {
