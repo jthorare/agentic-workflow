@@ -17,7 +17,7 @@ internal static class SeatbeltPlan
         {
             Mounts = mounts,
             // why: Antigravity starts an embedded language server on 127.0.0.1:0 even with --no-server; macOS has no network namespace, so Seatbelt opens localhost TCP only for antigravity while external egress stays locked to the proxy
-            Network = allowLoopback ? plan.Network with { AllowLoopback = true } : plan.Network,
+            Network = allowLoopback ? plan.Network with { AllowLoopback = true, RemotePort = c.Request.Net.RemotePort } : plan.Network,
             Environment = rewriter.Environment(plan.Environment),
             Inner = InnerSandbox.Off,   // why: the agent CLIs run Seatbelt themselves on macOS and a profile nested in a profile is expected to fail; to be proven on a Mac before this changes
         };

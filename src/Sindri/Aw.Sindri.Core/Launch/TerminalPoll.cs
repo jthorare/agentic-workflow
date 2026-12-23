@@ -3,6 +3,7 @@ namespace Aw.Sindri.Core.Launch;
 /// <summary>
 /// The capture rate of an open pane (boards spec PR 4, F5): 15 a second with focus, 5 a second on screen without focus, none off screen.
 /// A capture whose screen equals the last frame sent is skipped. The decision is pure: the source does the waiting and the tmux or rex calls.
+/// A tmux source with a control client also captures when the pane writes: no faster than these rates, but for a moment after a key.
 /// </summary>
 public static class TerminalPoll
 {

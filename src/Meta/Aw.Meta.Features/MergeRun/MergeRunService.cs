@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Meta.Core;
+using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Github;
 using Aw.Meta.Core.Ports;
@@ -55,6 +56,8 @@ internal sealed class MergeRunService(MergeReadiness readiness, RepoCommands rep
         return await MergeReady(request, assessed.Value, pull, cancellationToken).ConfigureAwait(false);
     }
 
+    private static string? Pinned(GateConfig gate, string head) => gate.IsCi && (gate.UsesAllChecks || !gate.RequireApproval || gate.LocalFallback) ? head : null;
+
     // The queue is read first: a failed read merges nothing. With a merge queue gh only enqueues the pull request, so the merge is not recorded here; the watch records it when it lands.
     private async ValueTask<Result<MergeRunResponse>> MergeReady(MergeRunRequest request, MergeAssessment assessed, PrDetails pull, CancellationToken cancellationToken)
     {
@@ -72,7 +75,7 @@ internal sealed class MergeRunService(MergeReadiness readiness, RepoCommands rep
         }
 
         // Where the ci gate stands in for branch protection, GitHub would accept a push made after the checks were read: merge that head or nothing.
-        var pinned = assessed.Team.Gate is { IsCi: true } gate && (gate.UsesAllChecks || !gate.RequireApproval) ? pull.Head : null;
+        var pinned = Pinned(assessed.Team.Gate, pull.Head);
         var merged = await Merge(repoDirectory, request.Pr, view.Value.Stacked, pinned).ConfigureAwait(false);
         if (merged.IsError)
         {
