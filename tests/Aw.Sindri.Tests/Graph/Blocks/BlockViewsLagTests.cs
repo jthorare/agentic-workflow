@@ -10,9 +10,12 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Views;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Temporalio.Testing;
 
 namespace Aw.Sindri.Tests.Graph.Blocks;
@@ -123,6 +126,14 @@ public sealed class BlockViewsLagTests
         Assert.Equal((1, 0), (port.Calls, port.Writes));
     }
 
+    [Fact]
+    public async Task The_host_gives_the_engine_the_wait()
+    {
+        await using var provider = Composition.Compose(new ServiceCollection(), static _ => null, new FakeTimeProvider()).BuildServiceProvider();
+
+        Assert.NotNull(provider.GetService<ViewsCatchUp>());   // why: GraphBlockActivities takes it when it is registered and runs without it when it isn't
+    }
+
     private static ViewsStatus At(long cursor) => new(cursor, 3, ProjectedAt: null, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null);
 
     private BoardCardBlock CardBlock() => new(_h.Views, _h.Slice.Store, _progress);
@@ -155,7 +166,7 @@ public sealed class BlockViewsLagTests
         _ = (await workflows.Create(workflow, WorkflowSlug.From("lag-test"), spec, "owner", Token)).Value;
         var run = new WorkflowRun(WorkflowRunId.From("lag-test@1:1"), workflow, Revision: 1, """{"kind":"manual"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null);
         _ = (await runs.Insert(run, Token)).Value;
-        var activities = new GraphBlockActivities(new GraphBlockRegistry([block]), runs, workflows);
+        var activities = new GraphBlockActivities(new GraphBlockRegistry([block]), runs, workflows, views: new ViewsCatchUp(_progress, _h.Slice.Store, _clock));
         return await new ActivityEnvironment().RunAsync(() => activities.RunBlockAsync(run.Id, node.Id, itemIndex: 0));
     }
 

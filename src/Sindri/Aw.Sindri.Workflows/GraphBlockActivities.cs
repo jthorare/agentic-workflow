@@ -22,7 +22,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="provisioner">Creates the workflow's declared resources before a node runs; null on a build with none.</param>
 /// <param name="redactor">Scrubs a block's output, error and raw model text before they are cut and stored; null uses the default rules.</param>
 /// <param name="clock">Drives the activity heartbeat timer while a block runs; null uses <see cref="TimeProvider.System"/>.</param>
-internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowRunStore runs, IWorkflowStore workflows, IResourceProvisioner? provisioner = null, IRedactor? redactor = null, TimeProvider? clock = null)
+/// <param name="views">Runs a block again when the views were behind; null (a test rig without views) runs it once.</param>
+internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowRunStore runs, IWorkflowStore workflows, IResourceProvisioner? provisioner = null, IRedactor? redactor = null, TimeProvider? clock = null, ViewsCatchUp? views = null)
 {
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
@@ -86,7 +87,7 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
             BatchWorkflow = itemIndex > 0 ? ActivityExecutionContext.Current.Info.WorkflowId : null,
         };
         CommandReceiptScope.Enter(row.Id, graphNode.Id, itemIndex);
-        var result = await ActivityHeartbeat.Run(ct => GraphTestWalk.Execute(block, context, test, ct).AsTask(), cancel, clock).ConfigureAwait(false);   // a condition reads its references inside Execute
+        var result = await ActivityHeartbeat.Run(ct => Walk(block, context, test, ct), cancel, clock).ConfigureAwait(false);   // a condition reads its references inside Execute
         if (Cut(scope, config) is { } cutAfter)
         {
             return cutAfter;
@@ -105,6 +106,9 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
         // why: Commit waits for the run's end (CommitRunAsync): a later node can still fail the run. Tokens are what the block's model calls used (#3805)
         return SucceededBlock(config, result.Value, test) with { Fenced = test && GraphTestWalk.Parks(graphNode.Type), Tokens = context.Tokens };
     }
+
+    private Task<Kernel.Result<BlockResult>> Walk(IGraphBlock block, BlockContext context, bool test, CancellationToken cancel) =>
+        views is null ? GraphTestWalk.Execute(block, context, test, cancel).AsTask() : views.Run(ct => GraphTestWalk.Execute(block, context, test, ct), cancel);
 
     // why: the block's own text (an http body, a model answer) can hold a secret; it is scrubbed BEFORE Fit cuts it, so a secret the cut would split is gone first (#3225, #3196)
     private GraphBlockOutcome FailedBlock(JsonObject input, Kernel.Error error, JsonObject? output, string? raw)

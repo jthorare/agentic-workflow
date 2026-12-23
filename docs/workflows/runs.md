@@ -31,3 +31,11 @@ Its input, its output and its error. Each of input and output is stored up to 64
 2. A node runs once every edge into it comes from a node that has run or been skipped.
 3. A branching block says which outputs it took. Edges on other outputs lead to skipped nodes.
 4. Cancelling a run marks the running node `cancelled` and the rest `skipped`.
+
+## When the views are behind
+
+Sindri records each change first and updates its views (boards, cards) a moment later. A step that needs the views can start before they have the last change.
+
+- The step waits up to 2 seconds. If the views are still behind, rebuilding or briefly locked, Sindri waits and runs the step again, for up to 5 minutes in all.
+- The second try repeats no write: Sindri refuses the first one before the step writes.
+- The step fails with `SND-VIEW-001` when the views stopped on an event, or did not catch up in 5 minutes. Run `sindri views rebuild`, then run the workflow again.
