@@ -6615,7 +6615,6 @@ Aw.Sindri.Features.Boards.SyncBoardLinearResponse.Sequence.get -> long?
 Aw.Sindri.Features.Boards.SyncBoardLinearResponse.Sequence.init -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearResponse.Total.init -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearRequest.SyncBoardLinearRequest(string! Board) -> void
-Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null, string? ProjectKey = null) -> void
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.<Clone>$() -> Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest!
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Equals(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? other) -> bool
