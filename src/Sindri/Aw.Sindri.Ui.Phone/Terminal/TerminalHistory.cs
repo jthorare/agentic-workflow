@@ -24,7 +24,7 @@ internal sealed class TerminalHistory
     private int _shown;   // the rows back the picture on screen was drawn for; 0 is live
     private int _oldest;   // how many rows back there are
     private int _asked;
-    private bool _answered = true;   // a picture came since the last ask
+    private bool _answered = true;   // the picture for the last ask came; one for an earlier ask doesn't count
     private int _swipe;
     private int _over;   // a swipe that may still glide, but was ended by going live
     private double _rest;
@@ -87,19 +87,20 @@ internal sealed class TerminalHistory
     {
         // why: the computer moves its place by the new rows, so what a finger still on the glass asks for next must count them
         _asked = _asked > 0 ? Math.Clamp(_asked + Math.Max(0, oldest - _oldest), 0, oldest) : 0;
-        (_shown, _oldest, _answered) = (back, oldest, true);
+        (_shown, _oldest, _answered) = (back, oldest, _answered || back == _asked);
         Latest.IsVisible = Away;
     }
 
     /// <summary>Goes back to live: the next picture is followed again. A key does the same on the computer by itself.</summary>
     internal void GoLive()
     {
+        _over = _swipe;   // also a swipe that only pans yet: it could still glide past the top
         if (_shown == 0 && _asked == 0)
         {
             return;
         }
 
-        (_over, _asked, _rest) = (_swipe, 0, 0);
+        (_asked, _answered, _rest) = (0, false, 0);
         _live();
     }
 
