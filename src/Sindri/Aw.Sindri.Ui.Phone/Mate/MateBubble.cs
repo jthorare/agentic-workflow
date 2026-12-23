@@ -34,6 +34,15 @@ internal sealed class MateBubble : ObservableObject
 
     public string Text { get; }
 
+    /// <summary>Gets the text on the screen: the start of a very long one, until a tap.</summary>
+    public string Shown => Text;
+
+    /// <summary>Gets a value indicating whether only the start shows.</summary>
+    public bool IsLong => false;
+
+    /// <summary>Gets what shows the rest.</summary>
+    public PhoneCommand ShowAll { get; } = new(static () => { });
+
     /// <summary>Gets a value indicating whether the start of a very long text is left out.</summary>
     public bool IsCut { get; }
 

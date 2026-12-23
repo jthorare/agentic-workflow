@@ -1,5 +1,7 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -46,6 +48,26 @@ public sealed class MateChatViewTests
         Add(chat, 14);
 
         Assert.Equal((100, true), (scroll.Offset.Y, chat.HasNew));
+        window.Close();
+    });
+
+    // why: at the end of the chat, following the end would skip the whole rest of the message
+    [Fact]
+    public Task Show_all_opens_the_message_where_you_read() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 3).SelectMany(Long), new(4, "mate", DateTimeOffset.UnixEpoch, string.Join(' ', Enumerable.Repeat("The checks pass.", 400)))]);
+        var scroll = Scroll(window);
+        var (place, height) = (scroll.Offset.Y, scroll.Extent.Height);
+        var more = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Show all", StringComparison.Ordinal));
+
+        ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(more)).Invoke();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(scroll.Extent.Height > height + 600);
+        Assert.Equal(place, scroll.Offset.Y);
+
+        Add(chat, 5);
+        Assert.Equal((place, true), (scroll.Offset.Y, chat.HasNew));
         window.Close();
     });
 
