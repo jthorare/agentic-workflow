@@ -210,8 +210,8 @@ under() {
 clean() { under "$PROFILE" "$@"; }
 aw_dotnet() { clean dotnet "$@"; }
 mkdir -p "$NUGET"; write_build_profile "$PROFILE"; write_build_profile "$RESTORE_PROFILE" restore; echo "the build must not read this" >"$HOME_DIR/probe"
-clean /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
 for p in "$PROFILE" "$RESTORE_PROFILE"; do
+  under "$p" /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
   ! under "$p" /bin/cat "$HOME_DIR/probe" >/dev/null 2>&1 || failed "Seatbelt does not keep the build from the signing folder: nothing is built"
   aw_sb_keychains_closed under "$p" || failed "Seatbelt does not keep the build from the keychains: nothing is built"
 done

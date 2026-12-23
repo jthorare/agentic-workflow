@@ -129,14 +129,13 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         }
 
         var state = await views.State(cancellationToken).ConfigureAwait(false);
-        if (state.IsError || state.Value is not { Rebuilding: false, StalledAt: null })
+        return state.IsError ? state.Error : state.Value switch
         {
-            return state.IsError ? state.Error : SindriErrors.GraphBlockFailed.With("Board views are missing, rebuilding or stalled");
-        }
-
-        return state.Value.Cursor < head.Value
-            ? SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head")
-            : Unit.Value;
+            { StalledAt: not null } => SindriErrors.ViewsStalled.With("Board views are stalled"),
+            null or { Rebuilding: true } => SindriErrors.ViewsRebuilding.With("Board views are missing or rebuilding"),
+            { } now when now.Cursor < head.Value => SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head"),
+            _ => Unit.Value,
+        };
     }
 
     private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)

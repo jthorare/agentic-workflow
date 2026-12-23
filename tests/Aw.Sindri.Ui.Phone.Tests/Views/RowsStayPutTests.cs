@@ -176,7 +176,7 @@ public sealed class RowsStayPutTests : IDisposable
     }
 
     private static Button Approve(Window window, int card) =>
-        window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Approve", StringComparison.Ordinal)).ElementAt(card);
+        AnswerButtons.Named(window, "Approve")[card];
 
     // Rounded to a hundredth of a point: the same place can come out as 281 and as 281.00000000000006.
     private static Point Middle(Button button, Window window) =>

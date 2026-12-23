@@ -740,6 +740,13 @@ and the tests read their expected values from the recorded goldens under `tests/
   the rest. A control is ready, pending (the catalog's phase tag) or CLI-only, from `GET /sindri/commands` (the catalog; its `ui` word is read once, by `CatalogReadiness`, and a word this build does not know is CLI-only); a protected action
   shows the served CLI with Copy instead of running. New rows while the pointer is over the panel are held behind "N new" until you leave it.
   The summary line, `stalled` and `rebuilding` banners and the empty sentence are the served ones.
+- **Order (issue 5814).** The API serves `pulse` rows first. Then come the open questions, newest first, the other `colour` rows, the failed
+  runs, and the `calm` rows. Failed runs are grouped by workflow: the workflow that failed last comes first, its newest run first. Home heads
+  each group with the workflow and its count, and the Needs-you page groups them under "<workflow> · failed runs".
+- **Notices (Home).** A workflow's plain notes are not rows of Needs you and are not in its count, the tray or the badge. They sit in their own
+  panel under it (`NoticesViewModel`), newest first, five shown until "all N →". Each has Dismiss. "Clear all N" says how many there are and clears
+  every one of them, drawn or not, in one request (`POST /sindri/needs-you/notices/clear`); a note that arrives meanwhile stays. A clear that fails
+  says why in the panel, and the notes that were not cleared stay listed.
 - **Decide.** The decision sheet shows the served question, one button per option (the recommended one is the option the decision serves as
   `recommended`, and the one `A` runs), the note (with a caption saying it is sent with the choice) and what Decide answered. One
   `DecisionSender` serves the decision sheet and the item sheet: a decision is sent once and never retried by the app; the decision and its

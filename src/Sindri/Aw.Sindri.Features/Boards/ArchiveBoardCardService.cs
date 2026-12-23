@@ -92,9 +92,6 @@ internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomation
             return board.Error;
         }
 
-        var closed = await issues.Closed([new BoardIssueRef(key.Trim(), board.Value?.Repo)], cancellationToken).ConfigureAwait(false);
-        return closed.IsError ? "Hands-off: the issue's state could not be read, so automatic cleanup is held"
-            : closed.Value.Contains(key.Trim()) ? "Hands-off: the issue is closed, so automatic cleanup would remove the card again"
-            : Results.Success<string?>(value: null);
+        return Results.Success(await ClosedIssueHold.Reason(issues, key, board.Value?.Repo, cancellationToken).ConfigureAwait(false));
     }
 }

@@ -65,6 +65,7 @@ When `AW_RESULT_SKILL` equals the skill's own name, and only then (the five lens
 
 - Write the result to `AW_RESULT_FILE` instead of `$AW_DIR/results/<skill>-<timestamp>.json`, with the Write tool. The file carries **the same keys** as the skill's `aw-result` block, `artifacts` and `summary` included; a file with fewer keys fails the block's outputs (SND-SKILL-004).
 - A question goes back in the result, never in a picker: write `"waiting": "<the question, one line>"` with the rest of the result as it stands, print it, and end the turn. Never call AskUserQuestion; a pending picker is invisible to Sindri and the session looks busy forever.
+- The owner may answer by typing into your terminal. After any answer, overwrite `AW_RESULT_FILE` before you end the turn: the final result without `waiting`, or the next question.
 - `waiting` is a non-empty string or the key is absent. `null` and `""` mean no question. Never put a `waiting` value in `status` or `verdict`; those keep their own enums.
 
 When `AW_RESULT_SKILL` is unset or names another skill, nothing changes. Any reader of a result (an eval grader, a skill reading another's file) treats one that carries `waiting` as not finished.

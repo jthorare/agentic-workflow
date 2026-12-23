@@ -101,6 +101,9 @@ check "that is all the restore has more than the build" test "$(diff "$F/last-pr
 for p in last-profile restore-profile; do for d in "$H/Library/Keychains" /Library/Keychains; do check "$p denies the files of ${d#"$H"}" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/$p"; done; done
 check "a package cache of its own" grep -qx "NUGET_PACKAGES=$R/nuget" "$MAC/env/dotnet"
 fresh; green "$A"; touch "$F/sandbox-open"; rel; expect "Seatbelt that stops nothing: nothing is built" 1 "Seatbelt"; none "open sandbox"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/sandbox-open"
+for p in build.sb restore.sb; do
+  fresh; green "$A"; echo $p >"$F/profile-breaks"; rel; expect "$p does not run: nothing is built" 1 "does not run here"; none "$p"; check_not "no restore either ($p)" grep -q "^restore " "$MAC/calls/dotnet"
+done; rm "$F/profile-breaks"
 fresh; green "$A"; touch "$F/keychains-open"; rel; expect "a keychain folder the build could list: nothing is built" 1 "from the keychains"; none "open keychains"; check_not "no restore either" grep -q "^restore " "$MAC/calls/dotnet"; rm "$F/keychains-open"
 fresh; green "$A"; echo "x.csproj : error NU1301: no answer" >"$F/restore.out"; rel; expect "packages that don't restore" 1 "did not restore" "NU1301"; none "no packages"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/restore.out"
 fresh; green "$A"; touch "$F/app-link"; rel; expect "a link in the built app is not uploaded" 1 "link"; none "a link"; rm "$F/app-link"
