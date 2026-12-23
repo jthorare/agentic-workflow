@@ -9,4 +9,8 @@ internal sealed class TmuxSessionNudges(TmuxSessionHost tmux) : ISessionNudges
     /// <inheritdoc/>
     public ValueTask<bool> Send(LaunchId launch, string text, CancellationToken cancellationToken) =>
         tmux.SendLine(new HostRef(HostKind.Tmux, LaunchSessionName.For(launch)), text, cancellationToken);
+
+    /// <inheritdoc/>
+    public async ValueTask<NudgeSent> TrySend(LaunchId launch, string text, CancellationToken cancellationToken) =>
+        await Send(launch, text, cancellationToken).ConfigureAwait(false) ? NudgeSent.Typed : NudgeSent.NotTyped;
 }

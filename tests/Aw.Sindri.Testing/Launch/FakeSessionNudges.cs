@@ -10,6 +10,9 @@ public sealed class FakeSessionNudges : ISessionNudges
     /// <summary>Whether the host takes the text; false answers like a session that is gone.</summary>
     public bool Accepts { get; set; } = true;
 
+    /// <summary>Whether another line is being typed into every session.</summary>
+    public bool Busy { get; set; }
+
     /// <summary>What was typed, in order.</summary>
     public IReadOnlyList<(LaunchId Launch, string Text)> Sent => _sent;
 
@@ -19,4 +22,8 @@ public sealed class FakeSessionNudges : ISessionNudges
         _sent.Add((launch, text));
         return ValueTask.FromResult(Accepts);
     }
+
+    /// <inheritdoc/>
+    public async ValueTask<NudgeSent> TrySend(LaunchId launch, string text, CancellationToken cancellationToken) =>
+        Busy ? NudgeSent.Busy : await Send(launch, text, cancellationToken).ConfigureAwait(false) ? NudgeSent.Typed : NudgeSent.NotTyped;
 }

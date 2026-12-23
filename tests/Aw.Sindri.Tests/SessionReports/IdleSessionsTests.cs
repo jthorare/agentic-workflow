@@ -186,6 +186,20 @@ public sealed class IdleSessionsTests
     }
 
     [Fact]
+    public async Task A_re_prompt_skipped_for_a_line_being_typed_is_not_counted_and_is_typed_on_a_later_sweep()
+    {
+        _nudges.Busy = true;
+        await Started_and_stopped_on_an_API_error();
+
+        var skipped = await SweepAfter(TimeSpan.FromSeconds(120));
+        var later = await SweepAfter(TimeSpan.FromMinutes(10));   // never nudged, so not ended
+        _nudges.Busy = false;
+        _ = await SweepAfter(TimeSpan.FromSeconds(1));
+
+        Expect.Equal((0, 0, 1), (skipped, later, _nudges.Sent.Count));
+    }
+
+    [Fact]
     public async Task A_session_with_a_tool_call_in_flight_is_never_nudged_or_ended()
     {
         await Started_and_stopped_on_an_API_error();

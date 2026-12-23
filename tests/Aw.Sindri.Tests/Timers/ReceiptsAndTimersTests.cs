@@ -154,5 +154,7 @@ public sealed class ReceiptsAndTimersTests : IDisposable
             Lines.Add(text);
             return ValueTask.FromResult(true);
         }
+
+        public ValueTask<NudgeSent> TrySend(LaunchId launch, string text, CancellationToken cancellationToken) => throw new NotSupportedException("a timer waits its turn");
     }
 }

@@ -12349,6 +12349,11 @@ static Aw.Sindri.Core.Profile.ProfileRole.operator !=(Aw.Sindri.Core.Profile.Pro
 static Aw.Sindri.Core.Profile.ProfileRole.operator ==(Aw.Sindri.Core.Profile.ProfileRole? left, Aw.Sindri.Core.Profile.ProfileRole? right) -> bool
 Aw.Sindri.Core.Launch.ISessionNudges
 Aw.Sindri.Core.Launch.ISessionNudges.Send(Aw.Sindri.Core.Launch.LaunchId launch, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Launch.ISessionNudges.TrySend(Aw.Sindri.Core.Launch.LaunchId launch, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Launch.NudgeSent>
+Aw.Sindri.Core.Launch.NudgeSent
+Aw.Sindri.Core.Launch.NudgeSent.Busy = 2 -> Aw.Sindri.Core.Launch.NudgeSent
+Aw.Sindri.Core.Launch.NudgeSent.NotTyped = 3 -> Aw.Sindri.Core.Launch.NudgeSent
+Aw.Sindri.Core.Launch.NudgeSent.Typed = 1 -> Aw.Sindri.Core.Launch.NudgeSent
 Aw.Sindri.Core.Launches.ILaunchFiles.MarkNudged(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> void
 Aw.Sindri.Core.Launches.ILaunchFiles.NudgedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.ILaunchFiles.ToolRunning(Aw.Sindri.Core.Launch.LaunchId launch) -> bool

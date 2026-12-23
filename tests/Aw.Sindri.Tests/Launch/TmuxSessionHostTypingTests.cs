@@ -48,6 +48,46 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_nudge_due_while_a_reply_waits_for_its_Enter_types_nothing()
+    {
+        var (host, log) = Recording();
+        var nudges = new TmuxSessionNudges(host);
+        var launch = A.FirstLaunchId;
+
+        var reply = new TmuxCardReplyTerminal(host).Send(launch, "hello", CancellationToken.None).AsTask();
+        await _clock.Paused.WaitAsync(TestContext.Current.CancellationToken);
+        var nudge = nudges.TrySend(launch, "carry on", CancellationToken.None).AsTask();
+        while (!reply.IsCompleted || !nudge.IsCompleted)
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(500));
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        Expect.Equal((CardReplySend.Sent, NudgeSent.Busy), (await reply, await nudge));
+        Expect.True(Keys(log) is [var typed, var entered] && typed.EndsWith("-l -- hello", StringComparison.Ordinal) && entered.EndsWith(" Enter", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_timer_line_due_during_a_reply_is_typed_after_the_reply_s_Enter()
+    {
+        var (host, log) = Recording();
+        var launch = A.FirstLaunchId;
+
+        var reply = new TmuxCardReplyTerminal(host).Send(launch, "hello", CancellationToken.None).AsTask();
+        await _clock.Paused.WaitAsync(TestContext.Current.CancellationToken);
+        var line = new TmuxSessionNudges(host).Send(launch, "timer", CancellationToken.None).AsTask();
+        while (!reply.IsCompleted || !line.IsCompleted)
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(500));
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        Expect.True(await line);
+        var keys = Keys(log);
+        Expect.True(keys.Length == 4 && keys[1].EndsWith(" Enter", StringComparison.Ordinal) && keys[2].EndsWith("-l -- timer", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_nudge_reaches_the_pane_of_a_real_tmux()
     {
         var read = Path.Combine(_tmux.Scratch, "read");
