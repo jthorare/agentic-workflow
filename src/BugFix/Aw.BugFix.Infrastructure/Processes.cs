@@ -73,6 +73,7 @@ internal static class Processes
             start.Environment[TaggedProcesses.Variable] = token;
         }
 
+        using var marker = token is null ? null : TaggedProcesses.Mark(token);   // before the start: the run inherits it
         Process process;
         try
         {
@@ -97,7 +98,7 @@ internal static class Processes
     // for what outlived the grace.
     private static (int Code, bool Ran, string? Note) AtLimit(Process process, string program, Limits limits, string? token, Task pumps)
     {
-        var (found, killed) = token is null ? (0, 0) : TaggedProcesses.Stop(token, limits.Grace);
+        var (found, killed) = token is null ? (0, 0) : TaggedProcesses.Stop(token, process.Id, limits.Grace);
         Kill(process);
         if (token is not null)
         {
@@ -110,7 +111,7 @@ internal static class Processes
 
     private static (int Code, bool Ran, string? Note) AfterExit(Process process, string program, TimeSpan grace, string? token, Task pumps)
     {
-        var (found, _) = token is null ? (0, 0) : TaggedProcesses.Stop(token, grace);
+        var (found, _) = token is null ? (0, 0) : TaggedProcesses.Stop(token, process.Id, grace);
         var drained = Drain(pumps);
         var notes = new List<string>();
         if (found > 0)
