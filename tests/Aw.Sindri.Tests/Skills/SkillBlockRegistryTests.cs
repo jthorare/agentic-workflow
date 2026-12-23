@@ -75,13 +75,66 @@ public sealed class SkillBlockRegistryTests : IDisposable
     }
 
     [Fact]
-    public void A_removed_manifest_takes_its_block_with_it()
+    public void A_manifest_missing_for_a_moment_keeps_the_block_and_a_broken_one_written_back_still_has_it_to_fall_back_on()
     {
         var registry = new SkillBlockRegistry(_folder.Path);
-        _ = Assert.Single(registry.Loaded);
+        var good = Assert.Single(registry.Loaded);
 
         File.Delete(_manifest);
 
+        Assert.Equal(good.ManifestHash, Assert.Single(registry.Loaded).ManifestHash, StringComparer.Ordinal);
+        Assert.Equal("its block.yaml is missing", Assert.Single(registry.Skipped).Reason);
+
+        Write("schema: 1\nblocks: [");
+
+        Assert.Equal(good.ManifestHash, Assert.Single(registry.Loaded).ManifestHash, StringComparer.Ordinal);
+        Assert.Contains("YAML", Assert.Single(registry.Skipped).Reason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_removed_skill_folder_takes_its_block_with_it(bool manifestWentFirst)
+    {
+        var registry = new SkillBlockRegistry(_folder.Path);
+        _ = Assert.Single(registry.Loaded);
+        if (manifestWentFirst)
+        {
+            File.Delete(_manifest);
+            _ = Assert.Single(registry.Loaded);
+        }
+
+        Directory.Delete(Path.GetDirectoryName(_manifest)!, recursive: true);
+
         Assert.Empty(registry.Loaded);
+        Assert.Empty(registry.Skipped);
+    }
+
+    [Fact]
+    public void A_skill_added_while_serve_runs_is_loaded()
+    {
+        var registry = new SkillBlockRegistry(_folder.Path);
+        _ = Assert.Single(registry.Loaded);
+        var added = Path.Combine(_folder.Path, "second");
+        _ = Directory.CreateDirectory(added);
+
+        File.WriteAllText(Path.Combine(added, "block.yaml"), _first.Replace("- id: review", "- id: second", StringComparison.Ordinal).Replace("findings:", "notes:", StringComparison.Ordinal));
+
+        Assert.Equal(["review", "second"], registry.Loaded.Select(static b => b.Manifest.Name), StringComparer.Ordinal);
+        Assert.Empty(registry.Skipped);
+    }
+
+    [Fact]
+    public void A_change_to_SKILL_md_alone_is_read()
+    {
+        var markdown = Path.Combine(Path.GetDirectoryName(_manifest)!, "SKILL.md");
+        var text = File.ReadAllText(Path.Combine(SkillFixtures.Folder, "review", "SKILL.md"));
+        File.WriteAllText(markdown, text);
+        var registry = new SkillBlockRegistry(_folder.Path);
+        var before = Assert.Single(registry.Loaded).SkillMdSha;
+
+        File.WriteAllText(markdown, text + "\nOne more line.\n");
+
+        Assert.NotEqual(before, Assert.Single(registry.Loaded).SkillMdSha, StringComparer.Ordinal);
     }
 }

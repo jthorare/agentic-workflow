@@ -60,8 +60,9 @@ a `block.yaml`. Exit 0 ok, 1 findings (one `file: reason` each), 2 when Ajv or `
 1. Edit `skills/<name>/block.yaml` (and the Result block).
 2. `node scripts/check-skill-blocks.mjs`.
 3. Run `sindri skills` to see the block loaded (or the reason it did not). Serve reads a changed `block.yaml` or `SKILL.md` at
-   its next use, with no restart. A manifest that stops loading keeps the last block it made, and `sindri skills` and
-   `sindri doctor` give the reason. A run in flight keeps the manifest it started with.
+   its next use, with no restart. A manifest that stops loading, or is missing while its skill's folder stays,
+   keeps the last block it made, and `sindri skills` and `sindri doctor` give the reason. Removing the skill's folder drops
+   the block. A run in flight keeps the manifest it started with.
 4. Repeat 1-3 until it's right.
 
 `sindri skills [--json]` lists the loaded blocks, the path each came from and the reason for any that didn't load. The
