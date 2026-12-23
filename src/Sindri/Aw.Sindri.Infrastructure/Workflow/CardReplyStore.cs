@@ -50,7 +50,7 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
 
     public async ValueTask<Result<BoardCardReplyRequested?>> Pending(BoardCardId card, CancellationToken cancellationToken)
     {
-        var held = await RecipeSessions.Read<IReadOnlyList<string>>(database, [], (session, ct) =>
+        var held = await RecipeSessions.Read(database, [], (session, ct) =>
             RecipeSessions.List(session, new SqlStatement(PendingSql, c => c.Bind("$card", card.Value)), ReplyIdMapper.Instance, ct), cancellationToken).ConfigureAwait(false);
         if (held.IsError)
         {
@@ -63,7 +63,7 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
         }
 
         var saved = await Find(card, reply, cancellationToken).ConfigureAwait(false);
-        return saved.IsError ? saved.Error : Results.Success<BoardCardReplyRequested?>(saved.Value?.Request);
+        return saved.IsError ? saved.Error : Results.Success(saved.Value?.Request);
     }
 
     public Result<ICardReplyAttempt> Open(BoardCardReplyRequested request) =>
