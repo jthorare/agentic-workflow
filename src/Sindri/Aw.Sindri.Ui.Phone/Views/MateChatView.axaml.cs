@@ -27,7 +27,7 @@ internal sealed partial class MateChatView : UserControl
     private bool _follows = true;
     private MateChat? _chat;
     private Place? _reading;
-    private double _placed = double.NaN;
+    private double? _placed;
 
     public MateChatView()
     {
@@ -73,14 +73,15 @@ internal sealed partial class MateChatView : UserControl
         {
             Stay();
         }
-        else if (Math.Abs(Scroll.Offset.Y - _placed) > Near)
+        else if (_placed is not { } own || Math.Abs(Scroll.Offset.Y - own) > Near)
         {
             // a person moved it
-            (_follows, _reading, _placed) = (IsAtEnd, Top(), double.NaN);
+            (_follows, _reading, _placed) = (IsAtEnd, Top(), null);
         }
 
         if (IsAtEnd)
         {
+            _follows = true;
             _chat?.HasNew = false;
         }
     }
