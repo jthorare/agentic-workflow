@@ -103,6 +103,20 @@ public sealed class WorkflowQuestionRowsTests
         Assert.True(row.TakesText);
     }
 
+    // why: an agent can ask again from the same node, under the same row id; the answer names which question it saw
+    [Fact]
+    public async Task The_row_names_the_question_it_shows_and_a_second_one_replaces_it()
+    {
+        var first = Question(_run);
+        await _v.Apply([first]);
+        var shown = Assert.Single(await Rows()).Row;
+        var second = Question(_run);
+        await _v.Apply([second]);
+        var now = Assert.Single(await Rows()).Row;
+
+        Assert.Equal((shown.Id, first.Sequence, second.Sequence), (now.Id, shown.Ask, now.Ask));
+    }
+
     private LedgerEvent ItemQuestion(int item) =>
         Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, _ask, $"Ship item {item.ToString(System.Globalization.CultureInfo.InvariantCulture)}?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = item, BatchWorkflow = "nightly@3:12/each/1" });
 
