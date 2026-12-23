@@ -51,7 +51,7 @@ async function page() {
     localStorage: { getItem: (k) => state.stored.get(k) ?? null, setItem: (k, v) => state.stored.set(k, v), removeItem: (k) => state.stored.delete(k) },
     fetch: async (path) => {
       if (state.answer === 0) { throw new Error('no answer'); }
-      const status = path === '/app/ready' ? 200 : state.answer;
+      const status = path === '/app/ready' ? 200 : await state.answer;
       return { ok: status === 200, status, json: async () => (status === 200 ? answers[path] : { title: 'SND-REMOTE-001' }) };
     },
     AbortSignal: { timeout: () => undefined },
@@ -86,6 +86,22 @@ const tests = {
     assert.equal(byId('board').attributes.inert, '');
     assert.match(byId('banner').textContent, /Not connected/);
     state.answer = 200;
+    await tick();
+    assert.equal(byId('board').stale, false);
+    assert.equal(byId('banner').textContent, '');
+  },
+  'a slow poll can time out after the next tick and recover': async () => {
+    const { byId, state, tick } = await page();
+    let timeout;
+    state.answer = new Promise((_, reject) => { timeout = reject; });
+    await tick();
+    state.answer = 200;
+    await tick();
+    timeout(new Error('tunnel timed out'));
+    await new Promise((done) => setImmediate(done));
+    assert.equal(byId('board').stale, true);
+    assert.equal(byId('board').attributes.inert, '');
+    assert.match(byId('banner').textContent, /Not connected/);
     await tick();
     assert.equal(byId('board').stale, false);
     assert.equal(byId('banner').textContent, '');

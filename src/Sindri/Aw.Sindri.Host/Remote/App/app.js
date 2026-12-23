@@ -11,6 +11,7 @@
   var column = null;
   var radar = false;
   var turn = 0;
+  var pending = 0;
   var timer = null;
   var drawn = null;
 
@@ -68,6 +69,7 @@
 
   function read() {
     var mine = ++turn;
+    pending = mine;
     return get('/app/session').then(function (device) {
       return get('/sindri/boards').then(function (listed) {
         var all = listed.boards || [];
@@ -87,7 +89,9 @@
           banner('');
         });
       });
-    }).catch(function (error) { if (mine === turn) { failed(error); } });
+    }).catch(function (error) { if (mine === turn) { failed(error); } }).finally(function () {
+      if (pending === mine) { pending = 0; }
+    });
   }
 
   function pill(text, on, tap) {
@@ -175,7 +179,10 @@
 
   function watch() {
     clearInterval(timer);
-    timer = setInterval(function () { if (document.visibilityState === 'visible' && byId('pair').hidden) { read(); } }, every);
+    // A timer tick must not supersede a slower read before its timeout can mark the board stale.
+    timer = setInterval(function () {
+      if (!pending && document.visibilityState === 'visible' && byId('pair').hidden) { read(); }
+    }, every);
   }
 
   function start() {
