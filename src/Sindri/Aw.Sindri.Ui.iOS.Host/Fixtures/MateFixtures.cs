@@ -57,7 +57,7 @@ internal static class MateFixtures
             "none" => [new MateMessagesView(Conversation: null, "unknown", [])],
             "new" => [talk with { More = true }, new MateMessagesView("b", "idle", [new(1, "mate", _morning.AddMinutes(9), "I'm new here. What do you need?")])],
             "long" => [talk with { Messages = [.. _talk, _report] }],
-            "older" => [talk with { Earlier = true }],
+            "older" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: few enough that the line above them shows
             _ => [talk],
         });
         var mate = new PhoneMateViewModel(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
