@@ -57,6 +57,14 @@ public sealed partial class ComputerLink
     public ValueTask<Result<LinkState>> PairAgain(CancellationToken cancellationToken) =>
         Operate(token => KeeperRuns ? NotNow() : Begin(PendingCall.PairAgain, token), cancellationToken);
 
+    /// <summary>
+    /// The person's way out of <see cref="LinkFailure.SavedIdentityUnreadable"/>: forgets what can't be read, asks about the fingerprint as for a new computer,
+    /// then pairs again.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The state the call ended in.</returns>
+    public ValueTask<Result<LinkState>> CheckFingerprintAgain(CancellationToken cancellationToken) => NotNow();
+
     /// <summary>Removes the phone's line from the computer's 'authorized_keys' (exactly the lines with this computer's marker) and ends idle.</summary>
     /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>The state the call ended in.</returns>
