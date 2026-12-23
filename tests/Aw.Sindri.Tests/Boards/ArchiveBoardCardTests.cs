@@ -189,7 +189,7 @@ public sealed class ArchiveBoardCardTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_card_that_cleanup_already_took_off_is_not_turned_into_a_removed_one_and_a_rebuild_keeps_removals()
+    public async Task A_card_that_cleanup_already_took_off_is_not_turned_into_a_removed_one_a_restore_brings_it_back_and_a_rebuild_keeps_both()
     {
         var rig = await Rig.Start();
         using var human = rig.H.Boards.Human();
@@ -203,7 +203,8 @@ public sealed class ArchiveBoardCardTests
         await rig.H.Rebuild();
 
         Assert.Equal(SindriErrors.InvalidInput.Code, refused.Error.Code);
-        Assert.False(restore.Value.Changed);
+        Assert.True(restore.Value.Changed);
+        Assert.True((await rig.Stored(settled.Id)) is { Archived: false, Removed: false, Column: "Done" });
         Assert.True((await rig.Stored(gone.Id)) is { Archived: true, Removed: true });
     }
 }

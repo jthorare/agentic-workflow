@@ -884,16 +884,26 @@ MCP exposes full human/agent parity through these `board_*` tools: `board_list`,
 
 | Verb | Route | What it does |
 |---|---|---|
-| `sindri board card add <board> --title <text>` | `POST /sindri/board-cards` | Adds a card, or updates the title and key of the card that work already has. It never moves the column. |
+| `sindri board card add <board> --title <text>` | `POST /sindri/board-cards` | Adds a card, or updates the title and key of the card that work already has. It never moves the column. The board's add box also sends `titleMayNameIssue` (see "Adding an issue from the add box"). |
 | `sindri board card link <card> --pr\|--run\|--session\|--branch\|--evidence <ref>` | `POST /sindri/board-cards/link` | Links a card. `--primary` makes the PR the primary one. What another card holds is `SND-CARD-001`. |
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
 | `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
-| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a removed card back in its column. |
+| `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a card that was removed, or that cleanup archived, back in its column. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
 `--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+
+### Adding an issue from the add box
+
+A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
+
+1. The board has a card of that issue: that card stays as it is.
+2. The card was removed, or cleanup archived it: it comes back in the column you typed in.
+3. The board has no card: Sindri adds one. When no tracker gives a title within 3 seconds, the card keeps the text you pasted.
+
+A new or returning card of a closed issue goes hands-off, as after a restore, so cleanup leaves it on the board.
 
 ### Remove from board and restore
 
@@ -902,7 +912,7 @@ The card menu's **Remove from board** (with **Undo**), MCP `board_card_remove` a
 While a card is removed:
 
 - A move or a reopen is refused (`SND-CARD-409`), and automation treats it like a hands-off card (`SND-BOARD-003`), so no run starts on it.
-- Linear sync, an upsert and `sindri session bind` don't bring it back. Its open PR doesn't come back as a PR-only card.
+- Linear sync, an upsert and `sindri session bind` don't bring it back; pasting its issue into the board's add box does. Its open PR doesn't come back as a PR-only card.
 - The board lists it: **Removed (N)** on the page, the `Removed` block of `sindri board show`, and `board.removed` in the API.
 
 A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
@@ -929,7 +939,7 @@ These cards stay on the board:
 
 Without a session scan from the last minute, no card is archived in that pass.
 
-Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card reopen` brings it back.
+Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card restore` brings it back.
 
 The same tick marks old failed runs as seen (`BoardDoneRunsSweep`), so they leave Home and Needs you. It marks only runs that started before the card entered its finished column, and only
 after the card stood there for an hour. A run that Done itself started, such as a merge gate, stays there until you mark it as seen.
