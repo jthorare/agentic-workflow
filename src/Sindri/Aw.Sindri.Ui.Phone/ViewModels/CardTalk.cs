@@ -101,6 +101,9 @@ internal sealed class CardTalk : ObservableObject
     /// <summary>Gets a value indicating whether the page asks if the person is sure.</summary>
     public bool AsksRelease { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets a value indicating whether nothing of all this shows, so its frame would be empty.</summary>
+    internal bool IsBlank => LastMessage is null && Note is null && Status.Length == 0 && !ShowsBox && !CanRelease;
+
     /// <summary>Gets the question of the card's run, or null.</summary>
     public string? Question { get; private set => Set(ref field, value); }
 

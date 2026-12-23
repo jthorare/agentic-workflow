@@ -274,6 +274,9 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(Read(Route(Plan, Unbound(), Request))["act"]!.GetValue<bool>());
         Assert.True(Read(Execute(Plan, "human", _ => "human:cli")).GetValue<bool>());
         Assert.True(Execute(Plan, "human", _ => "session:launch:abc").IsError);
+        Assert.True(Read(Execute(Plan, "human", _ => "remote:dev_0123456789abcdef0123456789abcdef")).GetValue<bool>());
+        Assert.True(Execute(Plan, "human", _ => "remote:pairing").IsError);
+        Assert.True(Execute(Plan, "human", _ => "remote:dev_").IsError);
         Assert.True(Execute(Plan, "human", _ => "timeout").IsError);
         Assert.True(Read(Execute(Plan, "verify", _ => Card)).GetValue<bool>());
         var newer = Card;
@@ -295,6 +298,32 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
 
     private static Result<string> Route(string name, JsonObject card, JsonObject request) =>
         Execute(name, "route", key => key == "card.snapshot" ? card : request);
+
+    /// <summary>
+    /// The 'human' step reads only who answered: a code step can't look a paired device up, so a device revoked after its yes still counts there. That is acceptable only while nothing after that yes
+    /// leaves this machine. A step that looks the device up is issue 5654.
+    /// </summary>
+    [Fact]
+    public void Nothing_after_the_plans_yes_pushes_runs_a_command_or_merges()
+    {
+        var graph = JsonNode.Parse(BoardPipeline.Json(Plan))!;
+        var nodes = graph["nodes"]!.AsArray().ToDictionary(static n => n!["id"]!.GetValue<string>(), static n => n!, StringComparer.Ordinal);
+        var after = new HashSet<string>(StringComparer.Ordinal);
+        var open = new Queue<string>(["human"]);
+        while (open.TryDequeue(out var from))
+        {
+            foreach (var to in graph["edges"]!.AsArray().Where(e => e!["from"]!.GetValue<string>() == from).Select(static e => e!["to"]!.GetValue<string>()).Where(after.Add))
+            {
+                open.Enqueue(to);
+            }
+        }
+
+        Assert.Contains("build", after);
+        string[] local = ["condition", "board_card", "code", "run_agent", "notify"];
+        Assert.All(after, id => Assert.True(
+            local.Contains(nodes[id]["type"]!.GetValue<string>(), StringComparer.Ordinal) && nodes[id]["config"]!["allowPush"] is null,
+            $"the step '{id}' can act outside this machine after a yes that a since-revoked phone may have given; first replace the 'human' code step with one that looks the device up (issue 5654)"));
+    }
 
     private static Result<string> Execute(string name, string id, Func<string, JsonNode?> lookup)
     {
