@@ -112,16 +112,10 @@ write_profile() {
     echo "(deny file-write* (subpath \"$m\"))"
     echo "(allow file-write* (subpath \"$m/src\"))"
     [ -z "${2:-}" ] || echo "(allow file-write* (subpath \"$m/${2#"$MACBOX"/}\"))"
-    for d in "$h/Library/LaunchAgents" "$h/.gitconfig" "$h/.config/git"; do echo "(deny file-write* (subpath \"$d\"))"; done
-    aw_sb_no_keychain
-    for d in "$m/agent" "/private/tmp/tmux-$(id -u)"; do echo "(deny network-outbound (remote unix-socket (subpath \"$d\")))"; done
-    echo '(deny network-outbound (remote unix-socket (regex #"/com\.apple\.launchd\.[^/]*/Listeners$")))'   # your ssh agent
-    echo "(deny file-read* file-write* (literal \"$h/.claude.json\"))"
-    { printf '%s\n' "$m/denied" "$key_dir" "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.codex" "$h/Library/Keychains" "$h/.git-credentials" "$h/.netrc" "$h/.config/git/credentials"
-      aw_conf "$CONF" DENY_READ | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' -e "s#^~/#$h/#"; } | while IFS= read -r d; do
-      case "$d" in "" | *[\"\\]*) continue ;; esac
-      printf '%s\n' "$d"; aw_real "$d"
-    done | sort -u | while IFS= read -r d; do echo "(deny file-read* file-write* (subpath \"$d\"))"; done
+    aw_sb_common "$h"
+    echo "(deny network-outbound (remote unix-socket (subpath \"$m/agent\")))"
+    { printf '%s\n' "$m/denied" "$key_dir"
+      aw_conf "$CONF" DENY_READ | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' -e "s#^~/#$h/#"; } | aw_sb_deny "file-read* file-write*"
   } >"$1"
   grep -qF "(deny file-read* file-write* (subpath \"$key_dir\"))" "$1"
 }
