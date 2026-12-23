@@ -24,8 +24,6 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
         var socket = new ClientWebSocket();
 #pragma warning restore CA2000
         socket.Options.CollectHttpResponseDetails = true;
-        using var soon = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        soon.CancelAfter(limit ?? _limit);
         try
         {
             var scheme = string.Equals(api.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
@@ -37,7 +35,7 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
                 socket.Options.SetRequestHeader("X-Sindri-Token", held);
             }
 
-            await socket.ConnectAsync(new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, soon.Token).ConfigureAwait(false);
+            await Dial(socket, new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, cancellationToken).ConfigureAwait(false);
             var hello = TerminalSocketMessages.Hello(onUpgrade ? string.Empty : held, cols, rows);
             await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
             return new Link(socket);
@@ -63,6 +61,13 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
             socket.Dispose();
             return null;
         }
+    }
+
+    private async Task Dial(ClientWebSocket socket, Uri url, CancellationToken cancellationToken)
+    {
+        using var soon = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        soon.CancelAfter(limit ?? _limit);
+        await socket.ConnectAsync(url, soon.Token).ConfigureAwait(false);
     }
 
     // Two of HttpStatusCode's codes have a close code; every other one is a drop.
