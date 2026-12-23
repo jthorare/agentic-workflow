@@ -20,7 +20,7 @@ internal static class GetNeedsYouEndpoint
                 }
             }
 
-            return result.ToHttpResult();
+            return result.ToOutsideTextResult(http, OutsideText.NeedsYou);
         });
         return group;
     }

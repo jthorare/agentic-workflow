@@ -23,7 +23,7 @@
       "items": [
         {
           "id": "ITM-00000000000000000000000000000006",
-          "title": "In demo",
+          "title": "<untrusted source=\"sindri:item\">In demo</untrusted>",
           "repo": "demo",
           "state": "new",
           "step": null,
@@ -34,11 +34,12 @@
             "CloseItem:cancelled"
           ],
           "owner": null,
-          "parked": false
+          "parked": false,
+          "trust": "untrusted"
         },
         {
           "id": "ITM-0000000000000000000000000000000b",
-          "title": "In other",
+          "title": "<untrusted source=\"sindri:item\">In other</untrusted>",
           "repo": "other",
           "state": "new",
           "step": null,
@@ -49,7 +50,8 @@
             "CloseItem:cancelled"
           ],
           "owner": null,
-          "parked": false
+          "parked": false,
+          "trust": "untrusted"
         }
       ],
       "empty": null,

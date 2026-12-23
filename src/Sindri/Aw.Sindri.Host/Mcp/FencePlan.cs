@@ -8,6 +8,12 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
     internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
 
+    /// <summary>GET /sindri/needs-you for a session: each row's title and reason, and the decision's question and options.</summary>
+    internal static FencePlan NeedsYou { get; } = new("sindri:needs-you", [new("rows[].title"), new("rows[].reason"), new("rows[].decision.question"), new("rows[].decision.options[].label")]);
+
+    /// <summary>GET /sindri/items for a session: each item's title.</summary>
+    internal static FencePlan Items { get; } = new("sindri:item", [new("items[].title")]);
+
     /// <summary>sindri_queue: the item titles.</summary>
     internal static FencePlan Queue { get; } = new("sindri:item", [new("groups[].items[].title")]);
 

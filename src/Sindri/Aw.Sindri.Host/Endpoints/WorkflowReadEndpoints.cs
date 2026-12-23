@@ -44,12 +44,12 @@ internal static class WorkflowReadEndpoints
         _ = group.MapGet("/workflows/{slug}/runs", static async (string slug, HttpRequest http, IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse> service, CancellationToken ct) =>
         {
             var request = RunsPage(slug, http.Query);   // offset and limit (#3305), and the filter (#4334; #4466: a repeated ?status= adds to the list, like a comma list)
-            return request.IsError ? ((Result<ListWorkflowRunsResponse>)request.Error).ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
+            return request.IsError ? ((Result<ListWorkflowRunsResponse>)request.Error).ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToOutsideTextResult(http.HttpContext, OutsideText.WorkflowRuns);
         });
-        _ = group.MapGet("/workflow-runs/{run}", static async (string run, IService<GetWorkflowRunRequest, GetWorkflowRunResponse> service, CancellationToken ct) =>
+        _ = group.MapGet("/workflow-runs/{run}", static async (string run, HttpContext http, IService<GetWorkflowRunRequest, GetWorkflowRunResponse> service, CancellationToken ct) =>
         {
             var parsed = Run(run);
-            return parsed.IsError ? ((Result<GetWorkflowRunResponse>)parsed.Error).ToHttpResult() : (await service.Handle(new GetWorkflowRunRequest(parsed.Value), ct).ConfigureAwait(false)).ToHttpResult();
+            return parsed.IsError ? ((Result<GetWorkflowRunResponse>)parsed.Error).ToHttpResult() : (await service.Handle(new GetWorkflowRunRequest(parsed.Value), ct).ConfigureAwait(false)).ToOutsideTextResult(http, OutsideText.WorkflowRun);
         });
         return group;
     }

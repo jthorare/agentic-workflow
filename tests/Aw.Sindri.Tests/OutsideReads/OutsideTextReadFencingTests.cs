@@ -25,7 +25,8 @@ public sealed class OutsideTextReadFencingTests
         await using var host = await GoldenHost.Start(temporary: true, Token, ItemScenarios.ProfileYaml);
         await ViewScenarios.Approve(host, Token);
         var item = await ItemScenarios.Create(host, Title, "demo");
-        _ = await RequestCalls.Filed(host, "Split the work.", ItemScenarios.Session("demo"), Token, item: item);
+        // why: a decision row's title is the question, so /needs-you is asked with the text there
+        _ = await RequestCalls.Filed(host, route == "/sindri/needs-you" ? Title : "Split the work.", ItemScenarios.Session("demo"), Token, item: item);
         await ViewScenarios.CatchUp(host, Token);
 
         await Check(host, route.Replace("{item}", item, StringComparison.Ordinal), Title);

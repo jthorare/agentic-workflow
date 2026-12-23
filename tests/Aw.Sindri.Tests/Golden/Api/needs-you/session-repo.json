@@ -9,8 +9,8 @@
         "id": "DEC-00000000000000000000000000000009"
       },
       "item": null,
-      "title": "Mine, in demo.",
-      "reason": "re-scope request from session:cli",
+      "title": "<untrusted source=\"sindri:needs-you\">Mine, in demo.</untrusted>",
+      "reason": "<untrusted source=\"sindri:needs-you\">re-scope request from session:cli</untrusted>",
       "repo": "demo",
       "urgency": "pulse",
       "since": "2026-01-01T00:00:00.0000000Z",
@@ -28,24 +28,28 @@
       },
       "decision": {
         "id": "DEC-00000000000000000000000000000009",
-        "question": "Accept this re-scope request?\nMine, in demo.",
+        "question": "<untrusted source=\"sindri:needs-you\">Accept this re-scope request?\nMine, in demo.</untrusted>",
         "filedBy": "session:cli",
         "recommended": "accept",
         "options": [
           {
             "id": "accept",
-            "label": "Accept",
+            "label": "<untrusted source=\"sindri:needs-you\">Accept</untrusted>",
             "cli": "sindri decide DEC-00000000000000000000000000000009 accept",
-            "rejectLike": false
+            "rejectLike": false,
+            "trust": "untrusted"
           },
           {
             "id": "decline",
-            "label": "Decline",
+            "label": "<untrusted source=\"sindri:needs-you\">Decline</untrusted>",
             "cli": "sindri decide DEC-00000000000000000000000000000009 decline",
-            "rejectLike": true
+            "rejectLike": true,
+            "trust": "untrusted"
           }
-        ]
-      }
+        ],
+        "trust": "untrusted"
+      },
+      "trust": "untrusted"
     },
     {
       "id": "decision:DEC-00000000000000000000000000000013",
@@ -56,8 +60,8 @@
         "id": "DEC-00000000000000000000000000000013"
       },
       "item": null,
-      "title": "Theirs, in other.",
-      "reason": "re-scope request from session:cli",
+      "title": "<untrusted source=\"sindri:needs-you\">Theirs, in other.</untrusted>",
+      "reason": "<untrusted source=\"sindri:needs-you\">re-scope request from session:cli</untrusted>",
       "repo": "other",
       "urgency": "pulse",
       "since": "2026-01-01T00:00:00.0000000Z",
@@ -75,24 +79,28 @@
       },
       "decision": {
         "id": "DEC-00000000000000000000000000000013",
-        "question": "Accept this re-scope request?\nTheirs, in other.",
+        "question": "<untrusted source=\"sindri:needs-you\">Accept this re-scope request?\nTheirs, in other.</untrusted>",
         "filedBy": "session:cli",
         "recommended": "accept",
         "options": [
           {
             "id": "accept",
-            "label": "Accept",
+            "label": "<untrusted source=\"sindri:needs-you\">Accept</untrusted>",
             "cli": "sindri decide DEC-00000000000000000000000000000013 accept",
-            "rejectLike": false
+            "rejectLike": false,
+            "trust": "untrusted"
           },
           {
             "id": "decline",
-            "label": "Decline",
+            "label": "<untrusted source=\"sindri:needs-you\">Decline</untrusted>",
             "cli": "sindri decide DEC-00000000000000000000000000000013 decline",
-            "rejectLike": true
+            "rejectLike": true,
+            "trust": "untrusted"
           }
-        ]
-      }
+        ],
+        "trust": "untrusted"
+      },
+      "trust": "untrusted"
     },
     {
       "id": "failure:service:heartbeat",
@@ -103,8 +111,8 @@
         "id": "heartbeat"
       },
       "item": null,
-      "title": "Service heartbeat failed",
-      "reason": "SND-SCHED-001: A background service failed",
+      "title": "<untrusted source=\"sindri:needs-you\">Service heartbeat failed</untrusted>",
+      "reason": "<untrusted source=\"sindri:needs-you\">SND-SCHED-001: A background service failed</untrusted>",
       "repo": null,
       "urgency": "colour",
       "since": "2026-01-01T00:00:00.0000000Z",
@@ -121,7 +129,8 @@
         "route": "service/heartbeat",
         "label": "Open the service"
       },
-      "decision": null
+      "decision": null,
+      "trust": "untrusted"
     },
     {
       "id": "setup:mcp",
@@ -132,8 +141,8 @@
         "id": "mcp"
       },
       "item": null,
-      "title": "Turn on for your repos",
-      "reason": "Sindri can connect your agents to itself in each of your repos, and keep that up to date. Turn it on once and it does it for you.",
+      "title": "<untrusted source=\"sindri:needs-you\">Turn on for your repos</untrusted>",
+      "reason": "<untrusted source=\"sindri:needs-you\">Sindri can connect your agents to itself in each of your repos, and keep that up to date. Turn it on once and it does it for you.</untrusted>",
       "repo": null,
       "urgency": "colour",
       "since": "2026-01-01T00:00:00.0000000Z",
@@ -149,7 +158,8 @@
         "route": "setup",
         "label": "Open setup"
       },
-      "decision": null
+      "decision": null,
+      "trust": "untrusted"
     }
   ],
   "empty": null,

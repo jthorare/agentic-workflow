@@ -20,7 +20,7 @@ internal static class GetQueueEndpoint
                 }
             }
 
-            return result.ToHttpResult();
+            return result.ToOutsideTextResult(http, OutsideText.Queue);
         });
         return group;
     }
