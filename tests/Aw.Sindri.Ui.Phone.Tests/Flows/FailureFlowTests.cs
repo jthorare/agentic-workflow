@@ -30,6 +30,25 @@ public sealed class FailureFlowTests
     });
 
     [Fact]
+    public void A_refused_read_keeps_a_phone_the_computer_still_knows() => _rig.Run(async () =>
+    {
+        var sindri = _rig.Sindri;
+        sindri.On("GET /sindri/events", string.Empty);
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Tap();
+        _ = await _rig.Until<HomeViewModel>();
+        await _rig.Until(() => sindri.Calls.Contains("GET /sindri/events", StringComparer.Ordinal));
+        var probes = _rig.Http.CredentialsSeen.Count;
+
+        sindri.Refuses = true;
+        _rig.Clock.Advance(LiveReads.Again);
+        await _rig.Until(() => _rig.Http.CredentialsSeen.Count > probes);
+
+        _ = Assert.IsType<HomeViewModel>(_rig.App.Screen);
+        Assert.Equal(LinkPhase.Connected, _rig.LinkPhaseOf(0));
+    });
+
+    [Fact]
     public void A_tap_connects_with_the_key_and_asks_nothing() => Flow(async () =>
     {
         await _rig.Tap();

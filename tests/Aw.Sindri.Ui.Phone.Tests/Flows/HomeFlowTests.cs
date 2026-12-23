@@ -37,7 +37,7 @@ public sealed class HomeFlowTests
         await _rig.Until(() => home.IsLive);
     });
 
-    // Removing the phone on the computer ends the event stream. No time passes here, so no probe on a timer can be what notices.
+    // Removing the phone on the computer ends the event stream, and the next read is refused. That is noticed before any probe on a timer is due.
     [Fact]
     public void A_removed_phone_shows_access_ended_at_once_and_keeps_nothing_it_had_read()
     {
@@ -45,9 +45,12 @@ public sealed class HomeFlowTests
         Flow(async home =>
         {
             await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
+            var from = _rig.Clock.GetUtcNow();
             _rig.Http.RevokeAll();
+            _rig.Sindri.Refuses = true;
             stream.SetResult();
-            var ended = await _rig.Until<FailureViewModel>();
+            var ended = await _rig.Until<FailureViewModel>(clock: true);
+            Assert.True(_rig.Clock.GetUtcNow() - from < LinkRules.ProbeEvery);
             Assert.Equal("This phone's access ended", ended.Title);
 
             await ended.Buttons[0].Tap.Run();
@@ -56,7 +59,7 @@ public sealed class HomeFlowTests
         });
     }
 
-    // A restart of Sindri ends the stream too. The probe that follows finds nothing, which says nothing yet: only the computer's own refusal ends access.
+    // A restart of Sindri ends the stream too. Nothing was refused, so nothing is asked of the link.
     [Fact]
     public void A_stream_that_ends_because_Sindri_restarts_is_not_yet_a_lost_link()
     {
@@ -64,10 +67,9 @@ public sealed class HomeFlowTests
         Flow(async home =>
         {
             await _rig.Until(() => _rig.Sindri.Calls.Contains("GET /sindri/events"));
-            var asked = _rig.Http.Calls.Count;
             _rig.Machine.SindriRunning = false;
             stream.SetResult();
-            await _rig.Until(() => _rig.Http.Calls.Count > asked);
+            await _rig.Until(() => _rig.Sindri.Calls.Count(static call => call == "GET /sindri/events") == 2, clock: true);
             await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
             Assert.Equal((true, null), (home.IsLive, home.Banner));
         });
