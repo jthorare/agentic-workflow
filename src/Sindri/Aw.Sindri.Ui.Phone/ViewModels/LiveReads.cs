@@ -18,6 +18,7 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
     private static readonly TimeSpan _soon = TimeSpan.FromMilliseconds(200);
     private readonly ReadPace _pace = new(clock);
     private CancellationTokenSource? _running;
+    private Task _again = Task.CompletedTask;
 
     /// <summary>Gets the task of the last start, for a test to await after <see cref="Stop"/>.</summary>
     internal Task Run { get; private set; } = Task.CompletedTask;
@@ -39,6 +40,34 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
         _running = null;
         stopped?.Cancel();
         stopped?.Dispose();
+    }
+
+    /// <summary>Makes one page's failed read again, alone, waiting longer each time, until it works or the reads stop. One at a time.</summary>
+    /// <param name="read">Reads it; true when nothing is left to do.</param>
+    internal void Retry(Func<Task<bool>> read)
+    {
+        if (_running is { } running && _again.IsCompleted)
+        {
+            _again = Repeat(read, running.Token);
+        }
+    }
+
+    private async Task Repeat(Func<Task<bool>> read, CancellationToken stop)
+    {
+        try
+        {
+            var wait = _soon;
+            do
+            {
+                await Task.Delay(wait, clock, stop).ConfigureAwait(true);
+                wait = Longer(wait);
+            }
+            while (!await read().ConfigureAwait(true));
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // The app left, or the link went.
+        }
     }
 
     private async Task Watch(CancellationToken stop)
