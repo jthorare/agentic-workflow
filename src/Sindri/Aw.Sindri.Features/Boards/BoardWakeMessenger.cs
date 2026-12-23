@@ -53,7 +53,14 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, CardReplyTargets tar
         using var entered = callers.EnterService("workflow");
         var text = $"CI is red on {ask.Pr} at commit {ask.HeadSha}. Read the failing checks, fix them on the pull request's branch and push.";
         var sent = await replies.Handle(new ReplyToCardRequest(card.Id.Value, ReplyId(ask.Run.Value), text, card.Version, target), cancellationToken).ConfigureAwait(false);
-        return sent.IsError ? sent.Error : new BoardWoken(BoardWakeBranch.Told, card.Id, $"the card's agent was told ({sent.Value.Outcome})");
+        if (sent.IsError)
+        {
+            return sent.Error;
+        }
+
+        return sent.Value.Outcome is "delivered" or "sent"
+            ? new BoardWoken(BoardWakeBranch.Told, card.Id, $"the card's agent was told ({sent.Value.Outcome})")
+            : SindriErrors.GraphBlockFailed.With($"board_card_wake: delivery of reply {sent.Value.ReplyId.Value} on card {card.Id.Value} is uncertain. Check the conversation before releasing the reply.");
     }
 
     // why: one id per run, so a step the engine runs again after a crash replays its reply

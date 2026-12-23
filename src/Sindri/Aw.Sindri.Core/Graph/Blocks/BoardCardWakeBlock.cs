@@ -68,6 +68,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     {
         BoardWakeBranch.Start => "start",
         BoardWakeBranch.Told => "told",
+        BoardWakeBranch.Skip => "skip",
         _ => "skip",
     };
 

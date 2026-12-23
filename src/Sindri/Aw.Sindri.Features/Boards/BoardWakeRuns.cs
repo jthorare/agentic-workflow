@@ -35,16 +35,17 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             return self.Error;
         }
 
-        var acted = await Acted(ask, self.Value, cancellationToken).ConfigureAwait(false);
-        if (acted.IsError || acted.Value)
-        {
-            return acted.IsError ? acted.Error : (new BoardWakeBusy("an earlier run already acted on this commit", AskAgain: false), false);
-        }
-
+        // why: the previous run records its wake and finishes outside the card lock. Read open runs first so a run that just disappeared has already published its wake.
         var open = await runs.InFlight(cancellationToken).ConfigureAwait(false);
         if (open.IsError)
         {
             return open.Error;
+        }
+
+        var acted = await Acted(ask, self.Value, cancellationToken).ConfigureAwait(false);
+        if (acted.IsError || acted.Value)
+        {
+            return acted.IsError ? acted.Error : (new BoardWakeBusy("an earlier run already acted on this commit", AskAgain: false), false);
         }
 
         var others = open.Value.Where(r => r.Id != ask.Run && string.Equals(r.Mode, WorkflowRunMode.Live, StringComparison.Ordinal)).ToList();

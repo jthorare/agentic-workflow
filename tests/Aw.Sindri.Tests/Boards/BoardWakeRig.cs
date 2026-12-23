@@ -161,10 +161,12 @@ internal sealed class BoardWakeRig : IDisposable
     {
         internal List<ReplyToCardRequest> Sent { get; } = [];
 
+        internal string Outcome { get; set; } = "delivered";
+
         public ValueTask<Result<ReplyToCardResponse>> Handle(ReplyToCardRequest request, CancellationToken cancellationToken)
         {
             Sent.Add(request);
-            return ValueTask.FromResult<Result<ReplyToCardResponse>>(new ReplyToCardResponse(BoardReplyId.From(request.Reply), "delivered"));
+            return ValueTask.FromResult<Result<ReplyToCardResponse>>(new ReplyToCardResponse(BoardReplyId.From(request.Reply), Outcome));
         }
     }
 

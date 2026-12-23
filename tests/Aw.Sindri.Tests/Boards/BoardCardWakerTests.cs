@@ -139,6 +139,35 @@ public sealed class BoardCardWakerTests
     }
 
     [Fact]
+    public async Task A_run_finishing_just_before_the_open_runs_read_cannot_wake_the_agent_twice()
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.LinkedAgent(await rig.Card());
+        var first = await rig.EventRun();
+        Assert.Equal(BoardWakeBranch.Told, (await rig.Wake(first)).Value.Branch);
+        rig.Cards.Runs.BeforeInFlight = () => rig.End(first, BoardWakeBranch.Told);
+
+        var second = await rig.Red();
+
+        Assert.Equal(BoardWakeBranch.Skip, second.Value.Branch);
+        Assert.False(second.Value.AskAgain);
+        Assert.Single(rig.Replies.Sent);
+    }
+
+    [Fact]
+    public async Task An_uncertain_send_fails_the_wake_and_names_the_reserved_reply()
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.LinkedAgent(await rig.Card());
+        rig.Replies.Outcome = "uncertain";
+
+        var woken = await rig.Red();
+
+        Assert.True(woken.IsError);
+        Assert.Contains(Assert.Single(rig.Replies.Sent).Reply, woken.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_new_commit_wakes_an_agent_again()
     {
         using var rig = await BoardWakeRig.Start();
