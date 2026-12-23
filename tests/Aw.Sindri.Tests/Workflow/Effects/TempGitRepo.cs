@@ -64,6 +64,9 @@ public sealed class TempGitRepo : IDisposable
         var start = new ProcessStartInfo("git", ["-C", directory, .. args]) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
         start.Environment["GIT_CONFIG_GLOBAL"] = "/dev/null";
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_CONFIG_COUNT"] = "1";   // why: since git 2.47 a commit leaves a detached 'git maintenance run --auto' behind that works in the tree for a moment, and a worktree remove refuses a tree a process works in (SND-WT-007)
+        start.Environment["GIT_CONFIG_KEY_0"] = "maintenance.auto";
+        start.Environment["GIT_CONFIG_VALUE_0"] = "false";
         using var git = Process.Start(start)!;   // why: Start returns a process for a command it found
         var output = git.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
         var error = git.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
