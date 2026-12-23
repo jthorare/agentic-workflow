@@ -39,12 +39,12 @@ internal sealed class SkillPublicationWatching(IPrHead heads, AgentRuntimeOption
         {
             heartbeat();
             var state = await Check(ask, cancellationToken).ConfigureAwait(false);
-            if (ask.SettledBy(state) || clock.GetUtcNow() >= ask.Until)
+            if (PrPublication.SettledBy(state) || clock.GetUtcNow() >= ask.Until)
             {
                 return state;
             }
 
-            await Task.Delay(options.PublicationPoll, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(options.PublicationPoll, clock, cancellationToken).ConfigureAwait(false);
         }
     }
 

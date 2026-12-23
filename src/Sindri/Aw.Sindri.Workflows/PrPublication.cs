@@ -19,5 +19,5 @@ internal sealed record PrPublication(string RepoPath, int Number, string Commit 
     /// <summary>True when there is nothing left to wait for: the fix is in or the PR is closed.</summary>
     /// <param name="state">What was read.</param>
     /// <returns>Whether the wait is over.</returns>
-    public bool SettledBy(PrPublicationState state) => state.Holds || state.Closed;
+    public static bool SettledBy(PrPublicationState state) => state.Holds || state.Closed;
 }

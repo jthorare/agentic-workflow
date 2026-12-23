@@ -95,8 +95,13 @@ internal sealed partial class WorkflowResumeGuards
             return cards.Error;
         }
 
+        return await Preferred(cards.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<BoardCardRow?>> Preferred(IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
+    {
         // why: main prefers a live card over a removed one; a hands-off live card stops the resume whichever board it is on
-        var ordered = cards.Value.OrderBy(static c => c.Removed).ToList();
+        var ordered = cards.OrderBy(static c => c.Removed).ToList();
         if (ordered.FirstOrDefault(static c => c.HandsOff && !c.Removed) is { } paused)
         {
             return paused;

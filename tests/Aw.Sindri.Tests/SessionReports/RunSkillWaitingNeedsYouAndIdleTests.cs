@@ -26,7 +26,7 @@ public sealed class RunSkillWaitingNeedsYouAndIdleTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), new NoInstances(), _s.Files));
+    private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new IdleHolds(new StepTakeovers(new LaunchViews(_s.Views.Views), new NoInstances(), _s.Files)));
 
     [Fact]
     public async Task A_skill_session_waiting_on_its_owner_is_not_ended_as_idle_past_120s()

@@ -38,22 +38,34 @@ internal static class PrHeadFetch
             return SindriErrors.SkillPrInputInvalid.With($"the PR is in {PrReference.OwnerRepoOf(qualified)}, which does not match this checkout's origin (fix: select the checkout for this PR and verify its origin)");
         }
 
-        var fetched = await GitProcess.Run(request.RepoPath, ["fetch", "--quiet", "origin", PrReference.Refspec(number.Value, branch)], cancellationToken).ConfigureAwait(false);
-        if (fetched.Exit != 0)
+        var head = await Fetched(request.RepoPath, number.Value, branch, cancellationToken).ConfigureAwait(false);
+        if (head.IsError)
         {
-            return SindriErrors.SkillPrFetchFailed.With(FetchFailure(number.Value, fetched));
+            return head.Error;
         }
 
-        var head = await GitProcess.Run(request.RepoPath, ["rev-parse", "--verify", "refs/heads/" + branch], cancellationToken).ConfigureAwait(false);
+        var headBranch = PrReference.IsAllowedPushTarget(request.PrHeadBranch)
+            ? request.PrHeadBranch
+            : await UniqueRemoteBranchAt(request.RepoPath, head.Value, cancellationToken).ConfigureAwait(false);
+        return new FetchedPr(branch, head.Value, headBranch);
+    }
+
+    // fetches the PR head into the branch and reads the commit it holds
+    private static async ValueTask<Result<string>> Fetched(string repoPath, int number, string branch, CancellationToken cancellationToken)
+    {
+        var fetched = await GitProcess.Run(repoPath, ["fetch", "--quiet", "origin", PrReference.Refspec(number, branch)], cancellationToken).ConfigureAwait(false);
+        if (fetched.Exit != 0)
+        {
+            return SindriErrors.SkillPrFetchFailed.With(FetchFailure(number, fetched));
+        }
+
+        var head = await GitProcess.Run(repoPath, ["rev-parse", "--verify", "refs/heads/" + branch], cancellationToken).ConfigureAwait(false);
         if (head.Exit != 0 || head.Output.Length == 0)
         {
             return SindriErrors.SkillPrFetchFailed.With($"git fetched the PR but {branch} can't be read: {Words(head)}");
         }
 
-        var headBranch = PrReference.IsAllowedPushTarget(request.PrHeadBranch)
-            ? request.PrHeadBranch
-            : await UniqueRemoteBranchAt(request.RepoPath, head.Output, cancellationToken).ConfigureAwait(false);
-        return new FetchedPr(branch, head.Output, headBranch);
+        return head.Output;
     }
 
     private static async ValueTask<bool> MatchesOrigin(string repoPath, string input, CancellationToken cancellationToken)

@@ -9,5 +9,5 @@ namespace Aw.Sindri.Features;
 internal static class RerunWorkflowRunServiceCollectionExtensions
 {
     internal static IServiceCollection AddRerunWorkflowRun(this IServiceCollection services) =>
-        services.AddScoped<IValidator<RerunWorkflowRunRequest>, AcceptAllValidator<RerunWorkflowRunRequest>>().AddCommand<RerunWorkflowRunRequest, RerunWorkflowRunResponse, RerunWorkflowRunService>();
+        services.AddScoped<RerunContinuations>().AddScoped<IValidator<RerunWorkflowRunRequest>, AcceptAllValidator<RerunWorkflowRunRequest>>().AddCommand<RerunWorkflowRunRequest, RerunWorkflowRunResponse, RerunWorkflowRunService>();
 }

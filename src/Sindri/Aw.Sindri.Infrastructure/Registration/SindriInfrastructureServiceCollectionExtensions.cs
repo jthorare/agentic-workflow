@@ -4,9 +4,6 @@ using Aw.Redaction;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Challenges;
 using Aw.Sindri.Core.Checks;
-using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Core.Connections.OAuth;
-using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.EngineReads;
@@ -16,7 +13,6 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Docs;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Judge;
 using Aw.Sindri.Core.Launch;
@@ -47,8 +43,6 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Auth;
 using Aw.Sindri.Infrastructure.Challenges;
 using Aw.Sindri.Infrastructure.Checks;
-using Aw.Sindri.Infrastructure.Connections;
-using Aw.Sindri.Infrastructure.Connections.Polling;
 using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Infrastructure.Deploy;
 using Aw.Sindri.Infrastructure.Evidence;
@@ -84,7 +78,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aw.Sindri.Infrastructure.Registration;
 
 /// <summary>Registers Aw.Sindri.Infrastructure's adapters and settings. A second technology for a port gets its own AddSindri&lt;Tech&gt;Infrastructure method.</summary>
-public static class SindriInfrastructureServiceCollectionExtensions
+public static partial class SindriInfrastructureServiceCollectionExtensions
 {
     /// <summary>Adds the Sindri adapters (SQLite ledger, lease and views, YAML profile and recipes, files, the process probe, process ancestry, git repo resolution, secret pointers, the Aw.Redaction text scrubber, the claude CLI and the providers' MCP files) and their settings.</summary>
     /// <param name="services">The service collection.</param>
@@ -250,36 +244,6 @@ public static class SindriInfrastructureServiceCollectionExtensions
         => services
             .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>()
             .AddSingleton<IProfileTextParser>(sp => new YamlProfileTextParser(sp.GetRequiredService<JsonSerializerOptions>(), () => HeavyCap.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory)));
-
-    // Connections (PR 10a): the store, the keychain secrets, the presets, the loopback sign-in and the token client.
-    private static IServiceCollection AddConnections(this IServiceCollection services)
-        => services
-            .AddSingleton<IConnectionStore, SqliteConnectionStore>()
-            .AddSingleton<ICiSourceLookup, GitHubCiSourceLookup>()   // #3534: the starter templates' CI step
-            .AddSingleton<IConnectionSecrets>(static sp => new KeychainConnectionSecrets(sp.GetRequiredService<ISecretWriter>(), sp.GetRequiredService<ISecretPointers>(), new ProcessToolRunner()))
-            .AddSingleton<IConnectionPresetCatalog, EmbeddedConnectionPresets>()
-            .AddSingleton<IEnvironmentReader, ProcessEnvironmentReader>()
-            .AddSingleton<IConnectionProbe>(static _ => new HttpConnectionProbe(new HttpClient()))
-            .AddSingleton<IKeyCheck>(static _ => new HttpKeyCheck(NoRedirectClient()))   // #4357: a pasted key is checked with its service before it is stored
-            .AddSingleton<IOAuthClient>(static sp => new HttpOAuthClient(new HttpClient(), sp.GetRequiredService<TimeProvider>())).AddSingleton<IDeviceSignIn>(static sp => new GitHubDeviceSignIn(NoRedirectClient(), sp.GetRequiredService<TimeProvider>()))   // first-run decision 13: GitHub's device flow
-            .AddSingleton<IMcpConnectionClient>(static _ => new McpConnectionClient(new HttpClient()))
-            .AddSingleton<IConnectionToolPort>(static sp => new ConnectionToolAdapter(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<IMcpConnectionClient>(), NoRedirectClient(), sp.GetRequiredService<ITextScrubber>()))
-            .AddSingleton<IBrowserOpener>(static _ => new BrowserOpener())
-            .AddSingleton<ICommandCredentials>(static _ => new CommandCredentials(new ProcessToolRunner())).AddSingleton<IGitHubCliLogin>(static _ => new GhCliLogin(new ProcessToolRunner()))   // first-run decisions 13, 14: the gh login and its command: credential
-            .AddSingleton<IConnectionCredentials>(static sp => new ConnectionCredentials(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<ISecretPointers>(), sp.GetRequiredService<ICommandCredentials>()))   // #2508: the one token order (connection first, profile pointer second) for the github, slack and linear feeds
-            .AddSingleton<IKnownRepos>(static sp => new Connections.GitHub.GitHubKnownRepos(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>()))   // first-run gap 7: the scan's 'known'
-            .AddSingleton<IGitHubAccount>(static sp => new Connections.GitHub.GitHubConnectionAccount(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionPresetCatalog>(), NoRedirectClient(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConnectionCredentials>())).AddSingleton<Core.Boards.IGitHubIssueStateReader>(static sp => new Connections.GitHub.GitHubClosedIssueReader(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>()))   // #2499: GitHub account + board closed-issue lookup
-            .AddSingleton<IPollCursors, SqlitePollCursors>()   // PR 11: poll cursors in ledger.db
-            .AddSingleton<IEventPoller>(static sp => new GitHubEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>(), approved: sp.GetService<IApprovedProfile>()))
-            .AddSingleton<IEventPoller>(static sp => new LinearEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<IEventPoller>(static sp => new SlackEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<IEventPoller>(static sp => new GoogleCalendarPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<ISignInSession>(static sp => new LoopbackSignIn(sp.GetRequiredService<IOAuthClient>(), sp.GetRequiredService<IBrowserOpener>(), TimeSpan.FromMinutes(5), System.Security.Cryptography.RandomNumberGenerator.GetBytes));
-
-    // A poller sends the connection's token, so its client never follows a redirect on its own: the poller refuses one that leaves the preset's host.
-    private static HttpClient NoRedirectClient() => new(_noRedirect, disposeHandler: false);
-
-    private static readonly SocketsHttpHandler _noRedirect = new() { AllowAutoRedirect = false };
 
     private static IServiceCollection AddSecretInfrastructure(this IServiceCollection services)
         => services

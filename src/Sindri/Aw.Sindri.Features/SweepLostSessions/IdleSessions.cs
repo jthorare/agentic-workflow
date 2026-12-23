@@ -17,9 +17,8 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="hosted">The sessions a host keeps without a wrap.</param>
 /// <param name="nudges">Types the one re-prompt into a session.</param>
 /// <param name="reads">What is known about a session: the hooks' markers and the collector's snapshot.</param>
-/// <param name="takeovers">Whether a person holds the Step.</param>
-/// <param name="timers">The stored agent timers: a session with a timer armed for it is not ended as idle; null checks none.</param>
-internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents session, TimeProvider clock, IHostedSessions hosted, ISessionNudges nudges, IdleReads reads, StepTakeovers takeovers, Core.Graph.Timers.IWorkflowTimers? timers = null) : IIdleSessions
+/// <param name="holds">Whether something keeps a quiet session alive.</param>
+internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents session, TimeProvider clock, IHostedSessions hosted, ISessionNudges nudges, IdleReads reads, IdleHolds holds) : IIdleSessions
 {
     private const string Reprompt = "Your last response failed with an error. Redo the work for this Step and report it with `sindri workflow complete`.";
 
@@ -30,9 +29,7 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
         foreach (var launch in liveness.Active())
         {
             var action = IdleRules.Decide(reads.Read(launch, now), LaunchRules.StalledAfter);
-            // why: a session waiting on its own timer is not idle (issue 5555)
-            if (action == IdleAction.None || await takeovers.Held(launch, cancellationToken).ConfigureAwait(false)
-                || (timers is not null && await timers.IsArmedFor(launch, cancellationToken).ConfigureAwait(false) is { IsError: false, Value: true }))
+            if (action == IdleAction.None || await holds.Keeps(launch, cancellationToken).ConfigureAwait(false))
             {
                 continue;
             }

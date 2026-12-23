@@ -29,7 +29,7 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
         }
 
         var limited = files.TurnLimitAt(launch) is not null
-            || (codex is not null && files.SessionNote(launch) is { Agent: "codex" } note && codex.Stopped(note.Worktree, note.Since));
+            || (codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since));
         if (!limited)
         {
             return null;

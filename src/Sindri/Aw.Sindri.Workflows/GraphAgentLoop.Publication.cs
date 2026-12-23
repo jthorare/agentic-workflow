@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Launch;
 using Temporalio.Workflows;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -23,7 +22,7 @@ internal sealed partial class GraphAgentLoop
 
         var ask = publication with { Commit = commit, Unchanged = PrPublication.MadeNothing(started, commit, closed.EmptyDiff) };
         var state = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CheckPublicationAsync(ask), _agentRead).ConfigureAwait(true);
-        if (!ask.SettledBy(state))
+        if (!PrPublication.SettledBy(state))
         {
             state = await WaitForPublication(ask, state, branch, events).ConfigureAwait(true);
         }

@@ -23,7 +23,7 @@ internal static partial class LauncherServiceCollectionExtensions
     {
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
-        return AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment)))
+        return AddT3Host(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment)
             .AddSingleton(static _ => new TmuxSessionHost(new TmuxHostOptions()))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
@@ -34,11 +34,6 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>()))
             .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>()))
             .AddSingleton<NoSessionHost>()
-            .AddSingleton(sp => T3Options(sp, environment))
-            .AddSingleton(static sp => new T3Credentials(sp.GetRequiredService<T3Options>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<IT3Api>(static sp => new T3McpApi(sp.GetRequiredService<T3Credentials>(), sp.GetRequiredService<T3Options>()))
-            .AddSingleton(static sp => new T3SessionHost(sp.GetRequiredService<IT3Api>(), new T3SessionMap(sp.GetRequiredService<T3Options>()), sp.GetRequiredService<T3Options>(), new GitT3RepoIdentities()))
-            .AddSingleton<IHostedSessions>(static sp => sp.GetRequiredService<T3SessionHost>())
             .AddSingleton<ILaunchStartup>(sp => new LaunchStartup(() => WarpSweep(sp, environment)))
             .AddSingleton<ITerminalViewer>(sp => new T3AwareViewer(Viewer(sp, environment), sp.GetRequiredService<T3SessionHost>()))
             .AddSingleton<IModelCatalog>(static _ => new ProbedModelCatalog(ProbedModelCatalog.Readers(static (program, arguments, cancellationToken) => ViewerProcess.Output(program, arguments, TimeSpan.FromSeconds(10), cancellationToken))))   // 10 s: 'agy models' queries its backend (~4 s)
@@ -64,6 +59,14 @@ internal static partial class LauncherServiceCollectionExtensions
                 Timer = sp.GetService<IPartTimer>(),
             }));
     }
+
+    /// <summary>The T3 session host and what it talks to.</summary>
+    private static IServiceCollection AddT3Host(IServiceCollection services, Func<string, string?> environment) => services
+        .AddSingleton(sp => T3Options(sp, environment))
+        .AddSingleton(static sp => new T3Credentials(sp.GetRequiredService<T3Options>(), sp.GetRequiredService<TimeProvider>()))
+        .AddSingleton<IT3Api>(static sp => new T3McpApi(sp.GetRequiredService<T3Credentials>(), sp.GetRequiredService<T3Options>()))
+        .AddSingleton(static sp => new T3SessionHost(sp.GetRequiredService<IT3Api>(), new T3SessionMap(sp.GetRequiredService<T3Options>()), sp.GetRequiredService<T3Options>(), new GitT3RepoIdentities()))
+        .AddSingleton<IHostedSessions>(static sp => sp.GetRequiredService<T3SessionHost>());
 
     /// <summary>The launch's worktrees (the profile's strategy) and the host commit for a session whose clone's git metadata is read-only.</summary>
     private static IServiceCollection AddWorktrees(IServiceCollection services, Func<string, string?> environment) => services

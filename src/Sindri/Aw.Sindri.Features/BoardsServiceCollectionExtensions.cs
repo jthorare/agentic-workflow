@@ -50,15 +50,10 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IClosedIssueIndex, ContextClosedIssueIndex>().AddScoped<BoardClosedIssueSweep>().AddScoped<BoardPrSweepWatches>()
             .AddScoped<IValidator<SetBoardCardHandsOffRequest>, AcceptAllValidator<SetBoardCardHandsOffRequest>>().AddUngatedCommand<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse, SetBoardCardHandsOffService>()   // waits on per-card ICardAutomationGate.Owner (which LinearStateMover holds across Linear HTTPS writes); ungated so it never starves CommandGateLock
             .AddScoped<BoardBindings>().AddScoped<IBoardBindingSync>(static sp => sp.GetRequiredService<BoardBindings>()).AddScoped<BoardBindingDispatcher>().AddSingleton<BoardRunPass>().AddScoped<BoardRunOutcomes>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>()).AddSingleton<IBoardRunOutcomes>(static sp => new ScopedBoardRunOutcomes((run, ct) => SettleRunScoped(sp, run, ct), ct => SettleEndedScoped(sp, ct)))   // column-to-workflow bindings (#5248) and Auto-move (#5567)
-            .AddScoped<IValidator<ListBoardBindingsRequest>, AcceptAllValidator<ListBoardBindingsRequest>>().AddQuery<ListBoardBindingsRequest, ListBoardBindingsResponse, ListBoardBindingsService>()
-            .AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
-            .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
+            .AddBindingSlices()
             .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>().AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>().AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
-            .AddScoped<Core.Boards.BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddScoped<CardReplyRecords>()
-            .AddScoped<IValidator<ReplyToCardRequest>, AcceptAllValidator<ReplyToCardRequest>>().AddUngatedCommand<ReplyToCardRequest, ReplyToCardResponse, ReplyToCardService>()   // ungated: a terminal or workflow send must not hold the command gate
-            .AddScoped<IValidator<ReleaseCardReplyRequest>, AcceptAllValidator<ReleaseCardReplyRequest>>().AddUngatedCommand<ReleaseCardReplyRequest, ReplyToCardResponse, ReleaseCardReplyService>()
-            .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
+            .AddCardReplies()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => CreateBoardScoped(sp, b, ct), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
             .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
@@ -70,6 +65,25 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IScheduledService, BoardLinearSyncService>().AddSingleton(BoardLinearSyncService.BuiltIn)   // 'board-linear-sync' (issue 5524): pulls Linear issues onto project-backed boards every 2m
             .AddCollisionRadarAndSweep();
     }
+
+    /// <summary>The column-to-workflow binding reads and writes.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    private static IServiceCollection AddBindingSlices(this IServiceCollection services) =>
+        services
+            .AddScoped<IValidator<ListBoardBindingsRequest>, AcceptAllValidator<ListBoardBindingsRequest>>().AddQuery<ListBoardBindingsRequest, ListBoardBindingsResponse, ListBoardBindingsService>()
+            .AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
+            .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>();
+
+    /// <summary>A card's reply history, send and release, and the card read.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    private static IServiceCollection AddCardReplies(this IServiceCollection services) =>
+        services
+            .AddScoped<Core.Boards.BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddScoped<CardReplyRecords>()
+            .AddScoped<IValidator<ReplyToCardRequest>, AcceptAllValidator<ReplyToCardRequest>>().AddUngatedCommand<ReplyToCardRequest, ReplyToCardResponse, ReplyToCardService>()   // ungated: a terminal or workflow send must not hold the command gate
+            .AddScoped<IValidator<ReleaseCardReplyRequest>, AcceptAllValidator<ReleaseCardReplyRequest>>().AddUngatedCommand<ReleaseCardReplyRequest, ReplyToCardResponse, ReleaseCardReplyService>()
+            .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>();
 
     /// <summary>The worktree services that run after the Linear sync: the collision radar (#5511 PR 4) and then the PR sweep. They stay in this order because the services list shows them in registration order.</summary>
     /// <param name="services">The service collection.</param>

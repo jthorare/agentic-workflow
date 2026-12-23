@@ -35,34 +35,36 @@ internal static class LaunchWorktree
             return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
-        string? why = null;
+        var (made, why) = await Make(worktrees, request, worktree, prStartRef, cancellationToken).ConfigureAwait(false);
+        if (made)
+        {
+            return null;
+        }
+
+        await Discard(request.RepoPath, worktree).ConfigureAwait(false);
+        return SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{(why is null ? string.Empty : ": " + why)}");
+    }
+
+    // a cancel discards the half-made worktree before it goes on
+    private static async ValueTask<(bool Made, string? Why)> Make(ILaunchWorktrees worktrees, LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
+    {
         try
         {
             // why: an open's sandbox writes refs under its own namespace only, so its worktree starts on a branch there (sandbox spec §3.9); a Step's comes from the engine on its run branch
-            if (request.Node is { } node || request.Attended)
+            if (request.Node is not null || request.Attended)
             {
                 var branch = (request.Continues ?? request.Node) is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
-                var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
-                if (made is null)
-                {
-                    return null;
-                }
+                var failed = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
+                return (failed is null, failed?.Message);
+            }
 
-                why = made.Message;
-            }
-            else if (await Detached(request, worktree, prStartRef, cancellationToken).ConfigureAwait(false))
-            {
-                return null;
-            }
+            return (await Detached(request, worktree, prStartRef, cancellationToken).ConfigureAwait(false), null);
         }
         catch (OperationCanceledException)
         {
             await Discard(request.RepoPath, worktree).ConfigureAwait(false);
             throw;
         }
-
-        await Discard(request.RepoPath, worktree).ConfigureAwait(false);
-        return SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{(why is null ? string.Empty : ": " + why)}");
     }
 
     // why: a continued step is told its work is on the saved branch; a worktree someone switched since would have it commit and push somewhere else

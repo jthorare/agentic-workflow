@@ -223,6 +223,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             var parked = await Park(wait, reference).ConfigureAwait(true);
             if (parked.Resumed is not { } resumed)
             {
+                // why: a Parked with nothing to resume carries the ending
                 ending = parked.Ending!;
                 break;
             }

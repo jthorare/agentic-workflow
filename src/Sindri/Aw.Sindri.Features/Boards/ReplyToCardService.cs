@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -142,17 +141,19 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         }
 
         var (sent, why) = await sender.Send(target, text, intent.Caller).ConfigureAwait(false);
-        switch (sent)
+        return sent switch
         {
-            case CardReplySend.Sent:
-                var confirmed = await attempt.Confirm(text, grant, CancellationToken.None).ConfigureAwait(false);
-                return confirmed.IsError ? uncertain : new ReplyToCardResponse(intent.ReplyId, "delivered");
-            case CardReplySend.Refused:
-                return await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false);
-            case CardReplySend.Unknown:
-            default:
-                return uncertain;
-        }
+            CardReplySend.Sent => await Confirmed(attempt, intent.ReplyId, text, uncertain, grant).ConfigureAwait(false),
+            CardReplySend.Refused => await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false),
+            CardReplySend.Unknown or _ => uncertain,
+        };
+    }
+
+    // a delivery that can't be recorded leaves the send uncertain
+    private static async ValueTask<Result<ReplyToCardResponse>> Confirmed(ICardReplyAttempt attempt, BoardReplyId reply, string text, ReplyToCardResponse uncertain, LeaseGrant grant)
+    {
+        var confirmed = await attempt.Confirm(text, grant, CancellationToken.None).ConfigureAwait(false);
+        return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, "delivered");
     }
 
     // a refusal that can't be recorded leaves the send uncertain

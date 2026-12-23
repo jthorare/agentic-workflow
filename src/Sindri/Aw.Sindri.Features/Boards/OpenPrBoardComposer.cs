@@ -86,23 +86,9 @@ internal sealed class OpenPrBoardComposer(
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
         var stored = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
         var boardCards = stored.Where(c => board.Shows(c.Id)).ToList();
-        var unbound = open.Where(o => board.Assignee is null && !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
+        var unbound = Unbound(board, open, local, inputs.Mine);
         var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
-        var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
-        var handsOff = new HashSet<string>(StringComparer.Ordinal);
-        var cards = new List<BoardCardView>(boardCards.Count);
-        foreach (var card in boardCards)
-        {
-            var pr = card.PrimaryPr is { } bound && open.TryGetValue(Key(bound), out var pull) ? await Status(pull, inputs.Sync, now, cancellationToken).ConfigureAwait(false) : null;
-            if (pr is not null)
-            {
-                statuses[pr.Pr] = pr;
-                _ = card.HandsOff && handsOff.Add(pr.Pr);
-            }
-
-            cards.Add(View(card, pr, local, live));
-        }
-
+        var (cards, statuses, handsOff) = await Cards(boardCards, open, local, (inputs.Sync, now, live), cancellationToken).ConfigureAwait(false);
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var removed = Removed(local, board.Id);
@@ -112,6 +98,31 @@ internal sealed class OpenPrBoardComposer(
             SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
             Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
         };
+    }
+
+    private static List<KeyValuePair<string, ReviewPull>> Unbound(BoardRow board, Dictionary<string, ReviewPull> open, LocalWork local, Mine mine) =>
+        board.Assignee is null ? [.. open.Where(o => !local.BoundByCard.Contains(o.Key) && mine.Shows(o.Value, o.Key))] : [];
+
+    // the board's cards with the PR each is bound to, and which of those PRs a hands-off card holds
+    private async ValueTask<(List<BoardCardView> Cards, Dictionary<string, BoardPrStatus> Statuses, HashSet<string> HandsOff)> Cards(
+        IEnumerable<BoardCardRow> boardCards, Dictionary<string, ReviewPull> open, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live) at, CancellationToken cancellationToken)
+    {
+        var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
+        var handsOff = new HashSet<string>(StringComparer.Ordinal);
+        var cards = new List<BoardCardView>();
+        foreach (var card in boardCards)
+        {
+            var pr = card.PrimaryPr is { } bound && open.TryGetValue(Key(bound), out var pull) ? await Status(pull, at.Sync, at.Now, cancellationToken).ConfigureAwait(false) : null;
+            if (pr is not null)
+            {
+                statuses[pr.Pr] = pr;
+                _ = card.HandsOff && handsOff.Add(pr.Pr);
+            }
+
+            cards.Add(View(card, pr, local, at.Live));
+        }
+
+        return (cards, statuses, handsOff);
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review

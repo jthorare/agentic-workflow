@@ -93,6 +93,7 @@ internal sealed class TriageBoardIntake(
         var removed = existing.Value is null ? await RemovedFor(board.Id, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false) : Results.Success<BoardCardRow?>(value: null);
         if (removed.IsError || removed.Value is not null)
         {
+            // why: with no error, the condition above means there is a removed row
             return removed.IsError ? removed.Error : new TriageBoardCardAdded(board.Id, board.Name, removed.Value!.Id, removed.Value.Column);
         }
 
@@ -102,18 +103,24 @@ internal sealed class TriageBoardIntake(
             return upserted.Error;
         }
 
-        var linked = await LinkLinearUrl(upserted.Value.Card, issue.Url, cancellationToken).ConfigureAwait(false);
+        return await Placed(board, upserted.Value.Card, issue.Url, existing.Value is null, cancellationToken).ConfigureAwait(false);
+    }
+
+    // links the issue and starts the column's workflow for a new card
+    private async ValueTask<Result<TriageBoardCardAdded>> Placed(BoardRow board, BoardCardRow card, string? url, bool isNew, CancellationToken cancellationToken)
+    {
+        var linked = await LinkLinearUrl(card, url, cancellationToken).ConfigureAwait(false);
         if (linked.IsError)
         {
             return linked.Error;
         }
 
-        var dispatched = existing.Value is null
-            ? await DispatchEnter(upserted.Value.Card, cancellationToken).ConfigureAwait(false)
+        var dispatched = isNew
+            ? await DispatchEnter(card, cancellationToken).ConfigureAwait(false)
             : Results.Success<WorkflowRunId?>(value: null);
         return dispatched.IsError
             ? dispatched.Error
-            : new TriageBoardCardAdded(board.Id, board.Name, upserted.Value.Card.Id, upserted.Value.Card.Column, dispatched.Value);
+            : new TriageBoardCardAdded(board.Id, board.Name, card.Id, card.Column, dispatched.Value);
     }
 
     // why: a removed card for the same issue under another source (added by hand) must not come back as a new card

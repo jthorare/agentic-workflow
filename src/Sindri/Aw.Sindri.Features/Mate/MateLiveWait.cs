@@ -29,14 +29,8 @@ internal sealed class MateLiveWait(ILedgerReader ledger, ILedgerSignal signal, T
 
             if (scanned.Value.Found)
             {
-                await Task.Delay(_window, clock, cancellationToken).ConfigureAwait(false);
-                if (clock.GetUtcNow() > deadline)
-                {
-                    return Results.Success<long?>(value: null);
-                }
-
-                var grouped = await Scan(scan, cancellationToken).ConfigureAwait(false);
-                if (grouped.IsError || grouped.Value.Found)
+                var grouped = await Grouped(scan, deadline, cancellationToken).ConfigureAwait(false);
+                if (grouped.IsError || grouped.Value.Done)
                 {
                     return grouped.IsError ? grouped.Error : Results.Success<long?>(grouped.Value.Head);
                 }
@@ -52,6 +46,19 @@ internal sealed class MateLiveWait(ILedgerReader ledger, ILedgerSignal signal, T
 
             _ = await signal.WaitAfter(scanned.Value.Head, left ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // waits one window for more events; Done is false when everything found was taken back within it, and Head is null when the limit passed
+    private async ValueTask<Result<(bool Done, long? Head)>> Grouped(MateScan scan, DateTimeOffset? deadline, CancellationToken cancellationToken)
+    {
+        await Task.Delay(_window, clock, cancellationToken).ConfigureAwait(false);
+        if (clock.GetUtcNow() > deadline)
+        {
+            return (true, null);
+        }
+
+        var grouped = await Scan(scan, cancellationToken).ConfigureAwait(false);
+        return grouped.IsError ? grouped.Error : (grouped.Value.Found, grouped.Value.Found ? grouped.Value.Head : null);
     }
 
     private async ValueTask<Result<(long Head, bool Found)>> Scan(MateScan scan, CancellationToken cancellationToken)

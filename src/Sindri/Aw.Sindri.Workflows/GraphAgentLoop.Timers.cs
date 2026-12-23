@@ -62,6 +62,7 @@ internal sealed partial class GraphAgentLoop
                 return new Parked(new AgentNodeEnding(report.Outputs, Failure: null), Resumed: null);
             }
 
+            // why: the condition held and there is no report, so a fired timer is there
             var timer = Due(wait, typing: false)!;
             Delivered(timer);
 

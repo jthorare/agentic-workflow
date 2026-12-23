@@ -27,18 +27,7 @@ internal static class StepPolicyFile
             directories = [path];
         }
 
-        var deny = new List<string>();
-        foreach (var denied in policy.DeniedPaths ?? [])
-        {
-            deny.AddRange([$"Read(/{denied}/**)", $"Edit(/{denied}/**)"]);
-        }
-
-        foreach (var readOnly in policy.ReadOnlyPaths ?? [])
-        {
-            deny.Add($"Edit(/{readOnly}/**)");   // readable through the directory, never edited
-            directories = [.. directories ?? [], readOnly];
-        }
-
+        var deny = Denials(policy, ref directories);
         var permissions = new ClaudePermissions(allow)
         {
             Deny = deny.Count == 0 ? null : [.. deny],
@@ -47,6 +36,24 @@ internal static class StepPolicyFile
         };
         var document = Document(permissions, policy, sandbox) with { SkipDangerousModePermissionPrompt = policy.Mode == StepPermissionMode.Default ? true : null };
         return [.. AwJson.Serialize(document, _json), .. "\n"u8];
+    }
+
+    // a read-only path is readable through the directory, never edited
+    private static List<string> Denials(StepPolicy policy, ref string[]? directories)
+    {
+        var deny = new List<string>();
+        foreach (var denied in policy.DeniedPaths ?? [])
+        {
+            deny.AddRange([$"Read(/{denied}/**)", $"Edit(/{denied}/**)"]);
+        }
+
+        foreach (var readOnly in policy.ReadOnlyPaths ?? [])
+        {
+            deny.Add($"Edit(/{readOnly}/**)");
+            directories = [.. directories ?? [], readOnly];
+        }
+
+        return deny;
     }
 
     private static ClaudeSettingsDocument Document(ClaudePermissions permissions, StepPolicy policy, SandboxPolicyOverlay? sandbox) => sandbox is null

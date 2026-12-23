@@ -120,6 +120,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         if (prepared.Node.Pivot)
         {
             var handoff = "\n\n" + AgentNodeLaunching.Handoff(prepared.Node).Render();
+            // why: RunSkillLaunches.RequestFor always sets the Step and the Task
             request = request with
             {
                 Launch = address.PivotLaunch(),
@@ -145,6 +146,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
     private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly)
     {
+        // why: the caller sets it with 'with' before anything reads it
         public AgentNodeRef Node { get; init; } = null!;
     }
 

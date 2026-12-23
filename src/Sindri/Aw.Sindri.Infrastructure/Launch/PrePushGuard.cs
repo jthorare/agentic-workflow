@@ -27,7 +27,7 @@ internal static class PrePushGuard
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> _locks =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
-    private static readonly string _script =
+    private const string Script =
         "#!/bin/sh\n"
         + Marker + "\n"
         + $"[ -n \"${{{LaunchEnvironment.Worktree}:-}}\" ] || exit 0\n"
@@ -90,7 +90,7 @@ internal static class PrePushGuard
                     return null;
                 }
 
-                if (string.Equals(existing, _script, StringComparison.Ordinal) && HasRequiredMode(hook))
+                if (string.Equals(existing, Script, StringComparison.Ordinal) && HasRequiredMode(hook))
                 {
                     return null;
                 }
@@ -153,7 +153,7 @@ internal static class PrePushGuard
         var moved = false;
         try
         {
-            await File.WriteAllTextAsync(temp, _script, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(temp, Script, cancellationToken).ConfigureAwait(false);
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(temp, Mode);

@@ -10,8 +10,9 @@ internal sealed partial class BoardHubViewModel
     private readonly Dictionary<string, string> _replyDrafts = new(StringComparer.Ordinal);
     private CardReplyDetailView? _replyDetail;
     private string? _replyCard;
-    private string _replyNote = string.Empty;
     private bool _replySending;
+
+    private string ReplyNote { get; set; } = string.Empty;
 
     /// <summary>True for a stored card: only it has somewhere durable to reply.</summary>
     public bool ShowReply => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
@@ -38,7 +39,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasReplyHistory => _replyDetail?.Replies is { Count: > 0 };
 
     /// <summary>Where the reply goes, or why it cannot.</summary>
-    public string ReplyStatusText => _replyNote.Length > 0 ? _replyNote : _replyDetail?.Reply switch
+    public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
     {
         null => "Checking destination…",
         var state when string.Equals(state.Availability, "ready", StringComparison.Ordinal) && string.Equals(state.Route, "question", StringComparison.Ordinal) =>
@@ -49,10 +50,10 @@ internal sealed partial class BoardHubViewModel
     };
 
     /// <summary>True when Send may run.</summary>
-    public bool CanSendReply => !_replySending && _replyDetail?.Reply is { Availability: "ready" } && !string.IsNullOrWhiteSpace(ReplyDraft);
+    public bool CanSendReply => !_replySending && _replyDetail?.Reply is { } to && string.Equals(to.Availability, "ready", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(ReplyDraft);
 
     /// <summary>True when an uncertain send waits for someone to check the conversation.</summary>
-    public bool CanReleaseReply => !_replySending && _replyDetail?.Reply is { Availability: "uncertain", PendingReplyId: not null };
+    public bool CanReleaseReply => !_replySending && _replyDetail?.Reply is { PendingReplyId: not null } to && string.Equals(to.Availability, "uncertain", StringComparison.Ordinal);
 
     /// <summary>Reads the selected card's replies and destination.</summary>
     internal async Task LoadReplies(CancellationToken cancellationToken)
@@ -60,7 +61,7 @@ internal sealed partial class BoardHubViewModel
         var card = ShowReply ? SelectedCard?.Id : null;
         if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            (_replyCard, _replyDetail, _replyNote) = (card, null, string.Empty);
+            (_replyCard, _replyDetail, ReplyNote) = (card, null, string.Empty);
             ReplyChanged();
         }
 
@@ -77,7 +78,7 @@ internal sealed partial class BoardHubViewModel
 
         if (read.IsError)
         {
-            _replyNote = "Couldn't load replies: " + BoardText.Clean(read.Error.Message);
+            ReplyNote = "Couldn't load replies: " + BoardText.Clean(read.Error.Message);
         }
         else
         {
@@ -96,7 +97,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         var text = ReplyDraft;
-        (_replySending, _replyNote) = (true, "Sending…");
+        (_replySending, ReplyNote) = (true, "Sending…");
         ReplyChanged();
         var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
         _replySending = false;
@@ -104,7 +105,7 @@ internal sealed partial class BoardHubViewModel
         await LoadReplies(cancellationToken).ConfigureAwait(true);
         if (string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            _replyNote = note;
+            ReplyNote = note;
         }
 
         ReplyChanged();
@@ -144,7 +145,7 @@ internal sealed partial class BoardHubViewModel
         var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
         _replySending = false;
         await LoadReplies(cancellationToken).ConfigureAwait(true);
-        _replyNote = released.IsError ? BoardText.Clean(released.Error.Message) : "Released. Check the history before sending again.";
+        ReplyNote = released.IsError ? BoardText.Clean(released.Error.Message) : "Released. Check the history before sending again.";
         ReplyChanged();
     }
 

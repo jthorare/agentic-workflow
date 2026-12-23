@@ -73,7 +73,7 @@ internal sealed class ChainHarness : IAsyncDisposable
             .AddSingleton<IProjectorStatus>(Progress)
             .AddSingleton<ILogger<AuditTrail>>(Log)
             .AddScoped<IValidator<FixtureCommand>, FixtureValidator>().AddCommand<FixtureCommand, CommandAccepted, FixtureService>()
-            .AddScoped<IValidator<StopProcessRequest>, AcceptAllValidator<StopProcessRequest>>().AddStopCommand<StopProcessRequest, StopProcessResponse, StopProcessService>()
+            .AddScoped<StopRecord>().AddScoped<EndingSessions>().AddScoped<IValidator<StopProcessRequest>, AcceptAllValidator<StopProcessRequest>>().AddStopCommand<StopProcessRequest, StopProcessResponse, StopProcessService>()
             .AddSingleton<IOpenRuns>(new FixedOpenRuns()).AddSingleton<IBuildStamps>(new FixedBuildStamps()).AddScoped(serveStop ?? (static sp => ActivatorUtilities.CreateInstance<ServeStopPort>(sp)))
             .AddScoped<IValidator<RestartProcessRequest>, AcceptAllValidator<RestartProcessRequest>>().AddRestartCommand<RestartProcessRequest, RestartProcessResponse, RestartProcessService>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
