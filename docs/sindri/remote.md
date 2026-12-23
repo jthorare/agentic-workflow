@@ -78,6 +78,7 @@ On macOS, Antigravity runs a language server on a localhost port, so its profile
 - An agent session outside a sandbox can make a pair code and use it, and then holds a paired device's rights. A sandboxed one can't make a code, and can't reach the remote port to use someone else's.
 - The code is only in the answer to whoever asked for it. It is not in the events, the ledger or the logs. An agent's own transcript does hold the code its command printed.
 - A code has 128 random bits, lives 5 minutes and pairs one device.
+- When a device pairs, Sindri writes a notice with its name, the time, who let it in and the command that removes it, to `notifications.jsonl`. On macOS with `terminal-notifier` it also shows a banner. Linux shows no banner.
 
 ## What the remote port checks
 

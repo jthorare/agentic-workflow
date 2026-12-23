@@ -54,7 +54,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
     }
 
     // why: only as the first key in an empty box, so a space before it makes it text
-    private static bool OpensHelp(MateSeat seat, string text) => text.StartsWith('?') && string.Equals(seat.Session.Ref.Provider.Value, "claude-code", StringComparison.Ordinal);
+    private static bool OpensHelp(MateAgent seat, string text) => text.StartsWith('?') && string.Equals(seat.Session.Ref.Provider.Value, "claude-code", StringComparison.Ordinal);
 
     private static bool IsOneLine(string? text) =>
         !string.IsNullOrWhiteSpace(text) && text.Length <= TextMax && !text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029');
@@ -95,7 +95,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             : await Type(seat, request.Text, loaded.Value, fresh).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MessageMateResponse>> Type(MateSeat seat, string text, MateReceipts before, MateReceipt fresh)
+    private async ValueTask<Result<MessageMateResponse>> Type(MateAgent seat, string text, MateReceipts before, MateReceipt fresh)
     {
         var open = before.With(fresh);
         var saved = receipts.Save(open);

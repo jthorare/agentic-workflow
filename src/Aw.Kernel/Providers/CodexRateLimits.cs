@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace Aw.Meta.Core.Routing;
+namespace Aw.Kernel.Providers;
 
 /// <summary>Reads Codex's usage windows from the end of a rollout file.</summary>
 public static class CodexRateLimits
@@ -41,13 +41,16 @@ public static class CodexRateLimits
             var named = _windowNames.Select(name => (Name: name, Window: Window(Child(limits, name), now))).Where(static w => w.Window is not null).ToList();
             var windows = named.Select(static w => w.Window!).ToList();   // why: filtered to non-null on the line above
             var reached = limits.TryGetProperty("rate_limit_reached_type", out var type) && type.ValueKind != JsonValueKind.Null && StillReached(type, named, now);
-            return new ProviderSignal(windows, reached || windows.Exists(static w => w.UsedPct >= 100));
+            return new ProviderSignal(windows, reached || windows.Exists(static w => w.UsedPct >= 100)) { ObservedAt = Time(document.RootElement) };
         }
         catch (Exception exception) when (exception is JsonException or ArgumentOutOfRangeException or OverflowException or InvalidOperationException)
         {
             return null;
         }
     }
+
+    private static DateTimeOffset? Time(JsonElement line) =>
+        line.TryGetProperty("timestamp", out var at) && at.ValueKind == JsonValueKind.String && at.TryGetDateTimeOffset(out var value) ? value : null;
 
     // A reached type means a limit only while the window it names has not reset; one that names no window is dropped once any window has.
     private static bool StillReached(JsonElement type, List<(string Name, ProviderWindow? Window)> named, DateTimeOffset now)

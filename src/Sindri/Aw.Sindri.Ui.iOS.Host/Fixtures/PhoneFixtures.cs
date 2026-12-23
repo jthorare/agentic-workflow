@@ -60,7 +60,8 @@ internal static class PhoneFixtures
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["9-mate"] = () => Home(LinkState.Connected(7415), "Mate"),
-        ["9b-mate-restart"] = MateAsking,
+        ["9b-mate-restart"] = () => MateAsking(stopped: false),
+        ["9c-mate-start"] = () => MateAsking(stopped: true),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), sample: new Sample(Empty: true)),
@@ -125,9 +126,9 @@ internal static class PhoneFixtures
         return view;
     }
 
-    private static HomeViewModel MateAsking()
+    private static HomeViewModel MateAsking(bool stopped)
     {
-        var home = Home(LinkState.Connected(7415), "Mate");
+        var home = Home(LinkState.Connected(7415), "Mate", new Sample(MateStopped: stopped));
         ((Phone.Mate.PhoneMateViewModel)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Act.Execute(parameter: null);
         return home;
     }
@@ -147,7 +148,7 @@ internal static class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false);
+    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, bool MateStopped = false);
 
     private static HomeViewModel Home(LinkState state, string tab = "Boards", Sample? sample = null)
     {
@@ -156,7 +157,7 @@ internal static class PhoneFixtures
         var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample.Older) ?? k.Make(context), k.View) { Icon = k.Icon })]);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon })]);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -168,10 +169,10 @@ internal static class PhoneFixtures
     }
 
     // The tabs that would reach the computer draw made-up data instead.
-    private static IPhoneTab? SampleTab(string label, PhoneTabContext context, bool older) => label switch
+    private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
-        "Wall" => CannedWall(context, older),
-        "Mate" => MateFixtures.Running(),
+        "Wall" => CannedWall(context, sample.Older),
+        "Mate" => MateFixtures.Make(sample.MateStopped),
         _ => null,
     };
 
@@ -252,6 +253,7 @@ internal static class PhoneFixtures
             (true, "/sindri/boards/brd_1") => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[],"prOnly":[],"leftBehind":0}}""",
             (true, "/sindri/needs-you") => $$$"""{"rows":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
+            (true, "/sindri/usage-limits") => """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""",
             (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}]}""",
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
@@ -264,6 +266,7 @@ internal static class PhoneFixtures
 
         private static string Body(string path) => path switch
         {
+            "/sindri/usage-limits" => PhoneCardFixtures.Limits(TimeProvider.System.GetUtcNow()),
             "/sindri/boards" => $$$"""{"boards":[{{{Row}}}]}""",
             "/sindri/boards/brd_1" => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Card("card_1", "Retry the order export when the bucket is slow", "AW-412", "acme/shop#88", "pass")}}},{{{Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail")}}},{{{PhoneCardFixtures.LongCard}}},{{{PhoneCardFixtures.LongestTitle}}}],"prOnly":[],"leftBehind":1}}""",
             "/sindri/home" => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":1,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{LimitedRow}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T00:00:00Z"}]}""",

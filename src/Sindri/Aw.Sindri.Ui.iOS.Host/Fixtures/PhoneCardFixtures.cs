@@ -45,4 +45,8 @@ internal static class PhoneCardFixtures
         ((BoardsViewModel)home.Pages[0].Model).LeftBehind!.Open.Execute(parameter: null);
         return home;
     }
+
+    // why: times are taken from now, so the frame shows a fresh figure with a reset still to come
+    internal static string Limits(DateTimeOffset now) =>
+        $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{now.AddMinutes(-5):O}}}","windows":[{"name":"5h","usedPct":41,"resetsAt":"{{{now.AddHours(2):O}}}"},{"name":"weekly","usedPct":12,"resetsAt":"{{{now.AddDays(3):O}}}"}]}]}""";
 }

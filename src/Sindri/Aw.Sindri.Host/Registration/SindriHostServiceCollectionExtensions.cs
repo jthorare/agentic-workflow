@@ -106,5 +106,6 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ContextWarmHost>()
         .AddHostedService<SpendWarmHost>()
         .AddHostedService<LauncherHost>()
+        .AddHostedService<MateHost>()   // the Mate comes back after a control plane restart (issue 5966)
         .AddHostedService<LeaseRenewer>();
 }

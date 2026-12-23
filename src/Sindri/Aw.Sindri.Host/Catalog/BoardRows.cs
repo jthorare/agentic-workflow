@@ -50,7 +50,7 @@ internal static class BoardRows
             "POST", "/sindri/agents/bind", ShellRows.Form("sindri session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]"), "ready", SessionOk: true),
         new(ActionId.From("RestartMate"), typeof(RestartMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/mate/restart", ShellRows.Form("sindri mate restart [--json] [--no-start]"), "ready", SessionOk: true),
+            "POST", "/sindri/mate/restart", ShellRows.Form("sindri mate restart [--fresh] [--json] [--no-start]"), "ready", SessionOk: true),
         new(ActionId.From("MessageMate"), typeof(MessageMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/messages", ShellRows.Form("sindri mate say <text> [--json]"), "ready"),

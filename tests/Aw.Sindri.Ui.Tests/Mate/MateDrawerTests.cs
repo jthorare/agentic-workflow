@@ -140,6 +140,23 @@ public sealed class MateDrawerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_running_mate_that_began_a_new_conversation_says_why_and_a_resumed_one_says_nothing()
+    {
+        const string why = "This is a new conversation: the last one could not be resumed, its agent ended at once.";
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach", Note: why);
+        var drawer = Drawer();
+
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        var said = drawer.Note;
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach");
+        await drawer.Start();
+
+        Assert.Equal(why, said);
+        Assert.Equal(string.Empty, drawer.Note);
+    }
+
+    [Fact]
     public async Task Keys_reach_the_running_mates_socket_and_the_fitted_size_is_what_the_next_attach_opens_at()
     {
         _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach");

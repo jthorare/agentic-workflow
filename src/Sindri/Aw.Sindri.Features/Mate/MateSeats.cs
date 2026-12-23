@@ -24,7 +24,7 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
     /// <summary>The Mate for a read: Rex is asked again only when the block it named has no session any more.</summary>
     /// <param name="cancellationToken">Cancels the questions.</param>
     /// <returns>The Mate, or null when no observed session is it for sure.</returns>
-    internal async ValueTask<MateSeat?> Now(CancellationToken cancellationToken)
+    internal async ValueTask<MateAgent?> Now(CancellationToken cancellationToken)
     {
         if (!Observed(static s => s.Host.RexBlock is not null).Any())
         {
@@ -45,7 +45,7 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
     /// <summary>The Mate for a send: Rex is always asked.</summary>
     /// <param name="cancellationToken">Cancels the questions.</param>
     /// <returns>The Mate, or null when no observed session is it for sure.</returns>
-    internal async ValueTask<MateSeat?> Fresh(CancellationToken cancellationToken)
+    internal async ValueTask<MateAgent?> Fresh(CancellationToken cancellationToken)
     {
         var block = rex is null ? null : await rex.Find(cancellationToken).ConfigureAwait(false);
         Volatile.Write(ref _rexSaid, new RexAnswer(block, clock.GetUtcNow()));
@@ -55,7 +55,7 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
     }
 
     // The oldest agent in the pane is the Mate: an agent that the Mate starts runs in the same terminal, and it started later.
-    private async ValueTask<MateSeat?> InTmux(CancellationToken cancellationToken)
+    private async ValueTask<MateAgent?> InTmux(CancellationToken cancellationToken)
     {
         foreach (var session in Observed(static s => IsMine(s.Host.Tmux?.SocketKind, s.Host.Tmux?.Session)))
         {
@@ -68,7 +68,7 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
         return null;
     }
 
-    private async ValueTask<MateSeat?> InRex(MateRexBlock block, CancellationToken cancellationToken)
+    private async ValueTask<MateAgent?> InRex(MateRexBlock block, CancellationToken cancellationToken)
     {
         List<ObservedSession> there = [];
         foreach (var session in Observed(s => string.Equals(s.Host.RexBlock, block.Block, StringComparison.Ordinal)))
@@ -94,8 +94,8 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
     }
 
     // only these agents have a transcript that can be followed, once their session id is known
-    private MateSeat? Seat(ObservedSession session, MateRexBlock? rexBlock) =>
-        session.IdKnown && HasChat(session.Ref.Provider.Value) && !WritesAnother(session) ? new MateSeat(session, rexBlock) : null;
+    private MateAgent? Seat(ObservedSession session, MateRexBlock? rexBlock) =>
+        session.IdKnown && HasChat(session.Ref.Provider.Value) && !WritesAnother(session) ? new MateAgent(session, rexBlock) : null;
 
     private static bool HasChat(string provider) => string.Equals(provider, "claude-code", StringComparison.Ordinal) || string.Equals(provider, Codex, StringComparison.Ordinal);
 

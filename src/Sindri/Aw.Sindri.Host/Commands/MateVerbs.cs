@@ -5,7 +5,8 @@ using Aw.Sindri.Features.Mate;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri mate status|restart [--json] [--no-start]' (Boards PR 8): clients of GET /sindri/mate and POST /sindri/mate/restart. 'status' never starts the control plane; 'restart' does unless --no-start.
+/// 'sindri mate status [--json] [--no-start]' and 'sindri mate restart [--fresh] [--json] [--no-start]' (Boards PR 8): clients of GET /sindri/mate and POST /sindri/mate/restart. 'status' never starts the control plane; 'restart' does unless --no-start.
+/// 'restart' resumes the Mate's last conversation when it can; '--fresh' begins a new one (issue 5966).
 /// Exit 0 ok, 1 not running or the Mate could not start (SND-MATE-002/003), 2 refused or invalid.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -13,7 +14,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not.</param>
 internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
 {
-    private const string Usage = "mate status|restart [--json] [--no-start] | " + MateSayVerb.Usage + " | " + MateWatchVerb.Usage;
+    private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateSayVerb.Usage + " | " + MateWatchVerb.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -33,7 +34,7 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
             return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage)).ConfigureAwait(false);
         }
 
-        var (restart, json, noStart) = parsed;
+        var (restart, json, noStart, fresh) = parsed;
         var down = await ensureRunning(restart && !noStart, ct).ConfigureAwait(false);
         if (down is not null)
         {
@@ -41,7 +42,7 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         }
 
         var answer = restart
-            ? await client.Post<object, MateStatus>("/sindri/mate/restart", body: null, ct).ConfigureAwait(false)
+            ? await client.Post<object, MateStatus>(fresh ? "/sindri/mate/restart?fresh=true" : "/sindri/mate/restart", body: null, ct).ConfigureAwait(false)
             : await client.Get<MateStatus>("/sindri/mate", ct).ConfigureAwait(false);
         if (answer.IsError)
         {
@@ -51,16 +52,22 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         return json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Line(answer.Value.Value), 0).ConfigureAwait(false);
     }
 
-    private static (bool Restart, bool Json, bool NoStart)? Parse(string[] args)
+    private static (bool Restart, bool Json, bool NoStart, bool Fresh)? Parse(string[] args)
     {
-        if (args is not [{ } verb, .. var rest] || (!string.Equals(verb, "status", StringComparison.Ordinal) && !string.Equals(verb, "restart", StringComparison.Ordinal)) || !rest.All(static a => string.Equals(a, "--json", StringComparison.Ordinal) || string.Equals(a, "--no-start", StringComparison.Ordinal)))
+        if (args is not [{ } verb, .. var rest] || (!string.Equals(verb, "status", StringComparison.Ordinal) && !string.Equals(verb, "restart", StringComparison.Ordinal)))
         {
             return null;
         }
 
-        return (string.Equals(verb, "restart", StringComparison.Ordinal), rest.Contains("--json"), rest.Contains("--no-start"));
+        var restart = string.Equals(verb, "restart", StringComparison.Ordinal);
+        string[] known = restart ? ["--json", "--no-start", "--fresh"] : ["--json", "--no-start"];
+        return rest.All(a => known.Contains(a, StringComparer.Ordinal)) ? (restart, rest.Contains("--json"), rest.Contains("--no-start"), rest.Contains("--fresh")) : null;
     }
 
-    private static string Line(MateStatus status) =>
-        status.Attach is { } attach ? $"mate {status.State} (session {status.Session}; attach: {attach})" : $"mate {status.State} (start it with: sindri mate restart)";
+    private static string Line(MateStatus status) => (status.Attach, string.Equals(status.State, "stopped", StringComparison.Ordinal)) switch
+    {
+        ({ } attach, false) => $"mate {status.State} (session {status.Session}; attach: {attach})" + (status.Note is { } note ? "\n" + note : string.Empty),
+        ({ } attach, true) => $"mate stopped (its agent ended; last output: {attach}; start it with: sindri mate restart)",
+        _ => $"mate {status.State} (start it with: sindri mate restart)",
+    };
 }

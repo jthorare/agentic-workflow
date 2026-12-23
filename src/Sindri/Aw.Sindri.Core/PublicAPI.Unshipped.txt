@@ -31712,7 +31712,28 @@ Aw.Sindri.Core.Mate.IMateForwarder
 Aw.Sindri.Core.Mate.IMateForwarder.EnsureStarted(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Mate.IMateForwarder.Port.get -> int?
 Aw.Sindri.Core.Mate.IMateStarter
-Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.HostRef!>!>
+Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, Aw.Sindri.Core.Mate.MateRecord? resume, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord!>!>
+Aw.Sindri.Core.Mate.IMateRecordStore
+Aw.Sindri.Core.Mate.IMateRecordStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord?>!
+Aw.Sindri.Core.Mate.IMateRecordStore.Save(Aw.Sindri.Core.Mate.MateRecord! record) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.Sindri.Core.Mate.MateRecord
+Aw.Sindri.Core.Mate.MateRecord.<Clone>$() -> Aw.Sindri.Core.Mate.MateRecord!
+Aw.Sindri.Core.Mate.MateRecord.MateRecord(bool Wanted, Aw.Sindri.Core.Launch.AgentId? Agent = null, Aw.Sindri.Core.Ids.SessionId? Conversation = null, string? Note = null) -> void
+Aw.Sindri.Core.Mate.MateRecord.Wanted.get -> bool
+Aw.Sindri.Core.Mate.MateRecord.Wanted.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Agent.get -> Aw.Sindri.Core.Launch.AgentId?
+Aw.Sindri.Core.Mate.MateRecord.Agent.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Conversation.get -> Aw.Sindri.Core.Ids.SessionId?
+Aw.Sindri.Core.Mate.MateRecord.Conversation.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Note.get -> string?
+Aw.Sindri.Core.Mate.MateRecord.Note.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Deconstruct(out bool Wanted, out Aw.Sindri.Core.Launch.AgentId? Agent, out Aw.Sindri.Core.Ids.SessionId? Conversation, out string? Note) -> void
+Aw.Sindri.Core.Mate.MateRecord.Equals(Aw.Sindri.Core.Mate.MateRecord? other) -> bool
+override Aw.Sindri.Core.Mate.MateRecord.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateRecord.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateRecord.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateRecord.operator !=(Aw.Sindri.Core.Mate.MateRecord? left, Aw.Sindri.Core.Mate.MateRecord? right) -> bool
+static Aw.Sindri.Core.Mate.MateRecord.operator ==(Aw.Sindri.Core.Mate.MateRecord? left, Aw.Sindri.Core.Mate.MateRecord? right) -> bool
 Aw.Sindri.Core.Reviews.LinearIssueLinks
 static Aw.Sindri.Core.Reviews.LinearIssueLinks.Find(string? title, string? body, string? branch, System.Collections.Generic.IReadOnlyCollection<string!>! teams) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Reviews.IReviewActionRunner
@@ -32987,6 +33008,7 @@ Aw.Sindri.Core.Mate.IMateReceiptStore
 Aw.Sindri.Core.Mate.IMateReceiptStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateReceipts!>!
 Aw.Sindri.Core.Mate.IMateReceiptStore.Save(Aw.Sindri.Core.Mate.MateReceipts! receipts) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
 Aw.Sindri.Core.Mate.MateConversation
+const Aw.Sindri.Core.Mate.MateSession.WatchAgainTask = "Sindri restarted and resumed this conversation. Start the Sindri event watch again, as your instructions describe." -> string!
 const Aw.Sindri.Core.Mate.MateSession.WatchTask = "Start the Sindri event watch now, as your instructions describe." -> string!
 static Aw.Sindri.Core.Sessions.PreviewRules.Plain(string! text) -> string!
 static readonly Aw.Sindri.Core.SindriErrors.MateChatUnavailable -> Aw.Kernel.ErrorDefinition!
@@ -33016,6 +33038,46 @@ static Aw.Sindri.Core.Mate.MateConversation.Of(string! provider, string! agentSe
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.get -> long?
 Aw.Sindri.Core.NeedsYou.NeedsYouRow.Ask.init -> void
 Aw.Sindri.Core.Launches.LaunchOwnerWait.PromptedPast(System.DateTimeOffset? prompted) -> bool
+Aw.Sindri.Core.Usage.ProviderUsageLimit
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ProviderUsageLimit(string! Provider, Aw.Sindri.Core.Usage.UsageLimitState State, System.DateTimeOffset? ObservedAt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.UsageWindow!>! Windows) -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Provider.get -> string!
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Provider.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.State.get -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.ProviderUsageLimit.State.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ObservedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Usage.ProviderUsageLimit.ObservedAt.init -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Windows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.UsageWindow!>!
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Windows.init -> void
+Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Ok = 1 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Missing = 2 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.UsageLimitState.Unreadable = 3 -> Aw.Sindri.Core.Usage.UsageLimitState
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Deconstruct(out string! Provider, out Aw.Sindri.Core.Usage.UsageLimitState State, out System.DateTimeOffset? ObservedAt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Usage.UsageWindow!>! Windows) -> void
+Aw.Sindri.Core.Usage.ProviderUsageLimit.Equals(Aw.Sindri.Core.Usage.ProviderUsageLimit? other) -> bool
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.GetHashCode() -> int
+override Aw.Sindri.Core.Usage.ProviderUsageLimit.ToString() -> string!
+static Aw.Sindri.Core.Usage.ProviderUsageLimit.operator !=(Aw.Sindri.Core.Usage.ProviderUsageLimit? left, Aw.Sindri.Core.Usage.ProviderUsageLimit? right) -> bool
+static Aw.Sindri.Core.Usage.ProviderUsageLimit.operator ==(Aw.Sindri.Core.Usage.ProviderUsageLimit? left, Aw.Sindri.Core.Usage.ProviderUsageLimit? right) -> bool
+Aw.Sindri.Core.Usage.ProviderUsageLimit.<Clone>$() -> Aw.Sindri.Core.Usage.ProviderUsageLimit!
+Aw.Sindri.Core.Usage.UsageWindow
+Aw.Sindri.Core.Usage.UsageWindow.UsageWindow(string! Name, double? UsedPct, System.DateTimeOffset? ResetsAt) -> void
+Aw.Sindri.Core.Usage.UsageWindow.Name.get -> string!
+Aw.Sindri.Core.Usage.UsageWindow.Name.init -> void
+Aw.Sindri.Core.Usage.UsageWindow.UsedPct.get -> double?
+Aw.Sindri.Core.Usage.UsageWindow.UsedPct.init -> void
+Aw.Sindri.Core.Usage.UsageWindow.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Usage.UsageWindow.ResetsAt.init -> void
+Aw.Sindri.Core.Usage.UsageWindow.Deconstruct(out string! Name, out double? UsedPct, out System.DateTimeOffset? ResetsAt) -> void
+Aw.Sindri.Core.Usage.UsageWindow.Equals(Aw.Sindri.Core.Usage.UsageWindow? other) -> bool
+override Aw.Sindri.Core.Usage.UsageWindow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Usage.UsageWindow.GetHashCode() -> int
+override Aw.Sindri.Core.Usage.UsageWindow.ToString() -> string!
+static Aw.Sindri.Core.Usage.UsageWindow.operator !=(Aw.Sindri.Core.Usage.UsageWindow? left, Aw.Sindri.Core.Usage.UsageWindow? right) -> bool
+static Aw.Sindri.Core.Usage.UsageWindow.operator ==(Aw.Sindri.Core.Usage.UsageWindow? left, Aw.Sindri.Core.Usage.UsageWindow? right) -> bool
+Aw.Sindri.Core.Usage.UsageWindow.<Clone>$() -> Aw.Sindri.Core.Usage.UsageWindow!
+Aw.Sindri.Core.Usage.IUsageLimitReader
+Aw.Sindri.Core.Usage.IUsageLimitReader.Read() -> Aw.Sindri.Core.Usage.ProviderUsageLimit!
 Aw.Sindri.Core.Worktrees.WorktreeCreations
 Aw.Sindri.Core.Worktrees.WorktreeCreations.WorktreeCreations(System.TimeProvider! clock) -> void
 Aw.Sindri.Core.Worktrees.WorktreeCreations.TryBegin(Aw.Sindri.Core.Ids.WorktreeId worktreeId, string! repo, string! owner, string! path) -> bool

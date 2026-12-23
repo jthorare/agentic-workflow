@@ -24,7 +24,7 @@ public sealed class UsageFlowTests : IDisposable
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000));
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new FakeTimeProvider(KnownInstants.Epoch));
     }
 
     public void Dispose() => _http.Dispose();
@@ -150,7 +150,7 @@ public sealed class UsageFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal(5, _sindri.Calls.Count);
+        Assert.Equal(5, _sindri.Calls.Count(static c => string.Equals(c, "GET /sindri/home", StringComparison.Ordinal)));
         Assert.False(_tab.IsEmpty);
         Assert.Equal("Only the first five pages of Home were checked. More agents may be out of usage.", _tab.Partial);
     }
