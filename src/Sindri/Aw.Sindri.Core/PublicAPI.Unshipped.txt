@@ -32005,7 +32005,7 @@ Aw.Sindri.Core.Boards.ICardReplyStore.Pending(Aw.Sindri.Core.Ids.BoardCardId car
 Aw.Sindri.Core.Boards.ICardReplyStore.Open(Aw.Sindri.Core.Events.BoardCardReplyRequested! request) -> Aw.Kernel.Result<Aw.Sindri.Core.Boards.ICardReplyAttempt!>!
 Aw.Sindri.Core.Boards.ICardReplyAttempt
 Aw.Sindri.Core.Boards.ICardReplyAttempt.Claim(string! canonical, string! fingerprint, long resolvedThrough, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
-Aw.Sindri.Core.Boards.ICardReplyAttempt.Confirm(string! text, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
+Aw.Sindri.Core.Boards.ICardReplyAttempt.Confirm(string! text, bool unconfirmed, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
 Aw.Sindri.Core.Boards.ICardReplyAttempt.Reject(string! code, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
 Aw.Sindri.Core.Boards.ICardReplyAttempt.Release(string! by, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
 Aw.Sindri.Core.Boards.ICardReplyTerminal
@@ -32204,6 +32204,12 @@ static Aw.Sindri.Core.Boards.BoardCardDetailing.operator !=(Aw.Sindri.Core.Board
 static Aw.Sindri.Core.Boards.BoardCardDetailing.operator ==(Aw.Sindri.Core.Boards.BoardCardDetailing? left, Aw.Sindri.Core.Boards.BoardCardDetailing? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardDetailsSet.operator !=(Aw.Sindri.Core.Events.BoardCardDetailsSet? left, Aw.Sindri.Core.Events.BoardCardDetailsSet? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardDetailsSet.operator ==(Aw.Sindri.Core.Events.BoardCardDetailsSet? left, Aw.Sindri.Core.Events.BoardCardDetailsSet? right) -> bool
+Aw.Sindri.Core.Boards.CardReplySend.Unchecked = 4 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Events.BoardCardReplied.Unconfirmed.get -> bool
+Aw.Sindri.Core.Events.BoardCardReplied.Unconfirmed.init -> void
+Aw.Sindri.Core.Boards.SavedCardReply.Unconfirmed.get -> bool
+Aw.Sindri.Core.Boards.SavedCardReply.Unconfirmed.init -> void
+Aw.Sindri.Core.Boards.CardReplySend.Asking = 5 -> Aw.Sindri.Core.Boards.CardReplySend
 Aw.Sindri.Core.Boards.IAgentLastMessage
 Aw.Sindri.Core.Boards.IAgentLastMessage.Of(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Answers.AskedQuestion
