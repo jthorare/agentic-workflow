@@ -1,4 +1,6 @@
+using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.RemoveSessionWorktree;
@@ -111,12 +113,78 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Remove_goes_on_when_its_caller_leaves_while_git_deletes_the_tree()
+    {
+        _ = await Started();
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        _r.Worktrees.BeforeRemove = async git =>
+        {
+            await caller.CancelAsync();
+            Assert.False(git.IsCancellationRequested, "a git that is killed while it deletes leaves a folder without '.git' (issue 5497)");
+        };
+
+        var removed = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), caller.Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
+        Assert.Empty(_r.Worktrees.Live);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stop_while_git_deletes_the_tree_answers_the_caller_and_leaves_git_to_its_end()
+    {
+        _ = await Started();
+        using var stopping = new CancellationTokenSource();
+        var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _r.Worktrees.BeforeRemove = async git =>
+        {
+            await stopping.CancelAsync();   // 'sindri stop' as git deletes
+            await go.Task.WaitAsync(git);
+        };
+        var service = new RemoveSessionWorktreeService(_r.Book, _r.Worktrees, _r.Base.Callers, _r.Host, new StoppingGate(stopping.Token), _r.Removals);
+
+        var answered = await service.Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+
+        Assert.True(answered.IsError);
+        Assert.Equal(SindriErrors.CommandBusy.Code, answered.Error.Code);
+        Assert.Contains("the process is stopping", answered.Error.Message, StringComparison.Ordinal);
+        _ = go.TrySetResult();
+    }
+
+    private sealed class StoppingGate(CancellationToken stopping) : ICommandGate
+    {
+        public CancellationToken Stopping => stopping;
+
+        public ValueTask<IDisposable?> Enter(CancellationToken cancellationToken) => ValueTask.FromResult<IDisposable?>(null);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_remove_while_git_deletes_the_tree_is_SND_AGENT_018_and_the_next_one_is_not_blocked()
+    {
+        _ = await Started();
+        Result<RemovedWorktree>? second = null;
+        _r.Worktrees.BeforeRemove = async _ =>
+        {
+            _r.Worktrees.BeforeRemove = null;
+            second = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+        };
+
+        var first = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+
+        Assert.True(first.IsSuccess, first.IsError ? first.Error.ToString() : null);
+        Assert.NotNull(second);
+        Assert.True(second.IsError, "two removes of one tree ran at once");
+        Assert.Equal(SindriErrors.AgentWorktreeKept.Code, second.Error.Code);
+        Assert.Contains("is being removed since", second.Error.Message, StringComparison.Ordinal);
+        Assert.True((await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token)).IsSuccess, "the mark of a remove that ended must not block the next one");
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Remove_finds_the_path_in_the_ledger_after_a_restart()
     {
         _ = await Started();
         var afterRestart = new StartedSessions(_r.Base.Store, _r.Base.Events);   // a new process: nothing in memory
 
-        var removed = await new RemoveSessionWorktreeService(afterRestart, _r.Worktrees, _r.Base.Callers, _r.Host).Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+        var removed = await new RemoveSessionWorktreeService(afterRestart, _r.Worktrees, _r.Base.Callers, _r.Host, new OpenGate(), _r.Removals).Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
 
         Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
         _ = Assert.Single(_r.Worktrees.Removed);
