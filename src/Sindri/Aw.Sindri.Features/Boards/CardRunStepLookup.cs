@@ -12,6 +12,11 @@ internal sealed record CardRunStepLookup(
 {
     internal static CardRunStepLookup Empty { get; } = new(new Dictionary<string, IReadOnlyList<NodeRun>>(StringComparer.Ordinal), []);
 
+    /// <summary>The open question of each run that has one.</summary>
+    internal Dictionary<string, string> Questions { get; } = new(StringComparer.Ordinal);
+
+    internal string? QuestionFor(WorkflowRunRow run) => Questions.GetValueOrDefault(run.Id.Value);
+
     internal IReadOnlyList<NodeRun> NodesFor(WorkflowRunRow run) =>
         NodeRunsByRun.TryGetValue(run.Id.Value, out var rows) ? rows : [];
 
