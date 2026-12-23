@@ -70,7 +70,7 @@ public sealed record NeedsYouRow(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TakesText { get; init; }
 
-    /// <summary>On a workflow's question row, the version of the question it shows: an answer sends it back as <c>ask</c>, and is refused when the node has asked again since. Null (omitted) on every other row.</summary>
+    /// <summary>On a workflow's question row, the version of the question it shows: an answer sends it back as 'ask', and is refused when the node has asked again since. Null (omitted) on every other row.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? Ask { get; init; }
 }
