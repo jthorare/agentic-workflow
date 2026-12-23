@@ -57,6 +57,7 @@ internal static class BoardCardQuickActionResolver
         AddWorkflowMenuItems(items, card.Column, boundSlug);
         AddHandsOffMenuItem(items, card);
         AddRexMenuItem(items, card);
+        AddRemoveMenuItem(items, card);
         return items;
     }
 
@@ -83,32 +84,36 @@ internal static class BoardCardQuickActionResolver
 
     private static BoardCardQuickAction? ResolveDraftsPrimary(string boundSlug, BoardCardQuickActionContext context, string? nextColumn)
     {
+        if (nextColumn is not null)
+        {
+            return MoveAction($"Advance → {nextColumn}", nextColumn);
+        }
+
         if (boundSlug.Length > 0)
         {
             return RunAction("Review", boundSlug);
         }
 
-        if (context.ActiveWorkflows.Contains(DraftsDefaultWorkflow))
-        {
-            return RunAction("Review", DraftsDefaultWorkflow);
-        }
-
-        return nextColumn is not null ? MoveAction($"Advance → {nextColumn}", nextColumn) : null;
+        return context.ActiveWorkflows.Contains(DraftsDefaultWorkflow)
+            ? RunAction("Review", DraftsDefaultWorkflow)
+            : null;
     }
 
     private static BoardCardQuickAction? ResolveInReviewPrimary(string boundSlug, BoardCardQuickActionContext context, string? nextColumn)
     {
+        if (nextColumn is not null)
+        {
+            return MoveAction($"Advance → {nextColumn}", nextColumn);
+        }
+
         if (boundSlug.Length > 0)
         {
             return RunAction("Champion", boundSlug);
         }
 
-        if (context.ActiveWorkflows.Contains(InReviewDefaultWorkflow))
-        {
-            return RunAction("Champion", InReviewDefaultWorkflow);
-        }
-
-        return nextColumn is not null ? MoveAction($"Advance → {nextColumn}", nextColumn) : null;
+        return context.ActiveWorkflows.Contains(InReviewDefaultWorkflow)
+            ? RunAction("Champion", InReviewDefaultWorkflow)
+            : null;
     }
 
     private static BoardCardQuickAction? ResolveDonePrimary(BoardCardViewModel card, string boundSlug, BoardCardQuickActionContext context)
@@ -154,6 +159,10 @@ internal static class BoardCardQuickActionResolver
         else if (IsInReview(column))
         {
             items.Add(RunAction("Address Review", AddressReviewWorkflow));
+            if (!string.Equals(boundSlug, InReviewDefaultWorkflow, StringComparison.OrdinalIgnoreCase))
+            {
+                items.Add(RunAction("Run Champion", boundSlug.Length > 0 ? boundSlug : InReviewDefaultWorkflow));
+            }
         }
     }
 
@@ -184,6 +193,15 @@ internal static class BoardCardQuickActionResolver
                 BoardCardQuickActionKind.OpenInRex,
                 Labels.BoardOpenInRex,
                 $"Focus Rex block {card.RexBlock}"));
+        }
+    }
+
+    // a PR-only card isn't stored, so there is nothing to remove
+    private static void AddRemoveMenuItem(List<BoardCardQuickAction> items, BoardCardViewModel card)
+    {
+        if (!card.IsPrOnly)
+        {
+            items.Add(new BoardCardQuickAction(BoardCardQuickActionKind.RemoveFromBoard, Labels.BoardRemoveCard, Labels.BoardRemoveCardTip));
         }
     }
 

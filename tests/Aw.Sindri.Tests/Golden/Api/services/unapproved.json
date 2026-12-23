@@ -10,7 +10,7 @@
       "actions": [
         "run"
       ],
-      "description": "Syncs Linear issues onto project-backed Sindri boards."
+      "description": "Syncs Linear issues onto project and Assigned to me boards."
     },
     {
       "name": "board-pr-sweep",
@@ -288,6 +288,18 @@
         "run"
       ],
       "description": "Starts a run of each active workflow whose schedule has a tick to fire, once for the latest missed tick."
+    },
+    {
+      "name": "worktree-collision-radar",
+      "every": "30s",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Finds two active worktrees that change the same files or one Terraform root, and records collision.detected."
     }
   ],
   "empty": null,

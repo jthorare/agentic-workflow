@@ -205,6 +205,15 @@ packages:
     namespace: bugfix
     note: "bugfix-state CLI for /bugFixOrchestrator; its state lives under the --state directory the skill passes, bugfix/<repo-slug>/<ticket-slug> after the switch (spec §4c)"
 
+  - id: Executor
+    kind: package
+    tier: 2
+    projectPrefix: Aw.Executor
+    src: src/Executor
+    bins: [aw-executor-stdio]
+    namespace: executor
+    note: "One stdio transport for all four providers. Requests a session grant over a private broker socket after verifying the loopback listener."
+
   # ---- tier 3 ----
   - id: Sindri
     kind: package
@@ -212,7 +221,7 @@ packages:
     projectPrefix: Aw.Sindri
     src: src/Sindri
     bins: [sindri, sindri-code-runner]
-    db: [sindri-app/ledger.db, sindri-app/views.db, sindri-app/messages.db]
+    db: [sindri-app/ledger.db, sindri-app/views.db, sindri-app/messages.db, sindri-app/telemetry.db]
     files: [sindri-app/control.json, sindri-app/auth/human.token, fleet]
     namespace: sindri
     routes: [/sindri/]
@@ -300,6 +309,12 @@ packages:
     projectPrefix: Aw.Transcripts
     src: src/Transcripts
     note: "the local agent transcript corpus: Claude Code, Codex and Cursor session files read as one provider-neutral list of sessions and human/assistant turns, with opaque refs and scrubbed text; no model calls (issue 3787)"
+  - id: RemoteLink
+    kind: package
+    tier: 1
+    projectPrefix: Aw.RemoteLink
+    src: src/RemoteLink
+    note: "The ssh link from the phone app to the Sindri on the person's computer: sign in, host key pin, pairing, port forward, reconnect"
 
 edges:
   # ---- current: found in the source today ----
@@ -585,6 +600,16 @@ edges:
     status: current
     note: "Result and AwJson for the API client's source-generated JSON"
   - from: SindriUi
+    to: RemoteLink
+    kind: project
+    status: current
+    note: "the phone app's screens (Aw.Sindri.Ui.Phone) over the ssh link's Core: they read where a link stands and make its calls. The desktop app doesn't reference it"
+  - from: SindriUi
+    to: RemoteLink
+    kind: compose
+    status: current
+    note: "the iPhone head (Aw.Sindri.Ui.iOS.Host) registers the ssh link's Features and Infrastructure"
+  - from: SindriUi
     to: KernelTelemetry
     kind: project
     status: current
@@ -739,6 +764,11 @@ edges:
     kind: project
     status: current
     note: "turn text goes through the scrubber before it leaves the library (Aw.Transcripts.Infrastructure only)"
+  - from: RemoteLink
+    to: Kernel
+    kind: project
+    status: current
+    note: "Result, IService, ports (scaffolded by /new-package)"
 
 exceptions:
   - rule: DEPS-CYCLE-001

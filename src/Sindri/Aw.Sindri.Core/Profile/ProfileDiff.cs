@@ -52,7 +52,7 @@ public static partial class ProfileDiff
             values[key] = value;
         }
 
-        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(WorktreeDiff.Keys(p.Worktrees)).Concat(BoardsDiff.Keys(p.Boards)).Concat(DigestDiff.Keys(p.Digest)).Concat(RemoteDiff.Keys(p.Remote)))
+        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(WorktreeDiff.Keys(p.Worktrees)).Concat(BoardsDiff.Keys(p.Boards)).Concat(DigestDiff.Keys(p.Digest)).Concat(McpDiff.Keys(p.Mcp)).Concat(HarnessDiff.Keys(p.Harness)).Concat(RemoteDiff.Keys(p.Remote)))
         {
             values[key] = value;
         }
@@ -215,6 +215,7 @@ public static partial class ProfileDiff
     [
         ("workflow.steps.longMax", workflow?.Steps?.LongMax),
         ("workflow.docs.globs", Joined(workflow?.Docs?.Globs)),
+        ("workflow.docs.livingDocs", Joined(workflow?.Docs?.LivingDocs)),
         ("workflow.scoping.historyWindow", workflow?.Scoping?.HistoryWindow is { } window ? $"since={window.Since}, before={window.Before}" : null),
     ];
 
@@ -222,6 +223,7 @@ public static partial class ProfileDiff
     [
         ("workflow.poll.intervalSeconds", Number(poll?.IntervalSeconds)),
         ("workflow.poll.catchUpPages", Number(poll?.CatchUpPages)),
+        ("workflow.poll.observeBoardPrs", poll?.ObserveBoardPrs is { } observe ? (observe ? "true" : "false") : null),
     ];
 
     private static (string Key, string? Value)[] FlowKeys(WorkflowSettings? workflow) =>
@@ -255,7 +257,8 @@ public static partial class ProfileDiff
         Ordered(agent?.Models).Select(static p => ($"workflow.agent.models.{p.Key}", (string?)$"list={string.Join(", ", p.Value.List)}, default={p.Value.Default}"))
             .Concat(Ordered(agent?.Pin).Select(static p => ($"workflow.agent.pin.{p.Key}", (string?)p.Value)))
             .Concat(Ordered(agent?.Cap).Select(static p => ($"workflow.agent.cap.{p.Key}", (string?)p.Value)))
-            .Append(("workflow.agent.pick", agent?.Pick));
+            .Append(("workflow.agent.pick", agent?.Pick))
+            .Append(("workflow.agent.switchOnLimit", agent?.SwitchOnLimit));
 
     private static IEnumerable<KeyValuePair<string, T>> Ordered<T>(IReadOnlyDictionary<string, T>? map) =>
         (map ?? new Dictionary<string, T>(StringComparer.Ordinal)).OrderBy(static p => p.Key, StringComparer.Ordinal);

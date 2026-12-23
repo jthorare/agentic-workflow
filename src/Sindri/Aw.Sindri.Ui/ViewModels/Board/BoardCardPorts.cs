@@ -12,6 +12,10 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <param name="SelectCard">Opens the right card detail panel for the card.</param>
 /// <param name="PeekCard">Opens the inline terminal peek preview for the card.</param>
 /// <param name="RunWorkflow">Runs a workflow by slug with the card's JSON payload.</param>
+/// <param name="FocusRexSession">Opens or focuses a live tmux-backed session in Rex when the card has no linked Rex block; returns null on success, or the refusal.</param>
+/// <param name="OpenWorkflowRun">Navigates to the workflow run detail page ('workflow-run/&lt;runId&gt;') for the card's latest run.</param>
+/// <param name="RemoveCard">Removes a card from its board; returns null on success, or an error.</param>
+/// <param name="Clock">Clock used to render live elapsed times and heartbeat staleness; defaults to <see cref="TimeProvider.System"/>.</param>
 internal sealed record BoardCardPorts(
     Func<string, CancellationToken, Task<Error?>> FocusRex,
     Func<Uri, CancellationToken, Task<bool>> OpenLink,
@@ -20,4 +24,8 @@ internal sealed record BoardCardPorts(
     Func<BoardCardViewModel, bool, CancellationToken, Task<Error?>>? SetHandsOff = null,
     Action<BoardCardViewModel>? SelectCard = null,
     Action<BoardCardViewModel>? PeekCard = null,
-    Func<BoardCardViewModel, string, CancellationToken, Task<Result<WorkflowRunStarted>>>? RunWorkflow = null);
+    Func<BoardCardViewModel, string, CancellationToken, Task<Result<WorkflowRunStarted>>>? RunWorkflow = null,
+    Func<string, CancellationToken, Task<Error?>>? FocusRexSession = null,
+    Action<string>? OpenWorkflowRun = null,
+    TimeProvider? Clock = null,
+    Func<BoardCardViewModel, CancellationToken, Task<Error?>>? RemoveCard = null);

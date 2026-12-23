@@ -65,6 +65,14 @@ public sealed class RemoteVerbsTests
     }
 
     [Fact]
+    public void Status_counts_the_wrong_codes_past_the_limit()
+    {
+        var text = RemoteVerbs.StatusText(new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []) { WrongCodesRefused = 42 }, fence: false);
+
+        Assert.Contains("wrong pair codes turned away past the limit since Sindri started: 42 (", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Status_says_when_the_port_is_on_but_closed()
     {
         var text = RemoteVerbs.StatusText(new RemoteStatusResponse(Enabled: true, Running: true, Listening: false, ClosedReason: "another program holds 127.0.0.1:7411 (fix: close that program)", 7411, Install, "dev", Tunnel, Url, []), fence: false);

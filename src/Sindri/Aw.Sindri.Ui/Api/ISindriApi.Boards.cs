@@ -26,6 +26,25 @@ internal partial interface ISindriApi
     /// <returns>The block and its session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/rex/focus: opens (or focuses) a Rex session attached to a live Sindri session.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="session">The live session ref ('provider/id' or owned launch session id).</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The opened Rex block and session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/mate: where the Centralized Mate stands. Reads only; it starts nothing.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/mate/restart: starts the Centralized Mate, or replaces the one that runs. Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards/{board}/wall: syncs the board's live panes horizontally into a Rex Wall session.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board id.</param>
@@ -33,6 +52,13 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The sync outcome (with optional partial-sync SND-BOARD-006 warning) or an error.</returns>
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/wall/restore (issue 5537): puts the windows the board's Rex Wall moved back into the Rex sessions they came from.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The blocks that came back and the ones that could not, or an error.</returns>
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/boards: creates a board.</summary>
     /// <param name="api">The base URL.</param>
@@ -43,21 +69,26 @@ internal partial interface ISindriApi
     /// <returns>The created board or an error.</returns>
     public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/boards/{board}/sync-linear: pulls issues from the board's linked Linear project.</summary>
-    /// <param name="api">The base URL.</param>
+    /// <summary>POST /sindri/boards/{board}/assignee: the owner connects a manual board to their Linear assignments and syncs it.</summary>
+    /// <param name="api">The control plane.</param>
     /// <param name="board">The board id.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>Sync counts or an error.</returns>
+    /// <returns>The counts, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<SyncBoardLinearResult>> AssignBoard(Uri api, string board, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/sync-linear: pulls issues from the board's linked Linear project.</summary>
+    /// <param name="api">The control plane.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The counts, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/board-cards: adds a card to a board.</summary>
+    /// <summary>POST /sindri/board-cards: adds or upserts a card on a board.</summary>
     /// <param name="api">The base URL.</param>
-    /// <param name="board">The board's id.</param>
-    /// <param name="title">The card's title.</param>
-    /// <param name="column">The column to add into, or null.</param>
+    /// <param name="body">The card fields (board, title, optional column, local key, and primary PR).</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The created card or an error.</returns>
-    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, string board, string title, string? column, CancellationToken cancellationToken);
+    /// <returns>The created or updated card or an error.</returns>
+    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, AddBoardCardBody body, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/board-cards/move: moves a card to another column.</summary>
     /// <param name="api">The base URL.</param>
@@ -68,6 +99,29 @@ internal partial interface ISindriApi
     /// <returns>The updated card or an error.</returns>
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/board-cards/{card}: the card's replies and where the next one goes.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The replies or an error.</returns>
+    public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/cards/{card}/reply: sends one reply.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="body">The reply.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The outcome or an error.</returns>
+    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/cards/{card}/reply/release: frees an uncertain send.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="body">The outstanding reply.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The outcome or an error.</returns>
+    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/board-cards/hands-off: sets a card's hands-off flag.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="card">The card's id.</param>
@@ -76,6 +130,15 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The updated card or an error.</returns>
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/board-cards/archive: removes a card from its board, or restores it.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="archived">True to remove it, false to restore it.</param>
+    /// <param name="version">The card's version, or null.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated card or an error.</returns>
+    public Task<Result<BoardCardChangedResult>> SetBoardCardArchived(Uri api, string card, bool archived, long? version, CancellationToken cancellationToken);
 
     /// <summary>GET /sindri/boards/{board}/bindings: reads a board's auto-move flag and column-to-workflow bindings.</summary>
     /// <param name="api">The base URL.</param>
@@ -108,4 +171,19 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The updated board row or an error.</returns>
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/archive: archives (hides from active views and stops automation) or restores a board.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="archived">True to archive; false to restore.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated board row or an error.</returns>
+    public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/board-cards/link: links a card to a reference.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="body">The card, the kind and the reference.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The card as written, a refusal as served, or SND-UI-002/003.</returns>
+    public Task<Result<BoardCardChangedResult>> LinkBoardCard(Uri api, LinkBoardCardBody body, CancellationToken cancellationToken);
 }

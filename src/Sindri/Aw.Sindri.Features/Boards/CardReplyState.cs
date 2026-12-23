@@ -1,0 +1,25 @@
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>Where a reply from this card would go now.</summary>
+/// <param name="Availability">'ready', 'unavailable', 'busy' (a send is running) or 'uncertain' (a send whose delivery is unknown).</param>
+/// <param name="Route">'question' or 'terminal' when ready.</param>
+/// <param name="Target">The token a send must name.</param>
+/// <param name="Reason">Why nothing can be sent.</param>
+/// <param name="PendingReplyId">The outstanding send.</param>
+/// <param name="Question">The question the run asks, when the route is 'question'.</param>
+public sealed record CardReplyState(string Availability, string? Route = null, string? Target = null, string? Reason = null, BoardReplyId? PendingReplyId = null, string? Question = null)
+{
+    /// <summary>The answers the question takes; empty when it takes any text.</summary>
+    public IReadOnlyList<string> Choices { get; init; } = [];
+
+    /// <summary>What was seen that led to the question, or null.</summary>
+    public string? Observed { get; init; }
+
+    /// <summary>The choice the asker recommends, or null.</summary>
+    public string? Recommended { get; init; }
+
+    /// <summary>The whole last message of the agent the reply goes to, or null. Untrusted text.</summary>
+    public string? LastMessage { get; init; }
+}

@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.GetNeedsYou;
@@ -71,12 +72,35 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
         var folded = records.Value.Select(static r => r.Row).ToList();
         var seen = folded.Select(static r => r.Id).ToHashSet();
         var read = setup.Where(r => !seen.Contains(r.Id));   // a stalled run's row gives way to the park row the run's own failure folds
-        return await JoinDecisions(NeedsYouOrder.Sort([.. folded, .. read]), cancellationToken).ConfigureAwait(false);
+        var joined = await JoinDecisions(NeedsYouOrder.Sort([.. folded, .. read]), cancellationToken).ConfigureAwait(false);
+        return joined.IsError ? joined : await JoinRisks(joined.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Marks each question row high-risk unless its triage row says low, so a client can ask for more than a tap. The answer route judges the risk by itself: this is only what the client is told.</summary>
+    private async ValueTask<Result<List<NeedsYouRow>>> JoinRisks(List<NeedsYouRow> rows, CancellationToken cancellationToken)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Kind != NeedsYouKind.Question)
+            {
+                continue;
+            }
+
+            var triage = await views.Get<InboxTriageRow>(ViewNames.InboxTriage, rows[i].Id.Value, cancellationToken).ConfigureAwait(false);   // the row's id is the triage key (TriageRules.KeyOf)
+            if (triage.IsError)
+            {
+                return triage.Error;
+            }
+
+            rows[i] = rows[i] with { HighRisk = triage.Value is not { Risk: TriageRisk.Low } };
+        }
+
+        return rows;
     }
 
     /// <summary>
     /// The serve process's lease epoch (#3883), then the marks of the views the answer reads (#2882): 'needs_you' (the rows),
-    /// 'decisions' (the joined decision) and, only while the list can show its empty sentence, 'items' (that sentence's counts). Each
+    /// 'decisions' (the joined decision), 'inbox-triage' while the list has rows (a question's risk) and, only while the list can show its empty sentence, 'items' (that sentence's counts). Each
     /// mark is one aggregate query that reads no row and moves on any write or delete of its view.
     /// </summary>
     private async ValueTask<Result<string>> Marks(IReadOnlyList<NeedsYouRow> setup, ViewsStatus current, CancellationToken cancellationToken)
@@ -88,6 +112,12 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
         if (decisions.IsError)
         {
             return decisions;
+        }
+
+        var risks = RowCount(rows.Value) == 0 ? rows : await Append(marks, ViewNames.InboxTriage, cancellationToken).ConfigureAwait(false);
+        if (risks.IsError)
+        {
+            return risks;
         }
 
         if (!MayShowCounts(setup, current, rows.Value))

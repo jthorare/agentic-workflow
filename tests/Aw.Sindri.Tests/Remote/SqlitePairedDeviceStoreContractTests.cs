@@ -33,8 +33,8 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
     protected override void Advance(TimeSpan by) => _clock.Advance(by);
 
     [Fact]
-    public void The_migration_that_makes_the_tables_is_number_28_and_named_paired_devices() =>
-        Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 28 && string.Equals(m.Name, "paired_devices", StringComparison.Ordinal));
+    public void The_migration_that_makes_the_tables_is_number_32_and_named_paired_devices() =>
+        Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 32 && string.Equals(m.Name, "paired_devices", StringComparison.Ordinal));
 
     [Fact]
     public async Task The_ledger_file_holds_the_hashes_and_never_the_code_or_the_credential()
@@ -44,7 +44,7 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
         var code = RemoteSecrets.NormalizeCode(RemoteSecrets.NewCode(entropy)) ?? throw new InvalidOperationException("a fresh code normalizes");
         var credential = RemoteSecrets.NewToken(entropy);
         var store = Create();
-        _ = await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, cancel);
+        _ = await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, "human:cli", cancel);
         Assert.NotNull((await store.Pair(RemoteSecrets.Hash(code), RemoteSecrets.Hash(credential), "phone", cancel)).Value.Device);
         _database.Dispose();
 

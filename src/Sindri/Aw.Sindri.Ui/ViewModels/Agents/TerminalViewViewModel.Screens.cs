@@ -200,13 +200,27 @@ internal sealed partial class TerminalViewViewModel
         }
     }
 
-    // Resets the connection and the screen for a new target.
-    private void Begin(TerminalTarget target)
+    /// <summary>Detaches the view from its current target and resets connection and screen state without raising <see cref="CloseRequested"/>.</summary>
+    public void Detach()
+    {
+        if (Target is null && State == TerminalState.Connecting && Rows.Count == 0 && _retryAt is null && _lostAt is null)
+        {
+            return;
+        }
+
+        Begin(target: null);
+        _modalOpen = false;
+        ScrolledBack(0);
+        Refresh();
+    }
+
+    // Resets the connection and the screen for a new target, or clears them when detaching.
+    private void Begin(TerminalTarget? target)
     {
         TargetVersion++;
         Target = target;
         (_armedUntil, ControlLine) = (null, string.Empty);
-        State = target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;
+        State = target is null || target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;
         Side = TerminalSide.List;
         Rows = [];
         IsDimmed = false;

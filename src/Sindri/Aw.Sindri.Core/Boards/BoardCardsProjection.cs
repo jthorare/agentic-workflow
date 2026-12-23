@@ -19,10 +19,11 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     private static readonly HashSet<string> _types =
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved,
-        EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened,
+        EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardBindingSettled,
+        EventTypes.BoardCardReplied,
     ];
 
-    public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory];
+    public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
 
     public bool Handles(string eventType) => _types.Contains(eventType);
 
@@ -37,9 +38,30 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardPrBound => PrBound(fold),
             EventTypes.BoardCardLinked => Linked(fold),
             EventTypes.BoardCardLinkConflicted => Conflicted(fold),
+            EventTypes.BoardCardReplied => Replied(fold),
             EventTypes.BoardCardRemoved => Removed(fold),
+            EventTypes.BoardBindingSettled => Settled(fold),
             _ => Field(fold),
         };
+    }
+
+    private async ValueTask<Result<Unit>> Replied(Fold fold)
+    {
+        var payload = events.Payload<BoardCardReplied>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var p = payload.Value;
+        var card = await fold.Card(p.Card).ConfigureAwait(false);
+        if (card.IsError || card.Value is null)
+        {
+            return card.IsError ? card.Error : Unit.Value;
+        }
+
+        var row = new BoardCardReplyRow(p.Card, p.ReplyId, p.Caller, p.Launch, p.Route, p.Target, fold.Recorded.Sequence, fold.At, p.Text);
+        return await fold.Rows.Put(ViewNames.BoardCardReplies, BoardCardHistoryRow.Key(p.Card, row.Sequence), row, fold.Cancellation).ConfigureAwait(false);
     }
 
     // the events that change the card's own fields: title and key, column, hands-off, and a reopen
@@ -48,14 +70,17 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         var at = fold.At;
         return fold.Recorded.Envelope.Type switch
         {
+            EventTypes.BoardCardArchiveSet => Change<BoardCardArchiveSet>(fold, static p => p.Card,
+                (c, p) => (c with { Archived = p.Archived, Removed = p.Archived, HandsOff = c.HandsOff || p.Hold is not null, Version = p.Version, UpdatedAt = at, AutoMove = null },
+                    fold.Line(c, p.Archived ? BoardCardChange.Removed : BoardCardChange.Restored) with { Reason = p.Hold })),
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
                 (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
             EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column })),
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
-                (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff })),
+                (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at, AutoMove = null }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff })),
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
         };
@@ -96,6 +121,31 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         return await fold.Put(card with { Version = Math.Max(held.Value.Version, card.Version) }, line).ConfigureAwait(false);
     }
 
+    // Auto-move left the card where it is: the reason shows on the card and stays as a line of its history; a decision nobody waits for (it moved, Auto-move is off) changes nothing here
+    private async ValueTask<Result<Unit>> Settled(Fold fold)
+    {
+        var payload = events.Payload<BoardBindingSettled>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var p = payload.Value;
+        if (p.Moved || BoardAutoMoveReasons.Text(p.Reason, p.Column) is not { } text)
+        {
+            return Unit.Value;
+        }
+
+        var held = await fold.Card(p.Card).ConfigureAwait(false);
+        if (held.IsError || held.Value is not { } card)
+        {
+            return held.IsError ? held.Error : Unit.Value;
+        }
+
+        var target = p.Run is { } run ? BoardCardTarget.Of(BoardCardLinkKind.Run, run.Value) : null;
+        return await fold.Put(card with { AutoMove = new BoardCardAutoMove(p.Reason, text, fold.At, p.Run) }, fold.Line(card, BoardCardChange.AutoMove) with { Target = target, Reason = text }).ConfigureAwait(false);
+    }
+
     // the card goes, and its history with it, so what it held is free again
     private async ValueTask<Result<Unit>> Removed(Fold fold)
     {
@@ -115,6 +165,21 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         foreach (var line in lines.Value)
         {
             var gone = await fold.Rows.Delete(ViewNames.BoardCardHistory, BoardCardHistoryRow.Key(card, line.Sequence), fold.Cancellation).ConfigureAwait(false);
+            if (gone.IsError)
+            {
+                return gone.Error;
+            }
+        }
+
+        var replies = await fold.Rows.Where<BoardCardReplyRow>(ViewNames.BoardCardReplies, ViewColumn.Card, card.Value, fold.Cancellation).ConfigureAwait(false);
+        if (replies.IsError)
+        {
+            return replies.Error;
+        }
+
+        foreach (var line in replies.Value)
+        {
+            var gone = await fold.Rows.Delete(ViewNames.BoardCardReplies, BoardCardHistoryRow.Key(card, line.Sequence), fold.Cancellation).ConfigureAwait(false);
             if (gone.IsError)
             {
                 return gone.Error;

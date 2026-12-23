@@ -14,7 +14,7 @@ public sealed class RemoteConnection : IDisposable
     }
 
     /// <summary>Gets the device.</summary>
-    public DeviceId Device { get; }
+    internal DeviceId Device { get; }
 
     /// <summary>Gets the token that is cancelled when the device is revoked or remote access is turned off.</summary>
     public CancellationToken Token { get; }

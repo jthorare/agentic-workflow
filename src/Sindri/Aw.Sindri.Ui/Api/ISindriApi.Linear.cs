@@ -102,7 +102,7 @@ internal partial interface ISindriApi
     /// <returns>The triage queue, or SND-UI-002/003.</returns>
     public Task<Result<LinearTriageQueue>> LinearTriage(Uri api, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/linear/triage/{key}/act (#5249): accept, start bug-to-pr, decline, duplicate, or snooze a triage issue.</summary>
+    /// <summary>POST /sindri/linear/triage/{key}/act (#5249): accept, start bug-to-pr, send to Triage board, decline, duplicate, or snooze a triage issue.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="key">Linear issue key.</param>
     /// <param name="body">Action and client idempotency ID.</param>

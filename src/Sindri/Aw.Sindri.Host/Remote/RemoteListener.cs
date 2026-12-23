@@ -26,6 +26,8 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     internal const string TargetVariable = "AW_SINDRI_REMOTE_HOST";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(6);   // Kestrel gives its open connections 5 seconds when an endpoint stops
+    // why: a person who lost a phone waits for this, and an 'on' that holds the command gate may wait behind it
+    private static readonly TimeSpan _grace = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(25);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -71,7 +73,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
             source.Set(url: null);
             Record(port: null);
-            var closed = !Started() || await Until(listening: false, cancellationToken).ConfigureAwait(false);
+            var closed = !Started() || await Until(listening: false, _grace, cancellationToken).ConfigureAwait(false) || await CutOff(cancellationToken).ConfigureAwait(false);
             var was = _port;
             _port = options.Port;   // the next 'on' tries the first port again
             return closed
@@ -92,7 +94,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
             return SindriErrors.RemoteOff.With("This process has no web listener, so it can't open the remote port (fix: run 'sindri remote on' against the running control plane)");
         }
 
-        if (addresses.Contains(Url))
+        if (source.Url == Url && addresses.Contains(Url))   // an address Kestrel was told to close can still be listed
         {
             return Unit.Value;
         }
@@ -145,7 +147,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     private async ValueTask<bool> Bind(CancellationToken cancellationToken)
     {
         source.Set(Url);
-        if (!Started() || await Until(listening: true, cancellationToken).ConfigureAwait(false))
+        if (!Started() || await Until(listening: true, _wait, cancellationToken).ConfigureAwait(false))
         {
             Record(_port);
             return true;   // before the server starts, Kestrel binds the endpoint with its own listener
@@ -207,9 +209,16 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
         return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 
-    private async ValueTask<bool> Until(bool listening, CancellationToken cancellationToken)
+    // Kestrel stopped listening at once and waits for its connections; one that didn't end by itself is cut.
+    private ValueTask<bool> CutOff(CancellationToken cancellationToken)
     {
-        var deadline = clock.GetUtcNow() + _wait;
+        source.Cut();
+        return Until(listening: false, _wait, cancellationToken);
+    }
+
+    private async ValueTask<bool> Until(bool listening, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        var deadline = clock.GetUtcNow() + limit;
         while (Listening != listening)
         {
             if (clock.GetUtcNow() >= deadline)

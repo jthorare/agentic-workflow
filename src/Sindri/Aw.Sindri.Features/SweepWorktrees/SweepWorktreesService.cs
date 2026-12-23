@@ -11,17 +11,16 @@ namespace Aw.Sindri.Features.SweepWorktrees;
 /// Reclaims worktrees that are done: tracked, the folder is there, nothing is uncommitted or untracked, and either the branch has commits of its own that came into the repo's main branch through a merge
 /// commit (a branch that only moved onto main has no work and is kept) or its bound PR is recorded as merged and HEAD sits on that PR's merged head commit (issue 5336; any commit added after the merge keeps it).
 /// Never by age, never forced: without Apply it only lists them; with Apply each goes through the same checks as 'sindri worktree remove', so a tree that turned dirty or holds unpushed commits is kept
-/// (SND-WT-004) and reported in Skipped. Untracked worktrees are listed by 'worktree list' and never swept. A person only. A tracked record whose folder is gone is dropped on Apply.
+/// (SND-WT-004) and reported in Skipped. Untracked worktrees are listed by 'worktree list' and never swept. A person only. A tracked record whose folder is gone is dropped on Apply. The sweep holds no command gate (issue 5497): each remove takes it around its own two writes, and a tree another remove works on, or one made again since the sweep read it, is skipped (SND-WT-007).
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="removal">Removes a tracked worktree through the strategy that made it, updates the registry and tells the boards.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The disk and git reads.</param>
-/// <param name="tracking">Tells the boards when a missing folder's record is dropped; never fails the call.</param>
 /// <param name="pulls">The merged PR head commits from stored PR records (issue 5336).</param>
 /// <param name="logger">Where a PR read that threw is logged.</param>
 internal sealed partial class SweepWorktreesService(
-    WorktreeAccess access, TrackedWorktreeRemoval removal, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, IWorktreePulls pulls, ILogger<SweepWorktreesService> logger)
+    WorktreeAccess access, TrackedWorktreeRemoval removal, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreePulls pulls, ILogger<SweepWorktreesService> logger)
     : IService<SweepWorktreesRequest, SweepWorktreesResponse>
 {
     public async ValueTask<Result<SweepWorktreesResponse>> Handle(SweepWorktreesRequest request, CancellationToken cancellationToken)
@@ -33,7 +32,7 @@ internal sealed partial class SweepWorktreesService(
             return caller.Error;
         }
 
-        if (caller.Value.Class != CallerClass.Human)
+        if (caller.Value.Class is not (CallerClass.Human or CallerClass.Session))
         {
             return SindriErrors.AuthRefused.With("sweeping worktrees is for the person: run 'sindri worktree sweep' in a terminal");
         }
@@ -128,21 +127,21 @@ internal sealed partial class SweepWorktreesService(
             return removed.Error;
         }
 
+        if (string.Equals(removed.Error.Code, SindriErrors.WorktreeUnknown.Code, StringComparison.Ordinal))
+        {
+            return null;   // somebody else removed it since the sweep read it: nothing is left to reclaim, and nothing was skipped
+        }
+
         context.Skipped.Add(new SweepSkip(worktree.Ref, removed.Error.Code, removed.Error.Message));
         return null;
     }
 
     private sealed record SweepContext(TrackedWorktreeRemoval Removal, bool Apply, List<WorktreeView> Reclaimed, List<SweepSkip> Skipped);
 
+    // a record whose folder is gone: the same remove drops it (nothing is left to check or delete), under the gate and never while another remove works on it
     private async ValueTask<Error?> Forget(ManagedWorktree worktree, CancellationToken cancellationToken)
     {
-        var dropped = await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
-        if (dropped.IsError)
-        {
-            return dropped.Error;
-        }
-
-        await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
-        return null;
+        var dropped = await removal.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        return dropped.IsError && string.Equals(dropped.Error.Code, SindriErrors.WorktreeRegistryUnusable.Code, StringComparison.Ordinal) ? dropped.Error : null;
     }
 }

@@ -1,0 +1,3 @@
+#nullable enable
+Aw.RemoteLink.Infrastructure.RemoteLinkInfrastructureServiceCollectionExtensions
+static Aw.RemoteLink.Infrastructure.RemoteLinkInfrastructureServiceCollectionExtensions.AddRemoteLinkInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

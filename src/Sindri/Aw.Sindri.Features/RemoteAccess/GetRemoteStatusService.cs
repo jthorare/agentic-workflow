@@ -12,7 +12,7 @@ internal sealed class GetRemoteStatusService(RemoteStatusReader reader, ICallerC
     public async ValueTask<Result<RemoteStatusResponse>> Handle(GetRemoteStatusRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        // why: the answer names every device and how to connect, and a client reads it over the owner's ssh login; an agent session has no use for it
+        // why: the answer names every device and how to connect, and a client reads it over the owner's ssh login; it holds no code or token, so an agent session may read it too
         return OwnerCaller.Refusal(callers, "Reading remote access") is { } refused ? refused : await reader.Read(cancellationToken).ConfigureAwait(false);
     }
 }

@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Host.Remote;
 
-/// <summary>Endpoint metadata that opens a route to a paired device without a row in <see cref="Aw.Sindri.Core.Remote.RemoteScope"/>: for a route outside the catalog and the read list.</summary>
+/// <summary>Endpoint metadata that opens a route to a paired device without a row in <see cref="Core.Remote.RemoteScope"/>: for a route outside the catalog and the read list.</summary>
 internal sealed class RemoteAllowed
 {
     private RemoteAllowed()

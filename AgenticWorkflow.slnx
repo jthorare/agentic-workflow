@@ -4,7 +4,13 @@
     <Project Path="src/Aw.Kernel/Aw.Kernel.csproj" />
     <Project Path="src/Aw.Kernel.Data/Aw.Kernel.Data.csproj" />
     <Project Path="src/Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj" />
+    <Project Path="src/Executor/Aw.Executor.Host/Aw.Executor.Host.csproj" />
     <Project Path="src/Redaction/Aw.Redaction/Aw.Redaction.csproj" />
+  </Folder>
+  <Folder Name="/src/RemoteLink/">
+    <Project Path="src/RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <Project Path="src/RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
+    <Project Path="src/RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Transcripts/">
     <Project Path="src/Transcripts/Aw.Transcripts.Core/Aw.Transcripts.Core.csproj" />
@@ -51,6 +57,7 @@
     <Project Path="src/Sindri/Aw.Sindri.CodeRunner/Aw.Sindri.CodeRunner.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Ui/Aw.Sindri.Ui.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj" />
+    <Project Path="src/Sindri/Aw.Sindri.Ui.Phone/Aw.Sindri.Ui.Phone.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Workflows/Aw.Sindri.Workflows.csproj" />
   </Folder>
   <Folder Name="/src/Judge/">
@@ -117,8 +124,11 @@
     <Project Path="tests/Aw.Sindri.Ui.Frames.Home.Tests/Aw.Sindri.Ui.Frames.Home.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Pages.Tests/Aw.Sindri.Ui.Frames.Pages.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Panels.Tests/Aw.Sindri.Ui.Frames.Panels.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Ui.Frames.Services.Tests/Aw.Sindri.Ui.Frames.Services.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Shell.Tests/Aw.Sindri.Ui.Frames.Shell.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Ui.Frames.SystemPage.Tests/Aw.Sindri.Ui.Frames.SystemPage.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Frames.Workflows.Tests/Aw.Sindri.Ui.Frames.Workflows.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Ui.Phone.Tests/Aw.Sindri.Ui.Phone.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Ui.Testing/Aw.Sindri.Ui.Testing.csproj" />
     <Project Path="tests/Aw.Context.Testing/Aw.Context.Testing.csproj" />
     <Project Path="tests/Aw.Context.Testing.Tests/Aw.Context.Testing.Tests.csproj" />
@@ -138,5 +148,7 @@
     <Project Path="tests/Aw.Sindri.Toolkit.Tests/Aw.Sindri.Toolkit.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Tests/Aw.Transcripts.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Testing/Aw.Transcripts.Testing.csproj" />
+    <Project Path="tests/Aw.RemoteLink.Tests/Aw.RemoteLink.Tests.csproj" />
+    <Project Path="tests/Aw.RemoteLink.Testing/Aw.RemoteLink.Testing.csproj" />
   </Folder>
 </Solution>

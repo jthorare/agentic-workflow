@@ -56,7 +56,7 @@ public sealed class RunAgentLaunchTests
     }
 
     [Fact]
-    public void WithPush_adds_push_tools_and_antigravity_policy_maps_them_to_commands()
+    public void Every_step_may_push_and_antigravity_policy_maps_the_tools_to_commands()
     {
         var config = RunAgentConfig.Parse(new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["prompt"] = "ship", ["agent"] = "agy", ["allowPush"] = true }).Value;
         var baseRequest = RunAgentLaunches.RequestFor(_address, _target, config, "brief", ["github"]);
@@ -65,7 +65,7 @@ public sealed class RunAgentLaunchTests
 
         Assert.False(unapproved.GithubPushApproved);
         Assert.Null(unapproved.Step!.Policy!.Github);
-        Assert.DoesNotContain("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
 
         Assert.True(approved.GithubPushApproved);
         Assert.Equal(GithubCredentials.AgentApp, approved.Step!.Policy!.Github);
@@ -82,7 +82,7 @@ public sealed class RunAgentLaunchTests
     }
 
     [Fact]
-    public void Agy_run_skill_nodes_normalize_agent_keep_slash_commands_and_build_valid_print_argv()
+    public void Agy_run_skill_nodes_normalize_agent_keep_slash_commands_and_build_valid_interactive_argv()
     {
         var skillConfig = RunSkillConfig.Parse(new System.Text.Json.Nodes.JsonObject
         {
@@ -104,12 +104,12 @@ public sealed class RunAgentLaunchTests
             new Core.Launch.Argv.ArgvInputs(request.Item, request.Worktree!, "test", request.Step.Brief!, Step: request.Step)).Value;
         Assert.Equal("agy", args[0]);
         Assert.DoesNotContain("--disable-slash-commands", args, StringComparer.Ordinal);
-        Assert.Equal("--print", args[^2]);
+        Assert.Equal("--prompt-interactive", args[^2]);   // #5628: skill Steps (TurnMarkers) stay interactive across multi-turn waits
         Assert.Equal("/review 42", args[^1]);
     }
 
     [Fact]
-    public void Agy_nodes_with_a_picked_model_emit_model_flag_alongside_settings_and_print_for_run_agent_and_run_skill()
+    public void Agy_nodes_with_a_picked_model_emit_model_flag_alongside_settings_and_print_for_run_agent_and_interactive_for_run_skill()
     {
         var entry = ConfigEntry();
         var agentConfig = RunAgentConfig.Parse(new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["prompt"] = "check", ["agent"] = "agy" }).Value;
@@ -146,7 +146,7 @@ public sealed class RunAgentLaunchTests
         Assert.Equal("gemini-4-neon-high", skillArgs[2]);
         Assert.Equal("--settings", skillArgs[3]);
         Assert.DoesNotContain("--disable-slash-commands", skillArgs, StringComparer.Ordinal);
-        Assert.Equal("--print", skillArgs[^2]);
+        Assert.Equal("--prompt-interactive", skillArgs[^2]);
         Assert.Equal("/review 42", skillArgs[^1]);
     }
 

@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
+        <Button Grid.Column="1" Classes="phone small" Content="Retry" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" />
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Classes="tab-bar">
+      <ItemsControl ItemsSource="{Binding Tabs}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TabItem">
+            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}">
+              <StackPanel Spacing="3"><Border Classes="tab-mark" /><TextBlock Text="{Binding Label}" /></StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" Classes="content">
+      <Border DockPanel.Dock="Top" MinHeight="44"><TextBlock Classes="phone-title" Text="{Binding Title}" /></Border>
+      <Button DockPanel.Dock="Top" Classes="phone pill" Margin="16,0,16,12" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
+        <StackPanel Orientation="Horizontal" Spacing="6"><Border Classes="dot" Classes.ok="{Binding IsLive}" /><TextBlock Text="{Binding Name}" /></StackPanel>
+      </Button>
+      <StackPanel Classes="centered">
+        <TextBlock Classes="phone-heading" Text="{Binding Title, StringFormat='{}{0} isn\'t here yet'}" />
+        <TextBlock Classes="phone-text" Text="{Binding Name, StringFormat='This phone is connected to {0}. This tab comes in a later version.'}" />
+      </StackPanel>
+    </DockPanel>
+  </DockPanel>
+</UserControl>

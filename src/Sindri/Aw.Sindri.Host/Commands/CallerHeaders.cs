@@ -85,15 +85,7 @@ internal sealed class CallerHeaders
         var headers = request.Headers;
         headers.Add(SindriHeaders.Caller, reason is null ? "human" : "session");
         headers.Add(SindriHeaders.Client, reason is null && session.Prover ? "prover" : "cli");
-        if (_token is { } token)
-        {
-            if (session.Terminal)
-            {
-                headers.Add(SindriHeaders.Terminal, "1");   // informational: it no longer decides authority
-            }
-
-            headers.Add(SindriHeaders.Token, token.Value);
-        }
+        await AddToken(request, session, cancellationToken).ConfigureAwait(false);
 
         if (session.Launch is { } launch)
         {
@@ -103,6 +95,24 @@ internal sealed class CallerHeaders
         if (_withRepo && await Repo(cancellationToken).ConfigureAwait(false) is { } repo)
         {
             headers.Add(SindriHeaders.Repo, repo.Value);
+        }
+    }
+
+    private async ValueTask AddToken(HttpRequestMessage request, AgentSession session, CancellationToken cancellationToken)
+    {
+        var headers = request.Headers;
+        if (_token is { } token)
+        {
+            if (session.Terminal)
+            {
+                headers.Add(SindriHeaders.Terminal, "1");   // informational: it no longer decides authority
+            }
+
+            headers.Add(SindriHeaders.Token, token.Value);
+        }
+        else if (IsPairMint(request.RequestUri) && await Stored(cancellationToken).ConfigureAwait(false) is { } proof)
+        {
+            headers.Add(SindriHeaders.Token, proof.Value);   // still a session: the token only shows it can read Sindri's home, which no sandbox can
         }
     }
 
@@ -118,6 +128,21 @@ internal sealed class CallerHeaders
         return approved is { IsSuccess: true, Value.Profile.Repos: { Count: > 0 } repos }
             ? await locator.Locate(directory, repos, cancellationToken).ConfigureAwait(false)
             : null;
+    }
+
+    // why: the one call where a session's CLI sends the token, and only to this machine
+    private static bool IsPairMint(Uri? target) =>
+        target is { IsAbsoluteUri: true, IsLoopback: true } && string.Equals(target.AbsolutePath, "/sindri/remote/pair-codes", StringComparison.Ordinal);
+
+    private async ValueTask<HumanToken?> Stored(CancellationToken cancellationToken)
+    {
+        if (_tokens is null)
+        {
+            return null;
+        }
+
+        var read = await _tokens.Read(cancellationToken).ConfigureAwait(false);
+        return read.IsSuccess ? read.Value : null;
     }
 
     private async ValueTask<RepoName?> Repo(CancellationToken cancellationToken)

@@ -40,8 +40,8 @@
     <PackageVersion Include="Vogen" Version="[8.0.7]" />
     <!-- YAML (the Sindri profile, owner 2026-10-11; later S2 recipes): only the parser and representation model are used,
          which are reflection-free, so NativeAOT stays clean. The tree is turned into JSON and read through AwJson.
-         YamlDotNet 18.1.0 published 2026-06-26, MIT. -->
-    <PackageVersion Include="YamlDotNet" Version="[18.1.0]" />
+         YamlDotNet 18.1.2 (GHSA-r5w3-c3gf-w53h fix), MIT. -->
+    <PackageVersion Include="YamlDotNet" Version="[18.1.2]" />
     <!-- Aw.Analyzers (spec §4b.6) and its tests: the compiler API the in-repo rules are written against. 5.0.0
          (published 2025-11-18) is the Roslyn of the .NET 10.0.100 SDK: an analyzer must not reference a newer
          compiler than the one that loads it, and every pinned SDK from 10.0.100 on carries 5.0 or later. -->
@@ -68,6 +68,9 @@
          role). Npgsql 10.0.3 published 2026-05-27 (nuget.org); only Aw.Evidence.Infrastructure references it, behind the
          IDatabaseReader port (PostgresDatabaseReader), so the driver stays replaceable. -->
     <PackageVersion Include="Npgsql" Version="[10.0.3]" />
+    <!-- The phone's ssh client (issue 4921): iOS has no ssh program. MIT, managed code only; it brings BouncyCastle.Cryptography (MIT).
+         Aw.RemoteLink.Infrastructure only. -->
+    <PackageVersion Include="SSH.NET" Version="[2026.0.1]" />
     <!-- The Sindri UI (readiness spec §4a "UI"): MIT-licensed Avalonia packages only, all at 12.1.4 (published
          2026-10-09). Aw.Sindri.Ui and the Aw.Sindri.Ui.Desktop head use them;
          the headless ones are test-only (tests/Aw.Sindri.Ui.Tests). Avalonia brings in Avalonia.BuildServices
@@ -78,6 +81,7 @@
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="[12.1.4]" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="[12.1.4]" />
     <PackageVersion Include="Avalonia.Desktop" Version="[12.1.4]" />
+    <PackageVersion Include="Avalonia.iOS" Version="[12.1.4]" />
     <PackageVersion Include="Avalonia.Headless" Version="[12.1.4]" />
     <PackageVersion Include="Avalonia.Skia" Version="[12.1.4]" />
     <!-- The judge downscales an image too big for Jev (images spec 3.3a). SkiaSharp 3.119.4 is the version Avalonia.Skia 12.1.4 resolves

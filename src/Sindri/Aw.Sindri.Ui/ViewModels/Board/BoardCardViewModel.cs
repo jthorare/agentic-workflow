@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>
-/// One card on the board (boards spec PR 4 + Ph4b Clawban UI parity): a stored card or an open PR no card holds (a PR-only card, pinned to its column).
+/// One card on the board (boards spec PR 4 + Ph4b Clawban UI parity): a stored card, an open PR no card holds (a PR-only card that auto-promotes on move/action), or a pinned live session.
 /// Renders inline KEY + Title, priority/label/due chips, 4-stage lifecycle rail (Todo · Agent · PR · Merged), live status line, state glow border, and
 /// working Clawban actions (Start, Review, Open in Rex, Peek, Move) plus right-drawer detail fields.
 /// </summary>
@@ -12,13 +12,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 {
     private static readonly string[] _computed =
     [
-        nameof(HasIssue), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
+        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
-        nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError),
+        nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
+        nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
+        nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
     ];
 
@@ -80,10 +82,10 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True for a live agent session no stored card or PR holds.</summary>
     public bool IsSessionOnly { get; }
 
-    /// <summary>True when the card is synthesized read-side (PR-only or session-only) and pinned to its column.</summary>
-    public bool IsPinned => IsPrOnly || IsSessionOnly;
+    /// <summary>True when the card is a read-side live session pinned to its column.</summary>
+    public bool IsPinned => IsSessionOnly;
 
-    /// <summary>False for a PR-only or live-session card: read-side state decides its column.</summary>
+    /// <summary>False for a live-session card: read-side session state decides its column. PR-only cards can be dragged or advanced and auto-promote into stored cards.</summary>
     public bool IsDraggable => !IsPinned;
 
     /// <summary>Display label of the live session's provider (e.g. "Claude Code", "Antigravity"), or empty.</summary>
@@ -95,7 +97,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>Key discriminator for the hub's card cache.</summary>
     internal int CardKind => IsPrOnly ? 1 : IsSessionOnly ? 2 : 0;
 
-    /// <summary>True when the Move menu can move this stored card.</summary>
+    /// <summary>True when the Move menu can move this card.</summary>
     public bool ShowMoveMenu => IsDraggable;
 
     /// <summary>True when the owner took the card out of automation.</summary>
@@ -149,14 +151,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The 4-stage Clawban lifecycle rail: Todo · Agent · PR · Merged.</summary>
     public IReadOnlyList<BoardLifecycleStage> Stages { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border).</summary>
-    public bool IsFailed => (_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed;
+    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border). Never for a done card: there is nothing left to fix.</summary>
+    public bool IsFailed => !IsDoneColumn && ((_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed);
 
-    /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border).</summary>
+    /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border). A done card waits only on a live session that asks.</summary>
     public bool IsWaiting => !IsFailed && (
-        (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal)))
-        || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
-        || IsRunWaiting);
+        (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
+        || IsSessionAsking
+        || (!IsDoneColumn && (IsRunWaiting
+            || (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))))));
 
     /// <summary>True when a session or workflow run works on it and nothing is in its way (the blue border).</summary>
     public bool IsActive => !IsFailed && !IsWaiting && (
@@ -242,11 +245,17 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The Rex block a session of the card or its PR runs in, or null when none is known.</summary>
     public string? RexBlock { get; private set => Set(ref field, value); }
 
-    /// <summary>The first linked session id, if any.</summary>
-    internal string? PrimarySessionId => _sessions.Count > 0 ? _sessions[0] : null;
+    /// <summary>The first live linked session id (preferring an active workflow launch session), if any.</summary>
+    internal string? PrimarySessionId =>
+        LatestRunLaunchSession.Length > 0 ? LatestRunLaunchSession
+        : _sessions.Count > 0 ? _sessions[0]
+        : null;
 
-    /// <summary>True when Open in Rex has a block to focus.</summary>
-    public bool CanOpenInRex => RexBlock is not null;
+    /// <summary>True when the card has a live terminal session that can stream inside the side rail chat.</summary>
+    public bool HasLiveChatSession => !string.IsNullOrWhiteSpace(PrimarySessionId) && (!IsSessionOnly || TmuxBacked);
+
+    /// <summary>True when Open in Rex has a linked Rex block or a live session that Sindri can open in Rex.</summary>
+    public bool CanOpenInRex => RexBlock is not null || HasLiveChatSession;
 
     /// <summary>Why Open in Rex is off; null while it is on, so no empty tip shows.</summary>
     public string? RexTip => CanOpenInRex ? null : Labels.BoardRexOff;

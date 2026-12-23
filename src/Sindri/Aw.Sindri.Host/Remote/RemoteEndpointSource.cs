@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.AspNetCore.Connections;
 
 namespace Aw.Sindri.Host.Remote;
 
@@ -9,9 +10,13 @@ namespace Aw.Sindri.Host.Remote;
 /// </summary>
 internal sealed class RemoteEndpointSource : ConfigurationProvider, IConfigurationSource
 {
-    private const string Key = "Endpoints:Remote:Url";
+    /// <summary>The endpoint's name in Kestrel's configuration.</summary>
+    internal const string Name = "Remote";
+
+    private const string Key = "Endpoints:" + Name + ":Url";
 
     private readonly ConcurrentDictionary<int, bool> _opened = new();
+    private readonly ConcurrentDictionary<string, ConnectionContext> _connections = new(StringComparer.Ordinal);
 
     /// <summary>Gets the address Kestrel is asked to listen on, or null while remote access is off.</summary>
     internal string? Url { get; private set; }
@@ -25,6 +30,32 @@ internal sealed class RemoteEndpointSource : ConfigurationProvider, IConfigurati
     internal bool WasOpened(int port) => _opened.ContainsKey(port);
 
     public IConfigurationProvider Build(IConfigurationBuilder builder) => this;
+
+    /// <summary>Runs one connection of the remote port and knows it while it lasts, whatever it is doing: a request that isn't complete yet, too.</summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="next">Kestrel's own handling.</param>
+    /// <returns>When the connection ended.</returns>
+    internal async Task Track(ConnectionContext connection, ConnectionDelegate next)
+    {
+        _ = _connections.TryAdd(connection.ConnectionId, connection);
+        try
+        {
+            await next(connection).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _connections.TryRemove(connection.ConnectionId, out _);
+        }
+    }
+
+    /// <summary>Cuts every connection that is still open on the remote port.</summary>
+    internal void Cut()
+    {
+        foreach (var connection in _connections.Values)
+        {
+            connection.Abort(new ConnectionAbortedException("remote access was turned off"));
+        }
+    }
 
     /// <summary>Asks Kestrel to listen on <paramref name="url"/>, or to stop when it is null.</summary>
     /// <param name="url">'http://127.0.0.1:&lt;port&gt;', or null.</param>

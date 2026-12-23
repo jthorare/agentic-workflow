@@ -81,7 +81,7 @@ internal sealed class ContextScopes(IApprovedProfile approvals, ICallerContextAc
     internal static IReadOnlyList<ProfileRepoEntry> Entries(SindriProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        return [.. (profile.Repos ?? []).Select(r => new ProfileRepoEntry(r.Name, r.Path, RepoDenyGlobs.For(profile, r), [.. RepoConcepts.For(profile, r).Select(PinOf)], DemotePaths: RepoDemoteGlobs.For(profile, r)) { Roles = RepoRoleSets.For(profile, r) is { } sets ? [.. sets.Select(x => new RepoRole(x.Name, x.Demoted, x.Globs))] : null, Pages = Pages(profile, r) })];
+        return [.. (profile.Repos ?? []).Select(r => new ProfileRepoEntry(r.Name, r.Path, RepoDenyGlobs.For(profile, r), [.. RepoConcepts.For(profile, r).Select(PinOf)], DemotePaths: RepoDemoteGlobs.For(profile, r)) { Roles = RepoRoleSets.For(profile, r) is { } sets ? [.. sets.Select(x => new RepoRole(x.Name, x.Demoted, x.Globs))] : null, Pages = Pages(profile, r), LivingDocs = RepoLivingDocs.For(profile) })];
     }
 
     /// <summary>The pin the engine reads an 'index.concepts' entry as.</summary>

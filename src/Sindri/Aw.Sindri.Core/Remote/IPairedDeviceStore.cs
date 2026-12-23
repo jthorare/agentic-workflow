@@ -8,7 +8,7 @@ namespace Aw.Sindri.Core.Remote;
 /// </summary>
 public interface IPairedDeviceStore
 {
-    /// <summary>Reads this home's install id: 32 hex characters made once, the same on every read. It names the host to a client and the device cookie.</summary>
+    /// <summary>Reads this home's install id: 32 hex characters made once, the same on every read. It names the host to a client.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The id.</returns>
     public ValueTask<Result<string>> InstallKey(CancellationToken cancellationToken);
@@ -28,9 +28,10 @@ public interface IPairedDeviceStore
     /// <summary>Stores a new pair code and retires every older code that could still pair, so one code is active at a time.</summary>
     /// <param name="codeHash">The code's SHA-256.</param>
     /// <param name="life">How long it pairs for.</param>
+    /// <param name="mintedBy">The actor that made the code; the device it pairs carries it (<see cref="PairedDevice.PairedBy"/>).</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>When it expires.</returns>
-    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, CancellationToken cancellationToken);
+    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, string mintedBy, CancellationToken cancellationToken);
 
     /// <summary>
     /// One pairing attempt, in one transaction: the code is consumed only by the statement that also tests that it is unused, not replaced and unexpired, and the device row
@@ -42,6 +43,12 @@ public interface IPairedDeviceStore
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The paired device, or an attempt with no device.</returns>
     public ValueTask<Result<PairAttempt>> Pair(string codeHash, string tokenHash, string name, CancellationToken cancellationToken);
+
+    /// <summary>Whether a code would pair right now. It only reads, so a caller past the cap on wrong codes can be answered without a write.</summary>
+    /// <param name="codeHash">The presented code's SHA-256.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True while the code is unused, not replaced and unexpired.</returns>
+    public ValueTask<Result<bool>> Pairs(string codeHash, CancellationToken cancellationToken);
 
     /// <summary>Lists every device, revoked ones included, newest pairing first.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>

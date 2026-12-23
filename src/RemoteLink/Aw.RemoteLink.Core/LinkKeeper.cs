@@ -1,0 +1,223 @@
+namespace Aw.RemoteLink.Core;
+
+/// <summary>
+/// Keeps one connected link: probes it every 15 seconds and, when it drops, makes a new one with a growing wait. Before each probe it asks who answers
+/// (the install id must still be the one the link was made for), and only then sends the credential. A reconnect signs in with the key, never pairs and
+/// never uses a password. The wait starts over only after the first good probe of a new link, so a link that drops at once doesn't redial every second.
+/// </summary>
+internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnvironment environment, LinkStateBox box, LinkDialer dialer)
+{
+    private TaskCompletionSource _kick = NewKick();
+    private int _attempt;
+    private InstallChange? _change;
+
+    /// <summary>Asks for a probe now (the app came back from the background).</summary>
+    internal void Wake() => _ = Volatile.Read(ref _kick).TrySetResult();
+
+    /// <summary>Keeps the link until the token is cancelled or something only a person can fix happens.</summary>
+    /// <param name="first">The link that works now.</param>
+    /// <param name="stop">Ends the keeping; whatever the keeper holds is released.</param>
+    /// <returns>A task that ends when the keeper has.</returns>
+    internal async Task Run(LiveLink first, CancellationToken stop)
+    {
+        var live = first;
+        var ended = false;
+        try
+        {
+            while (true)
+            {
+                var end = await Watch(live, stop).ConfigureAwait(false);
+                live.Release();
+                if (end.Final is { } final)
+                {
+                    box.Set(end.Change is { } change ? LinkState.Failed(change) : LinkState.Failed(final, end.Detail));
+                    ended = true;
+                    return;
+                }
+
+                var next = await Reconnect(stop).ConfigureAwait(false);
+                if (next is null)
+                {
+                    ended = true;
+                    return;
+                }
+
+                live = next;
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            ended = true;
+        }
+        finally
+        {
+            live.Release();
+            if (!ended)
+            {
+                box.Set(LinkState.Failed(LinkFailure.Other, "the link ended unexpectedly"));
+            }
+        }
+    }
+
+    private static TaskCompletionSource NewKick() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private async ValueTask<WatchEnd> Watch(LiveLink live, CancellationToken stop)
+    {
+        using var watching = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var dropped = live.Session.Dropped(watching.Token);
+        try
+        {
+            return await Watch(live, dropped, stop).ConfigureAwait(false);
+        }
+        finally
+        {
+            await watching.CancelAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async ValueTask<WatchEnd> Watch(LiveLink live, Task<string> dropped, CancellationToken stop)
+    {
+        var failures = 0;
+        while (true)
+        {
+            var woke = await Wait(dropped, stop).ConfigureAwait(false);
+            if (woke == Woke.Dropped)
+            {
+                return new WatchEnd(Final: null, await dropped.ConfigureAwait(false));
+            }
+
+            var round = box.Round;
+            var probe = await Probe(live, stop).ConfigureAwait(false);
+            if (probe == ProbeResult.Good)
+            {
+                box.Prove(live.LocalPort, round);
+            }
+
+            if (Judge(probe, woke == Woke.Kicked, ref failures) is { } end)
+            {
+                return end;
+            }
+        }
+    }
+
+    // While the app sleeps nothing is probed: an answer then says nothing about the link after the return. A link in doubt is probed without a wait.
+    private async ValueTask<Woke> Wait(Task<string> dropped, CancellationToken stop)
+    {
+        while (true)
+        {
+            var kick = Volatile.Read(ref _kick);
+            if (box.WantsProof && !dropped.IsCompleted)
+            {
+                _ = Interlocked.Exchange(ref _kick, NewKick());
+                return Woke.Kicked;
+            }
+
+            var woke = await WaitOnce(dropped, kick.Task, stop).ConfigureAwait(false);
+            if (woke == Woke.Kicked)
+            {
+                _ = Interlocked.Exchange(ref _kick, NewKick());
+            }
+
+            if (woke == Woke.Dropped || !box.Suspended)
+            {
+                return woke;
+            }
+        }
+    }
+
+    private async ValueTask<Woke> WaitOnce(Task<string> dropped, Task kick, CancellationToken stop)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var tick = Task.Delay(box.Suspended ? Timeout.InfiniteTimeSpan : LinkRules.ProbeEvery, environment.Clock, wait.Token);
+        var first = await Task.WhenAny(dropped, tick, kick).ConfigureAwait(false);
+        await wait.CancelAsync().ConfigureAwait(false);
+        stop.ThrowIfCancellationRequested();
+        if (first == dropped)
+        {
+            return Woke.Dropped;
+        }
+
+        return first == kick ? Woke.Kicked : Woke.Tick;
+    }
+
+    // A good probe starts the failure count and the backoff over. A probe that finds nothing ends the link on the second miss in a row, or at once
+    // when the app just came back (a phone that slept keeps a dead session for a while).
+    private WatchEnd? Judge(ProbeResult probe, bool kicked, ref int failures)
+    {
+        if (probe == ProbeResult.Good)
+        {
+            (failures, _attempt) = (0, 0);
+            return null;
+        }
+
+        if (probe == ProbeResult.ComputerChanged)
+        {
+            return new WatchEnd(LinkFailure.ComputerChanged, "another Sindri answers", _change);
+        }
+
+        if (probe == ProbeResult.AccessEnded)
+        {
+            return new WatchEnd(LinkFailure.AccessEnded, "the computer no longer knows this phone");
+        }
+
+        return kicked || ++failures >= LinkRules.ProbeFailures ? new WatchEnd(Final: null, "nothing answered through the link") : null;
+    }
+
+    // Who answers on the local port must still be the install this link was made for, before the credential is sent: the name may point elsewhere now.
+    private async ValueTask<ProbeResult> Probe(LiveLink live, CancellationToken stop)
+    {
+        var reached = await ports.Http.Reached(live.LocalPort, stop).ConfigureAwait(false);
+        if (reached.Kind == ReachKind.NoAnswer)
+        {
+            return ProbeResult.Bad;
+        }
+
+        if (reached is not { Kind: ReachKind.Sindri, Install: { } id } || id != live.Install)
+        {
+            _change = new InstallChange(live.Install, reached.Install);
+            return ProbeResult.ComputerChanged;
+        }
+
+        var answer = await ports.Http.Check(live.LocalPort, live.Credential, stop).ConfigureAwait(false);
+        return answer.Kind switch
+        {
+            CheckKind.Ok => ProbeResult.Good,
+            CheckKind.Lost => ProbeResult.AccessEnded,
+            CheckKind.NoAnswer => ProbeResult.Bad,
+            CheckKind.Other or CheckKind.DataUnreadable => ProbeResult.Bad,
+            _ => ProbeResult.Bad,
+        };
+    }
+
+    private async ValueTask<LiveLink?> Reconnect(CancellationToken stop)
+    {
+        while (true)
+        {
+            _attempt++;
+            box.Set(LinkState.Reconnecting(_attempt));
+            await Task.Delay(LinkRules.Backoff(_attempt), environment.Clock, stop).ConfigureAwait(false);
+            var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
+            var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
+            var plan = new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true);
+            var outcome = await dialer.Dial(plan, stored, stop).ConfigureAwait(false);
+            if (outcome.Live is { } live)
+            {
+                box.Prove(live.LocalPort, live.Round);
+                return live;
+            }
+
+            if (!LinkRules.Retries(outcome.Failure ?? LinkFailure.Other, _attempt))
+            {
+                box.Set(outcome.ToState());
+                return null;
+            }
+
+            // The loop has a bound: after the tries run out the link is lost, with the last cause. A later Connect or Resume starts again.
+            if (_attempt >= environment.ReconnectTries)
+            {
+                box.Set(LinkState.Failed(LinkFailure.ConnectionLost, outcome.Detail));
+                return null;
+            }
+        }
+    }
+}

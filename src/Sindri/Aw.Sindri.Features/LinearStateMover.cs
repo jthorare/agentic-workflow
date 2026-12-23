@@ -69,12 +69,14 @@ internal sealed class LinearStateMover(
                 return rows.Error;
             }
 
-            if (rows.Value.Count == 1)
+            // why: a removed card doesn't make its PR ambiguous; alone, it is still named so the gate refuses it
+            var bound = rows.Value.Any(static r => !r.Removed) ? [.. rows.Value.Where(static r => !r.Removed)] : rows.Value;
+            if (bound.Count == 1)
             {
-                return rows.Value[0].Id;
+                return bound[0].Id;
             }
 
-            if (rows.Value.Count > 1)
+            if (bound.Count > 1)
             {
                 return SindriErrors.GraphBlockFailed.With($"multiple board cards are bound to pull request '{pr}'; refusing to move a Linear issue");
             }
@@ -144,7 +146,7 @@ internal sealed class LinearStateMover(
         var result = await change.Handle(request, cancellationToken).ConfigureAwait(false);
         if (result.IsError)
         {
-            // why: after a write applied (then record/reread failed), Linear holds target; on SND-LINEAR-011 it may still hold opened; pre-read errors never touched Linear
+            // why: after a write applied (then the re-read failed; a failed record is no error since #5485, the recorder logs it), Linear holds target; on SND-LINEAR-011 it may still hold opened; pre-read errors never touched Linear
             return WasApplied(result.Error) ? Seen(result.Error, key, target.Uuid)
                 : string.Equals(result.Error.Code, LinearHubErrors.NoAnswer.Code, StringComparison.Ordinal) && !string.IsNullOrEmpty(opened) ? Seen(result.Error, key, opened)
                 : result.Error;
@@ -203,10 +205,10 @@ internal sealed class LinearStateMover(
         error.WithExtension(LinearStateMoved.IssueField, LinearChangeFields.Text(key)).WithExtension(LinearStateMoved.SeenField, LinearChangeFields.Text(state));
 
     private static bool WasApplied(Error error) =>
-        error.Extensions?.FirstOrDefault(static m => string.Equals(m.Key, "outcome", StringComparison.Ordinal)).Value is { ValueKind: System.Text.Json.JsonValueKind.String } outcome
+        error.Extensions?.FirstOrDefault(static m => string.Equals(m.Key, "outcome", StringComparison.Ordinal)).Value is { ValueKind: JsonValueKind.String } outcome
         && string.Equals(outcome.GetString(), "applied", StringComparison.Ordinal);
 
-    private static Dictionary<string, System.Text.Json.JsonElement> StateField(string state) => new(StringComparer.Ordinal) { [LinearChangeFields.StateId] = LinearChangeFields.Text(state) };
+    private static Dictionary<string, JsonElement> StateField(string state) => new(StringComparer.Ordinal) { [LinearChangeFields.StateId] = LinearChangeFields.Text(state) };
 
     // why: Linear's names are other people's text
     private static string Clean(string text) => SafeText.Line(SafeText.Escape(text), NameLength);

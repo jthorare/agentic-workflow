@@ -15,6 +15,12 @@ internal static class LaunchdPlist
     /// <summary>Seconds launchd waits before it starts a crashed serve again: a serve that can't take the lease (another one runs) doesn't spin.</summary>
     internal const int ThrottleSeconds = 30;
 
+    /// <summary>
+    /// Seconds launchd gives serve to end before it kills it. The limits of serve's own stop add up to 65: 20 for the launched sessions, 5 for the Temporal
+    /// worker, 10 for the Temporal server and 30 for the web host (.NET's default). The other 25 are room to spare.
+    /// </summary>
+    internal const int ExitSeconds = 90;
+
     /// <summary>Where the plist goes under the user's home.</summary>
     /// <param name="home">The user's home directory.</param>
     /// <returns>~/Library/LaunchAgents/dev.sindri.serve.plist.</returns>
@@ -36,6 +42,7 @@ internal static class LaunchdPlist
             .Append("  <key>ProgramArguments</key>\n  <array>\n    <string>").Append(Escape(sindri)).Append("</string>\n    <string>serve</string>\n  </array>\n")
             .Append("  <key>RunAtLoad</key>\n  <true/>\n")
             .Append(once is null ? $"  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n  <key>ThrottleInterval</key>\n  <integer>{ThrottleSeconds}</integer>\n" : string.Empty)
+            .Append("  <key>ExitTimeOut</key>\n  <integer>").Append(ExitSeconds).Append("</integer>\n")
             .Append("  <key>ProcessType</key>\n  <string>Interactive</string>\n");
         if (environment.Count > 0)
         {

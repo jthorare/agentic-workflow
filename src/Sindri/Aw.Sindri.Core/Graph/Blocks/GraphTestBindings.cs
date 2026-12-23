@@ -23,6 +23,7 @@ public static class GraphTestBindings
         typeof(IRunningToolkits),
         typeof(IBoardWritePort),
         typeof(IBoardSettlePort),
+        typeof(ITriageAnswerPort),
         typeof(ILinearStatePort),
         typeof(IMetaGatePort),
         typeof(ICommandGatePort),
@@ -42,5 +43,6 @@ public static class GraphTestBindings
         typeof(IGraphTranscriptPort),
         typeof(Skills.ISkillBlocks),
         typeof(Forge.IPullRequests),
+        typeof(Remote.IOwnerDevices),
     };
 }

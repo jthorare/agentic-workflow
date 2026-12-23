@@ -27,4 +27,22 @@ public sealed class FileCodeIndexPinsTests
         Assert.Equal(LockState.Unparsable, FileCodeIndexPins.Compare([_shipped[1], _shipped[2]]));
         Assert.Equal(LockState.Unparsable, FileCodeIndexPins.Compare([.. _shipped, "mystery 1"]));
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public void Finds_lock_file_under_aw_toolkit_when_explicit_lock_env_is_unset()
+    {
+        var root = Directory.CreateTempSubdirectory("aw-lock-");
+        try
+        {
+            var contextDir = Directory.CreateDirectory(Path.Combine(root.FullName, "context"));
+            File.WriteAllLines(Path.Combine(contextDir.FullName, "code-index.lock"), _shipped);
+            var pins = new FileCodeIndexPins(key => string.Equals(key, "AW_TOOLKIT", StringComparison.Ordinal) ? root.FullName : null);
+
+            Assert.Equal(LockState.Matches, pins.Check());
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
 }

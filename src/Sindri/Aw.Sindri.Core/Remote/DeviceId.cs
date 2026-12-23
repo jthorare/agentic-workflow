@@ -12,7 +12,7 @@ namespace Aw.Sindri.Core.Remote;
 [JsonConverter(typeof(StringIdJsonConverter<DeviceId>))]
 public readonly partial struct DeviceId : ITypedId<DeviceId, string>
 {
-    private const string Prefix = "dev_";
+    internal const string Prefix = "dev_";
 
     /// <summary>A new id from the id port.</summary>
     /// <param name="ids">The id port (a GUIDv7 in production, a sequence in tests).</param>

@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Launch;
@@ -15,7 +16,7 @@ internal static class SandboxPolicyFiles
     /// <param name="permissions">The Step's own permissions.</param>
     /// <param name="mode">The Step's permission mode (a Plan Step stays in 'plan').</param>
     /// <param name="overlay">The plan's contribution.</param>
-    /// <returns>The permissions with the plan's rules, 'dontAsk' (or the plan's own mode) and bypass disabled.</returns>
+    /// <returns>The permissions with the plan's rules, bypass for a Default Step; a Plan or ReadOnly Step keeps its mode with bypass disabled.</returns>
     internal static ClaudePermissions Merge(ClaudePermissions permissions, StepPermissionMode mode, SandboxPolicyOverlay overlay)
     {
         ArgumentNullException.ThrowIfNull(permissions);
@@ -26,19 +27,32 @@ internal static class SandboxPolicyFiles
         {
             Allow = allow,
             Deny = deny.Count == 0 ? null : deny,
-            DefaultMode = mode == StepPermissionMode.Plan ? "plan" : overlay.Inner.DefaultMode,
-            DisableBypassPermissionsMode = InnerPolicy.DisableBypassPermissions ? "disable" : null,
+            DefaultMode = mode switch
+            {
+                StepPermissionMode.Default => "bypassPermissions",
+                StepPermissionMode.Plan => "plan",
+                StepPermissionMode.ReadOnly or _ => overlay.Inner.DefaultMode,
+            },
+            DisableBypassPermissionsMode = mode != StepPermissionMode.Default && InnerPolicy.DisableBypassPermissions ? "disable" : null,
         };
     }
 
-    /// <summary>The '-c' overrides a sandboxed Codex Step adds: it never asks (nobody is there), and a Step that writes its worktree loses the network.</summary>
+    /// <summary>
+    /// The '-c' overrides a sandboxed Codex Step adds: it never asks (nobody is there), a Step that writes its worktree loses the network,
+    /// and under macOS Seatbelt Codex's inner sandbox is turned off because macOS rejects nested sandbox-exec with exit 71 while Sindri's outer Seatbelt profile already confines the process.
+    /// </summary>
     /// <param name="policy">The Step's policy.</param>
+    /// <param name="mechanism">The outer sandbox mechanism confining the Step.</param>
     /// <returns>The arguments, to go after <c lang="text">StepForms.Arguments</c>.</returns>
-    internal static IReadOnlyList<string> CodexOverrides(StepPolicy policy)
+    internal static IReadOnlyList<string> CodexOverrides(StepPolicy policy, SandboxMechanism mechanism = SandboxMechanism.Bubblewrap)
     {
         ArgumentNullException.ThrowIfNull(policy);
         List<string> args = ["-c", "approval_policy=\"never\""];
-        if (policy is { Mode: StepPermissionMode.ReadOnly, WritablePath: not null })
+        if (mechanism == SandboxMechanism.Seatbelt)
+        {
+            args.AddRange(["-c", "sandbox_mode=\"danger-full-access\""]);
+        }
+        else if (policy is { Mode: StepPermissionMode.ReadOnly, WritablePath: not null })
         {
             args.AddRange(["-c", "sandbox_workspace_write.network_access=false"]);
         }

@@ -19,13 +19,16 @@ internal static class WorktreeServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorktreeServices(this IServiceCollection services) => services
         .AddScoped<WorktreeAccess>()
+        .AddSingleton<WorktreeRemovals>()   // issue 5497: the trees a remove is deleting; in memory, so a restart starts with none
         .AddScoped<TrackedWorktreeRemoval>()
+        .AddSingleton(WorktreeReadLimits.Default)
+        .AddScoped<WorktreeReads>()
         .AddScoped<WorktreeFolders>()   // one per list call: it keeps the real paths it resolved
         .AddScoped<IWorktreePulls, WorktreePullStates>()   // issue 5042: the list's PR state, from the stored PR records the boards read (AddBoardSlices registers what it reads with)
         .AddScoped<IWorktreeTracking, WorktreeTracking>()   // issue 5328: create, remove and sweep tell the boards at once
         .AddScoped<IValidator<CreateWorktreeRequest>, AcceptAllValidator<CreateWorktreeRequest>>().AddCommand<CreateWorktreeRequest, WorktreeView, CreateWorktreeService>()
         .AddScoped<IValidator<ListWorktreesRequest>, AcceptAllValidator<ListWorktreesRequest>>().AddQuery<ListWorktreesRequest, ListWorktreesResponse, ListWorktreesService>()
         .AddScoped<IValidator<WaitForPullRequestRequest>, AcceptAllValidator<WaitForPullRequestRequest>>().AddQuery<WaitForPullRequestRequest, WaitForPullRequestResponse, WaitForPullRequestService>()   // #5511 PR 1: MCP pr_wait
-        .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()
-        .AddScoped<IValidator<SweepWorktreesRequest>, AcceptAllValidator<SweepWorktreesRequest>>().AddCommand<SweepWorktreesRequest, SweepWorktreesResponse, SweepWorktreesService>();
+        .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddUngatedCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()   // why: git deletes outside the gate; TrackedWorktreeRemoval takes it around its two writes (issue 5497)
+        .AddScoped<IValidator<SweepWorktreesRequest>, AcceptAllValidator<SweepWorktreesRequest>>().AddUngatedCommand<SweepWorktreesRequest, SweepWorktreesResponse, SweepWorktreesService>();
 }

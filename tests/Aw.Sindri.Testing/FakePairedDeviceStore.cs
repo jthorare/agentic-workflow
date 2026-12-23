@@ -18,12 +18,32 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <summary>The install id this fake answers; a test with two hosts gives each its own.</summary>
     public string Install { get; init; } = "0123456789abcdef0123456789abcdef";
 
+    /// <summary>When set, the on or off state can't be written: SetEnabled answers this error and changes nothing.</summary>
+    public Error? FailsToWrite { get; set; }
+
+    /// <summary>When set, FindByToken answers this error.</summary>
+    public Error? FailsToFind { get; set; }
+
+    /// <summary>When set, IsLive answers this error.</summary>
+    public Error? FailsToCheck { get; set; }
+
+    /// <summary>When set, State answers this error.</summary>
+    public Error? FailsToReadState { get; set; }
+
+    /// <summary>Runs after each FindByToken: a test changes the store between the gate's first read and its second.</summary>
+    public Action? Found { get; set; }
+
     /// <inheritdoc/>
     public ValueTask<Result<string>> InstallKey(CancellationToken cancellationToken) => ValueTask.FromResult<Result<string>>(Install);
 
     /// <inheritdoc/>
     public ValueTask<Result<RemoteState>> State(CancellationToken cancellationToken)
     {
+        if (FailsToReadState is { } error)
+        {
+            return ValueTask.FromResult<Result<RemoteState>>(error);
+        }
+
         lock (_gate)
         {
             return Done(_state);
@@ -33,6 +53,11 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <inheritdoc/>
     public ValueTask<Result<RemoteState>> SetEnabled(bool enabled, string actor, CancellationToken cancellationToken)
     {
+        if (FailsToWrite is { } error)
+        {
+            return ValueTask.FromResult<Result<RemoteState>>(error);
+        }
+
         lock (_gate)
         {
             _state = new RemoteState(enabled, clock.GetUtcNow(), actor);
@@ -41,7 +66,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, CancellationToken cancellationToken)
+    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, string mintedBy, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
@@ -51,7 +76,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
                 code.BurnedAt = now;
             }
 
-            _codes.Add(new Code(codeHash, now + life));
+            _codes.Add(new Code(codeHash, now + life) { MintedBy = mintedBy });
             return Done(new PairCodeMinted(now + life));
         }
     }
@@ -65,12 +90,21 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             if (_codes.FirstOrDefault(c => c.Hash == codeHash && c.Open && c.ExpiresAt > now) is { } right)
             {
                 right.ConsumedAt = now;
-                var device = new PairedDevice(DeviceId.From("dev_" + (++_next).ToString("x32", CultureInfo.InvariantCulture)), name, now, LastSeenAt: null, RevokedAt: null, RevokedBy: null);
+                var device = new PairedDevice(DeviceId.From("dev_" + (++_next).ToString("x32", CultureInfo.InvariantCulture)), name, now, LastSeenAt: null, RevokedAt: null, RevokedBy: null) { PairedBy = right.MintedBy };
                 _byHash[tokenHash] = device;
                 return Done(new PairAttempt(device));
             }
 
             return Done(new PairAttempt(Device: null));   // a wrong code changes nothing
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<bool>> Pairs(string codeHash, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Done(_codes.Exists(c => c.Hash == codeHash && c.Open && c.ExpiresAt > clock.GetUtcNow()));
         }
     }
 
@@ -86,15 +120,29 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <inheritdoc/>
     public ValueTask<Result<PairedDevice?>> FindByToken(string tokenHash, CancellationToken cancellationToken)
     {
+        if (FailsToFind is { } error)
+        {
+            return ValueTask.FromResult<Result<PairedDevice?>>(error);
+        }
+
+        PairedDevice? found;
         lock (_gate)
         {
-            return Done(_byHash.GetValueOrDefault(tokenHash));
+            found = _byHash.GetValueOrDefault(tokenHash);
         }
+
+        Found?.Invoke();
+        return Done(found);
     }
 
     /// <inheritdoc/>
     public ValueTask<Result<bool>> IsLive(DeviceId id, CancellationToken cancellationToken)
     {
+        if (FailsToCheck is { } error)
+        {
+            return ValueTask.FromResult<Result<bool>>(error);
+        }
+
         lock (_gate)
         {
             return Done(_byHash.Values.Any(d => d.Id == id && d.LiveAt(clock.GetUtcNow())));
@@ -142,6 +190,8 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         public string Hash { get; } = hash;
 
         public DateTimeOffset ExpiresAt { get; } = expiresAt;
+
+        public string? MintedBy { get; init; }
 
         public DateTimeOffset? ConsumedAt { get; set; }
 

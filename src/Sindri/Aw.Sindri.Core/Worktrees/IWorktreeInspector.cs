@@ -21,6 +21,16 @@ public interface IWorktreeInspector
     /// <returns>True when the folder exists; false when it is gone or can't be seen.</returns>
     public bool FolderExists(string path);
 
+    /// <summary>Whether the folder is what a 'git worktree remove' that was cut off part-way leaves (issue 5497): it is there, it holds files and its '.git' is gone. Nothing can check what is in such a folder.</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <returns>True for such a leftover; false for a worktree, an empty folder and a folder that is gone.</returns>
+    public bool IsLeftover(string path) => false;
+
+    /// <summary>Whether the folder is there and has its own '.git', so git commands run in it answer for it and not for a checkout above it.</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <returns>True when it has; false for a folder that is gone, is empty or lost its '.git'.</returns>
+    public bool HasGit(string path) => FolderExists(path);
+
     /// <summary>What the worktree is like now.</summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
@@ -33,7 +43,7 @@ public interface IWorktreeInspector
     /// </summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
-    /// <returns>The reason for the SND-WT-004 message, or null when nothing is unpushed. Commits that can't be counted are a reason.</returns>
+    /// <returns>The reason for the SND-WT-004 message, or null when nothing is unpushed. Commits that can't be counted are a reason; so is a folder that lost its '.git' (a remove that was cut off part-way), which nothing can check.</returns>
     public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken);
 
     /// <summary>A process whose working folder is inside the worktree, for the release refusal.</summary>
@@ -60,4 +70,10 @@ public interface IWorktreeInspector
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>The 40-char commit sha, or null.</returns>
     public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken);
+
+    /// <summary>The branch the worktree has checked out, or null when the folder is gone, HEAD is detached or this inspector can't tell.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The short branch name, or null.</returns>
+    public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
 }

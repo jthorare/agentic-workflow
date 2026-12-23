@@ -13,7 +13,8 @@ internal sealed class LocalWork
         Cards = cards;
         Worktrees = worktrees;
         Links = links;
-        BoundByCard = cards.Where(static c => !c.Archived).Select(static c => c.PrimaryPr).OfType<string>().Select(Normal).ToHashSet(StringComparer.Ordinal);
+        // why: a removed card keeps its PR, so the PR doesn't come back as a PR-only card
+        BoundByCard = cards.Where(static c => !c.Archived || c.Removed).Select(static c => c.PrimaryPr).OfType<string>().Select(Normal).ToHashSet(StringComparer.Ordinal);
         Bound = worktrees.Select(static w => w.PrimaryPr).Concat(links.Select(static l => l.PrimaryPr)).OfType<string>().Select(Normal).Concat(BoundByCard).ToHashSet(StringComparer.Ordinal);
     }
 
@@ -61,14 +62,21 @@ internal sealed class LocalWork
     public IReadOnlyList<string> WorktreesOf(BoardCardId? card, string? pr) =>
         [.. Worktrees.Where(w => (card is { } c && w.Card == c) || Same(w.PrimaryPr, pr)).Select(static w => w.Id.Value)];
 
-    /// <summary>The sessions linked to a card or to its PR.</summary>
+    /// <summary>The sessions linked to a card, its PR, or its tracker issue key.</summary>
     /// <param name="card">The card, or null for a PR-only card.</param>
     /// <param name="pr">The PR, or null.</param>
+    /// <param name="issueKey">The card's tracker issue key (e.g. 'GH-5430' or 'FRN-8949'), or null.</param>
     /// <returns>Their ids.</returns>
-    public IReadOnlyList<string> SessionsOf(BoardCardId? card, string? pr) =>
-        [.. Links.Where(l => (card is { } c && l.Card == c) || Same(l.PrimaryPr, pr)).Select(static l => l.Session.Value)];
+    public IReadOnlyList<string> SessionsOf(BoardCardId? card, string? pr, string? issueKey = null) =>
+        [.. Links.Where(l =>
+            (card is { } c && l.Card == c)
+            || Same(l.PrimaryPr, pr)
+            || SameIssue(l.IssueKey, issueKey))
+            .Select(static l => l.Session.Value)];
 
     private static bool Same(string? a, string? b) => a is not null && b is not null && string.Equals(Normal(a), Normal(b), StringComparison.Ordinal);
+
+    private static bool SameIssue(string? a, string? b) => !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static string Normal(string pr) => BoardPr.TryParse(pr, out var repo, out var number) ? BoardPr.Format(repo, number) : pr;
 }

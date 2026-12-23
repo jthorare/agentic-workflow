@@ -1,0 +1,50 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Features.Mate;
+
+namespace Aw.Sindri.Host.Endpoints;
+
+/// <summary>
+/// The Centralized Mate's routes (Boards PR 8): GET /sindri/mate says whether its session runs (the session name, the forwarder's port, the tmux socket and the attach command), and POST /sindri/mate/restart starts it or replaces the one that runs.
+/// The Mate's own MCP route (/sindri/mate/mcp) is not here: only the forwarder, with the launch secret, reaches it.
+/// </summary>
+internal static class MateEndpoints
+{
+    private const double MaxWaitSeconds = 30 * 24 * 60 * 60;
+
+    internal static RouteGroupBuilder MapMateRead(this RouteGroupBuilder group)
+    {
+        _ = group.MapGet("/mate", static async (IService<GetMateRequest, MateStatus> service, CancellationToken ct) =>
+            (await service.Handle(new GetMateRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+        // one long wait (issue 5730): the client's disconnect and the control plane's stop both end it, and ending it acknowledges nothing
+        _ = group.MapGet("/mate/events", static async (IService<WatchMateRequest, MateBatch> service, IHostApplicationLifetime lifetime, HttpContext context,
+                long? after, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "for")] double? seconds) =>
+        {
+            if (seconds is <= 0 or > MaxWaitSeconds)
+            {
+                return ((Result<MateBatch>)SindriErrors.InvalidInput.With("'for' is a number of seconds above 0")).ToHttpResult();
+            }
+
+            context.Response.Headers.CacheControl = "no-store";
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
+            try
+            {
+                var request = new WatchMateRequest(after, seconds is { } wait ? TimeSpan.FromSeconds(wait) : null);
+                return (await service.Handle(request, either.Token).ConfigureAwait(false)).ToHttpResult();
+            }
+            catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
+            {
+                return ((Result<MateBatch>)SindriErrors.NotRunning.With("Sindri is stopping; watch again when it is back")).ToHttpResult();
+            }
+        });
+        return group;
+    }
+
+    internal static RouteGroupBuilder MapMateWrites(this RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/mate/restart", static async (IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
+            (await service.Handle(new RestartMateRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+        return group;
+    }
+}

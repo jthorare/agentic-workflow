@@ -56,6 +56,13 @@ public sealed record NeedsYouRow(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StatusSandbox? Sandbox { get; init; }
 
+    /// <summary>
+    /// On a 'question' row, whether its answer can let a risky command run (a push, merge, deploy, delete or extra usage), joined at read time from the question's triage row. A risk that isn't known yet
+    /// reads as true. Null (omitted) on every other row and in the stored view.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HighRisk { get; init; }
+
     /// <summary>The decision a 'decision' row asks, joined at read time from the pending decisions (issue #2789); null on every other row and in the stored view.</summary>
     public NeedsYouDecision? Decision { get; init; }
 }

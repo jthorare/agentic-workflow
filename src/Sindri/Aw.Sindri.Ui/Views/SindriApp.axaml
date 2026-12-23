@@ -1,6 +1,8 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:rows="using:Aw.Sindri.Ui.Views.Controls.Rows"
+             xmlns:shell="using:Aw.Sindri.Ui.Views.Shell"
+             xmlns:views="using:Aw.Sindri.Ui.Views"
              x:Class="Aw.Sindri.Ui.Views.SindriApp"
              Name="Sindri"
              RequestedThemeVariant="Dark">
@@ -43,6 +45,11 @@
       <!-- Text with no ramp class inherits Body, so it follows the text scale too (§14.2). -->
       <Setter Property="FontSize" Value="{DynamicResource Type.Body.Size}" />
     </Style>
+    <!-- A phone's top level is no Window, so the views it shows bring the same font and size. Inside the desktop's window these are the values they inherit anyway. -->
+    <Style Selector="shell|ShellView, views|StartFailedView">
+      <Setter Property="FontFamily" Value="{DynamicResource Font.Text}" />
+      <Setter Property="FontSize" Value="{DynamicResource Type.Body.Size}" />
+    </Style>
     <Style Selector="TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
     </Style>
@@ -64,7 +71,7 @@
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
     </Style>
-    <Style Selector="TextBlock.subtle">
+    <Style Selector="TextBlock.subtle, SelectableTextBlock.subtle">
       <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
     </Style>
     <!-- #3454, #3620: the Settings cards' status and error rows are polite live regions, so they stay in the tree. A TextBlock with no text still measures one line (18 px), so a live-row is held to no

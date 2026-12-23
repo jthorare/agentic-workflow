@@ -45,7 +45,8 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
             return narrow.Error;
         }
 
-        var turn = await LaneTurn.End(plan, sessions, delay, clock, cancellationToken).ConfigureAwait(false);
+        // /exit ends the lane's background agents with its Claude, so a lane that waits for some is refused, not exited (#5491).
+        var turn = await LaneTurn.End(plan, new LaneLook(sessions, pane, delay, clock), BackgroundAgents.End, cancellationToken).ConfigureAwait(false);
         if (turn.IsError)
         {
             return turn.Error;

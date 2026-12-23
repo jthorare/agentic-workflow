@@ -13,7 +13,8 @@ namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 /// <param name="HostFacts">Reads the host facts at each launch (the switch step's BoxHostFacts.Read).</param>
 /// <param name="Control">The running control plane's endpoint record, or null when unknown.</param>
 /// <param name="Counters">What a launch's denial counter is made from, or null to count no denials.</param>
-internal sealed class LinuxSandboxLaunchInputs(LauncherOptions Launcher, IAgentCatalog Catalog, ISandboxProcesses Processes, Func<SandboxHostFacts> HostFacts, Func<ControlEndpoint?> Control, DenialCounterParts? Counters = null) : ISandboxLaunchInputs
+/// <param name="Remote">The remote access port, or null when this process has none.</param>
+internal sealed class LinuxSandboxLaunchInputs(LauncherOptions Launcher, IAgentCatalog Catalog, ISandboxProcesses Processes, Func<SandboxHostFacts> HostFacts, Func<ControlEndpoint?> Control, DenialCounterParts? Counters = null, Func<int?>? Remote = null) : ISandboxLaunchInputs
 {
     /// <summary>The proxy port inside every sandbox (its network namespace is private, so one fixed port can't clash).</summary>
     internal const int FixedProxyPort = 3128;
@@ -53,6 +54,9 @@ internal sealed class LinuxSandboxLaunchInputs(LauncherOptions Launcher, IAgentC
 
     /// <inheritdoc/>
     public int SindriPort() => Control()?.Url.Port ?? 0;
+
+    /// <inheritdoc/>
+    public int? RemotePort() => Remote?.Invoke();
 
     /// <inheritdoc/>
     public int ProxyPort() => FixedProxyPort;

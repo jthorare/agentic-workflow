@@ -42,11 +42,16 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-INDEX-404` | No index has been built for this repo. | sindri index build --repo &lt;name&gt; |
 | `SND-BOARD-003` | The card is hands-off, so Sindri does not start a run on it or move it on its own. | Work on the card yourself, or turn automation back on with `sindri board card hands-off <card> --off`. |
 | `SND-BOARD-005` | Rex can't focus the session: `rex` isn't on the PATH, the Rex server doesn't answer `rex version`, the block is unknown, or Rex gave no session id. | Open the Rex app, or use the card's `>_ Peek` terminal. |
+| `SND-BOARD-008` | The column's workflow binding closes a circle: the board's "on enter" and "on exit" bindings would move a card round on their own. The message names the columns. Saving, previewing and switching the binding back on are refused. | Change the outcome column of one binding in the circle, or switch that binding off. |
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
+| `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |
+| `SND-GATEWAY-002` | The directory isn't inside a profiled repo, so no gateway token can be scoped to it. | Run it from a checkout or worktree of a repo in the profile (`sindri repo status`). |
+| `SND-GATEWAY-003` | `/sindri/gateway/mcp` got no bearer token, an unknown one or an expired one (HTTP 401). | Mint a new token with `sindri gateway token` and send it as `Authorization: Bearer <token>`. |
+| `SND-GATEWAY-004` | A tool call through `/sindri/gateway/mcp` named a `repo` other than the one its token is scoped to. | Drop the `repo` argument (the token's repo is the default), or mint a token from the other repo's checkout. |
 | `SND-ITEM-404` | No such item in the ledger. | Run `sindri observe` to list items. |
 | `SND-LEDGER-001` | The ledger was written by a newer sindri. | Upgrade sindri (`git pull` then `scripts/install-cs.sh`), then rerun. |
 | `SND-LOCK-001` | Another sindri run holds the lock. | wait a moment and rerun; `sindri doctor` shows the holder |
@@ -248,3 +253,4 @@ The remote port and its paired devices (`docs/sindri/remote.md`). The port answe
 | `SND-REMOTE-006` | `sindri serve install-daemon` can't install the launchd job: the system isn't macOS, or `launchctl` refused. | On Linux start serve yourself with `sindri --headless`. On macOS read the `launchctl` text in the message. |
 | `SND-REMOTE-007` | No paired device has that id. | `sindri remote status` lists the ids. |
 | `SND-REMOTE-008` | The remote page has no file by that name, or the request for `/app` came through Sindri's own port. | Open `/app` on the remote port. |
+| `SND-REMOTE-009` | Sindri can't read its data, so the remote port can't check the device. It answers 503. The device keeps its pairing. | Try again. If it stays, run `sindri doctor` on the host. |

@@ -37,7 +37,9 @@ internal sealed partial class BoardHubViewModel
 
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
-        var one = await _api.GetBoard(url, board, cancellationToken).ConfigureAwait(true);
+        var boardTask = _api.GetBoard(url, board, cancellationToken);
+        var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
+        var one = await boardTask.ConfigureAwait(true);
         if (read != _reads)
         {
             return;
@@ -51,12 +53,16 @@ internal sealed partial class BoardHubViewModel
 
         if (one.Value.Board is not { } composed)
         {
+            _ = _boardCache.Remove(board);
+            _ = _bindingsCache.Remove(board);
             ShowNone();   // the board went between the two reads
             return;
         }
 
+        _boardCache[composed.Board.Id] = composed;
         Show(composed);
-        await LoadBoardBindingsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
+        var bindings = await bindingsTask.ConfigureAwait(true);
+        ApplyLoadedBindings(board, read, bindings);
         await LoadAvailableWorkflowsForQuickActionsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 
@@ -81,17 +87,20 @@ internal sealed partial class BoardHubViewModel
     private void Clear()
     {
         (_drawn, _shown) = (null, null);
+        _boardColumns = [];
         RepoPillText = string.Empty;
         ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();
         ClearSettings();
         _cards.Clear();
+        ClearRemoved();
         Columns.Clear();
         AvailableColumns.Clear();
         Buckets.Clear();
         SidebarAgents.Clear();
         LeftBehind = 0;
+        HasActiveWorkflowRun = false;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
             nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale),
@@ -113,13 +122,17 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        _boardColumns = composed.Board.Columns ?? [];
         BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
-        SetActiveProjectKey(composed.Board.ProjectKey);
+        _boardRepo = composed.Board.Repo;
+        SetActiveProjectKey(composed.Board.Assignee is null ? composed.Board.ProjectKey : BoardProjectChoice.AssignedKey);
+        ShowAssignment(composed);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
         PruneRemovedCards(cards);
+        ShowRemoved(composed.Removed);
         ShowSource(composed.Github);
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
@@ -127,6 +140,8 @@ internal sealed partial class BoardHubViewModel
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
         HasBoard = true;
         RecomputeStripMetrics();
+        SyncDetailChat(SelectedCard);
+        _ = LoadReplies(CancellationToken.None);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
@@ -234,6 +249,17 @@ internal sealed partial class BoardHubViewModel
         }
 
         var focused = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
+        return focused.IsError ? focused.Error : null;
+    }
+
+    private async Task<Error?> FocusRexSession(string session, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return null;
+        }
+
+        var focused = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
         return focused.IsError ? focused.Error : null;
     }
 

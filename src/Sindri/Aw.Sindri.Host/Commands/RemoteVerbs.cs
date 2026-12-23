@@ -10,8 +10,8 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri remote status', 'sindri remote on', 'sindri remote off', 'sindri remote pair' and 'sindri remote revoke &lt;device&gt;' (boards PR 13), each with
-/// --json: clients of the /sindri/remote routes. 'status' never starts the control plane; the other four are the owner's and may start it (an agent session
-/// gets SND-AUTH-002). The remote port is reached through an ssh tunnel only (issue 5561), so 'status', 'on' and 'pair' print the ssh command to run on the
+/// --json: clients of the /sindri/remote routes. 'status' never starts the control plane; the other four may start it. A person or an agent session runs each
+/// one; 'pair' is refused (SND-AUTH-002) to a caller that may be sandboxed. The remote port is reached through an ssh tunnel only (issue 5561), so 'status', 'on' and 'pair' print the ssh command to run on the
 /// other machine. A device's name was typed on that device, so it is escaped always and fenced as untrusted when stdout isn't a terminal.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -81,6 +81,11 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
                 .Append("then the address there:         ").Append(status.Url).Append('\n');
         }
 
+        if (status.WrongCodesRefused is { } wrong)
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"wrong pair codes turned away past the limit since Sindri started: {wrong} (if that wasn't you, something is guessing; close the port: sindri remote off)\n");
+        }
+
         if (status.Devices.Count == 0)
         {
             return text.Append("no paired devices (pair one: sindri remote pair)\n").ToString();
@@ -88,13 +93,17 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
 
         foreach (var device in status.Devices)
         {
-            _ = text.Append(device.Id.Value).Append("  ").Append(Name(device.Name, fence)).Append("  paired ").Append(At(device.PairedAt))
-                .Append(device.LastSeenAt is { } seen ? "  last seen " + At(seen) : "  never seen")
-                .Append(device.RevokedAt is { } revoked ? "  revoked " + At(revoked) : "  ends " + At(device.ExpiresAt) + " unless used").Append('\n');
+            DeviceLine(text, device, fence);
         }
 
         return text.ToString();
     }
+
+    private static void DeviceLine(StringBuilder text, RemoteDeviceView device, bool fence) =>
+        _ = text.Append(device.Id.Value).Append("  ").Append(Name(device.Name, fence)).Append("  paired ").Append(At(device.PairedAt))
+            .Append(device.PairedBy is { } by ? "  let in by " + SafeText.Line(SafeText.Escape(by), 80) : string.Empty)
+            .Append(device.LastSeenAt is { } seen ? "  last seen " + At(seen) : "  never seen")
+            .Append(device.RevokedAt is { } revoked ? "  revoked " + At(revoked) : "  ends " + At(device.ExpiresAt) + " unless used").Append('\n');
 
     internal static string PairText(MintPairCodeResponse minted)
     {

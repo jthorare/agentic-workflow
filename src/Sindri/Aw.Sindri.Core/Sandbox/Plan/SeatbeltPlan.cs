@@ -17,20 +17,26 @@ internal static class SeatbeltPlan
         {
             Mounts = mounts,
             // why: Antigravity starts an embedded language server on 127.0.0.1:0 even with --no-server; macOS has no network namespace, so Seatbelt opens localhost TCP only for antigravity while external egress stays locked to the proxy
-            Network = allowLoopback ? plan.Network with { AllowLoopback = true } : plan.Network,
+            Network = allowLoopback ? plan.Network with { AllowLoopback = true, RemotePort = c.Request.Net.RemotePort } : plan.Network,
             Environment = rewriter.Environment(plan.Environment),
             Inner = InnerSandbox.Off,   // why: the agent CLIs run Seatbelt themselves on macOS and a profile nested in a profile is expected to fail; to be proven on a Mac before this changes
         };
     }
 
-    /// <summary>The rule for a Seatbelt plan: a link sits inside the run area or the launch's own session home (where control.json is linked) and never on its own target, because the run-area preparer replaces whatever is at a link's path.</summary>
+    /// <summary>The rule for a Seatbelt plan: a link sits inside the run area, the launch's own session home (where control.json is linked), or this launch's staged OwnerCopy login directory, and never on its own target, because the run-area preparer replaces whatever is at a link's path.</summary>
     /// <param name="plan">The rewritten plan.</param>
     /// <param name="runArea">The launch's run area.</param>
     /// <param name="sessionHome">The launch's session home.</param>
+    /// <param name="stagedLogin">This launch's staged OwnerCopy login directory, or null when no per-launch staged login directory is used.</param>
     /// <returns>SND-LAUNCH-016 when a link breaks the rule, else null.</returns>
-    internal static Error? Check(SandboxPlan plan, string runArea, string sessionHome)
+    internal static Error? Check(SandboxPlan plan, string runArea, string sessionHome, string? stagedLogin = null)
     {
-        var bad = plan.Mounts.FirstOrDefault(m => m.Kind == PlanMountKind.Link && (string.Equals(m.Path, m.Source, StringComparison.Ordinal) || !(Under(m.Path, runArea) || Under(m.Path, sessionHome))));
+        var bad = plan.Mounts.FirstOrDefault(m =>
+            m.Kind == PlanMountKind.Link
+            && (string.Equals(m.Path, m.Source, StringComparison.Ordinal)
+                || !(Under(m.Path, runArea)
+                    || Under(m.Path, sessionHome)
+                    || (stagedLogin is { Length: > 0 } && Under(m.Path, stagedLogin)))));
         return bad is null ? null : SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, $"the link '{bad.Path}' would replace a path outside the run area and the session home or point at itself");
     }
 
@@ -113,15 +119,29 @@ internal static class SeatbeltPlan
 
         private void AddDirect(PlanMount m, int index)
         {
-            var resolve = string.Equals(m.Path, c.Request.Paths.RunDirectory, StringComparison.Ordinal)
-                || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal));
-            _out.Add(resolve ? m with { ResolveRealPath = true } : m);
+            _out.Add(NeedsRealPath(m, index) ? m with { ResolveRealPath = true } : m);
             AddHomeLink(m, index);
             if (m.Kind == PlanMountKind.ReadWrite && string.Equals(m.Path, c.Request.Host.SindriHome + "/launches", StringComparison.Ordinal))
             {
                 _out.Add(new PlanMount(c.Request.Host.SindriHome + "/launch/pgroups", PlanMountKind.ReadWrite, Reason: "the watchdog's process-group files: session wrap writes the memory-kill record here and removes its own group id file (no cgroups on macOS)"));
             }
         }
+
+        private bool NeedsRealPath(PlanMount m, int index) =>
+            m.ResolveRealPath
+            || IsNestedHomeMount(m, index)
+            || string.Equals(m.Path, c.Request.Paths.RunDirectory, StringComparison.Ordinal)
+            || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal))
+            || (c.Request.Host.CsBinDir.Length > 0 && string.Equals(m.Path, c.Request.Host.CsBinDir, StringComparison.Ordinal));
+
+        // why: nested mounts under the denied home (such as ~/.nuget/packages, ~/.npm/_cacache, ~/Library/Caches/ms-playwright) need literal file-read-metadata on their intermediate ancestor directories
+        // so realpath() (e.g. .NET AssemblyLoadContext loading Roslyn analyzers from ~/.nuget/packages, or Playwright locating Chromium) does not fail with EACCES.
+        private bool IsNestedHomeMount(PlanMount m, int index) =>
+            index > _homeStart
+            && (_homeEnd < 0 || index < _homeEnd)
+            && m.Kind is PlanMountKind.ReadOnly or PlanMountKind.ReadWrite
+            && m.Path.StartsWith(c.Home + "/", StringComparison.Ordinal)
+            && m.Path.IndexOf('/', c.Home.Length + 1) > 0;
 
         // Seatbelt needs none of these: its /dev, /proc and /run are the host's, and there is no net directory (the agent reaches the real ports).
         private static bool Dropped(PlanMount m) =>
@@ -164,14 +184,14 @@ internal static class SeatbeltPlan
 
             if (string.Equals(m.Path, _current, StringComparison.Ordinal))
             {
-                _out.Add(m with { Source = null, Reason = "the wrappers exec into 'current': the real link exists, and its stamp is allowed above" });
+                _out.Add(m with { Source = null, ResolveRealPath = true, Reason = "the wrappers exec into 'current': the real link exists, and its stamp is allowed above" });
                 return;
             }
 
             AddRemappedLoginLink(m, real);
 
             _rebase.Add((m.Path, real));
-            var host = m with { Path = real, Source = null };
+            var host = m with { Path = real, Source = null, ResolveRealPath = m.ResolveRealPath || m.Kind == PlanMountKind.PerLaunchDir };
             _ = _moved.Add(host);
             _out.Add(host);
         }

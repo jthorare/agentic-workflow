@@ -1,0 +1,22 @@
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>One resolved destination: the question a run of the card asks, or the terminal of the card's live launch.</summary>
+internal sealed record CardReplyTarget(string Route, string Canonical, string Token, string Launch)
+{
+    internal LaunchId? Terminal { get; init; }
+
+    internal GraphAnswer? Answer { get; init; }
+
+    internal long QuestionSequence { get; init; }
+
+    internal string? Question { get; init; }
+
+    internal IReadOnlyList<string> Choices { get; init; } = [];
+
+    internal string? Observed { get; init; }
+
+    internal string? Recommended { get; init; }
+}

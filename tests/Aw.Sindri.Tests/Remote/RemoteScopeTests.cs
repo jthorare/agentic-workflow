@@ -21,6 +21,8 @@ public sealed class RemoteScopeTests
     [InlineData("MoveBoardCard")]
     [InlineData("ActOnDecision")]
     [InlineData("AnswerQuestion")]
+    [InlineData("ReplyToCard")]
+    [InlineData("ReleaseCardReply")]
     [InlineData("ChangeLinearIssue")]
     [InlineData("PairDevice")]
     public void A_paired_device_runs_the_named_commands(string action)
@@ -64,7 +66,7 @@ public sealed class RemoteScopeTests
             var row = Row(action);
 
             Assert.NotNull(Authorization.Decide(row.Class, _device, row).Refusal);
-            Assert.False(row.SessionOk);   // the table lets a session through every class; each service refuses it (RemoteSessionRefusalTests)
+            Assert.False(row.SessionOk);   // the table lets a session through every class; sessions run these (RemoteSessionTests)
             Assert.Null(Authorization.Decide(row.Class, A.Caller().AtTerminal().Client(ClientLabel.Cli).Build(), row).Refusal);
         }
     }

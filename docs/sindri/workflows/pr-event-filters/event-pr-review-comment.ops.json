@@ -1,0 +1,8 @@
+[
+  {
+    "op": "set_config",
+    "node": "comment",
+    "path": "filter",
+    "value": "trigger.repo == \"jthorare/agentic-workflow\" and trigger.author == \"jthorare\" and trigger.prState != \"closed\""
+  }
+]

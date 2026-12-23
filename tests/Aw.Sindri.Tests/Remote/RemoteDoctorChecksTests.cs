@@ -39,9 +39,9 @@ public sealed class RemoteDoctorChecksTests
     public async Task On_and_answering_counts_the_devices_that_are_not_revoked()
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Ct);
-        _ = await _store.Mint("code-1", RemoteSecrets.CodeLife, Ct);
+        _ = await _store.Mint("code-1", RemoteSecrets.CodeLife, "human:cli", Ct);
         _ = await _store.Pair("code-1", "hash-1", "phone", Ct);
-        _ = await _store.Mint("code-2", RemoteSecrets.CodeLife, Ct);
+        _ = await _store.Mint("code-2", RemoteSecrets.CodeLife, "human:cli", Ct);
         var gone = (await _store.Pair("code-2", "hash-2", "laptop", Ct)).Value.Device ?? throw new InvalidOperationException("the code didn't pair");
         _ = await _store.Revoke(gone.Id, "human:cli", Ct);
 

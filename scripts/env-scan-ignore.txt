@@ -13,6 +13,7 @@ LOGNAME # login name (OS), read when USER is unset
 SUDO_USER # the account that ran sudo (sudo sets it)
 EUID # the effective user id (bash sets it)
 TMPDIR # temp directory (OS)
+AW_TMP_LEAK_SUITES # tmp-leak-check.sh sets it for the command it runs; bash-tests.sh writes its suite times there
 COLUMNS # terminal width (shell); the statusline falls back to it
 PROMPT_COMMAND # bash prompt hook; the Claude installer appends to it
 XDG_CONFIG_HOME # per-user config dir (XDG, set by the desktop session); skills/system-design's draw_diagrams.mjs finds tldraw's server.json under it
@@ -26,6 +27,7 @@ WAYLAND_DISPLAY # the Wayland session sets it; --init-launcher uses it to tell a
 NODE_OPTIONS # Node's own option variable; sindri doctor checks it for --use-env-proxy
 NODE_USE_ENV_PROXY # Node's own proxy switch; sindri doctor reports it
 GIT_CONFIG_GLOBAL # git's own variable; sindri onboard forwards it to the git it runs
+DEVELOPER_DIR # Apple's own variable: which Xcode xcodebuild and xcrun use; scripts/ios-sim.sh and scripts/mac pass it on
 
 # Set by the host (Claude Code, Cursor) when it runs our hooks or installers.
 CLAUDECODE # set by Claude Code inside its sessions; the installer skips shell edits there, and sindri's CLI classes itself as a session
@@ -44,8 +46,9 @@ AW_ADAPTER_EVENT # set by the hook adapters' argument parser
 AW_FAILOPEN_INPUT_LOGGED # set by the adapters after they log a bad hook input once
 AW_HOOK_ADAPTER_FLAGS # passed by the hook installer to the adapter command line it writes
 AW_DRY_RUN # set by setup.sh --dry-run for the installers it calls
-AW_PACKS # set by setup.sh from its --with-design, --with-ios, --with-external and --with-all flags (providers/skill-packs.sh)
+AW_PACKS # set by setup.sh from its --with-planning, --with-scaffolds, --with-design, --with-ios, --with-extra, --with-external, --with-all and --with-meta flags (providers/skill-packs.sh)
 AW_UNLINK_EXTERNAL # set by setup.sh when the external skill pack is off, for the provider installers it calls
+AW_UNLINKED_SKILLS # set by providers/lib.sh while it unlinks skills of packs that are off, read back by setup.sh for its last lines
 AW_PRUNE_PLUGINS # set by setup.sh from its --prune-plugins flag, for the provider installers it calls
 AW_MCP_SERVERS # set by setup.sh (the MCP server list) for the provider installers
 AW_MCP_RETIRED # set by setup.sh (servers the toolkit no longer ships) for the provider installers to remove
@@ -96,3 +99,8 @@ GITHUB_EVENT_NAME # GitHub Actions sets it; scripts/ci/check-pr-description.mjs 
 GITHUB_EVENT_PATH # GitHub Actions sets it; scripts/ci/check-pr-description.mjs reads the pull_request payload from it
 GITHUB_REPOSITORY # GitHub Actions sets it; scripts/ci/check-pr-description.mjs resolves owner/repo from it
 GITHUB_TOKEN # GitHub Actions sets it; scripts/ci/check-pr-description.mjs authenticates GitHub API reads with it
+BASH_VERSION # bash sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
+ZSH_VERSION # zsh sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
+ZSH_EVAL_CONTEXT # zsh sets it; lease.sh checks for a sourced file with it
+BRIEF_JSON # a shell variable in config/hooks/done-gate.sh holding the `judge brief get` output
+UNTRACKED_LINES # a shell variable in config/hooks/done-gate.sh holding the line count of untracked files

@@ -83,6 +83,21 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (admin.Status, admin.Code));
     }
 
+    // why: no caller header means a session on Sindri's own port, and a session may save keys; here only the device's credential and the allow list count
+    [Fact]
+    public async Task Saving_a_Linear_key_is_refused_without_a_credential_and_to_a_paired_device()
+    {
+        _ = await host.On();
+        var (_, credential) = await host.Device();
+        const string body = """{"readKey":"made-up-value"}""";
+
+        var none = await host.Remote.Ask(CallerRequests.Post("/sindri/linear/connection", body));
+        var paired = await host.Remote.Ask(CallerRequests.Post("/sindri/linear/connection", body, RemoteHost.Bearer(credential)));
+
+        Assert.Equal((HttpStatusCode.Unauthorized, "SND-REMOTE-001"), (none.Status, none.Code));
+        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (paired.Status, paired.Code));
+    }
+
     [Theory]
     [InlineData("GET", "/sindri/remote")]
     [InlineData("POST", "/sindri/remote/on")]

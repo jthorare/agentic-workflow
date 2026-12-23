@@ -2,7 +2,6 @@ using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;

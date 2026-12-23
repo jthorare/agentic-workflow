@@ -1,0 +1,6 @@
+{
+  "ran": true,
+  "exitCode": 0,
+  "timedOut": false,
+  "output": "ran: echo '7'\n"
+}

@@ -42,6 +42,9 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public NodeRunAddress? Node { get; init; }
 
+    /// <summary>The earlier node run whose branch and worktree this launch continues, or null for a launch on its own node's branch.</summary>
+    public NodeRunAddress? Continues { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }
@@ -57,4 +60,8 @@ public sealed record LaunchRequest(
     /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7). Nothing sets it yet. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool GithubPushApproved { get; init; }
+
+    /// <summary>Null, or the resolved non-protected head branch name of a PR-scoped skill Step (e.g. 'pr-champion', 'address-review'): allowed in the sandbox pre-push hook and exposed as <see cref="PrReference.HeadBranchVariable"/>. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? PrHeadBranch { get; init; }
 }

@@ -28,6 +28,9 @@ public static partial class SindriErrors
     /// <summary>The remote page has no file by that name, or the request didn't come through the remote port.</summary>
     public static readonly ErrorDefinition RemotePageNotFound = new("SND-REMOTE-008", ErrorKind.NotFound, "There is no such page here");
 
+    /// <summary>SND-REMOTE-009: the ledger can't be read, so the gate can't check the device (HTTP 503). Never 401: a client forgets its credential on 401.</summary>
+    public static readonly ErrorDefinition RemoteDataUnreadable = new("SND-REMOTE-009", ErrorKind.Unavailable, "Sindri can't read its data, so it can't check this device; the pairing is kept (fix: try again; if it stays, run 'sindri doctor' on the host)");
+
     private static ErrorDefinition[] EveryRemote() =>
-        [RemoteUnauthorized, RemotePairRefused, RemoteOriginRefused, RemoteOff, RemotePairRateLimited, RemoteDaemonUnavailable, RemoteDeviceNotFound, RemotePageNotFound];
+        [RemoteUnauthorized, RemotePairRefused, RemoteOriginRefused, RemoteOff, RemotePairRateLimited, RemoteDaemonUnavailable, RemoteDeviceNotFound, RemotePageNotFound, RemoteDataUnreadable];
 }

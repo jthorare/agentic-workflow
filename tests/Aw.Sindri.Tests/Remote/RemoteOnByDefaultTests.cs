@@ -29,7 +29,7 @@ public sealed class RemoteOnByDefaultTests
     [Fact]
     public void Serve_adds_the_service_that_opens_the_port()
     {
-        var services = Aw.Sindri.Host.Registration.SindriHostServiceCollectionExtensions.AddSindriServe(new ServiceCollection());
+        var services = Host.Registration.SindriHostServiceCollectionExtensions.AddSindriServe(new ServiceCollection());
 
         Assert.Contains(services, static d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(RemoteStart));
     }
@@ -38,7 +38,7 @@ public sealed class RemoteOnByDefaultTests
     public async Task On_a_fresh_home_the_port_is_open_with_no_remote_on_and_an_unpaired_caller_gets_only_the_readiness_answer()
     {
         using var home = new TempHome();
-        var port = FreePort();
+        var port = TestPort.Free();
         await using var app = await Start(home.Path, port);
         using var owner = Owner(app);
         using var remote = new HttpClient { BaseAddress = Local(port), Timeout = TimeSpan.FromSeconds(15) };
@@ -59,7 +59,7 @@ public sealed class RemoteOnByDefaultTests
     public async Task Remote_off_holds_over_a_restart_and_remote_on_brings_the_port_back()
     {
         using var home = new TempHome();
-        var port = FreePort();
+        var port = TestPort.Free();
         await using (var first = await Start(home.Path, port))
         {
             using var owner = Owner(first);
@@ -172,12 +172,5 @@ public sealed class RemoteOnByDefaultTests
         {
             return false;
         }
-    }
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 }

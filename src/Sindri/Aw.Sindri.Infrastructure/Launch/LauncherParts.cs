@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -36,7 +37,13 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
     /// <summary>The MCP endpoint and repo name for a session working in a repo path, or null when there is none to give (nothing is passed then).</summary>
     public Func<string, CancellationToken, ValueTask<McpTarget?>> McpFor { get; init; } = static (_, _) => ValueTask.FromResult<McpTarget?>(null);
 
-    /// <summary>Records the end of the launch's session (exit) when the launch is live; Stop calls it after the host stopped the session.</summary>
+    /// <summary>The current processes, to tell whether one still works in a step's worktree; null when this build can't read them.</summary>
+    public Core.Sessions.IProcessTable? Processes { get; init; }
+
+    /// <summary>Marks a launch whose session Sindri's own stop is ending, so its end is recorded as interrupted; false takes the mark back.</summary>
+    public Action<LaunchId, bool> Interrupting { get; init; } = static (_, _) => { };
+
+    /// <summary>Records the end of the launch's session when the launch is live; Stop calls it after the host stopped the session.</summary>
     public Func<LaunchId, CancellationToken, ValueTask> EndLive { get; init; } = static (_, _) => ValueTask.CompletedTask;
 
     /// <summary>Whether a launch has a live session (its 'launches' view row is live); a cursor-config Step replaces a dead launch's .cursor/cli.json and refuses a live one's. Live by default: nothing is replaced unless the product says the launch is gone.</summary>
@@ -53,6 +60,9 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
 
     /// <summary>The sandbox step for an unattended launch (sandbox spec §12 SB-5a), or null in a test host with no sandbox step (the agent then runs its argv unconfined); the product always registers one (bubblewrap, Seatbelt or the refusing one).</summary>
     public ISandboxLaunch? Sandbox { get; init; }
+
+    /// <summary>Resolves the effective sandbox mode (<see cref="SandboxMode.Enforce"/> or <see cref="SandboxMode.Off"/>) for a repo path from the approved profile; defaults to <see cref="SandboxDefaults.Mode"/>.</summary>
+    public Func<string, CancellationToken, ValueTask<SandboxMode>> SandboxModeFor { get; init; } = static (_, _) => ValueTask.FromResult(SandboxDefaults.Mode);
 
     /// <summary>The host-side prepare of a Step's worktree (sandbox spec §3.8, SB-11), or null when there is none: the Step then starts with whatever its worktree holds.</summary>
     public IWorkspacePrepare? Prepare { get; init; }

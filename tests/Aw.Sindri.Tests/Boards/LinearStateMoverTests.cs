@@ -161,17 +161,18 @@ public sealed class LinearStateMoverTests
         Assert.Equal((LinearStateRig.Review, 1), (rig.InLinear, rig.Sent));
     }
 
+    // why: Linear took the move, so the step is done (#5485): failing it would have the run send the move again
     [Fact]
-    public async Task A_post_write_recording_failure_stamps_the_target_state_so_a_human_revert_is_not_overwritten()
+    public async Task A_post_write_recording_failure_is_a_done_move_and_a_human_revert_is_not_overwritten()
     {
         var rig = await LinearStateRig.Start();
         var card = await rig.Card();
         var first = await rig.RunFor(card, 1);
         rig.FailRecording(SindriErrors.LeaseLost.With("lease lost"));
 
-        var failed = await rig.Step(first, "In Review");
+        var moved = await rig.Step(first, "In Review");
 
-        Assert.Equal(SindriErrors.LeaseLost.Code, failed.Error.Code);
+        Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
         Assert.Equal((LinearStateRig.Review, 1), (rig.InLinear, rig.Sent));
 
         // A human reverts Linear back to In Progress and Sindri syncs; the re-run compares against target (Review), sees conflict, and does not overwrite
@@ -190,7 +191,7 @@ public sealed class LinearStateMoverTests
     {
         var rig = await LinearStateRig.Start();
         var card = await rig.Card();
-        _ = (await rig.Cards.H.Cards().Link(new Aw.Sindri.Core.Boards.BoardCardLinking(card, Aw.Sindri.Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
+        _ = (await rig.Cards.H.Cards().Link(new Core.Boards.BoardCardLinking(card, Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
         await rig.Cards.H.Boards.CatchUp();
 
         const string prMergedTrigger = """{"kind":"connection_event","event":"github.pr.merged","repo":"jthorare/agentic-workflow","number":5526}""";

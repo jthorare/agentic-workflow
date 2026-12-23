@@ -1,6 +1,27 @@
 {
   "types": [
     {
+      "type": "board.archived",
+      "keyShape": "board.archived:<board>:<archived>:<atTicks>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.assignee.set",
+      "keyShape": "board.assignee.set:<board>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.assignee.synced",
+      "keyShape": "board.assignee.synced:<board>:<snapshot>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.binding.saved",
       "keyShape": "board.binding.saved:<binding>:r<revision>",
       "invalidates": [
@@ -17,6 +38,13 @@
     {
       "type": "board.card.added",
       "keyShape": "board.card.added:<card>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.archive.set",
+      "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
         "boards"
       ]
@@ -71,6 +99,34 @@
       ]
     },
     {
+      "type": "board.card.replied",
+      "keyShape": "board.card.replied:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reply.reconciled",
+      "keyShape": "board.card.reply.reconciled:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reply.rejected",
+      "keyShape": "board.card.reply.rejected:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reply.requested",
+      "keyShape": "board.card.reply.requested:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.updated",
       "keyShape": "board.card.updated:<card>:<textHash>:<afterSeq>",
       "invalidates": [
@@ -94,6 +150,13 @@
     {
       "type": "board.settings.updated",
       "keyShape": "board.settings.updated:<board>:<autoMove>:<atTicks>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "collision.detected",
+      "keyShape": "collision.detected:<firstWorktree>:<secondWorktree>:<fileSetHash>:<severity>",
       "invalidates": [
         "boards"
       ]

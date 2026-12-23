@@ -120,7 +120,7 @@ internal sealed class ServeDaemonInstaller(DaemonTool tool, bool isMacOs, string
     private async Task<Result<string>> Domain(CancellationToken cancellationToken)
     {
         var id = await tool(Id, ["-u"], cancellationToken).ConfigureAwait(false);
-        return id.ExitCode == 0 && uint.TryParse(id.Output, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var uid)
+        return id.ExitCode == 0 && uint.TryParse(id.Output, NumberStyles.None, CultureInfo.InvariantCulture, out var uid)
             ? "gui/" + uid.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : SindriErrors.RemoteDaemonUnavailable.With($"'id -u' didn't answer a user id: {Said(id)} (fix: run 'sindri serve install-daemon' from your own login session)");
     }

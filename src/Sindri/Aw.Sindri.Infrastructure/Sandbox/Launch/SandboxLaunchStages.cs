@@ -49,20 +49,22 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var common = await inputs.GitCommonDir(request.RepoPath, cancellationToken).ConfigureAwait(false);
         var run = RunDirectory(request);
         var skill = await SkillEnvironment(request, run, cancellationToken).ConfigureAwait(false);
+        var host = inputs.Host();
         var built = new SandboxRequest(
             request.Launch, request.Item, request.Agent, repo, request.Instance,
             new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)) { Facts = SandboxFactProbe.Probe(request.RepoPath, common, request.Worktree, await WorktreeRoot(request.RepoPath, cancellationToken).ConfigureAwait(false)) },
-            RunNamespace(request),
-            request.Step?.Policy, request.Attended,
+            RunNamespace(request), request.Step?.Policy, request.Attended,
             request.StepTimeout, LongMax: request.Skill is null ? LongMax(loaded) : null, SlotHeld: false,   // why: a skill launch skips the longMax cap, its state timeout is the only bound (RCP-SKILL-001); the heavy-slot fact is not on the launch request
-            new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()),
-            inputs.Host(), settings, prepared.Value)
+            new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()) { RemotePort = inputs.RemotePort() },
+            host, settings, prepared.Value)
         {
             Learn = new LearnContext(history, clock.GetUtcNow()),
             SkillEnvironment = skill,
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
+            AllowedPushBranch = request.PrHeadBranch,
+            McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
         return WithTask(built, request.Task);
     }
@@ -85,6 +87,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             env[PrReference.BranchVariable] = branch;
         }
 
+        if (request.PrHeadBranch is { } prHead && PrReference.IsAllowedPushTarget(prHead))
+        {
+            env[PrReference.HeadBranchVariable] = prHead;
+        }
+
         return env;
     }
 
@@ -103,6 +110,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return error;
         }
 
+        if (ConfigureCodexHooks(request, prepared.Value) is { } codexError)
+        {
+            return codexError;
+        }
+
         if (SkillGate(request, prepared.Value) is { } refused)
         {
             return refused;
@@ -117,7 +129,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
         {
             var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
-            if (!StageAntigravityConfig(login, target, request, inputs.Host().Home))
+            if (!AntigravityLoginStaging.Stage(login, target, request, inputs.Host().Home))
             {
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
                 return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity launch settings");
@@ -127,24 +139,18 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         return null;
     }
 
-    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchRequest request, string ownerHome)
+    private Error? ConfigureCodexHooks(LaunchRequest request, PreparedLogin login)
     {
-        try
+        if (request.Agent.Value == "codex"
+            && login.Source == ModelLoginSource.OwnerCopy
+            && (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
+            && !CodexTurnHooks.MergeInto(login.Handle.Value + "/" + SessionHookFiles.CodexFile))
         {
-            var config = login.Handle.Value + "/config";
-            OwnerOnly.EnsureDirectory(config);
-            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, request.Launch));
-            if (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
-            {
-                OwnerOnly.WriteAtomically(config + "/hooks.json", AntigravityTurnHooks.Render());
-            }
+            logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
+            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Codex turn hooks");
+        }
 
-            return request.Skill is not { } skill || AntigravitySkillStaging.Stage(config, skill, ownerHome);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return null;
     }
 
     // A skill launch's two checks (requires.yaml, and the agent home's SKILL.md against the loaded one) read the agent home this launch uses: a separate login's own folder, else the owner's.
@@ -181,7 +187,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
     // The branch namespace the session may write refs in: an open's own, a Step's run, or none.
     private static string RunNamespace(LaunchRequest request) =>
         request.Attended ? AttendedOpen.RunNamespace(request.Launch)
-        : request.Node is { } node ? node.RefNamespace   // why: the node's work branch 'wf/<slug>/<short run>/work' sits inside it, so the session can commit and push it and no other branch
+        : (request.Continues ?? request.Node) is { } node ? node.RefNamespace   // why: the node's work branch 'wf/<slug>/<short run>/work' sits inside it, so the session can commit and push it and no other branch
         : request.Instance is { } instance && request.Run is { } token ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sindri/{WorkflowInstanceId.Of(instance).Value}/{token.Number}")
         : string.Empty;
 
@@ -211,7 +217,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return Done(new PolicyFiles([], from, to));
         }
 
-        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy)) : PolicyFiles.None);
+        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy, plan.Mechanism)) : PolicyFiles.None);
     }
 
     /// <inheritdoc/>

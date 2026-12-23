@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Aw.Sindri.Ui.Api;
@@ -56,15 +57,19 @@ public sealed partial class SindriApp : Application, IDisposable
 
         // One writer of the preferences for the whole app: the shell and Settings share it, so their writes queue.
         var preferences = new Preferences(platform.Preferences);
-        var clipboard = new AvaloniaClipboard(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
-        var launcher = EditorLauncher.OfProcess(new AvaloniaLauncher(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow));
+        // Copy, open-link and the pickers act on the top level the app shows in, which exists only once the app does.
+        SindriApp? app = null;
+        TopLevel? Top() => app?.TopLevel();
+        var clipboard = new AvaloniaClipboard(Top);
+        var launcher = EditorLauncher.OfProcess(new AvaloniaLauncher(Top));
 #pragma warning disable CA2000 // the shell view model keeps the client for the app's process
         var api = new SindriApiClient(Loopback(), platform.Token, clock, platform.Log);
         var stopper = new HttpSessionStopper(Loopback(), platform.Token);   // the shell view model keeps the stopper's client too
 #pragma warning restore CA2000
-        var folders = new AvaloniaFolderPicker(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
-        var files = new AvaloniaFilePicker(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
-        return new(new ShellViewModel(platform.Records, api, clock, preferences, clipboard, platform.Motion, new WindowPorts(launcher, files, folders, new WebSocketTerminalConnector(platform.Token), stopper) { EvolutionReport = platform.EvolutionReport, Starter = platform.Starter, Log = platform.Log }), preferences, platform, clock);
+        var folders = new AvaloniaFolderPicker(Top);
+        var files = new AvaloniaFilePicker(Top);
+        app = new(new ShellViewModel(platform.Records, api, clock, preferences, clipboard, platform.Motion, new WindowPorts(launcher, files, folders, new WebSocketTerminalConnector(platform.Token), stopper) { EvolutionReport = platform.EvolutionReport, Starter = platform.Starter, Log = platform.Log }), preferences, platform, clock);
+        return app;
     }
 
     /// <summary>Stops reading the single instance's messages (the app's exit does; a test that starts the app calls it).</summary>
@@ -79,6 +84,18 @@ public sealed partial class SindriApp : Application, IDisposable
 
     /// <summary>The shell the app was built over; null for the theme-only app.</summary>
     internal ShellViewModel? Shell { get; }
+
+    /// <summary>
+    /// The top level the app shows in, which Copy, open-link and the pickers act on: the desktop's main window, or the top
+    /// level that holds a single-view head's one view. Null while nothing is shown.
+    /// </summary>
+    /// <returns>The top level, or null.</returns>
+    internal TopLevel? TopLevel() => ApplicationLifetime switch
+    {
+        IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow,
+        ISingleViewApplicationLifetime single => Avalonia.Controls.TopLevel.GetTopLevel(single.MainView),
+        _ => null,
+    };
 
     /// <summary>The head's adapters, or null for the theme-only app.</summary>
     internal SindriPlatform? Platform { get; }
@@ -117,12 +134,23 @@ public sealed partial class SindriApp : Application, IDisposable
             if (OperatingSystem.IsMacOS())
             {
                 AddWallMenu(Shell);
+                AddMateMenu(Shell);
             }
 
             // Started on the UI thread, so the view models' awaits come back to it. Its failure is observed there: logged,
             // then the app ends with FailedExitCode.
             _ = Open(desktop, Shell, _preferences, platform).ContinueWith(
                 opened => Fail(desktop, platform, opened.Exception),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted,
+                TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        else if (Shell is not null && _preferences is not null && Platform is { } head && ApplicationLifetime is ISingleViewApplicationLifetime single)
+        {
+            // A head with one view (a phone): the same shell with no window, tray or second launch. It can't end itself, so a
+            // failure is logged and then shown in the view's place.
+            _ = Show(single, Shell, _preferences, head).ContinueWith(
+                shown => Fail(single, head, shown.Exception),
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted,
                 TaskScheduler.FromCurrentSynchronizationContext());
@@ -145,6 +173,25 @@ public sealed partial class SindriApp : Application, IDisposable
         window.Show();
         ShellOpened(desktop, window, shell);
         await shell.Run(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    // The one view of a single-view head: the shell view with Settings in its slot, then the shell follows.
+    private async Task Show(ISingleViewApplicationLifetime single, ShellViewModel shell, Preferences preferences, SindriPlatform platform)
+    {
+        var settings = await Settings(shell, preferences, platform).ConfigureAwait(true);
+        await shell.Restore(CancellationToken.None).ConfigureAwait(true);
+        var view = new ShellView { DataContext = shell };
+        view.SettingsSlot.Content = new SettingsView { DataContext = settings };
+        SettingsTheme.Follow(view, settings);
+        single.MainView = view;
+        await shell.Run(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static void Fail(ISingleViewApplicationLifetime single, SindriPlatform platform, AggregateException? failure)
+    {
+        var cause = (failure?.InnerException ?? failure)?.GetType().Name ?? "unknown";
+        StartFailedLog.Shown(platform.Log, cause);
+        single.MainView = new StartFailedView(cause);
     }
 
     // The code and the exception's type only: its message and stack can carry paths and payloads.

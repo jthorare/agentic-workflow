@@ -56,6 +56,20 @@ public sealed class LinearIssueEditOutcomeTests
         Assert.Equal("Saved in Linear; Sindri shows it after the next sync.", sheet.StatusLine);
     }
 
+    // why: with a failed event record the store has the edit and no sync brings the event, so "shows after the next sync" would be untrue (#5485)
+    [Fact]
+    public async Task A_record_warning_says_linear_has_it_and_not_to_save_it_again()
+    {
+        var sheet = await _f.Opened(Token);
+        var served = LinearIssueEditFixture.Change("applied-store-failed");
+        _f.Server.QueueLinearChange(served with { Body = served.Body.Replace("SND-LINEAR-013", "SND-LEDGER-002", StringComparison.Ordinal) });
+        _f.Pick("State", "In Review");
+
+        await sheet.Save(Token);
+
+        Assert.Equal(("Saved in Linear, but Sindri couldn't record it. Don't save it again.", false, false), (sheet.StatusLine, sheet.HasChanges, sheet.IsLocked));
+    }
+
     [Fact]
     public async Task An_already_applied_answer_says_linear_has_the_change()
     {

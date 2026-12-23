@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Testing;
@@ -29,13 +30,13 @@ internal static class HomeScenarios
         ("home", "fixture"), ("home", "empty"), ("home", "after-cursor"), ("home", "snoozed"),
         ("home", "session-repo"),
         ("home-rows-id", "row-by-id-encoded"), ("home-rows-id", "unknown-row-404"), ("home-rows-id", "session-dm-no-body"), ("home-rows-id", "decision"), ("home-rows-id", "decision-session-fenced"),
-        (ActSlug, "clarified"), (ActSlug, "cannot-answer"), (ActSlug, "no-version"), (ActSlug, "evidence-moved"), (ActSlug, "session-refused"),
+        (ActSlug, "clarified"), (ActSlug, "cannot-answer"), (ActSlug, "no-version"), (ActSlug, "evidence-moved"), (ActSlug, "session"),
         ("home-done", "done-list"),
         ("home-rank-id", "rank-explain"), ("home-rank-id", "unknown-row-404"),
     ];
 
     // The scenarios whose view holds the decision (issue 5251).
-    private static readonly HashSet<string> _decisions = new(StringComparer.Ordinal) { "decision", "decision-session-fenced", "clarified", "cannot-answer", "no-version", "evidence-moved", "session-refused" };
+    private static readonly HashSet<string> _decisions = new(StringComparer.Ordinal) { "decision", "decision-session-fenced", "clarified", "cannot-answer", "no-version", "evidence-moved", "session" };
 
     // A question a lane asked through aw-meta: its version is the time it was asked, so the goldens hold no ledger sequence.
     private static HomeRow DecisionRow() => HomeFixture.Row(Decision, position: 9) with
@@ -90,6 +91,8 @@ internal static class HomeScenarios
         _ = services.RemoveAll<IHomeDecisionSource>();
         _ = services.RemoveAll<IMetaTeamReader>();
         _ = services.AddSingleton<IMetaTeamReader>(new FakeMetaTeamReader(MetaTeamRead.NoTeam(NoMeta)));
+        _ = services.RemoveAll<IMetaOwnerAnswerer>();
+        _ = services.AddSingleton<IMetaOwnerAnswerer>(new FakeMetaOwnerAnswerer { Failure = SindriErrors.HomeActionRefused.With("aw-meta is not on the PATH; nothing was recorded") });   // why: a golden never runs the box's real aw-meta
         _ = services.RemoveAll<HomeSourceBoard>();
         _ = services.AddSingleton(static provider =>
         {
@@ -139,7 +142,13 @@ internal static class HomeScenarios
     private static async Task<string> Act(GoldenHost host, string scenario)
     {
         var human = ItemScenarios.Human(host);
-        var read = JsonNode.Parse((await host.Http.Ask(Get(DecisionRoute, human))).Body)!;   // why: the view holds the decision
+        string readBody;
+        using (AsHuman())   // why: a session run reads the decision as the owner: a launched session's repo header (the fixture map's) doesn't name the decision's repo, so the session's own read has no ask
+        {
+            readBody = (await host.Http.Ask(Get(DecisionRoute, ItemScenarios.Human(host)))).Body;
+        }
+
+        var read = JsonNode.Parse(readBody)!;   // why: the view holds the decision
         var expect = read["ask"]!["expect"]!.DeepClone().AsObject();   // why: a decision has an ask
         if (scenario == "evidence-moved")
         {
@@ -152,6 +161,6 @@ internal static class HomeScenarios
             body["expect"] = expect;
         }
 
-        return (await host.Http.Ask(Post(DecisionRoute + "/act", body.ToJsonString(), scenario == "session-refused" ? ItemScenarios.Session("demo") : human))).Body;
+        return (await host.Http.Ask(Post(DecisionRoute + "/act", body.ToJsonString(), scenario == "session" ? ItemScenarios.Session("demo") : human))).Body;
     }
 }

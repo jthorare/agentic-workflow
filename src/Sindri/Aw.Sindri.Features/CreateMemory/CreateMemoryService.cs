@@ -27,6 +27,11 @@ internal sealed class CreateMemoryService(IMemoryStore store, ITextScrubber scru
             return name.Error;
         }
 
+        if (ReservedMemoryNames.Refusal(_callers, name.Value) is { } refused)
+        {
+            return refused;
+        }
+
         var memory = new MemoryInfo(name.Value, string.IsNullOrWhiteSpace(request.Description) ? null : _scrubber.Scrub(request.Description.Trim()), _callers.Current?.Actor ?? "service:host", _time.GetUtcNow());
         var created = await _store.Create(memory, cancellationToken).ConfigureAwait(false);
         return created.IsError ? created.Error : new CreateMemoryResponse(MemoryView.From(memory, 0));

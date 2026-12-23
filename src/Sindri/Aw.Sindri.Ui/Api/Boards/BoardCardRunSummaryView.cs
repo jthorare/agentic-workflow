@@ -7,10 +7,32 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Error">Why the run failed or was cancelled, or null.</param>
 /// <param name="StartedAt">When the run started.</param>
 /// <param name="EndedAt">When the run ended, or null while in flight.</param>
+/// <param name="WaitingQuestion">The redacted question when the run's live skill session waits on the owner, or null.</param>
+/// <param name="LaunchSession">The live workflow launch session ref ('&lt;agent&gt;/snd-&lt;launchId&gt;'), or null.</param>
+/// <param name="CurrentStepId">The currently active (or stopped) workflow node id, or null.</param>
+/// <param name="CurrentStepTitle">The human-readable title of <paramref name="CurrentStepId"/>, or null.</param>
+/// <param name="CurrentStepStartedAt">When the active step started, or null.</param>
+/// <param name="CompletedSteps">How many workflow steps have completed, or null.</param>
+/// <param name="TotalSteps">Total number of workflow steps, or null.</param>
+/// <param name="LastActivityAt">When the run's live agent session last reported activity/heartbeat, or null.</param>
+/// <param name="StaleAfterSeconds">Seconds of quiet after <paramref name="LastActivityAt"/> before the chip flags the run stale, or null.</param>
+/// <param name="Steps">Compact ordered workflow steps for the detail panel progress strip, or null.</param>
+/// <param name="LockWait">The lock the live session's test run is queued for, or null.</param>
 internal sealed record BoardCardRunSummaryView(
     string RunId,
     string Workflow,
     string Status,
     string? Error = null,
     DateTimeOffset? StartedAt = null,
-    DateTimeOffset? EndedAt = null);
+    DateTimeOffset? EndedAt = null,
+    string? WaitingQuestion = null,
+    string? LaunchSession = null,
+    string? CurrentStepId = null,
+    string? CurrentStepTitle = null,
+    DateTimeOffset? CurrentStepStartedAt = null,
+    int? CompletedSteps = null,
+    int? TotalSteps = null,
+    DateTimeOffset? LastActivityAt = null,
+    int? StaleAfterSeconds = null,
+    IReadOnlyList<BoardCardRunStepView>? Steps = null,
+    BoardCardLockWaitView? LockWait = null);

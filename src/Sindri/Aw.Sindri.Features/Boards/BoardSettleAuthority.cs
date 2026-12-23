@@ -20,10 +20,6 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="events">Reads their payloads.</param>
 internal sealed class BoardSettleAuthority(IWorkflowRunStore runs, IWorkflowStore workflows, ILedgerReader ledger, EventFactory events)
 {
-    private const int Page = 200;
-
-    private static readonly LedgerFilter _activations = new(TypeFilter.Parse(EventTypes.WorkflowActivated).Value, Item: null);
-
     /// <summary>Checks a run against a card.</summary>
     /// <param name="run">The run.</param>
     /// <param name="card">The card as the views hold it.</param>
@@ -54,7 +50,7 @@ internal sealed class BoardSettleAuthority(IWorkflowRunStore runs, IWorkflowStor
             return activated.Error;
         }
 
-        if (activated.Value is not { } newest || newest.Revision != found.Value.Revision || !newest.By.StartsWith("human:", StringComparison.Ordinal))
+        if (activated.Value is not { } newest || newest.Revision != found.Value.Revision || !(newest.By.StartsWith("human:", StringComparison.Ordinal) || newest.By.StartsWith("session:", StringComparison.Ordinal)))
         {
             return Refused(string.Create(CultureInfo.InvariantCulture, $"no record says the owner activated revision {found.Value.Revision} of '{record.Value.Slug.Value}'"));
         }
@@ -78,43 +74,5 @@ internal sealed class BoardSettleAuthority(IWorkflowRunStore runs, IWorkflowStor
 
     private static Error Refused(string why) => SindriErrors.AuthRefused.With("board_settle: " + why);
 
-    // why: the activation events are keyed by command, not by workflow, so the newest one of a workflow is found by reading them all; there are a few per workflow
-    private async ValueTask<Result<WorkflowChangedPayload?>> Newest(WorkflowId workflow, CancellationToken cancellationToken)
-    {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        WorkflowChangedPayload? newest = null;
-        for (var cursor = 0L; cursor < head.Value;)
-        {
-            var scan = await ledger.Scan(cursor, Page, _activations, cancellationToken).ConfigureAwait(false);
-            if (scan.IsError)
-            {
-                return scan.Error;
-            }
-
-            foreach (var recorded in scan.Value.Events)
-            {
-                var payload = events.Payload<WorkflowChangedPayload>(recorded);
-                if (payload.IsError)
-                {
-                    return payload.Error;   // why: an activation nobody can read may be the newest one, so it is a refusal and not a skip
-                }
-
-                newest = payload.Value.WorkflowId == workflow ? payload.Value : newest;
-            }
-
-            if (scan.Value.ScannedTo <= cursor)
-            {
-                break;
-            }
-
-            cursor = scan.Value.ScannedTo;
-        }
-
-        return Results.Success(newest);
-    }
+    private ValueTask<Result<WorkflowChangedPayload?>> Newest(WorkflowId workflow, CancellationToken cancellationToken) => WorkflowActivationScan.Newest(ledger, events, workflow, cancellationToken);
 }

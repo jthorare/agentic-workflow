@@ -42,6 +42,29 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
             : $"{type}:{run.Value}:{node.Value}";
     }
 
+    /// <summary>The question the node of <paramref name="answer"/> asked and nobody answered, else null. The ledger alone says so: an 'ask_owner' node stays 'running' while it waits (issue 5813).</summary>
+    /// <param name="answer">The run, node and item.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The question, null, or a failed read's error.</returns>
+    public async ValueTask<Result<AskedQuestion?>> Open(GraphAnswer answer, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        var asked = await ledger.ByKey(Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
+        var answered = await ledger.ByKey(Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
+        if (asked.IsError || answered.IsError)
+        {
+            return asked.IsError ? asked.Error : answered.Error;
+        }
+
+        if (asked.Value is null || answered.Value is not null)
+        {
+            return (AskedQuestion?)null;
+        }
+
+        var payload = events.Payload<WorkflowQuestionPayload>(asked.Value);
+        return payload.IsError ? payload.Error : new AskedQuestion(asked.Value.Sequence, payload.Value);
+    }
+
     /// <summary>Why the question of version <paramref name="expected"/> takes no answer any more: it is answered (SND-HOME-017), or the node asks another one (SND-HOME-018). Null when it is still the one that is asked.</summary>
     /// <param name="answer">The answer about to be delivered.</param>
     /// <param name="expected">The version the person saw: the ledger sequence of the question.</param>
@@ -75,7 +98,7 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
     /// <summary>The workflow that waits for the answer: null for a node outside a loop (the run's own workflow), else the batch child the item's question recorded.</summary>
     /// <param name="answer">The answer.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>The workflow's id or null, or SND-GRAPH-130 when the item asked nothing or is answered.</returns>
+    /// <returns>The workflow's id or null, or SND-GRAPH-130 when the item asked nothing. An answered item keeps its workflow: only that workflow can say whether this is the answer it took (issue 5659).</returns>
     public async ValueTask<Result<string?>> Batch(GraphAnswer answer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -99,18 +122,12 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
         var batch = row.Value is { } seen ? Results.Success(seen.BatchWorkflow) : await FromLedger(answer, cancellationToken).ConfigureAwait(false);
         return batch.IsError || batch.Value is not null
             ? batch
-            : SindriErrors.GraphNotWaiting.With($"'{answer.Node.Value}' asked nothing for item {item.ToString(CultureInfo.InvariantCulture)} (or it was answered already)");
+            : SindriErrors.GraphNotWaiting.With($"'{answer.Node.Value}' asked nothing for item {item.ToString(CultureInfo.InvariantCulture)}");
     }
 
-    // The batch workflow the item's 'workflow.question' names, or null when it asked nothing or its 'workflow.answered' is there.
+    // The batch workflow the item's 'workflow.question' names, or null when it asked nothing.
     private async ValueTask<Result<string?>> FromLedger(GraphAnswer answer, CancellationToken cancellationToken)
     {
-        var answered = await ledger.ByKey(Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
-        if (answered.IsError || answered.Value is not null)
-        {
-            return answered.IsError ? answered.Error : (string?)null;
-        }
-
         var asked = await ledger.ByKey(Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
         if (asked.IsError || asked.Value is null)
         {

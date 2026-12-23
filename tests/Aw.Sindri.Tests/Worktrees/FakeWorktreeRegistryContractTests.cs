@@ -34,8 +34,9 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         var access = new WorktreeAccess(new FixedCallerContextAccessor(caller), new FixedProfile());
         var inspector = new AllReclaimableInspector();
         var tracking = new NoOpTracking();
-        var removal = new TrackedWorktreeRemoval(worktrees, registry, inspector, tracking);
-        var service = new SweepWorktreesService(access, removal, registry, inspector, tracking, new NoOpPulls(), NullLogger<SweepWorktreesService>.Instance);
+        using var gate = new Features.Commands.CommandGateLock();
+        var removal = new TrackedWorktreeRemoval(worktrees, registry, inspector, tracking, new Features.Commands.CommandGateAccess(gate, TimeProvider.System), new WorktreeRemovals(TimeProvider.System));
+        var service = new SweepWorktreesService(access, removal, registry, inspector, new NoOpPulls(), NullLogger<SweepWorktreesService>.Instance);
 
         var result = await service.Handle(new SweepWorktreesRequest(Repo: null, Apply: true), ct);
 
@@ -57,6 +58,8 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
             registry.Damage("damaged mid-sweep");
             return ValueTask.FromResult(Results.Ok());
         }
+
+        public ValueTask<Result<Unit>> Reuse(string path, string branch, string baseCommit, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<string>> Root(string repo, CancellationToken cancellationToken) => throw new NotSupportedException();
 

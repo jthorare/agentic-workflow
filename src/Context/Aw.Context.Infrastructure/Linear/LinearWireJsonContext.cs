@@ -13,6 +13,7 @@ namespace Aw.Context.Infrastructure.Linear;
 [JsonSerializable(typeof(LinearReply<LinearIssueData>))]
 [JsonSerializable(typeof(LinearReply<LinearProbeData>))]
 [JsonSerializable(typeof(LinearReply<LinearViewerData>))]
+[JsonSerializable(typeof(LinearReply<LinearAssignedData>))]
 [JsonSerializable(typeof(LinearReply<LinearLookupsData>))]
 [JsonSerializable(typeof(LinearReply<LinearOrganizationData>))]
 [JsonSerializable(typeof(LinearReply<LinearIssueWriteData>))]

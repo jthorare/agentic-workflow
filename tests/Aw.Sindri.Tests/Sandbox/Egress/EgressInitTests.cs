@@ -20,6 +20,15 @@ public sealed class EgressInitTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void Only_metered_launches_forward_the_inference_socket()
+    {
+        var script = EgressInit.Render(_network with { InferencePort = 34211 }, "socat", "/dev/null");
+        Assert.Contains("TCP-LISTEN:34211,bind=127.0.0.1,fork,reuseaddr UNIX-CONNECT:/run/sindri/net/llm.sock", script, StringComparison.Ordinal);
+        Assert.Contains("alive \"$llm\"", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("llm.sock", EgressInit.Render(_network, "socat", "/dev/null"), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void NO_PROXY_names_loopback_so_the_sindri_port_skips_the_proxy()
     {
         var script = EgressInit.Render(_network, "socat", "/dev/null");

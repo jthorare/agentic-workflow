@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox.Credentials;
@@ -16,13 +17,13 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>Registers the launcher and its parts (API P10a, U7): the tmux and T3 hosts, the configured viewer, the launcher and the box-local setup.</summary>
-internal static class LauncherServiceCollectionExtensions
+internal static partial class LauncherServiceCollectionExtensions
 {
     internal static IServiceCollection AddSindriLauncher(this IServiceCollection services, Func<string, string?> environment, SindriSettings settings)
     {
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
-        return AddTerminalPanes(AddWorktrees(services, environment))
+        return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment, settings)
             .AddSingleton(static _ => new TmuxSessionHost(new TmuxHostOptions()))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
@@ -30,6 +31,7 @@ internal static class LauncherServiceCollectionExtensions
             .AddSingleton<IStartedSessions>(static sp => new StartedSessions(sp.GetRequiredService<ILedgerStore>(), sp.GetRequiredService<EventFactory>()))   // the start and the worktree remove share it (A7)
             .AddSingleton<IStartChoices>(static sp => new StartChoicesFile(sp.GetRequiredService<ISindriHome>()))
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))
+            .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>()))
             .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>()))
             .AddSingleton<NoSessionHost>()
             .AddSingleton(sp => T3Options(sp, environment))
@@ -40,18 +42,15 @@ internal static class LauncherServiceCollectionExtensions
             .AddSingleton<ILaunchStartup>(sp => new LaunchStartup(() => WarpSweep(sp, environment)))
             .AddSingleton<ITerminalViewer>(sp => new T3AwareViewer(Viewer(sp, environment), sp.GetRequiredService<T3SessionHost>()))
             .AddSingleton<IModelCatalog>(static _ => new ProbedModelCatalog(ProbedModelCatalog.Readers(static (program, arguments, cancellationToken) => ViewerProcess.Output(program, arguments, TimeSpan.FromSeconds(10), cancellationToken))))   // 10 s: 'agy models' queries its backend (~4 s)
-            .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
-            .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
-            .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>())
             .AddScoped<ILaunchProbes, LaunchProbeRecorder>()
             .AddScoped<LaunchStopEnd>()
             .AddSingleton(_ => Options(environment, settings))
             .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS())))
             .AddSingleton<IAgentTrust>(new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)))
-            .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))
+            .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchShutdown>(static sp => sp.GetRequiredService<Launcher>())
+            .AddSingleton<IContinuationGuard>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchSetup>(sp => new LauncherInit(new LauncherInitParts(sp.GetRequiredService<ReloadingAgentCatalog>(), Detection(sp, environment))
             {
                 BuiltinHash = BuiltinHash,
@@ -61,14 +60,29 @@ internal static class LauncherServiceCollectionExtensions
             }));
     }
 
+    /// <summary>What each agent spent and whether it hit its limit.</summary>
+    private static IServiceCollection AddUsage(IServiceCollection services, Func<string, string?> environment, SindriSettings settings) => services
+            .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
+            .AddSingleton<ICodexLimits>(new CodexLimits(CodexSessionRoots(environment, settings)))
+            .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
+            .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>());
+
     /// <summary>The launch's worktrees (the profile's strategy) and the host commit for a session whose clone's git metadata is read-only.</summary>
     private static IServiceCollection AddWorktrees(IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton<Core.Worktrees.ILaunchWorktrees>(sp => LaunchWorktreesFor(sp, environment))
         .AddSingleton<Core.Worktrees.IHostGitCommit>(static _ => new Worktrees.HostGitCommit());
 
+    /// <summary>The Centralized Mate's one launch: its secret's hash goes in the launch secrets folder, where the launch files check it (Boards PR 8).</summary>
+    private static IServiceCollection AddMateLaunch(IServiceCollection services) => services
+        .AddSingleton<IMateScanIndexFactory>(static sp => new Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))   // the watch's scan scratch files (issue 5730)
+        .AddSingleton<IMateCursorStore>(static sp => new Mate.FileMateCursorStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "cursor.json")))
+        .AddSingleton<IMateLaunch>(static sp => new MateLaunchRegistry(sp.GetRequiredService<LauncherOptions>()))
+        .AddSingleton<IMateStarter>(static sp => new MateStarter(new MateFolder(sp.GetRequiredService<ISindriHome>()), sp.GetRequiredService<IMateLaunch>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<Core.Connections.IEnvironmentReader>(), sp.GetRequiredService<ISessionHost>(), sp.GetRequiredService<IMateRexHost>(), sp.GetRequiredService<IProfileSource>()));
+
     /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
     private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
-        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions()))
+        .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions(), sp.GetRequiredService<IMateRexHost>()))
         .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>()));
 
     private static LauncherOptions Options(Func<string, string?> environment, SindriSettings settings) => new(settings.Home)
@@ -93,6 +107,7 @@ internal static class LauncherServiceCollectionExtensions
         return new LauncherParts(catalog, HostFor, sp.GetRequiredService<ITerminalViewer>(), sp.GetRequiredService<LauncherOptions>(), sp.GetRequiredService<TimeProvider>())
         {
             OtherHosts = [t3],
+            Processes = sp.GetService<IProcessTable>(),
             BuiltinHash = builtinHash,
             Approved = Approved(sp),
             ReviewCredentialVariables = ReviewCredentials(sp),
@@ -103,19 +118,10 @@ internal static class LauncherServiceCollectionExtensions
             Worktrees = sp.GetRequiredService<Core.Worktrees.ILaunchWorktrees>(),
             Prepare = sp.GetService<IWorkspacePrepare>(),   // null when nothing registers the host-side prepare: a Step starts with whatever its worktree holds
             Sandbox = sp.GetService<ISandboxLaunch>(),   // null only in a test host; the product always registers a sandbox step (bubblewrap, Seatbelt or the refusing one)
+            SandboxModeFor = SandboxModeFor(sp),
             IsLive = LaunchIsLive(sp),
-            EndLive = async (launch, cancellationToken) =>
-            {
-                var scope = sp.CreateAsyncScope();
-                try
-                {
-                    await scope.ServiceProvider.GetRequiredService<LaunchStopEnd>().EndIfLive(launch, cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    await scope.DisposeAsync().ConfigureAwait(false);
-                }
-            },
+            EndLive = LaunchEndLive(sp),
+            Interrupting = sp.GetRequiredService<LaunchLiveness>().Interrupting,
             Usage = name => sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>().GetValueOrDefault(name),
         };
     }
@@ -262,13 +268,19 @@ internal static class LauncherServiceCollectionExtensions
         return self is null || string.Equals(Path.GetFileNameWithoutExtension(self), "dotnet", StringComparison.OrdinalIgnoreCase) ? "sindri" : self;
     }
 
+    // The owner's Codex sessions, then the separate agent home's.
+    private static string[] CodexSessionRoots(Func<string, string?> environment, SindriSettings settings) =>
+        [
+            Path.Combine(LauncherStartup.NonEmpty(environment("CODEX_HOME")) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"), "sessions"),
+            $"{AgentHomes.For(settings.Home, AgentId.From("codex"))}/sessions",
+        ];
+
     /// <summary>The usage readers over the CLIs' own transcript directories: where the CLIs write by default, or where their own variables point, and the separate agent homes a separate-login launch writes to.</summary>
     private static Dictionary<string, IUsageReader> UsageReaders(Func<string, string?> environment, SindriSettings settings)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var claude = LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) ?? Path.Combine(home, ".claude");
-        var codex = LauncherStartup.NonEmpty(environment("CODEX_HOME")) ?? Path.Combine(home, ".codex");
-        IUsageReader[] readers = [new ClaudeCodeUsage(Path.Combine(claude, "projects"), [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(Path.Combine(codex, "sessions"), [$"{AgentHomes.For(settings.Home, AgentId.From("codex"))}/sessions"]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
+        IUsageReader[] readers = [new ClaudeCodeUsage(Path.Combine(claude, "projects"), [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(CodexSessionRoots(environment, settings)[0], [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
         return readers.ToDictionary(static r => r.Name, StringComparer.Ordinal);
     }
 

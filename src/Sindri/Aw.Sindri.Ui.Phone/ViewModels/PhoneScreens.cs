@@ -1,0 +1,177 @@
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>
+/// Which screen shows behind the lock: one the person opened (the list, the form, a question), or the link's own. Every way into and out of the form empties
+/// its password.
+/// </summary>
+internal sealed partial class PhoneScreens
+{
+    private readonly PhonePorts _ports;
+    private readonly PhoneBook _book;
+    private readonly LinkSession _session;
+    private readonly LinkScreens _link;
+    private readonly ComputersViewModel _computers;
+    private ObservableObject? _opened;
+
+    /// <summary>The screens, starting at the list.</summary>
+    /// <param name="ports">The head's ports.</param>
+    /// <param name="book">The saved computers.</param>
+    /// <param name="session">The link.</param>
+    /// <param name="openLock">Opens the lock's settings.</param>
+    internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock)
+    {
+        (_ports, _book, _session) = (ports, book, session);
+        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent));
+        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
+        (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
+        ShowComputers();
+    }
+
+    /// <summary>Gets or sets who is told that another screen shows.</summary>
+    internal Action? Listener { get; set; }
+
+    /// <summary>Gets the screen.</summary>
+    internal ObservableObject Screen => _opened ?? _link.Screen ?? _computers;
+
+    /// <summary>Shows the list.</summary>
+    internal void ShowComputers()
+    {
+        _session.Password.Clear();
+        Fill();
+        Open(_computers);
+    }
+
+    /// <summary>Shows a screen over everything else.</summary>
+    /// <param name="screen">The screen.</param>
+    internal void Open(ObservableObject screen)
+    {
+        _opened = screen;
+        Listener?.Invoke();
+    }
+
+    /// <summary>The app left: a password that is typed or under way is gone. A sign-in that was using it is stopped, and its form waits with the other fields filled.</summary>
+    /// <returns>Ends when the sign-in stopped.</returns>
+    internal async Task Leave()
+    {
+        _session.Password.Clear();
+        if (_session is { IsSigningInWithPassword: true, Current: { } computer })
+        {
+            ShowForm(FormMode.Password, computer);
+            await _session.Stop().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>The lock closed every link: a screen that followed one that was never up has nothing to show any more.</summary>
+    internal void Locked()
+    {
+        if (_opened is null && !_session.WasConnected)
+        {
+            ShowComputers();
+        }
+    }
+
+    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside);
+
+    private void SeenSetAside()
+    {
+        _book.SeenSetAside();
+        Fill();
+    }
+
+    private ComputerRow Row(SavedComputer saved)
+    {
+        var (line, tone) = ComputerLine.For(saved, _session.StateOf(saved.Computer.Id), _ports.Clock.GetLocalNow());
+        return new ComputerRow(saved.Computer.Name, line, tone, new PhoneCommand(() => Tap(saved)));
+    }
+
+    private Task Tap(SavedComputer saved)
+    {
+        if (_computers.IsEditing)
+        {
+            ShowForm(FormMode.Edit, saved.Computer);
+            return Task.CompletedTask;
+        }
+
+        if (!saved.HasKey)
+        {
+            ShowForm(FormMode.Password, saved.Computer);
+            return Task.CompletedTask;
+        }
+
+        return Start(saved.Computer, _session.Connect);
+    }
+
+    private Task Start(Computer computer, Func<Task> call)
+    {
+        _session.Pick(computer);
+        return Go(call);
+    }
+
+    // Shows the link's screen, makes one call and, when that ended with nothing to show, goes back to the list.
+    private async Task Go(Func<Task> call)
+    {
+        _opened = null;
+        _link.Restart();
+        Follow();
+        await call().ConfigureAwait(true);
+        Follow();
+        if (_opened is null && !_session.WasConnected && _session.State.Phase == LinkPhase.Idle)
+        {
+            ShowComputers();
+        }
+    }
+
+    private void Follow()
+    {
+        _link.Follow();
+        Listener?.Invoke();
+    }
+
+    private async Task Stop()
+    {
+        ShowComputers();
+        await _session.Stop().ConfigureAwait(true);
+        Fill();
+    }
+
+    private void OnLink(ComputerId id)
+    {
+        var state = _session.StateOf(id);
+        if (state.Phase == LinkPhase.Connected)
+        {
+            _book.NoteConnected(id, _ports.Clock.GetUtcNow());
+        }
+        else if (KeyWorks(state) is { } works)
+        {
+            _book.NoteKey(id, works);
+            if (state.InstallChange?.Now is { } other)
+            {
+                _book.NoteKeyOnInstall(id, other);
+            }
+        }
+
+        Fill();
+        Follow();
+    }
+
+    private PasswordTrace Sent(Computer computer) => (_book.Find(computer.Id)?.PasswordWentOut, _session.StartedWithPassword) switch
+    {
+        (true, true) => PasswordTrace.Sent,
+        (true, false) => PasswordTrace.MaybeSent,
+        _ => PasswordTrace.None,
+    };
+
+    // What a link's state proves about this phone's key on the computer, or null.
+    private static bool? KeyWorks(LinkState state) => state switch
+    {
+        { Phase: LinkPhase.CheckingSindri or LinkPhase.OpeningPort or LinkPhase.Pairing } => true,
+        { Failure: LinkFailure.KeyRejected } => false,
+        { Failure: LinkFailure.KeyRejectedAfterInstall or LinkFailure.SindriNotInstalled or LinkFailure.SindriNotRunning or LinkFailure.RemoteOff } => true,
+        { Failure: LinkFailure.ComputerChanged or LinkFailure.AccessEnded or LinkFailure.ForwardingRefused } => true,
+        _ => null,
+    };
+}

@@ -1255,6 +1255,11 @@ Aw.Context.Core.Extract.IRepoReader.Changes(Aw.Context.Core.Engine.ContextRepo! 
 Aw.Context.Core.Extract.IRepoReader.Head(Aw.Context.Core.Engine.ContextRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Context.Core.Extract.IRepoReader.ListFiles(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Context.Core.Extract.IRepoReader.ReadBatch(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, System.Collections.Generic.IReadOnlyList<string!>! paths, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Extract.RepoFile!>!>!>
+Aw.Context.Core.Extract.FileTake
+Aw.Context.Core.Extract.FileTake.FileTake(int maxChars, System.Action<string!, string?>! take) -> void
+Aw.Context.Core.Extract.FileTake.MaxChars.get -> int
+Aw.Context.Core.Extract.FileTake.Take.get -> System.Action<string!, string?>!
+Aw.Context.Core.Extract.IRepoReader.ReadEach(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, System.Collections.Generic.IReadOnlyList<string!>! paths, Aw.Context.Core.Extract.FileTake! take, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Context.Core.Extract.IRepoReader.Read(Aw.Context.Core.Engine.ContextRepo! repo, string! commit, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Context.Core.Extract.LabelHow
 Aw.Context.Core.Extract.LabelHow.<Clone>$() -> Aw.Context.Core.Extract.LabelHow!
@@ -9333,6 +9338,7 @@ Aw.Context.Core.Sync.IExternalRecordFeeds.For(Aw.Context.Core.Engine.ContextSett
 Aw.Context.Core.Engine.SlackSource.Workspace.get -> string?
 Aw.Context.Core.Engine.SlackSource.Workspace.init -> void
 Aw.Context.Core.Records.IRecordStore.Count(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Records.SourceCounts!>!>
+Aw.Context.Core.Records.IRecordStore.RecordCount(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Context.Core.Records.SourceCounts
 Aw.Context.Core.Records.SourceCounts.<Clone>$() -> Aw.Context.Core.Records.SourceCounts!
 Aw.Context.Core.Records.SourceCounts.Chunks.get -> int
@@ -10288,9 +10294,13 @@ const Aw.Context.Core.Engine.PageRules.MaxNameLength = 80 -> int
 const Aw.Context.Core.Engine.PageRules.MaxPages = 200 -> int
 Aw.Context.Core.Engine.ContextRepo.Pages.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.PagePin!>!
 Aw.Context.Core.Engine.ContextRepo.Pages.init -> void
+Aw.Context.Core.Engine.ContextRepo.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Engine.ContextRepo.LivingDocs.init -> void
 Aw.Context.Core.Engine.PageSlugs
 Aw.Context.Core.Engine.ProfileRepoEntry.Pages.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.PagePin!>?
 Aw.Context.Core.Engine.ProfileRepoEntry.Pages.init -> void
+Aw.Context.Core.Engine.ProfileRepoEntry.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Context.Core.Engine.ProfileRepoEntry.LivingDocs.init -> void
 static Aw.Context.Core.Engine.PageSlugs.Of(string? name) -> string!
 static Aw.Context.Core.Engine.PageSlugs.Unique(string! slug, System.Collections.Generic.ISet<string!>! taken) -> string!
 Aw.Context.Core.Concepts.PinScope
@@ -11299,6 +11309,10 @@ Aw.Context.Core.Records.PullFacts.HeadRef.get -> string?
 Aw.Context.Core.Records.PullFacts.HeadRef.init -> void
 Aw.Context.Core.Records.PullFacts.HeadRepo.get -> string?
 Aw.Context.Core.Records.PullFacts.HeadRepo.init -> void
+Aw.Context.Core.Records.PullFacts.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Context.Core.Records.PullFacts.Labels.init -> void
+Aw.Context.Core.Records.PullFacts.Comments.get -> int?
+Aw.Context.Core.Records.PullFacts.Comments.init -> void
 override Aw.Context.Core.Records.PullFacts.ToString() -> string!
 static Aw.Context.Core.Records.PullFacts.operator !=(Aw.Context.Core.Records.PullFacts? left, Aw.Context.Core.Records.PullFacts? right) -> bool
 static Aw.Context.Core.Records.PullFacts.operator ==(Aw.Context.Core.Records.PullFacts? left, Aw.Context.Core.Records.PullFacts? right) -> bool
@@ -11306,7 +11320,7 @@ override Aw.Context.Core.Records.PullFacts.GetHashCode() -> int
 override Aw.Context.Core.Records.PullFacts.Equals(object? obj) -> bool
 Aw.Context.Core.Records.PullFacts.Equals(Aw.Context.Core.Records.PullFacts? other) -> bool
 Aw.Context.Core.Records.PullFacts.<Clone>$() -> Aw.Context.Core.Records.PullFacts!
-Aw.Context.Core.Records.PullFacts.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, out string? HeadSha, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, out bool? Mergeable, out string? HeadRef, out string? HeadRepo) -> void
+Aw.Context.Core.Records.PullFacts.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, out string? HeadSha, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, out bool? Mergeable, out string? HeadRef, out string? HeadRepo, out System.Collections.Generic.IReadOnlyList<string!>? Labels, out int? Comments) -> void
 Aw.Context.Core.Records.StoredRecord.Deconstruct(out Aw.Context.Core.Sources.RecordKey Key, out Aw.Context.Core.Sources.SourceId Source, out Aw.Context.Core.Sources.RecordKind Kind, out Aw.Context.Core.Engine.ContextRepoName? Repo, out Aw.Context.Core.Records.AudienceKey? Audience, out string! Title, out string? Url, out string? Author, out Aw.Context.Core.Records.RecordState? State, out string? StateRaw, out System.DateTimeOffset? CreatedAt, out System.DateTimeOffset? UpdatedAt, out System.DateTimeOffset? ClosedAt, out Aw.Context.Core.Sources.SourceVersion Version, out string! TextHash, out string! Ruleset, out bool Blocked, out System.DateTimeOffset? RemovedAt, out System.DateTimeOffset SyncedAt, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordLink!>! Links, out string? Health, out System.DateOnly? DueAt, out string? Description, out Aw.Context.Core.Records.PullFacts? Pull) -> void
 Aw.Context.Core.Records.StoredRecord.Pull.get -> Aw.Context.Core.Records.PullFacts?
 Aw.Context.Core.Records.StoredRecord.Pull.init -> void
@@ -11331,7 +11345,7 @@ Aw.Context.Core.Sync.RecordItem.Pull.get -> Aw.Context.Core.Records.PullFacts?
 Aw.Context.Core.Sync.RecordItem.Pull.init -> void
 Aw.Context.Core.Records.StoredRecord.StoredRecord(Aw.Context.Core.Sources.RecordKey Key, Aw.Context.Core.Sources.SourceId Source, Aw.Context.Core.Sources.RecordKind Kind, Aw.Context.Core.Engine.ContextRepoName? Repo, Aw.Context.Core.Records.AudienceKey? Audience, string! Title, string? Url, string? Author, Aw.Context.Core.Records.RecordState? State, string? StateRaw, System.DateTimeOffset? CreatedAt, System.DateTimeOffset? UpdatedAt, System.DateTimeOffset? ClosedAt, Aw.Context.Core.Sources.SourceVersion Version, string! TextHash, string! Ruleset, bool Blocked, System.DateTimeOffset? RemovedAt, System.DateTimeOffset SyncedAt, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordLink!>! Links, string? Health = null, System.DateOnly? DueAt = null, string? Description = null, Aw.Context.Core.Records.PullFacts? Pull = null) -> void
 Aw.Context.Core.Records.ReviewedCommit.ReviewedCommit(string! Login, string! Commit, int? NewCommits, string? State = null) -> void
-Aw.Context.Core.Records.PullFacts.PullFacts(System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, string? HeadSha, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, bool? Mergeable = null, string? HeadRef = null, string? HeadRepo = null) -> void
+Aw.Context.Core.Records.PullFacts.PullFacts(System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, string? HeadSha, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, bool? Mergeable = null, string? HeadRef = null, string? HeadRepo = null, System.Collections.Generic.IReadOnlyList<string!>? Labels = null, int? Comments = null) -> void
 Aw.Context.Core.Linear.ILinearLookups
 Aw.Context.Core.Linear.ILinearLookups.Fetch(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamLookups!>!>!>
 Aw.Context.Core.Linear.ILinearLookups.FetchWorkspaceUrlKey(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
@@ -12902,3 +12916,43 @@ Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.get -> System.Collections.Ge
 Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.init -> void
 Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.get -> Aw.Context.Core.Sources.RecordKey?
 Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.init -> void
+Aw.Context.Core.Linear.ILinearAssignments
+Aw.Context.Core.Linear.ILinearAssignments.Open(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearAssignmentSet!>!>
+Aw.Context.Core.Linear.LinearAssignedIssue
+Aw.Context.Core.Linear.LinearAssignedIssue.<Clone>$() -> Aw.Context.Core.Linear.LinearAssignedIssue!
+Aw.Context.Core.Linear.LinearAssignedIssue.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Identifier, out string! Title, out string? StateName, out string! StateType) -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.Equals(Aw.Context.Core.Linear.LinearAssignedIssue? other) -> bool
+Aw.Context.Core.Linear.LinearAssignedIssue.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearAssignedIssue.Id.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.Identifier.get -> string!
+Aw.Context.Core.Linear.LinearAssignedIssue.Identifier.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.LinearAssignedIssue(Aw.Context.Core.Sources.ExternalId Id, string! Identifier, string! Title, string? StateName, string! StateType) -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.StateName.get -> string?
+Aw.Context.Core.Linear.LinearAssignedIssue.StateName.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.StateType.get -> string!
+Aw.Context.Core.Linear.LinearAssignedIssue.StateType.init -> void
+Aw.Context.Core.Linear.LinearAssignedIssue.Title.get -> string!
+Aw.Context.Core.Linear.LinearAssignedIssue.Title.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet
+Aw.Context.Core.Linear.LinearAssignmentSet.<Clone>$() -> Aw.Context.Core.Linear.LinearAssignmentSet!
+Aw.Context.Core.Linear.LinearAssignmentSet.Deconstruct(out Aw.Context.Core.Sources.ExternalId Workspace, out Aw.Context.Core.Sources.ExternalId Viewer, out string! WorkspaceKey, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearAssignedIssue!>! Issues) -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.Equals(Aw.Context.Core.Linear.LinearAssignmentSet? other) -> bool
+Aw.Context.Core.Linear.LinearAssignmentSet.Issues.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearAssignedIssue!>!
+Aw.Context.Core.Linear.LinearAssignmentSet.Issues.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.LinearAssignmentSet(Aw.Context.Core.Sources.ExternalId Workspace, Aw.Context.Core.Sources.ExternalId Viewer, string! WorkspaceKey, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearAssignedIssue!>! Issues) -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.Viewer.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearAssignmentSet.Viewer.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.Workspace.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearAssignmentSet.Workspace.init -> void
+Aw.Context.Core.Linear.LinearAssignmentSet.WorkspaceKey.get -> string!
+Aw.Context.Core.Linear.LinearAssignmentSet.WorkspaceKey.init -> void
+override Aw.Context.Core.Linear.LinearAssignedIssue.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearAssignedIssue.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearAssignedIssue.ToString() -> string!
+override Aw.Context.Core.Linear.LinearAssignmentSet.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearAssignmentSet.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearAssignmentSet.ToString() -> string!
+static Aw.Context.Core.Linear.LinearAssignedIssue.operator !=(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
+static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
+static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
+static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool

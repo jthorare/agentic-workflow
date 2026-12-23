@@ -13,7 +13,7 @@ public sealed class RemoteLastSeenTests
     {
         var clock = new FakeTimeProvider(KnownInstants.Epoch);
         var seen = new RemoteLastSeen(clock);
-        var (phone, laptop) = (Aw.Sindri.Core.Remote.DeviceId.From("dev_" + new string('1', 32)), Aw.Sindri.Core.Remote.DeviceId.From("dev_" + new string('2', 32)));
+        var (phone, laptop) = (Core.Remote.DeviceId.From("dev_" + new string('1', 32)), Core.Remote.DeviceId.From("dev_" + new string('2', 32)));
         var minute = TimeSpan.FromMinutes(1);
 
         var first = seen.Due(phone, minute);

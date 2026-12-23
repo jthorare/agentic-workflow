@@ -131,6 +131,11 @@
           "Avalonia.Skia": "12.1.4"
         }
       },
+      "BouncyCastle.Cryptography": {
+        "type": "Transitive",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
+      },
       "CycleDetection": {
         "type": "Transitive",
         "resolved": "2.0.0",
@@ -530,6 +535,9 @@
           "xunit.v3.runner.common": "[4.0.2]"
         }
       },
+      "aw-executor-stdio": {
+        "type": "Project"
+      },
       "aw-forge-fake": {
         "type": "Project",
         "dependencies": {
@@ -677,7 +685,7 @@
           "Aw.Redaction": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]",
-          "YamlDotNet": "[18.1.0, 18.1.0]"
+          "YamlDotNet": "[18.1.2, 18.1.2]"
         }
       },
       "aw.embeddings": {
@@ -758,7 +766,7 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
           "SkiaSharp": "[3.119.4, 3.119.4]",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]",
-          "YamlDotNet": "[18.1.0, 18.1.0]"
+          "YamlDotNet": "[18.1.2, 18.1.2]"
         }
       },
       "aw.kernel": {
@@ -823,6 +831,31 @@
       "aw.redaction": {
         "type": "Project"
       },
+      "aw.remotelink.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
+      "aw.remotelink.features": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.remotelink.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "SSH.NET": "[2026.0.1, 2026.0.1]"
+        }
+      },
       "aw.sindri.core": {
         "type": "Project",
         "dependencies": {
@@ -852,7 +885,7 @@
           "Microsoft.CodeAnalysis.CSharp": "[5.9.0, 5.9.0]",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
           "ModelContextProtocol.Core": "[2.2.0, 2.2.0]",
-          "YamlDotNet": "[18.1.0, 18.1.0]"
+          "YamlDotNet": "[18.1.2, 18.1.2]"
         }
       },
       "aw.sindri.toolkit": {
@@ -870,6 +903,16 @@
           "Avalonia.Themes.Fluent": "[12.1.4, 12.1.4]",
           "Aw.Kernel": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.sindri.ui.phone": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.4, 12.1.4]",
+          "Avalonia.Fonts.Inter": "[12.1.4, 12.1.4]",
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Aw.Sindri.Ui": "[1.0.0, )"
         }
       },
       "aw.sindri.workflows": {
@@ -1179,6 +1222,16 @@
         "resolved": "3.119.4",
         "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
+      "SSH.NET": {
+        "type": "CentralTransitive",
+        "requested": "[2026.0.1, 2026.0.1]",
+        "resolved": "2026.0.1",
+        "contentHash": "74/nnq/n7EZLGLsUTt4aEE+/iet3B6ahi2iFfXgRXb6rNAvxsxLwbhLZ6lzITfAEB1vkmuAI3gXxOp2HcUMa2g==",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "2.7.0",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
+        }
+      },
       "Temporalio": {
         "type": "CentralTransitive",
         "requested": "[1.20.0, 1.20.0]",
@@ -1201,9 +1254,9 @@
       },
       "YamlDotNet": {
         "type": "CentralTransitive",
-        "requested": "[18.1.0, 18.1.0]",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
+        "requested": "[18.1.2, 18.1.2]",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }

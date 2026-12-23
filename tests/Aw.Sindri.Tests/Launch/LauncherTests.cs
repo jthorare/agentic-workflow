@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
@@ -73,6 +74,37 @@ public sealed class LauncherTests : IDisposable
         _ = await launcher.Stop(request.Launch, CancellationToken.None);
 
         Expect.Equal(request.Launch, Assert.Single(ended));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StopAll_marks_the_session_interrupted_before_it_stops_it_and_takes_the_mark_back_when_the_stop_fails(bool stopFails)
+    {
+        var marks = new List<(bool On, int Live)>();
+        ISessionHost host = stopFails ? new StopFailsHost(_host) : _host;
+        var launcher = new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, _viewer, Options, _clock)
+        {
+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
+            Interrupting = (_, on) => marks.Add((on, _host.LiveCount)),
+        });
+        _ = await Drive(launcher.Launch(A.LaunchRequest().Build(), CancellationToken.None));
+
+        var ended = await launcher.StopAll(CancellationToken.None);
+
+        Assert.Equal(stopFails ? 0 : 1, ended);
+        (bool, int)[] expected = stopFails ? [(true, 1), (false, 1)] : [(true, 1)];
+        Assert.Equal(expected, marks);
+    }
+
+    [Fact]
+    public async Task A_continue_is_refused_when_the_host_cant_say_whether_the_session_is_gone()
+    {
+        var origin = NodeRunAddress.Of(WorkflowRunId.From("triage@1:1"), NodeId.From("bugfix"));
+
+        var refusal = await Make().Refusal(origin.Launch(), origin, CancellationToken.None);
+
+        Assert.Contains("can't say", refusal, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -261,6 +293,19 @@ public sealed class LauncherTests : IDisposable
         _ = await Make().Launch(request, CancellationToken.None);
 
         Expect.True(_host.Started.Single().Argv.Any(static a => a.EndsWith("This is the build step, block agent.", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_graph_node_launch_omits_the_sindri_item_seed_and_keeps_the_step_seed()
+    {
+        var node = NodeRunAddress.Of(WorkflowRunId.From("stage-todo-design@6:1"), NodeId.From("design_scoped"));
+        var request = A.LaunchRequest().InDirectory(_home).Unattended(Step() with { Brief = "/system-design (the text in $AW_SINDRI_RUN_DIR/brief.json)" }).Build() with { Node = node };
+
+        _ = await Make().Launch(request, CancellationToken.None);
+
+        var argv = _host.Started.Single().Argv;
+        Expect.True(argv.Contains("This is the build step, block agent. /system-design (the text in $AW_SINDRI_RUN_DIR/brief.json)", StringComparer.Ordinal));
+        Expect.True(!argv.Any(static a => a.Contains("sindri_item", StringComparison.Ordinal)));
     }
 
     [Fact]

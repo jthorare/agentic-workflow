@@ -26,7 +26,10 @@ public sealed class RemoteHost : IAsyncLifetime
     /// <summary>The human's token this host holds.</summary>
     public HumanToken Token { get; } = new("token-of-this-start");
 
-    public int RemotePort { get; } = FreePort();
+    public int RemotePort { get; } = TestPort.Free();
+
+    /// <summary>The paired-device store in place of the SQLite one, for a test that makes a read fail.</summary>
+    internal IPairedDeviceStore? Store { get; init; }
 
     public WebApplication App => _app ?? throw new InvalidOperationException("the host isn't started");
 
@@ -41,7 +44,8 @@ public sealed class RemoteHost : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => RemotePort.ToString(CultureInfo.InvariantCulture), _ => null }, Token, MapEchoSocket);
+        _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => RemotePort.ToString(CultureInfo.InvariantCulture), _ => null }, Token, MapEchoSocket,
+            services => _ = Store is null ? services : services.AddSingleton(Store));
         InstallId = (await _app.Services.GetRequiredService<IPairedDeviceStore>().InstallKey(CancellationToken.None)).Value;
         Owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
         // why: no cookie container and no redirects, so a test sees exactly the headers it sent and the ones that came back
@@ -85,7 +89,7 @@ public sealed class RemoteHost : IAsyncLifetime
         var store = App.Services.GetRequiredService<IPairedDeviceStore>();
         var number = Interlocked.Increment(ref _devices).ToString(CultureInfo.InvariantCulture);
         var (code, credential) = ($"test-code-{number}", $"test-credential-{number}-of-this-host");
-        _ = (await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, ct)).Value;
+        _ = (await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, "human:cli", ct)).Value;
         var device = (await store.Pair(RemoteSecrets.Hash(code), RemoteSecrets.Hash(credential), name, ct)).Value.Device ?? throw new InvalidOperationException("the test code didn't pair");
         return (device.Id, credential);
     }
@@ -127,7 +131,7 @@ public sealed class RemoteHost : IAsyncLifetime
     // Test routes: an echo socket and a write that are open to a paired device by metadata, and a read nobody marked.
     private static void MapEchoSocket(WebApplication app)
     {
-        _ = app.MapPost("/sindri/test/write", static () => Results.Ok()).WithMetadata(Aw.Sindri.Host.Remote.RemoteAllowed.Instance);
+        _ = app.MapPost("/sindri/test/write", static () => Results.Ok()).WithMetadata(Host.Remote.RemoteAllowed.Instance);
         _ = app.MapGet("/sindri/test/unmarked", static () => Results.Ok());
         _ = app.MapGet("/sindri/test/echo", async context =>
         {
@@ -143,13 +147,6 @@ public sealed class RemoteHost : IAsyncLifetime
 
                 await socket.SendAsync(buffer.AsMemory(0, read.Count), WebSocketMessageType.Text, endOfMessage: true, context.RequestAborted);
             }
-        }).WithMetadata(Aw.Sindri.Host.Remote.RemoteAllowed.Instance);
-    }
-
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
+        }).WithMetadata(Host.Remote.RemoteAllowed.Instance);
     }
 }

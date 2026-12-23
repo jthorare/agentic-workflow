@@ -14,6 +14,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _decisions = card.Decisions ?? [];
         _latestRun = card.LatestRun;
+        AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
@@ -90,6 +91,7 @@ internal sealed partial class BoardCardViewModel
 
     private void Draw(BoardPrStatusView? pr, string column, string title, (int Sessions, int Worktrees) work, IReadOnlyList<string>? rexBlocks)
     {
+        ForgetMoveOf(Column, column);
         (_pr, Column) = (pr, column);
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
         Bucket = BoardBucket.Of(pr?.Radar);
@@ -115,6 +117,7 @@ internal sealed partial class BoardCardViewModel
 
         Name = BuildName();
         RaiseComputed();
+        RefreshRunProgress();
         RefreshQuickAction();
     }
 
@@ -146,10 +149,12 @@ internal sealed partial class BoardCardViewModel
         : string.Empty;
 
     private string WaitingStatusLine() =>
-        _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
+        HasWaitingQuestion ? $"Waiting for you: {WaitingQuestion}"
+        : IsRunWaiting ? "Waiting for you"
+        : _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
             ? "Waiting for you"
         : IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)
-            ? (RexBlock is { Length: > 0 } ? $"Waiting for you · {RexBlock}" : "Waiting for you")
+            ? "Waiting for you"
         : string.Empty;
 
     private string BuildIdleOrPrStatusLine()
@@ -166,7 +171,7 @@ internal sealed partial class BoardCardViewModel
 
         if (SessionCount > 0)
         {
-            return RexBlock is { Length: > 0 } ? $"Agent working · {RexBlock}" : $"Agent working · {Labels.BoardSessions(SessionCount)}";
+            return $"Agent working · {Labels.BoardSessions(SessionCount)}";
         }
 
         return _pr is null ? string.Empty : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";
@@ -175,8 +180,7 @@ internal sealed partial class BoardCardViewModel
     private string SessionStatusLine()
     {
         var stateWord = IsActive ? "running" : "idle";
-        var prefix = ProviderLabel.Length > 0 ? $"{ProviderLabel} {stateWord}" : (IsActive ? "Agent running" : "Agent idle");
-        return RexBlock is { Length: > 0 } ? $"{prefix} · {RexBlock}" : prefix;
+        return ProviderLabel.Length > 0 ? $"{ProviderLabel} {stateWord}" : (IsActive ? "Agent running" : "Agent idle");
     }
 
 #pragma warning disable CA1822, MA0041 // fixed words and states are properties because the view binds them
@@ -207,8 +211,8 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The Move menu accessible name.</summary>
     public string MoveToName => Labels.BoardMoveToName;
 
-    /// <summary>Why a PR-only or live-session card can't be moved.</summary>
-    public string PinnedTip => IsSessionOnly ? Labels.BoardSessionPinnedTip : Labels.BoardPinnedTip;
+    /// <summary>Why a live-session card can't be moved; empty for draggable cards.</summary>
+    public string PinnedTip => IsSessionOnly ? Labels.BoardSessionPinnedTip : string.Empty;
 #pragma warning restore CA1822, MA0041
 
     private List<BoardChip> BuildChips()
@@ -230,7 +234,16 @@ internal sealed partial class BoardCardViewModel
         }
 
         AddDetailChips(chips);
+        var beforePr = chips.Count;
         AddPrChips(chips);
+        if (IsDoneColumn)
+        {
+            // why: merged work has nothing left to fix or review, so no red or amber chip says otherwise
+            var kept = chips[beforePr..].Where(static c => c.Tone is not (BoardTone.Error or BoardTone.Waiting)).ToList();
+            chips.RemoveRange(beforePr, chips.Count - beforePr);
+            chips.AddRange(kept);
+        }
+
         return [.. chips.DistinctBy(static c => c.Text, StringComparer.Ordinal)];
     }
 
@@ -275,5 +288,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
 }

@@ -57,7 +57,7 @@ public abstract class PairedDeviceStoreContract
     public async Task The_minted_code_pairs_a_device_that_is_found_by_its_token_hash()
     {
         var store = Create();
-        var minted = (await store.Mint("code-1", _life, Token)).Value;
+        var minted = (await store.Mint("code-1", _life, "session:launch:LCH-1", Token)).Value;
 
         var attempt = (await store.Pair("code-1", "token-1", "phone", Token)).Value;
         var found = (await store.FindByToken("token-1", Token)).Value;
@@ -65,6 +65,7 @@ public abstract class PairedDeviceStoreContract
         Expect.True(attempt.Device is not null);
         Expect.Equal(attempt.Device, found);
         Expect.Equal(("phone", true), (found?.Name, found?.RevokedAt is null));
+        Expect.Equal("session:launch:LCH-1", found?.PairedBy);   // the list shows who let the device in
         Expect.Equal(found?.PairedAt + RemoteSecrets.DeviceIdle, found?.ExpiresAt);
         Expect.True(minted.ExpiresAt > found?.PairedAt);
         Expect.Equal(attempt.Device, (await store.Devices(Token)).Value.Single());
@@ -76,7 +77,7 @@ public abstract class PairedDeviceStoreContract
     public async Task A_code_pairs_one_device_only()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
         _ = await store.Pair("code-1", "token-1", "phone", Token);
 
         var again = (await store.Pair("code-1", "token-2", "laptop", Token)).Value;
@@ -90,7 +91,7 @@ public abstract class PairedDeviceStoreContract
     public async Task Many_attempts_with_the_same_code_at_once_pair_exactly_one_device()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
 
         var attempts = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(async () => (await store.Pair("code-1", "token-" + i.ToString(CultureInfo.InvariantCulture), "device " + i.ToString(CultureInfo.InvariantCulture), Token)).Value, Token)));
 
@@ -102,7 +103,7 @@ public abstract class PairedDeviceStoreContract
     public async Task Wrong_codes_however_many_never_stop_the_right_code_from_pairing()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
 
         for (var attempt = 0; attempt < 25; attempt++)
         {
@@ -119,7 +120,7 @@ public abstract class PairedDeviceStoreContract
     public async Task A_device_unused_for_30_days_is_no_longer_live_and_a_use_moves_the_30_days()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
         var device = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device ?? throw new InvalidOperationException("the code didn't pair");
         Advance(TimeSpan.FromDays(29));
         _ = await store.Touch(device.Id, Token);
@@ -141,7 +142,7 @@ public abstract class PairedDeviceStoreContract
     public async Task A_code_stops_pairing_when_its_life_is_over()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
         Advance(_life);
 
         var late = (await store.Pair("code-1", "token-1", "phone", Token)).Value;
@@ -150,11 +151,26 @@ public abstract class PairedDeviceStoreContract
     }
 
     [Fact]
+    public async Task Asking_whether_a_code_pairs_reads_the_same_rule_and_uses_nothing_up()
+    {
+        var store = Create();
+        Expect.True(!(await store.Pairs("code-1", Token)).Value);
+        _ = await store.Mint("code-1", _life, Owner, Token);
+        _ = await store.Mint("code-2", _life, Owner, Token);
+
+        Expect.True(!(await store.Pairs("code-1", Token)).Value);   // replaced
+        Expect.True(!(await store.Pairs("wrong", Token)).Value);
+        Expect.True((await store.Pairs("code-2", Token)).Value);
+        Expect.True((await store.Pair("code-2", "token-2", "laptop", Token)).Value.Device is not null);
+        Expect.True(!(await store.Pairs("code-2", Token)).Value);   // used
+    }
+
+    [Fact]
     public async Task A_new_code_retires_the_one_before_it()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
-        _ = await store.Mint("code-2", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
+        _ = await store.Mint("code-2", _life, Owner, Token);
 
         var old = (await store.Pair("code-1", "token-1", "phone", Token)).Value;
         var current = (await store.Pair("code-2", "token-2", "laptop", Token)).Value;
@@ -177,7 +193,7 @@ public abstract class PairedDeviceStoreContract
     public async Task A_revoked_device_is_still_found_but_is_not_live_and_the_first_revoke_stands()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
         var device = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device ?? throw new InvalidOperationException("the code didn't pair");
         Advance(TimeSpan.FromMinutes(1));
 
@@ -208,7 +224,7 @@ public abstract class PairedDeviceStoreContract
     public async Task A_touch_records_when_the_device_was_last_seen()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
         var device = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device ?? throw new InvalidOperationException("the code didn't pair");
         Advance(TimeSpan.FromMinutes(3));
 
@@ -222,7 +238,7 @@ public abstract class PairedDeviceStoreContract
     public async Task A_touch_after_the_revoke_changes_nothing()
     {
         var store = Create();
-        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-1", _life, Owner, Token);
         var device = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device ?? throw new InvalidOperationException("the code didn't pair");
         _ = await store.Revoke(device.Id, Owner, Token);
         Advance(TimeSpan.FromMinutes(3));

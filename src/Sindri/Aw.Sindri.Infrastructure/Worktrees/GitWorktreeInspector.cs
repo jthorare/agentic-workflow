@@ -47,7 +47,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             return new WorktreeState(Exists: false, Dirty: false, Merged: false);
         }
 
-        var status = await GitProcess.Run(worktree.Path, ["status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        // why no optional locks: a plain 'git status' locks the index to save what it refreshed; one that is cut off leaves 'index.lock' behind, and the next commit in that tree is refused
+        var status = await GitProcess.Run(worktree.Path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         var dirty = status.Exit != 0 || status.Output.Trim().Length > 0;
         return new WorktreeState(Exists: true, dirty, await Merged(worktree, cancellationToken).ConfigureAwait(false));
     }
@@ -98,6 +99,12 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             return null;   // why: clove's own remove counts a clone's unpushed commits (CloveWorktrees.Unsafe), and a folder that is gone holds none
         }
 
+        if (!Path.Exists(Path.Combine(worktree.Path, ".git")))
+        {
+            // why: 'git worktree remove' deletes '.git' first, so this is what one that was killed part-way leaves (issue 5497). Git can't check what is in it, so Sindri never deletes it.
+            return $"it is no longer a git worktree: its '.git' is gone, as a remove that was cut off part-way leaves it. {await BranchFacts(worktree, cancellationToken).ConfigureAwait(false)} The files left in the folder can't be checked: whether they hold uncommitted work is unknown (fix: look at what is left, delete the folder yourself, then run sindri worktree remove {worktree.Ref} again)";
+        }
+
         var upstream = await GitProcess.Run(worktree.Path, ["rev-parse", "--verify", "--quiet", "@{u}^{commit}"], cancellationToken).ConfigureAwait(false);
         string[] count = upstream.Exit == 0
             ? ["rev-list", "--count", "@{u}..HEAD"]
@@ -115,6 +122,38 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
         var where = upstream.Exit == 0 ? "its upstream branch does not hold" : "no remote branch and no main branch holds";
         return string.Create(CultureInfo.InvariantCulture, $"it has {commits} commit{(commits == 1 ? string.Empty : "s")} {where}; push them first");
+    }
+
+    // what the repo still knows of a leftover's branch; a fact git can't give is said as unknown, never as zero
+    private static async ValueTask<string> BranchFacts(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
+        var tip = await GitProcess.Run(worktree.RepoRoot, ["rev-parse", "--verify", "--quiet", "refs/heads/" + worktree.Branch + "^{commit}"], cancellationToken).ConfigureAwait(false);
+        var sha = tip.Output.Trim();
+        if (tip.Exit != 0 || sha.Length != 40)
+        {
+            return tip.Exit == 1
+                ? $"The branch {worktree.Branch} is gone from the repo, so its commits can't be looked up."
+                : $"Whether the branch {worktree.Branch} still exists is unknown: git did not say.";
+        }
+
+        var counted = await GitProcess.Run(worktree.RepoRoot, ["rev-list", "--count", "--ignore-missing", sha, "--not", .. _mains, "--remotes"], cancellationToken).ConfigureAwait(false);
+        return counted.Exit == 0 && int.TryParse(counted.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var commits)
+            ? string.Create(CultureInfo.InvariantCulture, $"The branch {worktree.Branch} still exists at {sha}, with {commits} commit{(commits == 1 ? string.Empty : "s")} that no remote branch and no main branch holds.")
+            : $"The branch {worktree.Branch} still exists at {sha}; how many of its commits no remote holds is unknown: git could not count them.";
+    }
+
+    public bool HasGit(string path) => Path.Exists(Path.Combine(path, ".git"));
+
+    public bool IsLeftover(string path)
+    {
+        try
+        {
+            return Directory.Exists(path) && !Path.Exists(Path.Combine(path, ".git")) && Directory.EnumerateFileSystemEntries(path).Any();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;   // boundary: a folder that can't be read is not called a leftover; git answers for it
+        }
     }
 
     public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken)
@@ -180,7 +219,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var claude = Path.Combine(repoRoot, ".claude", "worktrees");
         if (Directory.Exists(claude))
         {
-            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => d.TrimEnd('/')).Where(d => !IsTracked(d, tracked)))
+            // why: git lists a worktree by its real path, so a folder is keyed by its real path too; read through a checkout the profile names by a link, it would be listed a second time (issue 5446)
+            foreach (var folder in Directory.EnumerateDirectories(claude).Select(RealPath.Normal).Where(d => !IsTracked(d, tracked)))
             {
                 _ = found.TryAdd(folder, string.Empty);
             }
@@ -218,8 +258,19 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
     public async ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken)
     {
-        var status = await GitProcess.Run(path, ["status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         return status.Exit == 0 ? string.Join('\n', status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(10)) : string.Empty;
+    }
+
+    public async ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
+        var head = await GitProcess.Run(path, ["symbolic-ref", "--short", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
+        return head.Exit == 0 && head.Output.Trim().Length > 0 ? head.Output.Trim() : null;
     }
 
     public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)

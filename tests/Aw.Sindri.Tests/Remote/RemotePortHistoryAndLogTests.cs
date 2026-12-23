@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Remote;
@@ -12,6 +12,7 @@ using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -22,7 +23,7 @@ namespace Aw.Sindri.Tests.Remote;
 /// one for some seconds. And no log line holds a pair code, a credential, a socket ticket or a cookie.
 /// </summary>
 [Lane(TestLane.Integration)]
-public sealed class RemotePortHistoryAndLogTests
+public sealed partial class RemotePortHistoryAndLogTests
 {
     private const string ArrivedOn = "X-Test-Arrived-On";
     private static readonly HumanToken _token = new("token-of-this-start");
@@ -31,11 +32,8 @@ public sealed class RemotePortHistoryAndLogTests
     public async Task Every_port_that_was_ever_the_remote_one_refuses_an_unpaired_caller_with_the_human_token()
     {
         using var home = new TempHome();
-        var (first, taken) = (FreePort(), true);
-        await using var app = await CallerHost.Start(n => n == "AW_SINDRI_HOME" ? home.Path : null, _token, more: services => services
-            .AddSingleton<IStartupFilter>(new ArrivedOnFilter())
-            .AddSingleton<IRemoteListener>(sp => new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(),
-                new RemoteListenerOptions(first, Named: false, Taken: _ => taken))));
+        var (first, taken) = (TestPort.Free(), true);
+        await using var app = await Moving(home, first, () => taken);
         using var owner = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
 
         var fallback = await Turn(owner, "on");   // the first port is taken, so a free one serves
@@ -57,12 +55,58 @@ public sealed class RemotePortHistoryAndLogTests
         Assert.Equal(HttpStatusCode.OK, onSindris.Status);
     }
 
+    /// <summary>
+    /// The whole route table, asked by a caller that isn't paired and sends the human's token, on the port that is open now and on the one before it. The open routes
+    /// are a reviewed list: 'Golden/Remote/unpaired-routes.txt'. On macOS this is the only barrier between an Antigravity session and the remote port (its sandbox opens localhost).
+    /// </summary>
+    [Fact]
+    public async Task An_unpaired_caller_gets_nothing_but_the_listed_open_routes_on_the_current_and_the_former_remote_port()
+    {
+        using var home = new TempHome();
+        var (first, taken) = (TestPort.Free(), true);
+        await using var app = await Moving(home, first, () => taken);
+        using var owner = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
+        var former = await Turn(owner, "on");
+        _ = await Turn(owner, "off");
+        taken = false;
+        var current = await Turn(owner, "on");
+        Assert.NotEqual(former, current);
+        var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .SelectMany(static e => (e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods is { Count: > 0 } named ? named : ["GET", "POST", "DELETE"])
+                .Select(m => (Method: m, Route: "/" + (e.RoutePattern.RawText ?? string.Empty).TrimStart('/'), Open: e.Metadata.GetMetadata<RemoteOpen>() is not null)))
+            .Distinct().ToList();
+
+        Golden.Match(string.Join('\n', routes.Where(static r => r.Open).Select(static r => r.Method + " " + r.Route).Order(StringComparer.Ordinal)) + "\n",
+            typeof(RemotePortHistoryAndLogTests).Assembly, "Golden/Remote/unpaired-routes.txt", Normalization.None);
+        List<string> answered = [];
+        foreach (var (method, route, _) in routes.Where(static r => !r.Open))
+        {
+            foreach (var port in (int[])[current, former])
+            {
+                using var request = new HttpRequestMessage(new HttpMethod(method), Parameter.Replace(route, "1"));
+                foreach (var (name, value) in ((string, string)[])[.. CallerRequests.Human(_token.Value), (ArrivedOn, port.ToString(CultureInfo.InvariantCulture))])
+                {
+                    request.Headers.Add(name, value);
+                }
+
+                var answer = await owner.Ask(request);
+                if ((answer.Status, answer.Code) != (HttpStatusCode.Unauthorized, "SND-REMOTE-001"))
+                {
+                    answered.Add($"{method} {route} on the {(port == current ? "current" : "former")} port: {answer.Status} {answer.Code}");
+                }
+            }
+        }
+
+        Assert.True(routes.Count > 200, "the route table is the whole host's");
+        Assert.Empty(answered);
+    }
+
     [Fact]
     public async Task No_log_line_holds_a_code_a_credential_a_ticket_or_a_cookie()
     {
         using var home = new TempHome();
         using var logs = new ListLoggerFactory();
-        var port = FreePort();
+        var port = TestPort.Free();
         await using var app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => home.Path, RemotePorts.Variable => port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services => services.AddSingleton<ILoggerFactory>(logs));
         using var owner = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
@@ -92,6 +136,12 @@ public sealed class RemotePortHistoryAndLogTests
             secret => Assert.DoesNotContain(secret, lines, StringComparison.Ordinal));
     }
 
+    // A host whose remote port is 'first', or a free one while 'first' is taken, and where a request can say which local port it came in on.
+    private static Task<WebApplication> Moving(TempHome home, int first, Func<bool> taken) => CallerHost.Start(n => n == "AW_SINDRI_HOME" ? home.Path : null, _token, more: services => services
+        .AddSingleton<IStartupFilter>(new ArrivedOnFilter())
+        .AddSingleton<IRemoteListener>(sp => new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(),
+            new RemoteListenerOptions(first, Named: false, Taken: _ => taken()))));
+
     // Runs 'sindri remote on' or 'off' as the owner and answers the remote port the answer names.
     private static async Task<int> Turn(HttpClient owner, string way)
     {
@@ -106,12 +156,8 @@ public sealed class RemotePortHistoryAndLogTests
     private static string Text(Answer answer, string property) =>
         JsonDocument.Parse(answer.Body).RootElement.GetProperty(property).GetString() ?? throw new InvalidOperationException("no " + property + " in the answer");
 
-    private static int FreePort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
-    }
+    [GeneratedRegex(@"\{[^}]*\}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Parameter { get; }
 
     // Stands in for a connection Kestrel still holds on an old remote port: the request says which local port it came in on, before any of the pipeline runs.
     private sealed class ArrivedOnFilter : IStartupFilter

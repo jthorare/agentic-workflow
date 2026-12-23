@@ -75,6 +75,7 @@ public sealed class McpSurfaceTests
         // why: issue 2258 Part 1 (every verb for agents): an agent session builds, edits, validates, activates, pauses, archives, runs, re-runs and cancels workflows through the workflow_* tools; each write is desk class and names the launch as its actor (WriteAttributionTests); the requests are internal to Features, so they're named by full name
         "Aw.Sindri.Features.ActivateWorkflow.ActivateWorkflowRequest",
         "Aw.Sindri.Features.ApplyWorkflowOps.ApplyWorkflowOpsRequest",
+        "Aw.Sindri.Features.ArmWorkflowTimer.ArmWorkflowTimerRequest",
         "Aw.Sindri.Features.CancelWorkflowRun.CancelWorkflowRunRequest",
         "Aw.Sindri.Features.CreateWorkflow.CreateWorkflowRequest",
         "Aw.Sindri.Features.DeleteWorkflow.DeleteWorkflowRequest",
@@ -94,11 +95,15 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.LinkBoardCardRequest",
         "Aw.Sindri.Features.Boards.MoveBoardCardRequest",
         "Aw.Sindri.Features.Boards.ReopenBoardCardRequest",
+        "Aw.Sindri.Features.Boards.ArchiveBoardCardRequest",
         "Aw.Sindri.Features.Boards.SetBoardCardHandsOffRequest",
         // why: issue 5524 (Board Settings & Stage-to-Workflow Bindings): full human/agent parity for configuring stage workflow bindings and board auto-move via board_binding_* and board_settings_update MCP tools
         "Aw.Sindri.Features.Boards.SaveBoardBindingRequest",
         "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
         "Aw.Sindri.Features.Boards.SetBoardSettingsRequest",
+        "Aw.Sindri.Features.Boards.ArchiveBoardRequest",
+        // why: any agent may do anything against Sindri (owner rule): board_card_reply sends a card's reply as the session that calls it
+        "Aw.Sindri.Features.Boards.ReplyToCardRequest",
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];
