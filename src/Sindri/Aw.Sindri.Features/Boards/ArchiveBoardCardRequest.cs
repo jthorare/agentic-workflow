@@ -9,4 +9,11 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Card">The card's id.</param>
 /// <param name="Archived">True (the default) to remove it, false to restore it.</param>
 /// <param name="Version">The card version the caller saw; a card that moved on is SND-CARD-409. Null skips the check.</param>
-public sealed record ArchiveBoardCardRequest(string Card, bool Archived = true, long? Version = null) : ICommand<BoardCardResponse>;
+public sealed record ArchiveBoardCardRequest(string Card, bool Archived = true, long? Version = null) : ICommand<BoardCardResponse>, IClassifiedCommand
+{
+    /// <inheritdoc/>
+    public string Variant => Archived ? "remove" : "restore";
+
+    /// <inheritdoc/>
+    public bool CarriesProtectedFields => false;
+}

@@ -34,7 +34,7 @@ internal sealed class SkillPrResolver(IPullRequests? pulls, IForgeRepos? forgeRe
         }
 
         var view = await pulls.Get(link, cancellationToken).ConfigureAwait(false);
-        return Results.Success<string?>(view.IsSuccess && IsSameRepoPushTarget(link, view.Value) ? view.Value.HeadRef : null);
+        return Results.Success(view.IsSuccess && IsSameRepoPushTarget(link, view.Value) ? view.Value.HeadRef : null);
     }
 
     private async ValueTask<string?> ResolveLink(string repoPath, string prInput, CancellationToken cancellationToken)

@@ -27,7 +27,7 @@ internal sealed record PublicationEnd(string? Failure = null, string? Branch = n
             return new(Branch: PrClosed);
         }
 
-        return ask.SettledBy(state)
+        return state.Settled()
             ? new()
             : new(Failure: string.Create(CultureInfo.InvariantCulture, $"unpublished: {ask.Commit} did not reach PR #{ask.Number} in time (its head is {state.Head ?? "unreadable"}; push the fix to the PR's branch and run again)"));
     }

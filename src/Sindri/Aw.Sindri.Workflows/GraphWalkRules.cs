@@ -1,9 +1,12 @@
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Temporalio.Workflows;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
-/// <summary>The two rules that decide which node runs next, shared by the run's walk and a batch's walk of one item.</summary>
+/// <summary>The rules that decide which node runs next, shared by the run's walk and a batch's walk of one item.</summary>
 internal static class GraphWalkRules
 {
     /// <summary>Every edge into the node leaves a node that is already decided (ran or was skipped).</summary>
@@ -22,5 +25,26 @@ internal static class GraphWalkRules
     {
         var incoming = spec.Edges.Where(e => e.To == node.Id).ToList();
         return incoming.Count == 0 || incoming.Exists(e => taken.TryGetValue(e.From, out var branches) && branches.Contains(e.Output ?? "out", StringComparer.Ordinal));
+    }
+
+    /// <summary>A succeeded step that changed nothing leaves only by 'noChange'. A graph that goes on from the step but has no such edge would skip the rest and end succeeded, so the step fails instead.</summary>
+    /// <param name="spec">The spec.</param>
+    /// <param name="node">The node.</param>
+    /// <param name="outcome">What the node answered.</param>
+    /// <returns>The outcome, or the failure.</returns>
+    public static GraphBlockOutcome Routed(GraphSpec spec, GraphNode node, GraphBlockOutcome outcome)
+    {
+        if (outcome.Status != NodeRunStatus.Succeeded || outcome.Taken is not [RunSkillBlock.NoChangeOutcome])
+        {
+            return outcome;
+        }
+
+        var leaving = spec.Edges.Where(e => e.From == node.Id).ToList();
+        if (leaving.Count == 0 || leaving.Exists(static e => string.Equals(e.Output, RunSkillBlock.NoChangeOutcome, StringComparison.Ordinal)) || !Workflow.Patched("graph-nochange-edge"))
+        {
+            return outcome;
+        }
+
+        return outcome with { Status = NodeRunStatus.Failed, Taken = [], Error = "the step changed nothing and the graph has no 'noChange' edge from it, so every step after it would be skipped; add one (sindri wf edit)" };
     }
 }

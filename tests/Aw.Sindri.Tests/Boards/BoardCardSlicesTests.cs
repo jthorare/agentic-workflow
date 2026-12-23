@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -18,7 +19,13 @@ public sealed class BoardCardSlicesTests
 
     private static UpsertBoardCardService Upsert(BoardCardsHarness h) => new(h.Cards(), h.Boards.Slice.Callers);
 
-    private static GetBoardCardService Read(BoardCardsHarness h) => new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers);
+    private static GetBoardCardService Read(BoardCardsHarness h)
+    {
+        var none = new NoCardReplies();
+        var views = h.Boards.Views.Views;
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none);
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets));
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Work_with_no_ticket_gets_one_card_per_local_key()
@@ -127,7 +134,7 @@ public sealed class BoardCardSlicesTests
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
     }
 }

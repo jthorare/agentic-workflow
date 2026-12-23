@@ -25,7 +25,7 @@ public sealed class WorkflowTimer
     public const string Failed = "failed";
 
     /// <summary>The timer's id ('tmr_…'), made from the run, node, item and key.</summary>
-    public required string Id { get; init; }
+    public required WorkflowTimerId Id { get; init; }
 
     /// <summary>The run.</summary>
     public required WorkflowRunId Run { get; init; }

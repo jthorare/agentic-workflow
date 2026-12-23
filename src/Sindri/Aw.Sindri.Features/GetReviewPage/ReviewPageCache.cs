@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.GetReviewPage;
 
 /// <summary>
 /// The PR page's cache (spec §6.2 "Cache"): the page snapshot per head, and the head's list summary that the Reviews list reads (so a page read refreshes the row it came from).
-/// A page whose threads couldn't be read never replaces one of the same head that has them.
+/// A page whose threads couldn't be read shows those of the cached page of the same head, says when they were read, and doesn't replace that page.
 /// When the forge can't be reached the newest cached page answers with an offline note; with none cached the answer is SND-REVIEW-503.
 /// </summary>
 /// <param name="pages">The page snapshots.</param>
@@ -17,11 +17,14 @@ namespace Aw.Sindri.Features.GetReviewPage;
 /// <param name="clock">The clock.</param>
 internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summaries, IProjectorStatus status, TimeProvider clock)
 {
-    internal async ValueTask Save(ReviewPullRef pull, ReviewPageModel page, ReviewPageFacts facts, CancellationToken cancellationToken)
+    /// <summary>Caches the page and its head's list summary.</summary>
+    /// <returns>The page to show.</returns>
+    internal async ValueTask<ReviewPageModel> Save(ReviewPullRef pull, ReviewPageModel page, ReviewPageFacts facts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(facts);
-        if (facts.Threads.Ok || !await HasThreads(pull, facts.Pr.HeadSha, cancellationToken).ConfigureAwait(false))
+        var shown = facts.Threads.Ok ? null : await WithEarlierThreads(pull, page, cancellationToken).ConfigureAwait(false);
+        if (shown is null)
         {
             _ = await pages.Write(pull, page, cancellationToken).ConfigureAwait(false);
         }
@@ -29,15 +32,27 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
         var stored = await summaries.Read(pull, facts.Pr.HeadSha, cancellationToken).ConfigureAwait(false);
         var before = stored.IsSuccess ? stored.Value : null;
         _ = await summaries.Write(pull, KeepFirstSeen(before, Summary(page, facts, before?.RequiredOpen)), cancellationToken).ConfigureAwait(false);
+        return shown ?? page;
     }
 
-    // Whether the cached page of this head was built from threads that could be read.
-    private async ValueTask<bool> HasThreads(ReviewPullRef pull, string headSha, CancellationToken cancellationToken)
+    // The page with the threads of this head's cached page in its failed panel; null when that page has none that could be read either.
+    private async ValueTask<ReviewPageModel?> WithEarlierThreads(ReviewPullRef pull, ReviewPageModel page, CancellationToken cancellationToken)
     {
-        var cached = await pages.Read(pull, headSha, cancellationToken).ConfigureAwait(false);
-        return cached.IsSuccess && cached.Value is { } hit
-            && !hit.Page.Panels.Any(static p => string.Equals(p.Key, "conversation", StringComparison.Ordinal) && string.Equals(p.State, "error", StringComparison.Ordinal));
+        var cached = await pages.Read(pull, page.Pr.Head.Sha, cancellationToken).ConfigureAwait(false);
+        if (!cached.IsSuccess || cached.Value is not { } hit || hit.Page.Panels.FirstOrDefault(IsConversation) is not { State: not "error" } earlier)
+        {
+            return null;
+        }
+
+        var note = "threads from " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", couldn't read them again";
+        return page with
+        {
+            Panels = [.. page.Panels.Select(p => IsConversation(p) ? p with { Data = earlier.Data } : p)],   // why: it stays an error, so nothing marks old threads as fine
+            Strip = page.Panels.Any(IsConversation) ? [.. page.Strip, new ReviewPageStrip(earlier.Key, note)] : page.Strip,
+        };
     }
+
+    private static bool IsConversation(ReviewPagePanel panel) => string.Equals(panel.Key, "conversation", StringComparison.Ordinal);
 
     // A head whose CI roll-up hasn't changed keeps the time it was first summarised, so a page read doesn't restart "red for 3 d" on the Projects page (#4333).
     private static ReviewSummary KeepFirstSeen(ReviewSummary? before, ReviewSummary summary) =>

@@ -75,7 +75,7 @@ A step whose `run_skill` node sets `reportVersion: 1` also reads a `report` obje
 
 | `report.kind` | Use it when | Also required | What Sindri does |
 |---|---|---|---|
-| `done` | the work is finished and needs no code (expected behavior, already handled) | | finishes the step, runs nothing after it, leaves the card for the owner |
+| `done` | the work is finished and needs no code (expected behavior, already fixed) | | finishes the step, runs nothing after it, leaves the card for the owner |
 | `waiting` | the owner has to decide something | `question` | asks the owner |
 | `blocked` | something outside the run has to change first | `nextAction` | asks the owner |
 | `ready_local` | a change is committed locally and not published | `branch`, `commit` (full sha) | asks the owner |

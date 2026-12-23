@@ -74,14 +74,12 @@ internal static class BoardRunFormatting
 
     internal static string FormatRunningText(BoardCardRunSummaryView run, string wf, DateTimeOffset now, bool stale)
     {
+        var step = ActiveStepLabel(run);
         if (run.LockWait is { } wait)
         {
-            var queued = FormatElapsed(wait.Since, now);
-            var label = $"⏳ {LockWaitLabel(wait)}";
-            return queued.Length > 0 ? $"{label} · {queued} · {wf}" : $"{label} · {wf}";
+            return FormatQueuedText(wait, step, wf, now);
         }
 
-        var step = ActiveStepLabel(run);
         var elapsed = FormatElapsed(run.CurrentStepStartedAt ?? run.StartedAt, now);
         var activity = FormatChipActivityCue(ActivityAge(run, now), stale);
         if (step.Length == 0 && elapsed.Length == 0 && activity.Length == 0)
@@ -103,6 +101,14 @@ internal static class BoardRunFormatting
         }
 
         return string.Join(" · ", parts);
+    }
+
+    private static string FormatQueuedText(BoardCardLockWaitView wait, string step, string wf, DateTimeOffset now)
+    {
+        var target = step.Length > 0 ? step : wf;   // the step, as the running line names it
+        var queued = FormatElapsed(wait.Since, now);
+        var label = $"⏳ {LockWaitLabel(wait)}";
+        return queued.Length > 0 ? $"{label} · {queued} · {target}" : $"{label} · {target}";
     }
 
     private static string LockWaitLabel(BoardCardLockWaitView wait) =>

@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Host.Executor;
 using Microsoft.Extensions.Time.Testing;
-using Xunit;
 
 namespace Aw.Sindri.Tests.Executor;
 
