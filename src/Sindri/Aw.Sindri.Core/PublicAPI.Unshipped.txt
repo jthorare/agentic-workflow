@@ -12348,6 +12348,7 @@ override Aw.Sindri.Core.Profile.ProfileRole.ToString() -> string!
 static Aw.Sindri.Core.Profile.ProfileRole.operator !=(Aw.Sindri.Core.Profile.ProfileRole? left, Aw.Sindri.Core.Profile.ProfileRole? right) -> bool
 static Aw.Sindri.Core.Profile.ProfileRole.operator ==(Aw.Sindri.Core.Profile.ProfileRole? left, Aw.Sindri.Core.Profile.ProfileRole? right) -> bool
 Aw.Sindri.Core.Launch.ISessionNudges
+Aw.Sindri.Core.Launch.ISessionNudges.Busy(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launch.ISessionNudges.Send(Aw.Sindri.Core.Launch.LaunchId launch, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Launches.ILaunchFiles.MarkNudged(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> void
 Aw.Sindri.Core.Launches.ILaunchFiles.NudgedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
