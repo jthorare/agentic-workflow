@@ -56,7 +56,7 @@ internal sealed partial class PhoneView : UserControl
         if (keyboard > 0 && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
         {
             // why: the screen has its new height only after the next layout
-            Dispatcher.UIThread.Post(() => focused.BringIntoView(), DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(focused.BringIntoView, DispatcherPriority.Background);
         }
     }
 

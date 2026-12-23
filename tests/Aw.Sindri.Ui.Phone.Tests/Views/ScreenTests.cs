@@ -21,6 +21,9 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 public sealed class ScreenTests
 {
     private const double Finger = 44;
+
+    // The height a keyboard leaves in the typing tests.
+    private const double Left = 180;
     private const double Column = 600;
 
     // The Duo's screens in points, without the 85 on the right that iOS keeps for the time and the battery. "narrow" is the smallest iPhone width.
@@ -111,7 +114,7 @@ public sealed class ScreenTests
         Assert.Equal(0, PhoneView.Covered(state: null, keyboard));
     });
 
-    // The two screens of a folding phone are the shortest there are, and the keyboard takes about 40% of them.
+    // On the Duo a keyboard of 40% leaves these two boxes clear without any scrolling. So the keyboard here leaves less than they need, to put them under it.
     [Theory]
     [InlineData("duo-closed", "Host")]
     [InlineData("duo-closed", "Port")]
@@ -125,11 +128,11 @@ public sealed class ScreenTests
         Assert.True(typing.Focus());
         Dispatcher.UIThread.RunJobs();
 
-        var keyboard = height * 0.4;
-        view.Fit(default, keyboard);
+        Assert.True(typing.TranslatePoint(default, window)!.Value.Y + typing.Bounds.Height > Left);
+        view.Fit(default, height - Left);
         Dispatcher.UIThread.RunJobs();
 
-        AssertAbove(typing, window, height - keyboard);
+        AssertAbove(typing, window, Left);
         window.Close();
     });
 
@@ -140,16 +143,15 @@ public sealed class ScreenTests
     {
         var (width, height) = _poses[pose];
         var (window, view) = OpenForm(width, height);
-        var keyboard = height * 0.4;
         Assert.True(Box(view, "Host").Focus());
-        view.Fit(default, keyboard);
+        view.Fit(default, height - Left);
         Dispatcher.UIThread.RunJobs();
 
         var next = Box(view, "Port");
         Assert.True(next.Focus(NavigationMethod.Tab));
         Dispatcher.UIThread.RunJobs();
 
-        AssertAbove(next, window, height - keyboard);
+        AssertAbove(next, window, Left);
         window.Close();
     });
 
@@ -169,7 +171,7 @@ public sealed class ScreenTests
     private static void AssertAbove(TextBox box, Window window, double edge)
     {
         var top = box.TranslatePoint(default, window)!.Value.Y;
-        Assert.True(top >= 0 && top + box.Bounds.Height <= edge, $"the box is at {top} to {top + box.Bounds.Height}, and the keyboard starts at {edge}");
+        Assert.True(top >= 0 && top + box.Bounds.Height <= edge, string.Create(CultureInfo.InvariantCulture, $"the box is at {top} to {top + box.Bounds.Height}, and the keyboard starts at {edge}"));
     }
 
     private static Window Open(string name, string pose = "duo-closed")
