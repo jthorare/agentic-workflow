@@ -90,8 +90,8 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
         public ValueTask<Result<LedgerAppend>> Reject(string code, LeaseGrant grant, CancellationToken cancellationToken) => held.Reject(code, grant, cancellationToken);
 
         // why: both transports are synchronous under the attempt lock, so holding the lock proves no sender of this attempt is left
-        public ValueTask<Result<LedgerAppend>> Release(LeaseGrant grant, CancellationToken cancellationToken) =>
-            held.Reconcile(new ReplyInspection(Human: true, Inspected: true, static (_, _, _) => ValueTask.FromResult(true)), grant, cancellationToken);
+        public ValueTask<Result<LedgerAppend>> Release(string by, LeaseGrant grant, CancellationToken cancellationToken) =>
+            held.Reconcile(new ReplyInspection(by, Inspected: true, static (_, _, _) => ValueTask.FromResult(true)), grant, cancellationToken);
 
         public void Dispose() => held.Dispose();
     }

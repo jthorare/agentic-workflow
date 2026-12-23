@@ -32,8 +32,9 @@ public interface ICardReplyAttempt : IDisposable
     public ValueTask<Result<LedgerAppend>> Reject(string code, LeaseGrant grant, CancellationToken cancellationToken);
 
     /// <summary>Frees the destination of an uncertain send after someone checked the conversation. Nothing is sent.</summary>
+    /// <param name="by">The actor who releases it, recorded on the event.</param>
     /// <param name="grant">The held lease.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The append.</returns>
-    public ValueTask<Result<LedgerAppend>> Release(LeaseGrant grant, CancellationToken cancellationToken);
+    public ValueTask<Result<LedgerAppend>> Release(string by, LeaseGrant grant, CancellationToken cancellationToken);
 }
