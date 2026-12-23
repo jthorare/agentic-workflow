@@ -13,6 +13,9 @@ namespace Aw.Sindri.Ui.Platform;
 /// </summary>
 internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false, TimeSpan? limit = null) : ITerminalConnector
 {
+    // why: a forwarded port can take the call and never answer; past this it is a drop, not a wait without end
+    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(15);
+
     /// <inheritdoc />
     public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
     {
@@ -21,6 +24,8 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
         var socket = new ClientWebSocket();
 #pragma warning restore CA2000
         socket.Options.CollectHttpResponseDetails = true;
+        using var soon = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        soon.CancelAfter(limit ?? _limit);
         try
         {
             var scheme = string.Equals(api.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws";
@@ -32,15 +37,20 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
                 socket.Options.SetRequestHeader("X-Sindri-Token", held);
             }
 
-            await socket.ConnectAsync(new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, cancellationToken).ConfigureAwait(false);
+            await socket.ConnectAsync(new UriBuilder(api) { Scheme = scheme, Path = path }.Uri, soon.Token).ConfigureAwait(false);
             var hello = TerminalSocketMessages.Hello(onUpgrade ? string.Empty : held, cols, rows);
             await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
             return new Link(socket);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             socket.Dispose();
             throw;
+        }
+        catch (OperationCanceledException)
+        {
+            socket.Dispose();
+            return null;
         }
         catch (WebSocketException)
         {

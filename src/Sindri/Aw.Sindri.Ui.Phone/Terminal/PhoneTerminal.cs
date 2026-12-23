@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -80,6 +81,11 @@ internal sealed class PhoneTerminal : IWallTerminal
         catch (OperationCanceledException)
         {
             // the view was closed
+        }
+        catch (CryptographicException e)
+        {
+            Say("This phone couldn't read its key: " + e.Message);
+            _retry.IsVisible = true;
         }
     }
 

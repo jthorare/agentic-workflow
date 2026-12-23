@@ -19,6 +19,8 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
 
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
+    private const string Ended = "ended";
+
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
     private readonly Func<WallTarget, IWallTerminal> _open;
     private readonly List<(string Ref, IWallTerminal Terminal)> _terminals = [];
@@ -114,7 +116,7 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
             return;
         }
 
-        _sessions = read.Value.Sessions;
+        _sessions = KeepingEnded(read.Value.Sessions);
         Message = _sessions.Count == 0 ? NoSessions : string.Empty;
         if (!_sessions.Any(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
@@ -130,16 +132,28 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     {
         _selected = session;
         Sync();
+
+        // an ended session nobody looks at any more leaves the row at once
+        _sessions = [.. _sessions.Where(s => !string.Equals(s.State, Ended, StringComparison.Ordinal) || _terminals.Exists(t => string.Equals(t.Ref, s.Ref, StringComparison.Ordinal)))];
+        Sync();
     }
 
-    /// <summary>A swipe: the next pane, or the one before; it stops at the ends.</summary>
+    /// <summary>A swipe: the next screenful of panes, or the one before; it stops at the ends.</summary>
     /// <param name="by">+1 or -1.</param>
     internal void Step(int by)
     {
         var at = _sessions.Select(static s => s.Ref).ToList().IndexOf(_selected ?? string.Empty);
-        if (at >= 0)
+        if (at < 0)
         {
-            Select(_sessions[Math.Clamp(at + by, 0, _sessions.Count - 1)].Ref);
+            return;
+        }
+
+        // why: panes show in whole pages, so a step of one inside a page would change nothing on the screen
+        var page = at - (at % _columns);
+        var next = Math.Clamp(page + (by * _columns), 0, (_sessions.Count - 1) / _columns * _columns);
+        if (next != page)
+        {
+            Select(_sessions[next].Ref);
         }
     }
 
@@ -226,6 +240,22 @@ internal sealed class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposa
     }
 
     private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
+
+    // why: a session that ends on screen stays where it was, so another one's terminal doesn't slide under the owner's finger
+    private IReadOnlyList<SessionRowView> KeepingEnded(IReadOnlyList<SessionRowView> read)
+    {
+        var rows = read.ToList();
+        for (var i = 0; i < _sessions.Count; i++)
+        {
+            var old = _sessions[i];
+            if (_terminals.Exists(t => string.Equals(t.Ref, old.Ref, StringComparison.Ordinal)) && !rows.Exists(r => string.Equals(r.Ref, old.Ref, StringComparison.Ordinal)))
+            {
+                rows.Insert(Math.Min(i, rows.Count), old with { State = Ended });
+            }
+        }
+
+        return rows;
+    }
 
     private static string NameOf(SessionRowView s) => s.Title is { Length: > 0 } title ? title : s.ProviderLabel;
 
