@@ -1,0 +1,114 @@
+using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Support;
+
+/// <summary>The phone app over the link's fakes: one computer, its sshd and its Sindri, and the phone around the app.</summary>
+internal sealed class PhoneRig
+{
+    private readonly LinkRig _link;
+
+    internal PhoneRig(params SavedComputer[] saved)
+    {
+        _link = new LinkRig(Clock);
+        Store.Data = PhoneData.New with { Computers = saved };
+    }
+
+    internal static Computer Studio { get; } = A.Computer().WithId("studio").WithName("studio-mac").WithHost("studio-mac.local").Build();
+
+    internal static Computer Work { get; } = A.Computer().WithId("work").WithName("work laptop").WithHost("work-mbp.local").Build();
+
+    internal FakeComputer Machine => _link.Machine;
+
+    internal FakeStepGate Gate => _link.Gate;
+
+    internal FakeSshTransport Transport => _link.Transport;
+
+    internal FakeLinkHttp Http => _link.Http;
+
+    internal InMemoryLinkSecrets Secrets => _link.Secrets;
+
+    internal FakeLinkKeys Keys => _link.Keys;
+
+    internal InMemoryPhoneStore Store { get; } = new();
+
+    internal FakeAppLock Lock { get; } = new();
+
+    internal FakePhoneSystem System { get; } = new();
+
+    internal MemoryClipboard Clipboard { get; } = new();
+
+    internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
+
+    internal PhoneViewModel App => field ??= new PhoneViewModel(new PhonePorts(
+        _link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock));
+
+    internal T On<T>()
+        where T : class => Assert.IsType<T>(App.Screen);
+
+    /// <summary>Runs a flow on a UI thread, with the app already unlocked.</summary>
+    internal void Run(Func<Task> flow) => UiPump.Run(async () =>
+    {
+        if (App.Screen is LockViewModel locked)
+        {
+            await locked.Unlock.Run();
+        }
+
+        await flow();
+    });
+
+    /// <summary>Waits for the app to get somewhere, moving the clock so the link's waits end.</summary>
+    internal async Task Until(Func<bool> there, bool clock = false)
+    {
+        for (var i = 0; !there(); i++)
+        {
+            Assert.True(i < 4000, $"the app never got there: it shows {App.Screen}");
+            if (clock)
+            {
+                Clock.Advance(TimeSpan.FromSeconds(1));
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+    }
+
+    internal async Task<T> Until<T>(bool clock = false)
+        where T : class
+    {
+        await Until(() => App.Screen is T, clock);
+        return On<T>();
+    }
+
+    /// <summary>The computer knows this phone: its key is there and its host key is trusted.</summary>
+    internal async Task Known(Computer computer)
+    {
+        Machine.AuthorizedKeys = $"{Machine.AuthorizedKeys}{Keys.Of(computer.Id).Algorithm} {Keys.Of(computer.Id).Base64} sindri-phone:{computer.Id}\n";
+        await Secrets.Save(computer.Id, new StoredLink(new HostKeyPin(Machine.HostKey.Type, Machine.HostKey.Sha256)), CancellationToken.None);
+    }
+
+    /// <summary>Opens the form and fills it in as a person would, with the password the fake computer takes.</summary>
+    internal async Task<ComputerFormViewModel> Form()
+    {
+        await On<ComputersViewModel>().Add.Run();
+        var form = On<ComputerFormViewModel>();
+        (form.Name, form.Host, form.User) = ("studio-mac", "studio-mac.local", "joi");
+        TypePassword(form);
+        return form;
+    }
+
+    /// <summary>Types what the fake computer takes.</summary>
+    internal void TypePassword(ComputerFormViewModel form) => form.Password = Machine.Password;
+
+    /// <summary>Where the link of a saved computer stands.</summary>
+    internal LinkPhase LinkPhaseOf(int row) => App.Session.StateOf(Store.Data.Computers[row].Computer.Id).Phase;
+
+    /// <summary>Taps a row of the list.</summary>
+    internal Task Tap(int row = 0) => On<ComputersViewModel>().Rows[row].Open.Run();
+
+    /// <summary>Everything the app wrote or showed outside the password field.</summary>
+    internal string Everything() => string.Join('\n', [.. Store.Writes, .. Secrets.Writes, .. Transport.Commands, .. Transport.SignIns, .. Http.Calls, Clipboard.Text ?? string.Empty, App.Screen.ToString() ?? string.Empty]);
+}

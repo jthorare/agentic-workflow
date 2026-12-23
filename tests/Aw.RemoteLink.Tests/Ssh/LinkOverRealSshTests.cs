@@ -2,10 +2,10 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features.Answers;
-using Aw.RemoteLink.Infrastructure.Http;
 using Aw.RemoteLink.Infrastructure.Ssh;
 using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Http;
+using Aw.Sindri.Ui.Phone.Http;
 
 namespace Aw.RemoteLink.Tests.Ssh;
 

@@ -8,4 +8,13 @@ public sealed record StoredLink(HostKeyPin? Pin = null, DeviceCredential? Creden
 {
     /// <summary>Gets what a computer has before anything is stored.</summary>
     public static StoredLink Empty { get; } = new();
+
+    /// <summary>
+    /// Gets what a store gives when something is kept for a computer and it can't be read. It is never <see cref="Empty"/>: that would take a new fingerprint as
+    /// the first one. The link dials nothing until the person asks to check the fingerprint again.
+    /// </summary>
+    public static StoredLink Unreadable { get; } = new() { IsUnreadable = true };
+
+    /// <summary>Gets a value indicating whether something is kept and can't be read.</summary>
+    public bool IsUnreadable { get; init; }
 }
