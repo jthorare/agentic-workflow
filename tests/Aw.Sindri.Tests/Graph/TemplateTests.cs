@@ -36,4 +36,15 @@ public sealed class TemplateTests
         Assert.Equal(["recall.facts", "trigger.at", "item"], Template.References("Context {{recall.facts}} at {{ trigger.at }} for {{item}}"));
         Assert.Empty(Template.References("no references here"));
     }
+
+    // #5671: this took more than the one second the pattern had, and the timeout went up through the caller.
+    [Fact]
+    public void An_unclosed_reference_with_a_long_run_of_blanks_stays_literal_text()
+    {
+        var text = "{{" + new string(' ', 8_000);
+
+        Assert.Empty(Template.References(text));
+        Assert.True(Template.HasUnclosed(text));
+        Assert.Equal(text, Template.Render(text, Lookup)!.GetValue<string>());
+    }
 }

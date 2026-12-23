@@ -29,7 +29,9 @@ internal sealed record PlanContext(
             var host = Request.Host;
             var folder = host.ProfilePath is { Length: > 0 } path && path[0] == '/' ? path[..path.LastIndexOf('/')] : null;
             string[] masked = [host.Home, host.StateDir, host.SindriHome];
-            return folder is { Length: > 0 } && !masked.Any(p => p.StartsWith(folder + "/", StringComparison.Ordinal) || string.Equals(p, folder, StringComparison.Ordinal)) ? folder : null;
+            return folder is { Length: > 0 } && !masked.Any(p => LinkedPaths.Within(p, folder) || LinkedPaths.Within(Real(p), Real(folder))) ? folder : null;
+
+            string Real(string path) => host.RealPath?.Invoke(path) ?? path;   // why: the folder may be named by its real path while the home is named by a link to it
         }
     }
 

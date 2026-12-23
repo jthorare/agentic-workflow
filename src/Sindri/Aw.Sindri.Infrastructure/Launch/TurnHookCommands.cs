@@ -37,8 +37,16 @@ internal static class TurnHookCommands
             + "*) touch " + Ended + " ;; "
             + "esac; rm -f " + Tool);
 
-    /// <summary>An API error ended the turn.</summary>
-    internal static string StopFailure => Run(MakeDirectory + "touch " + Failed + "; rm -f " + Tool);
+    /// <summary>
+    /// An API error ended the turn. The hook's stdin names it: a usage or billing limit is written into the file, so the engine can continue the work on another agent. The pattern is the bare
+    /// JSON field; the same text quoted inside a message is escaped and never matches. Codex has no such hook.
+    /// </summary>
+    internal static string StopFailure =>
+        Run(MakeDirectory
+            + "case \"$(cat 2>/dev/null)\" in "
+            + "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*) printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
+            + "*) : > " + Failed + "; touch " + Failed + " ;; "
+            + "esac; rm -f " + Tool);
 
     /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt.</summary>
     /// <param name="markers">True for a skill block's session.</param>

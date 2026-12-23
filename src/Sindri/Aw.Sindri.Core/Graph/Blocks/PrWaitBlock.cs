@@ -7,9 +7,9 @@ using Aw.Sindri.Core.Forge;
 namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
-/// The 'pr_wait' block (#5511 PR 1): waits until a pull request's checks finish, it merges, or it needs attention, without a bash 'sleep' loop. The block reads the pull request once through
+/// The 'pr_wait' block (#5511 PR 1): waits until a pull request's checks finish, it merges, or it needs attention, without a bash 'sleep' loop. The block reads the pull request and its threads once through
 /// <see cref="IPullRequests"/> and says whether the wait is over. When it is not, the workflow parks on a Temporal timer for 'intervalSeconds' and runs the block again, until 'timeoutSeconds'
-/// passes; the run costs nothing while it sleeps and a cancel ends the wait. The read is a plain forge GET, so a test run makes it for real.
+/// passes; the run costs nothing while it sleeps and a cancel ends the wait. The reads are plain forge GETs, so a test run makes them for real.
 /// </summary>
 /// <param name="pulls">Reads the pull request.</param>
 public sealed class PrWaitBlock(IPullRequests pulls) : IGraphBlock
@@ -170,12 +170,12 @@ public sealed class PrWaitBlock(IPullRequests pulls) : IGraphBlock
             return SindriErrors.GraphBlockFailed.With("pr_wait needs a 'pr': owner/name#42 or the pull request's link");
         }
 
-        var read = await pulls.Get(LinkOf(pr), cancellationToken).ConfigureAwait(false);
+        var read = await PrWaitReport.Read(pulls, LinkOf(pr), until, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
         }
 
-        return new BlockResult(PrWaitReport.Of(read.Value, until).ToOutputs());
+        return new BlockResult(read.Value.ToOutputs());
     }
 }

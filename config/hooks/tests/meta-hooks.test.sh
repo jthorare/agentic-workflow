@@ -239,7 +239,53 @@ for pg in plain slow; do
     "$RC:$([ -n "$kid" ] && echo started):$(kill -0 "$kid" 2> /dev/null && echo left || echo none):$(causes)" "0:started:none:problem-sync-exit-137"
   [ -z "$kid" ] || kill -9 "$kid" 2> /dev/null
 done
+# The same with no output file (mktemp fails in a TMPDIR that is not there): the watchdog has no place for its .fired mark, so the hook
+# takes an aw-meta that died of a KILL as killed by the watchdog and waits for it (#5432).
+printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG" "$WORK/sync-child"
+TMPDIR="$WORK/gone/x" PATH="$SLOWPG:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=1000 STUB_SYNC_CHILD="$WORK/sync-child" stop "$P"; RC=$?
+kid="$(cat "$WORK/sync-child" 2> /dev/null)"
+for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$kid" 2> /dev/null || break; sleep 0.1; done
+check "no timeout on PATH, the sync hangs on a child of its own (slow pgrep, no output file): the child is gone after the budget" \
+  "$RC:$([ -n "$kid" ] && echo started):$(kill -0 "$kid" 2> /dev/null && echo left || echo none):$(causes)" "0:started:none:problem-sync-exit-137"
+[ -z "$kid" ] || kill -9 "$kid" 2> /dev/null
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
+# #5432: the host's TERM goes to the whole process group, so it reaches the watchdog too. A watchdog that dies of it between its STOP
+# and its KILL leaves aw-meta stopped for good: a stopped process acts on no signal but KILL and CONT. The row holds that gap open: the
+# stub pgrep records the pid it is asked about and waits for $HOLD.go, and it ignores TERM, as the stopped aw-meta does. The hook runs
+# in its own session: in a group of this session the kernel would end the stopped process itself (HUP and CONT to a group that loses
+# its last parent here) and hide the leak.
+if PERL="$(type -P perl)"; then
+  HOLDPG="$WORK/holdpg"; mkdir -p "$HOLDPG"; HOLD="$WORK/hold"
+  printf '#!/usr/bin/env bash\ntrap "" TERM\necho "$2" > "%s.held"\ni=0; while [ ! -e "%s.go" ] && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done\nexec "%s" "$@"\n' \
+    "$HOLD" "$HOLD" "$(type -P pgrep)" > "$HOLDPG/pgrep"; chmod +x "$HOLDPG/pgrep"
+  printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG" "$HOLD.held" "$HOLD.go"; printf '%s' "$P" > "$WORK/in"
+  # Its own TMPDIR: a hook that TERM ends leaves its output file and the watchdog's .fired mark behind, as before this row.
+  mkdir -p "$WORK/hold-tmp"
+  TMPDIR="$WORK/hold-tmp" PATH="$HOLDPG:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 "$PERL" -MPOSIX=setsid -e 'setsid(); exec @ARGV' \
+    bash "$HOOKS/meta-stop-gate.sh" < "$WORK/in" > /dev/null 2> "$WORK/err" &
+  hp=$!
+  i=0; while [ ! -s "$HOLD.held" ] && [ "$i" -lt 200 ] && kill -0 "$hp" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
+  held="$(cat "$HOLD.held" 2> /dev/null)"; setup=no
+  if [ -n "$held" ] && [ "$(ps -o stat= -p "$held" 2> /dev/null | cut -c1)" = T ]; then setup=yes; fi
+  kill -TERM -- "-$hp" 2> /dev/null
+  i=0; while kill -0 "$hp" 2> /dev/null && [ "$i" -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -0 "$hp" 2> /dev/null && hook=hangs || hook=ended
+  : > "$HOLD.go"   # the hook is gone; now the held pgrep answers, and a watchdog that is still there sends the KILL
+  left=none
+  if [ -n "$held" ]; then
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) break ;; esac; sleep 0.1
+    done
+    case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) ;; T*) left=stopped ;; *) left=running ;; esac
+  fi
+  for q in $(ps -A -o pgid= -o pid= | awk -v s="$hp" '$1 == s { print $2 }'); do kill -9 "$q" 2> /dev/null; done
+  { wait "$hp"; } 2> /dev/null
+  check "no timeout on PATH, a group TERM while the watchdog is between its STOP and its KILL: the hook ends and aw-meta is not left stopped" \
+    "set-up=$setup:hook=$hook:left=$left" "set-up=yes:hook=ended:left=none"
+  rm -f "$RG/s-1.json" "$RG/s-1.synced" "$HOLD.held" "$HOLD.go"
+else
+  skip "no timeout on PATH, a group TERM while the watchdog is between its STOP and its KILL (needs perl for setsid)"
+fi
 # A host that starts the hook with TERM ignored: the watchdog and its sleep ignore TERM too, so a TERM would leave `wait` there for the
 # whole budget. The stub sleep records its pid by duration; the sync takes 1 s, so the watchdog's sleep runs before the hook ends it.
 SLEEPBIN="$WORK/sleepbin"; mkdir -p "$SLEEPBIN"

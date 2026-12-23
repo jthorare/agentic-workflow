@@ -15,6 +15,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 /// Edits a stored Linear issue (Linear hub spec 2026-11-04 §3, §5.3, D6), in this order: the write gate (the write key, a picked team); the set fields read and every id checked against the team's stored lookups
 /// (SND-LINEAR-006, nothing is sent); Linear's live read; a change Linear already holds is applied with nothing sent; a field Linear changed since the sheet opened is a conflict with nothing sent; then Context's Change.
 /// What Context answers is the ending: applied (the stored issue is re-read for the answer), applied but stored late (the same, with SND-LINEAR-013), unknown (SND-LINEAR-011, the one re-read already ran) or its error.
+/// An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning (#5485).
 /// </summary>
 /// <param name="gate">Whether the caller may write to the issue's team.</param>
 /// <param name="scope">The owner's scope.</param>
@@ -70,18 +71,15 @@ internal sealed class ChangeLinearIssueService(
             return RateLimit(outcome.Error);
         }
 
-        if (outcome.Value is LinearWriteApplied or LinearWriteAppliedNotStored
-            && await recorder.Record(new LinearWrite(EventTypes.LinearIssueChanged, key.Team, key.ToString(), ClientId: null, fields), cancellationToken).ConfigureAwait(false) is { } failed)
+        if (outcome.Value is not (LinearWriteApplied or LinearWriteAppliedNotStored))
         {
-            return failed.WithExtension("outcome", LinearChangeFields.Text("applied"));   // Linear already holds the write even though recording failed
+            return NoAnswer(key);
         }
 
-        return outcome.Value switch
-        {
-            LinearWriteApplied => PostWrite(await Applied(key, warning: null, alreadyApplied: null, cancellationToken).ConfigureAwait(false)),
-            LinearWriteAppliedNotStored => PostWrite(await Applied(key, LinearHubErrors.NotStored.Code, alreadyApplied: null, cancellationToken).ConfigureAwait(false)),
-            _ => NoAnswer(key),
-        };
+        // why: Linear has the write, so an error here would have the caller send it again; and a caller that hangs up must not cancel the record of it
+        var failed = await recorder.Record(new LinearWrite(EventTypes.LinearIssueChanged, key.Team, key.ToString(), ClientId: null, fields), CancellationToken.None).ConfigureAwait(false);
+        var warning = outcome.Value is LinearWriteAppliedNotStored ? LinearHubErrors.NotStored.Code : failed?.Code;
+        return PostWrite(await Applied(key, warning, alreadyApplied: null, cancellationToken).ConfigureAwait(false));
     }
 
     private static Result<LinearChangeResult> PostWrite(Result<LinearChangeResult> result) =>

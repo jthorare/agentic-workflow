@@ -120,6 +120,9 @@ public static partial class SindriErrors
     /// <summary>SND-GRAPH-131: a node reads a field of a node that failed and continued (onFailure 'continue'); the reader fails instead of reading nothing.</summary>
     public static readonly ErrorDefinition GraphReferenceToContinuedFailure = new("SND-GRAPH-131", ErrorKind.Invalid, "A reference reads a node that failed and continued");
 
+    /// <summary>SND-GRAPH-136: an ended step can't be continued: it was not interrupted or lost, its session may still run, or the host can't say.</summary>
+    public static readonly ErrorDefinition GraphContinueRefused = new("SND-GRAPH-136", ErrorKind.Conflict, "That step can't be continued");
+
     /// <summary>SND-GRAPH-134: a runs read's filter can't be read (an unknown status, a time that is not an ISO-8601 instant, 'since' after 'until', or a 'before' run of another workflow); #4334.</summary>
     public static readonly ErrorDefinition GraphRunsFilterInvalid = new("SND-GRAPH-134", ErrorKind.Invalid, "That runs filter can't be read");
 

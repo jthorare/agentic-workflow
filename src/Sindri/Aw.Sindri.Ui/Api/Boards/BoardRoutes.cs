@@ -12,8 +12,16 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/board-cards/move: move a card to another column.</summary>
     internal const string CardMove = "/sindri/board-cards/move";
 
+    /// <summary>POST /sindri/board-cards/link: link an issue or a PR to a card.</summary>
+    internal const string CardLink = "/sindri/board-cards/link";
+
     /// <summary>POST /sindri/board-cards/hands-off: toggle a card's hands-off flag.</summary>
     internal const string CardHandsOff = "/sindri/board-cards/hands-off";
+
+    internal const string CardDetails = "/sindri/board-cards/details";
+
+    /// <summary>POST /sindri/board-cards/archive: remove a card from its board, or restore it.</summary>
+    internal const string CardArchive = "/sindri/board-cards/archive";
 
     /// <summary>POST /sindri/rex/focus: Open in Rex.</summary>
     internal const string RexFocus = "/sindri/rex/focus";
@@ -24,6 +32,10 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
     internal const string MateRestart = "/sindri/mate/restart";
 
+    internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
+
+    internal static string CardReply(string card) => $"{Root}/cards/{Uri.EscapeDataString(card)}/reply";
+
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
 
     internal static string Wall(string board) => $"{One(board)}/wall";
@@ -31,6 +43,8 @@ internal static class BoardRoutes
     internal static string WallRestore(string board) => $"{One(board)}/wall/restore";
 
     internal static string SyncLinear(string board) => $"{One(board)}/sync-linear";
+
+    internal static string Assignee(string board) => $"{One(board)}/assignee";
 
     internal static string Bindings(string board) => $"{One(board)}/bindings";
 

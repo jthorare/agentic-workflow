@@ -135,11 +135,7 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
 
     private async Task<int> Answer<T>(ApiAnswer<T> answer, bool json, string? warning, Func<T, string> line)
     {
-        if (warning is not null)
-        {
-            await output.Notice($"warning {warning}: Linear has it, but Sindri didn't store it; don't send it again").ConfigureAwait(false);
-        }
-
+        await LinearVerbs.Warned(output, warning).ConfigureAwait(false);
         return json ? await output.Raw(answer.Body, 0).ConfigureAwait(false) : await output.Text(line(answer.Value) + "\n", 0).ConfigureAwait(false);
     }
 }

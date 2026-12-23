@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// card's lock, then the workflows of the column it left and of the one it entered, then the recorded decision. A process that dies between two of them is caught up by the next call: the
 /// move carries the run's id, so it is found and not made again, the next workflow's start is deduplicated by its key, and the record is keyed by the run.
 /// </summary>
-internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore runs, IBoardCards cards, ICardAutomationGate gate, BoardBindingDispatcher dispatcher, BoardRunPass pass) : IBoardRunOutcomes
+internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore runs, IBoardCards cards, ICardAutomationGate gate, BoardBindingDispatcher dispatcher, BoardRunPass pass) : IBoardRunOutcomes
 {
     private const int PageSize = 500;
 
@@ -46,7 +46,7 @@ internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore ru
             return trigger.IsError ? trigger.Error : false;
         }
 
-        var outcome = await Move(run, started, cancellationToken).ConfigureAwait(false);
+        var outcome = await Decide(run, started, cancellationToken).ConfigureAwait(false);
         if (outcome.IsError)
         {
             return outcome.Error;

@@ -36,6 +36,7 @@ internal static class ConnectionServiceCollectionExtensions
             .AddScoped<CatchUp>()
             .AddScoped<GroupReader>()
             .AddScoped<PollGroupSource>()
+            .AddScoped<BoardPrObservations>()
             .AddScoped<ConnectionEvents>()
             .AddScoped<ConnectionStatusWriter>()
             .AddSingleton<SignInOutcomes>()

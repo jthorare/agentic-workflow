@@ -66,6 +66,30 @@ public sealed class WorktreesPageViewTests : FrameHost
     });
 
     [Fact]
+    public Task A_row_that_was_not_read_carries_its_reason_and_Try_again_reads_the_list_again() => OnPage(async (window, page) =>
+    {
+        Assert.False(Named<WrapPanel>(window, "WorktreesNotRead").IsEffectivelyVisible);
+        Assert.Null(ToolTip.GetTip(In<Border>(Frames(window)[0], "WorktreeDirtyBadge")));
+
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui", dirty: true) with { NotRead = true }, Wt.Tracked("wt_b", "fix/done"));
+        await page.Refresh(_url, Token);
+        Settle(window);
+
+        var row = Frames(window)[0];
+        Assert.Equal(page.Rows[0].DirtyTip, ToolTip.GetTip(In<Border>(row, "WorktreeDirtyBadge")));
+        Assert.Equal(page.Rows[0].DirtyTip, AutomationProperties.GetHelpText(row));
+        Assert.True(Named<WrapPanel>(window, "WorktreesNotRead").IsEffectivelyVisible);
+        Assert.Equal("1 worktree was not read in time. Sindri treats it as having changes.", Named<TextBlock>(window, "WorktreesNotReadText").Text);
+
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui"), Wt.Tracked("wt_b", "fix/done"));
+        Click(Named<Button>(window, "WorktreesReadAgain"));
+        Settle(window);
+
+        Assert.False(Named<WrapPanel>(window, "WorktreesNotRead").IsEffectivelyVisible);
+        Assert.False(In<Border>(Frames(window)[0], "WorktreeDirtyBadge").IsEffectivelyVisible);
+    });
+
+    [Fact]
     public Task The_dirty_badge_shows_only_on_a_dirty_row_and_an_untracked_row_has_no_Remove() => OnPage((window, _) =>
     {
         var frames = Frames(window);

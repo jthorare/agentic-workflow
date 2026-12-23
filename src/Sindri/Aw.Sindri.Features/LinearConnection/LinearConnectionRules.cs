@@ -24,7 +24,7 @@ internal static class LinearConnectionRules
     /// <summary>Whether the current caller is the owner (a person or the app).</summary>
     /// <param name="callers">The current caller.</param>
     /// <returns>True for a human or a service.</returns>
-    internal static bool IsOwner(ICallerContextAccessor callers) => callers.Current?.Class is CallerClass.Human or CallerClass.Service;
+    internal static bool IsOwner(ICallerContextAccessor callers) => callers.Current?.Class is CallerClass.Human or CallerClass.Session or CallerClass.Service;
 
     /// <summary>Words Linear's refusal and silence as the page shows them; anything else passes as it is. The key is never in a message.</summary>
     /// <param name="error">What Context's check answered.</param>

@@ -1,5 +1,4 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Evolve;
 using Aw.Sindri.Core.Ids;
@@ -26,18 +25,6 @@ public sealed class ReleaseProposalServiceTests
         var id = (await store.Save(ProposalSeeds.Saving("Run the tests"), Token)).Value.Id;
         _ = await store.Hold("skill:review", "Run the tests", Token);
         return (store, id);
-    }
-
-    [Fact]
-    public async Task A_session_is_refused_and_the_proposal_stays_held()
-    {
-        var (store, id) = await Parked();
-        var service = new ReleaseProposalService(store, new FixedCallerContextAccessor(Caller(CallerClass.Session)));
-
-        var answer = await service.Handle(new ReleaseProposalRequest(id), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
-        Assert.Equal(ProposalState.Held, (await store.Find(id, Token)).Value!.State);
     }
 
     [Fact]

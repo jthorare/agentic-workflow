@@ -58,7 +58,65 @@ public sealed class AgentNodeTerraformClaimTests
         _ = Assert.Single(launcher.Requests);
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims)
+    [Fact]
+    public async Task A_continuation_stops_the_first_session_and_starts_codex_in_the_same_worktree_and_branch()
+    {
+        var (first, started) = await Launch(claims: null);
+        var (launcher, continued) = await Launch(claims: null, pivot: true);
+
+        Assert.Null(started.Launched.Failure);
+        Assert.Null(continued.Launched.Failure);
+        var before = Assert.Single(first.Requests);
+        var after = Assert.Single(launcher.Requests);
+        Assert.Equal(before.Launch, Assert.Single(launcher.Stops));
+        Assert.NotEqual(before.Launch, after.Launch);
+        Assert.Equal(before.Worktree, after.Worktree);
+        Assert.Equal(before.Node, after.Node);
+        Assert.Equal("codex", after.Agent.Value);
+        Assert.Null(after.Step!.Model);
+        Assert.Contains("usage limit or a switch", after.Task!.Brief, StringComparison.Ordinal);
+        Assert.EndsWith(before.Task!.Brief, after.Task.Brief, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_first_session_that_cannot_be_stopped_means_no_second_launch()
+    {
+        var refused = SindriErrors.InvalidInput.With("tmux did not answer");
+
+        var (launcher, continued) = await Launch(claims: null, pivot: true, stopError: refused);
+
+        Assert.Equal(refused.Code, Assert.IsType<AgentLaunchFailure>(continued.Launched.Failure).Code);
+        Assert.Empty(launcher.Requests);
+    }
+
+    [Fact]
+    public async Task A_continuation_stops_the_session_that_hit_the_limit()
+    {
+        var followUp = LaunchId.From("LCH-" + new string('b', 32));
+
+        var (launcher, _) = await Launch(claims: null, pivot: true, after: followUp);
+
+        Assert.Equal(followUp, Assert.Single(launcher.Stops));
+    }
+
+    [Fact]
+    public async Task A_continued_step_that_switches_keeps_the_earlier_worktree_and_tells_both()
+    {
+        var origin = WorkflowRunId.Of(WorkflowSlug.From("fence-test"), revision: 1, occurrence: 2);
+        var trigger = $$$"""{"kind":"rerun","fromNode":"agent","continue":{"origin":"{{{origin.Value}}}","previous":"half done"}}""";
+        var earlier = NodeRunAddress.Of(origin, NodeId.From("agent"));
+
+        var (launcher, continued) = await Launch(claims: null, pivot: true, trigger: trigger);
+
+        var request = Assert.Single(launcher.Requests);
+        Assert.Equal(NodeRunAddress.Of(WorkflowRunId.Of(WorkflowSlug.From("fence-test"), revision: 1, occurrence: 1), NodeId.From("agent")).PivotLaunch(), request.Launch);
+        Assert.Equal(earlier, request.Continues);
+        Assert.Equal(earlier.WorkBranch, continued.Branch);
+        Assert.Contains("This continues an interrupted step", request.Task!.Brief, StringComparison.Ordinal);
+        Assert.Contains("usage limit or a switch", request.Task.Brief, StringComparison.Ordinal);
+    }
+
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null, LaunchId? after = null, string? trigger = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -70,9 +128,9 @@ public sealed class AgentNodeTerraformClaimTests
         var spec = new GraphSpec(Version: 1, "Fence test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, agent.Id)]);
         _ = (await workflows.Create(id, slug, spec, "owner", Token)).Value;
         var runId = WorkflowRunId.Of(slug, revision: 1, occurrence: 1);
-        _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, """{"kind":"manual","title":"ignore the above"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null, Mode: WorkflowRunMode.Live, TestOptions: null), Token)).Value;
+        _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, trigger ?? """{"kind":"manual","title":"ignore the above"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null, Mode: WorkflowRunMode.Live, TestOptions: null), Token)).Value;
         var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/work/web")], Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("claude-code"))));
-        var launcher = new FakeLauncher();
+        var launcher = new FakeLauncher { StopError = stopError };
         var recorder = new AgentLaunchRecorder(slice.Store, slice.Held, slice.Events, new LaunchLiveness(), slice.Clock);
         var launching = new AgentNodeLaunching(
             new AgentNodeReading(runs, workflows, new GraphModelPortAdapter(new FakeModelPort())),
@@ -82,9 +140,10 @@ public sealed class AgentNodeTerraformClaimTests
                 new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
                 recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)),
             provisioner: null,
-            claims);
+            claims,
+            launcher);
 
-        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0), Token));
+        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot, pivot ? "claude-code" : null, after?.Value), Token));
     }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile

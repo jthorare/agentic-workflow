@@ -124,26 +124,15 @@ public sealed class ApiGoldenTests
             + "\nthese cases threw as a session:\n" + string.Join('\n', broken.Order(StringComparer.Ordinal)));
     }
 
-    // why: the profile and settings writes stay the owner's until the settings PR (#2374) removes that refusal, and the Linear hub's connection
-    // writes are a connection setting outside PR 2's list (LinearConnectionRules); both are named in PR 2's body as follow-ups
-    // why: sessions-start and sessions-worktree are the person's by the agents spec (A7, #3380): a session gets SND-AUTH-002 before validation, so its answer can't match the human's refusal goldens
+    // why: the profile and settings writes stay the owner's until the settings PR (#2374) removes that refusal; PR 5765 opened the rest to sessions
     private static readonly HashSet<string> _ownerOnlySlugs = new(StringComparer.Ordinal)
     {
         "workflows-slug-pause",   // a session is refused (#3199)
-        "reviews-action",   // why: a custom review action is a shell script on the owner's machine (#5525 R3): a session gets SND-AUTH-002
-        "sessions-start", "sessions-worktree",
-        "proposals-id-reject",   // why: rejecting a proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
-        "proposals-id-release",   // why: releasing a parked proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
         "setup-accounts",   // why: connecting and disconnecting an account are the owner's (first-run spec decisions 13 and 14): a session gets SND-AUTH-002
-        "workflow-runs-run-seen",   // why: "seen" is the owner's own read of a failed run (#3733); a session that marked it would take the row off Home before the owner saw it
-        "workflow-runs-run-nodes-node-resume",   // why: exact-once owner resume (#5252) is owner-only (SND-AUTH-002)
-        "home-rows-id-act",   // why: settling a Home decision is the owner's (#5251): a session gets SND-AUTH-002, and the session-refused golden pins it
     };
 
     private static bool IsStillOwnerOnly(string slug) =>
-        slug.StartsWith("profile", StringComparison.Ordinal) || slug.StartsWith("linear-connect", StringComparison.Ordinal) || slug.StartsWith("linear-disconnect", StringComparison.Ordinal)
-        || slug.StartsWith("linear-project-", StringComparison.Ordinal)   // why: the Linear project writes are the owner's (boards spec D5, #4980): a session gets SND-AUTH-002
-        || _ownerOnlySlugs.Contains(slug);
+        slug.StartsWith("profile", StringComparison.Ordinal) || _ownerOnlySlugs.Contains(slug);
 
     private static string HumanGolden((string Slug, string Scenario) row) =>
         File.ReadAllText(Golden.SourcePath(typeof(ApiGoldenTests).Assembly, ApiGolden.PathOf(row.Slug, row.Scenario)));

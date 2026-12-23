@@ -63,8 +63,16 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
     /// <inheritdoc/>
     public ValueTask Release(LaunchId launch, CancellationToken cancellationToken) => Undo(launch, cancellationToken);
 
+    private int? InferencePort(string target) => target switch
+    {
+        "claude-code" => options.ProxyPort("anthropic"),
+        "codex" => options.ProxyPort("openai"),
+        _ => null,
+    };
+
     private async Task<Result<PreparedSandbox>> Confine(SandboxRequest request, IReadOnlyList<string> argv, CancellationToken cancellationToken)
     {
+        request = request with { InferencePort = InferencePort(request.Target.Value) };
         var planned = sandbox.Plan(request);
         if (planned.IsError)
         {
@@ -131,7 +139,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
     /// <summary>The host side before the self-check: the session home, the Step's policy files, and the egress.</summary>
     private async ValueTask<Result<Staged>> Stage(SandboxRequest request, SandboxPlan plan, IReadOnlyList<string> argv, CancellationToken cancellationToken)
     {
-        var home = MakeHome(plan);
+        var home = MakeHome(plan, request.Target.Value);
         if (home.IsError)
         {
             return home.Error;
@@ -156,7 +164,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
     private sealed record Staged(string Home, PolicyFiles Policy);
 
     /// <summary>Makes the session home with the launch's one-read secret moved in (the launcher's own file is deleted: the wrap reads the home's) and control.json as a file, which a sandbox needs.</summary>
-    private Result<string> MakeHome(SandboxPlan plan)
+    private Result<string> MakeHome(SandboxPlan plan, string agent)
     {
         if (options.Control() is not { } control)
         {
@@ -169,7 +177,15 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
             var secret = File.ReadAllText(file);
             var home = SessionHome.Create(options.SindriHome, plan.Launch, secret, control);
             File.Delete(file);
-            secrets.Put(plan.Launch, new Dictionary<string, string>(StringComparer.Ordinal) { [LaunchSecretVariable] = secret });   // #2163: before the wrap, which hands it to the agent on descriptor 3 only; Undo forgets it
+            var values = new Dictionary<string, string>(StringComparer.Ordinal) { [LaunchSecretVariable] = secret };
+            if (plan.Network.InferencePort is { } port)
+            {
+                var provider = string.Equals(agent, "claude-code", StringComparison.Ordinal) ? "anthropic" : "openai";
+                var suffix = string.Equals(provider, "openai", StringComparison.Ordinal) ? "/v1" : string.Empty;
+                values[LauncherOptions.ProxyVariable(provider)] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/sindri/proxy/{plan.Launch.Value}/{secret}/{provider}{suffix}");
+            }
+
+            secrets.Put(plan.Launch, values);   // #2163: before the wrap, which hands it to the agent on descriptor 3 only; Undo forgets it
             return home;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

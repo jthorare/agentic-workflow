@@ -24,7 +24,7 @@ internal sealed class LostSessions(LaunchLiveness liveness, LaunchSessionEvents 
         var ended = 0;
         foreach (var launch in liveness.SilentAfterSweep(clock.GetUtcNow(), LaunchRules.LostAfter, LaunchRules.SweepGap))
         {
-            if ((await session.End(launch, SessionEndReason.Lost, exitCode: null, cancellationToken).ConfigureAwait(false)).IsSuccess)
+            if (await session.EndIfSilent(launch, cancellationToken).ConfigureAwait(false))
             {
                 hosted.Forget(launch);
                 ended++;

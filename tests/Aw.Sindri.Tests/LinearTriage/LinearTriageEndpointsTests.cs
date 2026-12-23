@@ -51,51 +51,6 @@ public sealed class LinearTriageEndpointsTests
     }
 
     [Fact(Timeout = 30_000)]
-    public async Task Post_act_refuses_session_403_SND_AUTH_002_and_replays_human_client_id()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var host = await StartHost(ct);
-        var body = $$"""{"action":"accept","clientId":"{{ClientId}}"}""";
-
-        var session = await host.Http.Ask(Post("/sindri/linear/triage/ENG-42/act", body, ItemScenarios.Session("demo")));
-        var applied = await host.Http.Ask(Post("/sindri/linear/triage/ENG-42/act", body, ItemScenarios.Human(host)));
-        var replayed = await host.Http.Ask(Post("/sindri/linear/triage/ENG-42/act", body, ItemScenarios.Human(host)));
-        var after = await host.Http.Ask(Get("/sindri/linear/triage", ItemScenarios.Human(host)));
-
-        Assert.Equal(HttpStatusCode.Forbidden, session.Status);
-        Assert.Equal(SindriErrors.AuthRefused.Code, Text(session.Body, "title"));
-        Assert.Equal(HttpStatusCode.OK, applied.Status);
-        Assert.Equal("applied", Text(applied.Body, "outcome"));
-        Assert.Equal(HttpStatusCode.OK, replayed.Status);
-        Assert.Equal("replayed", Text(replayed.Body, "outcome"));
-        Assert.Equal(HttpStatusCode.OK, after.Status);
-        using var afterJson = JsonDocument.Parse(after.Body);
-        Assert.Equal(0, afterJson.RootElement.GetProperty("items").GetArrayLength());
-    }
-
-    [Fact(Timeout = 30_000)]
-    public async Task Post_on_call_refuses_session_403_SND_AUTH_002_and_allows_human_toggle()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var host = await StartHost(ct);
-
-        var session = await host.Http.Ask(Post("/sindri/linear/triage/on-call", """{"enabled":true}""", ItemScenarios.Session("demo")));
-        var enabled = await host.Http.Ask(Post("/sindri/linear/triage/on-call", """{"enabled":true}""", ItemScenarios.Human(host)));
-        var disabled = await host.Http.Ask(Post("/sindri/linear/triage/on-call", """{"enabled":false}""", ItemScenarios.Human(host)));
-
-        Assert.Equal(HttpStatusCode.Forbidden, session.Status);
-        Assert.Equal(SindriErrors.AuthRefused.Code, Text(session.Body, "title"));
-        Assert.Equal(HttpStatusCode.OK, enabled.Status);
-        Assert.Equal(HttpStatusCode.OK, disabled.Status);
-        using var enabledJson = JsonDocument.Parse(enabled.Body);
-        using var disabledJson = JsonDocument.Parse(disabled.Body);
-        Assert.True(enabledJson.RootElement.GetProperty("onCall").GetProperty("enabled").GetBoolean());
-        Assert.True(enabledJson.RootElement.GetProperty("baselined").GetBoolean());
-        Assert.False(disabledJson.RootElement.GetProperty("onCall").GetProperty("enabled").GetBoolean());
-        Assert.False(disabledJson.RootElement.GetProperty("baselined").GetBoolean());
-    }
-
-    [Fact(Timeout = 30_000)]
     public async Task Post_act_send_to_board_creates_triage_board_links_url_reuses_board_and_dispatches_to_do_binding()
     {
         var ct = TestContext.Current.CancellationToken;

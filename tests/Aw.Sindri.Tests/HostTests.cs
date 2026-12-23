@@ -56,7 +56,7 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(24, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th
+        Assert.Equal(25, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
         _ = Assert.Single(hosted.OfType<QueuedClockStart>());
         _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());

@@ -7,6 +7,8 @@ namespace Aw.Sindri.Features.Commands;
 /// <param name="clock">The clock the 5 s limit runs on.</param>
 internal sealed class CommandGateAccess(CommandGateLock gate, TimeProvider clock) : ICommandGate
 {
+    public CancellationToken Stopping => gate.Stopping;
+
     public async ValueTask<IDisposable?> Enter(CancellationToken cancellationToken)
     {
         using var running = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, gate.Stopping);

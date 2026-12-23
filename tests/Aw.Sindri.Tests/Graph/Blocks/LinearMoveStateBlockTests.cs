@@ -108,11 +108,11 @@ public sealed class LinearMoveStateBlockTests
 
     /// <summary>A session may write a draft; running it would move an issue as the workflow, past the session's own Linear write grant.</summary>
     [Theory]
-    [InlineData(CallerClass.Session, true, true)]
+    [InlineData(CallerClass.Session, true, false)]
     [InlineData(CallerClass.Service, true, true)]
     [InlineData(CallerClass.Session, false, false)]
     [InlineData(CallerClass.Human, true, false)]
-    public void Only_the_human_starts_a_draft_that_moves_a_linear_issue(CallerClass caller, bool draft, bool refused)
+    public void Only_a_service_is_refused_from_starting_a_draft_that_moves_a_linear_issue(CallerClass caller, bool draft, bool refused)
     {
         var spec = new GraphSpec(Version: 1, "Move", Description: null, "unlimited", Resources: null,
             [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), new GraphNode(NodeId.From("move"), LinearMoveStateBlock.TypeName, Title: null, To("Done"), OnFailure: null)],

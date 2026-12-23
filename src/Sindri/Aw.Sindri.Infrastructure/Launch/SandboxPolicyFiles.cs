@@ -16,7 +16,7 @@ internal static class SandboxPolicyFiles
     /// <param name="permissions">The Step's own permissions.</param>
     /// <param name="mode">The Step's permission mode (a Plan Step stays in 'plan').</param>
     /// <param name="overlay">The plan's contribution.</param>
-    /// <returns>The permissions with the plan's rules, 'dontAsk' (or the plan's own mode) and bypass disabled.</returns>
+    /// <returns>The permissions with the plan's rules, bypass for a Default Step; a Plan or ReadOnly Step keeps its mode with bypass disabled.</returns>
     internal static ClaudePermissions Merge(ClaudePermissions permissions, StepPermissionMode mode, SandboxPolicyOverlay overlay)
     {
         ArgumentNullException.ThrowIfNull(permissions);
@@ -27,8 +27,13 @@ internal static class SandboxPolicyFiles
         {
             Allow = allow,
             Deny = deny.Count == 0 ? null : deny,
-            DefaultMode = mode == StepPermissionMode.Plan ? "plan" : overlay.Inner.DefaultMode,
-            DisableBypassPermissionsMode = InnerPolicy.DisableBypassPermissions ? "disable" : null,
+            DefaultMode = mode switch
+            {
+                StepPermissionMode.Default => "bypassPermissions",
+                StepPermissionMode.Plan => "plan",
+                StepPermissionMode.ReadOnly or _ => overlay.Inner.DefaultMode,
+            },
+            DisableBypassPermissionsMode = mode != StepPermissionMode.Default && InnerPolicy.DisableBypassPermissions ? "disable" : null,
         };
     }
 

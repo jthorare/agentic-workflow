@@ -37,7 +37,9 @@ public sealed class PosixProcessAncestryContractTests : ProcessAncestryContract
             Assert.Equal((harness.Id, "aw-fake-harness"), (found.Pid, found.Name));
             var executable = Assert.IsType<string>(found.Executable);
             Assert.NotEqual(link, executable, StringComparer.Ordinal);   // never the link
-            Assert.Equal(RealPath("/bin/sh"), RealPath(executable), StringComparer.Ordinal);   // the file the OS runs: /bin/sh itself (bash on macOS), or its target (/usr/bin/dash where /bin is a link to /usr/bin)
+            // the file the OS runs: /bin/sh or its target (/usr/bin/dash where /bin is a link to /usr/bin); macOS's /bin/sh execs the shell /private/var/select/sh names
+            var shell = OperatingSystem.IsMacOS() ? new FileInfo("/private/var/select/sh").LinkTarget ?? "/bin/bash" : "/bin/sh";
+            Assert.Equal(RealPath(shell), RealPath(executable), StringComparer.Ordinal);
         }
         finally
         {

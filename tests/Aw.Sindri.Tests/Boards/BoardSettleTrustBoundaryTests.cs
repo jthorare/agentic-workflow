@@ -51,7 +51,6 @@ public sealed class BoardSettleTrustBoundaryTests
 
     [Theory]
     [InlineData("service:setup")]
-    [InlineData("session:launch:LCH-00000000000000000000000000000001")]
     public async Task A_revision_somebody_else_activated_is_refused(string by)
     {
         using var rig = await BoardSettleRig.Start();

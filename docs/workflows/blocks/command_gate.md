@@ -29,7 +29,7 @@ Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout included
 
 ## Trust
 
-- Only you (or the engine's own triggers) may start a run of a workflow that has a `command_gate` step. An agent session is refused, active revision or not.
+- You, an agent session or the engine's own triggers may start a run of a workflow that has a `command_gate` step. A Sindri service may not.
 - A test run (`sindri wf test`) starts no process. The step records `would have run: <command> in <cwd>` and takes `succeeded`. Its `ask_owner` answers as `test`, which counts as a yes only inside a test run.
 - This step keeps no approval token yet. The yes is read from the `ask_owner` step's output in the same run, so it can't be reused by another run. A durable single-use token is tracked as a follow-up.
 

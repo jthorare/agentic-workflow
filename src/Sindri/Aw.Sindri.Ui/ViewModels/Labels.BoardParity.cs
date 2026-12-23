@@ -40,6 +40,14 @@ internal static partial class Labels
     internal const string BoardSyncingLinear = "Syncing…";
 
     /// <summary>Header pill prefix for a Linear project-backed board.</summary>
+    internal const string BoardAssignedToMe = "Assigned to me";
+
+    internal const string BoardFollowAssignments = "Follow my Linear assignments";
+
+    internal const string BoardFollowAssignmentsHelp = "Shows only your open Linear issues, from every project. Cards not assigned to you are kept under Saved cards. Sindri doesn't change anything in Linear.";
+
+    internal const string BoardSavedCards = "Saved cards";
+
     internal static string BoardProjectPill(string project) => "Linear · " + project;
 
     /// <summary>Status line after a successful Linear project sync: "Synced 4 issues from Checkout rewrite".</summary>

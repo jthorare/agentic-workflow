@@ -86,7 +86,7 @@ internal sealed partial class LinearIssueSheetViewModel
         Add(posted.Comment);
         DrawComments(_issue?.Team.Key ?? string.Empty);
         ResetComment();
-        CommentStatus = posted.Slow ? Labels.LinearPostedSlow : Labels.LinearPosted;
+        CommentStatus = Labels.LinearNotRecorded(posted.Warning) ? Labels.LinearPostedNotRecorded : posted.Slow ? Labels.LinearPostedSlow : Labels.LinearPosted;
         FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.CommentBox));
     }
 

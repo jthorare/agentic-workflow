@@ -11,7 +11,11 @@ public sealed class LaunchLiveness
     private readonly Lock _gate = new();
     private readonly Dictionary<LaunchId, DateTimeOffset> _last = [];
     private readonly HashSet<LaunchId> _reported = [];
+    private readonly HashSet<LaunchId> _interrupting = [];
     private DateTimeOffset? _sweptAt;
+
+    // Shared by the scoped session handlers. Separate from the launcher's gate: Stop itself ends a session.
+    internal LaunchGates Sessions { get; } = new();
 
     /// <summary>Records a heartbeat (or starts the clock for a launch the launcher just started).</summary>
     /// <param name="launch">The launch.</param>
@@ -56,6 +60,28 @@ public sealed class LaunchLiveness
         }
     }
 
+    /// <summary>Says whether Sindri is ending the launch's session because it is stopping, so its exit is recorded as interrupted.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="interrupting">False takes the mark back: the session couldn't be stopped.</param>
+    public void Interrupting(LaunchId launch, bool interrupting)
+    {
+        lock (_gate)
+        {
+            _ = interrupting ? _interrupting.Add(launch) : _interrupting.Remove(launch);
+        }
+    }
+
+    /// <summary>Whether the launch's session is being ended by Sindri's own stop.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True after <see cref="Interrupting"/>.</returns>
+    public bool IsInterrupting(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _interrupting.Contains(launch);
+        }
+    }
+
     /// <summary>Forgets the launch: its session ended.</summary>
     /// <param name="launch">The launch.</param>
     public void End(LaunchId launch)
@@ -64,6 +90,7 @@ public sealed class LaunchLiveness
         {
             _ = _last.Remove(launch);
             _ = _reported.Remove(launch);
+            _ = _interrupting.Remove(launch);
         }
     }
 

@@ -1,5 +1,4 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.RunReviewAction;
@@ -51,15 +50,6 @@ public sealed class RunReviewActionTests
         Assert.True(result.IsSuccess);
         Assert.Equal("echo 'x'\\''; touch /tmp/pwned; '\\''' '7'", runner.Script);
         Assert.Equal(new RunReviewActionResponse(Ran: true, 0, TimedOut: false, "done\n"), result.Value);
-    }
-
-    [Fact]
-    public async Task A_session_is_refused_and_nothing_runs()
-    {
-        var (result, runner) = await Run(Caller(static b => b.Session()), new ReviewActionRun(ReviewActionEnd.Exited, 0, string.Empty));
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Null(runner.Script);
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
-  "title": "SND-AUTH-002",
-  "status": 403,
-  "detail": "running a review action (it runs a shell script on this machine) is for the person at the keyboard (fix: run it from your own terminal or the app)",
-  "traceId": "<trace>"
+  "ran": true,
+  "exitCode": 0,
+  "timedOut": false,
+  "output": "ran: echo '7'\n"
 }

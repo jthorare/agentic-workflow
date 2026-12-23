@@ -43,6 +43,7 @@
     <ProjectReference Include="../../Judge/Aw.Judge.Infrastructure/Aw.Judge.Infrastructure.csproj" />
     <!-- Sindri's pull-request port over the forge (Host/Forge): Core is used for the ports; the compose edge in deps.yaml covers the file and GitHub adapters -->
     <ProjectReference Include="../../Forge/Aw.Forge.Core/Aw.Forge.Core.csproj" />
+    <ProjectReference Include="../../Packets/Aw.Packets.Core/Aw.Packets.Core.csproj" />
     <ProjectReference Include="../../Forge/Aw.Forge.Infrastructure/Aw.Forge.Infrastructure.csproj" />
     <ProjectReference Include="../Aw.Sindri.Workflows/Aw.Sindri.Workflows.csproj" />
     <ProjectReference Include="../../Embeddings/Aw.Embeddings/Aw.Embeddings.csproj" />
@@ -50,6 +51,9 @@
     <ProjectReference Include="../../Connectors/Aw.Connectors.Core/Aw.Connectors.Core.csproj" />
     <ProjectReference Include="../../Connectors/Aw.Connectors.Features/Aw.Connectors.Features.csproj" />
     <ProjectReference Include="../../Connectors/Aw.Connectors.Infrastructure/Aw.Connectors.Infrastructure.csproj" />
+    <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
+    <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
     <ProjectReference Include="../../Transcripts/Aw.Transcripts.Core/Aw.Transcripts.Core.csproj" />
     <ProjectReference Include="../../Transcripts/Aw.Transcripts.Infrastructure/Aw.Transcripts.Infrastructure.csproj" />
     <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
@@ -67,6 +71,13 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Aw.Sindri.Tests" />
+    <!-- the answer and header types live below the root namespace, so Mcp can use them without a cycle back to it (#5757) -->
+    <Using Include="Aw.Sindri.Host.Wire" />
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
+  </ItemGroup>
+  <!-- The HTTP calls of the ssh link to another computer's Sindri: one source, compiled by the phone app and by this program. A shared
+       package would point the link library and Sindri at each other (deps.yaml). -->
+  <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
   </ItemGroup>
 </Project>

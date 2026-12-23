@@ -115,8 +115,14 @@ public static class SindriCommandServiceCollectionExtensions
         where TService : class, IService<TIssue, TResult>
         => services.AddChained<TIssue, TResult, TService>();
 
+    /// <summary>Session reports take their launch's turn in the handler and still observe process shutdown.</summary>
+    internal static IServiceCollection AddSessionIssue<TIssue, TResult, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TService>(this IServiceCollection services)
+        where TIssue : IIssue<TResult>
+        where TService : class, IService<TIssue, TResult>
+        => services.AddChained<TIssue, TResult, TService>(perLaunch: true);
+
     /// <summary>The command chain, outermost first: gate, audit, authorization, validation, waiting for the views, then the handler.</summary>
-    private static IServiceCollection AddChained<TRequest, TResponse, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TService>(this IServiceCollection services)
+    private static IServiceCollection AddChained<TRequest, TResponse, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TService>(this IServiceCollection services, bool perLaunch = false)
         where TRequest : notnull
         where TService : class, IService<TRequest, TResponse>
     {
@@ -124,14 +130,14 @@ public static class SindriCommandServiceCollectionExtensions
         services.TryAddSingleton<AuditTrail>();
         return services
             .AddScoped<TService>()
-            .AddScoped<IService<TRequest, TResponse>>(static sp => Chain<TRequest, TResponse, TService>(sp));
+            .AddScoped<IService<TRequest, TResponse>>(sp => Chain<TRequest, TResponse, TService>(sp, perLaunch));
     }
 
     /// <summary>Resolves and constructs one command's chain (no logic: the order is the point).</summary>
-    private static CommandGate<TRequest, TResponse> Chain<TRequest, TResponse, TService>(IServiceProvider sp)
+    private static CommandGate<TRequest, TResponse> Chain<TRequest, TResponse, TService>(IServiceProvider sp, bool perLaunch = false)
         where TRequest : notnull
         where TService : class, IService<TRequest, TResponse>
-        => new(Audited(sp, Awaiting<TRequest, TResponse, TService>(sp)), sp.GetRequiredService<CommandGateLock>(), sp.GetRequiredService<TimeProvider>());
+        => new(Audited(sp, Awaiting<TRequest, TResponse, TService>(sp)), sp.GetRequiredService<CommandGateLock>(), sp.GetRequiredService<TimeProvider>(), perLaunch);
 
     /// <summary>The chain inside the gate around <paramref name="inner"/>: audit, authorization, validation.</summary>
     private static AuditingService<TRequest, TResponse> Audited<TRequest, TResponse>(IServiceProvider sp, IService<TRequest, TResponse> inner)

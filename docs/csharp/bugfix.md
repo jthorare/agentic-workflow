@@ -38,6 +38,7 @@ design.
 | `record-run <candidate> --build-failed --log <build.log>` | fix, evaluate → evaluate | Marks a candidate that doesn't build as failed (no check to run), with its non-empty build log, so `start-attempt` can follow |
 | `judge <candidate>` | evaluate | Asks judge resolution-check once and records the verdict |
 | `advance report (--candidate <id> --sweep <file> \| --unresolved)` | → report | Finishes resolved (only with a passing run, a `resolved` verdict and a sweep that passes, see "The sweep gate") or unresolved (no sweep needed) |
+| `recover --state <new-dir> --from <old-dir> --candidate <id> --baseline-cwd <checkout> [--cwd <checkout>]` | old: fix, evaluate → new: evaluate | Proves a recorded candidate again when the frozen test environment is gone, see "Recovery" |
 | `status` | any | Prints the whole state |
 | `resume` | any | Prints `phase`, `status`, `attempt` and the `next` action |
 
@@ -69,6 +70,35 @@ sections, and refuses with AW-BUGFIX-024 unless both hold:
 No state field carries the sweep: the file is read when the report runs, and its full path goes into the report step's
 history `command` (`advance report c1 --sweep <path>`), and the history `evidence` stays the candidate's run record. `advance report --unresolved` takes no sweep. The shape is in `skills/_shared/prevent-the-class.md`
 ("Where else we checked").
+
+## Recovery
+
+The frozen environment can stop existing: a lost session's `PATH` named directories that a new shell doesn't have, so
+`record-run` refuses a good run (AW-BUGFIX-014, naming the variables, never a value) and `judge` then refuses the phase
+(AW-BUGFIX-005). `recover` proves the candidate again in the environment it is called in. It takes two clean checkouts,
+one at the baseline commit (`--baseline-cwd`) and one at the candidate's commit (`--cwd`), and runs the frozen command in
+both. It writes a new bug fix to `--state`; the old `state.json`, run records, branches and commits are only read.
+
+It records nothing unless all of these hold:
+
+- the candidate belongs to the current attempt and has no run (a recorded pass is judged as it is, a recorded failure
+  stands), and the check is a test (a ui check freezes no environment);
+- the old baseline run record is the registered, unchanged one;
+- each checkout is at exactly its commit, clean under the same rules as `run-test`, and the command rules apply again;
+- the red runs the frozen check file (same SHA-256), fails, and exits with the old baseline's code;
+- the red fails the same way: every line of its log equals the old log's, with each checkout's
+  path and timings blanked and order ignored. A missing old log is a refusal;
+- something differs: a frozen variable's value or the program. Every variable the baseline froze is still set
+  (one listed in `AW_BUGFIX_CHECK_ENV` must be listed again);
+- the candidate's run passes `record-run`'s checks against the new environment (same command, directory, program and
+  variables as the new red) and passes. A passing run alone proves nothing: the red has to fail first.
+
+The new state keeps the ticket, root cause, check, red base, attempt, mode, candidates and history. Its baseline is the
+new red run (`baseline.originalFailure` keeps the old log's failure lines, and `judge` sees both), the candidate has the new run and **no verdict**, so `judge <candidate>` still decides. The new directory gets
+a copy of `digest.key`, which is how the changed names are told. The old directory gets one new file, `recovered-to`,
+naming the new one: `resume` on the old directory points there; `run-test`, `run-ui`, `record-candidate`, `record-run`,
+`judge`, `advance report`, `start-attempt` and a second `recover` from it are refused (recover from
+the newest directory if its environment disappears too). The response lists `changed` (variable names, and `program`).
 
 ## The rules
 
@@ -134,7 +164,7 @@ history `command` (`advance report c1 --sweep <path>`), and the history `evidenc
   of main's own commits, from the baseline up to the net base, whose message says `Part of #N` or `Fixes #N` for that number
   (not `#N0`): a fix that main already had through a merged "Part of" PR is still the fix. Any other ticket gets the red commit's change and the net-base
   diff. The input also carries `checkSource`, the frozen check's own file as committed at the candidate's commit, so a
-  candidate whose red commit already holds the test isn't judged "proofs missing". For a `.csproj` check (`dotnet test --project X.csproj`), `checkSource` is the test class files `--filter-class` and `--filter-method` name (the part after the last `.`, so `*.BugTests` names `BugTests`; for a method, its class; a name still holding a wildcard is skipped), found by `git grep` for the file under the project's directory that declares the class, record, struct or interface, and read at the baseline commit, each under a `// path` header, capped like the diff. `baselineFailure` holds the failure lines (`fail`, `error`, `exception`, `assert`, `expected`, `not ok`, `panic`) of the baseline run's log, capped at 8000 characters; absent when there are none.
+  candidate whose red commit already holds the test isn't judged "proofs missing". For a `.csproj` check (`dotnet test --project X.csproj`), `checkSource` is the test class files `--filter-class` and `--filter-method` name (the part after the last `.`, so `*.BugTests` names `BugTests`; for a method, its class; a name still holding a wildcard is skipped), found by `git grep` for the file under the project's directory that declares the class, record, struct or interface, and read at the baseline commit, each under a `// path` header, capped like the diff. `baselineFailure` holds the failure lines (`fail`, `error`, `exception`, `assert`, `expected`, `not ok`, `panic`, `cannot`, `not found`) of the baseline run's log, capped at 8000 characters; absent when there are none. After a `recover` it holds both the first reproduction's lines and the new red run's.
 - **The red base.** A red on a branch stacked on another PR branch passes `advance reproduce --red-base <rev>`. The helper can't guess
   that commit from the branches: a backup of the red looks the same as a parent branch. It resolves the revision in `--cwd` once and
   stores the commit, so a later commit on the parent branch changes nothing. The commit must be below the baseline. An unknown revision,
@@ -244,6 +274,7 @@ Everything else is one line on stderr ending with the catalogue code, and nothin
 | AW-BUGFIX-023 | unavailable | The bug fix's `digest.key` is missing or malformed, so environment digests can't be made or compared |
 | AW-BUGFIX-024 | conflict | `advance report --candidate` has no usable sweep: no `--sweep` file, a "Where else we checked" table without a separator row or with a row that has no valid status, a missing or unreadable Prevention decision, or an empty table under a `new mechanism` decision |
 | AW-BUGFIX-025 | conflict | `--red-base` names no commit, the baseline itself, or a commit the baseline doesn't hold (the parent branch moved on: the message names the commit to type) |
+| AW-BUGFIX-026 | conflict | `recover` can't prove the candidate again: wrong checkout, a run already recorded, nothing changed, a frozen variable unset, a red that exits differently, a candidate that fails, or a directory already used (see "Recovery") |
 
 ## Files
 
@@ -253,10 +284,11 @@ Everything lives under the `--state` directory; nothing reads state a TypeScript
   before the state (written to a temporary file and moved into place; `init` keeps a valid key and replaces a missing or
   malformed one, since no digest uses it yet). `run-test` and `run-ui` refuse with
   AW-BUGFIX-023 when it is missing or malformed instead of making a new one: the digests in `state.json` and the run
-  records are only comparable under the key they were made with.
+  records are only comparable under the key they were made with. `recover` copies it into the new state directory.
+- `recovered-to`: written by `recover` into the old state directory; the new directory's path.
 - `state.json`: the state (`schemaVersion` 1), written to a temporary file and renamed, under `state.lock`. Fields: `ticket`, `phase`,
   `status`, `attempt`, `mode`, `investigation` (`handoff`, `rootCause`, `hypotheses`), `check` (`kind` test or ui,
-  `path`, `sha256`, `command`, `directory`, `programSha256`, `environment` (digests), `commandFiles`), `baseline` (`evidence`, `commit`, `redBase`: the commit `--red-base` named, null without it; absent in a state file written before the option, read as not given), `candidates` (`id`, `attempt`, `mode`, `branch`,
+  `path`, `sha256`, `command`, `directory`, `programSha256`, `environment` (digests), `commandFiles`), `baseline` (`evidence`, `commit`, `redBase`: the commit `--red-base` named, null without it; absent in a state file written before the option, read as not given; `originalFailure`: the first reproduction's failure lines, set only by `recover`), `candidates` (`id`, `attempt`, `mode`, `branch`,
   `worktree`, `commit`, `hypothesis`, `changedFiles`, `run`, `verdict` (`decision`, `decisionId`, `reasonCode`, `inputSha256`, `reasons`: judge's reasons; absent in a state file written before they were kept, read as not recorded), `judgeAsked`), `runs` (`evidence`, `sha256`), `resolvedBy`,
   `history`.
 - `runs/<stamp>-<test|ui>-<n>.json`: a run record (`kind`, `outcome` passed, failed or broken, `commit`, `directory`,

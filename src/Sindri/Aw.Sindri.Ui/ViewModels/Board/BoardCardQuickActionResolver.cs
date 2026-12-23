@@ -57,6 +57,7 @@ internal static class BoardCardQuickActionResolver
         AddWorkflowMenuItems(items, card.Column, boundSlug);
         AddHandsOffMenuItem(items, card);
         AddRexMenuItem(items, card);
+        AddRemoveMenuItem(items, card);
         return items;
     }
 
@@ -192,6 +193,15 @@ internal static class BoardCardQuickActionResolver
                 BoardCardQuickActionKind.OpenInRex,
                 Labels.BoardOpenInRex,
                 $"Focus Rex block {card.RexBlock}"));
+        }
+    }
+
+    // a PR-only card isn't stored, so there is nothing to remove
+    private static void AddRemoveMenuItem(List<BoardCardQuickAction> items, BoardCardViewModel card)
+    {
+        if (!card.IsPrOnly)
+        {
+            items.Add(new BoardCardQuickAction(BoardCardQuickActionKind.RemoveFromBoard, Labels.BoardRemoveCard, Labels.BoardRemoveCardTip));
         }
     }
 

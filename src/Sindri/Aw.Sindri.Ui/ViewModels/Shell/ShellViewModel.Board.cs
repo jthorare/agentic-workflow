@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 
 /// <summary>
 /// The Work page's board in the shell (<see cref="ShellViewModel"/>, continued; boards spec PR 4): Work hosts a Board | List switcher, G B opens Work on the board and V flips it.
-/// The board reads only while Work shows it, and while it shows, the pages' scroller stands still so each column scrolls its own cards (ShellWindow fixed-page).
+/// The board reads only while Work shows it, and while it shows, the pages' scroller stands still so each column scrolls its own cards (ShellView fixed-page).
 /// </summary>
 internal sealed partial class ShellViewModel
 {

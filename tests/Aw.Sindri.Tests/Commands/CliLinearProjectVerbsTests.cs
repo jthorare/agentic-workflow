@@ -225,7 +225,7 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
 
         var code = await Run(api, "create", "Billing", "--team", "ENG");
 
-        Assert.Equal((0, "warning SND-API-001: Linear has it, but Sindri didn't store it; don't send it again\n"), (code, Err));
+        Assert.Equal((0, "warning SND-API-001: Linear has it, but Sindri didn't record it; don't send it again\n"), (code, Err));
         Assert.StartsWith("created " + Key, Out, StringComparison.Ordinal);
     }
 

@@ -250,6 +250,11 @@ erDiagram
 
 Stored at `$AW_SINDRI_HOME/telemetry.db` in WAL mode (`busy_timeout = 5000`, `OwnerOnly` `0700`/`0600`).
 
+The database uses 0 for aborting, 1 for held, 2 for settled and 3 for aborted.
+Startup moves held reservations to aborting. Both states count toward the UTC day's outstanding reservations.
+The proxy writes the call and settles its reservation in one transaction. The original writer also used
+2 for interrupted reservations. Existing rows retain their values because that writer left no way to distinguish them from settled calls.
+
 - `quota_reservations`: `(id TEXT PRIMARY KEY, run_id TEXT NOT NULL, utc_day TEXT NOT NULL, worst_micro_usd INTEGER NOT NULL, actual_micro_usd INTEGER NOT NULL DEFAULT 0, state INTEGER NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`
 - `proxy_calls`: `(request_id TEXT PRIMARY KEY, launch_id TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cache_read_tokens INTEGER NOT NULL DEFAULT 0, cache_write_tokens INTEGER NOT NULL DEFAULT 0, cost_micro_usd INTEGER NOT NULL DEFAULT 0, reservation_id TEXT REFERENCES quota_reservations(id), error_summary TEXT, created_at INTEGER NOT NULL)`
 - `quota_grants`: `(id TEXT PRIMARY KEY, launch_id TEXT NOT NULL, reservation_id TEXT REFERENCES quota_reservations(id), max_micro_usd INTEGER NOT NULL, consumed_at INTEGER, created_at INTEGER NOT NULL)`

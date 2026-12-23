@@ -70,20 +70,50 @@ public static class MergeGate
         if (facts.LiveError is not null || facts.LiveMergeState is null || facts.LiveReviewDecision is null)
         {
             var why = $"could not read the live state from GitHub: {facts.LiveError ?? "no answer"}";
-            return [new MergeCheck("merge-state", Ok: false, why), new MergeCheck("review-decision", Ok: false, why)];
+            return
+            [
+                new MergeCheck("merge-state", Ok: false, why),
+                new MergeCheck("review-decision", Ok: false, why),
+                .. ChecksNow(facts.LiveChecks),
+            ];
         }
 
         var state = facts.LiveMergeState;
         var decision = facts.LiveReviewDecision;
+        var review = CiGate.Review(decision, facts.LiveChangesRequested, facts.RequireApproval);
         return
         [
             string.Equals(state, "CLEAN", StringComparison.Ordinal)
                 ? new MergeCheck("merge-state", Ok: true, "CLEAN now")
                 : new MergeCheck("merge-state", Ok: false, $"GitHub's merge state is {(state.Length == 0 ? "unknown" : state)} now, not CLEAN"),
-            string.Equals(decision, "APPROVED", StringComparison.Ordinal)
-                ? new MergeCheck("review-decision", Ok: true, "APPROVED now")
-                : new MergeCheck("review-decision", Ok: false, $"GitHub's review decision is {(decision.Length == 0 ? "none" : decision)} now, not APPROVED"),
+            ReviewNow(facts.RequireApproval, decision, review),
+            .. ChecksNow(facts.LiveChecks),
         ];
+    }
+
+    private static MergeCheck ReviewNow(bool requireApproval, string decision, (bool Ok, string Detail) review)
+    {
+        if (!requireApproval)
+        {
+            return new MergeCheck("review-decision", review.Ok, review.Detail + " now");
+        }
+
+        return review.Ok
+            ? new MergeCheck("review-decision", Ok: true, "APPROVED now")
+            : new MergeCheck("review-decision", Ok: false, $"GitHub's review decision is {(decision.Length == 0 ? "none" : decision)} now, not APPROVED");
+    }
+
+    private static MergeCheck[] ChecksNow(IReadOnlyList<GateStep>? checks)
+    {
+        if (checks is null)
+        {
+            return [];
+        }
+
+        var failed = checks.Where(step => step.Verdict != GateVerdict.Pass).Select(step => $"{step.Name} ({step.Log})").ToList();
+        return failed.Count == 0
+            ? [new MergeCheck("checks", Ok: true, "every check is green now")]
+            : [new MergeCheck("checks", Ok: false, string.Join("; ", failed))];
     }
 
     private static MergeCheck Draft(MergeFacts facts) => new("draft", !facts.IsDraft, facts.IsDraft ? "the pull request is a draft" : "ready for review");

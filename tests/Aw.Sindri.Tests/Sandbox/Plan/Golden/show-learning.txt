@@ -1,4 +1,4 @@
-Sandbox 2f499b7c3b07 (pass-through) for a Step
+Sandbox 5b9ec44aa541 (pass-through) for a Step
 Launch: LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 Files, bottom to top (a later line wins):
@@ -64,6 +64,7 @@ Files, bottom to top (a later line wins):
   read-only /home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/sandbox-plan.json  (the value-free summary 'sandbox explain' reads)
   writable  /home/owner/.agentic-workflow/sindri-app/workflow/runs/x/s/1  (the Step's outputs)
   read-only /work/web/.git  (the git directory: config, hooks, packed-refs, tags and other runs' refs stay read-only)
+  read-only /work/web/.codex  (the repo's project .codex config, read-only for nested worktrees)
   writable  /work/web/.claude/worktrees/sindri-x-1  (the run's worktree)
   writable  /work/web/.git/objects  (a commit writes objects)
   writable  /work/web/.git/worktrees/sindri-x-1  (the worktree's own git state)

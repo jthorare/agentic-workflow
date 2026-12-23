@@ -35,6 +35,23 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_run_whose_step_reported_done_without_code_leaves_the_card_for_the_owner()   // FRN-9006
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        const string Output = """{"outcome":"no_code","report":{"kind":"done","summary":"Working as designed."}}""";
+        _ = (await rig.Runs.RecordNodeRun(new NodeRun(run, NodeId.From("bug_fix"), 0, NodeRunStatus.Succeeded, Input: null, Output, Truncated: false, Error: null, Usage: null), Token)).Value;
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        var settled = await rig.Outcomes.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.True(settled.IsSuccess && !settled.Value);
+        var shown = (await rig.Harness.Detail(card.Id)).Card;
+        Assert.Equal("In Progress", shown.Column);
+        Assert.Equal(BoardAutoMoveReasons.DoneWithoutCode, shown.AutoMove?.Reason);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_run_that_ended_before_a_restart_moves_its_card_once_in_the_pass_after_it()
     {
         var (rig, card, run) = await AutoMoveRig();

@@ -35,7 +35,7 @@ public sealed class LinearTriageServiceTests
     private static readonly DateTimeOffset _now = new(2026, 12, 18, 2, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Session_caller_is_refused_SND_AUTH_002_on_act_and_on_call_toggle()
+    public async Task A_session_may_act_and_turn_on_call_on_like_the_owner()
     {
         var harness = await Rig.Create(CallerClass.Session);
         var ct = TestContext.Current.CancellationToken;
@@ -43,11 +43,8 @@ public sealed class LinearTriageServiceTests
         var acted = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.Accept, ClientA), ct);
         var toggled = await harness.OnCall.Handle(new SetLinearTriageOnCallRequest(Enabled: true), ct);
 
-        Assert.True(acted.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, acted.Error.Code);
-        Assert.True(toggled.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, toggled.Error.Code);
-        Assert.Empty(harness.Starter.Started);
+        Assert.True(acted.IsSuccess, acted.IsError ? acted.Error.Message : null);
+        Assert.True(toggled.IsSuccess, toggled.IsError ? toggled.Error.Message : null);
     }
 
     [Fact]
@@ -249,6 +246,22 @@ public sealed class LinearTriageServiceTests
         var recorded = harness.Recorder.Recorded[0];
         Assert.Equal((EventTypes.LinearIssueChanged, "SPL", "SPL-301", "state"), (recorded.Type, recorded.Team, recorded.Issue, recorded.Fields));
         Assert.Null(recorded.ClientId);
+    }
+
+    // why: Linear took the state change, so failing the action would have the owner send it again (#5485)
+    [Fact]
+    public async Task A_triage_state_change_linear_took_is_synced_when_only_its_event_record_fails()
+    {
+        var lookups = new LinearTeamLookups(ExternalId.From("team-spl"), "SPL", [new LinearLookupState(ExternalId.From("st-todo"), "Todo", "unstarted", 1)], [], [], [], "Payments", _now);
+        var harness = await Rig.Create(CallerClass.Human, writeGate: new FakeLinearWriteGate(), engine: FakeContextEngine.WithLookups((_, _) => Results.Success<LinearTeamLookups?>(lookups)));
+        harness.Recorder.Failing = SindriErrors.NotRunning.With("the control plane doesn't hold the lease");
+
+        var accepted = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.Accept, ClientA), TestContext.Current.CancellationToken);
+
+        Assert.True(accepted.IsSuccess, accepted.IsError ? accepted.Error.ToString() : null);
+        Assert.True(accepted.Value.SyncedToLinear);
+        _ = Assert.Single(harness.Writes.Calls);
+        Assert.False(Assert.Single(harness.Recorder.Cancellable));
     }
 
     [Fact]

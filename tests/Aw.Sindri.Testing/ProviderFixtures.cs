@@ -36,11 +36,12 @@ public static class ProviderFixtures
     /// <param name="number">The pull request number.</param>
     /// <param name="title">The title.</param>
     /// <param name="author">The author's login.</param>
+    /// <param name="state">'open' or 'closed'.</param>
     /// <returns>The JSON object.</returns>
-    public static string GitHubPull(string repo, int number, string title, string author)
+    public static string GitHubPull(string repo, int number, string title, string author, string state = "open")
     {
         var n = number.ToString(CultureInfo.InvariantCulture);
-        return "{\"number\":" + n + ",\"title\":\"" + title + "\",\"html_url\":\"https://github.com/" + repo + "/pull/" + n + "\",\"user\":{\"login\":\"" + author + "\"}}";
+        return "{\"number\":" + n + ",\"title\":\"" + title + "\",\"html_url\":\"https://github.com/" + repo + "/pull/" + n + "\",\"user\":{\"login\":\"" + author + "\"},\"state\":\"" + state + "\"}";
     }
 
     /// <summary>A GitHub PullRequestEvent with action 'review_requested'.</summary>

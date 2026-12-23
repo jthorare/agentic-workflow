@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "SND-AGENT-012",
+  "status": 400,
+  "detail": "demo is not a repo of the profile",
+  "traceId": "<trace>"
+}

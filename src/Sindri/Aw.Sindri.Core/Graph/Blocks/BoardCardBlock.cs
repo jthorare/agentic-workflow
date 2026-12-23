@@ -21,6 +21,10 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         ["title"] = "string",
         ["version"] = "number",
         ["handsOff"] = "boolean",
+        ["notes"] = "string?",
+        ["priority"] = "string?",
+        ["due"] = "string?",
+        ["labels"] = "string?",
         ["issueKey"] = "string?",
         ["primaryPr"] = "string?",
         ["column"] = "string",
@@ -164,6 +168,10 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             ["title"] = card.Title,
             ["version"] = card.Version,
             ["handsOff"] = card.HandsOff,
+            ["notes"] = card.Notes,
+            ["priority"] = card.Priority,
+            ["due"] = card.Due,
+            ["labels"] = card.Labels,
             ["issueKey"] = card.IssueKey,
             ["primaryPr"] = card.PrimaryPr,
             ["column"] = card.Column,
@@ -198,8 +206,10 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             return byPr.Error;
         }
 
-        return byPr.Value.Count == 1
-            ? byPr.Value[0]
-            : SindriErrors.GraphBlockFailed.With(byPr.Value.Count == 0 ? $"No stored card bound to pull request '{lookup.Pr}'" : $"Multiple cards bound to pull request '{lookup.Pr}'");
+        // why: a removed card is off its board, so it is neither the PR's card nor a second one
+        BoardCardRow[] bound = [.. byPr.Value.Where(static c => !c.Removed)];
+        return bound.Length == 1
+            ? bound[0]
+            : SindriErrors.GraphBlockFailed.With(bound.Length == 0 ? $"No stored card bound to pull request '{lookup.Pr}'" : $"Multiple cards bound to pull request '{lookup.Pr}'");
     }
 }

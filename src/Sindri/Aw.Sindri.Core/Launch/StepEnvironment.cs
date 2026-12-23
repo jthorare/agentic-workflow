@@ -50,7 +50,7 @@ public static class StepEnvironment
             return null;
         }
 
-        return request.Node is { } node ? PrReference.BranchOf(node)
+        return (request.Continues ?? request.Node) is { } node ? PrReference.BranchOf(node)
             : request is { Instance: { } instance, Run: { } run } ? PrReference.BranchOf(WorkflowInstanceId.Of(instance), run.Number)
             : null;
     }

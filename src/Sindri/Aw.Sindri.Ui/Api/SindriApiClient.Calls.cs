@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Ui.Api.Context;
@@ -254,7 +255,7 @@ internal sealed partial class SindriApiClient
         {
             return await token.Read(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
         {
             SindriApiLog.TokenUnreadable(_log, token.Location, e.GetType().Name);
             return null;

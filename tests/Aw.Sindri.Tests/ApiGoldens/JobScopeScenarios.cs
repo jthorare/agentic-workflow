@@ -2,7 +2,6 @@ using System.Globalization;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.Jobs;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 

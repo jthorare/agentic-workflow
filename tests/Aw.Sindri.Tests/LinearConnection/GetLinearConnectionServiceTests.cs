@@ -17,19 +17,6 @@ public sealed class GetLinearConnectionServiceTests
     private GetLinearConnectionService Service() => new(_facts, _slice.Callers);
 
     [Fact]
-    public async Task A_session_is_refused_SND_AUTH_002_and_nothing_is_read()
-    {
-        using var entered = _slice.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(new GetLinearConnectionRequest(), Token);
-
-        Assert.True(result.IsError);
-        Expect.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Expect.Equal(LinearConnectionRules.ReadRefusal, result.Error.Message);
-        Expect.Equal(0, _facts.Reads);
-    }
-
-    [Fact]
     public async Task The_owner_gets_the_facts_as_they_are()
     {
         using var entered = _slice.Callers.Enter(A.Caller().Human().Build());

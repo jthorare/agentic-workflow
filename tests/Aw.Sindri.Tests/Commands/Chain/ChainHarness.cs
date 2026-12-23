@@ -61,7 +61,7 @@ internal sealed class ChainHarness : IAsyncDisposable
             .AddSingleton(new HeldHumanToken())
             .AddSingleton(prover ?? new ProverLabel(Allowed: false))
             .AddSingleton<IHumanTokenStore>(new InMemoryHumanTokenStore())
-            .AddScoped<ServeRecords>()
+            .AddScoped<ServeRecords>().AddScoped<ServeWork>()
             .AddSingleton(new TemporalRuntime(new FakeTemporalServer(), H.Clock))   // the stop's Temporal side, with no server running
             .AddSingleton<IProfileSource>(H.Profiles)
             .AddSingleton<IApprovedProfile>(H.Profiles)

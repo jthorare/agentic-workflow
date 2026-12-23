@@ -33,6 +33,7 @@ public sealed partial class GraphValidator(GraphValidationContext context)
         Cycles(structure, found);
         Loops(spec, found);
         PromptReads(spec, structure, found);
+        NoChangeExits(spec, found);
         var loops = spec.Nodes
             .Where(static n => string.Equals(n.Type, LoopBody.ForEachType, StringComparison.Ordinal))
             .Select(n => LoopBody.Find(spec, n.Id))

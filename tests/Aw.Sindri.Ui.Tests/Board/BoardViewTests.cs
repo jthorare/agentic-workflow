@@ -296,6 +296,32 @@ public sealed class BoardViewTests
         leftBehind: 0,
         BoardSamples.Github));
 
+    [Theory]
+    [InlineData("SND-GRAPH-133 missing field", null, "SND-GRAPH-133 missing field")]
+    [InlineData(null, "Build proven PR from the implementation plan", "reason unavailable")]
+    public Task Narrow_failed_card_shows_reason_and_next_action_without_hover(string? error, string? step, string expected) => OnBoard((window, _) =>
+    {
+        var card = Card(window, "crd_fail");
+        card.Width = 220;
+        Settle(window);
+
+        var visible = card.GetVisualDescendants().OfType<TextBlock>().Where(static text => text.IsEffectivelyVisible).ToArray();
+        Assert.Contains(visible, text => text.Text?.Contains(expected, StringComparison.OrdinalIgnoreCase) == true
+            && text.TextWrapping == TextWrapping.Wrap && text.TextTrimming == TextTrimming.None
+            && text.Bounds.Width is > 0 and <= 220 && text.Bounds.Height > 0);
+        Assert.Contains(visible, static text => text.Text?.Contains("Open run", StringComparison.OrdinalIgnoreCase) == true);
+        return Task.CompletedTask;
+    }, BoardSamples.Board(
+        [
+            BoardSamples.Card("crd_fail", "In Progress", "Build flow") with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "failed", error, BoardSamples.Noon, BoardSamples.Noon, CurrentStepTitle: step),
+            },
+        ],
+        [],
+        leftBehind: 0,
+        BoardSamples.Github));
+
     [Fact]
     public Task Selecting_a_waiting_workflow_card_opens_live_chat_and_question_banner_in_the_side_rail() => OnBoard((window, hub) =>
     {

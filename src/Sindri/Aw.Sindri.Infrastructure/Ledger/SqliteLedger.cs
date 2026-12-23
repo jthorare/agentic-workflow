@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 
@@ -10,11 +11,17 @@ namespace Aw.Sindri.Infrastructure.Ledger;
 /// <summary>The ledger's event log in SQLite: each append checks the lease epoch and the idempotency key in the same write transaction.</summary>
 internal sealed class SqliteLedger(LedgerDatabase database, ILedgerSignal signal) : ILedgerStore
 {
+    private static readonly HashSet<string> _replyTypes = [EventTypes.BoardCardReplyRequested, EventTypes.BoardCardReplied, EventTypes.BoardCardReplyRejected, EventTypes.BoardCardReplyReconciled];
     private readonly SqliteLedgerReader _reads = new(database);
 
-    public async ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken)
+    public ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken) =>
+        _replyTypes.Contains(entry.Envelope.Type)
+            ? ValueTask.FromResult<Result<LedgerAppend>>(SindriErrors.InvalidInput.With("Reply events require an attempt lock."))
+            : Append(entry, grant, mutation: null, cancellationToken);
+
+    internal async ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, ReplyMutation? mutation, CancellationToken cancellationToken)
     {
-        var appended = await Record(entry, grant, cancellationToken).ConfigureAwait(false);
+        var appended = await Record(entry, grant, mutation, cancellationToken).ConfigureAwait(false);
         if (appended is { IsSuccess: true, Value.AlreadyRecorded: false })
         {
             signal.Pulse(appended.Value.Sequence);   // the write session is closed and the commit is durable; a replay recorded nothing new
@@ -23,7 +30,7 @@ internal sealed class SqliteLedger(LedgerDatabase database, ILedgerSignal signal
         return appended;
     }
 
-    private async ValueTask<Result<LedgerAppend>> Record(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<LedgerAppend>> Record(LedgerEntry entry, LeaseGrant grant, ReplyMutation? mutation, CancellationToken cancellationToken)
     {
         var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
         if (writable.IsError)
@@ -46,8 +53,34 @@ internal sealed class SqliteLedger(LedgerDatabase database, ILedgerSignal signal
                     $"epoch {grant.Epoch} of {grant.Holder} is not current; nothing was recorded"));
             }
 
-            return await InsertOnce(begun.Value, entry, grant, cancellationToken).ConfigureAwait(false);
+            return await Commit(begun.Value, entry, grant, mutation, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static async ValueTask<Result<LedgerAppend>> Commit(SqliteUnitOfWork session, LedgerEntry entry, LeaseGrant grant, ReplyMutation? mutation, CancellationToken cancellationToken)
+    {
+        var appended = await InsertOnce(session, entry, grant, cancellationToken).ConfigureAwait(false);
+        if (appended.IsError)
+        {
+            return appended.Error;
+        }
+
+        if (mutation is not null)
+        {
+            var applied = await mutation.Apply(session, entry, appended.Value, cancellationToken).ConfigureAwait(false);
+            if (applied.IsError)
+            {
+                return applied.Error;
+            }
+        }
+
+        if (appended.Value.AlreadyRecorded)
+        {
+            return appended;
+        }
+
+        var committed = await session.Commit(cancellationToken).ConfigureAwait(false);
+        return committed.IsError ? LedgerDatabase.Translate(committed.Error) : appended;
     }
 
     private static async ValueTask<Result<LedgerAppend>> InsertOnce(SqliteUnitOfWork session, LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken)
@@ -61,13 +94,7 @@ internal sealed class SqliteLedger(LedgerDatabase database, ILedgerSignal signal
 
         var inserted = await SqliteQueries.One(session, Insert(entry, grant), (IRowMapper<long>)CountMapper.Instance, cancellationToken)
             .ConfigureAwait(false);
-        if (inserted.IsError)
-        {
-            return LedgerDatabase.Translate(inserted.Error);
-        }
-
-        var committed = await session.Commit(cancellationToken).ConfigureAwait(false);
-        return committed.IsError ? LedgerDatabase.Translate(committed.Error) : new LedgerAppend(inserted.Value, AlreadyRecorded: false);
+        return inserted.IsError ? LedgerDatabase.Translate(inserted.Error) : new LedgerAppend(inserted.Value, AlreadyRecorded: false);
     }
 
     public ValueTask<Result<IReadOnlyList<LedgerEvent>>> ReadAfter(long sequence, int max, CancellationToken cancellationToken) =>

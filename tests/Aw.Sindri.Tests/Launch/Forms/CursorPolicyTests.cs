@@ -48,13 +48,24 @@ public sealed class CursorPolicyTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_Step_never_gets_force_or_yolo_and_a_default_mode_adds_no_mode_flag()
+    public void A_default_Step_gets_yolo_and_no_mode_flag()
     {
         var argv = Argv(new StepPolicy([], StepPermissionMode.Default, Work));
 
         Assert.DoesNotContain("--force", argv, StringComparer.Ordinal);
-        Assert.DoesNotContain("--yolo", argv, StringComparer.Ordinal);
+        Assert.Contains("--yolo", argv, StringComparer.Ordinal);
         Assert.DoesNotContain("--mode", argv, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(StepPermissionMode.ReadOnly)]
+    [InlineData(StepPermissionMode.Plan)]
+    public void A_read_only_or_plan_Step_never_gets_force_or_yolo(StepPermissionMode mode)
+    {
+        var argv = Argv(new StepPolicy([], mode, Work));
+
+        Assert.DoesNotContain("--force", argv, StringComparer.Ordinal);
+        Assert.DoesNotContain("--yolo", argv, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

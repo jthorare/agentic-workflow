@@ -184,10 +184,10 @@ public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
 
     private static string? AnswerRefusal(string node, string by, string answer, string approve)
     {
-        var human = by.StartsWith("human:", StringComparison.Ordinal) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal));
+        var human = by.StartsWith("human:", StringComparison.Ordinal) || by.StartsWith("session:", StringComparison.Ordinal) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal));
         if (!human)
         {
-            return $"'{node}' was answered by '{by}'; only a person ('human:...') can approve a high-risk command";
+            return $"'{node}' was answered by '{by}'; only a person ('human:...') or an agent session ('session:...') can approve a high-risk command";
         }
 
         return string.Equals(answer, approve, StringComparison.Ordinal) ? null : $"'{node}' answered '{answer}', not '{approve}', so the command did not run";

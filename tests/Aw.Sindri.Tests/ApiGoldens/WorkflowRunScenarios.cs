@@ -44,7 +44,7 @@ internal static class WorkflowRunScenarios
         (AnswerSlug, "not-found"), (AnswerSlug, "bad-id"), (AnswerSlug, "already-ended"), (AnswerSlug, "answered"),
         (TakeOverSlug, "taken-over"), (TakeOverSlug, "not-waiting"), (TakeOverSlug, "bad-id"), (TakeOverSlug, "not-found"), (TakeOverSlug, "already-ended"), (TakeOverSlug, "temporal-down"),
         (HandBackSlug, "handed-back"), (HandBackSlug, "not-taken-over"), (HandBackSlug, "not-waiting"),
-        (SeenSlug, "marked"), (SeenSlug, "not-failed"), (SeenSlug, "not-found"), (SeenSlug, "session-refused"),
+        (SeenSlug, "marked"), (SeenSlug, "not-failed"), (SeenSlug, "not-found"), (SeenSlug, "session"),
         (RerunSlug, "bad-id"), (RerunSlug, "not-found"), (RerunSlug, "not-ended"), (RerunSlug, "unknown-step"),
     ];
 
@@ -246,22 +246,20 @@ internal static class WorkflowRunScenarios
     }
 
     // POST /sindri/workflow-runs/{run}/seen: a failed live run is marked (marked true), a run that did not fail is left alone (marked false), an unknown run is
-    // SND-GRAPH-101, and an agent session is refused before any read (SND-AUTH-002).
+    // SND-GRAPH-101, and an agent session marks one like the person does (PR 5765).
     private static async Task<string> Seen(GoldenHost host, string scenario, (string Name, string Value)[] human, CancellationToken ct)
     {
         switch (scenario)
         {
-            case "marked":
+            case "marked" or "session":
                 var failed = new WorkflowRun(_failed, _id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Failed, Outputs: null, Error: "node 'start' failed", ItemId: null, host.Now(), host.Now());
                 _ = (await host.App.Services.GetRequiredService<IWorkflowRunStore>().Insert(failed, ct)).Value;
                 await ViewScenarios.CatchUp(host, ct);   // marking seen reads the run's notes from the views: they must have reached the head
-                return await Ask(host, Post(SeenRoute(_failed), json: null, human));
+                return await Ask(host, Post(SeenRoute(_failed), json: null, scenario == "session" ? ItemScenarios.Session("demo") : human));
             case "not-failed":
                 await EndedRun(host, ct);
                 await ViewScenarios.CatchUp(host, ct);   // marking seen reads the run's notes from the views: they must have reached the head
                 return await Ask(host, Post(SeenRoute(_ended), json: null, human));
-            case "session-refused":
-                return await Ask(host, Post(SeenRoute(_failed), json: null, ItemScenarios.Session("demo")));
             default:
                 return await Ask(host, Post(SeenRoute(_failed), json: null, human));
         }

@@ -10,8 +10,8 @@ using Aw.Sindri.Infrastructure.Processes;
 namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
-/// The only place Sindri runs tmux (collector spec CI-3, ARCH-SESS-001): the five read verbs (list-sessions, list-panes, list-clients, display-message and, for the live preview, capture-pane), every call with -S naming its socket and an environment
-/// without TMUX and TMUX_PANE, through its own bounded Process.Start that kills the child only. A server's answer is kept for 10 s; a socket that timed out
+/// The only place Sindri runs tmux (collector spec CI-3, ARCH-SESS-001): the five read verbs (list-sessions, list-panes, list-clients, display-message and, for the live preview, capture-pane), every call with -S naming its socket, -u (without a UTF-8 locale tmux
+/// prints the tabs of a format as '_', #5679) and an environment without TMUX and TMUX_PANE, through its own bounded Process.Start that kills the child only. A server's answer is kept for 10 s; a socket that timed out
 /// is not asked again for 10 s. The preview keeps its own mark per socket for the same 10 s, which the pass never reads.
 /// </summary>
 /// <param name="time">The clock for the timeouts, the cache and the skip window.</param>
@@ -173,7 +173,7 @@ internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan cal
         var start = ChildEnvironment.Start(executable);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
-        foreach (var part in (string[])["-S", call.Socket, Name(call.Verb), .. call.Arguments])
+        foreach (var part in (string[])["-S", call.Socket, "-u", Name(call.Verb), .. call.Arguments])
         {
             start.ArgumentList.Add(part);
         }

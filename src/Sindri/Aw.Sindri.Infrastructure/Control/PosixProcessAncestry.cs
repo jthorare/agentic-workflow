@@ -12,8 +12,8 @@ namespace Aw.Sindri.Infrastructure.Control;
 /// argv[0] (sysctl KERN_PROCARGS2, /proc/&lt;pid&gt;/cmdline), as ps shows it, because the kernel's own name is the
 /// executable's file name: Claude Code runs as '~/.local/share/claude/versions/2.1.296', invoked as 'claude'. The
 /// kernel's name stands in when argv can't be read. The executable's path comes from proc_pidpath on macOS and
-/// /proc/&lt;pid&gt;/exe on Linux (engine spec §6.2: the probe records it). A level the OS won't show (a sandbox, another user's process, a
-/// pid that exited) ends the walk.
+/// /proc/&lt;pid&gt;/exe on Linux (engine spec §6.2: the probe records it). On macOS another user's process (root's 'login') is read
+/// from the short info. A level the OS won't show (a sandbox, a pid that exited) ends the walk.
 /// </summary>
 internal sealed partial class PosixProcessAncestry : IProcessAncestry
 {
@@ -23,6 +23,10 @@ internal sealed partial class PosixProcessAncestry : IProcessAncestry
     private const int ParentOffset = 16;     // pbi_ppid
     private const int CommandOffset = 48;    // pbi_comm[16]
     private const int NameOffset = 64;       // pbi_name[32]
+    private const int ShortInfoFlavor = 13;  // PROC_PIDT_SHORTBSDINFO: answered for another user's process too
+    private const int ShortInfoSize = 64;    // sizeof(struct proc_bsdshortinfo)
+    private const int ShortParentOffset = 4; // pbsi_ppid
+    private const int ShortCommandOffset = 16; // pbsi_comm[16]
     private const int KernelControl = 1;     // CTL_KERN
     private const int ArgumentMax = 8;       // KERN_ARGMAX
     private const int ProcessArguments = 49; // KERN_PROCARGS2
@@ -54,12 +58,25 @@ internal sealed partial class PosixProcessAncestry : IProcessAncestry
         var info = new byte[BsdInfoSize];
         if (ProcPidInfo(pid, BsdInfoFlavor, 0, ref info[0], BsdInfoSize) != BsdInfoSize)
         {
-            return null;
+            return ReadOtherUsersMac(pid);
         }
 
         var name = Text(info.AsSpan(NameOffset, 32));
         var kernelName = name.Length > 0 ? name : Text(info.AsSpan(CommandOffset, 16));
         return ((int)BinaryPrimitives.ReadUInt32LittleEndian(info.AsSpan(ParentOffset)), BaseName(ArgumentZeroMac(pid)) ?? kernelName, ExecutableMac(pid));
+    }
+
+    // Terminal sessions have a root-owned 'login' between the shell and the terminal app, which the full info refuses; the short form names it and its parent.
+    private static (int Parent, string Name, string? Executable)? ReadOtherUsersMac(int pid)
+    {
+        var info = new byte[ShortInfoSize];
+        if (ProcPidInfo(pid, ShortInfoFlavor, 0, ref info[0], ShortInfoSize) != ShortInfoSize)
+        {
+            return null;
+        }
+
+        var executable = ExecutableMac(pid);
+        return ((int)BinaryPrimitives.ReadUInt32LittleEndian(info.AsSpan(ShortParentOffset)), BaseName(executable) ?? Text(info.AsSpan(ShortCommandOffset, 16)), executable);
     }
 
     private static string? ExecutableMac(int pid)

@@ -42,6 +42,9 @@ internal static partial class WorkflowTools
     /// <summary>workflow_cancel's name.</summary>
     internal const string Cancel = "workflow_cancel";
 
+    /// <summary>workflow_schedule_once's name.</summary>
+    internal const string ScheduleOnce = "workflow_schedule_once";
+
     /// <summary>workflow_docs' name.</summary>
     internal const string Docs = "workflow_docs";
 
@@ -157,6 +160,7 @@ internal static partial class WorkflowTools
             ["run"] = ContextTools.Property("string", "The ended run to start from, '<slug>@<revision>:<occurrence>'"),
             ["from"] = ContextTools.Property("string", "The node id of the step to run first again"),
             ["input"] = ContextTools.Property("object", "A JSON object that replaces the step's stored input (the engine does not read it yet)"),
+            ["continue"] = ContextTools.Property("boolean", "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"),
         }, required: ["run", "from"]),
         Annotations = Write(),
     };
@@ -166,6 +170,24 @@ internal static partial class WorkflowTools
         Name = Cancel,
         Description = "Ask a run in flight to stop. A run that already ended is refused.",
         InputSchema = ContextTools.Schema(new JsonObject { ["run"] = ContextTools.Property("string", "A run id, '<slug>@<revision>:<occurrence>'") }, required: ["run"]),
+        Annotations = Write(idempotent: true),
+    };
+
+    private static Tool ScheduleOnceTool { get; } = new()
+    {
+        Name = ScheduleOnce,
+        Description = "Arm a timer on your own run_agent step (or name node). Give exactly one of delay (+30m) and at (2026-12-20T09:00:00Z), a note you will be told when it fires, and a key: the same key gives the same timer. "
+            + "You can end your turn or session: Sindri prompts you, or starts you again with your saved context, when it fires.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["run"] = ContextTools.Property("string", "Your run id, '<slug>@<revision>:<occurrence>'"),
+            ["note"] = ContextTools.Property("string", "What to tell you when it fires"),
+            ["key"] = ContextTools.Property("string", "Idempotency key, such as check-ci-1"),
+            ["delay"] = ContextTools.Property("string", "How long from now, such as +30m"),
+            ["at"] = ContextTools.Property("string", "A time with a zone"),
+            ["node"] = ContextTools.Property("string", "The node; your own when left out"),
+            ["item"] = ContextTools.Property("integer", "The item inside a for_each", minimum: 0),
+        }, required: ["run", "note", "key"]),
         Annotations = Write(idempotent: true),
     };
 
@@ -205,6 +227,6 @@ internal static partial class WorkflowTools
         Annotations = Write(),
     };
 
-    /// <summary>The thirteen tools.</summary>
-    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, TestTool, RerunTool, CancelTool, DocsTool, BlocksTool];
+    /// <summary>The fourteen tools.</summary>
+    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, TestTool, RerunTool, CancelTool, ScheduleOnceTool, DocsTool, BlocksTool];
 }

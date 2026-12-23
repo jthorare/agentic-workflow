@@ -100,7 +100,7 @@ public sealed class McpGatewayBridgeTests
         var tools = "[]";
         var server = new FakeSindri { Reply = r => Json(r.Method == "initialize" ? """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""" : """{"jsonrpc":"2.0","id":"x","result":{"tools":""" + tools + "}}") };
         var input = new ChannelReader();
-        var output = new StringWriter();
+        using var output = new SharedWriter();
         var bridge = Bridge(server);
         var run = bridge.Run(input, output, Token);
 
@@ -184,6 +184,31 @@ public sealed class McpGatewayBridgeTests
         Assert.Equal(-32603, (int)reply["error"]!["code"]!);
     }
 
+    [Fact]
+    public async Task The_output_of_a_running_bridge_can_be_read_while_it_is_written()
+    {
+        using var output = new SharedWriter();
+        var line = new string('x', 100);
+        var writing = Task.Run(
+            async () =>
+            {
+                for (var i = 0; i < 20_000; i++)
+                {
+                    await output.WriteLineAsync(line);
+                }
+            },
+            Token);
+
+        do
+        {
+            _ = output.ToString();
+        }
+        while (!writing.IsCompleted);
+
+        await writing;
+        Assert.Equal(20_000, Lines(output.ToString()).Length);
+    }
+
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -208,6 +233,39 @@ public sealed class McpGatewayBridgeTests
         }
 
         Assert.True(done(), "the bridge did not reach the expected output in 4 s");
+    }
+
+    // The bridge writes from its own threads while a test reads, which a StringWriter can't take. TextWriter's other writes all end in these two.
+    private sealed class SharedWriter : TextWriter
+    {
+        private readonly Lock _lock = new();
+        private readonly StringBuilder _text = new();
+
+        public override Encoding Encoding => Encoding.Unicode;
+
+        public override void Write(char value)
+        {
+            lock (_lock)
+            {
+                _ = _text.Append(value);
+            }
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            lock (_lock)
+            {
+                _ = _text.Append(buffer, index, count);
+            }
+        }
+
+        public override string ToString()
+        {
+            lock (_lock)
+            {
+                return _text.ToString();
+            }
+        }
     }
 
     private sealed record Seen(string Path, string? Repo, string Method);

@@ -178,15 +178,40 @@ public sealed class ChangeLinearIssueTests
         Expect.Equal(("linear.issue.changed", "ENG", "ENG-12", null, "stateId"), Expect.Only(_recorder.Recorded));
     }
 
+    // why: Linear holds the change, so an error would have the caller send it again (#5485); the answer names the record's error as its warning
     [Fact]
-    public async Task A_change_the_recorder_cannot_append_is_that_error_not_a_silent_success()
+    public async Task A_change_the_recorder_cannot_append_is_applied_with_that_errors_code_as_its_warning()
     {
         _writes.SetLive(Live());
         _recorder.Failing = SindriErrors.NotRunning.With("no lease in this test");
 
-        var result = await Service().Handle(ToReview(), Token);
+        var applied = (await Ok(ToReview())).Applied!;
 
-        Expect.Equal(SindriErrors.NotRunning.Code, result.Error.Code);
+        Expect.Equal(("applied", SindriErrors.NotRunning.Code, null), (applied.Outcome, applied.Warning, applied.AlreadyApplied));
+        Expect.Equal("ENG-12", applied.Issue.Key);
+        Expect.Sequence(["Live", "Change"], _writes.Calls.Select(static c => c.Method));
+    }
+
+    [Fact]
+    public async Task A_caller_that_hangs_up_cannot_cancel_the_record_of_a_change_linear_took()
+    {
+        _writes.SetLive(Live());
+
+        _ = await Ok(ToReview());
+
+        Assert.False(Expect.Only(_recorder.Cancellable));
+    }
+
+    [Fact]
+    public async Task A_change_that_was_not_stored_keeps_the_late_store_warning_when_the_record_fails_too()
+    {
+        _writes.SetLive(Live());
+        _writes.Next(new LinearWriteAppliedNotStored(Live(Review)));
+        _recorder.Failing = SindriErrors.NotRunning.With("no lease in this test");
+
+        var applied = (await Ok(ToReview())).Applied!;
+
+        Expect.Equal(("applied", "SND-LINEAR-013"), (applied.Outcome, applied.Warning));
     }
 
     [Fact]

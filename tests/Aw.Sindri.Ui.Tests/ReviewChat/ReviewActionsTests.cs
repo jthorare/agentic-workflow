@@ -79,9 +79,9 @@ public sealed class ReviewActionsTests
         await actions.Run(actions.Buttons[0], Token);
         Assert.Equal("Fail: failed (exit 3)", actions.Outcome);
 
-        _fake.ReviewActionAnswer = RouteAnswer.Api("reviews-action", "session");
+        _fake.ReviewActionAnswer = RouteAnswer.Refused();
         await actions.Run(actions.Buttons[0], Token);
-        Assert.StartsWith("Fail: /sindri/reviews/acme/api/7/action answered", actions.Outcome, StringComparison.Ordinal);
+        Assert.Equal("Fail: This caller may not run the command.", actions.Outcome);
     }
 
     [Fact]

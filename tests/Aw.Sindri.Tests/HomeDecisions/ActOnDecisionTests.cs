@@ -61,6 +61,19 @@ public sealed class ActOnDecisionTests
         Assert.Contains("your text", done.Value.Effect, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, "rebase it first")]
+    [InlineData("yes", null)]
+    public async Task A_question_with_options_and_free_text_takes_an_option_or_the_persons_own_text(string? choice, string? text)
+    {
+        await _h.Ask(DecisionHarness.Question() with { FreeText = true });
+
+        _ = (await Act("choose", choice, text)).Value;
+
+        var sent = Assert.Single(_h.Answerer.Answers);
+        Assert.Equal((choice, text), (sent.Choice, sent.Text));
+    }
+
     [Fact]
     public async Task A_free_text_choose_over_4000_chars_or_with_a_choice_is_refused_with_the_home_code()
     {
@@ -231,19 +244,6 @@ public sealed class ActOnDecisionTests
     }
 
     [Fact]
-    public async Task A_session_may_not_settle_a_decision()
-    {
-        await _h.Ask();
-        var seen = await _h.Seen();
-        using var session = _h.Slice.Callers.Enter(A.Caller().Session().InRepo("demo").Build());
-
-        var refused = await _h.Acts().Handle(new ActOnDecisionRequest(DecisionHarness.Row, "accept", seen), Token);
-
-        Assert.Equal("SND-AUTH-002", refused.Error.Code);
-        AssertNothingHappened();
-    }
-
-    [Fact]
     public async Task A_clarification_is_kept_with_the_question_and_leaves_it_open()
     {
         await _h.Ask();
@@ -298,19 +298,6 @@ public sealed class ActOnDecisionTests
 
         Assert.True(answer.IsSuccess);
         Assert.Equal(("default", 7, "7480"), Assert.Single(_h.MetaAnswers.Answers));
-    }
-
-    [Fact]
-    public async Task A_session_may_not_answer_an_aw_meta_question()
-    {
-        await _h.Raise(DecisionAsksTests.MetaQuestion());
-        var seen = await _h.Seen(DecisionAsksTests.MetaRow);
-        using var session = _h.Slice.Callers.Enter(A.Caller().Session().InRepo("demo").Build());
-
-        var refused = await _h.Acts().Handle(new ActOnDecisionRequest(DecisionAsksTests.MetaRow, "choose", seen, Text: "7480"), Token);
-
-        Assert.Equal("SND-AUTH-002", refused.Error.Code);
-        Assert.Empty(_h.MetaAnswers.Answers);
     }
 
     [Theory]

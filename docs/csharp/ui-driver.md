@@ -31,6 +31,8 @@ opens a port or writes a file. When asked, after Avalonia is set up:
 4. `aw-ui-driver: listening, dir <dir>` goes to standard error. Both files are removed when the process ends.
 
 The window driven is the classic desktop lifetime's main window (else its first window), asked for at each call, so the app may open it after the driver starts.
+An app with one view and no window, such as a phone app, is driven through the screen that view is on. `window` tells that screen's size, and refuses to change it. Such an app
+refers to the driver in Debug builds only, so a released phone app never contains it.
 
 ## Security
 

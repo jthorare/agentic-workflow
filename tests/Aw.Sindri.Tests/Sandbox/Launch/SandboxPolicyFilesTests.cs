@@ -30,6 +30,15 @@ public sealed class SandboxPolicyFilesTests
     private static string[] Strings(JsonElement array) => [.. array.EnumerateArray().Select(static e => e.GetString()!)];
 
     [Fact]
+    public void A_default_Step_runs_in_bypassPermissions_with_nothing_disabling_it()
+    {
+        var permissions = Render(_readOnly with { Mode = StepPermissionMode.Default }, _refuse).GetProperty("permissions");
+
+        Assert.Equal("bypassPermissions", permissions.GetProperty("defaultMode").GetString());
+        Assert.False(permissions.TryGetProperty("disableBypassPermissionsMode", out _));
+    }
+
+    [Fact]
     public void A_refusing_plan_sets_dontAsk_explicitly()
     {
         var settings = Render(_readOnly, _refuse);

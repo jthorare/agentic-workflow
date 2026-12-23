@@ -172,6 +172,20 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_clone_with_an_untracked_file_the_config_hides_is_kept()
+    {
+        var path = await Made("hidden");
+        _ = await _repo.Git("update-ref", "refs/remotes/origin/main", "HEAD");
+        _ = await _repo.Git("config", "status.showUntrackedFiles", "no");
+        await File.WriteAllTextAsync(Path.Combine(path, "unsaved.txt"), "x", Token);
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.True(removed.IsError, "clove was asked to remove a clone with an untracked file");
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+    }
+
+    [Fact]
     public async Task A_clone_that_is_gone_is_removed()
     {
         var removed = await Clove().Remove(Path.Combine(_temp.Path, "never-made"), Token);

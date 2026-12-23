@@ -205,6 +205,15 @@ packages:
     namespace: bugfix
     note: "bugfix-state CLI for /bugFixOrchestrator; its state lives under the --state directory the skill passes, bugfix/<repo-slug>/<ticket-slug> after the switch (spec §4c)"
 
+  - id: Executor
+    kind: package
+    tier: 2
+    projectPrefix: Aw.Executor
+    src: src/Executor
+    bins: [aw-executor-stdio]
+    namespace: executor
+    note: "One stdio transport for all four providers. Requests a session grant over a private broker socket after verifying the loopback listener."
+
   # ---- tier 3 ----
   - id: Sindri
     kind: package
@@ -300,6 +309,12 @@ packages:
     projectPrefix: Aw.Transcripts
     src: src/Transcripts
     note: "the local agent transcript corpus: Claude Code, Codex and Cursor session files read as one provider-neutral list of sessions and human/assistant turns, with opaque refs and scrubbed text; no model calls (issue 3787)"
+  - id: RemoteLink
+    kind: package
+    tier: 1
+    projectPrefix: Aw.RemoteLink
+    src: src/RemoteLink
+    note: "The ssh link from the phone app to the Sindri on the person's computer: sign in, host key pin, pairing, port forward, reconnect"
 
 edges:
   # ---- current: found in the source today ----
@@ -516,6 +531,11 @@ edges:
     status: planned
     note: "every port and factory run is a packet; sindri runs aw-packets, since the use cases live in App and a project edge reaches only Core (spec §4c); Aw.Sindri.Tests holds a build-order ProjectReference to the binary's project so a scoped test build builds it (#1128)"
   - from: Sindri
+    to: Packets
+    kind: project
+    status: current
+    note: "mission import runs the packet graph and scope rules in process (Aw.Packets.Core TaskPlanChecks) from Aw.Sindri.Host; Features is at its project limit"
+  - from: Sindri
     to: BugFix
     kind: cli
     status: planned
@@ -584,6 +604,16 @@ edges:
     kind: project
     status: current
     note: "Result and AwJson for the API client's source-generated JSON"
+  - from: SindriUi
+    to: RemoteLink
+    kind: project
+    status: current
+    note: "the phone app's screens (Aw.Sindri.Ui.Phone) over the ssh link's Core: they read where a link stands and make its calls. The desktop app doesn't reference it"
+  - from: SindriUi
+    to: RemoteLink
+    kind: compose
+    status: current
+    note: "the iPhone head (Aw.Sindri.Ui.iOS.Host) registers the ssh link's Features and Infrastructure"
   - from: SindriUi
     to: KernelTelemetry
     kind: project
@@ -678,6 +708,17 @@ edges:
     kind: compose
     status: current
     note: "Sindri's Host calls AddCodeIndexFeatures and AddCodeIndexInfrastructure (and nothing else from those projects) in Composition (CI-9)"
+  # ---- 'sindri remote connect' (issue 4921) ----
+  - from: Sindri
+    to: RemoteLink
+    kind: project
+    status: current
+    note: "Host only (Aw.Sindri.Features already has 4 project references, the limit): Host/RemoteLink adapts ComputerLink from Aw.RemoteLink.Core as Sindri's own IHostTunnel port; Core and Features never see a link type"
+  - from: Sindri
+    to: RemoteLink
+    kind: compose
+    status: current
+    note: "Sindri's Host calls AddRemoteLinkAnswers and AddRemoteLinkOpenSshInfrastructure (and nothing else from those projects) in Composition"
   # ---- the Sindri-owned index (spec 2026-10-27-sindri-owned-index-design.md §9.2) ----
   - from: Embeddings
     to: Kernel
@@ -739,6 +780,11 @@ edges:
     kind: project
     status: current
     note: "turn text goes through the scrubber before it leaves the library (Aw.Transcripts.Infrastructure only)"
+  - from: RemoteLink
+    to: Kernel
+    kind: project
+    status: current
+    note: "Result, IService, ports (scaffolded by /new-package)"
 
 exceptions:
   - rule: DEPS-CYCLE-001

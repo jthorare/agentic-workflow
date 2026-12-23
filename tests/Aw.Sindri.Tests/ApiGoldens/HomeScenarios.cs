@@ -30,13 +30,13 @@ internal static class HomeScenarios
         ("home", "fixture"), ("home", "empty"), ("home", "after-cursor"), ("home", "snoozed"),
         ("home", "session-repo"),
         ("home-rows-id", "row-by-id-encoded"), ("home-rows-id", "unknown-row-404"), ("home-rows-id", "session-dm-no-body"), ("home-rows-id", "decision"), ("home-rows-id", "decision-session-fenced"),
-        (ActSlug, "clarified"), (ActSlug, "cannot-answer"), (ActSlug, "no-version"), (ActSlug, "evidence-moved"), (ActSlug, "session-refused"),
+        (ActSlug, "clarified"), (ActSlug, "cannot-answer"), (ActSlug, "no-version"), (ActSlug, "evidence-moved"), (ActSlug, "session"),
         ("home-done", "done-list"),
         ("home-rank-id", "rank-explain"), ("home-rank-id", "unknown-row-404"),
     ];
 
     // The scenarios whose view holds the decision (issue 5251).
-    private static readonly HashSet<string> _decisions = new(StringComparer.Ordinal) { "decision", "decision-session-fenced", "clarified", "cannot-answer", "no-version", "evidence-moved", "session-refused" };
+    private static readonly HashSet<string> _decisions = new(StringComparer.Ordinal) { "decision", "decision-session-fenced", "clarified", "cannot-answer", "no-version", "evidence-moved", "session" };
 
     // A question a lane asked through aw-meta: its version is the time it was asked, so the goldens hold no ledger sequence.
     private static HomeRow DecisionRow() => HomeFixture.Row(Decision, position: 9) with
@@ -161,6 +161,6 @@ internal static class HomeScenarios
             body["expect"] = expect;
         }
 
-        return (await host.Http.Ask(Post(DecisionRoute + "/act", body.ToJsonString(), scenario == "session-refused" ? ItemScenarios.Session("demo") : human))).Body;
+        return (await host.Http.Ask(Post(DecisionRoute + "/act", body.ToJsonString(), scenario == "session" ? ItemScenarios.Session("demo") : human))).Body;
     }
 }

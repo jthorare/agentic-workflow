@@ -282,10 +282,6 @@ internal sealed partial class Launcher
             return env;
         }
 
-        var ghConfig = GhConfigPath(request.Launch);
-        _ = Directory.CreateDirectory(ghConfig);   // empty: the Step's gh has no login to find
-        return new Dictionary<string, string>(LaunchEnvironment.Scrub(env, workDir, ghConfig, await parts.ReviewCredentialVariables(cancellationToken).ConfigureAwait(false)), StringComparer.Ordinal);
+        return new Dictionary<string, string>(LaunchEnvironment.Scrub(env, workDir, await parts.ReviewCredentialVariables(cancellationToken).ConfigureAwait(false)), StringComparer.Ordinal);
     }
-
-    private string GhConfigPath(LaunchId launch) => Path.Combine(parts.Options.LaunchDirectory, launch.Value + ".gh");
 }

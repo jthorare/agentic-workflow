@@ -124,6 +124,15 @@ internal partial interface ISindriApi
     /// <returns>The node's new agent state, a refusal as served, or SND-UI-002/003.</returns>
     public Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/answer: answers a waiting step's question. Sent once, never retried.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="runId">The run.</param>
+    /// <param name="node">The node.</param>
+    /// <param name="answer">The answer.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What was taken, a refusal as served, or SND-UI-002/003.</returns>
+    public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/handback: the human hands a taken-over agent node back. Sent once, never retried.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="runId">The run.</param>

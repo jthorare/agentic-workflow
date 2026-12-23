@@ -6,6 +6,7 @@ using Aw.BugFix.Features.Init;
 using Aw.BugFix.Features.JudgeCandidate;
 using Aw.BugFix.Features.RecordCandidate;
 using Aw.BugFix.Features.RecordRun;
+using Aw.BugFix.Features.Recover;
 using Aw.BugFix.Features.Resume;
 using Aw.BugFix.Features.RunTest;
 using Aw.BugFix.Features.RunUi;
@@ -25,6 +26,7 @@ public static class BugFixFeaturesServiceCollectionExtensions
     public static IServiceCollection AddBugFixFeatures(this IServiceCollection services)
     {
         _ = services
+            .AddScoped<IService<RecoverRequest, RecoverResponse>, RecoverService>()
             .AddScoped<IService<InitRequest, InitResponse>, InitService>()
             .AddScoped<IService<AdvanceInvestigateRequest, AdvanceInvestigateResponse>, AdvanceInvestigateService>()
             .AddScoped<IService<AdvanceReproduceRequest, AdvanceReproduceResponse>, AdvanceReproduceService>()

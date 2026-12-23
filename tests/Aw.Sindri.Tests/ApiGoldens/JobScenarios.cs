@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.ContextCalls;
-using Aw.Sindri.Host;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Jobs;
 using Microsoft.Extensions.DependencyInjection;

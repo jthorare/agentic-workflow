@@ -33,6 +33,23 @@
           </StackPanel>
         </Border>
 
+        <!-- Assigned to me: opt-in and the cards kept off the board -->
+        <StackPanel Spacing="6" IsVisible="{Binding CanFollowAssignments}">
+          <Button x:Name="SettingsFollowAssignmentsButton" Content="{Binding FollowAssignmentsText}" Click="OnFollowAssignments"
+                  IsEnabled="{Binding !IsSyncingLinear}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding FollowAssignmentsText}" />
+          <TextBlock Classes="caption subtle" Text="{Binding FollowAssignmentsHelp}" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding HasSavedCards}">
+          <TextBlock Classes="eyebrow subtle" Text="{Binding SavedCardsTitle}" />
+          <ItemsControl x:Name="SettingsSavedCards" ItemsSource="{Binding SavedCards}" AutomationProperties.Name="{Binding SavedCardsTitle}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
         <!-- Quick-add Stage Workflow Form -->
         <StackPanel Spacing="6">
           <TextBlock Classes="eyebrow subtle" Text="{Binding SettingsAddTitle}" />

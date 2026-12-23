@@ -11,7 +11,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The cards.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardCardRequest, GetBoardCardResponse>
+/// <param name="replies">The reply history and destination.</param>
+internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies) : IService<GetBoardCardRequest, GetBoardCardResponse>
 {
     public async ValueTask<Result<GetBoardCardResponse>> Handle(GetBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -33,8 +34,19 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
             return read.Error;
         }
 
-        return read.Value is { } detail
-            ? new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
-            : SindriErrors.CardNotFound.With($"No card {card.Value.Value} (sindri board show <board> --json lists a board's cards)");
+        if (read.Value is not { } detail)
+        {
+            return SindriErrors.CardNotFound.With($"No card {card.Value.Value} (sindri board show <board> --json lists a board's cards)");
+        }
+
+        var reply = await replies.Read(detail, request.BeforeSeq, request.Limit, cancellationToken).ConfigureAwait(false);
+        return reply.IsError
+            ? reply.Error
+            : new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
+            {
+                Replies = reply.Value.Page.Rows,
+                NextBeforeSeq = reply.Value.Page.Next,
+                Reply = reply.Value.State,
+            };
     }
 }

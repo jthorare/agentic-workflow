@@ -26,6 +26,11 @@ public sealed partial class BoardColumnBindingTests
         _ = (await rig.Outcomes.Settle(run, Token)).Value;   // a retry starts neither again
 
         Assert.Equal(["enter In Progress", "exit In Progress", "enter In Review"], StartedBy(rig));
+        var exit = JsonNode.Parse(rig.Starter.Started[1].Request.Trigger)!;
+        var enter = JsonNode.Parse(rig.Starter.Started[2].Request.Trigger)!;
+        Assert.Equal("In Review", exit["destination"]?.GetValue<string>());
+        Assert.True(exit["moveSeq"]?.GetValue<long>() > 0);
+        Assert.Equal(exit["moveSeq"]!.GetValue<long>(), enter["moveSeq"]?.GetValue<long>());
         Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
     }
 

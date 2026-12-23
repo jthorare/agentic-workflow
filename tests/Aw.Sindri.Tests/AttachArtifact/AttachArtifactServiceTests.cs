@@ -120,17 +120,6 @@ public sealed class AttachArtifactServiceTests
     }
 
     [Fact]
-    public async Task A_session_is_refused_and_nothing_is_posted()
-    {
-        var (service, pulls) = Make(CallerClass.Session);
-
-        var answer = await service.Handle(new AttachArtifactRequest("42", "acme/widgets", [File("shot.png", _png)]), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
-        Assert.Empty(pulls.Calls);
-    }
-
-    [Fact]
     public async Task A_workflow_service_may_attach()
     {
         var (service, _) = Make(CallerClass.Service);

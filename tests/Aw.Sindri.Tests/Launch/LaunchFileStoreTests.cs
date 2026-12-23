@@ -82,6 +82,26 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     }
 
     [Fact]
+    public void LockWait_reads_the_waiters_file_ignores_anything_else_and_Forget_deletes_it()
+    {
+        var files = Create();
+        Expect.True(files.LockWait(A.FirstLaunchId) is null);
+        var path = Seed(LaunchFiles.LockWaitName(A.FirstLaunchId), KnownInstants.Epoch);
+        foreach (var junk in new[] { string.Empty, "soon qa-stack", "100 some-other-lock", "100 qa-stack extra", "999999999999999 qa-stack" })
+        {
+            File.WriteAllText(path, junk);
+            Expect.True(files.LockWait(A.FirstLaunchId) is null);
+        }
+
+        File.WriteAllText(path, "100 heavy-job\n");
+        File.SetLastWriteTimeUtc(path, KnownInstants.Epoch.UtcDateTime);
+        Expect.Equal(new LaunchLockWait("heavy-job", DateTimeOffset.FromUnixTimeSeconds(100), KnownInstants.Epoch), files.LockWait(A.FirstLaunchId));
+
+        files.Forget(A.FirstLaunchId);
+        Expect.True(!File.Exists(path));
+    }
+
+    [Fact]
     public void Forget_deletes_the_turn_file_and_the_startup_sweep_removes_a_stale_one()
     {
         var now = KnownInstants.Epoch.AddHours(1);

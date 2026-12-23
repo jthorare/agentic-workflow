@@ -23,7 +23,7 @@ public sealed class TmuxCliTests : IDisposable
         {
             $"if [ -f '{_directory}/hang' ]; then : > '{_directory}/started'; exec sleep 30; fi",
             $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep '^TMUX' | sed 's/^/ENV /'; }} >> '{Log}'",
-            "case \"$3\" in",
+            "case \"$4\" in",
             "  list-panes) printf '4242\\tapi\\t0\\t1\\t%%5\\nbroken row\\n' ;;",
             "  list-clients) printf '777\\t/dev/pts/3\\tapi\\n' ;;",
             "esac",
@@ -45,8 +45,8 @@ public sealed class TmuxCliTests : IDisposable
             var view = Cli().Read("/tmp/tmux-1000/t1", TestContext.Current.CancellationToken);
 
             Assert.True(view.IsSuccess);
-            Assert.Equal(["ARGS [-S] [/tmp/tmux-1000/t1] [list-panes] [-a] [-F] [#{pane_pid}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{pane_id}]",
-                "ARGS [-S] [/tmp/tmux-1000/t1] [list-clients] [-F] [#{client_pid}\t#{client_tty}\t#{client_session}]"], Calls());   // no ENV line: neither TMUX nor TMUX_PANE reached the child
+            Assert.Equal(["ARGS [-S] [/tmp/tmux-1000/t1] [-u] [list-panes] [-a] [-F] [#{pane_pid}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{pane_id}]",
+                "ARGS [-S] [/tmp/tmux-1000/t1] [-u] [list-clients] [-F] [#{client_pid}\t#{client_tty}\t#{client_session}]"], Calls());   // no ENV line: neither TMUX nor TMUX_PANE reached the child
             Assert.Equal((4242, "api", 0, 1, "%5"), (view.Value.Panes[0].PanePid, view.Value.Panes[0].Session, view.Value.Panes[0].Window, view.Value.Panes[0].Index, view.Value.Panes[0].Pane));
             _ = Assert.Single(view.Value.Panes);   // the row that is not five fields is dropped
             Assert.Equal((777, "/dev/pts/3", "api"), (view.Value.Clients[0].Pid, view.Value.Clients[0].Tty, view.Value.Clients[0].Session));

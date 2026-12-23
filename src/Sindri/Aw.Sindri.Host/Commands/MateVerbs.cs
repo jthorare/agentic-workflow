@@ -13,11 +13,16 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not.</param>
 internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
 {
-    private const string Usage = "mate status|restart [--json] [--no-start]";
+    private const string Usage = "mate status|restart [--json] [--no-start] | " + MateWatchVerb.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
+        if (args is ["watch", .. var watch])
+        {
+            return await new MateWatchVerb(client, output, ensureRunning).Run(watch, ct).ConfigureAwait(false);
+        }
+
         if (Parse(args) is not { } parsed)
         {
             return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage)).ConfigureAwait(false);

@@ -57,6 +57,14 @@ public interface IBoardCards
     /// </returns>
     public ValueTask<Result<BoardCardWritten>> Move(BoardCardMoving move, CancellationToken cancellationToken);
 
+    /// <summary>Takes a card off its board by hand or puts it back: the same card at the next version. Call it with the card's lock held (<see cref="ICardAutomationGate.Owner"/>).</summary>
+    /// <param name="archiving">The card and which way.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>
+    /// The card. A card already where asked writes nothing. SND-CLI-003 to remove a card that is already off the board for another reason, SND-CARD-404, SND-CARD-409 for a stale version.
+    /// </returns>
+    public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken);
+
     /// <summary>Reads a card with its links and its history.</summary>
     /// <param name="card">The card.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

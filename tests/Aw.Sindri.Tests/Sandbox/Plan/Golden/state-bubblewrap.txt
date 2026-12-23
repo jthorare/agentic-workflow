@@ -167,6 +167,9 @@
 --ro-bind
 /work/web/.git
 /work/web/.git
+--ro-bind-try
+/work/web/.codex
+/work/web/.codex
 --bind
 /work/web/.claude/worktrees/sindri-x-1
 /work/web/.claude/worktrees/sindri-x-1

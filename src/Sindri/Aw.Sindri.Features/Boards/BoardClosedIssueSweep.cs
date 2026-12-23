@@ -33,7 +33,7 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             return activeRunCards.Error;
         }
 
-        var boardsById = allBoards.Value.Where(static b => !b.Archived).ToDictionary(static b => b.Id);
+        var boardsById = allBoards.Value.Where(static b => !b.Archived && b.Assignee is null).ToDictionary(static b => b.Id);
         var candidates = CandidatesOf(allCards.Value, activeRunCards.Value);
         if (candidates.Count == 0)
         {

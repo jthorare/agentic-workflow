@@ -157,8 +157,11 @@ internal static class CardRunProgress
         var byLaunch = launchNode is not null
             ? steps.FirstOrDefault(s => string.Equals(s.Id.Value, launchNode, StringComparison.Ordinal) && IsStepActive(s.Status))
             : null;
-        return byLaunch
+
+        // why: the card says "Needs you", so the step it names is the one that waits, not a session running beside it
+        return (byLaunch?.Status == Waiting ? byLaunch : null)
             ?? steps.FirstOrDefault(static s => string.Equals(s.Status, Waiting, StringComparison.Ordinal))
+            ?? byLaunch
             ?? steps.FirstOrDefault(static s => string.Equals(s.Status, Running, StringComparison.Ordinal));
     }
 

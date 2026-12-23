@@ -62,19 +62,6 @@ public sealed class MintGatewayTokenTests
         Assert.Null(_tokens.Resolve(result.Value.Token));
     }
 
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_session_caller_is_refused_and_no_token_exists()
-    {
-        _ = await _h.HoldLease();
-        Profile(gateway: true);
-        using var entered = _h.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(new MintGatewayTokenRequest("/work/api/src"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Equal(new GatewayTokenMinted("/work/api/src", SindriErrors.AuthRefused.Code), _h.Events.Payload<GatewayTokenMinted>(Assert.Single(_h.Store.Events)).Value);
-    }
-
     [Theory, Trait("Lane", "unit")]
     [InlineData(null)]
     [InlineData(false)]

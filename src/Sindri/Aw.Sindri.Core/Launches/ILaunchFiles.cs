@@ -25,6 +25,39 @@ public interface ILaunchFiles
     /// <returns>When the turn failed, or null.</returns>
     public DateTimeOffset? TurnFailedAt(LaunchId launch);
 
+    /// <summary>When the launch's session last stopped on a usage or billing limit (the StopFailure hook's file says 'limit'); a new prompt deletes it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>When the turn stopped on the limit, or null.</returns>
+    public DateTimeOffset? TurnLimitAt(LaunchId launch) => null;
+
+    /// <summary>Asks for the launch's work to continue on another agent.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False when no such launch is open.</returns>
+    public bool RequestSwitch(LaunchId launch) => false;
+
+    /// <summary>Whether a continuation on another agent was asked for.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while the request stands.</returns>
+    public bool SwitchRequested(LaunchId launch) => false;
+
+    /// <summary>Whether the launch has files here: it was started and has not ended.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while it is open.</returns>
+    public bool IsOpen(LaunchId launch) => false;
+
+    /// <summary>Notes a node launch's agent and worktree; the first note stands.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="agent">The agent's id.</param>
+    /// <param name="worktree">The worktree.</param>
+    public void NoteSession(LaunchId launch, string agent, string worktree)
+    {
+    }
+
+    /// <summary>The launch's note.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The note, or null.</returns>
+    public LaunchSessionNote? SessionNote(LaunchId launch) => null;
+
     /// <summary>When the launch's session last started a turn from a prompt (a skill launch's UserPromptSubmit hook touches the file). Null for a launch that has none, which is every launch but a skill block's.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When it was touched, or null.</returns>
@@ -58,6 +91,11 @@ public interface ILaunchFiles
     public void MarkOwnerWaiting(LaunchId launch, bool waiting)
     {
     }
+
+    /// <summary>The lock <paramref name="launch"/>'s test run is queued for, from its wait file.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The wait, or null when it has no readable wait file.</returns>
+    public LaunchLockWait? LockWait(LaunchId launch) => null;
 
     /// <summary>When the idle sweep sent the launch's session its one re-prompt.</summary>
     /// <param name="launch">The launch.</param>

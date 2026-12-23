@@ -141,7 +141,7 @@ public static class PlatformSandboxServiceCollectionExtensions
     private static SandboxExec ExecMac(IServiceProvider sp)
     {
         var pgroups = ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory);
-        return ExecWith(sp, new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups)));
+        return ExecWith(sp, new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups), sp.GetRequiredService<LaunchSandboxRegistry>()));
     }
 
     private static SandboxLaunchOptions LaunchOptions(IServiceProvider sp, Func<string, string?> environment)
@@ -153,7 +153,10 @@ public static class PlatformSandboxServiceCollectionExtensions
             new BoxFacts(machine.RamBytes, machine.Cores),   // one source for machine memory: doctor's limits row and the scope limits agree
             settings.Home,
             sp.GetRequiredService<LauncherOptions>().SecretsDirectory,
-            ControlFor(sp));
+            ControlFor(sp))
+        {
+            ProxyPort = provider => sp.GetRequiredService<LauncherOptions>().ProxyPort(provider),
+        };
     }
 
     /// <summary>Gets the reader of the running control plane's endpoint record (control.json), shared by the launch options and the inputs.</summary>

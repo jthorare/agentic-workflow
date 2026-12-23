@@ -16,6 +16,7 @@ internal sealed partial class GraphWorkflow
     private readonly Dictionary<string, GraphAnswerInput> _answers = new(StringComparer.Ordinal);
     private string? _asking;
     private IReadOnlyList<string> _choices = [];
+    private bool _freeText;
 
     /// <summary>
     /// Takes the answer to the 'ask_owner' node now waiting. A node whose question is posted but whose wait has not started yet (the block activity is still returning) gets a short bounded wait first,
@@ -56,6 +57,13 @@ internal sealed partial class GraphWorkflow
         Refuse(input, requireAsking: false);
     }
 
+    /// <summary>The answer the run took at a node, also after the run ended; null when it took none. It tells a lost reply from a lost answer (issue 5659).</summary>
+    /// <param name="node">The 'ask_owner' node.</param>
+    /// <param name="item">Always 0 here: a loop's item is asked at its batch's workflow.</param>
+    /// <returns>The answer as it was given, or null.</returns>
+    [WorkflowQuery("taken-answer")]
+    public GraphAnswerInput? TakenAnswer(string node, int item) => item == 0 ? _answers.GetValueOrDefault(node) : null;
+
     private static readonly TimeSpan _askingGrace = TimeSpan.FromSeconds(5);
 
     // why: the grace ran out before the node posted its question, so the answer is early, not late; the text says to retry
@@ -72,7 +80,7 @@ internal sealed partial class GraphWorkflow
             throw NotWaiting(input.Node);
         }
 
-        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice) is { } problem)
+        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice, _freeText) is { } problem)
         {
             throw new ApplicationFailureException(problem, errorType: AnswerRefusal.BadAnswer, nonRetryable: true);
         }
@@ -116,6 +124,7 @@ internal sealed partial class GraphWorkflow
         var id = node.Id.Value;
         _asking = id;
         _choices = AskOwnerBlock.ChoicesOf(config);
+        _freeText = AskOwnerBlock.FreeTextOf(config);
         try
         {
             if (AskOwnerBlock.TimeoutOf(config) is { } limit)

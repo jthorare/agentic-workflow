@@ -280,11 +280,11 @@ public sealed class BoardCardQuickActionTests
         var reviewCard = hub.Columns[4].Cards.Single(static c => !c.IsPrOnly);
 
         Assert.Equal(
-            ["Advance → In Review", Labels.BoardQuickActionRunColumnWorkflow, "Fix CI", "Run Review", Labels.BoardQuickActionPauseAutomation, Labels.BoardOpenInRex],
+            ["Advance → In Review", Labels.BoardQuickActionRunColumnWorkflow, "Fix CI", "Run Review", Labels.BoardQuickActionPauseAutomation, Labels.BoardOpenInRex, Labels.BoardRemoveCard],
             draftCard.QuickActionMenuItems.Select(static a => a.Label),
             StringComparer.Ordinal);
         Assert.Equal(
-            ["Advance → Done", Labels.BoardQuickActionRunColumnWorkflow, "Address Review", Labels.BoardQuickActionPauseAutomation],
+            ["Advance → Done", Labels.BoardQuickActionRunColumnWorkflow, "Address Review", Labels.BoardQuickActionPauseAutomation, Labels.BoardRemoveCard],
             reviewCard.QuickActionMenuItems.Select(static a => a.Label),
             StringComparer.Ordinal);
 

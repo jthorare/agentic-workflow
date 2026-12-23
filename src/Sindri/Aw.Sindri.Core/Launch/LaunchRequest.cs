@@ -42,6 +42,9 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public NodeRunAddress? Node { get; init; }
 
+    /// <summary>The earlier node run whose branch and worktree this launch continues, or null for a launch on its own node's branch.</summary>
+    public NodeRunAddress? Continues { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }

@@ -11,6 +11,21 @@ namespace Aw.Sindri.Host.Mcp;
 
 internal static partial class BoardTools
 {
+    /// <summary>board_bindings_list's name.</summary>
+    internal const string BindingsList = "board_bindings_list";
+
+    /// <summary>board_binding_save's name.</summary>
+    internal const string BindingSave = "board_binding_save";
+
+    /// <summary>board_binding_set_state's name.</summary>
+    internal const string BindingSetState = "board_binding_set_state";
+
+    /// <summary>board_settings_update's name.</summary>
+    internal const string SettingsUpdate = "board_settings_update";
+
+    /// <summary>board_archive's name.</summary>
+    internal const string Archive = "board_archive";
+
     private static async ValueTask<CallToolResult> CallBindingsList(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         if (McpArguments.Only(BindingsList, arguments, ["board", .. McpArguments.PageNames]) is { } refused)

@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The per-card automation lock (boards spec REQ-9; the 'cardLock' of BoardConcurrencyFixed.tla): one semaphore per card, in the process that holds the lease. Automated work
-/// takes the lock, waits for the views to reach the ledger's head through <see cref="ViewsReady.Wait"/>, reads the card and runs only when it is not hands-off; the lock is held until the
+/// takes the lock, waits for the views to reach the ledger's head through <see cref="ViewsReady.Wait"/>, reads the card and runs only when it is neither hands-off nor removed; the lock is held until the
 /// work returns, so hands-off on (an owner's write, the same lock) lands before the work or after it, never in between.
 /// Across a restart: the lock is memory, so a restart frees it, and what held it ended with the process. The hands-off flag is a ledger event, and every check reads it after the
 /// views caught up, so a hands-off card still refuses after a restart. A card's lock is kept for the life of the process: a board has hundreds of cards, not millions.
@@ -40,7 +40,9 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger,
                 return SindriErrors.CardNotFound.With($"No card {card.Value} (sindri board show <board> lists a board's cards)");
             }
 
-            return row.HandsOff ? HandsOff(card) : await act(row, cancellationToken).ConfigureAwait(false);
+            return row.Removed ? Removed(card)
+                : row.HandsOff ? HandsOff(card)
+                : await act(row, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -76,6 +78,10 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger,
     /// <returns>SND-BOARD-003 with the owner's way back.</returns>
     internal static Error HandsOff(BoardCardId card) =>
         SindriErrors.CardHandsOff.With($"The card {card.Value} is hands-off: automation does not start on it, move it or change it. The owner turns it back on with: sindri board card hands-off {card.Value} --off");
+
+    // why: the hands-off code, so every automated caller that already skips a hands-off card skips a removed one too
+    private static Error Removed(BoardCardId card) =>
+        SindriErrors.CardHandsOff.With($"The card {card.Value} was removed from its board: automation leaves it alone. Restore it with: sindri board card restore {card.Value}");
 
     private SemaphoreSlim Lock(BoardCardId card) => _locks.GetOrAdd(card.Value, static _ => new SemaphoreSlim(1, 1));
 

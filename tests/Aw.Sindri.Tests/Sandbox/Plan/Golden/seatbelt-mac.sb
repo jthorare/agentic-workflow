@@ -123,6 +123,7 @@
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/login"))
 ; lib/failopen.sh appends failopen.log; the launcher reads the per-launch log into the run's denial summary
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/logs"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool"))
 ; probe-log writes the hook-input probe
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/probe"))
 ; context-guard writes digests; a Step can't read other sessions' excerpts
@@ -160,6 +161,8 @@
 (allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow/runs"))
 ; the git directory: config, hooks, packed-refs, tags and other runs' refs stay read-only
 (allow file-read* (subpath "/Users/owner/repos/web/.git"))
+; the repo's project .codex config, read-only for nested worktrees
+(allow file-read* (subpath "/Users/owner/repos/web/.codex"))
 ; the run's worktree
 (allow file-read* file-write* (subpath "/Users/owner/repos/web/.claude/worktrees/sindri-x-1"))
 (allow file-read-metadata (literal "/Users/owner/repos/web/.claude/worktrees"))

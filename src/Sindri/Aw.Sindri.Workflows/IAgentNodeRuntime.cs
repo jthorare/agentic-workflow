@@ -60,4 +60,17 @@ internal interface IAgentNodeRuntime
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>How it ended.</returns>
     public Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken);
+
+    /// <summary>Reads once whether a PR head holds an address-review fix.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The head and whether it holds the fix.</returns>
+    public Task<PrPublicationState> CheckPublication(PrPublication publication, CancellationToken cancellationToken);
+
+    /// <summary>Waits until a PR head holds an address-review fix.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <param name="heartbeat">Told while waiting.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The head that holds it.</returns>
+    public Task<PrPublicationState> AwaitPublication(PrPublication publication, Action heartbeat, CancellationToken cancellationToken);
 }

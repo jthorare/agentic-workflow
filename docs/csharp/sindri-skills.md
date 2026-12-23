@@ -59,7 +59,10 @@ a `block.yaml`. Exit 0 ok, 1 findings (one `file: reason` each), 2 when Ajv or `
 
 1. Edit `skills/<name>/block.yaml` (and the Result block).
 2. `node scripts/check-skill-blocks.mjs`.
-3. Restart serve and run `sindri skills` to see the block loaded (or the reason it did not).
+3. Run `sindri skills` to see the block loaded (or the reason it did not). Serve reads a changed `block.yaml` or `SKILL.md` at
+   its next use, with no restart. A manifest that stops loading, or is missing while its skill's folder stays,
+   keeps the last block it made, and `sindri skills` and `sindri doctor` give the reason. Removing the skill's folder drops
+   the block. A run in flight keeps the manifest it started with.
 4. Repeat 1-3 until it's right.
 
 `sindri skills [--json]` lists the loaded blocks, the path each came from and the reason for any that didn't load. The
@@ -93,11 +96,27 @@ skill that also wrote an unmapped `status` is still a waiting row.
 | A mapped output missing, or a path output that is relative, missing on disk or holds a newline | `step.failed` | SND-SKILL-004 |
 | (before launch) `requires.yaml` names a bin, MCP server, skill or agent the agent home lacks | `step.failed` before any session starts, naming each | SND-SKILL-005 |
 | (at the start) a `pr` input that is not a PR number or a link to one | `step.failed` before launch | SND-SKILL-006 |
+| (before launch) a link or `owner/repo#n` names a repository that isn't the checkout's `origin`, or `origin` can't be read | `step.failed` before any forge lookup or fetch, naming the PR's repository. A bare number is scoped to the checkout's `origin` | SND-SKILL-006 |
+| (before launch) `git fetch` of the PR head fails | `step.failed`; the advice differs for a missing ref, denied access, "repository not found" and an unreachable origin | SND-SKILL-008 |
+| (before launch) the node's `repo` isn't in the profile | `step.failed`: add the repo to the profile | SND-LAUNCH-004 |
 | (before launch) the agent home's SKILL.md differs by sha from the loaded one's | `step.failed` before launch; fix: re-run `setup.sh`, or point `AW_SINDRI_SKILLS_DIR` at the folder the agent home links. A toolkit checkout that is behind fails every run until it is updated, on purpose | SND-SKILL-007 |
 
 ## Skill blocks in workflow graphs
 
 A workflow graph runs a skill block with a [`run_skill`](../workflows/blocks/run_skill.md) node (#4915): the same seed, input files, turn markers and result read as a recipe's skill Step, with outcome edges. `sindri wf validate --skills <dir>` checks its nodes against a skills folder. See `docs/csharp/sindri-graph.md` "The `run_skill` block".
+
+### An address-review node waits for its fix to reach the PR
+
+A finished session is not a push. After a successful `address-review` session that was allowed to push, the node reads
+`refs/pull/N/head` on the checkout's origin, the ref the next review fetches. The fix is there when that head is the fix
+commit, descends from it, or already has its change (`git merge-tree`: a rebase, squash or force-push). Trial and test
+launches, and repos that forbid pushes, are not checked.
+
+- Not there yet: the node is `waiting-on-you` for up to 30 minutes, reading every 15 s, and names the commit, the work
+  branch, the PR and the head it saw. After 30 minutes it fails with `unpublished`.
+- No commit while the PR head is unchanged: the node succeeds with outcome `noChange` and leaves only by that edge, so
+  the default edge does not review the same head again.
+- PR merged or closed without the fix: the node succeeds with outcome `prClosed` and no edge follows.
 
 ## Where the bug chain runs
 
@@ -117,10 +136,19 @@ A workflow graph runs a skill block with a [`run_skill`](../workflows/blocks/run
   `.codex/hooks.json`, git-excluded, and starts Codex with `--dangerously-bypass-hook-trust`; a repo that has its own
   `.codex/hooks.json` refuses the launch.
 
+## A session's question
+
+A `run_skill` node's session that ends a turn with `"waiting": "<question>"` asks the owner the way an `ask_owner` node
+does: a `workflow.question` event, so the run page, Needs you, Home and `sindri answer <run>/<node>` show it. The answer
+is typed into the session, not sent to the workflow. A session may ask again after an answer. The inbox triage never
+answers these.
+
+Every line Sindri types into such a session, the answer or a card reply, ends by naming the session's result file and telling the agent to overwrite it with the final result, without a `waiting` key. Sindri reads that file at the next turn end.
+The same result file never asks twice. A turn that runs after you typed in the terminal and leaves the file alone closes the question. A send Sindri cannot confirm counts as sent, so it is never typed again.
+
 ## Known gaps
 
 - A recipe skill Step that is `waiting` on you is still ended by the 120 s idle sweep like any idle Step; a `run_skill` node's session is not (it marks its launch `<id>.owner-waiting`, #4915).
-- A skill's `waiting` question is recorded as `launch.owner-waiting` but makes no Needs you row yet.
 - The PR fetch's local branch `sindri/<instance>/<run>/pr` is never deleted.
 - `providers/install-skills.sh` links only the toolkit's own skills into a separate login's home, not the external packs
   (impeccable, emil-design-eng, taste-skill, tdd-artifact), so a skill whose `requires.yaml` names one fails SND-SKILL-005 there.

@@ -4,6 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
@@ -70,6 +71,33 @@ public sealed class BoardHubRefreshTests
         Assert.Contains(card.Chips, c => string.Equals(c.Text, "CI failing", StringComparison.Ordinal));
         Assert.Contains(nameof(BoardCardViewModel.Chips), raised, StringComparer.Ordinal);
         Assert.Contains(nameof(BoardCardViewModel.IsFailed), raised, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_session_that_goes_idle_stops_reading_as_working_with_no_event()
+    {
+        var clock = new FakeTimeProvider(BoardSamples.Noon);
+        _server.SeedBoards(WithFirstCard(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1, working: 1)));
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: clock);
+        await hub.Refresh(_url, Token);
+        hub.SetShown(shown: true);
+        await hub.CatchUp;
+        var card = hub.Columns[1].Cards.Single();
+        Assert.True(card.IsActive);
+        var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        card.PropertyChanged += (_, _) =>
+        {
+            if (!card.IsActive)
+            {
+                _ = idle.TrySetResult();
+            }
+        };
+
+        _server.SeedBoards(WithFirstCard(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1, working: 0)));
+        clock.Advance(BoardHubViewModel.SessionReadEvery);
+
+        await idle.Task.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);   // real time: the fake clock never runs out on its own
+        Assert.False(card.IsActive);
     }
 
     [Fact]

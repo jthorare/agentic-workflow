@@ -223,6 +223,7 @@ public static partial class ProfileDiff
     [
         ("workflow.poll.intervalSeconds", Number(poll?.IntervalSeconds)),
         ("workflow.poll.catchUpPages", Number(poll?.CatchUpPages)),
+        ("workflow.poll.observeBoardPrs", poll?.ObserveBoardPrs is { } observe ? (observe ? "true" : "false") : null),
     ];
 
     private static (string Key, string? Value)[] FlowKeys(WorkflowSettings? workflow) =>
@@ -256,7 +257,8 @@ public static partial class ProfileDiff
         Ordered(agent?.Models).Select(static p => ($"workflow.agent.models.{p.Key}", (string?)$"list={string.Join(", ", p.Value.List)}, default={p.Value.Default}"))
             .Concat(Ordered(agent?.Pin).Select(static p => ($"workflow.agent.pin.{p.Key}", (string?)p.Value)))
             .Concat(Ordered(agent?.Cap).Select(static p => ($"workflow.agent.cap.{p.Key}", (string?)p.Value)))
-            .Append(("workflow.agent.pick", agent?.Pick));
+            .Append(("workflow.agent.pick", agent?.Pick))
+            .Append(("workflow.agent.switchOnLimit", agent?.SwitchOnLimit));
 
     private static IEnumerable<KeyValuePair<string, T>> Ordered<T>(IReadOnlyDictionary<string, T>? map) =>
         (map ?? new Dictionary<string, T>(StringComparer.Ordinal)).OrderBy(static p => p.Key, StringComparer.Ordinal);

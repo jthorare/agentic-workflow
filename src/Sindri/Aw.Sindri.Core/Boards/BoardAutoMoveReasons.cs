@@ -36,6 +36,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The card is gone or archived.</summary>
     public const string CardGone = "card-gone";
 
+    /// <summary>A step of the run reported done without code, so the card waits for a person to move it.</summary>
+    public const string DoneWithoutCode = "done-without-code";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
@@ -46,6 +49,7 @@ public static class BoardAutoMoveReasons
         MovedMeanwhile => $"Auto-move left this card here: something else moved it while its workflow ran{Instead(column)}.",
         MovedByWorkflow => $"Auto-move left this card here: another workflow moved it while its own ran{Instead(column)}.",
         HandsOff => $"Auto-move left this card here: it was hands-off while its workflow ran{Instead(column)}.",
+        DoneWithoutCode => "Done without code: the run finished without a pull request, so this card stayed here. Open the run for the summary, then move it by hand.",
         BindingChanged => "Auto-move left this card here: the column's workflow binding changed while its workflow ran.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
         _ => null,

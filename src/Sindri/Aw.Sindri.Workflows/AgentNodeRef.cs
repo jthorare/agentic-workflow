@@ -6,4 +6,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="Run">The run.</param>
 /// <param name="Node">The node.</param>
 /// <param name="ItemIndex">The item's position inside a 'for_each', 0 for a node that runs once.</param>
-internal sealed record AgentNodeRef(WorkflowRunId Run, NodeId Node, int ItemIndex);
+/// <param name="Pivot">True for the one continuation on another agent.</param>
+/// <param name="From">With <paramref name="Pivot"/>, the agent that ran first.</param>
+/// <param name="After">With <paramref name="Pivot"/>, the launch being continued (it can be a timer follow-up): stopped before the continuation starts.</param>
+internal sealed record AgentNodeRef(WorkflowRunId Run, NodeId Node, int ItemIndex, bool Pivot = false, string? From = null, string? After = null);

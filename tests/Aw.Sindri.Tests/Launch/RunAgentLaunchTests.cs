@@ -56,7 +56,7 @@ public sealed class RunAgentLaunchTests
     }
 
     [Fact]
-    public void WithPush_adds_push_tools_and_antigravity_policy_maps_them_to_commands()
+    public void Every_step_may_push_and_antigravity_policy_maps_the_tools_to_commands()
     {
         var config = RunAgentConfig.Parse(new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["prompt"] = "ship", ["agent"] = "agy", ["allowPush"] = true }).Value;
         var baseRequest = RunAgentLaunches.RequestFor(_address, _target, config, "brief", ["github"]);
@@ -65,7 +65,7 @@ public sealed class RunAgentLaunchTests
 
         Assert.False(unapproved.GithubPushApproved);
         Assert.Null(unapproved.Step!.Policy!.Github);
-        Assert.DoesNotContain("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
 
         Assert.True(approved.GithubPushApproved);
         Assert.Equal(GithubCredentials.AgentApp, approved.Step!.Policy!.Github);

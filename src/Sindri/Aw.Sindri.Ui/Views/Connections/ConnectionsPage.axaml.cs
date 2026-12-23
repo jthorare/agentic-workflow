@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels.Connections;
 
 namespace Aw.Sindri.Ui.Views.Connections;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Connections page: a title click on a row opens the connection's sheet; Add connection shows the form.</summary>
 internal sealed partial class ConnectionsPage : UserControl
 {

@@ -48,6 +48,26 @@ public sealed class InMemoryRunLedger : IRunLedger
         }
     }
 
+    private readonly Dictionary<string, string> _recovered = new(StringComparer.Ordinal);
+
+    /// <inheritdoc/>
+    public Result<Unit> CopyDigestKey(string from, string to)
+    {
+        if (!_keys.TryGetValue(from, out var key))
+        {
+            return BugFixErrors.DigestKeyMissing.With($"no digest key for {from}");
+        }
+
+        _keys[to] = key;
+        return Unit.Value;
+    }
+
+    /// <inheritdoc/>
+    public string? RecoveredTo(string directory) => _recovered.GetValueOrDefault(directory);
+
+    /// <inheritdoc/>
+    public void MarkRecovered(string directory, string to) => _recovered[directory] = to;
+
     /// <inheritdoc/>
     public string Write(RunSlot slot, RunRecord record)
     {

@@ -37,6 +37,7 @@ nodes:
     title: Fix bug and open draft PR
     config:
       skill: bug-fix-orchestrator
+      reportVersion: 1
       repo: "{{read_card.boardRepo}}"
       agent: claude-code
       timeout: "8h"
@@ -134,6 +135,9 @@ edges:
     output: needsChanges
   - from: address_r1
     to: review_r2
+  - from: address_r1
+    to: move_in_review
+    output: noChange
   - from: review_r2
     to: move_in_review
     output: pass
@@ -142,6 +146,9 @@ edges:
     output: needsChanges
   - from: address_r2
     to: review_r3
+  - from: address_r2
+    to: move_in_review
+    output: noChange
   - from: review_r3
     to: move_in_review
     output: pass

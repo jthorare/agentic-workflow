@@ -155,10 +155,17 @@ internal sealed partial class BoardHubViewModel
         }
 
         _showDetailProperties = false;
+        if (SelectedCard is { } leaving)
+        {
+            _ = SaveDetails(leaving, CancellationToken.None);
+        }
+
         SelectedCard?.IsSelected = false;
         SelectedCard = card;
         SelectedCard?.IsSelected = true;
         SyncDetailChat(card);
+        ClearIssueDraft();
+        _ = LoadReplies(CancellationToken.None);
     }
 
     /// <summary>Closes the right Card Detail Panel and stops any active side-rail chat stream.</summary>

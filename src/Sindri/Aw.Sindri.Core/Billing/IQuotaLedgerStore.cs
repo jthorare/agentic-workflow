@@ -22,6 +22,9 @@ public interface IQuotaLedgerStore
         DateTimeOffset now,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Settles a held reservation and writes its usage in one transaction.</summary>
+    public Task<bool> SettleCallAsync(QuotaReservationId id, ProxyCallRecord call, CancellationToken cancellationToken);
+
     /// <summary>Settles a held reservation with its actual micro-USD cost inside BEGIN IMMEDIATE.</summary>
     public Task<bool> SettleAsync(
         QuotaReservationId id,

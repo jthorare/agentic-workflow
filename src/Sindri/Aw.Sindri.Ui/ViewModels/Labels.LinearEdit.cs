@@ -18,6 +18,18 @@ internal static partial class Labels
     /// <summary>The line after a posted comment Linear was slow to answer.</summary>
     internal const string LinearPostedSlow = "Posted (Linear was slow to answer)";
 
+    /// <summary>The line after a comment or a reply Linear took whose event Sindri could not record (#5485): nothing brings that record later, and a second send would post it twice.</summary>
+    internal const string LinearPostedNotRecorded = "Posted in Linear, but Sindri couldn't record it. Don't post it again.";
+
+    /// <summary>The line after an edit Linear took whose event Sindri could not record (#5485).</summary>
+    internal const string LinearSavedNotRecorded = "Saved in Linear, but Sindri couldn't record it. Don't save it again.";
+
+    /// <summary>The warning code of a write Linear took that Sindri's store missed; the next sync brings it. Every other warning code is a failed event record.</summary>
+    internal const string LinearStoreMissedCode = "SND-LINEAR-013";
+
+    /// <summary>Whether a write's warning says Sindri could not record its event (and not only that the store missed it).</summary>
+    internal static bool LinearNotRecorded(string? warning) => warning is not null && !string.Equals(warning, LinearStoreMissedCode, StringComparison.Ordinal);
+
     /// <summary>The line after a comment with no answer; Retry sits beside it.</summary>
     internal const string LinearCommentUnknown = "Linear didn't confirm the comment. Retry?";
 

@@ -7,6 +7,8 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 public static class HostGroups
 {
     private const string Model = "model";
+    private const string Anthropic = "api.anthropic.com";
+    private const string OpenAi = "api.openai.com";
     private const string Packages = "packages";
     private const string Github = "github";
     private const string Repo = "repo";
@@ -112,11 +114,24 @@ public static class HostGroups
         _ => true,
     };
 
+    /// <summary>The variable that points <paramref name="target"/> at the metered proxy.</summary>
+    /// <param name="target">claude-code or codex.</param>
+    /// <returns>The variable's name.</returns>
+    public static string BaseUrlVariable(string target) =>
+        string.Equals(target, "claude-code", StringComparison.Ordinal) ? "ANTHROPIC_BASE_URL" : "OPENAI_BASE_URL";
+
+    internal static string? InferenceHost(string target) => target switch
+    {
+        "claude-code" => Anthropic,
+        "codex" => OpenAi,
+        _ => null,
+    };
+
     private static string[] ModelHosts(string target) => target switch
     {
-        "claude-code" => ["api.anthropic.com"],
+        "claude-code" => [Anthropic],
         "antigravity" => ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "jetski-webchannel.googleapis.com", "www.googleapis.com", "aicode.googleapis.com", "oauth2.googleapis.com"],
-        "codex" => ["api.openai.com", "chatgpt.com"],
+        "codex" => [OpenAi, "chatgpt.com"],
         _ => [],
     };
 }

@@ -808,6 +808,24 @@ test_cursor_prune_skips_a_symlinked_marketplace() {
   echo "PASS: test_cursor_prune_skips_a_symlinked_marketplace"
 }
 
+test_setup_strips_executor_token_before_first_child() {
+  setup_env
+  mkdir "$SANDBOX/bin"
+  cat > "$SANDBOX/bin/dirname" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "${AW_EXECUTOR_TOKEN+present}" >> "$HOME/child-env"
+exec /usr/bin/dirname "$@"
+SH
+  chmod +x "$SANDBOX/bin/dirname"
+  PATH="$SANDBOX/bin:$PATH" AW_EXECUTOR_TOKEN=sentinel AW_NO_SYSTEM_INSTALL=1 \
+    bash "$ROOT/setup.sh" --dry-run --help >/dev/null
+  [ -s "$HOME/child-env" ] || fail "setup child probe never ran"
+  [ -z "$(cat "$HOME/child-env")" ] || fail "setup passed AW_EXECUTOR_TOKEN to a child"
+  teardown_env
+  echo "PASS: test_setup_strips_executor_token_before_first_child"
+}
+
+test_setup_strips_executor_token_before_first_child
 test_links_managed_and_bootstrap_then_is_idempotent
 test_antigravity_shell_alias
 test_darwin_only_mcp_json_copy

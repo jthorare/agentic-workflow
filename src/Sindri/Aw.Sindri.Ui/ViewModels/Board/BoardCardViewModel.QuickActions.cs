@@ -170,6 +170,7 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.ToggleHandsOff => ExecuteHandsOffQuickActionAsync(action.HandsOffValue ?? !IsHandsOff, cancellationToken),
         BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
         BoardCardQuickActionKind.OpenInRex => ExecuteOpenRexQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
         _ => Task.CompletedTask,
     };
 
@@ -224,6 +225,14 @@ internal sealed partial class BoardCardViewModel
         QuickActionStatusText = MovedTo(targetColumn);
     }
 
+    private async Task ExecuteRemoveQuickActionAsync(CancellationToken cancellationToken)
+    {
+        if (_ports.RemoveCard is not null && await _ports.RemoveCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
+        {
+            NoteText = Labels.BoardActionFailed("remove the card", failed);
+        }
+    }
+
     private async Task ExecuteHandsOffQuickActionAsync(bool on, CancellationToken cancellationToken)
     {
         if (IsHandsOff == on)
@@ -254,8 +263,7 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        var opened = await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true);
-        if (!opened)
+        if (!await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true))
         {
             NoteText = Labels.BoardLinkRefused;
         }

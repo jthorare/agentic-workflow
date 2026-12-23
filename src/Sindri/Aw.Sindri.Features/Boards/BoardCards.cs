@@ -115,6 +115,40 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
     // one read and one decision: the card, or null when another writer recorded the add or the update first
     private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
     {
+        var found = await Upserting(upsert, id, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        var (board, card) = found.Value;
+        var step = new UpsertStep(Keyed(upsert, board, card), id, board, grant);
+        var prLines = await CheckOptionalPrimaryPr(step, card, cancellationToken).ConfigureAwait(false);
+        if (prLines.IsError)
+        {
+            return prLines.Error;
+        }
+
+        var written = await WriteUpsert(step, card, cancellationToken).ConfigureAwait(false);
+        if (written.IsError || written.Value is not { } done)
+        {
+            return written;
+        }
+
+        return upsert.PrimaryPr is { } primaryPr && prLines.Value is { } lines
+            ? await AttachPrimaryPr(done, primaryPr, lines, grant, cancellationToken).ConfigureAwait(false)
+            : done;
+    }
+
+    // a typed title that names a GitHub issue gives a card without a key that issue's key; the syncs name their own (issue 5809)
+    private static BoardCardUpsert Keyed(BoardCardUpsert upsert, BoardRow board, BoardCardRow? card) =>
+        upsert.IssueKey is null && card?.IssueKey is null && !upsert.Synced && upsert.Source.Kind != BoardCardSource.Linear && GitHubIssueKey.InTitle(upsert.Title, board.Repo) is { } key
+            ? upsert with { IssueKey = key }
+            : upsert;
+
+    // the live board and the card the upsert lands on (null when it adds one)
+    private async ValueTask<Result<(BoardRow Board, BoardCardRow? Card)>> Upserting(BoardCardUpsert upsert, BoardCardId id, CancellationToken cancellationToken)
+    {
         var board = await Fresh<BoardRow>(ViewNames.Boards, upsert.Board.Value, cancellationToken).ConfigureAwait(false);
         if (board.IsError || board.Value is not { Archived: false })
         {
@@ -127,22 +161,12 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return card.Error;
         }
 
-        var step = new UpsertStep(upsert, id, board.Value, grant);
-        var prLines = await CheckOptionalPrimaryPr(step, card.Value, cancellationToken).ConfigureAwait(false);
-        if (prLines.IsError)
+        if (card.Value is null && board.Value.Assignee is not null && !upsert.Synced)
         {
-            return prLines.Error;
+            return SindriErrors.InvalidInput.With("this board only holds your assigned Linear issues; add this card to a manual board");
         }
 
-        var written = await WriteUpsert(step, card.Value, cancellationToken).ConfigureAwait(false);
-        if (written.IsError || written.Value is not { } done)
-        {
-            return written;
-        }
-
-        return upsert.PrimaryPr is { } primaryPr && prLines.Value is { } lines
-            ? await AttachPrimaryPr(done, primaryPr, lines, grant, cancellationToken).ConfigureAwait(false)
-            : done;
+        return (board.Value, card.Value);
     }
 
     private async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>?>> CheckOptionalPrimaryPr(UpsertStep step, BoardCardRow? card, CancellationToken cancellationToken)
@@ -244,6 +268,9 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
 
     private static Error Stale(BoardCardRow card, long seen) =>
         SindriErrors.CardConflict.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The card {card.Id.Value} is at version {card.Version}, not {seen}. Read it again (sindri board card show {card.Id.Value}) and retry."));
+
+    private static Error OffBoard(BoardCardId card) =>
+        SindriErrors.CardConflict.With($"The card {card.Value} was removed from its board. Restore it first: sindri board card restore {card.Value}");
 
     private static Error Raced(BoardCardId card) => SindriErrors.CardConflict.With($"The card {card.Value} kept changing while this write read it. Retry.");
 }

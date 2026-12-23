@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
@@ -19,7 +20,7 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
     /// <param name="pr">The card's PR, 'owner/name#42' with the repo in lower case.</param>
     /// <param name="mergedHead">The merged PR's head commit sha (issue 5336), or null when none was stored.</param>
     /// <param name="cancellationToken">Cancels the reads and the git calls.</param>
-    /// <returns>The ids of the trees removed; none when none is left; the SND-WT error of the first one kept.</returns>
+    /// <returns>The ids of the trees this call removed; none when none is left; the SND-WT error of the first one kept.</returns>
     internal async ValueTask<Result<IReadOnlyList<string>>> Remove(BoardCardRow card, string pr, string? mergedHead, CancellationToken cancellationToken)
     {
         var rows = await views.List<WorktreeRow>(ViewNames.Worktrees, cancellationToken).ConfigureAwait(false);
@@ -44,12 +45,14 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
             }
 
             var gone = await removal.Remove(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
-            if (gone.IsError)
+            if (gone.IsSuccess)
+            {
+                removed.Add(worktree.Ref);
+            }
+            else if (!string.Equals(gone.Error.Code, SindriErrors.WorktreeUnknown.Code, StringComparison.Ordinal))   // why: a tree somebody else removed meanwhile is gone too, so it doesn't stop the card
             {
                 return gone.Error;
             }
-
-            removed.Add(worktree.Ref);
         }
 
         return removed;

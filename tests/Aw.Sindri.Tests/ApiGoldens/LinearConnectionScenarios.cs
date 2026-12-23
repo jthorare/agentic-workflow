@@ -24,10 +24,10 @@ internal static class LinearConnectionScenarios
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
     [
         ("linear-connection", "connected"), ("linear-connection", "not-connected"), ("linear-connection", "read-only"), ("linear-connection", "scope-unknown"),
-        ("linear-connection", "session-refused"),
+        ("linear-connection", "session"),
         ("linear-connection-teams", "two-teams"), ("linear-connection-teams", "refused"), ("linear-connection-teams", "unreachable"),
         ("linear-connect", "read-saved"), ("linear-connect", "write-saved"), ("linear-connect", "write-scope-unknown"),
-        ("linear-connect", "same-as-read"), ("linear-connect", "no-keychain"), ("linear-connect", "no-teams"), ("linear-connect", "session-refused"),
+        ("linear-connect", "same-as-read"), ("linear-connect", "no-keychain"), ("linear-connect", "no-teams"), ("linear-connect", "session"),
         ("linear-disconnect-write", "removed"), ("linear-disconnect-write", "keychain-failed"),
     ];
 

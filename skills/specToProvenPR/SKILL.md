@@ -36,6 +36,16 @@ A stage is **DONE** only when all three gates are green at once:
 
 Then mark the PR ready and **STOP for human merge**.
 
+## Earlier work first
+
+When the spec names an issue or a tracker key, look for work already started on it before the first stage:
+
+```bash
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prior-work.sh" <ticket>
+```
+
+Continue from a listed pull request or pushed branch (start the stage branch at `origin/<branch>`), or write in the stage's notes why not: wrong, stale or not fetched here. Exit 1 means nobody knows whether work exists; say so.
+
 ## When to use
 
 - An **approved** spec (e.g. `planning/specs/<topic>/DESIGN.md`) that must ship as staged, proven, review-clean PRs — one stage per PR. Not approved → stop and approve it first.
@@ -222,5 +232,7 @@ plus `epic` (epic slug); `stages_done` (count of stages with a PR); `pr` (the pr
   "summary": "Ph1 proven in the running app; PR 412 is ready and waits for a human merge."
 }
 ```
+
+Under `AW_RESULT_SKILL`, a run that ends with no pull request leaves `pr` out, keeps `prs` empty and adds `report` (`kind`: `done`, `waiting`, `blocked` or `ready_local`; `summary`; see [`report`](../_shared/output-contract.md#report-ending-without-a-pull-request)). A stage that is only partly built is `blocked` or `waiting`, not `done`.
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

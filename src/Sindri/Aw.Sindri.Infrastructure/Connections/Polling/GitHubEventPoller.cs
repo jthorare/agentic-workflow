@@ -35,6 +35,17 @@ internal sealed class GitHubEventPoller(HttpClient http, IConnectionSecrets secr
 
     public string Preset => "github";
 
+    public async ValueTask<IReadOnlyList<string>> Repos(Connection connection, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        if (connection.Config.TryGetValue("repo", out var configured) && !string.IsNullOrWhiteSpace(configured))
+        {
+            return GitHubMultiRepoCursor.TrySplitRepo(configured, out var single) ? [single.FullName] : [];
+        }
+
+        return [.. (await GitHubMultiRepoCursor.ReadProfileRepos(approved, cancellationToken).ConfigureAwait(false)).Select(static r => r.FullName)];
+    }
+
     public async ValueTask<Result<PollResult>> Poll(Connection connection, EventKind kind, string? cursor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);

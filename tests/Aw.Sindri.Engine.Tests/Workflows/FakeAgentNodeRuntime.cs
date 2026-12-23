@@ -23,6 +23,10 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     private readonly ConcurrentQueue<string> _order = new();
     private readonly TaskCompletionSource<SkillNodeEnded> _skillEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<SkillWatch> _skillWatches = new();
+    private readonly TaskCompletionSource<AgentSessionState> _continuationEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _continuationWatching = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ConcurrentQueue<PrPublication> _checks = new();
+    private volatile PrPublicationState _head = new("0123abc", Holds: false);
     private int _asked;
     private volatile NodeSessionAsk? _ask;
 
@@ -37,6 +41,16 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     /// <summary>How long one ask call runs with nothing new before it hands back (#3151); the real default is 10 minutes.</summary>
     public TimeSpan AskCap { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Why the continuation on another agent fails to launch, or null for one that starts.</summary>
+    public AgentLaunchFailure? ContinuationFailure { get; init; }
+
+    /// <summary>Completes when the continuation's watch has started.</summary>
+    public Task ContinuationWatching => _continuationWatching.Task;
+
+    /// <summary>Ends the continuation's session as the watch reports it.</summary>
+    /// <param name="state">How it ended.</param>
+    public void EndContinuation(AgentSessionState state) => _continuationEnded.TrySetResult(state);
 
     /// <summary>Makes the session wait on a permission prompt for <paramref name="tool"/>, or stop waiting (null) (#3151).</summary>
     /// <param name="tool">The tool, or null for no ask.</param>
@@ -84,6 +98,48 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>A 'run_skill' test run's stand-in output and its branches, answered instead of a launch (#4915); null launches a session.</summary>
     public (string Output, IReadOnlyList<string> Taken)? SkillStandIn { get; init; }
 
+    /// <summary>The PR a 'run_skill' launch says its fix has to reach; null as for every skill but address-review.</summary>
+    public PrPublication? Publication { get; init; }
+
+    public SkillBlockManifest SkillBlock { get; init; } = SkillFixtures.Review;
+
+    /// <summary>The saved branch a continued skill step runs on; null for a step that starts its own.</summary>
+    public string? SkillBranch { get; init; }
+
+    /// <summary>The commit the close reads from the worktree; the launch starts at '0123abc'.</summary>
+    public string Commit { get; init; } = "def4567";
+
+    /// <summary>The PR head on origin, and whether it holds the fix; a test moves it.</summary>
+    public PrPublicationState Head
+    {
+        get => _head;
+        set => _head = value;
+    }
+
+    /// <summary>Makes the wait return at once, as it does when its cap passed.</summary>
+    public bool GivesUp { get; init; }
+
+    /// <summary>The publication checks asked for.</summary>
+    public IReadOnlyList<PrPublication> Checks => [.. _checks];
+
+    public Task<PrPublicationState> CheckPublication(PrPublication publication, CancellationToken cancellationToken)
+    {
+        _checks.Enqueue(publication);
+        return Task.FromResult(_head);
+    }
+
+    public async Task<PrPublicationState> AwaitPublication(PrPublication publication, Action heartbeat, CancellationToken cancellationToken)
+    {
+        while (!GivesUp && !_head.Settled())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            heartbeat();
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken).ConfigureAwait(false);
+        }
+
+        return _head;
+    }
+
     /// <summary>The skill watches the workflow started (#4915).</summary>
     public IReadOnlyList<SkillWatch> SkillWatches => [.. _skillWatches];
 
@@ -120,6 +176,14 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         }
 
         _order.Enqueue("launch-returned");
+        if (node.Pivot)
+        {
+            var continued = ContinuationFailure is { } refused
+                ? new AgentLaunched(Worktree: null, StartHead: null, refused)
+                : new AgentLaunched("/work/web/.claude/worktrees/wf-test", "4567abc", Failure: null, Agent: "codex", RunDirectory: "/home/nodes/next");
+            return new AgentNodeLaunched(continued, Input, Timeout, AskEvery, AskCap);
+        }
+
         var launched = Failure is { } failure
             ? new AgentLaunched(Worktree: null, StartHead: null, failure)
             : new AgentLaunched("/work/web/.claude/worktrees/wf-test", "0123abc", Failure: null, Agent: "claude-code", RunDirectory: "/home/nodes/run");
@@ -128,16 +192,18 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     public async Task<AgentSessionState> Watch(LaunchId launch, Action heartbeat, CancellationToken cancellationToken)
     {
-        _ = _watching.TrySetResult();
-        while (!_ended.Task.IsCompleted)
+        var continuation = _launches.Any(n => n.Pivot && NodeRunAddress.Of(n.Run, n.Node, n.ItemIndex).PivotLaunch() == launch);
+        var ended = continuation ? _continuationEnded : _ended;
+        _ = (continuation ? _continuationWatching : _watching).TrySetResult();
+        while (!ended.Task.IsCompleted)
         {
             // why: a cancelled Task.Delay completes at once and WhenAny doesn't throw, so without this a cancelled watch spins on heartbeat() for ever
             cancellationToken.ThrowIfCancellationRequested();
             heartbeat();
-            _ = await Task.WhenAny(_ended.Task, Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken)).ConfigureAwait(false);
+            _ = await Task.WhenAny(ended.Task, Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken)).ConfigureAwait(false);
         }
 
-        return await _ended.Task.ConfigureAwait(false);
+        return await ended.Task.ConfigureAwait(false);
     }
 
     public Task<AgentNodeRecovered> Recover(AgentNodeRecover recover, CancellationToken cancellationToken) => Task.FromResult(Recovered);
@@ -146,7 +212,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     {
         _closes.Enqueue(run);
         _order.Enqueue("close");
-        return Task.FromResult(new AgentNodeClosed(Tokens: 100, EmptyDiff: false, Commit: "def4567", AgentSession: "agent-session-1"));
+        return Task.FromResult(new AgentNodeClosed(Tokens: 100, EmptyDiff: false, Commit: Commit, AgentSession: "agent-session-1"));
     }
 
     public async Task<NodeSessionAsk?> WatchAsking(AgentNodeAskWatch watch, Action heartbeat, CancellationToken cancellationToken)
@@ -182,9 +248,9 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
         var started = await Launch(node, cancellationToken).ConfigureAwait(false);
         var watch = started.Launched.Failure is null && !started.Launched.Waiting
-            ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillFixtures.Review, "/home/nodes/run", DateTimeOffset.UnixEpoch)
+            ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillBlock, "/home/nodes/run", DateTimeOffset.UnixEpoch)
             : null;
-        return new SkillNodeLaunched(started, watch);
+        return new SkillNodeLaunched(started with { Branch = SkillBranch }, watch, Publication: watch is null ? null : Publication);
     }
 
     public async Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken)

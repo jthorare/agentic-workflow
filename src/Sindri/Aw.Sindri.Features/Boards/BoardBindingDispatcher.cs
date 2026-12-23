@@ -167,7 +167,20 @@ internal sealed class BoardBindingDispatcher(
             return (new BoardBindingDispatchEntry(binding.Id.Value, Dispatched: false, Deduplicated: true, Code: "deduplicated", Reason: $"Already dispatched for {candidate.DedupeKey}"), null);
         }
 
-        var triggerJson = BuildTriggerJson(binding, context.Card, context.Transition.Event, candidate.MappedInputs);
+        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, context.Card.Id.Value, ct).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        var move = history.Value.Where(static line => line.Change is BoardCardChange.Added or BoardCardChange.Moved or BoardCardChange.Reopened)
+            .MaxBy(static line => line.Sequence);
+        if (move is null || !string.Equals(move.Column, context.Card.Column, StringComparison.OrdinalIgnoreCase))
+        {
+            return SindriErrors.CardConflict.With("The card's move history has not caught up.");
+        }
+
+        var triggerJson = BuildTriggerJson(binding, context.Card, context.Transition.Event, candidate.MappedInputs, move.Sequence);
         return (null, new DispatchPlan(binding, context.Board.Id, context.Card.Id, context.Card.Version, context.Transition.Event, candidate.Record, candidate.Revision, candidate.DedupeKey, triggerJson));
     }
 
@@ -227,7 +240,7 @@ internal sealed class BoardBindingDispatcher(
         string.Equals(decision.Code, "transition_mismatch", StringComparison.Ordinal)
             ? null : new BoardBindingDispatchEntry(binding.Id.Value, Dispatched: false, Deduplicated: false, decision.Code, decision.Reason);
 
-    private static string BuildTriggerJson(BoardBindingRow binding, BoardCardRow card, string transitionEvent, IReadOnlyDictionary<string, string> inputs)
+    private static string BuildTriggerJson(BoardBindingRow binding, BoardCardRow card, string transitionEvent, IReadOnlyDictionary<string, string> inputs, long moveSequence)
     {
         var payload = new JsonObject();
         foreach (var (key, value) in inputs)
@@ -249,6 +262,8 @@ internal sealed class BoardBindingDispatcher(
             ["bindingRevision"] = binding.Revision,
             ["event"] = transitionEvent,
             ["column"] = binding.Column,
+            ["destination"] = card.Column,
+            ["moveSeq"] = moveSequence,
             ["cardId"] = card.Id.Value,
             ["payload"] = payload,
         };

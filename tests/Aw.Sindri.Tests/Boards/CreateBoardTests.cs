@@ -145,7 +145,7 @@ public sealed class CreateBoardTests
         var row = Assert.Single(BoardRows.All, static r => r.Action == ActionId.From("CreateBoard"));
 
         Assert.Equal(
-            (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>] [--project <key>]", "ready"),
+            (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]", "ready"),
             (row.Action, row.CommandType, row.Class, row.Method, row.Route, row.Cli.Text, row.Ui));
         Assert.True(row is { SessionOk: true, ReadsViews: true, Destructive: false, NeedsTerminal: false });
     }
