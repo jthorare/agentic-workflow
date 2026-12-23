@@ -80,7 +80,7 @@ public sealed class ReplyReservationTests
         var other = winner.Card == first ? second : first;
         using var different = replies.Open(winner with { Card = other, Target = "another" }).Value;
         Assert.False((await different.Claim(target with { Canonical = "another" }, grant, Token)).Value.AlreadyRecorded);
-        Assert.True((await different.Confirm("private reply", grant, Token)).IsSuccess);
+        Assert.True((await different.Confirm("private reply", unconfirmed: false, grant, Token)).IsSuccess);
         var recorded = (await different.Outcome(Token)).Value!;
         var visible = PublicEvents.For(recorded, SliceHarness.Json, new PassThroughScrubber(), includeNonPublic: false).Value!;
         Assert.Equal(other.Value, visible.Payload.GetProperty("card").GetString());

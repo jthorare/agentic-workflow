@@ -98,6 +98,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.MoveBoardCardBody))]
 [JsonSerializable(typeof(Boards.LinkBoardCardBody))]
 [JsonSerializable(typeof(Boards.SetBoardCardHandsOffBody))]
+[JsonSerializable(typeof(Boards.SetBoardCardDetailsBody))]
 [JsonSerializable(typeof(Boards.SetBoardCardArchivedBody))]
 [JsonSerializable(typeof(Boards.BoardCardChangedResult))]
 [JsonSerializable(typeof(Boards.CardReplyDetailView))]

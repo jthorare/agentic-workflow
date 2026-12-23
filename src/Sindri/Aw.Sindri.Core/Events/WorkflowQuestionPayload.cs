@@ -20,6 +20,10 @@ public sealed record WorkflowQuestionPayload(WorkflowRunId Run, NodeId Node, str
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? BatchWorkflow { get; init; }
 
+    /// <summary>True when a question with choices also takes a typed answer.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FreeText { get; init; }
+
     /// <summary>The behaviour that was seen and led to the question (issue 5251), or null.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Observed { get; init; }
