@@ -1,5 +1,3 @@
-using UIKit;
-
 namespace Aw.Sindri.Ui.iOS.Host;
 
 /// <summary>The iPhone head's entry point.</summary>

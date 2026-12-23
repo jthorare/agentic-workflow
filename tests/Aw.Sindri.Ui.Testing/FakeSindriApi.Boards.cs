@@ -336,13 +336,26 @@ internal sealed partial class FakeSindriApi
         return (list, removed);
     }
 
+    internal List<LinkBoardCardBody> LinkedCards { get; } = [];
+
+    public Task<Result<BoardCardChangedResult>> LinkBoardCard(Uri api, LinkBoardCardBody body, CancellationToken cancellationToken)
+    {
+        LinkedCards.Add(body);
+        return Task.FromResult<Result<BoardCardChangedResult>>(BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
+    }
+
     internal CardReplyDetailView CardReplies { get; set; } = new();
 
     public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
         Task.FromResult<Result<CardReplyDetailView>>(CardReplies);
 
-    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "delivered"));
+    internal List<CardReplyBody> SentReplies { get; } = [];
+
+    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken)
+    {
+        SentReplies.Add(body);
+        return Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "delivered"));
+    }
 
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
         Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));

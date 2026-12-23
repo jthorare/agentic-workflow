@@ -4,4 +4,5 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Label">The word on the tab bar, also the tab's title.</param>
 /// <param name="Make">Makes the view model for one computer.</param>
 /// <param name="View">Makes the view. It gets the view model as its data context.</param>
-internal sealed record PhoneTabKind(string Label, Func<PhoneTabContext, IPhoneTab> Make, Func<object> View);
+/// <param name="Icon">The tab bar's drawing, one of <see cref="Views.PhoneIcons"/>; a plain square when none is named.</param>
+internal sealed record PhoneTabKind(string Label, Func<PhoneTabContext, IPhoneTab> Make, Func<object> View, string Icon = Views.PhoneIcons.Other);
