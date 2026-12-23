@@ -101,6 +101,11 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>The PR a 'run_skill' launch says its fix has to reach; null as for every skill but address-review.</summary>
     public PrPublication? Publication { get; init; }
 
+    public SkillBlockManifest SkillBlock { get; init; } = SkillFixtures.Review;
+
+    /// <summary>The saved branch a continued skill step runs on; null for a step that starts its own.</summary>
+    public string? SkillBranch { get; init; }
+
     /// <summary>The commit the close reads from the worktree; the launch starts at '0123abc'.</summary>
     public string Commit { get; init; } = "def4567";
 
@@ -243,9 +248,9 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
         var started = await Launch(node, cancellationToken).ConfigureAwait(false);
         var watch = started.Launched.Failure is null && !started.Launched.Waiting
-            ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillFixtures.Review, "/home/nodes/run", DateTimeOffset.UnixEpoch)
+            ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillBlock, "/home/nodes/run", DateTimeOffset.UnixEpoch)
             : null;
-        return new SkillNodeLaunched(started, watch, Publication: watch is null ? null : Publication);
+        return new SkillNodeLaunched(started with { Branch = SkillBranch }, watch, Publication: watch is null ? null : Publication);
     }
 
     public async Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken)
