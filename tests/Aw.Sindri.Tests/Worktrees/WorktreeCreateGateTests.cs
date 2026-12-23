@@ -1,0 +1,176 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Worktrees;
+
+namespace Aw.Sindri.Tests.Worktrees;
+
+/// <summary>
+/// A create in three steps (issue 5975): it claims its folder under the command gate, lets git make the tree outside the gate and writes the record under the gate again. While git works, every
+/// other command gets the gate and only that folder is busy. The claim lives in memory and goes when the create ends, however it ends, so nothing on disk can block a later create.
+/// </summary>
+[Lane(TestLane.Integration)]
+public sealed class WorktreeCreateGateTests
+{
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(10);
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    // holds every 'git worktree add' of 'branch' where git would start, until the test lets it go
+    private static HeldGit HoldGit(WorktreeRig rig, string branch, Error? fail = null)
+    {
+        var git = new HeldGit(branch, fail);
+        rig.Decorate = inner => new HeldWorktrees(inner, git);
+        return git;
+    }
+
+    [Fact]
+    public async Task While_git_makes_a_tree_the_gate_is_free_and_nothing_is_on_disk_that_outlives_the_process()
+    {
+        using var rig = await WorktreeRig.Create();
+        var git = HoldGit(rig, "feat/slow");
+
+        var making = rig.Create(WorktreeRig.Human(), "feat/slow").AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+
+        using (var held = await rig.Gate.Enter(Token))
+        {
+            Assert.NotNull(held);   // any other command gets the gate at once
+        }
+
+        Assert.Empty(await rig.Tracked());   // a serve that dies here leaves no record and no claim: the next start makes the tree as if nobody had asked
+
+        git.Go.SetResult();
+        var made = await making.WaitAsync(_patience, TimeProvider.System, Token);
+        Assert.True(made.IsSuccess);
+        Assert.True(Directory.Exists(made.Value.Path));
+        _ = Assert.Single(await rig.Tracked());
+    }
+
+    [Fact]
+    public async Task Two_creates_of_one_branch_make_one_tree_and_one_record()
+    {
+        using var rig = await WorktreeRig.Create();
+        var git = HoldGit(rig, "feat/twice");
+
+        var first = rig.Create(WorktreeRig.Human(), "feat/twice").AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        var second = rig.Create(WorktreeRig.Human(), "feat/twice").AsTask();
+        git.Go.SetResult();
+        var one = await first.WaitAsync(_patience, TimeProvider.System, Token);
+        var two = await second.WaitAsync(_patience, TimeProvider.System, Token);
+
+        Assert.True(one.IsSuccess);
+        Assert.True(two.IsSuccess);
+        Assert.Equal(one.Value.WorktreeId, two.Value.WorktreeId);
+        Assert.Equal(1, git.Calls);   // the second waited for the first and got its tree
+        Assert.Equal("feat/twice", Assert.Single(await rig.Tracked()).Branch);
+    }
+
+    [Fact]
+    public async Task A_remove_of_a_tree_git_is_making_again_is_refused()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/back")).Value;
+        Directory.Delete(tree.Path, recursive: true);
+        _ = await rig.Repo.Git("worktree", "prune");
+        var git = HoldGit(rig, "feat/back");
+
+        var making = rig.Create(WorktreeRig.Human(), "feat/back").AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value).AsTask().WaitAsync(_patience, TimeProvider.System, Token);
+
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, removed.Error.Code);
+        Assert.Contains("is being created since", removed.Error.Message, StringComparison.Ordinal);
+        git.Go.SetResult();
+        Assert.True((await making.WaitAsync(_patience, TimeProvider.System, Token)).IsSuccess);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Tracked());
+    }
+
+    [Fact]
+    public async Task A_create_that_fails_in_git_leaves_no_record_and_no_claim()
+    {
+        using var rig = await WorktreeRig.Create();
+        var git = HoldGit(rig, "feat/broken", SindriErrors.WorktreeGitFailed.With("git said no"));
+        git.Go.SetResult();
+
+        var failed = await rig.Create(WorktreeRig.Human(), "feat/broken");
+
+        Assert.Equal(SindriErrors.WorktreeGitFailed.Code, failed.Error.Code);
+        Assert.Empty(await rig.Tracked());
+        rig.Decorate = null;
+        var again = await rig.Create(WorktreeRig.Human(), "feat/broken").AsTask().WaitAsync(_patience, TimeProvider.System, Token);   // a claim left behind would keep this one waiting
+        Assert.True(again.IsSuccess);
+        Assert.True((await rig.Remove(WorktreeRig.Human(), again.Value.WorktreeId!.Value.Value).AsTask().WaitAsync(_patience, TimeProvider.System, Token)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_create_in_flight_counts_against_the_session_quota()
+    {
+        using var rig = await WorktreeRig.Create();
+        var session = WorktreeRig.Session();
+        Assert.True((await rig.Create(session, "feat/one")).IsSuccess);
+        Assert.True((await rig.Create(session, "feat/two")).IsSuccess);
+        var git = HoldGit(rig, "feat/three");
+
+        var third = rig.Create(session, "feat/three").AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        var fourth = await rig.Create(session, "feat/four").AsTask().WaitAsync(_patience, TimeProvider.System, Token);
+
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, fourth.Error.Code);   // two trees and one being made are the session's three
+        git.Go.SetResult();
+        Assert.True((await third.WaitAsync(_patience, TimeProvider.System, Token)).IsSuccess);
+    }
+
+    private sealed class HeldGit(string branch, Error? fail)
+    {
+        private int _calls;
+
+        public string Branch => branch;
+
+        public Error? Fail => fail;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Go { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Count() => _ = Interlocked.Increment(ref _calls);
+    }
+
+    // the real strategy, with the test's hold in front of the make
+    private sealed class HeldWorktrees(ILaunchWorktrees inner, HeldGit git) : ILaunchWorktrees
+    {
+        public ValueTask<string> Strategy(CancellationToken cancellationToken) => inner.Strategy(cancellationToken);
+
+        public async ValueTask<Result<WorktreeCheckout>> Ensure(WorktreeRequest request, CancellationToken cancellationToken)
+        {
+            if (!string.Equals(request.Branch, git.Branch, StringComparison.Ordinal))
+            {
+                return await inner.Ensure(request, cancellationToken);
+            }
+
+            git.Count();
+            _ = git.Reached.TrySetResult();
+            await git.Go.Task.WaitAsync(cancellationToken);
+            if (git.Fail is { } error)
+            {
+                return error;
+            }
+
+            return await inner.Ensure(request, cancellationToken);
+        }
+
+        public ValueTask<Result<string>> BaseOf(string repoRoot, string reference, CancellationToken cancellationToken) => inner.BaseOf(repoRoot, reference, cancellationToken);
+
+        public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken) => inner.Remove(path, cancellationToken);
+
+        public ValueTask<Result<Unit>> Remove(string path, bool allowUnpushed, CancellationToken cancellationToken) => inner.Remove(path, allowUnpushed, cancellationToken);
+
+        public ValueTask<Result<string>> Root(string repoRoot, CancellationToken cancellationToken) => inner.Root(repoRoot, cancellationToken);
+
+        public ValueTask<Result<Unit>> Reuse(string path, string branch, string baseCommit, CancellationToken cancellationToken) => inner.Reuse(path, branch, baseCommit, cancellationToken);
+    }
+}
