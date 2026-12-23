@@ -10,6 +10,7 @@ using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
