@@ -55,7 +55,7 @@ public sealed class LiveReadsTests
 
         live.Start();
         var streams = 0;
-        foreach (var (lived, pause) in (ReadOnlySpan<(int, int)>)[(0, 200), (0, 400), (4, 800), (0, 1600), (0, 3200), (0, 5000), (0, 5000), (5, 200), (0, 400), (60, 200)])
+        foreach (var (lived, pause) in ((int, int)[])[(0, 200), (0, 400), (4, 800), (0, 1600), (0, 3200), (0, 5000), (0, 5000), (5, 200), (0, 400), (60, 200)])
         {
             streams++;
             await Until(() => sindri.Calls.Count == streams);
