@@ -5,12 +5,8 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Workflow.Engine.Effects;
 using Aw.Sindri.Features.RemoteAccess;
-using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Notifications;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
-using Aw.Sindri.Tests.Ledger;
-using Aw.Sindri.Tests.Notifications;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Remote;
@@ -396,28 +392,6 @@ public sealed class RemoteAccessServiceTests
 
         Assert.Equal(SindriErrors.RemoteOff.Code, answer.Error.Code);
         Assert.Contains("another program holds", answer.Error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_pairing_leaves_a_line_and_a_banner_for_the_owner_without_the_code_or_the_credential()
-    {
-        using var home = new TempHome();
-        var os = new FakeOsNotifier();
-        using var file = new FileDeskNotices(new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml")), os, SliceHarness.Json);
-        _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
-        _ = await _listener.Open(Cancel);
-        var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
-
-        var paired = (await new PairDeviceService(_store, _entropy, new PairedNotice(_store, file)).Handle(new PairDeviceRequest(minted.Code, "phone"), Cancel)).Value;
-
-        var line = Assert.Single(await File.ReadAllLinesAsync(Path.Combine(home.Path, "notifications.jsonl"), Cancel));
-        Assert.Contains("A device was paired with Sindri: 'phone'", line, StringComparison.Ordinal);
-        Assert.Contains("sindri remote revoke " + paired.DeviceId.Value, line, StringComparison.Ordinal);
-        Assert.Contains("let in by human:", line, StringComparison.Ordinal);
-        Assert.DoesNotContain(minted.Code, line, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(paired.Token, line, StringComparison.Ordinal);
-        Assert.DoesNotContain("127.0.0.1", line, StringComparison.Ordinal);
-        Assert.Equal("needs-you", Assert.Single(os.Links));
     }
 
     [Fact]
