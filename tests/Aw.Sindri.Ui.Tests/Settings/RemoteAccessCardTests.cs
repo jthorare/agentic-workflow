@@ -123,7 +123,7 @@ public sealed class RemoteAccessCardTests
 
         Assert.True(card.IsAvailable);
         Assert.Contains("Only the owner may do this.", card.ErrorText, StringComparison.Ordinal);
-        Assert.Empty(card.StatusLine);
+        Assert.Equal("Remote access can't be shown.", card.StatusLine);
     }
 
     [Fact]
