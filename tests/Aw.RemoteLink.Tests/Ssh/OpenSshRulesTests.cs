@@ -18,6 +18,7 @@ public sealed class OpenSshRulesTests
         Assert.Equal(["-p", "2222", "-l", "me", "--", "desk", "cat >/dev/null"], arguments.TakeLast(7), StringComparer.Ordinal);
         Assert.Contains("StrictHostKeyChecking=yes", arguments, StringComparer.Ordinal);
         Assert.Contains("BatchMode=yes", arguments, StringComparer.Ordinal);
+        Assert.Contains("FingerprintHash=sha256", arguments, StringComparer.Ordinal);
         Assert.Contains("ForwardAgent=no", arguments, StringComparer.Ordinal);
         Assert.DoesNotContain(arguments, static a => a.Contains("KnownHostsFile", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(arguments, static a => a.StartsWith("KnownHostsCommand=/bin/sh ", StringComparison.Ordinal) && a.EndsWith("aw %I %t %f \"/tmp/a/k\"", StringComparison.Ordinal));

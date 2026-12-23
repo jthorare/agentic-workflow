@@ -22,6 +22,9 @@ internal static class SshArguments
 
         // Nothing of the config may send ssh to the background or change what runs. And a key that DNS vouches for would skip the command that hands it over.
         "-o", "ForkAfterAuthentication=no", "-o", "StdinNull=no", "-o", "SessionType=default", "-o", "VerifyHostKeyDNS=no",
+
+        // %f is written the way the config says, and only SHA256 is read back.
+        "-o", "FingerprintHash=sha256",
     ];
 
     // With no config file, so no LocalForward line of the person rides along. The failing proxy matters: without a master, ssh would sign in on a connection of its own.
