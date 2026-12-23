@@ -162,6 +162,20 @@ public abstract class PairedDeviceStoreContract
     }
 
     [Fact]
+    public async Task Revoking_a_revoked_device_again_ends_an_unused_code()
+    {
+        var store = Create();
+        _ = await store.Mint("code-1", _life, Owner, Token);
+        var first = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device!;
+        _ = await store.Revoke(first.Id, Owner, Token);
+        _ = await store.Mint("code-2", _life, Owner, Token);
+
+        _ = await store.Revoke(first.Id, Owner, Token);
+
+        Expect.True((await store.Pair("code-2", "token-2", "laptop", Token)).Value.Device is null);
+    }
+
+    [Fact]
     public async Task A_code_stops_pairing_when_its_life_is_over()
     {
         var store = Create();

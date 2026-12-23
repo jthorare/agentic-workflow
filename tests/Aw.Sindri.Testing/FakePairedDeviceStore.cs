@@ -160,9 +160,9 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
                 return ValueTask.FromResult<Result<PairedDevice>>(SindriErrors.RemoteDeviceNotFound.With(id.Value));
             }
 
+            BurnCodes();
             if (device.RevokedAt is null)
             {
-                BurnCodes();
                 device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor };
                 _byHash[hash] = device;
             }

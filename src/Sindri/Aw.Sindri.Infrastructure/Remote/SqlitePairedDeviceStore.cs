@@ -173,16 +173,18 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
                 return SindriErrors.RemoteDeviceNotFound.With(id.Value);
             }
 
-            if (found.Value[0].RevokedAt is not null)
-            {
-                return found.Value[0];   // why: revoked already; the first revoke's time and actor stand
-            }
-
             var now = clock.GetUtcNow();
             var burned = await BurnCodes(begun.Value, now, cancellationToken).ConfigureAwait(false);
             if (burned.IsError)
             {
                 return burned.Error;
+            }
+
+            if (found.Value[0].RevokedAt is not null)
+            {
+                // why: revoked already; the first revoke's time and actor stand, and only the burn is committed
+                var committed = await begun.Value.Commit(cancellationToken).ConfigureAwait(false);
+                return committed.IsError ? LedgerDatabase.Translate(committed.Error) : found.Value[0];
             }
 
             var write = new SqlStatement("UPDATE paired_devices SET revoked_at = $now, revoked_by = $by WHERE id = $id AND revoked_at IS NULL",
