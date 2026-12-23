@@ -149,7 +149,7 @@ public sealed class BoardStopReasonViewTests
         {
             var texts = Narrow(window, "waiting");
 
-            Assert.Contains(texts, static t => Says(t, "Pick option A or B?") && Wraps(t));
+            Assert.True(Wraps(Assert.Single(texts, static t => Says(t, "Pick option A or B?"))));
             Assert.Contains(texts, static t => Says(t, "answer") && Wraps(t));
             Assert.DoesNotContain(texts, static t => Says(t, "Reason unavailable") || Says(t, "Open run"));
             return Task.CompletedTask;

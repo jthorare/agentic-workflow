@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Tests.Projects;
+namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
 /// <summary>The Review settings section in the project sheet: what a screen reader hears on its lines, buttons and fields, and that Reset, Save and the error lines are wired.</summary>
 [Lane(TestLane.Integration)]
