@@ -78,6 +78,7 @@ public sealed class CodexRateLimitsTests
         var line = """{"timestamp":"2026-10-19T11:50:00.000Z","payload":{"rate_limits":{"primary":{"used_percent":4,"window_minutes":300}}}}""";
 
         Assert.Equal(new DateTimeOffset(2026, 10, 19, 11, 50, 0, TimeSpan.Zero), CodexRateLimits.Read([line], _now)!.ObservedAt);
-        Assert.Null(CodexRateLimits.Read([RoutingWorld.Rollout(4, 4)], _now)!.ObservedAt);
+        var untimed = """{"payload":{"rate_limits":{"primary":{"used_percent":4,"window_minutes":300}}}}""";
+        Assert.Null(CodexRateLimits.Read([untimed], _now)!.ObservedAt);
     }
 }
