@@ -15,7 +15,7 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// <param name="redactor">The secret scrubber.</param>
 internal sealed class TranscriptFileReader(IRedactor redactor)
 {
-    public async ValueTask<Result<ParsedFile>> Read(TranscriptFile file, CancellationToken cancellationToken, bool withTurns = true)
+    public async ValueTask<Result<ParsedFile>> Read(TranscriptFile file, CancellationToken cancellationToken, bool withTurns = true, long tailBytes = 0)
     {
         if (file.Provider == TranscriptProvider.Antigravity)
         {
@@ -29,7 +29,7 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
             var stream = new FileStream(file.Path, new FileStreamOptions { Mode = FileMode.Open, Access = FileAccess.Read, Share = FileShare.ReadWrite | FileShare.Delete, Options = FileOptions.SequentialScan | FileOptions.Asynchronous });
             await using (stream.ConfigureAwait(false))
             {
-                using var text = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
+                using var text = await Open(stream, tailBytes, cancellationToken).ConfigureAwait(false);
                 var number = 0;
                 while (await text.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
                 {
@@ -47,6 +47,24 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
         }
 
         return parsed;
+    }
+
+    // why: a tail starts inside a line, which is dropped
+    private static async ValueTask<StreamReader> Open(FileStream stream, long tailBytes, CancellationToken cancellationToken)
+    {
+        var cut = tailBytes > 0 && stream.Length > tailBytes;
+        if (cut)
+        {
+            _ = stream.Seek(-tailBytes, SeekOrigin.End);
+        }
+
+        var text = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
+        if (cut)
+        {
+            _ = await text.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return text;
     }
 
     // A pattern that runs out of time on one hostile line (Cursor's prompt and timestamp patterns, 1 s) skips that line, never the file or the list.

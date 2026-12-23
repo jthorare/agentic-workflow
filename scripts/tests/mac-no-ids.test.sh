@@ -5,7 +5,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT" || exit 2
 PASS=0; FAIL=0
-files() { git ls-files -co --exclude-standard -- scripts/mac 'scripts/ios-*' 'scripts/tests/ios-*' scripts/tests/mac-stubs.sh 'scripts/tests/mac*.test.sh' docs/ios | grep -v 'mac-no-ids'; }
+files() { git ls-files -co --exclude-standard -- scripts/mac 'scripts/ios-*' 'scripts/tests/ios-*' scripts/tests/mac-stubs.sh scripts/tests/fake-claude.py 'scripts/tests/mac*.test.sh' docs/ios | grep -v 'mac-no-ids'; }
 # shape NAME SAMPLE PATTERN [ALLOWED]: the pattern (perl) finds SAMPLE, and finds nothing in the files but what ALLOWED matches
 # shellcheck disable=SC2016  # perl's variables
 SCAN='BEGIN { $p = shift; $a = shift } while (/($p)/g) { my $m = $1; print "$ARGV:$.: $m\n" unless length($a) && $m =~ /$a/ } close ARGV if eof'

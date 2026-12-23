@@ -71,7 +71,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
         if (skills.Loaded.FirstOrDefault(b => string.Equals(b.Manifest.Name, parsed.Value.Skill, StringComparison.Ordinal)) is not { } loaded)
         {
-            return SindriErrors.RequestInvalid.With($"the skill block '{parsed.Value.Skill}' is not loaded (fix: check 'sindri skills' for the reason, then restart serve)");
+            return SindriErrors.RequestInvalid.With($"the skill block '{parsed.Value.Skill}' is not loaded (fix: check 'sindri skills' for the reason, then fix that skill's block.yaml)");
         }
 
         var raw = read.Spec.Nodes.FirstOrDefault(n => n.Id == node.Node)?.Config ?? throw new ApplicationFailureException($"the spec has no node '{node.Node.Value}'", nonRetryable: true);
@@ -102,7 +102,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var (request, repoPath, item, pushApproved, continued) = planned.Value;
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
-            ? new SkillWatch(request.Launch.Value, item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? repoPath, read.Run.StartedAt) { ReportVersion = prepared.Config.ReportVersion }
+            ? new SkillWatch(request.Launch.Value, item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? repoPath, read.Run.StartedAt) { ReportVersion = prepared.Config.ReportVersion, Asks = new SkillQuestionTarget(prepared.Node.Run, prepared.Node.Node, prepared.Node.ItemIndex > 0 ? prepared.Node.ItemIndex : null) }
             : null;
         return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, prepared.Config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch, Publication: pushApproved ? PublicationOf(prepared, repoPath) : null);
     }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
+             xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
              xmlns:wf="using:Aw.Sindri.Ui.ViewModels.Workflows"
              xmlns:wv="using:Aw.Sindri.Ui.Views.Workflows"
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
@@ -489,6 +490,38 @@
         </Border>
         <Button x:Name="RunRetry" Content="{Binding Run.RetryText}" Click="OnRetryRun" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Run.RetryText}" />
       </StackPanel>
+      <!-- A waiting step's question and its answer controls (issue 5901): here, where a failed run says so, and nowhere else. -->
+      <ItemsControl x:Name="RunQuestions" ItemsSource="{Binding Run.Questions}" IsVisible="{Binding Run.HasQuestions}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="wf:NodeRunViewModel">
+            <Border Classes="callout attn" Margin="0,0,0,8" AutomationProperties.Name="{Binding QuestionHeading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="body-strong" Text="{Binding QuestionHeading}" TextWrapping="Wrap" />
+                <StackPanel Name="StepQuestion" Spacing="6">
+                  <SelectableTextBlock Name="StepQuestionText" Text="{Binding QuestionText}" TextWrapping="Wrap" AutomationProperties.Name="Question" />
+                  <SelectableTextBlock Name="StepQuestionObserved" Classes="caption subtle" Text="{Binding ObservedText}" IsVisible="{Binding HasObserved}" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding Choices}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="board:CardReplyChoice">
+                        <Button Classes.accent="{Binding Recommended}" Content="{Binding Label}" Click="OnChooseAnswer" IsEnabled="{Binding CanChoose}" Margin="0,0,6,6" AutomationProperties.Name="{Binding Label}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding TakesText}">
+                    <TextBox Name="StepAnswerBox" Text="{Binding AnswerDraft, Mode=TwoWay}" PlaceholderText="Your answer…" MaxLength="4000" AutomationProperties.Name="Answer" />
+                    <Button Grid.Column="1" Name="StepAnswerSend" Content="Answer" Click="OnSendAnswer" IsEnabled="{Binding CanSendAnswer}" AutomationProperties.Name="Send answer" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <Border x:Name="RunFailureName" Classes="run-failure" IsVisible="{Binding Run.HasFailure}" AutomationProperties.Name="{Binding Run.Failure.Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
         <StackPanel Spacing="8">
           <TextBlock Classes="body-strong" Text="{Binding Run.Failure.HeadingText}" AutomationProperties.AccessibilityView="Raw" />

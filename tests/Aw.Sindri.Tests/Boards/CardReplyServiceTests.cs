@@ -50,6 +50,22 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reply_to_a_waiting_skill_session_ends_by_naming_its_result_file()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var typed = new Terminal();
+        var terminal = new ResultFileTerminal(typed, new SqliteLedgerReader(new LedgerDatabase(new SindriSettings(_home.Path, Path.Combine(_home.Path, "profile.yaml")), w.Slice.Clock)), w.Slice.Events);
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        var waiting = new LaunchOwnerWaiting(launch, ItemId.From("ITM-" + new string('a', 32)), "noResult", Text: null, "/home/nodes/one/.sindri-out/result-one.json");
+        _ = (await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchOwnerWaiting, waiting, $"launch.owner-waiting:{launch.Value}:1"), w.Slice.Held.Current!, Token)).Value;
+
+        _ = await terminal.Send(launch, Line, Token);
+
+        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key."], typed.Sent);
+    }
+
+    [Fact]
     public async Task An_uncertain_send_keeps_the_destination_until_it_is_released()
     {
         var w = await World.Start(_home.Path);
@@ -77,6 +93,56 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_send_whose_screen_cannot_be_read_needs_no_release_and_is_not_called_delivered()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Unchecked;
+
+        var first = await w.Reply(First);
+        var repeated = await w.Reply(First);
+        var next = await w.Reply(Second);
+
+        Assert.Equal("sent", first.Value.Outcome);
+        Assert.Equal("sent", repeated.Value.Outcome);
+        Assert.Equal("sent", next.Value.Outcome);
+        Assert.Equal(2, w.Terminal.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_reply_to_an_agent_that_asks_to_pick_is_refused_and_says_so()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Asking;
+
+        var refused = await w.Reply(First);
+        w.Terminal.Next = CardReplySend.Sent;
+        var next = await w.Reply(Second);
+
+        Assert.Contains("pick an option", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("delivered", next.Value.Outcome);
+    }
+
+    [Fact]
+    public async Task A_release_by_a_launched_session_names_that_launch()
+    {
+        var w = await World.Start(_home.Path);
+        using (w.Slice.Callers.Enter(A.Caller().Human().Build()))
+        {
+            w.Terminal.Next = CardReplySend.Unknown;
+            _ = await w.Reply(First);
+        }
+
+        using var session = w.Slice.Callers.Enter(A.Caller().Launched().Build());
+        _ = await w.Release(First);
+
+        var events = (await w.Ledger.ReadAfter(0, 1000, Token)).Value;
+        var release = Assert.Single(events, static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplyReconciled, StringComparison.Ordinal));
+        Assert.Equal("session:launch:LCH-00000000000000000000000000000001", w.Slice.Events.Payload<BoardCardReplyReconciled>(release).Value.Caller);
+    }
+
+    [Fact]
     public async Task A_refusal_from_the_sender_is_recorded_and_frees_the_destination()
     {
         var w = await World.Start(_home.Path);
@@ -93,9 +159,35 @@ public sealed class CardReplyServiceTests : IDisposable
         Assert.Equal("delivered", next.Value.Outcome);
     }
 
+    [Fact]
+    public async Task A_second_reply_while_the_first_is_still_sending_types_nothing()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var typing = new TaskCompletionSource<CardReplySend>(TaskCreationOptions.RunContinuationsAsynchronously);
+        w.Terminal.Hold = typing.Task;
+
+        var first = w.Reply(First);
+        await w.Terminal.Reached.Task.WaitAsync(Token);
+        var same = await w.Reply(First);
+        var other = await w.Reply(Second);
+        typing.SetResult(CardReplySend.Sent);
+
+        Assert.Equal("uncertain", same.Value.Outcome);
+        Assert.True(other.IsError);
+        Assert.Contains("target_busy", other.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("delivered", (await first).Value.Outcome);
+        _ = Assert.Single(w.Terminal.Sent);
+    }
+
     private sealed class Terminal : ICardReplyTerminal
     {
         public CardReplySend Next { get; set; } = CardReplySend.Sent;
+
+        /// <summary>When set, a send stays open until this completes.</summary>
+        public Task<CardReplySend>? Hold { get; set; }
+
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public List<string> Sent { get; } = [];
 
@@ -104,7 +196,8 @@ public sealed class CardReplyServiceTests : IDisposable
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
             Sent.Add(line);
-            return ValueTask.FromResult(Next);
+            _ = Reached.TrySetResult();
+            return Hold is { } held ? new ValueTask<CardReplySend>(held) : ValueTask.FromResult(Next);
         }
     }
 

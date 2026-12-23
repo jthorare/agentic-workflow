@@ -15,6 +15,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         [SshOpenFailureKind.NameNotFound] = LinkFailure.Unreachable,
         [SshOpenFailureKind.WrongPassword] = LinkFailure.WrongPassword,
         [SshOpenFailureKind.PasswordsNotAllowed] = LinkFailure.PasswordsNotAllowed,
+        [SshOpenFailureKind.KnownHostsRefused] = LinkFailure.KnownHostsRefused,
     };
 
     // sshd (StrictModes) skips the file without a word in that case. The phone doesn't change the modes: that would bring keys back to life that others could write.
@@ -28,7 +29,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
     internal async ValueTask<DialOutcome> Dial(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
     {
         var round = box.Round;
-        var opened = await OpenSession(plan, stored.Pin, cancellationToken).ConfigureAwait(false);
+        var opened = await OpenSession(plan, stored, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
             return opened.Stop ?? DialOutcome.Stop(LinkFailure.Other);
@@ -52,11 +53,18 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
 
     /// <summary>Opens a session and signs in. The host key pin decides in the library's own callback: no person is waited for inside the open.</summary>
     /// <param name="plan">What the open may do.</param>
-    /// <param name="pin">The trusted host key, or null.</param>
+    /// <param name="stored">What is saved about the computer; the trusted host key is in it.</param>
     /// <param name="cancellationToken">Ends the open.</param>
     /// <returns>The session, or the outcome that stops the dial.</returns>
-    internal async ValueTask<OpenedSession> OpenSession(DialPlan plan, HostKeyPin? pin, CancellationToken cancellationToken)
+    internal async ValueTask<OpenedSession> OpenSession(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
     {
+        // Every dial comes through here. With no readable fingerprint to compare, nothing is dialed and nothing goes out.
+        if (stored.IsUnreadable)
+        {
+            return new OpenedSession(Session: null, DialOutcome.Stop(LinkFailure.SavedIdentityUnreadable));
+        }
+
+        var pin = stored.Pin;
         Say(plan, LinkState.Reaching);
         var endpoint = new SshEndpoint(computer.Host, computer.Port, computer.User);
         var opened = await ports.Transport.Open(endpoint, plan.SignIn, offer => Trusted(plan, pin, offer), cancellationToken).ConfigureAwait(false);
@@ -273,6 +281,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             CheckKind.Ok => null,
             CheckKind.Lost => DialOutcome.Stop(LinkFailure.AccessEnded, "the computer no longer knows this phone"),
             CheckKind.NoAnswer => DialOutcome.Stop(LinkFailure.Unreachable, "nothing answered through the forward"),
+            CheckKind.DataUnreadable => DialOutcome.Stop(LinkFailure.SindriDataUnreadable, "Sindri on the computer can't read its data"),
             CheckKind.Other => DialOutcome.Stop(LinkFailure.Other, "the computer's Sindri gave an answer this app doesn't take"),
             _ => DialOutcome.Stop(LinkFailure.Other, "the computer's Sindri gave an answer this app doesn't take"),
         };

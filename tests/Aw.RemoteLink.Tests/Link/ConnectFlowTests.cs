@@ -219,6 +219,32 @@ public sealed class ConnectFlowTests
         Assert.Equal("ssh-ed25519 AAAAother person@host\n", f.Machine.AuthorizedKeys);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_connect_without_pairing_uses_the_stored_credential_and_never_pairs()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        _ = await f.Link.Disconnect();
+        _ = Assert.Single(f.Http.CodesSeen);
+
+        Assert.Equal(LinkPhase.Connected, LinkFixture.Unwrap(await f.Link.ConnectWithoutPairing(LinkFixture.Ct)).Phase);
+        _ = await f.Link.Disconnect();
+        f.Http.RevokeAll();
+        Assert.Equal(LinkFailure.AccessEnded, LinkFixture.Unwrap(await f.Link.ConnectWithoutPairing(LinkFixture.Ct)).Failure);
+        _ = Assert.Single(f.Http.CodesSeen);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_connect_without_pairing_to_a_new_computer_asks_nothing_and_pairs_nothing()
+    {
+        var f = new LinkFixture();
+
+        var state = LinkFixture.Unwrap(await f.Link.ConnectWithoutPairing(LinkFixture.Ct));
+
+        Assert.Equal((LinkPhase.Failed, LinkFailure.HostKeyChanged), (state.Phase, state.Failure));
+        Assert.Empty(f.Http.CodesSeen);
+    }
+
     // The phone signed in with the key, so a file without the phone's line means that the computer takes the key from somewhere else.
     [Fact, Trait("Lane", "unit")]
     public async Task Removing_a_key_whose_line_is_not_there_is_a_failure_because_the_key_just_worked()

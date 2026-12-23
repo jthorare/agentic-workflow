@@ -40,8 +40,8 @@ public sealed class ReplyReservationTests
         Assert.True((await competitor.Claim(target, grant, Token)).IsError);
         using var restart = replies.Open(request).Value;
         Assert.True((await restart.Claim(target, grant, Token)).Value.AlreadyRecorded);
-        Assert.True((await restart.Reconcile(new ReplyInspection(Human: true, Inspected: true, static (_, _, _) => ValueTask.FromResult(false)), grant, Token)).IsError);
-        Assert.True((await restart.Reconcile(new ReplyInspection(Human: true, Inspected: true, static (key, seq, _) => ValueTask.FromResult(key.StartsWith("board.card.reply.requested:", StringComparison.Ordinal) && seq == 2)), grant, Token)).IsSuccess);
+        Assert.True((await restart.Reconcile(new ReplyInspection("human:cli", Inspected: true, static (_, _, _) => ValueTask.FromResult(false)), grant, Token)).IsError);
+        Assert.True((await restart.Reconcile(new ReplyInspection("human:cli", Inspected: true, static (key, seq, _) => ValueTask.FromResult(key.StartsWith("board.card.reply.requested:", StringComparison.Ordinal) && seq == 2)), grant, Token)).IsSuccess);
         Assert.False((await competitor.Claim(target, grant, Token)).Value.AlreadyRecorded);
         LedgerFileTests.Execute(path, "CREATE TRIGGER stop_release AFTER DELETE ON reply_reservations BEGIN SELECT RAISE(ABORT, 'interrupted'); END");
         Assert.True((await competitor.Reject("invalid_choice", grant, Token)).IsError);
@@ -80,7 +80,7 @@ public sealed class ReplyReservationTests
         var other = winner.Card == first ? second : first;
         using var different = replies.Open(winner with { Card = other, Target = "another" }).Value;
         Assert.False((await different.Claim(target with { Canonical = "another" }, grant, Token)).Value.AlreadyRecorded);
-        Assert.True((await different.Confirm("private reply", grant, Token)).IsSuccess);
+        Assert.True((await different.Confirm("private reply", unconfirmed: false, grant, Token)).IsSuccess);
         var recorded = (await different.Outcome(Token)).Value!;
         var visible = PublicEvents.For(recorded, SliceHarness.Json, new PassThroughScrubber(), includeNonPublic: false).Value!;
         Assert.Equal(other.Value, visible.Payload.GetProperty("card").GetString());

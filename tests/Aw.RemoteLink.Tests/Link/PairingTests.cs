@@ -48,6 +48,22 @@ public sealed class PairingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Sindri_failing_to_read_its_data_keeps_the_pairing_and_says_so()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        _ = await f.Link.Disconnect();
+        f.Http.CheckSaysDataUnreadable = true;
+
+        var state = await f.Connect();
+
+        Assert.Equal(LinkFailure.SindriDataUnreadable, state.Failure);
+        var stored = await f.Rig.Secrets.Load(f.Rig.Typed.Id, LinkFixture.Ct);
+        Assert.Equal("credential-1", stored.Credential!.Value);
+        Assert.Equal(1, f.Machine.PairsMinted);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_credential_the_computer_forgot_ends_a_connect_with_AccessEnded_and_keeps_the_credential()
     {
         var f = new LinkFixture();

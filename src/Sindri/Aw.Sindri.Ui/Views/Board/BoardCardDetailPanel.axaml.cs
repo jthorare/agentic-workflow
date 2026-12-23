@@ -24,6 +24,16 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnSendReply(object? sender, RoutedEventArgs e) => _ = Hub?.SendReply(CancellationToken.None);
 
+    private void OnChooseReply(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CardReplyChoice choice })
+        {
+            _ = Hub?.ChooseReply(choice, CancellationToken.None);
+        }
+    }
+
+    private void OnLinkIssue(object? sender, RoutedEventArgs e) => _ = Hub?.LinkIssue(CancellationToken.None);
+
     private void OnReleaseReply(object? sender, RoutedEventArgs e) => _ = Hub?.ReleaseReply(CancellationToken.None);
 
     private void OnReplyKeyDown(object? sender, KeyEventArgs e)
@@ -133,6 +143,18 @@ internal sealed partial class BoardCardDetailPanel : UserControl
             {
                 combo.SetCurrentValue(Avalonia.Controls.Primitives.SelectingItemsControl.SelectedItemProperty, card.Column);
             }
+        }
+    }
+
+    private void OnDetailEdited(object? sender, RoutedEventArgs e) => SaveDetails();
+
+    private void OnPriorityChanged(object? sender, SelectionChangedEventArgs e) => SaveDetails();
+
+    private void SaveDetails()
+    {
+        if (CurrentCard is { } card)
+        {
+            _ = Hub?.SaveDetails(card, CancellationToken.None);
         }
     }
 

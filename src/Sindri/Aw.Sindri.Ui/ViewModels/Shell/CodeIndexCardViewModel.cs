@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// </summary>
 /// <param name="api">The API.</param>
 /// <param name="clock">For the age of an index.</param>
-internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvider clock) : ObservableObject
+internal sealed class CodeIndexCardViewModel(ISindriApi api, TimeProvider clock) : ObservableObject
 {
     private const int ShortSha = 7;
 
@@ -222,8 +222,7 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
         Labels.CodeIndexLayer(layer.Layer, layer.State, layer.Code, string.Equals(layer.Layer, "embeddings", StringComparison.Ordinal) ? health?.EmbeddingsPercent ?? Percent(layer) : Percent(layer));
 
     // The embeddings layer says "31 of 100 embedded"; that is the only percentage the status view carries.
-    [GeneratedRegex(@"^(?<done>\d+) of (?<all>\d+) embedded$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
-    private static partial Regex Embedded { get; }
+    private static Regex Embedded { get; } = new(@"^(?<done>\d+) of (?<all>\d+) embedded$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     private static int? Percent(CodeIndexLayerView layer)
     {

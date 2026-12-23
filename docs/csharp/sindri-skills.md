@@ -59,7 +59,10 @@ a `block.yaml`. Exit 0 ok, 1 findings (one `file: reason` each), 2 when Ajv or `
 
 1. Edit `skills/<name>/block.yaml` (and the Result block).
 2. `node scripts/check-skill-blocks.mjs`.
-3. Restart serve and run `sindri skills` to see the block loaded (or the reason it did not).
+3. Run `sindri skills` to see the block loaded (or the reason it did not). Serve reads a changed `block.yaml` or `SKILL.md` at
+   its next use, with no restart. A manifest that stops loading, or is missing while its skill's folder stays,
+   keeps the last block it made, and `sindri skills` and `sindri doctor` give the reason. Removing the skill's folder drops
+   the block. A run in flight keeps the manifest it started with.
 4. Repeat 1-3 until it's right.
 
 `sindri skills [--json]` lists the loaded blocks, the path each came from and the reason for any that didn't load. The
@@ -133,10 +136,19 @@ launches, and repos that forbid pushes, are not checked.
   `.codex/hooks.json`, git-excluded, and starts Codex with `--dangerously-bypass-hook-trust`; a repo that has its own
   `.codex/hooks.json` refuses the launch.
 
+## A session's question
+
+A `run_skill` node's session that ends a turn with `"waiting": "<question>"` asks the owner the way an `ask_owner` node
+does: a `workflow.question` event, so the run page, Needs you, Home and `sindri answer <run>/<node>` show it. The answer
+is typed into the session, not sent to the workflow. A session may ask again after an answer. The inbox triage never
+answers these.
+
+Every line Sindri types into such a session, the answer or a card reply, ends by naming the session's result file and telling the agent to overwrite it with the final result, without a `waiting` key. Sindri reads that file at the next turn end.
+The same result file never asks twice. A turn that runs after you typed in the terminal and leaves the file alone closes the question. A send Sindri cannot confirm counts as sent, so it is never typed again.
+
 ## Known gaps
 
 - A recipe skill Step that is `waiting` on you is still ended by the 120 s idle sweep like any idle Step; a `run_skill` node's session is not (it marks its launch `<id>.owner-waiting`, #4915).
-- A skill's `waiting` question is recorded as `launch.owner-waiting` but makes no Needs you row yet.
 - The PR fetch's local branch `sindri/<instance>/<run>/pr` is never deleted.
 - `providers/install-skills.sh` links only the toolkit's own skills into a separate login's home, not the external packs
   (impeccable, emil-design-eng, taste-skill, tdd-artifact), so a skill whose `requires.yaml` names one fails SND-SKILL-005 there.

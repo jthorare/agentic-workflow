@@ -54,6 +54,32 @@ public sealed class BuildCodeIndexRealStoreTests
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task An_incremental_build_leaves_the_same_edges_as_a_build_from_nothing()
+    {
+        const string Billing = "namespace Shop;\n\npublic class Billing\n{\n    public void Charge(Orders orders)\n    {\n        Validate();\n        orders.Place();\n    }\n\n    private void Validate()\n    {\n    }\n}\n";
+        using var git = A.GitRepo().WithFile("src/Orders.cs", Orders).WithFile("src/Api.cs", Api).WithFile("src/Billing.cs", Billing).Build();
+        using var incremental = new RealIndex();
+        using var fresh = new RealIndex();
+        var repo = git.AsRepo("shop");
+        _ = await Build(incremental, repo, git.Head);
+
+        // a second Validate elsewhere makes unchanged calls ambiguous, a file goes, and a call moves
+        git.WriteFile("src/Api.cs", "namespace Shop;\n\npublic class Api\n{\n    public void Post(Orders orders)\n    {\n        orders.Place();\n        Validate();\n    }\n\n    private void Validate()\n    {\n    }\n}\n");
+        git.WriteFile("src/Refunds.cs", "namespace Shop;\n\npublic class Refunds\n{\n    public void Refund()\n    {\n        Place();\n        Validate();\n    }\n}\n");
+        _ = git.Commit("edit api, add refunds");
+        _ = git.Git("rm", "--quiet", "src/Billing.cs");
+        var second = git.Commit("drop billing");
+
+        var report = await Build(incremental, repo, second);
+        _ = await Build(fresh, repo, second);
+
+        Assert.True(report.Incremental);
+        var expected = await fresh.Edges(repo.Name);
+        Assert.Contains(expected, static e => e.Contains("ambiguous", StringComparison.Ordinal));
+        Assert.Equal(expected, await incremental.Edges(repo.Name));
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_commit_the_repo_does_not_have_is_002_and_leaves_no_index()
     {
         using var git = A.GitRepo().WithFile("src/Orders.cs", Orders).Build();

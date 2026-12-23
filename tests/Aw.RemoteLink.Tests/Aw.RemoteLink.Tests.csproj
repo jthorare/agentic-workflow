@@ -22,4 +22,12 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <!-- The phone's HTTP adapter for the link's ILinkHttp port, compiled in so the real ssh tests reach a real Sindri-shaped server through the forward.
+       A project reference would point the link library's tests at the app. A test program declares no public API, so RS0016 and RS0037 are off. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);RS0016;RS0037</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
+  </ItemGroup>
 </Project>

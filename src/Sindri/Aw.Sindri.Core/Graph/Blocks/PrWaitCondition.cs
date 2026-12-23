@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
@@ -8,7 +9,10 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// </summary>
 public static class PrWaitCondition
 {
-    /// <summary>The checks on the head passed (the wait also ends early, with reason checks_failed, when they finished red).</summary>
+    // why: the conclusions that say a check ran and went wrong; 'cancelled' is the one red conclusion left out
+    private static readonly FrozenSet<string> _failedConclusions = FrozenSet.ToFrozenSet(["failure", "timed_out", "action_required", "startup_failure"], StringComparer.Ordinal);
+
+    /// <summary>The checks on the head passed (the wait also ends early when they finished red: checks_failed, or checks_cancelled when none failed and some were cancelled).</summary>
     public const string ChecksPass = "checks_pass";
 
     /// <summary>The checks on the head finished, green or red.</summary>
@@ -20,7 +24,7 @@ public static class PrWaitCondition
     /// <summary>The pull request closed or merged.</summary>
     public const string Closed = "closed";
 
-    /// <summary>Anything that needs a person or an agent, checked as it stands now (a standing CHANGES_REQUESTED or open thread is met at once, so act on it before waiting again): checks finished red, changes requested, a conflict, open review threads, or the pull request ended.</summary>
+    /// <summary>Anything that needs a person or an agent, checked as it stands now (a standing CHANGES_REQUESTED or open thread is met at once, so act on it before waiting again): checks finished red or cancelled, changes requested, a conflict, open review threads, or the pull request ended.</summary>
     public const string Attention = "attention";
 
     /// <summary>The values 'until' takes.</summary>
@@ -43,18 +47,32 @@ public static class PrWaitCondition
         var done = onHead && pull.Checks.State is PullChecksState.Passing or PullChecksState.Failing && pull.Checks.Pending == 0;
         return until switch
         {
-            ChecksPass => done ? (true, pull.Checks.State == PullChecksState.Passing ? "checks_passed" : "checks_failed") : (false, string.Empty),   // why: red checks can never turn green on this head, so waiting for green would sit out the whole timeout
-            ChecksDone => done ? (true, pull.Checks.State == PullChecksState.Passing ? "checks_passed" : "checks_failed") : (false, string.Empty),
+            ChecksPass => done ? (true, Finished(pull.Checks)) : (false, string.Empty),   // why: red checks can never turn green on this head, so waiting for green would sit out the whole timeout
+            ChecksDone => done ? (true, Finished(pull.Checks)) : (false, string.Empty),
             Attention => Attending(pull, openThreads, done),
             _ => (false, string.Empty),   // 'merged' and 'closed' wait on the state alone
         };
+    }
+
+    // why: a cancelled check ran nothing to the end (no free runner, a superseded run), so it is rerun, never read as a failed test; one real failure beside it is still checks_failed
+    private static string Finished(PullChecks checks)
+    {
+        if (checks.State == PullChecksState.Passing)
+        {
+            return "checks_passed";
+        }
+
+        var runs = checks.Runs ?? [];
+        return runs.Any(static r => string.Equals(r.Conclusion, "cancelled", StringComparison.Ordinal)) && !runs.Any(static r => _failedConclusions.Contains(r.Conclusion))
+            ? "checks_cancelled"
+            : "checks_failed";
     }
 
     private static (bool Met, string Reason) Attending(PullView pull, int openThreads, bool done)
     {
         if (done && pull.Checks.State == PullChecksState.Failing)
         {
-            return (true, "checks_failed");
+            return (true, Finished(pull.Checks));
         }
 
         if (string.Equals(pull.ReviewDecision, "CHANGES_REQUESTED", StringComparison.OrdinalIgnoreCase))

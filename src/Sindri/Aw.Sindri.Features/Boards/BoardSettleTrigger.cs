@@ -34,6 +34,27 @@ internal static class BoardSettleTrigger
         return ByOwner(parsed) && parsed["original"] is JsonObject original && First(original, card);
     }
 
+    /// <summary>Whether the trigger is GitHub's word that the card's own PR merged: the merge event itself, or the owner's re-run of one.</summary>
+    /// <param name="trigger">The stored trigger of a run <see cref="Ties"/> accepted.</param>
+    /// <param name="card">The card as the views hold it.</param>
+    /// <param name="headSha">The merged PR's head commit sha the event carried, or null.</param>
+    /// <returns>True when it is; false for a start by hand.</returns>
+    internal static bool SaysMerged(string trigger, BoardCardRow card, out string? headSha)
+    {
+        headSha = null;
+        var parsed = JsonObjects.TryParse(trigger);
+        var first = parsed is not null && string.Equals(JsonObjects.Text(parsed, "kind"), WorkflowRunNumbers.Rerun, StringComparison.Ordinal)
+            ? parsed["original"] as JsonObject
+            : parsed;
+        if (first is null || !string.Equals(JsonObjects.Text(first, "kind"), Event, StringComparison.Ordinal) || !Ties(trigger, card))
+        {
+            return false;
+        }
+
+        headSha = JsonObjects.Text(first, "headSha");
+        return true;
+    }
+
     private static bool First(JsonObject trigger, BoardCardRow card) => JsonObjects.Text(trigger, "kind") switch
     {
         Event => string.Equals(JsonObjects.Text(trigger, "event"), EventKind.GitHubPrMerged.Key, StringComparison.Ordinal) && SamePull(trigger, card.PrimaryPr),

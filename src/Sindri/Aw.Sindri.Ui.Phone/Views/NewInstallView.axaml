@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.NewInstallView"
+             x:DataType="vm:NewInstallViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Cancel" Command="{Binding Cancel}" />
+      <TextBlock Classes="phone-title" Text="{Binding Name}" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Classes="centered">
+        <Border Classes="glyph error"><TextBlock Text="!" /></Border>
+        <TextBlock Classes="phone-heading" Text="Use this Sindri install?" />
+        <TextBlock Classes="phone-text" Text="Only do this if you reinstalled Sindri on this computer. This phone forgets the install it knew and pairs with this one." />
+        <TextBlock Classes="phone-text" Text="This phone's key may still be on the install it knew. The remove screen names that install until you remove this computer." />
+        <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" Text="{Binding Detail}" /></Border>
+        <Button Classes="phone primary" Content="Use this install" Command="{Binding Use}" />
+        <Button Classes="phone" Content="Cancel" Command="{Binding Cancel}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
