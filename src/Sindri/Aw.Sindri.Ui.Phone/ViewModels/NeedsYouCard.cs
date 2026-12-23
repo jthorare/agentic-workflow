@@ -33,6 +33,9 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets what is typed for it.</summary>
     public Draft Draft { get; } = new();
 
+    /// <summary>Gets what VoiceOver calls the box, so that two open questions are told apart.</summary>
+    public string BoxName => $"Your answer to {Title}";
+
     /// <summary>Gets or sets the typed answer.</summary>
     public string Reply
     {
