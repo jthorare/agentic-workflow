@@ -88,8 +88,8 @@ public sealed partial class ComputerLink : IAsyncDisposable
     }
 
     /// <summary>
-    /// Probes a live link now instead of at its next turn: something said it may be over, such as Sindri ending a stream. The state stays as it is until the
-    /// probe says otherwise. A link that isn't live does nothing.
+    /// Tells the link that a call through it was refused, so the next probe starts at once. The probe decides what it means: only its own refused check ends the
+    /// link with <see cref="LinkFailure.AccessEnded"/>. A probe that finds nothing counts as one miss, as on the timer. With no link up it does nothing.
     /// </summary>
     public void CheckNow()
     {

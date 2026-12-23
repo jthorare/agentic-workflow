@@ -573,6 +573,5 @@ Aw.RemoteLink.Core.StoredLink.IsUnreadable.get -> bool
 Aw.RemoteLink.Core.StoredLink.IsUnreadable.init -> void
 static Aw.RemoteLink.Core.StoredLink.Unreadable.get -> Aw.RemoteLink.Core.StoredLink!
 Aw.RemoteLink.Core.CheckKind.DataUnreadable = 4 -> Aw.RemoteLink.Core.CheckKind
-Aw.RemoteLink.Core.LinkFailure.SindriDataUnreadable = 17 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.ComputerLink.CheckNow() -> void
 Aw.RemoteLink.Core.LinkFailure.SindriDataUnreadable = 18 -> Aw.RemoteLink.Core.LinkFailure

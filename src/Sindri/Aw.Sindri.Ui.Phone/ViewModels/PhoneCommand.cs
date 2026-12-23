@@ -7,6 +7,7 @@ internal sealed class PhoneCommand : ICommand
 {
     private readonly Func<Task> _run;
     private bool _busy;
+    private TaskCompletionSource? _again;
 
     /// <summary>A command that waits for something.</summary>
     /// <param name="run">What the tap does.</param>
@@ -37,7 +38,7 @@ internal sealed class PhoneCommand : ICommand
     public async void Execute(object? parameter) => await Run().ConfigureAwait(true);
 #pragma warning restore MA0155
 
-    /// <summary>Does what a tap does and ends when it is done.</summary>
+    /// <summary>Does what a tap does and ends when it is done. While it runs, this does nothing.</summary>
     /// <returns>The task.</returns>
     internal async Task Run()
     {
@@ -47,14 +48,40 @@ internal sealed class PhoneCommand : ICommand
         }
 
         SetBusy(busy: true);
+        TaskCompletionSource? asked = null;
         try
         {
             await _run().ConfigureAwait(true);
+            while (_again is not null)
+            {
+                (asked, _again) = (_again, null);
+                await _run().ConfigureAwait(true);
+                asked.SetResult();
+            }
         }
         finally
         {
+            asked?.TrySetResult();
+            _again?.TrySetResult();
+            _again = null;
             SetBusy(busy: false);
         }
+    }
+
+    /// <summary>
+    /// Ends when a run that began after this call has ended. While one runs, that is one more run right after it, which everyone who asks meanwhile shares.
+    /// For a read that must hold what an event just announced; a tap stays what it is.
+    /// </summary>
+    /// <returns>The task.</returns>
+    internal Task Fresh()
+    {
+        if (!_busy)
+        {
+            return Run();
+        }
+
+        _again ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _again.Task;
     }
 
     private void SetBusy(bool busy)

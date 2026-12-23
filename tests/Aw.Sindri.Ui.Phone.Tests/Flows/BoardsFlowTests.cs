@@ -73,7 +73,7 @@ public sealed class BoardsFlowTests : IDisposable
         _sindri.On("GET /sindri/boards/brd_2", Board.Replace(Row, other, StringComparison.Ordinal).Replace("Fix the thing", "Later task", StringComparison.Ordinal));
         await _tab.Load();
         const string First = "GET /sindri/boards/brd_1";
-        _sindri.PausedRoute = First;
+        var held = _sindri.Hold(First);
         if (failed)
         {
             _sindri.Drop(First);
@@ -81,7 +81,7 @@ public sealed class BoardsFlowTests : IDisposable
 
         var refresh = _tab.Load();
         await _tab.Boards[1].Open.Run();
-        _sindri.Resume.SetResult();
+        held.SetResult();
         await refresh;
 
         Assert.True(_tab.Boards[1].IsOn);
@@ -107,6 +107,6 @@ public sealed class BoardsFlowTests : IDisposable
 
         await _tab.Columns[0].Open.Run();
 
-        Assert.Equal("Nothing in To Do", _tab.Empty);
+        Assert.Equal("To Do is empty", _tab.Empty);
     }
 }
