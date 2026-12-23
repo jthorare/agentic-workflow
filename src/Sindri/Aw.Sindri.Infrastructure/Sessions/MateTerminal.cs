@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
+using HostKind = Aw.Sindri.Core.Launch.HostKind;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
 

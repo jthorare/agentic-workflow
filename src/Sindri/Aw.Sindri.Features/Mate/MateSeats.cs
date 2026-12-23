@@ -57,7 +57,7 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
     // The oldest agent in the pane is the Mate: an agent that the Mate starts runs in the same terminal, and it started later.
     private async ValueTask<MateSeat?> InTmux(CancellationToken cancellationToken)
     {
-        foreach (var session in Observed(static s => s.Host.Tmux is { SocketKind: "sindri", Session: MateSession.Name }))
+        foreach (var session in Observed(static s => IsMine(s.Host.Tmux?.SocketKind, s.Host.Tmux?.Session)))
         {
             if (await terminal.IsThere(new MateTarget(Rex: null, session.Pid, session.StartTicks), cancellationToken).ConfigureAwait(false))
             {
@@ -79,13 +79,12 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
             }
         }
 
-        return there switch
-        {
-            [] => null,
-            [var only] => Seat(only, block),
-            [var first, .. var rest] => StartedAll(first, rest, cancellationToken) ? Seat(first, block) : null,
-        };
+        return there.Count == 0 || (there.Count > 1 && !StartedAll(there[0], there.Skip(1), cancellationToken)) ? null : Seat(there[0], block);
     }
+
+    // Sindri's own tmux server, and the Mate's session in it.
+    private static bool IsMine(string? socketKind, string? session) =>
+        string.Equals(socketKind, "sindri", StringComparison.Ordinal) && string.Equals(session, MateSession.Name, StringComparison.Ordinal);
 
     // why: Rex doesn't say which process its block holds, so of several agents in it only the one that started the others is the Mate
     private bool StartedAll(ObservedSession first, IEnumerable<ObservedSession> rest, CancellationToken cancellationToken)
@@ -96,7 +95,9 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
 
     // only these agents have a transcript that can be followed, once their session id is known
     private MateSeat? Seat(ObservedSession session, MateRexBlock? rexBlock) =>
-        session is { IdKnown: true, Ref.Provider.Value: "claude-code" or Codex } && !WritesAnother(session) ? new MateSeat(session, rexBlock) : null;
+        session.IdKnown && HasChat(session.Ref.Provider.Value) && !WritesAnother(session) ? new MateSeat(session, rexBlock) : null;
+
+    private static bool HasChat(string provider) => string.Equals(provider, "claude-code", StringComparison.Ordinal) || string.Equals(provider, Codex, StringComparison.Ordinal);
 
     // why: Codex's session id can come from a state file that any agent may write, and that must not open another session's transcript
     private bool WritesAnother(ObservedSession session)

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Transcripts.Core.Messages;
-using Aw.Transcripts.Core.Ports;
+using Aw.Transcripts.Infrastructure;
 using Aw.Transcripts.Tests.Fixtures;
 using Microsoft.Extensions.Time.Testing;
 
@@ -173,7 +173,7 @@ public sealed class SessionMessagesTests : IDisposable
 
     private static string Name(int i) => "m" + i.ToString(CultureInfo.InvariantCulture);
 
-    private static async Task<SessionMessages> Read(ISessionMessages messages, long? after, int most = 50)
+    private static async Task<SessionMessages> Read(FileSessionMessages messages, long? after, int most = 50)
     {
         var read = await messages.Read(Session, after, most, Token);
         Assert.NotNull(read);

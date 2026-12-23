@@ -110,10 +110,9 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         return new MessageMateResponse(fresh.Message, Word(send));
     }
 
-    private static string Word(MateSend? outcome) => outcome switch
+    private static string Word(MateSend? outcome)
     {
-        MateSend.Delivered => "delivered",
-        MateSend.Sent => "sent",
-        _ => "uncertain",
-    };
+        var typed = outcome == MateSend.Sent ? "sent" : "uncertain";
+        return outcome == MateSend.Delivered ? "delivered" : typed;
+    }
 }
