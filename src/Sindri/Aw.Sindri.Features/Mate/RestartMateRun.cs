@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="log">Where the full reason of a device's failed restart stays.</param>
 internal sealed partial class RestartMateRun(ICommandGate gate, TimeProvider time, ILogger<RestartMateRun> log)
 {
-    internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    // why 90 s: a resume that ends at once is followed by a second start (issue 5966), and each stop, start and host read may take seconds
+    internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(90);
 
     private const string Failed = "the Mate didn't start; look at the computer";
 

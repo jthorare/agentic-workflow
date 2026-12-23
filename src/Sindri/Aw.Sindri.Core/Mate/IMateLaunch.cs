@@ -5,7 +5,7 @@ namespace Aw.Sindri.Core.Mate;
 
 /// <summary>
 /// The Mate's launch (Boards PR 8): one at a time. <see cref="Mint"/> replaces the previous launch, so an old secret stops working at once. The secret lives in memory here and as a hash
-/// on disk (the launch files' own store); a restart of the control plane forgets it, and the Mate then needs 'sindri mate restart'.
+/// on disk (the launch files' own store); a restart of the control plane forgets it, and the Mate is then started again with a new one (issue 5966).
 /// </summary>
 public interface IMateLaunch
 {
