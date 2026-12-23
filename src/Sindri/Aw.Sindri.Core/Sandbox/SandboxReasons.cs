@@ -137,6 +137,6 @@ public static partial class SandboxReasons
         (!string.Equals(reason, HttpStatus, StringComparison.Ordinal) && All.Any(p => string.Equals(p.Code, code, StringComparison.Ordinal) && string.Equals(p.Reason, reason, StringComparison.Ordinal)))
         || (string.Equals(code, SindriErrors.LaunchGitHubTokenFailed.Code, StringComparison.Ordinal) && HttpReason.IsMatch(reason));
 
-    [GeneratedRegex("^http-[0-9]{3}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex("^http-[0-9]{3}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HttpReason { get; }
 }
