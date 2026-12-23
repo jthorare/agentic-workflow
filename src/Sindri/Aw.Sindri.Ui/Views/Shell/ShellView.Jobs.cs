@@ -4,8 +4,8 @@ using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>The Jobs page and the window (<see cref="ShellWindow"/>, continued): System's link goes to it.</summary>
-internal sealed partial class ShellWindow
+/// <summary>The Jobs page and the window (<see cref="ShellView"/>, continued): System's link goes to it.</summary>
+internal sealed partial class ShellView
 {
     private void OnJobsLink(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.GoTo(PageId.Jobs);
 

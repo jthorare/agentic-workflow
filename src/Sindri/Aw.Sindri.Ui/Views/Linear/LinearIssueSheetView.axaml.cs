@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.ViewModels.Linear;
 
 namespace Aw.Sindri.Ui.Views.Linear;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>
 /// A Linear issue's sheet inside the shell's sheet: its buttons call the view model, ⌘S (Ctrl+S elsewhere) saves, ⌘Enter in the comment box posts, and the focus the view model asks for lands on the title,
 /// the conflict banner or Keep editing. An answer (a posted comment, an applied save) moves focus only when the owner isn't somewhere else by then (<see cref="LinearFocus"/>).

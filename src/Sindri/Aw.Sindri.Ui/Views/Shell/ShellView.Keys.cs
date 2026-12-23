@@ -10,7 +10,7 @@ using Aw.Sindri.Ui.Views.Linear;
 namespace Aw.Sindri.Ui.Views.Shell;
 
 /// <summary>The shell window (continued): the page's single keys (UI spec §8), passed to the shell view model.</summary>
-internal sealed partial class ShellWindow
+internal sealed partial class ShellView
 {
     // Collision-free Work -> Wall chords (boards spec PR 12): Cmd+1..9, Cmd+Shift+[/] (Ctrl+Alt+PageUp/Down), Cmd+Shift+Enter, Cmd+Shift+L.
     // Runs only while Work -> Wall is shown and no overlay is open; never collides with RegionStep (Cmd+Opt+Left/Right) or TextBox Redo (Cmd+Shift+Z).

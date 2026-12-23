@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.ViewModels.Shell;
 namespace Aw.Sindri.Ui.Views.Shell;
 
 /// <summary>The shell window (continued): the toast's keys (todo spec §3.3): Ctrl+Z (⌘Z) runs its Undo, Esc dismisses it while focus is on it.</summary>
-internal sealed partial class ShellWindow
+internal sealed partial class ShellView
 {
     private ToastHost ToastPanel => this.Get<ToastHost>("Toast");
 

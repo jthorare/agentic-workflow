@@ -5,8 +5,8 @@ using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>Work's board focus retention (<see cref="ShellWindow"/>, continued): keeps focus in the page region when V flips Board/List or Try again / Connect GitHub hides.</summary>
-internal sealed partial class ShellWindow
+/// <summary>Work's board focus retention (<see cref="ShellView"/>, continued): keeps focus in the page region when V flips Board/List or Try again / Connect GitHub hides.</summary>
+internal sealed partial class ShellView
 {
     private void ListenBoard(ShellViewModel shell, bool on)
     {
