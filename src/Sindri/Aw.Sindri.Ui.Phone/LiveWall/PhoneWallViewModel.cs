@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Terminal;
