@@ -29,9 +29,18 @@ internal sealed class RestartMateService(ISessionHost host, ISessionPanes panes,
         try
         {
             // why: read inside the turn, so a start that waited behind another one sees the Mate that one made
-            if (request.OnlyIfStopped && await MateStanding.Read(host, panes, forwarder, rexHost, cancellationToken).ConfigureAwait(false) is { State: not "stopped" } there)
+            if (request.OnlyIfStopped)
             {
-                return there.SeenBy(caller);
+                var there = await MateStanding.ReadForStart(host, panes, forwarder, rexHost, cancellationToken).ConfigureAwait(false);
+                if (there.IsError)
+                {
+                    return there.Error;
+                }
+
+                if (!string.Equals(there.Value.State, "stopped", StringComparison.Ordinal))
+                {
+                    return there.Value.SeenBy(caller);
+                }
             }
 
             cancellationToken.ThrowIfCancellationRequested();
