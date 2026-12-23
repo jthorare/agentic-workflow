@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
@@ -16,6 +15,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Launch;
 
 namespace Aw.Sindri.Tests.SessionReports;
 
@@ -151,7 +151,7 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         Assert.Equal((1, 0), (port.Posted, port.Closed));
 
         // the owner types in the terminal: the prompt hook is all the agent hears beside the typed words
-        var heard = await PromptHook(result, stop.Token);
+        var heard = await HookShell.Run(TurnHookCommands.Prompt(markers: true), _directory, Launch, result, """{"prompt":"yes, main"}""", stop.Token);
         Assert.Contains("overwrite " + result, heard, StringComparison.Ordinal);
         _s.Files.StartTurn(Launch);
         _s.Files.Prompt(Launch, settled.AddSeconds(-2));
@@ -166,57 +166,6 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         var ended = await watched;
 
         Assert.Equal(("pass", false), (ended.Outcome, _s.Files.OwnerWaiting(Launch)));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("""{"skill":"review","verdict":"PASS"}""")]
-    public async Task A_prompt_hook_says_nothing_when_no_question_stands(string? content)
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
-        var result = Path.Combine(_directory, "result.json");
-        if (content is not null)
-        {
-            await File.WriteAllTextAsync(result, content, Token);
-        }
-
-        Assert.Empty(await PromptHook(result, Token));
-    }
-
-    // why: a reply sent from the CLI or MCP already names the file in the typed line, so the hook says it no second time
-    [Fact]
-    public async Task A_prompt_hook_says_nothing_when_the_prompt_already_names_the_result_file_or_the_session_is_no_skill_step()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
-        Question();
-        var result = SkillLaunchEnv.ResultFileOf(_directory, Launch);
-
-        Assert.Empty(await PromptHook(result, Token, prompt: $"{{\"prompt\":\"yes Then overwrite {result} with your final result JSON\"}}"));
-        Assert.Empty(await PromptHook(result, Token, markers: false));
-    }
-
-    private async Task<string> PromptHook(string resultFile, CancellationToken cancellationToken, string prompt = """{"prompt":"yes, main"}""", bool markers = true)
-    {
-        var start = new ProcessStartInfo("/bin/sh") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
-        start.ArgumentList.Add("-c");
-        start.ArgumentList.Add(TurnHookCommands.Prompt(markers));
-        start.Environment["AW_SINDRI_HOME"] = _directory;
-        start.Environment["AW_SINDRI_LAUNCH"] = Launch.Value;
-        start.Environment["AW_RESULT_FILE"] = resultFile;
-        using var process = Process.Start(start)!;
-        try
-        {
-            await process.StandardInput.WriteAsync(prompt.AsMemory(), cancellationToken);
-            process.StandardInput.Close();
-        }
-        catch (IOException)
-        {
-            // a hook that has nothing to say may exit before it reads
-        }
-
-        var said = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        return said;
     }
 
     [Theory]
@@ -255,28 +204,6 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         var ended = await watched;
 
         Assert.Null(ended.Question);
-    }
-
-    private sealed class ClosingQuestionPort : IQuestionPort
-    {
-        private int _posted;
-        private int _closed;
-
-        public int Posted => Volatile.Read(ref _posted);
-
-        public int Closed => Volatile.Read(ref _closed);
-
-        public ValueTask<Kernel.Result<Kernel.Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken)
-        {
-            _ = Interlocked.Increment(ref _posted);
-            return new(Kernel.Unit.Value);
-        }
-
-        public ValueTask<Kernel.Result<Kernel.Unit>> Close(WorkflowRunId run, NodeId node, int? item, LaunchId launch, CancellationToken cancellationToken)
-        {
-            _ = Interlocked.Increment(ref _closed);
-            return new(Kernel.Unit.Value);
-        }
     }
 
     private sealed class NoInstances : IInstanceReader

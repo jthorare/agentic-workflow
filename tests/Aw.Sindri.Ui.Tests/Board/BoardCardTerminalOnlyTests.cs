@@ -38,8 +38,11 @@ public sealed class BoardCardTerminalOnlyTests
         window.MouseUp(middle, MouseButton.Left);
         window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
         window.KeyTextInput("q");
-        await Task.Delay(50, Token);
-        Settle(window);
+        for (var tries = 0; tries < 100 && !connector.Sent.Any(static m => m.Contains("\"q\"", StringComparison.Ordinal)); tries++)
+        {
+            await Task.Delay(20, Token);
+            Settle(window);
+        }
 
         Assert.Contains(connector.Sent, static m => m.Contains("\"q\"", StringComparison.Ordinal));
     });
@@ -60,6 +63,20 @@ public sealed class BoardCardTerminalOnlyTests
         OnPanel(Live, Reply("question", inTerminal: inTerminal), frame: null, (_, panel, _) =>
         {
             Assert.Equal(shown, Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task A_terminal_whose_agent_exited_no_longer_hides_the_answer_box_and_the_history() =>
+        OnPanel(Live, Reply("question", inTerminal: true), frame: null, static (window, panel, _) =>
+        {
+            Assert.False(Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible);
+            var hub = Assert.IsType<BoardHubViewModel>(panel.DataContext);
+
+            hub.DetailTerminal.SessionEnded();
+            Settle(window);
+
+            Assert.Equal((true, true), (Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible, hub.HasReplyHistory));
             return Task.CompletedTask;
         });
 

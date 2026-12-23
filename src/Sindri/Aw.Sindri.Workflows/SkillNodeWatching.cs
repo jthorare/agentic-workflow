@@ -22,6 +22,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="signals">Says when to close the session and continue on another agent. Null never does.</param>
 internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock, AgentSwitchSignals? signals = null, IQuestionPort? questions = null)
 {
+    /// <summary>How old the owner's prompt must be before the watch says it was typed in the terminal: a reply Sindri types for the owner records its own text and author just after it presses Enter.</summary>
+    internal static readonly TimeSpan AnswerGrace = TimeSpan.FromSeconds(5);
+
     /// <summary>Waits for a finished result, a block-author bug or the session's end.</summary>
     /// <param name="watch">The skill launch.</param>
     /// <param name="heartbeat">Tells Temporal the watch is alive.</param>

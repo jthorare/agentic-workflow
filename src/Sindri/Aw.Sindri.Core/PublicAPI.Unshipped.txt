@@ -15459,6 +15459,9 @@ Aw.Sindri.Core.Skills.SkillWaitReasons
 static Aw.Sindri.Core.Skills.SkillWaitReasons.Wire(this Aw.Sindri.Core.Skills.SkillWaitReason reason) -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.PromptedSuffix = ".prompted" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.PromptedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.OwnerPromptedSuffix = ".owner-prompted" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.OwnerPromptedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.OwnerPromptedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.ILaunchFiles.PromptedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launch.StepPolicy.TurnMarkers.get -> bool
 Aw.Sindri.Core.Launch.StepPolicy.TurnMarkers.init -> void
