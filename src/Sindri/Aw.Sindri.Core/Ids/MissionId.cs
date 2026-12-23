@@ -12,8 +12,6 @@ namespace Aw.Sindri.Core.Ids;
 public readonly partial struct MissionId : ITypedId<MissionId, string>
 {
     private const string Prefix = "msn_";
-    private const string Alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
-    private const int Digits = 26;
 
     /// <summary>A new id from the id port.</summary>
     /// <param name="ids">The id port (a GUIDv7 in production, a sequence in tests).</param>
@@ -21,21 +19,7 @@ public readonly partial struct MissionId : ITypedId<MissionId, string>
     public static MissionId New(IIdGenerator ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        var bytes = ids.NewId().ToByteArray(bigEndian: true);
-        var value = UInt128.Zero;
-        foreach (var b in bytes)
-        {
-            value = (value << 8) | b;
-        }
-
-        var text = new char[Digits];
-        for (var i = Digits - 1; i >= 0; i--)
-        {
-            text[i] = Alphabet[(int)(value & 31)];
-            value >>= 5;
-        }
-
-        return From(Prefix + new string(text));
+        return From(Prefix + CrockfordBase32.Encode(ids.NewId(), uppercase: false));
     }
 
     private static Validation Validate(string value) =>
