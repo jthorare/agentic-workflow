@@ -28,6 +28,7 @@ public sealed class RerunContinueTests
     private readonly InMemoryWorkflowRunStore _runs;
     private readonly Starter _starter;
     private readonly Guard _guard = new();
+    private readonly EndedLaunches _launches = new();
 
     public RerunContinueTests()
     {
@@ -39,7 +40,7 @@ public sealed class RerunContinueTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private ValueTask<Result<RerunWorkflowRunResponse>> Continue(IContinuationGuard? guard) =>
-        new RerunWorkflowRunService(_workflows, _runs, _starter, continuation: new RerunContinuation(_runs, guard, new EndedLaunches()))
+        new RerunWorkflowRunService(_workflows, _runs, _starter, continuation: new RerunContinuation(_runs, guard, _launches))
             .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "session:s1", Continue: true), Token);
 
     [Fact]
@@ -154,6 +155,16 @@ public sealed class RerunContinueTests
         Assert.Contains("answer what it asks, then run the step again", result.Error.Message, StringComparison.Ordinal);
     }
 
+    // why: a launch that failed to start never gets an end; it must not block every later continue
+    [Fact]
+    public async Task A_session_whose_launch_failed_counts_as_ended()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        _launches.Failed = NodeRunAddress.Of(_source, N("b")).PivotLaunch();
+
+        Assert.True((await Continue(_guard)).IsSuccess);
+    }
+
     [Fact]
     public async Task A_step_that_failed_another_way_is_refused()
     {
@@ -214,12 +225,14 @@ public sealed class RerunContinueTests
 
     private sealed class EndedLaunches : ILaunchViews
     {
+        public LaunchId? Failed { get; set; }
+
         public ValueTask<Result<LaunchRow?>> Get(LaunchId launch, CancellationToken cancellationToken)
         {
             var row = new LaunchRow(launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "engine", LaunchState.Started, DateTimeOffset.UnixEpoch, OutcomeAt: null,
                 Code: null, Message: null, Stage: null, SessionId: null, ReportedSessionId: null, TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null,
                 new LaunchEnd(Core.Events.SessionEndReason.Interrupted, ExitCode: null, DateTimeOffset.UnixEpoch), new LaunchStep(), Sequence: 1);
-            return ValueTask.FromResult(Results.Success<LaunchRow?>(row));
+            return ValueTask.FromResult(Results.Success<LaunchRow?>(launch == Failed ? row with { State = LaunchState.Failed, Ended = null } : row));
         }
 
         public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForItem(ItemId item, CancellationToken cancellationToken) => throw new NotSupportedException();
