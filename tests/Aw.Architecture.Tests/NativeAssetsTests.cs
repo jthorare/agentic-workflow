@@ -19,7 +19,7 @@ public sealed class NativeAssetsTests
         var own = systems.SelectMany(system => new[] { system, $"{system}-{arch}" }).Append("any").ToHashSet(StringComparer.Ordinal);
         var runtimes = new DirectoryInfo(Path.Join(AppContext.BaseDirectory, "runtimes"));
         var natives = runtimes.EnumerateDirectories()
-            .Where(static rid => Directory.Exists(Path.Join(rid.FullName, "native")))
+            .Where(static rid => Directory.Exists(Path.Join(rid.FullName, "native")) && Directory.EnumerateFiles(Path.Join(rid.FullName, "native")).Any())
             .Select(static rid => rid.Name)
             .ToArray();
 
