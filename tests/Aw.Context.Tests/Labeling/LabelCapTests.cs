@@ -20,7 +20,10 @@ public sealed class LabelCapTests
     private readonly RedactionScrubberFactory _scrubbers = new(new FakeTimeProvider());
     private readonly List<FileCluster> _clusters = Clusters(60);
 
-    public LabelCapTests() => _model = new(_fake, Cap - 100);
+    public LabelCapTests()
+    {
+        _model = new(_fake, Cap - 100);
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

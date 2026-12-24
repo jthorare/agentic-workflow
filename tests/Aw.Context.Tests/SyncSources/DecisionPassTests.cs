@@ -8,7 +8,6 @@ using Aw.Context.Core.Sources;
 using Aw.Context.Features.SyncSources;
 using Aw.Context.Testing.Engine;
 using Aw.Context.Testing.Linking;
-using Aw.Kernel;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Context.Tests.SyncSources;
