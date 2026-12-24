@@ -131,10 +131,11 @@ public sealed class LockedReconnectTests
         _ = await f.Connected();
         _ = await f.Link.Disconnect();
         Refuse(f, secrets, on: true);
+        LockAtTheRead(f, secrets, () => _ = f.Link.Suspend());   // a lock before the dial begins would leave nothing to read
         _ = f.Link.Resume();
-        _ = f.Link.Suspend();
         await Until(() => f.Link.State.Phase == LinkPhase.Failed);
 
+        LockAtTheRead(f, secrets, locks: null);
         Refuse(f, secrets, on: false);
         await Settle();
         _ = f.Link.Resume();
@@ -182,6 +183,18 @@ public sealed class LockedReconnectTests
         else
         {
             f.Rig.Keys.Refuses = on;
+        }
+    }
+
+    private static void LockAtTheRead(LinkFixture f, bool secrets, Action? locks)
+    {
+        if (secrets)
+        {
+            f.Rig.Secrets.Reading = locks;
+        }
+        else
+        {
+            f.Rig.Keys.Reading = locks;
         }
     }
 
