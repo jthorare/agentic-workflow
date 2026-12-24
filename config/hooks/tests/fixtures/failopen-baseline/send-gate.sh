@@ -58,6 +58,7 @@ INPUT="$(cat 2>/dev/null || true)"
 SESSION_ID="$(printf '%s' "$INPUT" | jq -r '.session_id // "unknown"')"
 AGENT_TYPE="$(printf '%s' "$INPUT" | jq -r '.agent_type // empty')"
 MESSAGE="$(printf '%s' "$INPUT" | jq -r '.tool_input.message // empty')"
+TO="$(printf '%s' "$INPUT" | jq -r '.tool_input.to // empty' 2>/dev/null)"
 [ -n "$MESSAGE" ] || allow
 
 # BLOCKER fix (Step 2, F6): a control message (shutdown_request,
@@ -119,6 +120,13 @@ case "$DECISION" in
         '{ts: $ts, agentType: (if $agent == "" then null else $agent end), text: $text}' >> "$OUTBOX_FILE"
       release_lock "$LOCK_DIR"
     fi
-    deny "Queued: this reads as progress with nothing to act on yet. It'll ride along on your next real send, or flush automatically before you go idle."
+    # Only what is true for this sender: outbox-flush.sh runs when the main session's turn ends and when a teammate goes
+    # idle. Nothing runs it for an unnamed subagent.
+    case "$SENDER_KIND" in
+      main) LATER=", and you're asked once to send it when your turn ends" ;;
+      teammate) LATER=", and you're asked once to send it before you go idle" ;;
+      *) LATER="; nothing else sends it" ;;
+    esac
+    deny "Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to ${TO:-that recipient}$LATER."
     ;;
 esac

@@ -179,7 +179,7 @@ A hook **fails open** when its own error turns into an allow or a let-through: j
   - `trait-check`: `judge-missing`, `jev-unavailable`, `judge-exit-<N>`, `mktemp`, plus the input causes
   - `external-write-guard`: `session-id-missing`, `session-state-unreadable`, `host-term`
   - `done-gate`: `transcript-unreadable`, `no-assistant-line`, `transcript-line-unparsable`, `judge-ask-check-exit-<N>`, `judge-brief-exit-<N>` (but not "no brief for …"), `timeout` (the hook outlived `AW_DONE_GATE_BUDGET_MS`, default 10000; it exits 0 and prints nothing), `host-term`
-  - `outbox-flush`: `outbox-unreadable`, `host-term`
+  - `outbox-flush`: `locks-lib-missing`, `outbox-lock-timeout`, `outbox-unreadable`, `outbox-unwritable`, `host-term`
   - `prompt-sort`, `sindri-nudge`, `sindri-tasks`: `timeout` (the hook or its CLI outlived its budget and the hook printed nothing)
   - `judge-health`, `sindri-nudge`, `sindri-tasks`: `budget-skip` (logged by `config/lib/hook-cost.sh`, not the hook: the hook is over its budget in this session with `enforce` set to `skip`, so the wrapper or the adapter did not run it; `docs/hooks/hook-costs.md` "Budget skip")
   - `meta-stop-gate`: `meta-exit-<N>` (aw-meta erroring; exit 1 is its block, not a failure)
@@ -317,5 +317,15 @@ format, not in a live Codex, Cursor or Antigravity session.
 - `send-gate.sh`: in a lane or the meta (`AW_META_LANE` set), a message to `main`, `team-lead` or the team's `metaLane` skips wake gating. Queued items no longer expire (the 2 h expiry and `expired.jsonl` are gone).
 - `outbox-flush.sh`: a queued item with a null `agentType` is the lead's own and matches the lead (no `teammate_name`) only, never a teammate.
 - `done-gate.sh`: a done claim needs some evidence (URL, `npm`/`pytest`/`vitest`, `PR #n`, `dotnet`/`cargo`/`go` test or build output, "N passed"), without a brief; with a brief it passes. The acceptance-criteria prefix match is gone. It ends itself after `AW_DONE_GATE_BUDGET_MS` of wall-clock time (default 10000), kills the judge under it, logs `timeout` and exits 0; host timeout 25 s.
+
+## The send queue (`send-gate.sh`, `outbox-flush.sh`)
+
+Installed by `scripts/install-wake-gating.sh`, Claude Code only. `send-gate.sh` (PreToolUse `SendMessage`) asks `judge wake-gate` and queues a held-back message in `judge/outbox/<session id>.jsonl`. `outbox-flush.sh` runs on `Stop` (the lead) and `TeammateIdle` (a teammate) (#6139).
+
+- **A hook can't send a message.** It can only hold the sender for one more round (exit 2, stderr lists recipients and texts). It marks the listed items `held`. A held item never holds again, so there is no loop.
+- **Never judged, so never queued:** `ACTION`, `BLOCKING`, `BLOCKER`, `VERDICT`, `verdict`, `blocking`, `changes requested`, a question, a sentence that starts with `stop`, `do not` or `don't`. Also: the same text a second time, and any send to a recipient with a `held` item.
+- **Attached text names its sender** and travels only with a send of that sender to that recipient. The main session has a null `agentType`. Unnamed subagents of one type differ by `agentId`. Nothing runs for an unnamed subagent when it ends, and the refusal says so.
+- **The refusal text must be true** for its sender. Change it with the events the installer registers.
+- Tests: `config/lib/tests/{send-gate,outbox-flush,install-wake-gating}.test.sh`.
 
 A PR that adds or renames a `config/hooks/*.sh` script, or makes a hook or a lib it sources use a new `$AW_STATE_DIR` path, runs `bash config/hooks/tests/hook-inventory.test.sh`: the script needs a row in `HookInventory.Scripts` and the path a row in `HookInventory.StatePaths` (sandbox spec §3.1).
