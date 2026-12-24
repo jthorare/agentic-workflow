@@ -7,6 +7,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Host.IndexSources;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Connections;
 using Aw.Sindri.Testing.Connections;
 
 namespace Aw.Sindri.Tests.IndexSources;
@@ -75,6 +76,17 @@ public sealed class GitHubRecordFeedsTokenOrderTests
 
         _ = Assert.Single(feeds);
         Assert.Equal("ghp_profile", Assert.Single(made));
+    }
+
+    // #6287: the gh login's row keeps no secret, only a command: that prints the token
+    [Fact, Trait("Lane", "unit")]
+    public async Task For_gives_a_github_feed_for_the_connected_gh_login()
+    {
+        _ = (await _connections.Insert(GhRows.Row(), CancellationToken.None)).Value;
+
+        var feeds = Feeds([]).For(Settings("""{"sources":{"github":{"repos":["acme/api"]}}}"""), [], Scrub());
+
+        Assert.Equal("github", Assert.Single(feeds).Source.Value);
     }
 
     private sealed class Factory : IGitHubConnectorFactory
