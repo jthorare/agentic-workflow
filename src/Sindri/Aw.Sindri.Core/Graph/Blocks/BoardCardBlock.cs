@@ -190,9 +190,8 @@ public sealed class BoardCardBlock(
     // why: added after the snapshot, so an issue edited between two reads, or GitHub being away, is not "the card changed"
     private async ValueTask AddIssueText(Dictionary<string, JsonNode?> outputs, BoardCardRow card, string? repo, bool asked, CancellationToken cancellationToken)
     {
-        var issue = card.IssueKey is { } key && key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) && repo is { Length: > 0 } ? new BoardIssueRef(key, repo) : null;
         var (body, state) = asked
-            ? await BoardCardIssueText.Read(issues, untrusted, issue, cancellationToken).ConfigureAwait(false)
+            ? await BoardCardIssueText.ForCard(issues, untrusted, card.IssueKey, repo, cancellationToken).ConfigureAwait(false)
             : (string.Empty, "not-asked");
         outputs["issueBody"] = body;
         outputs["issueBodyState"] = state;

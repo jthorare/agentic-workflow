@@ -487,6 +487,7 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
 | `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
 | `allowedReviewers` | list of strings | no | none | Under `boards.babysitter` (`boards.babysitter.allowedReviewers`): GitHub logins whose PR review comments may trigger automated `address-review` runs. Comments from any login outside this list are ignored (fail closed). |
+| `trustedIssueAuthors` | list of strings | no | none | GitHub logins, besides the repo's writers, whose issue text a workflow may read (`board_card` with `issueText`). A GitHub App is named `name[bot]`. Case is ignored. An edited text also needs its last editor to be a writer or in this list. |
 | `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |
 | `enabled` | `true` or `false` | no | `false` | Under `boards.triage`: whether incoming on-call Linear bug assignments auto-start the configured workflow (`bug-to-pr` by default). Disabling preserves existing cards, decisions and history. |
 | `connection` | string | no | none | Under `boards.triage`: Linear connection name to poll (for example `linear:work`). |

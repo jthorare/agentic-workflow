@@ -18,5 +18,6 @@ public enum IssueBodyStatus
     /// <summary>GitHub did not answer, or answered with another error.</summary>
     Unreachable,
 
+    /// <summary>The issue's author or its last editor can't write to the repo and isn't named in the profile, or could not be checked.</summary>
     UntrustedAuthor,
 }

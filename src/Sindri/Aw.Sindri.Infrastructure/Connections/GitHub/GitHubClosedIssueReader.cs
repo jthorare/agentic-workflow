@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Connections;
@@ -14,13 +16,16 @@ namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 /// checks <c lang="text">GET https://api.github.com/repos/{owner}/{name}/issues/{number}</c> over https with no redirects,
 /// returning only keys whose JSON payload explicitly reports <c lang="text">"state": "closed"</c>. Unauthenticated, unreachable,
 /// or non-200 responses, and one that takes longer than <see cref="AnswerLimit"/>, are treated as unknown (fail-open: never archives a card on doubt).
+/// An issue's text (<see cref="IGitHubIssueBodyReader"/>, GraphQL) fails closed: it is given only when its author, and the last editor of an edited text,
+/// can write to the repo or are named in <c lang="text">boards.trustedIssueAuthors</c>. An earlier edit that a later one covered is not looked at.
 /// </summary>
 internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock, IProfileSource? profiles = null) : IGitHubIssueStateReader, IGitHubIssueTitleReader, IGitHubIssueBodyReader
 {
 
     private const string Preset = "github";
-    private IProfileSource? Profiles => profiles;
     private const int MaxConcurrency = 4;
+    private const string IssueQuery = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){body lastEditedAt author{__typename login} editor{__typename login}}}}";
+    private static readonly Uri GraphQl = new("https://api.github.com/graphql");
 
     /// <summary>How long one issue's answer may take: a person waits for it in the add box, and a restore holds the card's lock (issue 5952).</summary>
     internal static TimeSpan AnswerLimit { get; } = TimeSpan.FromSeconds(3);
@@ -77,14 +82,85 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
             return new IssueBodyRead(IssueBodyStatus.NoAccount);
         }
 
-        var (code, text) = await Ask(IssueUri(owner, repo, number), token, "body", cancellationToken).ConfigureAwait(false);
-        if (code is HttpStatusCode.OK)
+        var (status, found) = await Issue(owner, repo, number, token, cancellationToken).ConfigureAwait(false);
+        if (found is null)
         {
-            return new IssueBodyRead(IssueBodyStatus.Read, text ?? string.Empty);
+            return new IssueBodyRead(status);
         }
 
-        return new IssueBodyRead(code is HttpStatusCode.NotFound or HttpStatusCode.Gone ? IssueBodyStatus.Missing : IssueBodyStatus.Unreachable);
+        return await Trusted(found, owner, repo, token, cancellationToken).ConfigureAwait(false)
+            ? new IssueBodyRead(IssueBodyStatus.Read, found.Body)
+            : new IssueBodyRead(IssueBodyStatus.UntrustedAuthor);
     }
+
+    // GraphQL, not REST: only GraphQL says who edited a body last, and one answer holds the text and its authors together.
+    private async Task<(IssueBodyStatus Status, FoundIssue? Found)> Issue(string owner, string repo, int number, string token, CancellationToken cancellationToken)
+    {
+        var asked = new JsonObject
+        {
+            ["query"] = IssueQuery,
+            ["variables"] = new JsonObject { ["owner"] = owner, ["name"] = repo, ["number"] = number },
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, GraphQl) { Content = new StringContent(asked.ToJsonString(), Encoding.UTF8, "application/json") };
+        var answer = await Answer(request, token, cancellationToken).ConfigureAwait(false);
+        if (Property(answer, "errors") is { ValueKind: JsonValueKind.Array } errors)
+        {
+            var gone = errors.EnumerateArray().Any(static e => string.Equals(Text(e, "type"), "NOT_FOUND", StringComparison.Ordinal));
+            return (gone ? IssueBodyStatus.Missing : IssueBodyStatus.Unreachable, null);
+        }
+
+        if (Property(Property(Property(answer, "data"), "repository"), "issue") is not { ValueKind: JsonValueKind.Object } issue)
+        {
+            return (IssueBodyStatus.Unreachable, null);
+        }
+
+        var editor = Login(Property(issue, "editor"));
+        var edited = editor is not null || Text(issue, "lastEditedAt") is not null;
+        return (IssueBodyStatus.Read, new FoundIssue(Text(issue, "body") ?? string.Empty, Login(Property(issue, "author")), editor, edited));
+    }
+
+    // The author, and the last editor of an edited body. Somebody who can't be checked isn't trusted.
+    private async Task<bool> Trusted(FoundIssue issue, string owner, string repo, string token, CancellationToken cancellationToken)
+    {
+        var named = await Named(cancellationToken).ConfigureAwait(false);
+        if (!await Trusts(issue.Author).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        return !issue.Edited
+            || string.Equals(issue.Editor, issue.Author, StringComparison.OrdinalIgnoreCase)
+            || await Trusts(issue.Editor).ConfigureAwait(false);
+
+        async Task<bool> Trusts(string? login) =>
+            login is not null
+            && (named.Any(name => string.Equals(name.Trim(), login, StringComparison.OrdinalIgnoreCase))
+                || await CanWrite(owner, repo, login, token, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async Task<IReadOnlyList<string>> Named(CancellationToken cancellationToken)
+    {
+        if (profiles is null)
+        {
+            return [];
+        }
+
+        var live = await profiles.Load(cancellationToken).ConfigureAwait(false);
+        return live.IsSuccess ? live.Value.Profile.Boards?.TrustedIssueAuthors ?? [] : [];
+    }
+
+    // GitHub names "maintain" as "write" and "triage" as "read" in this field
+    private async Task<bool> CanWrite(string owner, string repo, string login, string token, CancellationToken cancellationToken)
+    {
+        var uri = new Uri($"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/collaborators/{Uri.EscapeDataString(login)}/permission");
+        return await Field(uri, token, "permission", cancellationToken).ConfigureAwait(false) is "admin" or "write";
+    }
+
+    // a GitHub App's login is written "name[bot]", so that no person's login stands for it
+    private static string? Login(JsonElement? actor) =>
+        Text(actor, "login") is { Length: > 0 } login
+            ? string.Equals(Text(actor, "__typename"), "Bot", StringComparison.Ordinal) ? login + "[bot]" : login
+            : null;
 
     private async Task<bool> IsClosedAsync(Uri uri, string token, CancellationToken cancellationToken) =>
         string.Equals(await Field(uri, token, "state", cancellationToken).ConfigureAwait(false), "closed", StringComparison.OrdinalIgnoreCase);
@@ -92,39 +168,47 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
     private static Uri IssueUri(string owner, string repo, int number) =>
         new(string.Create(CultureInfo.InvariantCulture, $"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/issues/{number}"));
 
-    // One text field of the issue's JSON, or null on anything but a 200 that holds it.
-    private async Task<string?> Field(Uri uri, string token, string name, CancellationToken cancellationToken) =>
-        (await Ask(uri, token, name, cancellationToken).ConfigureAwait(false)).Value;
+    // One text field of a JSON answer, or null on anything but a 200 that holds it.
+    private async Task<string?> Field(Uri uri, string token, string name, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        return Text(await Answer(request, token, cancellationToken).ConfigureAwait(false), name);
+    }
 
-    // The status GitHub answered with and one text field of a 200; no status when it didn't answer in time or what it sent can't be read.
-    private async Task<(HttpStatusCode? Code, string? Value)> Ask(Uri uri, string token, string name, CancellationToken cancellationToken)
+    // The JSON of a 200; null when GitHub answered otherwise, didn't answer in time or sent what can't be read.
+    private async Task<JsonElement?> Answer(HttpRequestMessage request, string token, CancellationToken cancellationToken)
     {
         using var limit = new CancellationTokenSource(AnswerLimit, clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.UserAgent.ParseAdd("sindri");
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
             {
-                return (response.StatusCode, null);
+                return null;
             }
 
             var stream = await response.Content.ReadAsStreamAsync(either.Token).ConfigureAwait(false);
             await using (stream.ConfigureAwait(false))
             {
                 using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: either.Token).ConfigureAwait(false);
-                return (response.StatusCode, doc.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null);
+                return doc.RootElement.Clone();
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return (null, null);
+            return null;
         }
     }
+
+    private static JsonElement? Property(JsonElement? parent, string name) =>
+        parent is { ValueKind: JsonValueKind.Object } found && found.TryGetProperty(name, out var value) ? value : null;
+
+    private static string? Text(JsonElement? parent, string name) =>
+        Property(parent, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
 
     private async ValueTask<string?> ResolveToken(CancellationToken cancellationToken)
     {
@@ -183,4 +267,6 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
         (owner, repo) = (parts[0], parts[1]);
         return true;
     }
+
+    private sealed record FoundIssue(string Body, string? Author, string? Editor, bool Edited);
 }

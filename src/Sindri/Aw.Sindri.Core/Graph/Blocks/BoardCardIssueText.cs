@@ -36,9 +36,26 @@ internal static class BoardCardIssueText
             IssueBodyStatus.NoIssue => (string.Empty, "no-issue"),
             IssueBodyStatus.NoAccount => (string.Empty, "no-account"),
             IssueBodyStatus.Missing => (string.Empty, "missing"),
+            IssueBodyStatus.UntrustedAuthor => (string.Empty, "untrusted-author"),
             IssueBodyStatus.Unreachable => (string.Empty, "unreachable"),
             _ => (string.Empty, "unreachable"),
         };
+    }
+
+    // a key from another tracker is not-github; a card without a key, or without a repo, has no issue to read
+    public static ValueTask<(string Body, string State)> ForCard(IGitHubIssueBodyReader? reader, Func<string, string, string>? untrusted, string? key, string? repo, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return Read(reader, untrusted, issue: null, cancellationToken);
+        }
+
+        if (!key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase))
+        {
+            return ValueTask.FromResult((string.Empty, "not-github"));
+        }
+
+        return Read(reader, untrusted, repo is { Length: > 0 } ? new BoardIssueRef(key, repo) : null, cancellationToken);
     }
 
     public static bool Asked(JsonObject config) => config["issueText"] is JsonValue value && value.TryGetValue<bool>(out var asked) && asked;
