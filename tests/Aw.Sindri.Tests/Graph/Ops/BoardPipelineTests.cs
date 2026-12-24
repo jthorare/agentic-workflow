@@ -306,7 +306,8 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     }
 
     [Theory]
-    [InlineData("tell", null, "done", null)]
+    [InlineData("finished", "true", "done", null)]
+    [InlineData("finished", "false", "stopped", null)]
     [InlineData("idle", null, "nothing", null)]
     [InlineData("expired", null, "stopped", null)]
     [InlineData("continue_plan", "false", "stopped", "{{decision.answeredBy}}")]
@@ -319,6 +320,16 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         var node = spec.Nodes.Single(n => n.Id == edge.To);
 
         Assert.Equal(("run_outcome", kind, by), (node.Type, node.Config["kind"]!.GetValue<string>(), node.Config["by"]?.GetValue<string>()));
+    }
+
+    // why: an agent that stops on unclear scope still ends its step well, so only what it reports tells the run from a built one
+    [Fact]
+    public void A_build_or_review_that_reports_it_is_blocked_is_not_done()
+    {
+        var spec = GraphTemplates.Find(Plan)!.Spec;
+
+        Assert.All(["build", "review"], id => Assert.Equal("boolean", spec.Nodes.Single(n => n.Id.Value == id).Config["outputs"]!["blocked"]!.GetValue<string>()));
+        Assert.Equal("build.blocked == false and review.blocked == false", spec.Nodes.Single(static n => n.Id.Value == "finished").Config["when"]!.GetValue<string>());
     }
 
     [Fact]
