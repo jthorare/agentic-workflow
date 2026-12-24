@@ -18,6 +18,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, DateTimeOffset> _prompts = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _ownerPrompts = [];
     private readonly HashSet<LaunchId> _tools = [];
+    private readonly HashSet<LaunchId> _background = [];
     private readonly HashSet<LaunchId> _held = [];
     private readonly HashSet<LaunchId> _waiting = [];
     private readonly Dictionary<LaunchId, LaunchLockWait> _lockWaits = [];
@@ -75,6 +76,14 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="launch">The launch.</param>
     /// <param name="running">Whether a tool call is in flight.</param>
     public void SetToolRunning(LaunchId launch, bool running) => _ = running ? _tools.Add(launch) : _tools.Remove(launch);
+
+    /// <summary>Says <paramref name="launch"/>'s last turn left background work running (<paramref name="running"/> true) or none (false).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="running">Whether background work runs.</param>
+    public void SetBackgroundRunning(LaunchId launch, bool running) => _ = running ? _background.Add(launch) : _background.Remove(launch);
+
+    /// <inheritdoc/>
+    public bool BackgroundRunning(LaunchId launch) => _background.Contains(launch);
 
     /// <summary>Says a new turn started on <paramref name="launch"/> (the prompt hook deleted the files).</summary>
     /// <param name="launch">The launch.</param>
@@ -145,6 +154,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
         _ = _nudged.Remove(launch);
         _ = _held.Remove(launch);
         _ = _tools.Remove(launch);
+        _ = _background.Remove(launch);
         _forgotten.Add(launch);
     }
 

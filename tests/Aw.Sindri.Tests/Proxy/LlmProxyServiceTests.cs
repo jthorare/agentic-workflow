@@ -239,6 +239,8 @@ public sealed class LlmProxyServiceTests
         public DateTimeOffset? TurnEndedAt(LaunchId launch) => null;
         public DateTimeOffset? TurnFailedAt(LaunchId launch) => null;
         public bool ToolRunning(LaunchId launch) => false;
+
+        public bool BackgroundRunning(LaunchId launch) => false;
         public DateTimeOffset? NudgedAt(LaunchId launch) => null;
         public void MarkNudged(LaunchId launch, DateTimeOffset at) { }
         public void Forget(LaunchId launch) { }

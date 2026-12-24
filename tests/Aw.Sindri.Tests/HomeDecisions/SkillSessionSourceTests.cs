@@ -257,6 +257,8 @@ public sealed class SkillSessionSourceTests
 
         public bool ToolRunning(LaunchId launch) => false;
 
+        public bool BackgroundRunning(LaunchId launch) => false;
+
         public DateTimeOffset? NudgedAt(LaunchId launch) => null;
 
         public void MarkNudged(LaunchId launch, DateTimeOffset at)

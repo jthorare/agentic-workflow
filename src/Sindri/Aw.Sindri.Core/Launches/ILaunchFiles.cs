@@ -76,6 +76,11 @@ public interface ILaunchFiles
     /// <returns>True while the marker exists.</returns>
     public bool ToolRunning(LaunchId launch);
 
+    /// <summary>Whether the session's last turn ended with background work of its own still running (a command, a subagent): it waits for that work and is not idle.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while the Stop hook's marker is there.</returns>
+    public bool BackgroundRunning(LaunchId launch);
+
     /// <summary>Whether a person holds the launch's session (PR 7): the engine marks a graph node's launch from its takeover until its handback, and the idle sweep leaves it alone.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>

@@ -205,6 +205,37 @@ public sealed class IdleSessionsTests
     }
 
     [Fact]
+    public async Task A_session_whose_turn_ended_with_background_work_running_is_not_ended_until_that_work_is_over()   // issue 6198
+    {
+        await _s.Started(instance: _step);
+        _s.Files.SetBackgroundRunning(A.FirstLaunchId, running: true);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(40));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+
+        Expect.Equal(0, await Sweeper().Sweep(Token));
+        Expect.Equal(0, await Sweeper().Sweep(Token));
+        var (_, reminder) = Assert.Single(_nudges.Sent);   // one reminder after 10 min, never an end: an agent may wait on a server it forgot
+        Assert.Contains("background work", reminder, StringComparison.Ordinal);
+
+        _s.Files.SetBackgroundRunning(A.FirstLaunchId, running: false);
+        Expect.Equal(1, await Sweeper().Sweep(Token));
+    }
+
+    [Fact]
+    public async Task A_session_waiting_on_background_work_for_less_than_10_min_is_left_alone()   // issue 6198
+    {
+        await _s.Started(instance: _step);
+        _s.Files.SetBackgroundRunning(A.FirstLaunchId, running: true);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(9));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+
+        Expect.Equal(0, await Sweeper().Sweep(Token));
+        Assert.Empty(_nudges.Sent);
+    }
+
+    [Fact]
     public async Task A_session_with_a_tool_call_in_flight_is_never_nudged_or_ended()
     {
         await Started_and_stopped_on_an_API_error();

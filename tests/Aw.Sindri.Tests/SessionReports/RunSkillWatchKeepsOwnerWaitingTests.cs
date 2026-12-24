@@ -168,6 +168,24 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         Assert.Equal(("pass", false), (ended.Outcome, _s.Files.OwnerWaiting(Launch)));
     }
 
+    [Fact]
+    public async Task A_skill_turn_that_ends_with_background_work_and_no_result_is_not_a_wait_on_the_owner()   // issue 6198
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        _s.Liveness.Beat(Launch, _s.Now);
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
+        using var limit = new CancellationTokenSource(_limit, TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
+        _s.Files.SetBackgroundRunning(Launch, running: true);
+        _s.Files.EndTurn(Launch, _s.Now - SkillStepWatching.Settle - TimeSpan.FromSeconds(1));
+        var watched = Watching().Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        await TwoMorePolls(stop.Token);
+        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+        _ = await watched;
+
+        Assert.Equal(0, OwnerWaitingRows());
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Idle)]
     [InlineData(SessionEndReason.Exit)]

@@ -50,6 +50,14 @@ public static class LaunchFiles
     /// <returns>'&lt;id&gt;.tool-running'.</returns>
     public static string ToolRunningName(LaunchId launch) => launch.Value + ToolRunningSuffix;
 
+    /// <summary>The end of the name of the file the Stop hook touches while the agent's background work still runs (the next Stop with none deletes it, as StopFailure does; issue 6198).</summary>
+    public const string BackgroundWorkSuffix = ".background-work";
+
+    /// <summary>The file the Stop hook keeps for <paramref name="launch"/> while background work runs.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.background-work'.</returns>
+    public static string BackgroundWorkName(LaunchId launch) => launch.Value + BackgroundWorkSuffix;
+
     /// <summary>The end of the name of the file the idle sweep touches when it sent a stalled session its one re-prompt.</summary>
     public const string NudgedSuffix = ".nudged";
 
