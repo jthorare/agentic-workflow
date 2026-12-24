@@ -56,7 +56,7 @@ if [ -e "$HOME/Library/LaunchAgents/dev.agentic-workflow.macbox.plist" ]; then
 fi
 # launchd starts an agent with a bare PATH: give it the folders the tools are in now
 path=""
-for t in git gh node dotnet python3 xcodebuild; do
+for t in git node dotnet python3 xcodebuild; do
   d=$(command -v "$t") || die "$t is not on PATH"
   d=$(dirname "$d"); case ":$path:" in *":$d:"*) ;; *) path=${path:+$path:}$d ;; esac
 done

@@ -1,18 +1,18 @@
 #!/bin/bash
-# scripts/ios-release.sh: publish the newest green commit of main to TestFlight from the owner's Mac.
+# scripts/ios-release.sh: publish the newest commit of main to TestFlight from the owner's Mac.
 #
-#   scripts/ios-release.sh --dry-run     show every step up to the upload and build the app, with no key, no Apple, no state
+#   scripts/ios-release.sh --dry-run     show every step up to the upload, build the app and run the phone tests, with no key, no Apple, no state
 #   scripts/ios-release.sh               publish, if there is something to publish
 #   scripts/ios-release.sh --force       again: this commit was published, gave up, or changes nothing the app ships
 #   scripts/ios-release.sh --build N     use N as the build number; it must be above the last one
 #
-# Neither flag skips the CI check. One run:
+# Neither flag skips the phone tests. One run:
 #   1. lock; fetch main into its own clone
-#   2. choose the commit: the newest on main with every REQUIRED_CHECKS green on GitHub. A newer one that is red or still runs is
-#      skipped, with a line that says so. Never the last published commit or one before it. No answer from GitHub ends the run.
+#   2. take the newest commit of main. It asks no GitHub check, tag or comment. Never the last published commit again.
 #   3. stop when nothing the phone app ships changed, or when this commit failed MAX_FAILURES times
 #   4. the build number: App Store Connect's highest plus 1, and always above the last one used here
-#   5. build unsigned from a fresh copy of the commit, with an environment that holds no id and no key
+#   5. build unsigned from a fresh copy of the commit, with an environment that holds no id and no key; then run the phone tests
+#      of that copy the same way. A failed build, a failed test or no test at all: nothing is uploaded.
 #   6. put the app in an .xcarchive; xcodebuild signs and uploads it. This is the only command that gets the key
 #   7. write down the commit. The build number was written down before the upload, so a number is never used twice
 # Reads $AW_IOS_RELEASE_HOME (default ~/.aw-ios-release, mode 700): release.conf and AuthKey.p8, mode 600 each. Setup:
@@ -86,8 +86,8 @@ bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*' "" com.example.phon
 repo=$(setting REPO '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' jthorare/agentic-workflow "") || failed "$repo"
 max=$(setting MAX_FAILURES '[1-9][0-9]?' 3 "") || failed "$max"
 internal=$(setting INTERNAL_ONLY '[01]' 1 "") || failed "$internal"
-checks=$(aw_conf "$CONF" REQUIRED_CHECKS "CI result")
 project=$(aw_conf "$CONF" IOS_PROJECT "$IOS_PROJECT_DEFAULT")
+PHONE_TESTS=tests/Aw.Sindri.Ui.Phone.Tests/Aw.Sindri.Ui.Phone.Tests.csproj
 dev=$(aw_conf "$CONF" DEVELOPER_DIR); [ -z "$dev" ] || export DEVELOPER_DIR="$dev"
 
 # shellcheck disable=SC2154  # aw_lock sets it
@@ -105,49 +105,13 @@ if [ -n "$last" ] && ! git_ -C "$CLONE" merge-base --is-ancestor "$last" refs/he
   failed "the last published commit $last is not in main any more; if main was rewritten on purpose, delete $STATE/last-published-sha"
 fi
 
-# ---- 2. the newest green commit ----
-# ci_state SHA: green, red, pending (still running, or no run yet), cancelled (CI gives a commit of main that a newer one
-# replaced no verdict) or unknown (GitHub did not answer). Only green is published.
-ci_state() {
-  local rows name found app status result state=green
-  rows=$(gh api "repos/$repo/commits/$1/check-runs?per_page=100" --paginate -q '.check_runs[] | [.name, .app.slug, .status, (.conclusion // "-")] | @tsv' 2>/dev/null) || { echo unknown; return; }
-  while IFS= read -r name; do
-    found=""
-    while IFS=$'\t' read -r n app status result; do
-      [ "$n" = "$name" ] && [ "$app" = github-actions ] || continue
-      found=1
-      if [ "$status" != completed ]; then [ $state = red ] || state=pending
-      elif [ "$result" = cancelled ]; then [ $state != green ] || state=cancelled
-      elif [ "$result" != success ]; then state=red; fi
-    done <<<"$rows"
-    [ -n "$found" ] || [ $state = red ] || state=pending
-  done < <(echo "$checks" | tr '|' '\n')
-  echo $state
-}
-[ -n "$(echo "$checks" | tr -d '| ')" ] || failed "REQUIRED_CHECKS in $CONF is empty"
-pick="" top="" why=""
-for c in $(git_ -C "$CLONE" rev-list --first-parent -n 100 refs/heads/main ${last:+"^$last"}); do
-  case $(ci_state "$c") in
-    green) pick=$c; break ;;
-    pending) w="CI has not finished" ;;
-    cancelled) w="CI was cancelled" ;;
-    unknown) failed "could not read CI of $c from GitHub" ;;
-    *) w="CI is red" ;;
-  esac
-  echo "skipped $c: $w"; [ -n "$top" ] || { top=$c; why=$w; }
-done
-if [ -z "$pick" ] && [ -z "$top" ]; then # main is at the last published commit
-  say "$last is already build $last_build: nothing to do"; [ -n "$dry$force" ] || { rm -f "$STATE/ci-red"; exit 0; }
-  pick=$last
-elif [ -z "$pick" ]; then # the last published commit and everything before it are never published again
-  if [ -n "$last" ]; then say "not published: $why at $top, and nothing newer than build $last_build is green"; else say "not published: $why at $top, and no commit before it is green"; fi
-  if [ -z "$dry" ]; then
-    [ "$why" != "CI is red" ] || [ -f "$STATE/ci-red" ] || { touch "$STATE/ci-red"; aw_notify "Phone app release" "Not published: main's CI is red. It goes on once a newer commit is green."; }
-    exit 0
-  fi
-  echo "(dry run: a real run would stop here; this one shows the rest)"; pick=$top
+# ---- 2. the newest commit of main ----
+# No GitHub check, tag or comment is asked: the build and the phone tests here decide.
+sha=$(git_ -C "$CLONE" rev-parse refs/heads/main 2>/dev/null) || failed "$repo has no main"
+short=${sha:0:7}
+if [ "$sha" = "$last" ]; then
+  say "$last is already build $last_build: nothing to do"; [ -n "$dry$force" ] || exit 0
 fi
-sha=$pick; short=${sha:0:7}; [ -n "$dry" ] || rm -f "$STATE/ci-red"
 
 # ---- 3. worth a build? ----
 read -r k n <<<"$(get failures)"
@@ -209,6 +173,22 @@ under() {
 }
 clean() { under "$PROFILE" "$@"; }
 aw_dotnet() { clean dotnet "$@"; }
+# test_outcome DIR: "PASSED SKIPPED FAILED names of the first red ones" from the CTRF reports xUnit wrote. A name is the commit's text.
+test_outcome() {
+  python3 -I - "$1" <<'PY'
+import glob, json, os, re, sys
+tests = []
+for path in glob.glob(os.path.join(sys.argv[1], "**", "*.ctrf*"), recursive=True):
+    try:
+        with open(path, encoding="utf-8") as f:
+            tests += json.load(f)["results"]["tests"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+count = lambda status: sum(1 for t in tests if t.get("status") == status)
+names = sorted({re.sub(r"[^\w.() ,=:-]", "?", str(t.get("name", "?")))[:160] for t in tests if t.get("status") == "failed"})
+print(count("passed"), count("skipped"), count("failed"), ", ".join(names[:3]) + (", and %d more" % (len(names) - 3) if len(names) > 3 else ""))
+PY
+}
 mkdir -p "$NUGET"; write_build_profile "$PROFILE"; write_build_profile "$RESTORE_PROFILE" restore; echo "the build must not read this" >"$HOME_DIR/probe"
 for p in "$PROFILE" "$RESTORE_PROFILE"; do
   under "$p" /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
@@ -233,6 +213,25 @@ masked "$logs/restore.log" under "$RESTORE_PROFILE" dotnet restore "$project" -p
   || failed "the packages did not restore: $(aw_build_errors "$logs/restore.log" 3 | tr '\n' ' ')($logs/restore.log)"
 masked "$logs/build.log" clean dotnet build "$project" --no-restore -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
   || failed "the build failed: $(aw_build_errors "$logs/build.log" 3 | tr '\n' ' ')($logs/build.log)"
+# The phone tests, from the same copy of the commit and under the same two profiles, so they get no key either. They run before
+# the checks of the app, because they are the commit's code too and could change it.
+echo "running the phone tests"
+[ -f "$SRC/$PHONE_TESTS" ] || failed "$sha has no phone tests ($PHONE_TESTS): not uploaded"
+masked "$logs/test-restore.log" under "$RESTORE_PROFILE" dotnet restore "$PHONE_TESTS" \
+  || failed "the packages of the phone tests did not restore: $(aw_build_errors "$logs/test-restore.log" 3 | tr '\n' ' ')($logs/test-restore.log)"
+results=$SRC/test-results; rm -rf "$results"   # the build could have left a report there
+masked "$logs/test.log" clean dotnet test --project "$PHONE_TESTS" --no-restore --report-xunit-ctrf --results-directory "$results" \
+  --filter-not-trait Lane=heavy --ignore-exit-code 8
+rc=$?
+read -r passed skipped red names <<<"$(test_outcome "$results")"
+[ "${red:-0}" = 0 ] || failed "$red phone test(s) failed: $names ($logs/test.log)"
+[ "$rc" != 124 ] || failed "the phone tests were still running after 90 minutes ($logs/test.log)"
+if [ "$rc" != 0 ] && [ "${passed:-0}" = 0 ]; then
+  failed "the phone tests did not run (exit $rc): $(aw_build_errors "$logs/test.log" 3 | tr '\n' ' ')($logs/test.log)"
+fi
+[ "$rc" = 0 ] || failed "the phone test run did not finish well (exit $rc) after $passed tests passed ($logs/test.log)"
+[ "${passed:-0}" != 0 ] || failed "no phone test ran, and an empty run proves nothing ($logs/test.log)"
+echo "$passed phone tests passed, $skipped skipped"
 app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ -n "$app" ] || failed "the build made no .app ($logs/build.log)"
 [ "$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)" = "$bundle" ] || failed "the built app does not have the BUNDLE_ID of release.conf: is CFBundleIdentifier fixed in its Info.plist?"

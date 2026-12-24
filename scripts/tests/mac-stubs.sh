@@ -131,7 +131,8 @@ case "$1" in
   --version) [ -s "$F/dotnet-version" ] || { echo "A compatible .NET SDK was not found." >&2; exit 155; }; cat "$F/dotnet-version" ;;
   workload) echo "Installed Workload Id"; cat "$F/workloads" ;;
   msbuild) for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
-  restore) [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;
+  restore) case "$2" in *Tests.csproj) [ ! -f "$F/test-restore.out" ] || { cat "$F/test-restore.out"; exit 1; } ;; esac
+    [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;
   build)
     cat "$F/build.out"; code=$(cat "$F/build.exit"); [ "$code" = 0 ] || exit "$code"
     cfg=Debug; rid=; ver=1; id=$(cat "$F/bundle"); prev=
@@ -155,7 +156,7 @@ case "$1" in
     if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches $(cat "$F/driver-says" 2>/dev/null)" >&2; exit 2 ;; esac; fi ;;
   test)
     prev=; for a; do [ "$prev" = --results-directory ] && out=$a; prev=$a; done
-    mkdir -p "$out"; cp "$F/ctrf.json" "$out/run.ctrf" 2>/dev/null; exit "$(cat "$F/test.exit" 2>/dev/null || echo 0)" ;;
+    cat "$F/test.out" 2>/dev/null; mkdir -p "$out"; cp "$F/ctrf.json" "$out/run.ctrf" 2>/dev/null; exit "$(cat "$F/test.exit" 2>/dev/null || echo 0)" ;;
 esac
 S
 }

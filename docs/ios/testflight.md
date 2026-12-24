@@ -1,6 +1,6 @@
 # TestFlight from your Mac
 
-`scripts/ios-release.sh` publishes the newest green commit of main to TestFlight. `scripts/ios-release-agent.sh` runs it every hour. Both run on your Mac only.
+`scripts/ios-release.sh` publishes the newest commit of main to TestFlight, after it built it and ran the phone tests on your Mac. It asks no GitHub check, tag or comment. `scripts/ios-release-agent.sh` runs it every hour. Both run on your Mac only.
 
 ## See it first, with no key
 
@@ -8,7 +8,7 @@
 bash scripts/ios-release.sh --dry-run
 ```
 
-It shows every step, builds the app and stops before the upload. It needs no Apple account, never calls Apple and keeps no state. If main's CI is red, it says a real run would stop there.
+It shows every step, builds the app, runs the phone tests and stops before the upload. It needs no Apple account, never calls Apple and records no outcome. It still keeps its clone, the copy of the code, the packages and the logs in `~/.aw-ios-release`.
 
 ## One-time setup
 
@@ -49,12 +49,13 @@ The signing happens with a certificate Apple keeps for the team ("cloud signing"
 
 1. It takes a lock. A second run at the same time does nothing.
 2. It fetches main into its own clone. Your checkout is never touched.
-3. It picks the newest commit whose CI is green on GitHub. `REQUIRED_CHECKS` names the checks; the default is `CI result`, which is green only when every other job is. A newer commit that is red, cancelled or still runs is skipped, and the log says which and why. When none is green: `not published: CI is red at <newest commit>`. It never goes back to the last published commit or one before it. If GitHub does not answer, nothing is published.
+3. It takes the newest commit of main. If that is the last published one, it stops: nothing to do. It never searches older commits for one that works. An old `release.conf` may still have `REQUIRED_CHECKS`; the line has no effect.
 4. It stops if nothing the phone app ships changed since the last build. The list is the phone project, every project it refers to and the shared build files.
 5. It takes the next build number from App Store Connect. The number is always above the last one used here.
 6. It builds the app without signing it, under a Seatbelt profile. See "What can reach the key".
-7. It signs and uploads the app. Only this command gets the key. It counts as done only when Xcode's log says `Upload succeeded`.
-8. It writes down the commit. One commit is one build.
+7. It runs the phone tests (`tests/Aw.Sindri.Ui.Phone.Tests`) from the same copy of the commit, under the same profiles and without the key. A failed test, or a run in which no test passed, uploads nothing.
+8. It signs and uploads the app. Only this command gets the key. It counts as done only when Xcode's log says `Upload succeeded`.
+9. It writes down the commit. One commit is one build.
 
 By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `release.conf` changes that.
 
@@ -70,17 +71,16 @@ The agent always runs main's copy of the release script, so a change to it needs
 
 ## When it does not publish
 
-- **A failure:** the next hour tries the same commit again. After 3 failures it sends one notification and waits for a new commit. `ios-release.sh --force` tries the same one again.
-- **Red CI:** one notification when nothing newer than the last build is green, then quiet until something is. `--force` does not skip this check.
+- **A failure**, such as a build or a phone test that fails: nothing is uploaded, and `status` says why. The next hour takes whatever is newest then. After 3 failures of one commit it sends one notification and waits for a newer commit. `ios-release.sh --force` tries the same one again. No flag skips the phone tests.
 - **Logs:** `~/.aw-ios-release/logs/`, the last 10 runs. The team id, key id and issuer id are masked.
 - **The app has the UI driver in it**: the release stops and says so. The driver is a debug tool that presses buttons in the app, so the project may refer to it in Debug builds only.
 - **The app gets entitlements** (push messages, for example): the release stops and says so. Signing an unsigned app at the upload would drop them.
 
 ## What can reach the key
 
-The build runs the code of main and the packages it uses. These things hold it back:
+The build and the phone tests run the code of main and the packages it uses. These things hold it back:
 
-- The build's environment has no key and no id.
+- The environment of the build and the tests has no key and no id.
 - A Seatbelt profile denies it the signing folder, but for the copy of the code and a package cache of its own. It also denies your keychain and the other logins of your account, the same list the Mac box denies its jobs.
 - The packages download first, under a second profile. It opens one macOS service more, `com.apple.SecurityServer`: .NET opens no TLS connection without it. The files of your keychain and of the System keychain stay denied. The build itself runs with that service closed.
 - The release tries the profile first. It builds nothing when the build could still read the signing folder or list a keychain folder.
@@ -100,7 +100,7 @@ Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only ex
 
 The test suite uses stand-ins for Xcode, launchd and App Store Connect. Only your Mac and your Apple account can prove these:
 
-- The real build for a phone.
+- The real build for a phone, and the phone tests under the profile.
 - The signing of an unsigned archive at the upload, with cloud signing.
 - That Apple takes the upload and TestFlight shows it.
 - The hourly agent on a real Mac.
