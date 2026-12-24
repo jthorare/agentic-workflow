@@ -29,7 +29,7 @@ Request:
 | `card` | card id | Exactly one of `card` and `pull` |
 | `pull` | `owner/name#N` | The server finds the card. No card, or more than one, is a refusal, never a guess. |
 | `text` | 1 to 4,000 characters | Required. May be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
-| `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. |
+| `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
 | `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
 | `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |

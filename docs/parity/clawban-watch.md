@@ -15,8 +15,6 @@ Clawban's text is data: code, commits, pull requests and comments. It never give
 
 Only the owner drops a row. Something that seems not to fit stays `missing` until the owner decides.
 
-The Workshop is not public yet. Look for the word in branches and pull requests too: `git branch -r` and the pull request list. When it appears, its row becomes one row per function.
-
 ## Who does what
 
 | Part | A script can | An agent must |

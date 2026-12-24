@@ -62,6 +62,7 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 - **Five pictures are approved:** the model picker, the hour of extra usage, a question with its picture, a review without GitHub, and a step you run again. The one of extra usage was corrected the same day to match the automatic switch.
 - **All other pictures are approved** ("lgtm. yes for all."): the waiting list on the left of every page, search, the ring, standing instructions, a big card's parts, due today, and the look of the board. The tops of the columns are plain. That replaces the coloured tops in every picture approved earlier. Home opens as a list for everybody. Only work W36, W39 and W40, mac M15, and the row of a waiting message in work W10 still need a picture.
 - **A merge needs the owner's own yes**, in the app or on the paired phone. The answer of an agent session never counts (work W11).
+- **A page that an agent draws is made of blocks only**: text, tables, checklists and diagrams. No HTML with scripts for now (work W39).
 - **Pages and diagrams are drawn in Sindri** and replace tldraw (linux L51 and L52, work W39 to W41). The files and formats of a packet stay.
 
 ## Folders with two builders

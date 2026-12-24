@@ -44,7 +44,7 @@ The card then moves forward only: In Progress at the start, Review with a pull r
 **You get:** everything that waits for you in one list. Answer there, and the next one opens.
 
 **Clawban** (`crates/clawban-domain/src/bridge/mod.rs`)
-- The list is not stored. It is worked out from the boards each time, so it can't be out of date.
+- No list is kept on disk. Each look reads the boards again, so an old entry can't stay behind.
 - Two groups: "blocks work" and "to look at". Inside: what frees the most work, then the longest wait.
 - A card with an open question shows once, not twice.
 - The choice stays on the same item when the list changes. After an answer it moves on (`resolved_selection`).
@@ -76,8 +76,8 @@ The card then moves forward only: In Progress at the start, Review with a pull r
 **Clawban**
 - It looks at all agents and pull requests and compares with the last look. The first look is no news (`crates/clawban-domain/src/coordinator/report.rs`, `AgentWatch`).
 - Lines for one chat are collected for 5 seconds and sent as one message (`crates/clawban-engine/src/outbox/`).
-- A failed send is tried again after 30 seconds, then slower, 5 times. Then it is a dead letter that only you send again.
-- A busy chat costs no try. After a quit, a message that may have arrived goes again with a note that says so.
+- If sending fails, five more tries follow, the first after 30 seconds and each later one with a longer pause. After that only you can send it.
+- Waiting for a busy chat doesn't use up a try. When the app closed in the middle of a send, the text goes out once more and says that it may be a repeat.
 - An event of a mission goes to the mission's agent, not to the coordinator (`notify/cards.rs`, `events_thread`).
 
 **Sindri today:** #5730 is built. `sindri mate watch --until-event` gives a batch of up to 50 events, with a cursor saved on disk (`Features/Mate/WatchMateService.cs:20`). A batch counts as read only when the next watch confirms it. There are 14 kinds (`Core/Mate/MateEventKind.cs`). Two gaps:
@@ -102,7 +102,7 @@ The card then moves forward only: In Progress at the start, Review with a pull r
 **You get:** update or restart Sindri, and the work goes on.
 
 **Clawban:** the agents live in T3 or Rex, so a restart doesn't touch them. What it saves is its own notes: messages not sent yet, what it last saw, and when it last restarted a session. Two rules are worth taking (`crates/clawban-engine/src/crew/restarts.rs`, `upkeep.rs`):
-- A session that lost its tools is restarted once in 10 minutes and 3 times a day at most. Never during a turn.
+- When a session can't reach its tools any more, a restart may repair it. At least 10 minutes lie between two of them, the fourth on one day doesn't happen, and a running turn is left alone.
 - When its notes can't be read, it restarts nothing and leaves the file alone.
 
 **Sindri today:** agents run in tmux. `MateKeeper` brings the Mate back with its conversation, but replaces a live one (`Features/Mate/MateKeeper.cs:14`). Steps can end at a restart (#6025).
@@ -121,8 +121,8 @@ The card then moves forward only: In Progress at the start, Review with a pull r
 
 **Clawban**
 - Waves are worked out from "builds on" and never stored (`crates/clawban-domain/src/mission/dag.rs`).
-- Two stages that may write the same file never run together. A stage that doesn't name its files runs alone (`dispatch.rs`, `batch`).
-- A stage counts as merged only when GitHub says so. Dragging the card to Done is not enough (`is_merged`).
+- Shared files keep two stages apart: the second waits for the first. When a stage names no files, nothing else runs beside it (`dispatch.rs`, `batch`).
+- Only GitHub's word makes a stage merged. Moving its card by hand changes nothing (`is_merged`).
 - A card whose text differs from the approved plan doesn't start (`check_start`, `Drifted`).
 - Changes to the plan are proposed, and you approve them (`amendment.rs`).
 - Proof belongs to one commit and goes stale with the next push (`proof.rs`).
@@ -130,26 +130,28 @@ The card then moves forward only: In Progress at the start, Review with a pull r
 
 **Sindri today:** import, waves, rules and tables are on main (#5846): `Core/Missions/WaveRules.cs`, `Features/Missions/ImportMissionService.cs`, migration `0032_missions.sql`. Nothing starts a stage yet. The spec has the rest.
 
-**Our design:** the spec stands. Add three things from Clawban to its PRs:
+**Our design:** the spec stands, with one exception. Its cap of 2 running stages for the whole computer is not built, because the owner wants no limit on agents. Only low memory holds a start (L31). A person may give one mission a number; it is empty by default.
+
+Three things from Clawban are added to the spec's PRs:
 - PR 3: the refusal names the stage and the reason, such as "S4 waits: it writes `Core/Boards` and S2 does too".
 - PR 3: a card that differs from the plan doesn't start.
 - PR 4: events of a stage go to the mission's agent. When it is gone, the home Mate gets them.
 
 **Where Clawban doesn't fit:** its mission agent starts the stages itself, and only you merge. In ours the scheduler starts them, and a card can merge alone. That merge must use the step of W11 (number 12 below).
 
-**Tests:** two stages with one shared file: one waits · a card dragged to Done without a merge: the next wave stays · a changed card text: refused with both texts · the limit goes from 3 to 2 while 3 run: nothing is killed · cancel leaves running agents and pull requests alone · a mission agent that can't start: the home Mate hears of it.
+**Tests:** two stages with one shared file: one waits · a card dragged to Done without a merge: the next wave stays · a changed card text: refused with both texts · a mission without a number starts all that is ready · its number goes from 3 to 2 while 3 run: nothing is killed · cancel leaves running agents and pull requests alone · a mission agent that can't start: the home Mate hears of it.
 
 ---
 
 ## 6. Model and effort (L22, then L21, L23, L24, L25)
 
-**You get:** choose the model and how hard it thinks, on any agent, from the next turn on.
+**You get:** choose the model and its effort, on any agent, from the next turn on.
 
 **Clawban** (`crates/clawban-integrations/src/t3/models.rs`)
 - A choice is a model plus its options. Each model lists the options it has, with a default.
 - Changing the model keeps the options that the new one also has, and drops the others (`switched_to`).
 - The order is: the board's choice, the role's, the general default. Roles are coordinator, helper and card agent.
-- The new choice shows at once and goes back if it is refused (`mac/screens/captain/model.rs`).
+- The screen changes before the answer is there. After a refusal the old choice is back (`mac/screens/captain/model.rs`).
 
 Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
@@ -175,7 +177,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 - It reads the token count from the end of the transcript, again after 20 KB or a finished turn (`rex_meter.rs`). Without a count it estimates, and says so.
 - Warnings at 65% and 80% of the model's limit (`pressure.rs`).
 - The old session writes the handover, with five fixed parts, not older than 2 hours (`digest.rs`).
-- The new session starts first. Then one write moves the seat, the watches and the waiting messages. Only then is the old one closed (`swap.rs`). If somebody else took the seat, that one keeps it.
+- The old session closes last. Before that the new one runs already, and a single save hands it everything: its place, what it watches and the messages in the queue (`swap.rs`). When another session is in that place by then, nothing changes.
 
 **Sindri today:** `Core/Launches/ModelTokens.cs` holds the sum of all turns. That is money, not how full the context is. `ColdSwitchBrief` already writes a handover for a switch of agents.
 
@@ -196,10 +198,10 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 **You get:** an agent that can't fix something stops, and you hear about it once.
 
 **Clawban** (`crates/clawban-domain/src/card/loop_guard.rs`, `crates/clawban-engine/src/automation/guard.rs`)
-- It counts different failed tries: a new commit with red checks, or a new failed run. The same one seen twice counts once.
+- One try is one commit with red checks, or one failed run. Hearing of it again adds nothing.
 - After 3 it stops automatic messages and files one item.
 - A missing program or a dead sign-in stops it at the first try, because no retry helps.
-- Green checks, a merge, your own message or a reset clear it. You can always write.
+- The count goes back to zero when the checks turn green, the pull request merges, you write, or you press reset. Your own messages always get through.
 
 **Sindri today:** no such count. W8 wakes once per commit (`ci_failed:<head>`), so ten bad commits are ten wakes. L2's limit of 10 is for lost steps, not for failed fixes.
 
@@ -236,7 +238,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
 **You get:** old worktrees go. Work never does.
 
-**Clawban** (`crates/clawban-integrations/src/worktree/safety.rs`): a check that can't be made counts as "keep". It looks for uncommitted files, commits not pushed, stashes, ignored files that differ, files changed after the merge, open programs and git locks. It checks again right before the delete. A squash merge counts when the pull request's head is the worktree's commit.
+**Clawban** (`crates/clawban-integrations/src/worktree/safety.rs`): when one of its checks gives no answer, the folder stays. It looks for uncommitted files, commits not pushed, stashes, ignored files that differ, files changed after the merge, open programs and git locks. It checks again right before the delete. A squash merge counts when the pull request's head is the worktree's commit.
 
 **Sindri today:** most of it is there. Uncommitted and unpushed work is `SND-WT-004`, a program inside is `SND-WT-007`. An unread tree counts as changed (`Core/Worktrees/WorktreeState.cs`). Squash merges are known (`WorktreeMergedHead.cs`). I found no check for stashes or ignored files.
 
@@ -314,7 +316,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
 **You get:** the computer tells you when an agent waits. Nothing else makes noise.
 
-**Clawban:** only an open request interrupts you. Finished and failed runs stay on the board (`crates/clawban-engine/src/notify/cards.rs`, `mac/platform/notify.rs`). A click opens the card. The banner goes when the question is answered anywhere.
+**Clawban:** you hear a banner only for an agent's request. What finished or failed can be seen on the board and is not announced (`crates/clawban-engine/src/notify/cards.rs`, `mac/platform/notify.rs`). A click opens the card. The banner goes when the question is answered anywhere.
 
 **Sindri today:** `FileDeskNotices` shows a banner once per id, through `OsascriptNotifier`, on macOS only. One feature uses it: a new paired phone (`Features/RemoteAccess/PairedNotice.cs:14`).
 
@@ -390,11 +392,11 @@ Clawban's phone app has screens with sample data and no connection (`docs/ios.md
 
 **You get:** an agent draws a page or a sketch, and you see it in the app beside its chat. Our diagrams need no other app any more.
 
-**The owner decided** (2026-12-23): we take Clawban's canvas as the model and build it into our app. It replaces tldraw, also in our skills and rules. The packet of formats stays.
+**The owner decided** (2026-12-23): we take Clawban's canvas as the model and build it into our app. It replaces tldraw, also in our skills and rules. The packet of formats stays. A page is made of blocks only: text, tables, checklists and diagrams. There is no HTML with scripts for now.
 
 **Clawban**
 - A page belongs to a board, and has a title, one line about it, a version and a favourite mark (`crates/clawban-domain/src/board/canvas.rs`). It has 2 MB at most (`crates/clawban-engine/src/command/canvas.rs`).
-- For a sketch the agent sends blocks and never writes markup: a flow, options side by side, a checklist, a note (`crates/clawban-mcp/src/tools/sketch.rs`).
+- A sketch is a list of parts, such as a flow, a comparison, a checklist or a note. Clawban makes the page from them, so the agent needs no HTML (`crates/clawban-mcp/src/tools/sketch.rs`).
 - For a page it sends HTML, also with scripts. The page runs in a closed web view: a rule in its head blocks every request, and two more ways out are switched off by hand (`crates/clawban-kit/src/webview/canvas_html.rs`, `page.rs`).
 - The page gets the live board. It can run named Grafana queries.
 - A page shows under the chat message that drew it, and in a tab beside the board (`mac/screens/canvases/cards.rs`, `tabs.rs`).

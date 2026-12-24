@@ -13,7 +13,7 @@ We bring the real board here as one shared board with settings per repo. Each ca
 
 **Open decisions**
 
-One, about the pages that agents draw: see [the question](#one-open-question-for-the-owner). The owner still reads the first cleaned board before it is pushed.
+None. The owner still reads the first cleaned board before it is pushed.
 
 ## We build this repo with our own board, and that is the return
 
@@ -483,11 +483,9 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 | The Mate takes a sentence for an answer | the choice must exist, approvals need the button, and the card keeps the sentence |
 | A merge alone breaks main | the exact version is built with the newest main; after a break the board asks again |
 
-## One open question for the owner
+## No open question for the owner
 
-**Pages that an agent draws: only blocks, or also small programs?** (W39) The team's pick: only blocks, such as text, tables, checklists and diagrams. Then nothing in a page can run, call out, or reach Sindri's key. The app also needs no built-in browser. The price: an agent can't show you a small program as a page, such as a form that calculates. Clawban allows such pages and keeps them in a closed browser window. W39 starts after linux L51, so nothing waits for the answer today.
-
-The owner answered all other questions on 2026-12-23, also the one of #5222: a board that is set to merge alone may take its pull requests out of draft itself (W11). One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
+The owner answered all questions on 2026-12-23, also the one of #5222: a board that is set to merge alone may take its pull requests out of draft itself (W11). One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
 
 ## Decisions of the owner that we build on
 
@@ -520,6 +518,8 @@ Merge alone A board or card set to merge alone takes its pull request out of dra
 Pictures 01 to 17 and [the review without GitHub](mockups/review-pull-request.png) are approved and may be built as drawn. The tops of the columns are plain, as in [17](mockups/17-plain-columns.png), also where an earlier picture has colours.
 
 Merge yes For a merge only the owner's own yes counts, in the app or on the paired phone. The answer of an agent session never does (W11).
+
+Pages of agents Blocks only: text, tables, checklists and diagrams. No HTML with scripts for now (W39, 2026-12-23).
 
 Home opens as the list of what waits, for everybody (W20).
 
