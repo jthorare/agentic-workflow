@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Tests.Workflows.Effects;
+using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
