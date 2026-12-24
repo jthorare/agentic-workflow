@@ -46,7 +46,7 @@ public sealed class CodeIndexEmbedServiceTests
 
         _ = await Run();
 
-        Assert.Equal([CodeIndexJobsRig.Demo], _rig.Index.Swept);
+        Assert.Equal([CodeIndexJobsRig.Demo, CodeIndexJobsRig.Other], _rig.Index.Swept);
     }
 
     [Fact, Trait("Lane", "unit")]
