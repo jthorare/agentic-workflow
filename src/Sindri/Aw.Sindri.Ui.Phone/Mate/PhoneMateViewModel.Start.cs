@@ -37,6 +37,12 @@ internal sealed partial class PhoneMateViewModel
         }
     }
 
+    /// <summary>Gets a value indicating whether a tap that only reads is looking.</summary>
+    public bool IsChecking { get; private set; }
+
+    /// <summary>Gets a value indicating whether something is on its way, so that the page shows that it moves.</summary>
+    public bool IsWaiting => IsStarting || IsChecking;
+
     /// <summary>Gets the clock.</summary>
     internal TimeProvider Clock { get; }
 
