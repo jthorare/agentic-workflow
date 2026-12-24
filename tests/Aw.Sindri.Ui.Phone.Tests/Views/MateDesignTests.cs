@@ -15,14 +15,15 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 [Trait("Lane", "integration")]
 public sealed class MateDesignTests
 {
-    private const string Page = "https://example.com/acme/shop/pull/88";
+    private const string Page = "https://github.com/acme/shop/pull/88";
 
     [Fact]
     public Task A_link_says_what_it_opens_and_a_screen_reader_gets_the_address() => OnUi(() =>
     {
         var window = Open("9-mate");
 
-        var link = Assert.Single(Buttons(window), static b => string.Equals(AutomationProperties.GetName(b), Page, StringComparison.Ordinal));
+        // why: the label first, so that Voice Control finds what it sees
+        var link = Assert.Single(Buttons(window), static b => string.Equals(AutomationProperties.GetName(b), "Open pull request 88, " + Page, StringComparison.Ordinal));
 
         Assert.Equal("Open pull request 88", Assert.Single(link.GetVisualDescendants().OfType<TextBlock>()).Text);
         window.Close();
@@ -31,7 +32,13 @@ public sealed class MateDesignTests
     [Theory]
     [InlineData("See https://github.com/acme/shop/pull/7.", "Open pull request 7")]
     [InlineData("See https://example.com/docs/setup?step=2", "Open example.com")]
-    [InlineData("See https://example.com/pull/latest", "Open example.com")]
+    [InlineData("See https://example.com/acme/shop/pull/7", "Open example.com")]
+    [InlineData("See https://github.com/acme/shop/pull/7/files", "Open pull request 7")]
+    [InlineData("See https://github.com.evil.example/acme/shop/pull/7", "Open github.com.evil.example")]
+    [InlineData("See https://github.com/pull/88", "Open github.com")]
+    [InlineData("See https://github.com/acme/shop/more/pull/88", "Open github.com")]
+    [InlineData("See https://github.com:8443/acme/shop/pull/88", "Open github.com:8443")]
+    [InlineData("See https://example.com:8443/a", "Open example.com:8443")]
     public void A_link_has_a_short_label(string text, string label) => Assert.Equal(label, Assert.Single(MateChatWords.LinksIn(text)).Label);
 
     // why: two buttons with the same words would leave nothing to choose by
@@ -41,6 +48,13 @@ public sealed class MateDesignTests
             ["https://example.com/a", "https://example.com/b", "Open example.org"],
             MateChatWords.LinksIn("https://example.com/a https://example.com/b https://example.org/c").Select(static l => l.Label),
             StringComparer.Ordinal);
+
+    // why: the two letters look almost alike, and only the ASCII form of the host shows which one it is
+    [Fact]
+    public void An_address_that_shows_is_built_from_the_ascii_host() =>
+        Assert.All(
+            MateChatWords.LinksIn("https://g\u00efthub.com/a https://g\u00efthub.com/b"),
+            static l => Assert.StartsWith("https://xn--", l.Label, StringComparison.Ordinal));
 
     [Fact]
     public Task A_message_that_may_not_have_arrived_says_so_in_the_colour_that_asks_you() => OnUi(() =>
@@ -86,7 +100,7 @@ public sealed class MateDesignTests
     {
         var window = Open(fixture);
 
-        Assert.Equal([words], Filled(window));
+        Assert.Equal([words], Filled(window), StringComparer.Ordinal);
         window.Close();
     });
 
@@ -102,7 +116,7 @@ public sealed class MateDesignTests
         tab.Mate.Act.Execute(parameter: null);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["Keep it"], Filled(window));
+        Assert.Equal(["Keep it"], Filled(window), StringComparer.Ordinal);
         window.Close();
     });
 
@@ -117,19 +131,25 @@ public sealed class MateDesignTests
     });
 
     [Theory]
-    [InlineData(381, 678)]
-    [InlineData(866, 669)]
-    public Task A_stopped_Mate_with_nothing_said_is_one_title_one_sentence_and_one_button_in_the_middle(double width, double height) => OnUi(() =>
+    [InlineData("9h-mate-stopped", 381, 678, "The Mate isn't running", "Start it to chat with it here.", "Start the Mate")]
+    [InlineData("9h-mate-stopped", 866, 669, "The Mate isn't running", "Start it to chat with it here.", "Start the Mate")]
+    [InlineData("9i-mate-no-chat", 381, 678, "No chat with this Mate", "Chat isn't available for this Mate. Use its terminal.", "Terminal")]
+    [InlineData("9i-mate-no-chat", 866, 669, "No chat with this Mate", "Chat isn't available for this Mate. Use its terminal.", "Terminal")]
+    public Task A_page_with_nothing_to_read_is_one_title_one_sentence_and_its_button_in_the_middle(string fixture, double width, double height, string title, string sentence, string words) => OnUi(() =>
     {
-        var window = Open("9h-mate-stopped", width, height);
-        var texts = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.FindAncestorOfType<PhoneMateView>() is not null && t.FindAncestorOfType<Button>() is null && t.IsEffectivelyVisible).Select(static t => t.Text);
-        var start = Assert.Single(Buttons(window), static b => Equals(b.Content, "Start the Mate"));
-        var page = start.FindAncestorOfType<PhoneMateView>()!;
-        var middle = start.TranslatePoint(new Point(start.Bounds.Width / 2, start.Bounds.Height / 2), page)!.Value;
+        var window = Open(fixture, width, height);
+        var texts = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.FindAncestorOfType<PhoneMateView>() is not null && t.FindAncestorOfType<Button>() is null && t.IsEffectivelyVisible).ToList();
+        var main = Assert.Single(Buttons(window), b => Equals(b.Content, words));
+        var page = main.FindAncestorOfType<PhoneMateView>()!;
+        var middle = main.TranslatePoint(new Point(main.Bounds.Width / 2, main.Bounds.Height / 2), page)!.Value;
+        var row = main.FindAncestorOfType<WrapPanel>()!;
+        var rowMiddle = row.TranslatePoint(new Point(row.Bounds.Width / 2, 0), page)!.Value;
 
-        Assert.Equal(["The Mate isn't running", "Start it to chat with it here."], texts, StringComparer.Ordinal);
-        Assert.InRange(middle.X, (page.Bounds.Width / 2) - 2, (page.Bounds.Width / 2) + 2);
+        Assert.Equal([title, sentence], texts.Select(static t => t.Text), StringComparer.Ordinal);
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(texts[0]));
+        Assert.InRange(rowMiddle.X, (page.Bounds.Width / 2) - 2, (page.Bounds.Width / 2) + 2);
         Assert.InRange(middle.Y, page.Bounds.Height * 0.35, page.Bounds.Height * 0.7);
+        Assert.Contains("primary", main.Classes, StringComparer.Ordinal);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), static b => b.IsEffectivelyVisible);
         window.Close();
     });
