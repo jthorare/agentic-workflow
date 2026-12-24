@@ -325,6 +325,21 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.Equal("verify", Assert.Single(spec.Edges, static edge => edge.To.Value == "build").From.Value);
     }
 
+    // The pull request's state comes from a synced record, not from the card: a sync that fails while a person decides must not end an approved run
+    [Theory]
+    [InlineData("merged", null)]
+    [InlineData("merged", "closed")]
+    [InlineData(null, "merged")]
+    public void A_changed_pull_request_state_does_not_stop_an_approved_build(string? before, string? after)
+    {
+        var first = Card;
+        first["primaryPrState"] = before;
+        var second = Card;
+        second["primaryPrState"] = after;
+
+        Assert.True(Read(Execute(Plan, "verify", key => key == "fresh.snapshot" ? second : first)).GetValue<bool>());
+    }
+
     // A card with no draft PR yet: the plan run builds only for one of these.
     private static JsonObject Unbound()
     {
