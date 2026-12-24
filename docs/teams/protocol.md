@@ -106,10 +106,12 @@ Merge fast, fix after. Before a merge come the review and the build of what you 
 **Merge the newest main in first only in three cases.** Then do steps 1 to 3 again on the new head:
 
 - Git reports a conflict. The reviewer reads the merge too.
-- You raise the view version. Take main's number plus 1. Git sees no conflict when two pull requests take the same one. So fetch main right before the merge and read its number again. If it moved, start again.
+- You raise the view version. Take main's number plus 1. Git sees no conflict when two pull requests take the same one. So fetch main right before the merge and read its number again. If it moved, start again. From linux L6 on, a script checks this too.
 - The change is held, as the next part says.
 
-**Held: a ledger migration, and code that publishes, merges, spends or deletes.** Merge the newest main in, and take the next free migration number only now. Build the whole solution. Run all tests of the projects you touched and of those that use them: none may fail. The reviewer reads that exact head, as always until nothing blocks. Fetch main once more right before the merge. If a project changed on both sides, or one that uses the other, or main got another migration, start this part again. A migration that is on main can never be edited, only followed by a new one.
+**Held: a ledger migration, and code that publishes, merges, spends or deletes.** Merge the newest main in, and take the next free migration number only now. Build the whole solution. Run all tests of the projects you touched and of those that use them. None may fail, with one exception below. The reviewer reads that exact head, as always until nothing blocks. Fetch main once more right before the merge. If a project changed on both sides, or one that uses the other, or main got another migration, start this part again. A migration that is on main can never be edited, only followed by a new one.
+
+**An old red test holds nobody.** A failed test doesn't hold such a change when all three are true: it fails on the newest main in the same way, State of main names it, and it doesn't test the code that this pull request changes. Name it in the proof.
 
 **Start new work from `main-builds`**, the newest commit of main that builds (section 6). Until that branch exists, take the newest main.
 

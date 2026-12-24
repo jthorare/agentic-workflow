@@ -53,7 +53,7 @@ Also after a compacted session and after your usage came back. You are one long 
 
 ## What to build, in this order
 
-1. **`prs/pr-00.md` goes before everything**, because nearly every pull request changes its two files. Right beside it, with other helpers: your contracts ([contracts-first.md](../contracts-first.md)) and **the script that builds and tests main**, `scripts/main-watch.sh`. It is the first half of `prs/pr-06.md`. That page says what the half holds and how its timer is installed. The script needs no agent, so its timer goes on when you are out of usage.
+1. **On day one, a broken or red main comes first**, with a helper of its own, because L6, L17 and mac's M1 are held changes and need its tests. **`prs/pr-00.md` goes before all other cards**, because nearly every pull request changes its two files. Right beside it, with other helpers: your contracts ([contracts-first.md](../contracts-first.md)) and **the script that builds and tests main**, `scripts/main-watch.sh`. It is the first half of `prs/pr-06.md`. That page says what the half holds and how its timer is installed. The script needs no agent, so its timer goes on when you are out of usage.
 
    **When main is red at the start:** if a full run already ended red, post `red` with the list of failed tests at once. That is the first result the other teams wait for. Then the repair of those tests and the script go side by side, each with its own helper and pull request. Neither waits for the other. If nobody ran the tests yet, run them by hand first.
 
