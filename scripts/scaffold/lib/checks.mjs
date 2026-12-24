@@ -39,6 +39,14 @@ export function unshippedFile(project) {
 }
 
 /**
+ * The JSON context a new slice's types go into. SindriJsonContext.cs is closed for new rows (ARCH-JSON-CLOSED-001), so
+ * Sindri's go into linux's Engine context.
+ */
+export function jsonFile(pkg, hostDir) {
+  return `${hostDir}/${pkg === "Sindri" ? "SindriEngine" : pkg}JsonContext.cs`;
+}
+
+/**
  * Declares a library project's new public symbols: builds it and appends every RS0016 symbol the build reports for
  * it to its unshippedFile (journalled, so a revert restores the file). The build's diagnostics are the
  * source because on .NET 10 the RS0016 code fix (`dotnet format analyzers --diagnostics RS0016`) changes nothing,
