@@ -19,6 +19,12 @@
 # older than the batch and names nobody. Only what is left is searched for by halves and reported: one open issue with the
 # label main:red, and a `broken` or `red` comment on State of main.
 #
+# Main is `broken` when both builds of the head fail with the same first error, whatever it is called, and the base builds.
+# When the computer is the likelier cause (no SDK or workload, a package or feed out of reach, a missing tool, a kill, a full
+# disk, no error line, two different errors) the post is a plain note that this computer can't build that commit. Every build
+# restores in locked mode, and a build that changes files doesn't move main-builds. Test runs have a short TMPDIR of their own
+# under /tmp, which is removed at the end.
+#
 # A fault of the computer (no heavy slot, a full disk, the NuGet feed, a killed or timed out job) is no result of main: the
 # pass ends and the next one tries again. After 3 in a row, one comment on State of main says that the loop can't run.
 # A comment or issue that could not be sent waits in the outbox, and a refused push is remembered: the next pass tries only
@@ -87,6 +93,12 @@ exec 9> "$W/loop.lock"
 flock -n 9 || { say "a pass is running"; exit 0; }
 mkdir -p "$AW_SINDRI_HOME" && [ ! -L "$AW_SINDRI_HOME" ] || die "can't use $AW_SINDRI_HOME"
 find "$AW_SINDRI_HOME" -mindepth 1 -delete
+# A short TMPDIR of the run's own: a unix socket path has about 107 bytes, and the suites and tmux add their folders to it.
+# The name is none of those that the leak checks of other runs watch in /tmp.
+RUN_TMP=$(mktemp -d "${AW_MAIN_WATCH_TMP:-/tmp}/mw.XXXX") || die "can't make a TMPDIR"
+trap 'find "$RUN_TMP" -delete 2> /dev/null' EXIT
+[ ${#RUN_TMP} -le 20 ] || die "the TMPDIR $RUN_TMP is longer than 20 characters: a socket under it would not fit"
+export TMPDIR=$RUN_TMP
 # no model and no GitHub call can come from a test: these names fail at once
 for c in claude codex cursor-agent agy gh; do
   printf '#!/bin/sh\necho "main-watch stub: %s is off" >&2\nexit 97\n' "$c" > "$W/stubs/$c" && chmod +x "$W/stubs/$c"
@@ -110,7 +122,7 @@ queue() {
   name=$(date -u +%Y%m%dT%H%M%S%N)
   mkdir -p "$entry" || die "can't make $entry"
   scrub < "$2" > "$entry/body"
-  [ -z "$1" ] || echo "$1" | scrub | cut -c1-200 > "$entry/title"
+  [ -z "$1" ] || echo "$1" | tr -d '@' | scrub | cut -c1-200 > "$entry/title"
   mv "$entry" "$W/outbox/$name" || die "can't queue the post"
 }
 
@@ -182,8 +194,10 @@ note_fault() {
   n=$(($(cat "$W/faults" 2> /dev/null || echo 0) + 1))
   echo "$n" > "$W/faults"
   if [ "$n" -ge 3 ] && [ ! -f "$W/faults.told" ]; then
-    printf "Team: linux | news\n\nThe loop on linux can't run: %s passes in a row ended with a fault of the computer. The last one: %s.\n" \
-      "$n" "$1" > "$W/fault.md"
+    {
+      printf "Team: linux | news\n\nThe loop on linux can't run: %s passes in a row ended with a fault of the computer. The last one:\n\n" "$n"
+      echo "$1" | block
+    } > "$W/fault.md"
     queue "" "$W/fault.md"
     : > "$W/faults.told"
     flush_outbox
@@ -215,11 +229,13 @@ run() {
   need_disk
   (cd "$TREE" && PATH="$W/stubs:$PATH" "$@") > "$log" 2>&1 < /dev/null 9>&-
 }
-# build <log>: 0 built, 1 the code doesn't build
+LOCKED=-p:RestoreLockedMode=true # else a stale packages.lock.json is rewritten and the build passes
+# build <log>: 0 built, 1 it did not build (BUILD_RC)
 build() {
   local rc
-  run "$1" "$HEAVY" --expensive dotnet build AgenticWorkflow.slnx -c Release -warnaserror && return 0
+  run "$1" "$HEAVY" --expensive dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" && return 0
   rc=$?
+  BUILD_RC=$rc
   ! machine_fault "$rc" "$1" || fault "the build of main ended with $rc"
   return 1
 }
@@ -247,7 +263,7 @@ test_project() {
   if [ -f "$TREE/scripts/ci/shm-tmp.sh" ]; then
     wrap=(bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh --)
   fi
-  run "$out/test.log" "$HEAVY" --light timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release \
+  run "$out/test.log" "$HEAVY" --light timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release "$LOCKED" \
     --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   echo "$rc" > "$out/rc"
@@ -313,8 +329,9 @@ rerun() {
     if build "$out/build.log"; then cp "$3" "$out/passed"; else cp "$3" "$out/failed"; fi
     return 0
   fi
-  [ -d "$TREE/$2" ] || return 0
-  run "$out/build.log" "$HEAVY" --light dotnet build "$2" -c Release -warnaserror || rc=$?
+  # a project that a commit before the head doesn't have has none of the items; at the head that proves nothing
+  [ -d "$TREE/$2" ] || { [ "$1" = "$HEAD_SHA" ] || cp "$3" "$out/absent"; return 0; }
+  run "$out/build.log" "$HEAVY" --light dotnet build "$2" -c Release -warnaserror "$LOCKED" || rc=$?
   if [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/build.log" || fault "the build of $2 ended with $rc"
     return 1
@@ -413,6 +430,27 @@ publish() { # sha: push_builds, and remember a push that didn't go through
   if push_builds "$1"; then rm -f "$W/unpushed"; else say "could not push main-builds" >&2; echo "$1" > "$W/unpushed"; return 1; fi
 }
 
+first_error() { # build log: the first error line, without the project in brackets
+  grep -m1 -E '(^|: |:)[[:space:]]*error( [A-Za-z]+[0-9]+)?[[:space:]]*:' "$1" | sed -E 's/ \[[^]]*\]$//'
+}
+computer_error() { # exit code of a build, its log: the computer is the likelier cause
+  local line
+  case "$1" in 145) return 0 ;; esac
+  [ "$1" -lt 128 ] || return 0
+  line=$(first_error "$2")
+  [ -n "$line" ] || return 0
+  grep -qiE 'compatible( \.NET)? SDK (was )?not found|No space left on device' "$2" \
+    || grep -qE 'NU1101|NU1102|NU1301|MSB6006|MSB3073.*code 127|NETSDK(1045|1147|1141|1004)|NETSDK[0-9]+.*(SDK|workload)' <<< "$line"
+}
+# a note, once per commit, when nothing can be said about main but main-builds stands still
+note_no_build() { # words, the line that shows why
+  [ "$(cat "$W/no-build.told" 2> /dev/null)" != "$HEAD_SHA" ] || return 0
+  { printf 'Team: linux | news\n\n%s %s\n\n' "$1" "$HEAD_SHA"; echo "${2:-no error line}" | block; } > "$W/no-build.md"
+  queue "" "$W/no-build.md"
+  echo "$HEAD_SHA" > "$W/no-build.told"
+  flush_outbox
+}
+
 # names are data: in a code block no @name notifies anyone
 block() { echo '```'; sed "s/\`\`\`/'''/g"; echo '```'; }
 
@@ -450,9 +488,30 @@ pass() {
   : > "$body"; : > "$LOGS/failed.now"; : > "$LOGS/unproven"
   checkout "$HEAD_SHA"
 
-  if build "$LOGS/build.log" || build "$LOGS/build-again.log"; then
-    [ ! -f "$LOGS/build-again.log" ] || echo "$(date -u +%FT%TZ) $HEAD_SHA build the whole solution" >> "$W/flaky.log"
-    publish "$HEAD_SHA" || unsent=2
+  local built=0 rc1 line
+  if build "$LOGS/build.log"; then built=1
+  else
+    rc1=$BUILD_RC
+    if build "$LOGS/build-again.log"; then
+      built=1
+      echo "$(date -u +%FT%TZ) $HEAD_SHA build the whole solution" >> "$W/flaky.log"
+    else
+      line=$(first_error "$LOGS/build.log")
+      if computer_error "$rc1" "$LOGS/build.log" || computer_error "$BUILD_RC" "$LOGS/build-again.log" \
+        || [ "$line" != "$(first_error "$LOGS/build-again.log")" ]; then
+        say "this computer can't build ${HEAD_SHA:0:12}: ${line:-no error line}" >&2
+        note_no_build "This computer can't build" "$line"
+        exit 75
+      fi
+    fi
+  fi
+  if [ "$built" = 1 ]; then
+    line=$(git -C "$TREE" status --porcelain)
+    if [ -n "$line" ]; then
+      say "the build changed files, so main-builds stays: $line" >&2
+      note_no_build "The build changed files of the tree, so main-builds stays behind" "$line"
+      git -C "$TREE" checkout -qf && git -C "$TREE" clean -qfd
+    else publish "$HEAD_SHA" || unsent=2; fi
     [ -z "$BASE" ] || mapfile -t ran < <(affected "$BASE" "$HEAD_SHA")
     for dir in "${ran[@]}"; do
       say "test $dir"
@@ -508,17 +567,21 @@ pass() {
     } >> "$body"
   done
 
-  # nothing proven and something failed: a fault of the computer. A test that stays so is taken as known at the third pass,
-  # so it doesn't stop the loop for good. A build never is.
+  # nothing proven and something failed: a fault of the computer. A test that was so in the two passes before this one too is
+  # taken as known, so it doesn't stop the loop for good. A build never is.
   if [ -s "$LOGS/unproven" ] && [ ! -s "$body" ]; then
     local why
     why="no proof that main fails: $(head -1 "$LOGS/unproven" | tr '\t' ' ') (base ${BASE:0:12})"
-    if grep -q '^build	' "$LOGS/unproven" || [ -z "$BASE" ] || [ "$(cat "$W/faults" 2> /dev/null || echo 0)" -lt 2 ]; then
+    awk -F'\t' 'NR == FNR { seen[$1 FS $2] = $3; next } { print $1 FS $2 FS seen[$1 FS $2] + 1 }' \
+      <(cat "$W/unproven.tsv" 2> /dev/null; printf '\n') "$LOGS/unproven" > "$LOGS/counted"
+    cp "$LOGS/counted" "$W/unproven.tsv"
+    if [ -z "$BASE" ] || awk -F'\t' '$1 == "build" || $3 < 3 { young = 1 } END { exit !young }' "$LOGS/counted"; then
       fault "$why"
     fi
     note_fault "$why, taken as known"
     cat "$LOGS/unproven" >> "$LOGS/failed.now"
   fi
+  rm -f "$W/unproven.tsv"
 
   # a raised view version must have been free on main before its merge; each merge is asked once
   viewed=$(cat "$W/viewed" 2> /dev/null)
