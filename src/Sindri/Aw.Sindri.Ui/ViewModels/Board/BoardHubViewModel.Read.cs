@@ -131,6 +131,9 @@ internal sealed partial class BoardHubViewModel
             nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents), nameof(RepoPillText), nameof(HasRepoPill));
     }
 
+    /// <summary>True when the "PRs left behind" pill shows.</summary>
+    public bool ShowsRadarPill => !ShowsConnect;
+
     private void Show(ComposedBoardView composed)
     {
         (IsReading, IsFailed, IsEmpty, FailedText) = (false, false, false, string.Empty);
