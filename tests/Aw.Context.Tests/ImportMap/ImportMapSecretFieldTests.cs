@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
+using Aw.Context.Core.Map;
 using Aw.Context.Core.Overrides;
 using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Engine;
@@ -82,15 +83,48 @@ public sealed class ImportMapSecretFieldTests : IDisposable
         var (list, field) = (place[..at], place[(at + 1)..]);
         var (changed, index) = list switch
         {
-            "nodes" => (map with { Nodes = [.. map.Nodes, Node(field)] }, map.Nodes.Count),
-            "edges" => (map with { Edges = [.. map.Edges ?? [], Edge(field)] }, map.Edges?.Count ?? 0),
-            "aliases" => (map with { Aliases = [.. map.Aliases ?? [], Alias(field)] }, map.Aliases?.Count ?? 0),
-            "decisions" => (map with { Decisions = [.. map.Decisions ?? [], Decision(field)] }, map.Decisions?.Count ?? 0),
-            "orphaned" => (map with { Orphaned = [.. map.Orphaned ?? [], Maps.Key($"code:src/{FakeScrubber.Secret}.ts")] }, map.Orphaned?.Count ?? 0),
-            _ => (map with { Overrides = [.. map.Overrides ?? [], Override(field)] }, map.Overrides?.Count ?? 0),
+            "nodes" or "edges" => InGraph(map, list, field),
+            _ => Beside(map, list, field),
         };
         _world.Reader.Put(BadPath, changed, $"planted {place}");
         return string.Create(CultureInfo.InvariantCulture, $"{list}[{index}].{Named(field)}");
+    }
+
+    private static (MapDocument Map, int Index) InGraph(MapDocument map, string list, string field)
+    {
+        if (list == "nodes")
+        {
+            var (nodes, at) = With(map.Nodes, Node(field));
+            return (map with { Nodes = nodes }, at);
+        }
+
+        var (edges, index) = With(map.Edges, Edge(field));
+        return (map with { Edges = edges }, index);
+    }
+
+    private static (MapDocument Map, int Index) Beside(MapDocument map, string list, string field)
+    {
+        switch (list)
+        {
+            case "aliases":
+                var (aliases, alias) = With(map.Aliases, Alias(field));
+                return (map with { Aliases = aliases }, alias);
+            case "decisions":
+                var (decisions, decision) = With(map.Decisions, Decision(field));
+                return (map with { Decisions = decisions }, decision);
+            case "orphaned":
+                var (orphaned, key) = With(map.Orphaned, Maps.Key($"code:src/{FakeScrubber.Secret}.ts"));
+                return (map with { Orphaned = orphaned }, key);
+            default:
+                var (overrides, row) = With(map.Overrides, Override(field));
+                return (map with { Overrides = overrides }, row);
+        }
+    }
+
+    private static (IReadOnlyList<T> Items, int Index) With<T>(IReadOnlyList<T>? items, T planted)
+    {
+        List<T> all = [.. items ?? [], planted];
+        return (all, all.Count - 1);
     }
 
     private static string Named(string field) => field.StartsWith("attributes", StringComparison.Ordinal) ? "attributes" : field;
