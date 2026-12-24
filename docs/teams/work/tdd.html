@@ -613,7 +613,7 @@ settings:
 <h2>Code changes</h2>
 <table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>Features/Boards/StartBoardCard/</code> (new)</td><td><code>POST /sindri/board-cards/start</code> with <code>card</code> and <code>requestId</code></td></tr><tr><td><code>Ui/ViewModels/Board/BoardHubViewModel.Actions.cs:156</code></td><td>calls it. No item is made</td></tr><tr><td><code>Ui/ViewModels/Board/BoardCardQuickActionResolver.cs:6</code></td><td>the button names what is missing: repo, workflow or agent</td></tr><tr><td><code>Host/Mcp/BoardTools.cs</code></td><td><code>board_card_start</code>, for the home Mate and a person. A card's own agent is refused</td></tr></tbody></table>
 <h2>Graph context</h2>
-<p>There is one way to start an agent: the workflow of a column. The seat of L4 holds the card, so a second press starts nothing. Reference in Clawban, read at <code>aba9edb</code>: <code>rust/crates/clawban-engine/src/monitor/start/mod.rs</code>. Take the behaviour, never the code or the texts.</p>
+<p>There is one way to start an agent: the workflow of a column. The seat of L4 holds the card, so a second press starts nothing. On the calm card (W32), Start is the one button of a card that has not started. Reference in Clawban, read at <code>aba9edb</code>: <code>rust/crates/clawban-engine/src/monitor/start/mod.rs</code>. Take the behaviour, never the code or the texts.</p>
 <h2>Tests</h2>
 <ul><li>Two_presses_start_one_agent: <b>first failing test</b></li><li>Column_without_a_workflow_is_refused_and_the_card_stays</li><li>Hands_off_card_is_refused</li><li>Restart_after_the_move_starts_no_second_run</li><li>Card_agent_cannot_start_another_card</li></ul>
 <h2>Needs from other PRs</h2>
@@ -708,7 +708,7 @@ settings:
 <h2>Code changes</h2>
 <table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>Features/Boards/BoardLinearProjectSync.cs:23</code></td><td>keeps the parent of each issue</td></tr><tr><td><code>Core/Boards/</code></td><td>the count: done and all, without the canceled ones</td></tr><tr><td><code>Ui/Views/Board/</code></td><td>the line on the card, and the children in the panel</td></tr></tbody></table>
 <h2>Graph context</h2>
-<p>The parent is changed in the issue sheet, as today. There is no second parent field. Reference in Clawban, read at <code>aba9edb</code>: <code>rust/crates/clawban-domain/src/subtask/mod.rs</code>. Take the behaviour, never the code or the texts.</p>
+<p>The parent is changed in the issue sheet, as today. There is no second parent field. On the calm card (W32), &quot;3 of 5 done&quot; is one quiet line under the title. Reference in Clawban, read at <code>aba9edb</code>: <code>rust/crates/clawban-domain/src/subtask/mod.rs</code>. Take the behaviour, never the code or the texts.</p>
 <h2>Tests</h2>
 <ul><li>Parent_counts_its_children_without_the_canceled: <b>first failing test</b></li><li>Child_on_another_board_counts</li><li>Parent_outside_this_board_shows_its_key</li><li>All_done_does_not_move_the_parent</li></ul>
 <h2>Needs from other PRs</h2>
