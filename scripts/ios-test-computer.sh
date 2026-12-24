@@ -206,22 +206,57 @@ prepare() {
   for p in security open osascript ssh gh caffeinate terminal-notifier rex; do
     printf '#!/bin/sh\necho "%s: not on the test computer" >&2\nexit 1\n' "$p" > "$DIR/bin/$p"
   done
+  # Writes one message and its answer into a transcript, as lines that Sindri reads from Claude Code. The texts are data only.
+  cat > "$DIR/bin/stand-in-transcript" <<'PERL'
+#!/usr/bin/perl
+# stand-in-transcript <file> <working folder> <your message> <answer>
+use strict; use warnings;
+use Encode qw(decode); use JSON::PP; use POSIX qw(strftime);
+my ($file, @texts) = @ARGV;
+my ($cwd, $you, $answer) = map { decode('UTF-8', $_) } @texts;
+my $json = JSON::PP->new->utf8->canonical;
+my $at = strftime('%Y-%m-%dT%H:%M:%SZ', gmtime);
+open my $out, '>>', $file or die "$file: $!\n";
+for (['user', $you], ['assistant', [{ type => 'text', text => $answer }]]) {
+  my ($role, $content) = @$_;
+  print $out $json->encode({ type => $role, timestamp => $at, cwd => $cwd, message => { role => $role, content => $content } }), "\n";
+}
+close $out or die "$file: $!\n";
+PERL
   for p in $STANDINS; do
     cat > "$DIR/bin/$p" <<STUB
 #!/bin/bash
-# A stand-in: it calls no model. It repeats what is typed to it.
+# A stand-in: it calls no model. It repeats what is typed to it; claude also writes it into a transcript.
 case "\${1:-}" in --version | -v) echo "0.0.0 (stand-in)"; exit 0 ;; esac
 # In a terminal it takes the agent's process name and reports through the toolkit's hook, so the phone's Wall lists it.
 if [ -t 0 ]; then
   [ "\${AW_STAND_IN:-}" = 1 ] || AW_STAND_IN=1 exec -a $p /bin/bash "\$0" "\$@"
-  : > "\$TMPDIR/stand-in-\$\$.jsonl"
+  id="stand-in-\$\$" transcript="\${TMPDIR:-\$HOME}/stand-in-\$\$.jsonl"
+  if [ $p = claude ]; then
+    # The Mate names its conversation. Sindri finds the transcript by that name under .claude/projects.
+    flag=""
+    for arg in "\$@"; do
+      case "\$flag" in --session-id | --resume) case "\$arg" in "" | *[!A-Za-z0-9-]*) ;; *) id="\$arg" ;; esac ;; esac
+      flag="\$arg"
+    done
+    mkdir -p "\$HOME/.claude/projects/stand-in"
+    transcript="\$HOME/.claude/projects/stand-in/\$id.jsonl"
+  fi
+  : >> "\$transcript"
   for event in SessionStart UserPromptSubmit; do
-    printf '{"session_id":"stand-in-%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$\$" "\$event" "\$PWD" "\$TMPDIR/stand-in-\$\$.jsonl" |
+    printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$event" "\$PWD" "\$transcript" |
       AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
   done
 fi
 echo "stand-in $p: type a line"
-while IFS= read -r line; do echo "stand-in $p got: \$line"; done
+# In a terminal read -e takes key by key: else macOS cuts a line at 1024 bytes. It needs the locale for more than ASCII.
+edit=""
+[ ! -t 0 ] || { edit=-e; export LC_ALL=en_US.UTF-8; }
+while IFS= read -r \$edit line; do
+  [ $p != claude ] || [ ! -t 0 ] || [ -z "\$line" ] ||
+    $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" "I got your message. I am a stand-in, so I do nothing with it."
+  echo "stand-in $p got: \$line"
+done
 STUB
   done
   # A small script and not a link: nothing done to the folder can then reach the owner's program.
