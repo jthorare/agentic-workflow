@@ -1,0 +1,321 @@
+#!/usr/bin/env bash
+# scripts/ios-test-computer.sh — a test computer for the phone app in the simulator, on this Mac: a separate Sindri with its
+# own home, ports and tmux folder, and its own ssh server on 127.0.0.1. Stand-in agents only. How to use it: docs/ios/mac-box.md.
+#
+#   scripts/ios-test-computer.sh start    start it (a second start says it already runs)
+#   scripts/ios-test-computer.sh status   what runs and how to reach it: exit 0 all of it runs, 1 not
+#   scripts/ios-test-computer.sh stop     end what start started and remove its folder
+#
+# All of it is in one folder: IOS_TEST_DIR (default ~/.agentic-workflow/teams/mac/test-computer). Ports: IOS_TEST_PORT 7520,
+# IOS_TEST_REMOTE_PORT 7521, IOS_TEST_SSH_PORT 7522. The build: IOS_TEST_SINDRI (default this checkout's debug build).
+# It never uses the owner's Sindri home or ports, ~/.ssh, Remote Login or sudo. Every process gets an environment built from
+# nothing (env -i): no token, key or ssh agent of the owner, and no model program on its PATH.
+# It is not a sandbox: whoever holds a key in the folder's authorized_keys has a shell as this user.
+# Exit: 0 ok, 1 it could not start or stop, or (status) does not run, 2 refused or bad arguments.
+# Test hooks (scripts/tests/ios-test-computer.test.sh): IOS_TEST_SSHD, IOS_TEST_SSH. macOS bash 3.2.
+set -uo pipefail
+umask 077
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+SINDRI="${IOS_TEST_SINDRI:-$ROOT/artifacts/bin/Aw.Sindri.Host/debug/sindri}"
+SSHD="${IOS_TEST_SSHD:-/usr/sbin/sshd}"
+SSH="${IOS_TEST_SSH:-/usr/bin/ssh}"
+PORT="${IOS_TEST_PORT:-7520}"
+REMOTE_PORT="${IOS_TEST_REMOTE_PORT:-7521}"
+SSH_PORT="${IOS_TEST_SSH_PORT:-7522}"
+# The owner's and the teams' ports.
+TAKEN="7410 7411 7480 7481 7482 7491 7492"
+MARK=".ios-test-computer"
+STANDINS="claude codex cursor-agent agy gemini ollama"
+
+say() { echo "ios-test-computer: $*"; }
+refuse() { echo "ios-test-computer: $*" >&2; exit 2; }
+
+# The folder as the disk has it: links and relative parts resolved, also when its last parts don't exist yet.
+canon() {
+  local path="$1" rest="" hops=0 target
+  case "$path" in /*) ;; *) path="$PWD/$path" ;; esac
+  case "/$path/" in */../*) return 1 ;; esac
+  while [ ! -d "$path" ]; do
+    if [ -L "$path" ]; then
+      hops=$((hops + 1)); [ "$hops" -le 16 ] || return 1
+      target="$(readlink "$path")"
+      case "$target" in /*) path="$target" ;; *) path="$(dirname "$path")/$target" ;; esac
+      case "/$path/" in */../*) return 1 ;; esac
+      continue
+    fi
+    [ ! -e "$path" ] || return 1
+    rest="/$(basename "$path")$rest"
+    path="$(dirname "$path")"
+  done
+  path="$(cd -P "$path" && pwd -P)" || return 1
+  echo "${path%/}$rest"
+}
+
+# 0 when $1 is $2, lies in it or holds it. -ef compares the folders themselves, so another spelling is the same folder.
+overlaps() {
+  local a b low_a low_b
+  low_a="$(tr '[:upper:]' '[:lower:]' <<< "$1")" low_b="$(tr '[:upper:]' '[:lower:]' <<< "$2")"
+  case "$low_a/" in "$low_b"/*) return 0 ;; esac
+  case "$low_b/" in "$low_a"/*) return 0 ;; esac
+  a="$1"; while [ "$a" != / ]; do [ "$a" -ef "$2" ] && return 0; a="$(dirname "$a")"; done
+  b="$2"; while [ "$b" != / ]; do [ "$b" -ef "$1" ] && return 0; b="$(dirname "$b")"; done
+  return 1
+}
+
+# Sets DIR, or refuses.
+folder() {
+  local asked="${IOS_TEST_DIR:-$HOME/.agentic-workflow/teams/mac/test-computer}" home owner real
+  DIR="$(canon "$asked")" || refuse "can't use the folder $asked (no '..', no file, no link that goes nowhere)"
+  case "$DIR" in *[[:space:]\'\"\\\$\`]*) refuse "the folder path may not hold a space or a quote: $DIR" ;; esac
+  # shellcheck disable=SC2046 # one word
+  real="$(eval echo "~$(id -un)")"
+  for home in "${AW_SINDRI_HOME:-}" "${AW_STATE_DIR:+$AW_STATE_DIR/sindri-app}" "$HOME/.agentic-workflow/sindri-app" "$real/.agentic-workflow/sindri-app" "$HOME/.ssh" "$real/.ssh"; do
+    [ -n "$home" ] || continue
+    owner="$(canon "$home")" || owner="$home"
+    ! overlaps "$DIR" "$owner" || refuse "refused: $asked is, holds or lies in the owner's $home"
+  done
+  if [ -e "$DIR" ] && [ -n "$(ls -A "$DIR")" ]; then
+    [ "$(cat "$DIR/$MARK" 2> /dev/null)" = "$DIR" ] || refuse "refused: $DIR has files this script did not make"
+  fi
+}
+
+started_at() { LC_ALL=C ps -o lstart= -p "$1" 2> /dev/null | sed 's/ *$//'; }
+record() { local at; at="$(started_at "$1")"; [ -z "$at" ] || echo "$1|$at|$2" >> "$DIR/pids"; }
+# 0 when the recorded process is still the one that was started: same pid and same start time.
+ours() { [ -n "$1" ] && [ -n "$2" ] && [ "$(started_at "$1")" = "$2" ]; }
+# The pid of a live process of this role.
+running() {
+  local pid at role
+  [ -f "$DIR/pids" ] || return 1
+  while IFS='|' read -r pid at role; do
+    [ "$role" = "$1" ] && ours "$pid" "$at" && { echo "$pid"; return 0; }
+  done < "$DIR/pids"
+  return 1
+}
+# Every process below this one.
+below() { local c; for c in $(ps -axo pid=,ppid= | awk -v p="$1" '$2 == p { print $1 }'); do echo "$c"; below "$c"; done; }
+
+# Ends the test computer's processes and nothing else. 1 when one of them is still alive.
+end_all() {
+  local pid at role all="" sock alive
+  [ ! -x "$DIR/bin/sindri" ] || [ ! -f "$DIR/s/control.json" ] || "$DIR/bin/sindri" stop > "$DIR/log/stop.log" 2>&1 || true
+  # tmux servers are known by their socket, and only sockets inside the folder are asked.
+  if command -v tmux > /dev/null; then
+    while IFS= read -r sock; do tmux -S "$sock" kill-server 2> /dev/null || true; done < <(find "$DIR" -type s 2> /dev/null)
+  fi
+  if [ -f "$DIR/pids" ]; then
+    while IFS='|' read -r pid at role; do
+      ours "$pid" "$at" || continue
+      for alive in "$pid" $(below "$pid"); do all="$all$alive|$(started_at "$alive")"$'\n'; done
+    done < "$DIR/pids"
+  fi
+  for sig in TERM KILL; do
+    alive=0
+    while IFS='|' read -r pid at; do ours "$pid" "$at" && { kill -"$sig" "$pid" 2> /dev/null; alive=1; }; done <<< "$all"
+    [ "$alive" = 1 ] || return 0
+    sleep 2
+  done
+  while IFS='|' read -r pid at; do ! ours "$pid" "$at" || { say "process $pid did not end" >&2; return 1; }; done <<< "$all"
+}
+
+# The fixed environment of every process of the test computer, as NAME=value lines.
+environment() {
+  local dotnet="" d
+  for d in "${DOTNET_ROOT:-}" "$HOME/.dotnet" /usr/local/share/dotnet /usr/share/dotnet; do
+    ! ls -d "$d"/shared/Microsoft.NETCore.App/10.* > /dev/null 2>&1 || { dotnet="$d"; break; }
+  done
+  cat <<ENV
+HOME=$DIR/home
+PATH=$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin
+SHELL=/bin/bash
+TERM=xterm-256color
+LANG=en_US.UTF-8
+TMPDIR=$DIR/tmp
+USER=$(id -un)
+LOGNAME=$(id -un)
+DOTNET_ROOT=$dotnet
+DOTNET_CLI_TELEMETRY_OPTOUT=1
+AW_SINDRI_HOME=$DIR/s
+AW_SINDRI_PORT=$PORT
+AW_SINDRI_REMOTE_PORT=$REMOTE_PORT
+AW_STATE_DIR=$DIR/state
+AW_SINDRI_APP_NO_MCP=1
+AW_TOOLKIT=$ROOT
+TMUX_TMPDIR=$DIR/s/tmux
+GIT_CONFIG_GLOBAL=$DIR/home/.gitconfig
+GIT_CONFIG_NOSYSTEM=1
+GIT_SSH_COMMAND=/usr/bin/false
+GIT_TERMINAL_PROMPT=0
+ENV
+}
+quoted() { local v; while IFS= read -r v; do printf " '%s'" "${v//\'/\'\\\'\'}"; done; }
+# script <file> <what follows the environment>
+script() { { echo '#!/bin/sh'; printf 'exec /usr/bin/env -i%s %s\n' "$(environment | quoted)" "$2"; } > "$1" && chmod 700 "$1"; }
+
+# Folders, stand-ins, the ssh server's keys and config. Everything is written again on each start.
+prepare() {
+  local p f
+  mkdir -p "$DIR" && chmod 700 "$DIR" && echo "$DIR" > "$DIR/$MARK" || return 1
+  mkdir -p "$DIR/bin" "$DIR/home/.ssh" "$DIR/home/work" "$DIR/s/tmux" "$DIR/state/cache/bin" "$DIR/tmp" "$DIR/log" "$DIR/ssh" || return 1
+  chmod 700 "$DIR/s/tmux" "$DIR/home/.ssh"
+  # A login shell of macOS puts /etc/paths first (path_helper), and Homebrew's folder can hold a model program. The files
+  # in the test home run after that and set PATH again.
+  for f in .bash_profile .profile .zprofile .zshrc; do
+    echo "export PATH='$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin'" > "$DIR/home/$f"
+  done
+  printf '[user]\n\tname = Test\n\temail = test@example.invalid\n[credential]\n\thelper =\n' > "$DIR/home/.gitconfig"
+  # Programs that would reach the owner: the keychain, the browser, notifications, other computers, GitHub, the Mac's sleep.
+  for p in security open osascript ssh gh caffeinate terminal-notifier; do
+    printf '#!/bin/sh\necho "%s: not on the test computer" >&2\nexit 1\n' "$p" > "$DIR/bin/$p"
+  done
+  for p in $STANDINS; do
+    cat > "$DIR/bin/$p" <<STUB
+#!/bin/bash
+# A stand-in: it calls no model. It repeats what is typed to it.
+case "\${1:-}" in --version | -v) echo "0.0.0 (stand-in)"; exit 0 ;; esac
+echo "stand-in $p: type a line"
+while IFS= read -r line; do echo "stand-in $p got: \$line"; done
+STUB
+  done
+  chmod 700 "$DIR/bin"/*
+  for p in tmux jq; do f="$(command -v "$p")" && ln -sf "$f" "$DIR/bin/$p"; done
+  script "$DIR/bin/sindri" "'$SINDRI' \"\$@\""
+  # What sshd runs for every command of a connection. $SSH_ORIGINAL_COMMAND is what the client asked for.
+  script "$DIR/ssh/command" 'SSH_CONNECTION="$SSH_CONNECTION" /bin/sh -c "$SSH_ORIGINAL_COMMAND"'
+  [ -f "$DIR/ssh/host_key" ] || ssh-keygen -q -t ed25519 -N '' -C test-computer -f "$DIR/ssh/host_key" || return 1
+  [ -f "$DIR/home/.ssh/authorized_keys" ] || : > "$DIR/home/.ssh/authorized_keys"
+  cat > "$DIR/ssh/sshd_config" <<CONF
+Port $SSH_PORT
+ListenAddress 127.0.0.1
+HostKey $DIR/ssh/host_key
+PidFile none
+AuthorizedKeysFile $DIR/home/.ssh/authorized_keys
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+StrictModes no
+AllowTcpForwarding local
+PermitOpen 127.0.0.1:$REMOTE_PORT
+AllowStreamLocalForwarding no
+AllowAgentForwarding no
+X11Forwarding no
+PermitTunnel no
+PermitTTY no
+PermitUserRC no
+PermitUserEnvironment no
+ForceCommand $DIR/ssh/command
+LogLevel VERBOSE
+CONF
+  # Only the pinned Temporal program comes from the real state folder.
+  for f in "${AW_STATE_DIR:-$HOME/.agentic-workflow}"/cache/bin/temporal-*; do
+    [ ! -d "$f" ] || [ -e "$DIR/state/cache/bin/$(basename "$f")" ] || ln -s "$f" "$DIR/state/cache/bin/"
+  done
+  # The Wall shows the sessions of this home's tmux folder only.
+  printf '{"schema":1,"sessions":{"scope":"own"}}\n' > "$DIR/state/launcher.json"
+}
+
+# wait_for <seconds> <command...>
+wait_for() { local n=$(($1 * 5)); shift; while [ "$n" -gt 0 ]; do "$@" && return 0; sleep 0.2; n=$((n - 1)); done; return 1; }
+answers() { (exec 3<> "/dev/tcp/127.0.0.1/$1") 2> /dev/null; }
+listening() { "$DIR/bin/sindri" remote status --json 2> /dev/null | grep -Eq '"listening": *true'; }
+# Starts a program in its own session, so that it outlives this shell, and records it.
+background() { # <role> <log> <command...>
+  local role="$1" log="$2"; shift 2
+  /usr/bin/perl -e 'use POSIX "setsid"; setsid(); exec @ARGV or die "$!"' "$@" < /dev/null >> "$log" 2>&1 &
+  record "$!" "$role"
+}
+
+# Fails the start: what it started is ended, the folder stays for its logs.
+fail() { say "$*" >&2; end_all; : > "$DIR/pids"; say "logs are in $DIR/log; 'stop' removes the folder" >&2; exit 1; }
+
+check_ssh() {
+  local lsof sshd="$1" wide
+  # Loopback only: ask the system what the server really listens on.
+  lsof="$(command -v lsof || echo /usr/sbin/lsof)"
+  if [ -x "$lsof" ]; then
+    wide="$("$lsof" -nP -a -p "$sshd" -iTCP -sTCP:LISTEN 2> /dev/null | awk 'NR > 1 { print $9 }' | grep -vx "127.0.0.1:$SSH_PORT")"
+    [ -z "$wide" ] || fail "the ssh server listens beyond loopback ($wide); stopped"
+  fi
+  # A real login with a key made for this check, taken out again after it.
+  [ -f "$DIR/ssh/check_key" ] || ssh-keygen -q -t ed25519 -N '' -C check -f "$DIR/ssh/check_key" || fail "ssh-keygen failed"
+  cp "$DIR/home/.ssh/authorized_keys" "$DIR/ssh/authorized_keys.kept"
+  cat "$DIR/ssh/check_key.pub" >> "$DIR/home/.ssh/authorized_keys"
+  "$SSH" -F /dev/null -p "$SSH_PORT" -i "$DIR/ssh/check_key" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \
+    -o ConnectTimeout=10 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$DIR/ssh/known_hosts" -o StrictHostKeyChecking=accept-new \
+    "$(id -un)@127.0.0.1" "sindri remote status --json" > "$DIR/log/ssh-check.log" 2>&1
+  local rc=$?
+  cp "$DIR/ssh/authorized_keys.kept" "$DIR/home/.ssh/authorized_keys"
+  [ "$rc" = 0 ] && grep -Eq '"listening": *true' "$DIR/log/ssh-check.log" ||
+    fail "macOS refused the ssh server's login or its command (see $DIR/log/sshd.log and ssh-check.log). Remote Login stays off."
+}
+
+# One terminal with a stand-in in it, so the Wall has something to read and type into.
+stand_in_terminal() {
+  command -v tmux > /dev/null || return 0
+  local socket="$DIR/s/tmux/tmux-$(id -u)/stand-in"
+  if [ "${#socket}" -gt 103 ]; then say "no stand-in terminal: the tmux socket path is over 103 characters"; return 0; fi
+  # shellcheck disable=SC2046 # one assignment a line, and no line holds a space outside its quotes
+  eval "/usr/bin/env -i$(environment | quoted) '$DIR/bin/tmux' -f /dev/null -L stand-in new-session -d -s stand-in -x 60 -y 30 -c '$DIR/home/work' '$DIR/bin/claude'" \
+    >> "$DIR/log/tmux.log" 2>&1 || say "no stand-in terminal (see $DIR/log/tmux.log)"
+}
+
+start() {
+  local p
+  if running serve > /dev/null && running sshd > /dev/null; then say "already running"; status; return; fi
+  [ -z "$(running serve || running sshd)" ] || { say "it runs only in part: run 'stop' first" >&2; return 1; }
+  for p in "$PORT" "$REMOTE_PORT" "$SSH_PORT"; do
+    case " $TAKEN " in *" $p "*) refuse "port $p belongs to the owner's or a team's Sindri" ;; esac
+    ! answers "$p" || refuse "port $p is in use"
+  done
+  [ -x "$SINDRI" ] || refuse "no build at $SINDRI: run  heavy --light dotnet build src/Sindri/Aw.Sindri.Host  in $ROOT"
+  # One start at a time.
+  mkdir -p "$DIR" && echo "$DIR" > "$DIR/$MARK" && mkdir "$DIR/starting" 2> /dev/null || refuse "another start runs (or remove $DIR/starting)"
+  trap 'rmdir "$DIR/starting" 2> /dev/null' EXIT
+  prepare || { say "could not make $DIR" >&2; return 1; }
+  : > "$DIR/pids"
+  [ -f "$DIR/s/profile.yaml" ] || "$DIR/bin/sindri" profile init > "$DIR/log/profile.log" 2>&1 || fail "profile init failed"
+  # The test computer lets the Mac sleep as usual.
+  "$DIR/bin/sindri" profile set remote.stayAwake false >> "$DIR/log/profile.log" 2>&1 || fail "profile set failed"
+  background serve "$DIR/log/serve.log" "$DIR/bin/sindri" serve
+  wait_for 90 listening || fail "the test Sindri's remote port never opened (see $DIR/log/serve.log)"
+  p="$(sed -n 's/.*"temporal" *: *{[^}]*"pid" *: *\([0-9]*\).*/\1/p' "$DIR/s/control.json" 2> /dev/null)"
+  [ -z "$p" ] || record "$p" temporal
+  # shellcheck disable=SC2086 # the words of the env line
+  background sshd "$DIR/log/sshd.log" /usr/bin/env -i HOME="$DIR/home" PATH=/usr/bin:/bin "$SSHD" -D -f "$DIR/ssh/sshd_config" -E "$DIR/log/sshd.log"
+  sleep 1
+  p="$(running sshd)" && wait_for 10 answers "$SSH_PORT" || fail "macOS refused the ssh server (see $DIR/log/sshd.log). Remote Login stays off."
+  check_ssh "$p"
+  stand_in_terminal
+  say "started"
+  status
+}
+
+status() {
+  local rc=0 p
+  for p in serve sshd; do
+    if running "$p" > /dev/null; then say "$p runs (pid $(running "$p"))"; else say "$p does not run"; rc=1; fi
+  done
+  [ "$rc" = 0 ] || return 1
+  listening || { say "the remote port is closed"; return 1; }
+  cat <<INFO
+In the phone app, add a computer:  host 127.0.0.1  port $SSH_PORT  user $(id -un)
+Then add the app's key line to:    $DIR/home/.ssh/authorized_keys
+Sindri commands on it:             $DIR/bin/sindri <command>   (port $PORT, remote port $REMOTE_PORT)
+INFO
+}
+
+stop() {
+  [ -f "$DIR/$MARK" ] || { say "nothing to stop"; return 0; }
+  mkdir -p "$DIR/log"
+  end_all || { say "the folder stays: $DIR" >&2; return 1; }
+  rm -rf "$DIR" || return 1
+  say "stopped, and removed $DIR"
+}
+
+case "${1:-}" in
+  start | status | stop) [ $# = 1 ] || refuse "one argument: start, status or stop"; folder; "$1" ;;
+  -h | --help) sed -n '2,/^set /p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
+  *) refuse "usage: scripts/ios-test-computer.sh start|status|stop" ;;
+esac
