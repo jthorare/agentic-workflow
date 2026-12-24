@@ -19,7 +19,13 @@ public sealed record MissionRow(MissionId Id, string Repo, string Goal, MissionS
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardId? Board { get; init; }
 
-    /// <summary>The most stages that run at once; null for no limit.</summary>
+    /// <summary>
+    /// The revision that waits for the owner while the mission is <see cref="MissionState.Replanning"/>; null otherwise. Approve accepts it; Resume does not.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ProposedRevision { get; init; }
+
+    /// <summary>The mission's own cap on stages that run at once, set at import ('import --cap'). It only lowers the box's cap of 2. Null when none was set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Cap { get; init; }
 

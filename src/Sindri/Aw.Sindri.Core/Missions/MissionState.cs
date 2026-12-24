@@ -1,9 +1,10 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Json;
 
 namespace Aw.Sindri.Core.Missions;
 
 /// <summary>Where a mission stands.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<MissionState>))]
+[JsonConverter(typeof(StrictEnumConverter<MissionState>))]
 public enum MissionState
 {
     /// <summary>Its plan is being made.</summary>
@@ -18,11 +19,11 @@ public enum MissionState
     [JsonStringEnumMemberName("building")]
     Building,
 
-    /// <summary>Nothing starts and nothing merges until it is resumed.</summary>
+    /// <summary>Nothing starts and nothing merges until it is resumed. Resume accepts it.</summary>
     [JsonStringEnumMemberName("paused")]
     Paused,
 
-    /// <summary>The plan changed and the new revision waits for review.</summary>
+    /// <summary>The plan changed and the new revision waits for review. Approve accepts it; Resume does not.</summary>
     [JsonStringEnumMemberName("replanning")]
     Replanning,
 

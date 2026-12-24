@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Missions;
 namespace Aw.Sindri.Features.Missions;
 
-/// <summary>Sets who merges. At most one of <paramref name="Stage"/> and <paramref name="Wave"/>; neither means every stage that has not merged.</summary>
+/// <summary>Sets who merges, for one stage or for one wave: exactly one of <paramref name="Stage"/> and <paramref name="Wave"/>.</summary>
 /// <param name="Mission">The mission's id.</param>
 /// <param name="Version">The version the caller saw.</param>
 /// <param name="Merge">Who merges.</param>

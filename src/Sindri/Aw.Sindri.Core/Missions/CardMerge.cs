@@ -1,9 +1,10 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Json;
 
 namespace Aw.Sindri.Core.Missions;
 
 /// <summary>Who merges a card's pull request.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<CardMerge>))]
+[JsonConverter(typeof(StrictEnumConverter<CardMerge>))]
 public enum CardMerge
 {
     /// <summary>The owner.</summary>

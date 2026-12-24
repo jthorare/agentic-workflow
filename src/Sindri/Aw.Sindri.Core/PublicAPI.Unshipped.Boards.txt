@@ -14,6 +14,8 @@ Aw.Sindri.Core.Missions.MissionRow.Board.get -> Aw.Sindri.Core.Ids.BoardId?
 Aw.Sindri.Core.Missions.MissionRow.Board.init -> void
 Aw.Sindri.Core.Missions.MissionRow.Cap.get -> int?
 Aw.Sindri.Core.Missions.MissionRow.Cap.init -> void
+Aw.Sindri.Core.Missions.MissionRow.ProposedRevision.get -> int?
+Aw.Sindri.Core.Missions.MissionRow.ProposedRevision.init -> void
 Aw.Sindri.Core.Missions.MissionRow.Deconstruct(out Aw.Sindri.Core.Ids.MissionId Id, out string! Repo, out string! Goal, out Aw.Sindri.Core.Missions.MissionState State, out int Revision, out long Version, out int Merged, out int Total, out int NeedsYou) -> void
 Aw.Sindri.Core.Missions.MissionRow.Equals(Aw.Sindri.Core.Missions.MissionRow? other) -> bool
 Aw.Sindri.Core.Missions.MissionRow.Goal.get -> string!

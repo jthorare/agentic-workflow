@@ -1,9 +1,10 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Json;
 
 namespace Aw.Sindri.Core.Missions;
 
 /// <summary>Where one stage of a mission stands.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<MissionStageState>))]
+[JsonConverter(typeof(StrictEnumConverter<MissionStageState>))]
 public enum MissionStageState
 {
     /// <summary>A stage it needs has not merged, or it has not started yet.</summary>

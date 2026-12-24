@@ -17,5 +17,5 @@ internal static class MissionsServiceCollectionExtensions
             .AddScoped<IValidator<ResumeMissionRequest>, AcceptAllValidator<ResumeMissionRequest>>().AddCommand<ResumeMissionRequest, MissionResponse, UnbuiltOwnerMissionService<ResumeMissionRequest, MissionResponse>>()
             .AddScoped<IValidator<CancelMissionRequest>, AcceptAllValidator<CancelMissionRequest>>().AddCommand<CancelMissionRequest, MissionResponse, UnbuiltOwnerMissionService<CancelMissionRequest, MissionResponse>>()
             .AddScoped<IValidator<RetryMissionStageRequest>, AcceptAllValidator<RetryMissionStageRequest>>().AddCommand<RetryMissionStageRequest, MissionResponse, UnbuiltMissionService<RetryMissionStageRequest, MissionResponse>>()
-            .AddScoped<IValidator<SetMissionMergeRequest>, AcceptAllValidator<SetMissionMergeRequest>>().AddCommand<SetMissionMergeRequest, MissionResponse, UnbuiltMissionService<SetMissionMergeRequest, MissionResponse>>();
+            .AddScoped<IValidator<SetMissionMergeRequest>, SetMissionMergeValidator>().AddCommand<SetMissionMergeRequest, MissionResponse, UnbuiltMissionService<SetMissionMergeRequest, MissionResponse>>();
 }

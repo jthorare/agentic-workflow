@@ -31,7 +31,16 @@ public sealed class MissionContractTests
         foreach (var request in OwnersOnly().Concat(ForAll()))
         {
             var answer = await host.Http.Ask(request);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.Status);
             Assert.Contains("SND-MISSION-020", answer.Body, StringComparison.Ordinal);
+        }
+
+        // no target, both targets, a misspelt target and a number for who merges are refused before any service
+        foreach (var body in (string[])["""{"version":1,"merge":"auto"}""", """{"version":1,"merge":"auto","wave":2,"stage":"S3"}""",
+            """{"version":1,"merge":"auto","stge":"S3"}""", """{"version":1,"merge":1,"wave":2}""", """{"version":1,"merge":7,"wave":2}"""])
+        {
+            var refused = await host.Http.Ask(Put(Mission + "/merge", body, Human(token)));
+            Assert.Equal(HttpStatusCode.BadRequest, refused.Status);
         }
 
         using (AsSession())

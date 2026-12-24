@@ -19,6 +19,11 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     private static readonly Dictionary<string, string> _bodies = new(StringComparer.Ordinal)
     {
         ["/app/ticket"] = """{"path":"/sindri/sessions/claude-code/x/terminal"}""",
+        ["/sindri/missions/{}/approve"] = """{"version":1}""",
+        ["/sindri/missions/{}/pause"] = """{"version":1}""",
+        ["/sindri/missions/{}/resume"] = """{"version":1}""",
+        ["/sindri/missions/{}/cancel"] = """{"version":1}""",
+        ["/sindri/missions/{}/merge"] = """{"version":1,"merge":"me","wave":1}""",
         ["/sindri/board-cards"] = """{"board":"x","title":"t","localKey":"k"}""",
         ["/sindri/board-cards/hands-off"] = """{"card":"x","on":true}""",
         ["/sindri/board-cards/link"] = """{"card":"x","kind":"pr","reference":"o/r#1"}""",
