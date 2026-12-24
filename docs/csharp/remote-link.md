@@ -56,7 +56,7 @@ A dispose of a session or forward must return within a short limit even after th
 
 A view shows data as live in `Connected` only. iOS freezes the app when it leaves the screen, and a frozen ssh session can die without a word. So `CheckingLink` covers the time from `Suspend` to the end of the first probe that began after `Resume`. An answer that was asked for before `Resume` does not count, because it may be from before the freeze. This holds for a dial that ends in that time too.
 
-After a return or a changed network the old link is asked first. When it has not answered within 1.5 seconds (`LinkRules.ReturnPatience`), a reconnect's dial starts beside it. The first that answers stays and the other is closed. The new dial never pairs, and it checks the host key and the install id as every reconnect does.
+After a return or a changed network the old link is asked first. When it has not answered within 1.5 seconds (`LinkRules.ReturnPatience`), a reconnect's dial starts beside it. The first that answers stays and the other is closed. A return or another changed network during the race, or during a reconnect's dial, gives that dial up and starts another: what runs over the old network may never answer. Dials that such an event asks for begin at least 2 seconds apart (`LinkRules.DialGap`), so a network that keeps changing makes at most 30 a minute. The phone counts another network when the names or types of the interfaces in use change; a new address or name server is left to the probe. The new dial never pairs, and it checks the host key and the install id as every reconnect does.
 
 An app that closes the link when it locks calls `Disconnect` at the lock, waits for it to end, and calls `Resume` on unlock.
 
@@ -97,7 +97,7 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 9. The phone reports a removed key only for `removed`. It signed in with that key, so `none` means that the computer takes the key from somewhere else, and that is a failure.
 10. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
 11. The remote port comes from `remotePort` in the status on every dial. No constant is used.
-12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait, and either one ends a wait that runs.
+12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait and is not counted, and either one ends a wait that runs.
 13. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
 14. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
 15. A failed `ComputerChanged` carries the old and the new install id in `LinkState.InstallChange`, and the detail names them.

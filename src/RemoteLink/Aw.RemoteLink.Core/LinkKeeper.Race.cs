@@ -3,7 +3,8 @@ namespace Aw.RemoteLink.Core;
 /// <summary>
 /// The race after a return or a changed network. The old link is asked as always. When it has not answered within <see cref="LinkRules.ReturnPatience"/>, a
 /// reconnect's dial starts beside it: the same key, host key pin and install id check, and no pairing. The first that answers stays; the other is closed
-/// before the keeper goes on, so at most one of them is ever watched.
+/// before the keeper goes on, so at most one of them is ever watched. A return or a changed network during the race gives up a dial that runs and
+/// starts another: what runs over the old network may never answer.
 /// </summary>
 internal sealed partial class LinkKeeper
 {
@@ -11,85 +12,128 @@ internal sealed partial class LinkKeeper
     private async ValueTask<WatchEnd?> Race(LiveLink live, Task<string> dropped, CancellationToken stop)
     {
         var round = box.Round;
+        _dialRound = round;
         using var asking = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var asked = Probe(live, asking.Token).AsTask();
-        RaceDial? dial = null;
+        var racers = new Racers(asked, dropped);
         try
         {
-            dial = await DialWhenLate(asked, dropped, stop).ConfigureAwait(false);
-            if (await Winner(asked, dropped, dial, stop).ConfigureAwait(false) is { } won)
+            await Run(racers, stop).ConfigureAwait(false);
+            if (racers.Won is { } won)
             {
                 // The old link goes before anyone is told the new port.
                 live.Release();
                 box.Prove(won.LocalPort, won.Round);
                 _attempt = 0;
-                dial?.Dispose();
-                dial = null;   // its link is the one to watch now; closing the dial would release it
                 return new WatchEnd(Final: null, string.Empty, Next: won);
             }
 
             var probe = asked.IsCompleted ? await asked.ConfigureAwait(false) : ProbeResult.Bad;
-            var (end, taken) = OldSaid(probe, live, round, dial);
-            dial = taken ? null : dial;
-            return end;
+            return OldSaid(probe, live, round, racers);
         }
         finally
         {
             await asking.CancelAsync().ConfigureAwait(false);
             await ((Task)asked).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            if (dial is not null)
+            if (racers.Dial is { } dial)
             {
                 await dial.Close().ConfigureAwait(false);
             }
         }
     }
 
-    // What the old link's answer means when the new one is not up. Taken: the dial goes on as the first try of the reconnect.
-    private (WatchEnd? End, bool Taken) OldSaid(ProbeResult probe, LiveLink live, int round, RaceDial? dial)
+    // Goes on until the old link has said something or a new one is up. The patience is waited for once; a later round dials without it.
+    private async ValueTask Run(Racers racers, CancellationToken stop)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var late = Task.Delay(LinkRules.ReturnPatience, environment.Clock, wait.Token);
+        var waited = false;
+        while (!racers.OldIsDone && !racers.TakeWinner())
+        {
+            var moved = await MovedBefore(_dialRound, stop, racers.Ends(waited ? null : late)).ConfigureAwait(false);
+            var due = !waited && late.IsCompletedSuccessfully;
+            waited |= due;
+            await Decide(racers, due || (moved && waited), moved, stop).ConfigureAwait(false);
+        }
+
+        await wait.CancelAsync().ConfigureAwait(false);
+    }
+
+    // After one wait of the race: a new dial, or a round that needs none because the patience still runs.
+    private async ValueTask Decide(Racers racers, bool dial, bool moved, CancellationToken stop)
+    {
+        if (racers.OldIsDone)
+        {
+            return;
+        }
+
+        if (dial)
+        {
+            await DialBeside(racers, paced: moved, stop).ConfigureAwait(false);
+        }
+        else if (moved)
+        {
+            _dialRound = box.Round;
+        }
+    }
+
+    // One dial at a time, and never one that starts with the app off the screen: the next return starts it.
+    private async ValueTask DialBeside(Racers racers, bool paced, CancellationToken stop)
+    {
+        if (racers.Dial is { } before)
+        {
+            racers.Dial = null;
+            await before.Close().ConfigureAwait(false);
+        }
+
+        _dialRound = box.Round;
+        if (!box.Suspended)
+        {
+            racers.Dial = new RaceDial(token => Redial(paced, token).AsTask(), stop);
+        }
+    }
+
+    // What the old link's answer means when no new one is up. A dial that goes on as the first try of the reconnect is taken out of the race.
+    private WatchEnd? OldSaid(ProbeResult probe, LiveLink live, int round, Racers racers)
     {
         if (probe == ProbeResult.Good)
         {
             box.Prove(live.LocalPort, round);
             _attempt = 0;
-            return (null, false);
+            return null;
         }
 
         if (Final(probe) is { } end)
         {
-            return (end, false);
+            return end;
         }
 
         // A dial that failed while the old link was still asked is no try: the first one after this has no wait.
-        var running = dial is { FailedForNow: false } ? dial : null;
-        return (new WatchEnd(Final: null, NothingAnswered, Returned: !box.Suspended, Dial: running), running is not null);
+        return new WatchEnd(Final: null, NothingAnswered, Returned: !box.Suspended, Dial: racers.HandOver());
     }
 
-    // A second tunnel only for an old one that is slow to answer, and never with the app off the screen.
-    private async ValueTask<RaceDial?> DialWhenLate(Task asked, Task dropped, CancellationToken stop)
+    // Waits for one of the tasks, or for a return or a changed network after the round with the app on the screen. True: the round has moved.
+    private async ValueTask<bool> MovedBefore(int round, CancellationToken stop, params Task[] ends)
     {
-        using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        var late = Task.Delay(LinkRules.ReturnPatience, environment.Clock, wait.Token);
-        var first = await Task.WhenAny(asked, dropped, late).ConfigureAwait(false);
-        await wait.CancelAsync().ConfigureAwait(false);
-        stop.ThrowIfCancellationRequested();
-        return first == late && !box.Suspended ? new RaceDial(token => Redial(token).AsTask(), stop) : null;
-    }
-
-    // Waits until the old link has said something or the new one is up. The old one's answer counts first: it may say that this is another computer.
-    private static async ValueTask<LiveLink?> Winner(Task asked, Task dropped, RaceDial? dial, CancellationToken stop)
-    {
-        if (dial is not null)
+        while (true)
         {
-            _ = await Task.WhenAny(asked, dropped, dial.Outcome).ConfigureAwait(false);
-            if (!asked.IsCompleted && dial.Live is { } live)
+            var kick = Volatile.Read(ref _kick);
+            stop.ThrowIfCancellationRequested();
+            if (box.Round != round && !box.Suspended)
             {
-                stop.ThrowIfCancellationRequested();
-                return live;
+                return true;
+            }
+
+            if (Array.Exists(ends, static end => end.IsCompleted))
+            {
+                return false;
+            }
+
+            _ = await Task.WhenAny([.. ends, kick.Task]).WaitAsync(stop).ConfigureAwait(false);
+            if (kick.Task.IsCompleted)
+            {
+                _ = Interlocked.CompareExchange(ref _kick, NewKick(), kick);
             }
         }
-
-        _ = await Task.WhenAny(asked, dropped).ConfigureAwait(false);
-        stop.ThrowIfCancellationRequested();
-        return null;
     }
 }

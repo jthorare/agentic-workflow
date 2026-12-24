@@ -5,7 +5,8 @@ models: src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.Race.cs src/RemoteLink/Aw.R
 The race after a return or a changed network, for one computer: the old tunnel is asked, a dial may start beside it, one of the two stays. Run it with `scripts/tlc-check.sh --witnesses specs/tla/ReturnRace`.
 
 - `OneTunnel`: while the keeper watches a link, nothing else is open or opening.
-- `NothingOpenWhenLocked`, `NoRaceDialAway`, `AnsweredOnce`: see the module.
+- `NothingOpenWhenLocked`, `NoRaceDialAway`: see the module.
+- `HungLeadsToDial`: an old tunnel that says nothing with the app on the screen gets a dial over the network as it is now. `gaps/NoDialForANewRound.cfg` is the first version of this card, which fails it.
 
-The host key and install id checks are not modelled. They are steps of the dial, and `ReturnRaceTests` covers them.
+The waits between tries, the 2 s between dials that a return or a changed network asks for, and the host key and install id checks are not modelled. The checks are steps of the dial, and `ReturnRaceTests` covers them.
 The rest of the link (calls, pairing, scripts) is `specs/tla/PhoneLink`, which does not model this race.

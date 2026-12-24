@@ -21,7 +21,7 @@ public sealed class ReturnRaceTests
         await f.Clock.Step(TimeSpan.FromMilliseconds(1));
         await LinkFixture.Eventually(() => f.Link.State == LinkState.Connected(NewPort));
 
-        Assert.True(old.Cancelled);
+        await LinkFixture.Eventually(() => old.Cancelled);
         OneTunnel(f);
     }
 
@@ -212,7 +212,7 @@ public sealed class ReturnRaceTests
         _ = f.Link.Suspend();
         _ = await f.Link.Disconnect();
 
-        Assert.True(old.Cancelled);
+        await LinkFixture.Eventually(() => old.Cancelled);
         Assert.Equal(LinkState.Idle, f.Link.State);
         Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
         Assert.Equal(f.Transport.ForwardsOpened, f.Transport.ForwardsDisposed);
@@ -317,7 +317,7 @@ public sealed class ReturnRaceTests
         _ = f.Link.NetworkChanged();
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
-        Assert.True(old.Cancelled);
+        await LinkFixture.Eventually(() => old.Cancelled);
         Assert.Equal(3, f.Transport.Opens);
         OneTunnel(f);
     }
@@ -387,7 +387,7 @@ public sealed class ReturnRaceTests
 
         _ = f.Link.NetworkChanged();
         old.Answers();
-        await again.Asked;
+        await again.Asked.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
 
         Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
     }

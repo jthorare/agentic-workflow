@@ -10,7 +10,7 @@ internal sealed class PhoneSystem : IPhoneSystem
 #pragma warning restore CA1001
 {
     private readonly NWPathMonitor _paths = new();
-    private bool _first = true;
+    private readonly NetworkShape _shape = new();
 
     /// <summary>Starts to watch the network. The answers come on the UI thread.</summary>
     internal PhoneSystem()
@@ -34,12 +34,12 @@ internal sealed class PhoneSystem : IPhoneSystem
         UIApplication.SharedApplication.OpenUrl(settings, new UIApplicationOpenUrlOptions(), completion: null);
     }
 
-    // iOS tells the path once at the start, then on each change. A path that can't be used has nothing to dial over, so only a usable one is passed on.
+    // iOS tells the path at the start and on each change of it, also one that changes nothing for a tunnel.
     private void Changed(NWPath path)
     {
-        var first = _first;
-        _first = false;
-        if (!first && path.Status == NWPathStatus.Satisfied)
+        var interfaces = new List<string>();
+        path.EnumerateInterfaces(one => interfaces.Add($"{one.Name}/{one.InterfaceType}"));
+        if (_shape.Changed(path.Status == NWPathStatus.Satisfied, interfaces))
         {
             NetworkChanged?.Invoke(this, EventArgs.Empty);
         }
