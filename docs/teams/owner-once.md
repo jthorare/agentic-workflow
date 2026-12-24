@@ -22,7 +22,7 @@ git config commit.gpgsign false &&
 git config tag.gpgsign false &&
 git fetch origin &&
 git checkout --detach origin/main &&
-bash scripts/install-external-write-guard.sh &&
+bash scripts/install-external-write-guard.sh --provider all &&
 tmux new -A -s linux "claude --permission-mode bypassPermissions 'Read docs/teams/linux/start.md and go.'" ||
 echo "Stopped. The last message above says why."
 ```
@@ -39,7 +39,7 @@ git config commit.gpgsign false &&
 git config tag.gpgsign false &&
 git fetch origin &&
 git checkout --detach origin/main &&
-bash scripts/install-external-write-guard.sh &&
+bash scripts/install-external-write-guard.sh --provider all &&
 tmux new -A -s mac "claude --permission-mode bypassPermissions 'Read docs/teams/mac/start.md and go.'" ||
 echo "Stopped. The last message above says why."
 ```
@@ -56,7 +56,7 @@ git config commit.gpgsign false &&
 git config tag.gpgsign false &&
 git fetch origin &&
 git checkout --detach origin/main &&
-bash scripts/install-external-write-guard.sh &&
+bash scripts/install-external-write-guard.sh --provider all &&
 tmux new -A -s work "claude --permission-mode bypassPermissions 'Read docs/teams/work/start.md and go.'" ||
 echo "Stopped. The last message above says why."
 ```
@@ -66,7 +66,7 @@ What each block does, in this order:
 - It stops when `gh` is signed in with another login.
 - It makes the team's own clone, `~/sindri-<team>`, about 1 GB. If the clone is there, it keeps it. Your own checkout stays as it is.
 - It gives the commits of this clone your public name and GitHub's no-reply address, and no signature. Your settings for other repos stay as they are.
-- It installs the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
+- It installs the hook that lets a team merge and comment in this repo when nobody typed. Each of Claude Code, Codex, Cursor and Antigravity that this computer has gets it. Everywhere else it still refuses, and Linear and Slack stay blocked.
 - It starts the team. If the session still runs, it only shows it.
 
 `tmux` keeps the session alive when the window closes. The session asks no permission questions, or it would stop at the first one at night (owner decision). The hooks still hold. On the first start, Claude Code may ask you once to accept this mode.
