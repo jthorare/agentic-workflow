@@ -84,10 +84,18 @@ public sealed class BuildMapSecretKeyTests : IDisposable
         Assert.Contains(draft.Graph.Nodes, n => n.Key.Value == "code:src/commands/more.ts");
     }
 
-    // why: every text field of a node and an edge, one at a time, on a map the build carries over; a new field is caught by ImportMapSecretFieldTests' property list
+    [Fact]
+    public async Task A_title_read_from_the_sources_that_holds_a_secret_is_not_saved_in_the_draft()
+    {
+        var (report, draft) = await Build("src/commands/more.ts", $$"""register({ id: "more-pane", title: "{{FakeScrubber.Secret}}" });""");
+
+        Assert.DoesNotContain(FakeScrubber.Secret, Text(draft), StringComparison.Ordinal);
+        Assert.True(report.SecretKeysDropped > 0, "nothing was counted");
+    }
+
+    // why: every field of a node and an edge that no answer cleans, one at a time, on a map the build carries over; a new field is caught by ImportMapSecretFieldTests' property list
     [Theory]
     [InlineData("node.key", false)]
-    [InlineData("node.label", false)]
     [InlineData("node.attributes", false)]
     [InlineData("node.evidence.record", true)]
     [InlineData("node.evidence.span", true)]
@@ -116,7 +124,7 @@ public sealed class BuildMapSecretKeyTests : IDisposable
 
     private static GraphNode Node(string place, NodeKey key) => new(
         key,
-        place == "node.label" ? FakeScrubber.Secret : "Planted",
+        "Planted",
         Evidence: Evidence(place, "node.evidence"),
         Attributes: place == "node.attributes" ? JsonSerializer.SerializeToElement(new[] { FakeScrubber.Secret }) : null);
 
@@ -137,9 +145,9 @@ public sealed class BuildMapSecretKeyTests : IDisposable
         return world;
     }
 
-    private async Task<(MapBuildReport Report, MapSnapshot Draft)> Build(string extraPath)
+    private async Task<(MapBuildReport Report, MapSnapshot Draft)> Build(string extraPath, string content = Registers)
     {
-        var files = new Dictionary<string, string>(MapWorld.BuildFiles, StringComparer.Ordinal) { [extraPath] = Registers };
+        var files = new Dictionary<string, string>(MapWorld.BuildFiles, StringComparer.Ordinal) { [extraPath] = content };
         var world = World(files);
         var report = (await world.Map.BuildMap(progress: null, MapWorld.HumanWith(MapWorld.OnlyFixtureRepo), MapWorld.None)).Value;
         var draft = (await world.Store.Snapshot(draft: true, MapWorld.None)).Value!;

@@ -9,4 +9,7 @@ internal sealed record TerminalServerMessage(TerminalServerKind Kind, IReadOnlyL
 {
     /// <summary>True for a `ready` that names a read-only preview (a Rex block Sindri may not type into); false for every other message.</summary>
     public bool ReadOnly { get; init; }
+
+    /// <summary>On a `ready`: true when Sindri launched the session, false for one the owner opened; null when the message does not say (teams seam 7).</summary>
+    public bool? StartedBySindri { get; init; }
 }

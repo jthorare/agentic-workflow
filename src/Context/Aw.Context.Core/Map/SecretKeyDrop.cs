@@ -28,6 +28,12 @@ internal sealed class SecretKeyDrop(IEgressScrubber egress)
     /// <returns>The extraction without the secrets (the same instance when there were none).</returns>
     public ExtractedMap Found(ExtractedMap found)
     {
+        // why: a label read from the sources is not the owner's text, and source text is scrubbed before it is stored (spec, "Stored text")
+        foreach (var node in found.Nodes.Where(n => Holds([("label", n.Label)])))
+        {
+            _ = _gone.Add(node.Key.Value);
+        }
+
         var kept = Graph(new GraphSnapshot(found.Nodes, found.Edges, [], []));
         return ReferenceEquals(kept.Nodes, found.Nodes) && ReferenceEquals(kept.Edges, found.Edges) ? found : new ExtractedMap(kept.Nodes, kept.Edges);
     }
@@ -55,7 +61,7 @@ internal sealed class SecretKeyDrop(IEgressScrubber egress)
 
     private bool Keeps(DecisionRow decision)
     {
-        if (!Holds([("record", $"record:{decision.Record.Value}"), ("quote", decision.Quote), ("wording", decision.Wording)]))
+        if (!Holds([("record", $"record:{decision.Record.Value}")]))
         {
             return true;
         }

@@ -9,9 +9,10 @@ using Aw.Kernel;
 namespace Aw.Context.Core.Map;
 
 /// <summary>
-/// The scrub check of a map file's text (#4840). Keys, labels, attributes and evidence are stored raw and answers send them raw,
-/// so a value the scrubber would redact or block never enters the map: import and its preview refuse the file (SND-CONTEXT-262),
-/// naming the field and the rule, never the text.
+/// The scrub check of a map file (#4840). Keys, attributes, evidence and a row's own machine text are stored raw and nothing
+/// cleans them later, so a value the scrubber would redact or block never enters the map: import and its preview refuse the file
+/// (SND-CONTEXT-262), naming the field and the rule, never the text. Labels, decision quotes and wording are not screened: the
+/// owner's text is stored as written and every answer cleans it (<see cref="MapText"/>).
 /// </summary>
 // why: internal so only Features can call it; Features sees it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 #pragma warning disable MA0182
@@ -42,11 +43,11 @@ internal static class MapKeyScreen
         return built.IsError ? built.Error : Check(document, built.Value.Egress);
     }
 
-    /// <summary>Every field of a node, outside its evidence, that holds a key, a path or free text.</summary>
+    /// <summary>Every field of a node, outside its evidence, that no answer cleans.</summary>
     /// <param name="node">The node.</param>
     /// <returns>Each field's name in the file and its text.</returns>
     public static IEnumerable<(string Field, string? Text)> Fields(GraphNode node) =>
-        [("key", node.Key.Value), ("label", node.Label), .. Strings(node.Attributes).Select(static text => ("attributes", (string?)text))];
+        [("key", node.Key.Value), .. Strings(node.Attributes).Select(static text => ("attributes", (string?)text))];
 
     /// <summary>Every field of an edge, outside its evidence, that holds a key.</summary>
     /// <param name="edge">The edge.</param>
@@ -82,7 +83,7 @@ internal static class MapKeyScreen
 
         foreach (var (d, at) in Entries("decisions", document.Decisions))
         {
-            hits.Screen(at, [("record", d.Record.Value), ("quote", d.Quote), ("wording", d.Wording)]);
+            hits.Screen(at, [("record", d.Record.Value)]);
         }
 
         foreach (var (row, at) in Entries("overrides", document.Overrides))
@@ -100,13 +101,13 @@ internal static class MapKeyScreen
     /// <param name="row">The row.</param>
     /// <returns>Each field's name in the file and its text.</returns>
     public static IEnumerable<(string Field, string? Text)> Fields(MapOverride row) =>
-        [("target", row.Target.Value), ("other", row.Other?.Value), ("label", row.Label), ("rejection", row.Rejection), ("who", row.Who)];
+        [("target", row.Target.Value), ("other", row.Other?.Value), ("rejection", row.Rejection), ("who", row.Who)];
 
     /// <summary>Every field of a proposal, outside its evidence, that holds a key or free text.</summary>
     /// <param name="proposal">The proposal.</param>
     /// <returns>Each field's name in the file and its text.</returns>
     public static IEnumerable<(string Field, string? Text)> Fields(ProposalPayload proposal) =>
-        [("run", proposal.Run), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)];
+        [("run", proposal.Run), ("repo", proposal.Repo.Value), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)];
 
     /// <summary>The one test of "is this text secret-shaped": the egress scrubber redacts or blocks it. Import, its preview and the map build all use it.</summary>
     /// <param name="egress">The egress scrubber.</param>

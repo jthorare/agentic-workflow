@@ -39,6 +39,9 @@ internal sealed class PhoneViewModel : ObservableObject
     // A phone without a passcode can't ask anyone, so the lock doesn't hold there.
     private bool LockOn => _book.Data.LockOn && _ports.Lock.IsAvailable;
 
+    // Asked again after a wait: the app may have left, or locked, in the meantime.
+    private bool OnScreenAndOpen => !_gate.IsAway && !_gate.IsLocked;
+
     /// <summary>The app left the screen.</summary>
     /// <returns>Ends when nothing secret is held any more.</returns>
     internal Task Leave()
@@ -46,8 +49,9 @@ internal sealed class PhoneViewModel : ObservableObject
         _gate.Leave(_ports.Clock.GetUtcNow());
         Changed();
         Session.Suspend();
-        _left = _screens.Leave();
-        return _left;
+        var left = _screens.Leave();
+        _left = Both(_left, left);   // a close that still runs is waited for too
+        return left;
     }
 
     /// <summary>The app is back on the screen.</summary>
@@ -65,20 +69,30 @@ internal sealed class PhoneViewModel : ObservableObject
         {
             _screens.Returned();
         }
-        await _left.ConfigureAwait(true);
         if (locked)
         {
-            _left = Close();
+            _left = Close(_left);   // set before any wait, so that an unlock waits for this close
             await _left.ConfigureAwait(true);
+            return;
         }
-        else
+
+        await _left.ConfigureAwait(true);
+        if (OnScreenAndOpen)
         {
             Session.Resume();
         }
     }
 
-    private async Task Close()
+    // why: what failed before was thrown to whoever waited for it then; kept, it would fail every later return and unlock
+    private static async Task Both(Task before, Task next)
     {
+        await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await next.ConfigureAwait(false);
+    }
+
+    private async Task Close(Task before)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         await Session.StopAll().ConfigureAwait(true);
         _screens.Locked();
     }
@@ -91,9 +105,12 @@ internal sealed class PhoneViewModel : ObservableObject
         {
             // The links close while the question is up; they come back only after that ended.
             await _left.ConfigureAwait(true);
-            Changed();
-            _screens.Returned();
-            Session.Resume();
+            if (OnScreenAndOpen)
+            {
+                Changed();
+                _screens.Returned();
+                Session.Resume();
+            }
         }
     }
 
