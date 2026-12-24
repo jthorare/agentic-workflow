@@ -124,7 +124,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         }
 
         // why: git deletes '.git' first and the files after; killed part-way it leaves a folder git no longer knows, that nothing can check and that keeps its quota place (issue 5497). So no time bound, and the removes of sindri give it no token at all (WorktreeRemovals.UntilStop): a stop leaves git running to its end. The -c is there because git's own clean check obeys the config, which can hide untracked files and let it delete them.
-        var removed = await GitProcess.Run(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);
+        var removed = await GitProcess.Run(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, hardened: true, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);
         if (removed.Exit != 0)
         {
             return removed.Error.Contains("modified or untracked", StringComparison.Ordinal)
@@ -206,9 +206,9 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
     /// <summary>The main checkout a worktree belongs to, or why it can't be removed: not a worktree, unreadable, half-way through something (<see cref="WorktreeUnfinished"/>), or dirty.</summary>
     private static async Task<(string Repository, Error? Problem)> Inspect(string path, CancellationToken cancellationToken)
     {
-        var common = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
+        var common = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken, hardened: true).ConfigureAwait(false);
         var changes = common.Exit == 0 && common.Output.Length > 0
-            ? await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false)
+            ? await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken, hardened: true).ConfigureAwait(false)
             : null;
         if (changes is not { Exit: 0 })
         {

@@ -6,7 +6,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
 /// What 'git status' says nothing about and a remove would delete (issue 6131): an operation under way, and changes in files marked assume-unchanged or skip-worktree. Every remove asks here first.
-/// When git or the disk can't answer, the tree stays. Behaviour ported from Clawban, rust/crates/clawban-integrations/src/worktree/content.rs at d9da3b56ed (see NOTICE.md).
+/// When git or the disk can't answer, the tree stays. git runs hardened, so reading a tree starts no fsmonitor program or hook its config names. Behaviour ported from Clawban, rust/crates/clawban-integrations/src/worktree/content.rs at d9da3b56ed (see NOTICE.md).
 /// </summary>
 internal static class WorktreeUnfinished
 {
@@ -22,6 +22,7 @@ internal static class WorktreeUnfinished
         ("REVERT_HEAD", "a revert"),
         ("sequencer", "a cherry-pick or revert"),
         ("BISECT_LOG", "a bisect"),
+        ("NOTES_MERGE_REF", "a notes merge"),   // why not NOTES_MERGE_WORKTREE: git leaves that folder behind, empty, after the merge ends
     ];
 
     /// <summary>Why the worktree must stay.</summary>
@@ -42,7 +43,7 @@ internal static class WorktreeUnfinished
 
     private static async ValueTask<Error?> UnderWay(string path, CancellationToken cancellationToken)
     {
-        var folder = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-dir"], cancellationToken).ConfigureAwait(false);
+        var folder = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-dir"], cancellationToken, hardened: true).ConfigureAwait(false);
         if (folder.Exit != 0 || !Directory.Exists(folder.Output))
         {
             return Unknown(path, $"its git folder wasn't found: {folder.Error.Trim()}");
@@ -61,7 +62,7 @@ internal static class WorktreeUnfinished
 
     private static async ValueTask<Error?> Hidden(string path, CancellationToken cancellationToken)
     {
-        var listed = await GitProcess.Run(path, ["ls-files", "-v", "--stage", "-z"], cancellationToken).ConfigureAwait(false);
+        var listed = await GitProcess.Run(path, ["ls-files", "-v", "--stage", "-z"], cancellationToken, hardened: true).ConfigureAwait(false);
         if (listed.Exit != 0)
         {
             return Unknown(path, $"git ls-files failed: {listed.Error.Trim()}");
@@ -114,7 +115,7 @@ internal static class WorktreeUnfinished
             return false;
         }
 
-        var stored = await GitProcess.Run(path, ["cat-file", "blob", file.ObjectId], cancellationToken).ConfigureAwait(false);
+        var stored = await GitProcess.Run(path, ["cat-file", "blob", file.ObjectId], cancellationToken, hardened: true).ConfigureAwait(false);
         return stored.Exit == 0 && string.Equals(stored.Output, target.Trim(), StringComparison.Ordinal);
     }
 
@@ -123,7 +124,7 @@ internal static class WorktreeUnfinished
     {
         foreach (var batch in files.Chunk(100))
         {
-            var hashed = await GitProcess.Run(path, ["hash-object", "--", .. batch.Select(static f => f.Name)], cancellationToken).ConfigureAwait(false);
+            var hashed = await GitProcess.Run(path, ["hash-object", "--", .. batch.Select(static f => f.Name)], cancellationToken, hardened: true).ConfigureAwait(false);
             var ids = hashed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
             if (hashed.Exit != 0 || ids.Length != batch.Length)
             {

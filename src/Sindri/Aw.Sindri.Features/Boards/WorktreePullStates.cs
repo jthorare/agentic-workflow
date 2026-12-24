@@ -205,7 +205,7 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
     private static ReviewPull? ByBranch(IEnumerable<ReviewPull> open, WorktreeView worktree, Dictionary<string, string> slugs) =>
         worktree.Branch.Length == 0 || !slugs.TryGetValue(worktree.Repo, out var slug)
             ? null
-            : open.Where(p => string.Equals(p.HeadRef, worktree.Branch, StringComparison.Ordinal) && string.Equals(p.Repo, slug, StringComparison.OrdinalIgnoreCase) && string.Equals(p.HeadRepo, slug, StringComparison.OrdinalIgnoreCase))
+            : open.Where(p => WorktreeTrackingRules.IsBranchHead(p.Repo, p.HeadRepo, p.HeadRef, slug, worktree.Branch))
                 .OrderByDescending(static p => p.UpdatedAt).ThenByDescending(static p => p.Number).FirstOrDefault();
 
     private async ValueTask AddClosed(Dictionary<string, string> states, Dictionary<string, string> gone, CancellationToken cancellationToken)

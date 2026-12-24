@@ -28744,6 +28744,7 @@ static Aw.Sindri.Core.Boards.OpenPrHead.operator !=(Aw.Sindri.Core.Boards.OpenPr
 static Aw.Sindri.Core.Boards.OpenPrHead.operator ==(Aw.Sindri.Core.Boards.OpenPrHead? left, Aw.Sindri.Core.Boards.OpenPrHead? right) -> bool
 Aw.Sindri.Core.Boards.WorktreeTrackingRules
 static Aw.Sindri.Core.Boards.WorktreeTrackingRules.Gone(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeRow!>! rows, System.Collections.Generic.IReadOnlySet<string!>? registered) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeRow!>!
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.IsBranchHead(string! prRepo, string? headRepo, string? headRef, string! repo, string! branch) -> bool
 static Aw.Sindri.Core.Boards.WorktreeTrackingRules.NeedsTracking(System.DateTimeOffset madeAt, Aw.Sindri.Core.Boards.WorktreeRow? row) -> bool
 static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.WorktreeRow! row, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.OpenPrHead!>! open) -> string?
 Aw.Sindri.Core.Worktrees.IWorktreeTracking
