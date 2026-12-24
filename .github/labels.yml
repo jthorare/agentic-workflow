@@ -1,8 +1,13 @@
 # .github/labels.yml — the label scheme (readiness spec §5 Level 3, §6 W6): type:, area:, size: and ring:, and
-# for: and mac: for the Mac and Linux handoff (docs/ios/mac-handoff.md). This file is the source of truth; applying it to the repo (`gh label create … --force`
+# for: and mac: for the Mac and Linux handoff (docs/ios/mac-handoff.md), main: for a red main. This file is the source of truth; applying it to the repo (`gh label create … --force`
 # per entry, or a sync job) is a repo-settings change the owner makes. No workflow here applies it. Until it is
 # applied, the labels the issue forms set don't exist, and GitHub drops them from new issues without a warning.
 # Checked by scripts/tests/repo-templates.test.sh: "family:value" names, 6-hex colors, a description each.
+
+# ---- main: the state of the main branch (docs/teams/protocol.md section 6) ----
+- name: "main:red"
+  color: b60205
+  description: Main is red or broken; linux repairs it first
 
 # ---- type: what kind of work item (the addendum's work-item kinds) ----
 - name: "type:bug"

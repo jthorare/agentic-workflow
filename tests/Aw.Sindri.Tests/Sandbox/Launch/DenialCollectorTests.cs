@@ -1,4 +1,3 @@
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core.Events;
@@ -34,7 +33,7 @@ public sealed class DenialCollectorTests : IDisposable
     };
 
     private DenialCounter Counter() =>
-        new(_launch, Path.Combine(_dir, "denials.json"), AwJson.CreateOptions(SindriJsonContext.Default), new RedactingScrubber(Redactor.Default), TimeProvider.System) { Sink = _sink };
+        new(_launch, Path.Combine(_dir, "denials.json"), SindriJson.CreateOptions(), new RedactingScrubber(Redactor.Default), TimeProvider.System) { Sink = _sink };
 
     [Fact]
     public async Task A_claude_transcript_counts_policy_and_path_denials()

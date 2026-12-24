@@ -5,16 +5,19 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>One interactive Linear triage row shown in Projects &gt; Triage (#5249).</summary>
 internal sealed class ProjectsTriageRowViewModel : ObservableObject
 {
+    private readonly LinearIssueRow _served;
+
     internal ProjectsTriageRowViewModel(LinearIssueRow row, DateTimeOffset now)
     {
+        _served = row;
         Key = row.Key;
-        Title = row.Title;
+        Title = UntrustedText.Line(row.Title);
         TeamKey = row.Team.Key;
         PriorityText = row.Priority is >= 1 and <= 4 ? Labels.LinearPriority(row.Priority) : string.Empty;
         IsUrgent = row.Priority == 1;
-        LabelsText = string.Join(" · ", row.Labels.Select(static l => l.Name));
+        LabelsText = string.Join(" · ", row.Labels.Select(static l => UntrustedText.Line(l.Name)));
         HasLabels = LabelsText.Length > 0;
-        AssigneeText = row.Assignee?.Name ?? Labels.LinearUnassigned;
+        AssigneeText = row.Assignee is { } who ? UntrustedText.Line(who.Name) : Labels.LinearUnassigned;
         AgeText = Labels.RowAge(now - row.UpdatedAt);
         MetaText = string.Join(" · ", new[] { TeamKey, AssigneeText, AgeText }.Where(static s => s.Length > 0));
     }
@@ -22,7 +25,7 @@ internal sealed class ProjectsTriageRowViewModel : ObservableObject
     /// <summary>Linear issue key (for example 'SPL-301').</summary>
     public string Key { get; }
 
-    /// <summary>Linear issue title.</summary>
+    /// <summary>Linear issue title, drawn plain: it is Linear's text.</summary>
     public string Title { get; }
 
     /// <summary>Linear team key.</summary>
@@ -96,8 +99,8 @@ internal sealed class ProjectsTriageRowViewModel : ObservableObject
 
     internal bool Matches(string query) =>
         Key.Contains(query, StringComparison.OrdinalIgnoreCase)
-        || Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || _served.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
         || TeamKey.Contains(query, StringComparison.OrdinalIgnoreCase)
-        || LabelsText.Contains(query, StringComparison.OrdinalIgnoreCase)
-        || AssigneeText.Contains(query, StringComparison.OrdinalIgnoreCase);
+        || _served.Labels.Any(l => l.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+        || (_served.Assignee?.Name ?? AssigneeText).Contains(query, StringComparison.OrdinalIgnoreCase);
 }

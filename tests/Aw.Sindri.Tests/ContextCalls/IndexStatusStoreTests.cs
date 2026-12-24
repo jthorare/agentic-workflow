@@ -66,7 +66,7 @@ public sealed class IndexStatusStoreTests
     {
         var view = await Status(new MapHealth("context:store", MapHealthState.Ok, "context.db 2.4 GB, its log 12.0 MB", Fix: null));
 
-        using var json = JsonDocument.Parse(AwJson.Serialize(view.Value, AwJson.CreateOptions(SindriJsonContext.Default)));
+        using var json = JsonDocument.Parse(AwJson.Serialize(view.Value, SindriJson.CreateOptions()));
         var names = json.RootElement.EnumerateObject().Select(static p => p.Name).ToList();
         Assert.Equal(names.IndexOf("concepts") + 1, names.IndexOf("store"));
         var store = json.RootElement.GetProperty("store");

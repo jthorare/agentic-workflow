@@ -81,6 +81,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <summary>Gets a value indicating whether the Mate runs and reaches its tools.</summary>
     public bool IsRunning => _status is not null && Is(_status, "running");
 
+    /// <summary>Gets a value indicating whether the Mate is known not to run, so that Start is the thing to do.</summary>
+    public bool IsKnownStopped => IsStopped && !_unread && !_cantTell;
+
     /// <summary>Gets or sets a value indicating whether the terminal is open.</summary>
     internal bool WantsTerminal
     {
@@ -91,6 +94,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
             (value ? (Action)Attach : Detach)();
         }
     } = true;
+
+    /// <summary>Gets a value indicating whether nobody can say that the Mate runs: a read failed, or a start couldn't be judged.</summary>
+    public bool IsUnsure => !IsRunning && (_unread || _cantTell);
 
     private bool IsStopped => _status is not null && Is(_status, "stopped");
 
@@ -209,7 +215,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         IsStarting = true;
         Detach();
         (_failed, _cantTell) = (null, false);
-        Message = "Starting the Mate…";
+        Message = MateWords.Starting;
         try
         {
             // why: what the screen shows may be old; only the Restart question may stop a Mate
@@ -242,12 +248,10 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
     private void Relabel()
     {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning)])
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction)])
         {
             OnChanged(name);
         }
-
-        OnChanged(nameof(ShowsAction));
     }
 
     private void Take(MateStatusView status)

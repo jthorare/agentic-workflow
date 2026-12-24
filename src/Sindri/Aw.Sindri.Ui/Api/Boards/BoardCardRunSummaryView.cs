@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Api.Workflows;
+
 namespace Aw.Sindri.Ui.Api.Boards;
 
 /// <summary>Summary of the latest live workflow run bound to a stored board card.</summary>
@@ -37,4 +39,8 @@ internal sealed record BoardCardRunSummaryView(
     int? StaleAfterSeconds = null,
     IReadOnlyList<BoardCardRunStepView>? Steps = null,
     BoardCardLockWaitView? LockWait = null,
-    bool BeforeDone = false);
+    bool BeforeDone = false)
+{
+    /// <summary>The current step's recovery, or null when there is none or the Sindri is older than the field.</summary>
+    public StepRecoveryView? Recovery { get; init; }
+}
