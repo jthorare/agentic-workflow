@@ -24,7 +24,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 [Trait("Lane", "unit")]
 public sealed partial class PhoneTerminalTypingTests
 {
-    private static readonly string[] _actions = ["Type", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
+    private static readonly string[] _actions = ["Hide keyboard", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
     private readonly FakeTerminals _terminals = new();
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
@@ -327,7 +327,7 @@ public sealed partial class PhoneTerminalTypingTests
     private static bool Marked(PhoneTerminal terminal)
     {
         var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
-        Assert.Equal(pane.HasPaneFocus, Named<Button>(terminal, "Type").Classes.Contains("primary"));
+        Assert.Equal(pane.HasPaneFocus, Opener(terminal).Classes.Contains("primary"));
         return pane.HasPaneFocus;
     }
 

@@ -60,7 +60,7 @@ public sealed class PhoneTerminalBarTests
                 Dispatcher.UIThread.RunJobs();
 
                 var buttons = Words(window);
-                string[] all = ["Cancel", "Ctrl", "Esc", "Fit to phone", "Latest", "Paste", "Paste", "Tab", "Type", "\u2190", "\u2191", "\u2192", "\u2193"];
+                string[] all = ["Cancel", "Ctrl", "Esc", "Fit to phone", "Hide keyboard", "Latest", "Paste", "Paste", "Tab", "\u2190", "\u2191", "\u2192", "\u2193"];
                 Assert.Equal(all, buttons.Select(static b => (string)b.Content!).Order(StringComparer.Ordinal), StringComparer.Ordinal);
                 Assert.All(buttons, static b => InTheMiddle(b, most: 2));
                 window.Close();

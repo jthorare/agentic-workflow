@@ -22,7 +22,8 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
-    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
+    // why: a button that took the focus would put the keyboard away before its tap asked which way to go
+    private readonly Button _type = new() { Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false, Focusable = false };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
     private (int Cols, int Rows) _fitted;
@@ -42,8 +43,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
         _typing = new TerminalTyping(Say, GoLive, _closed.Token);
         AutomationProperties.SetName(_fit, "Fit to phone");
-        AutomationProperties.SetName(_type, "Type");
-        _type.Click += (_, _) => _typing.Input.Box.Focus();
+        NameType(up: false);
+        _type.Click += (_, _) => TypeTapped();
         _fit.Click += (_, _) => FitTapped();
         var bar = new DockPanel { Margin = new(0, 8, 0, 0) };   // as far from the top as a pane's session name
         foreach (var button in new Control[] { _fit, _type, _retry })
@@ -161,7 +162,20 @@ internal sealed class PhoneTerminal : IWallTerminal
     {
         _pane.HasPaneFocus = on;
         _type.Classes.Set("primary", on);
+        NameType(on);
     }
+
+    private void NameType(bool up)
+    {
+        var words = up ? "Hide keyboard" : "Type";
+        _type.Content = words;
+        AutomationProperties.SetName(_type, words);
+    }
+
+    // why: one button, two ways. Nothing else on a terminal takes the keyboard away
+    private void TypeTapped() => _ = _typing.Input.Box.IsFocused
+        ? TopLevel.GetTopLevel(View)?.FocusManager?.Focus(element: null) == true
+        : _typing.Input.Box.Focus();
 
     private void FitTapped()
     {

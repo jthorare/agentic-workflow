@@ -8,6 +8,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -68,7 +70,7 @@ public sealed partial class PhoneTerminalTypingTests
         Finger(window, Opener(terminal));
         Finger(window, Opener(terminal));
 
-        Finger(window, terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<Aw.Sindri.Ui.Views.Controls.TerminalPaneControl>() is not null));
+        Finger(window, terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null));
 
         Assert.True(KeyboardUp(terminal));
         window.Close();
@@ -132,5 +134,32 @@ public sealed partial class PhoneTerminalTypingTests
         Finger(window, Opener(right));
         Assert.Equal((false, false), (KeyboardUp(left), KeyboardUp(right)));
         window.Close();
+    });
+
+    // why: "Hide keyboard" is wider than "Type", and what the terminal says stands beside it on the closed phone
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    public Task What_is_said_beside_the_open_keyboards_button_stays_readable_on_the_closed_phone(double text) => OnUi(async () =>
+    {
+        PhoneTextScale.Apply(Application.Current!.Resources, text);
+        try
+        {
+            var link = _terminals.Add();
+            using var terminal = Open();
+            var window = await Unopened(terminal, link);
+            Finger(window, Opener(terminal));
+
+            window.KeyTextInput(new string('a', 300_000));
+
+            var said = terminal.View.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "That is too long to paste.", StringComparison.Ordinal));
+            Assert.True(said.Bounds.Width >= 100 && said.Bounds.Height <= 100, said.Bounds.ToString());
+            Assert.True(KeyboardUp(terminal));
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, 1);
+        }
     });
 }
