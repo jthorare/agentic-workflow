@@ -103,7 +103,7 @@ verdict() {
       for (p in kind) {
         if (kind[p] == "tests") projects++
         if (!(p in rc)) { no(p " has no result"); continue }
-        if (rc[p] != "0" && !(p in failures)) no(p " ended with " rc[p])
+        if (rc[p] != "0" && !((p in failures) && rc[p] ~ (kind[p] == "tests" ? "^[12]$" : "^1$"))) no(p " ended with " rc[p])
         if (kind[p] == "tests" && tests[p] !~ /^[1-9][0-9]*$/) no(p " passed no test that can be counted")
       }
       for (p in rc) if (!(p in kind)) no(p " was not expected")
@@ -111,7 +111,7 @@ verdict() {
       for (s in suite) { suites++; if (!(s in passed) && !(("bash-suites" FS s) in proven)) no("no pass of the suite " s) }
       if (!suites) no("no bash suite is in the list")
       else if (counts != 1 || ran != suites) no("the bash suites did not say that they ran all " suites)
-      for (k in failed) if (!(k in proven)) { w = k; sub(FS, " ", w); no("failed: " w) }
+      for (k in failed) { w = k; sub(FS, " ", w); if (!(k in proven) || w ~ /^[^ ]+ \(/) no("failed: " w) }
       if (ends != 1) no("the run has no end line")
       exit bad
     }' "$1"
@@ -198,6 +198,7 @@ queue() {
   mkdir -p "$entry" || die "can't make $entry"
   scrub < "$2" > "$entry/body"
   [ -z "$1" ] || echo "$1" | tr -d '@' | scrub | cut -c1-200 > "$entry/title"
+  [ -z "${3:-}" ] || echo "$3" > "$entry/reasons"
   mv "$entry" "$W/outbox/$name" || die "can't queue the post"
 }
 
@@ -217,7 +218,17 @@ send() { # entry folder
     fi
     : > "$1/issue.done"
   fi
+  if [ -f "$1/reasons" ]; then send_reasons "$1"; return; fi
   gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$1/body" > /dev/null
+}
+# the same reasons on another commit edit the comment that says them already
+send_reasons() { # entry folder
+  local hash="" id="" url
+  read -r hash id < "$W/nogood" 2> /dev/null
+  if [ "$hash" = "$(cat "$1/reasons")" ] && [ -n "$id" ] \
+    && gh api -X PATCH "repos/$GITHUB/issues/comments/$id" -F "body=@$1/body" > /dev/null; then return 0; fi
+  url=$(gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$1/body") || return 1
+  echo "$(cat "$1/reasons") $(sed -n 's/.*#issuecomment-\([0-9]*\).*/\1/p' <<< "$url")" > "$W/nogood"
 }
 
 flush_outbox() { # oldest first. A post about main that doesn't go through stops the rest; a note doesn't. One sender at a time.
@@ -238,7 +249,7 @@ flush_outbox() { # oldest first. A post about main that doesn't go through stops
         else bad=1; fi
         continue
       fi
-      rm -f -- "$entry/body" "$entry/title" "$entry/issue.done" "$entry/pr" "$entry/tries"
+      rm -f -- "$entry/body" "$entry/title" "$entry/issue.done" "$entry/pr" "$entry/tries" "$entry/reasons"
       rmdir -- "$entry"
     done
     exit "$bad"
@@ -666,16 +677,23 @@ start_run() {
 }
 
 passed_tests() { # dir of a test run: how many passed, or "unknown"
-  local files=("$1"/ctrf/*.ctrf)
+  local files=("$1"/ctrf/*.ctrf) f
   [ -f "${files[0]}" ] || { echo 0; return; }
+  for f in "${files[@]}"; do # each file has to be a whole report: counts, and a row for every failure it counts
+    jq -e '(.results.summary | .passed + 0 > -1) and .results.summary.failed == ([.results.tests[] | select(.status == "failed")] | length)' \
+      "$f" > /dev/null 2>&1 || { echo unknown; return; }
+  done
   jq -es 'map(.results.summary.passed) | add' "${files[@]}" 2> /dev/null || echo unknown
 }
 pass_lines() { sed -nE 's/^PASS  (par|ser)  ([^ ]+)  .*/pass\t\2/p' "$1" 2> /dev/null; } # log of the bash suites
-# excused <part> <item> <dir of the second run>: a failure that passed there is flaky. A leak or a crash beside a test is not,
-# and a test run must have ended with 0.
-excused() {
-  [ "$2" != "(left temp files)" ] && [[ $2 != "(crashed with "* ]] || return 1
-  [[ $1 != tests/* ]] || [ "$(cat "$3/rc" 2> /dev/null)" = 0 ]
+# Only a test or a check with a name, that failed with the usual exit code and passed on the second run, is flaky. A crash, a
+# signal or an unknown exit code of the first run is never excused, whatever the second run says.
+excused() { # part, item, folder of the second run
+  [ "${2:0:1}" != "(" ] || return 1
+  local first
+  first=$(awk -F'\t' -v p="$1" '$1 == "done" && $2 == p { print $3 }' "$LOGS/result.tsv")
+  if [[ $1 != tests/* ]]; then [ "$first" = 1 ]; return; fi
+  [[ $first =~ ^[12]$ ]] && [ "$(cat "$3/rc" 2> /dev/null)" = 0 ]
 }
 
 # confirm <lines of part and item>: run them once more at the newest commit. What passes now is flaky and leaves failed.now,
@@ -811,8 +829,10 @@ publish_tag() {
   [ -f "$W/untagged" ] || return 0
   read -r tag sha < "$W/untagged"
   git -C "$REPO" tag -f "$tag" "$sha" > /dev/null || return 1
-  if ! git -C "$REPO" push -q origin "refs/tags/$tag"; then
+  local answer
+  if ! answer=$(git -C "$REPO" push --porcelain -q origin "refs/tags/$tag"); then
     say "could not push $tag" >&2
+    grep -q '^!' <<< "$answer" || return 1 # the remote was not reached: it stays owed, however long
     local tries=$(($(cat "$W/untagged.tries" 2> /dev/null || echo 0) + 1))
     echo "$tries" > "$W/untagged.tries"
     [ "$tries" -ge 3 ] || return 1
@@ -874,6 +894,7 @@ pass() {
       say "test $dir"
       test_project "$dir" "$LOGS/$(basename "$dir")" > "$LOGS/one"
       sed "s#^#$dir\t#" "$LOGS/one" >> "$LOGS/failed.now"
+      done_line "$dir" "$(cat "$LOGS/$(basename "$dir")/rc" 2> /dev/null || echo missing)" - # what excused() reads
     done
   else
     kind=broken
@@ -960,6 +981,16 @@ expect_parts() {
 # part, exit code, passed tests
 done_line() { printf 'done\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$RUN_ID" >> "$LOGS/result.tsv"; }
 
+# a full run without a tag that posted nothing else says why, in one comment
+say_no_good() { # file of reasons
+  local hash
+  hash=$(sed "s/$HEAD_SHA/<sha>/g" "$1" | sort | sha256sum | cut -c1-16)
+  {
+    printf 'Team: linux | news\n\nNo good version: the full run of %s ended without a tag.\n\n' "$HEAD_SHA"
+    head -10 "$1" | block
+  } > "$LOGS/nogood.md"
+  queue "" "$LOGS/nogood.md" "$hash"
+}
 full_run() {
   local unsent=0 part out kind=red why
   TREE=$W/full
@@ -1027,6 +1058,7 @@ full_run() {
     say "not good: $(head -1 "$LOGS/verdict") (all reasons in $LOGS/verdict)" >&2
     blame
     report_new "$kind"
+    [ -s "$LOGS/body.md" ] || say_no_good "$LOGS/verdict"
     if [ "$kind" = broken ]; then save_failed broken; else save_failed all; fi
   fi
   echo "$HEAD_SHA" > "$W/full.sha"

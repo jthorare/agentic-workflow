@@ -50,10 +50,13 @@ fi
 [ ! -f "$dir/silent" ] || exit 0
 [ ! -f "$dir/truncated" ] || { printf '{"results": {"summ' > "$out/r.ctrf"; exit 0; }
 ran=2; [ ! -f "$dir/zero" ] || ran=0
+# a second result file that says nothing
+[ ! -f "$dir/extra" ] || cat "$dir/extra" > "$out/x.ctrf"
 jq -n --arg f "$failed" --arg p "$passed" --argjson ran "$ran" '($f | split("\n") | map(select(. != ""))) as $f |
   ($p | split("\n") | map(select(. != ""))) as $p |
   {results: {summary: {tests: ($ran + 1), passed: (if $ran == 0 then 0 else $ran - ($f | length) end), failed: ($f | length), skipped: 1},
     tests: (($f | map({name: ., status: "failed"})) + ($p | map({name: ., status: "passed"})))}}' > "$out/r.ctrf"
+[ ! -f "$GH/crash-once" ] || { rm "$GH/crash-once"; exit 134; }
 [ -z "$failed" ] || { [ ! -f "$dir/crashes" ] || exit 134; exit 1; }
 STUB
 cat > "$WORK/bin/gh" <<'STUB'
@@ -63,6 +66,7 @@ echo "$*" >> "$GH/log"
 [ ! -f "$GH/down" ] || exit 1
 prev=""
 for a in "$@"; do [ "$prev" != --body-file ] || cp "$a" "$GH/body.$n"; prev=$a; done
+case "$*" in "issue comment 6031"*) echo "https://github.com/o/r/issues/6031#issuecomment-$n" ;; esac
 case "$*" in "issue list"*"no good version"*) cat "$GH/open" 2> /dev/null ;; esac
 exit 0
 STUB
@@ -86,7 +90,7 @@ new() {
   echo '<Project />' > "$R/clone/tests/A.Tests/A.Tests.csproj"
   cat > "$R/clone/scripts/ci/full-run.json" <<'JSON'
 {"parts": [
-  {"name": "packages", "run": "if [ -f \"$GH/nuget\" ]; then echo NU1301; exit 1; fi; if [ -f \"$GH/twice\" ]; then c=$(cat \"$GH/twice\"); echo 2 > \"$GH/twice\"; exit $c; fi; test ! -f BADEXTRA"},
+  {"name": "packages", "run": "if [ -f \"$GH/nuget\" ]; then echo NU1301; exit 1; fi; if [ -f \"$GH/twice\" ]; then c=$(cat \"$GH/twice\"); cat \"$GH/then\" 2> /dev/null > \"$GH/twice\" || echo 2 > \"$GH/twice\"; exit $c; fi; test ! -f BADEXTRA"},
   {"name": "build"},
   {"name": "A.Tests", "project": "tests/A.Tests"},
   {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh"},
@@ -361,6 +365,37 @@ watch --full > /dev/null
 check "every build and test run of a full run restores in locked mode" \
   "$(grep -E 'dotnet (build|test)' "$GH/heavy" | grep -vc -- '-p:RestoreLockedMode=true')" "0"
 
+new crash-part
+echo 134 > "$GH/twice"; echo 0 > "$GH/then"; watch --full > /dev/null; notag "a part that crashes and then passes is not flaky"
+
+new crash-tests
+touch "$GH/crash-once"; watch --full > /dev/null; notag "a test run that ends with 134 and then passes is not flaky"
+
+for extra in '' '{}'; do
+  new "extra-${#extra}"
+  project B.Tests x; printf '%s' "$extra" > "$R/clone/tests/B.Tests/extra"; commit "extra (#5)" x
+  watch --full > /dev/null; notag "a result file that holds '$extra' tags nothing"
+done
+
+new silent-no
+touch "$GH/unsaid"; watch --full > /dev/null
+check "a full run without a tag says why, with the sha, fenced and as news" \
+  "$(head -1 "$GH/body.1") $(grep -c "the full run of $(git -C "$R/clone" rev-parse HEAD) ended without a tag" "$GH/body.1") $(grep -c '^```' "$GH/body.1")" \
+  "Team: linux | news 1 2"
+commit "x (#6)" x; watch --full > /dev/null
+check "the same reasons on another commit edit that comment" \
+  "$(grep -c '^issue comment 6031' "$GH/log") $(grep -c '^api -X PATCH repos/.*/issues/comments/1 ' "$GH/log")" "1 1"
+
+new away
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncase "$1" in refs/tags/*) exit 1 ;; esac\n' > "$R/origin.git/hooks/update"; chmod +x "$R/origin.git/hooks/update"
+watch --full > /dev/null
+rm "$R/origin.git/hooks/update"; mv "$R/origin.git" "$R/away.git"
+for _ in 1 2 3; do watch --full > /dev/null 2>&1; done
+mv "$R/away.git" "$R/origin.git"; : > "$GH/job"; watch --full > /dev/null
+check "a tag that could not be sent because the remote was away is still sent, without testing again" \
+  "$(tags) $(wc -l < "$GH/job" | tr -d ' ')" "1 0"
+
 new tick
 watch --tick > /dev/null
 check "the tick starts the full run in its own unit" "$(grep -c -- '--unit=sindri-main-watch-full .*main-watch.sh --full' "$GH/run")" "1"
@@ -393,12 +428,12 @@ echo no > "$GH/linger"
 check "with linger off, install says so" "$(watch --install-timer | grep -c 'loginctl enable-linger')" "1"
 check "--help says the timer needs linger" "$(bash "$SCRIPT" --help | grep -c 'enable-linger')" "1"
 U="$XDG_CONFIG_HOME/systemd/user"
-echo keep > "$U/other.timer"
+echo keep > "$U/other.timer"; echo keep > "$U/sindri-serve.service"
 check "install writes the two units" "$(cd "$U" && find . -name 'sindri-main-watch.*' | sort | tr '\n' ' ')" "./sindri-main-watch.service ./sindri-main-watch.timer "
 check "the service runs the tick from a worktree of its own" \
   "$(grep -c "ExecStart=.*$AW_STATE_DIR/main-watch/self/scripts/main-watch.sh\" --tick --repo \"$R/clone\"" "$U/sindri-main-watch.service")" "1"
 watch --uninstall-timer > /dev/null
-check "uninstall leaves no file and touches no other timer" "$(ls "$U")" "other.timer"
+check "uninstall leaves no file and touches no other timer" "$(ls "$U")" "$(printf 'other.timer\nsindri-serve.service')"
 check "it stops a run that is on its way" "$(grep -c -x -- '--user stop sindri-main-watch.service sindri-main-watch-full.service' "$GH/systemd")" "1"
 check "and stops only its own" "$(grep disable "$GH/systemd")" "--user disable --now sindri-main-watch.timer"
 exit $fail
