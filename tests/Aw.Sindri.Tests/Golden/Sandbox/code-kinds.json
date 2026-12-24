@@ -28,6 +28,7 @@
         "path-hidden",
         "host-not-tmux",
         "worktree-outside-repo",
+        "unprotected-place",
         "no-stored-plan"
       ],
       "engineRoute": "New park kind launch (ParkReason.Launch, ParkKind.Unconfinable); Resume starts a new run."

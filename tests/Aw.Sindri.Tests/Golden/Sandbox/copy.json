@@ -106,6 +106,12 @@
     },
     {
       "code": "SND-LAUNCH-015",
+      "reason": "unprotected-place",
+      "text": "Sindri can't protect the folder chosen for its home or state. Move it to another folder (AW_SINDRI_HOME, AW_STATE_DIR) and restart Sindri, or use a smaller workspace that doesn't contain it. Then press Resume.",
+      "attendedText": "Sindri can't protect the folder chosen for its home or state. Move it to another folder (AW_SINDRI_HOME, AW_STATE_DIR) and restart Sindri, or open a smaller folder that doesn't contain it. Then open the session again."
+    },
+    {
+      "code": "SND-LAUNCH-015",
       "reason": "no-stored-plan",
       "text": "This session's sandbox record is gone, so it can't be reopened safely. Start the Step again.",
       "attendedText": "This session's sandbox record is gone, so it can't be reopened safely. Open a new session."

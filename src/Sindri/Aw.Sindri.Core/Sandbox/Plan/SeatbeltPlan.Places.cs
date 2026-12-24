@@ -17,7 +17,7 @@ internal static partial class SeatbeltPlan
     /// <param name="rewritten">The plan after it.</param>
     /// <param name="c">The plan's context.</param>
     /// <param name="realPlace">Resolves every link of a path, or null when it can't.</param>
-    /// <returns>SND-LAUNCH-016 for such a place, else null.</returns>
+    /// <returns>SND-LAUNCH-015 for such a place, else null.</returns>
     internal static Error? Places(SandboxPlan unrewritten, SandboxPlan rewritten, PlanContext c, Func<string, string?> realPlace)
     {
         var host = c.Request.Host;
@@ -33,7 +33,7 @@ internal static partial class SeatbeltPlan
             || sindris.SelectMany(p => Spellings(p, realPlace)).Any(p => folders.Exists(folder => Within(p, folder)))
             || sindris.Append(host.Home).SelectMany(p => Spellings(p, realPlace)).Any(UnusualPlace.IsMatch);
         return unusual
-            ? SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, "the sandbox can't protect this place: choose another place for Sindri's home and state folder (AW_SINDRI_HOME, AW_STATE_DIR)")
+            ? SandboxRefusal.For(SindriErrors.LaunchUnconfinable, SandboxReasons.UnprotectedPlace, "the sandbox can't protect this place: choose another place for Sindri's home and state folder (AW_SINDRI_HOME, AW_STATE_DIR)")
             : null;
     }
 
