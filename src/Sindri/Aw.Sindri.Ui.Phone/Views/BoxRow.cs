@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -17,6 +19,10 @@ internal sealed class BoxRow : Panel
     // room for the caret, and for the box's own rounding
     private const double Slack = 4;
 
+    /// <summary>The button has gone under the box, or back beside it, as after a new text size.</summary>
+    internal static readonly RoutedEvent<RoutedEventArgs> UnderChangedEvent =
+        RoutedEvent.Register<BoxRow, RoutedEventArgs>("UnderChanged", RoutingStrategies.Bubble);
+
     /// <summary>Gets a value indicating whether the button stands under the box.</summary>
     internal bool IsUnder { get; private set; }
 
@@ -27,7 +33,14 @@ internal sealed class BoxRow : Panel
         button.Measure(new Size(double.PositiveInfinity, availableSize.Height));
         var side = button.DesiredSize;
         var beside = Math.Max(0, availableSize.Width - side.Width - Gap);
-        IsUnder = beside < HintWidth(box);
+        var under = beside < HintWidth(box);
+        if (under != IsUnder)
+        {
+            IsUnder = under;
+            // why: what listens changes the layout, which a measure must not
+            Dispatcher.UIThread.Post(() => RaiseEvent(new RoutedEventArgs(UnderChangedEvent)));
+        }
+
         box.Measure(IsUnder ? new Size(availableSize.Width, Math.Max(0, availableSize.Height - side.Height - Gap)) : new Size(beside, availableSize.Height));
         return new Size(availableSize.Width, IsUnder ? box.DesiredSize.Height + Gap + side.Height : Math.Max(box.DesiredSize.Height, side.Height));
     }

@@ -12,12 +12,15 @@ namespace Aw.Sindri.Ui.Phone.Views;
 internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
+    private readonly Finger _finger;
     private IInputPane? _keyboard;
     private bool _closed;
 
     public PhoneView()
     {
         InitializeComponent();
+        _finger = new Finger(Composing);
+        AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
         AddHandler(KeyDownEvent, OnReturn);
         AddHandler(GotFocusEvent, (_, _) => Composing());
         AddHandler(LostFocusEvent, (_, _) => Composing());
@@ -34,6 +37,7 @@ internal sealed partial class PhoneView : UserControl
         (_insets, _keyboard) = (TopLevel.GetTopLevel(this)?.InsetsManager, TopLevel.GetTopLevel(this)?.InputPane);
         _insets?.SafeAreaChanged += OnEdges;
         _keyboard?.StateChanged += OnKeyboard;
+        _finger.Watch(TopLevel.GetTopLevel(this));
         Fit();
     }
 
@@ -42,6 +46,7 @@ internal sealed partial class PhoneView : UserControl
     {
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
+        _finger.Stop();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -130,7 +135,8 @@ internal sealed partial class PhoneView : UserControl
     {
         var composing = Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && box.Classes.Contains("compose");
         Classes.Set("composing", composing);
-        Classes.Set("cramped", composing && this.GetVisualDescendants().OfType<BoxRow>().Any(static r => r.IsUnder));
+        // why: the row must not come back under a finger that is tapping a button in the chat, which has just taken the focus
+        Classes.Set("cramped", (composing && this.GetVisualDescendants().OfType<BoxRow>().Any(static r => r.IsUnder)) || (Classes.Contains("cramped") && _finger.IsDown));
     }
 
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.

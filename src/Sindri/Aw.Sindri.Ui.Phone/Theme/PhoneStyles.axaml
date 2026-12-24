@@ -10,12 +10,14 @@
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Large}" />
     <!-- A v:TitleText shrinks from this until its longest word fits. -->
     <Setter Property="v:TitleText.WantedSize" Value="{DynamicResource Phone.Size.Large}" />
+    <Setter Property="v:TitleText.LeastSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="TextBlock.phone-heading">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Heading}" />
     <!-- A v:TitleText shrinks from this until its longest word fits. -->
     <Setter Property="v:TitleText.WantedSize" Value="{DynamicResource Phone.Size.Heading}" />
+    <Setter Property="v:TitleText.LeastSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="TextBlock.phone-title">
