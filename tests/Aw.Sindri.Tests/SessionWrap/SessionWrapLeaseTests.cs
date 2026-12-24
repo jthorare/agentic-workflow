@@ -90,6 +90,7 @@ public sealed class SessionWrapLeaseTests : IDisposable
         var run = Start();
 
         await Pass(TimeSpan.FromMinutes(5));
+        _calls.Refuse = null;   // the exit report would retry on the fake clock, which nobody moves any more
         _children.Child!.Exit(0);
         _ = await Ended(run);
 
