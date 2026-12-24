@@ -2,7 +2,6 @@ using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
@@ -61,7 +60,7 @@ public sealed class WakeContractTests
         var tokens = readableToken ? InMemoryHumanTokenStore.WithToken() : new InMemoryHumanTokenStore();
         using var client = new ControlPlaneClient(FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3)), SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: false, Prover: false), tokens, static _ => ValueTask.FromResult((RepoName?)null)), handler: api);
-        var output = new Output(new StringWriter(), new StringWriter(), SliceHarness.Json, json: false);
+        var output = new Output(new StringWriter(), new StringWriter(), SliceHarness.Json);
 
         _ = await new CardWakeVerbs(client, output).Run(["card", "wake", "crd-1", "--text", "go on"], Token);
 
