@@ -8,7 +8,7 @@ In the commands, write your team for `<team>`: `linux`, `mac` or `work`.
 
 ## Build
 
-In the main folder of your clone, on the newest main. Stop the team's Sindri first, if one runs.
+In the main folder of your clone, on the newest main. If that doesn't build, run `git checkout --detach origin/main-builds` first, and go back afterwards. Stop the team's Sindri first, if one runs.
 
 ```bash
 "$HOME/.agentic-workflow/bin-r1b/heavy" --expensive \

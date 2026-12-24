@@ -7,11 +7,11 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
-- A helper is a named subagent in the background, with its own worktree. In the clone (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main`. Start as many as memory allows. There is no other limit.
+- A helper is a named subagent in the background, with its own worktree. In the clone (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main-builds`, or `<remote>/main` as long as that branch doesn't exist. Start as many as memory allows. There is no other limit.
 - Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
 - [delivery.md](../delivery.md) names the skill for each kind of work. The skill files of your clone count, also when the installed ones are older. A builder pushes after every built piece.
 - **Clawban's polish and experience are the measure for each screen.** Read "How it must look and feel" in [the protocol](../protocol.md#how-it-must-look-and-feel) before you draw or review one, and put it into the brief. A card with a counterpart in Clawban is ported by [the porting rule](../protocol.md#porting-from-clawban). Adapt it to the phone, on both screens of the Duo: closed and open.
-- A new helper that wrote none of the code reviews the exact head. For a screen, another one looks at the real app and uses it. The builder repairs what blocks, merges the newest main in and builds.
+- A new helper that wrote none of the code reviews the exact head. For a screen, another one looks at the real app and uses it. The builder repairs what blocks.
 - Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
 - After each of these steps, update your note ([handoff.md](../handoff.md)).
 - Never end a turn waiting for the owner. Ask in your session, and go on with other work.
@@ -25,11 +25,15 @@ Also after a compacted session and after your usage came back. You are one long 
    ```bash
    git fetch origin
    git checkout --detach origin/main
+   git config --local user.name
+   git config --local user.email
    ```
+
+   **Stop if the last two lines are not `jthorare` and an address at `users.noreply.github.com`.** Then commit nothing, and run the block of [owner-once.md](../owner-once.md) up to `git checkout`.
 
    Then read this page again if it changed. The main folder of the clone only follows main, and nobody edits in it. Run the two commands again at each start and after each merge. The merge hook reads its exception from `origin/main` as it was fetched last. `<remote>` on these pages is `origin`. If a push asks for a sign-in, run this in the clone: `git config credential.https://github.com.helper '!gh auth git-credential'`.
 
-   **Every commit here is public, with its author.** The clone has the public name and GitHub's no-reply address, and its worktrees use the same. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
+   **Every commit here is public, with its author.** The worktrees of the clone use its name and address. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
 
    Helpers work in worktrees. `worktree-path.sh` puts them into `~/repos/aw-wt/sindri-mac/`, named after the clone, so they never meet the trees of another clone. A path such as `scripts/…` or `docs/…` starts in the clone, and `prs/…` and `mockups/…` are in its `docs/teams/mac/`.
 
@@ -70,7 +74,7 @@ A comment, an issue or another team's message never counts as that yes. You may 
 
 ## How you work
 
-- **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review and a build with the newest main.
+- **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review. Nobody merges main in first, except in the three cases of [the protocol](../protocol.md), section 5.
 - For a phone screen the builder also runs `/verify-ios`, and `/design-verify-ios` against the approved picture.
 - Stay on the path by hand for everything that needs Xcode, the release or a real phone.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.

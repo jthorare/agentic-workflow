@@ -76,7 +76,7 @@ Where the two clash, Sindri's own rules and the pictures that the owner approved
 
 **Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands. The work team looks at Clawban's new merges once a day. It adds a row for each new feature and opens an issue for the team that owns that area. A changed look or flow counts too: where theirs is now better than ours, the team that owns the screen gets an issue. A row counts as kept up once it has an issue and a team. It is built in the normal order, never ahead of the short list below.
 
-**What comes first.** This short list is used for real before the later cards start: linux L1 to L4, L6, L13 and L16, with L17 beside L1; work W1, W2, W6 and W8 to W11, with W15 and then W0 beside W1 and W2, because both are small and wait for nothing; mac M1, M2 and M6. Then agents survive a restart, main is known to be good, a board drives a card to its merge, and a phone shows it. Nothing else is cut. When the short list has no free card, a helper may take a later one that waits for nothing.
+**What comes first.** This short list is used for real before the later cards start: linux L0 before everything, because nearly every pull request changes its two files; then L1 to L4, L6, L13 and L16, with L17 beside L1; work W1, W2, W6 and W8 to W11, with W15 and then W0 beside W1 and W2, because both are small and wait for nothing; mac M1, M2 and M6. Then agents survive a restart, main is known to be good, a board drives a card to its merge, and a phone shows it. Nothing else is cut. **Contracts first:** on day one each team merges the types, routes and stubs that others wait for ([contracts-first.md](contracts-first.md)). When the short list has no free card, a helper may take a later one that waits for nothing.
 
 **Agents.** No limit on how many agents a team or Sindri runs. Only low memory or a nearly full disk makes a new workflow start wait.
 
@@ -88,7 +88,7 @@ Where the two clash, Sindri's own rules and the pictures that the owner approved
 
 A fault first seen on a private repo is made to happen again with made-up data, and the issue is written from that second time. If it does not happen again, name only the kind of step, the state, the error code and the build.
 
-The owning team answers within 2 hours: `claim`, or a reason and a wave. A `daily: yes` fault goes to the top of its list. A fault closes when the fix is on main and the finder, or another team that uses that part, tried it. So its PR says "Part of #<issue>". A planned card closes at the merge: its PR says "Fixes #<issue>". What the later try finds is a new fault.
+The owning team answers within 2 hours: `claim`, or a reason and a wave. A `daily: yes` fault goes to the top of its list. A fault closes when the fix is on main and the finder, or another team that uses that part, tried it. So its PR says "Part of #<issue>". A planned card closes at its last merge: that PR says "Fixes #<issue>", and the ones before say "Part of #<issue>". What the later try finds is a new fault.
 
 **Old worktrees.** A team removes only its own, with a plain `git worktree remove <path>`, and only when the PR is merged, nothing is uncommitted and nothing is unpushed. Never with force, and never another's.
 
@@ -96,30 +96,49 @@ The owning team answers within 2 hours: `claim`, or a reason and a wave. A `dail
 
 ## 5. Merging without GitHub's checks
 
-Merge fast, fix after: a review and a build come before the merge, the full tests run on main. [delivery.md](delivery.md) says which skill does each step. Where a skill and this page disagree, this page wins on merging and the skill wins on proof; the table in delivery.md has each case.
+Merge fast, fix after. Before a merge come the review and the build of what you touched. One computer builds and tests the whole main afterwards, for many merges at once (section 6). [delivery.md](delivery.md) says which skill does each step. Where a skill and this page disagree, this page wins on merging and the skill wins on proof; the table in delivery.md has each case.
 
-1. A second agent reviews the exact head sha. Findings that block are fixed and read again. For a change of a screen, another fresh helper looks at it and uses it ([delivery.md](delivery.md), step 2).
-2. Fetch main and merge it into the branch. Take the next free ledger migration number and view version only now.
-3. Build the whole solution with warnings as errors.
-4. If you resolved a conflict, the reviewer reads the merge too.
-5. Run `bash docs/teams/check-commits.sh` in the worktree. Only exit 0 lets you push. Then push. Comment `proof`: head sha, main's sha, the build's result, the reviewer's verdict, and what you did with it in the running app.
-6. Fetch main again. If a project changed on both sides, or one that uses the other, go back to step 2. Otherwise merge with `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`.
+1. Build the projects you touched, with warnings as errors, and run their new and changed tests, on your branch as it is. They must pass. Run `bash docs/teams/check-commits.sh` in the worktree. Only exit 0 lets you push. Then push.
+2. A second agent reviews the exact head sha. Findings that block are fixed and read again. For a change of a screen, another fresh helper looks at it and uses it ([delivery.md](delivery.md), step 2). Each pull request gets its own reviewer as soon as it is pushed, also while tests still run. The builder takes the next card meanwhile. Only memory limits the number of reviewers.
+3. Comment `proof`, in the form of [delivery.md](delivery.md#the-proof).
+4. Merge with `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`. Don't merge main in before, and don't go back because main moved.
+
+**Merge the newest main in first only in three cases.** Then do steps 1 to 3 again on the new head:
+
+- Git reports a conflict. The reviewer reads the merge too.
+- You raise the view version. Take main's number plus 1. Git sees no conflict when two pull requests take the same one.
+- The change is held, as the next part says.
+
+**Held: a ledger migration, and code that publishes, merges, spends or deletes.** Merge the newest main in, and take the next free migration number only now. Build the whole solution. Run all tests of the projects you touched and of those that use them: none may fail. The reviewer reads that exact head, as always until nothing blocks. Fetch main once more right before the merge. If a project changed on both sides, or one that uses the other, or main got another migration, start this part again. A migration that is on main can never be edited, only followed by a new one.
+
+**Start new work from `main-builds`**, the newest commit of main that builds (section 6). Until that branch exists, take the newest main.
+
+- Your branch already holds a main that doesn't build: work on in the projects that still build. When the repair is on main, merge that commit in.
+- You need something newer than `main-builds`: merge exactly that commit of main in, if your projects build with it. If not, take another card until `main-builds` has it.
+
+**One pull request does one thing.** The guide is 500 changed lines, without tests, goldens, generated and lock files. A larger card becomes several pull requests. Each one builds and can be taken back alone, and the card stays open until the last one. Write one sentence of why when it has to be larger, such as a rename.
+
+**Each paper cut becomes a check** (owner decision). A fix, a blocking finding and a red main all end in one question: which check would have caught this? If a machine can tell, the check comes in the same pull request or in the next one. If not, the proof says why in one line. The same fault a second time, still without a check, blocks the merge. [delivery.md](delivery.md#each-paper-cut-becomes-a-check) says what a good check is.
 
 - **Who made a commit is public too.** `check-commits.sh` looks at author, committer, signature and each "...-by:" line of all commits that go out. It holds before every push, not only the last one, and it never prints what it found. Two places bring in another name: `GIT_AUTHOR_*` and `GIT_COMMITTER_*` in the environment, and commits made outside the clone. A step in Sindri's sandbox commits as "Sindri Step", so its commits stop here as well. Repair commits that are not pushed yet: `git reset --soft <last pushed commit, or git merge-base origin/main HEAD>`, then commit again in the clone's worktree.
-- **Tests run alongside.** Start the tests of the projects you touched with the build. They don't hold the merge. Add their counts (passed, skipped, failed) to the proof, and repair what they show in the next PR.
-- **Tests do hold the merge** for a ledger migration, and for code that publishes, merges, spends or deletes.
-- **The format check** runs with the full test run on main, not before a merge.
 - **The merge hook.** On this computer a hook can refuse `gh pr merge`, `gh pr comment` and `gh pr review` when no person typed. This repo's own configuration lets them through, here only. So a team merges and comments in this repo and in no other. It lets only a plain command through: `gh pr merge`, `gh pr comment` or `gh pr review` alone in its call, with `-R jthorare/agentic-workflow`, without variables, `$(...)` or a heredoc. The text comes from a file, with `--body-file <file>`. A command that doesn't name the repo is refused, and so are `--admin` and `--auto`. If it refuses a plain command here, run `git fetch <remote>` for the remote with the address `github.com/jthorare/agentic-workflow`, and try once more. If it still refuses, the installed hook is old: say so in your session, and do other work until the owner refreshed it. Never work around it.
 - **A red GitHub check** blocks only when the build fails or a test that this PR changed fails. Write any other red on State of main. A missing check never blocks.
-- **A phone PR** merges after the build like any other. Then open a `[validate] main <sha>` for `mac`. A fault it finds becomes an issue.
+- **A phone PR** merges like any other. Then open a `[validate] main <sha>` for `mac`. A fault it finds becomes an issue.
 
 **Shared files:** the table in `linux/seams.md` names the owner or the rule of each file. Change another team's file only with its OK on the PR. A contract between teams (a seam) changes in its own file first, `linux/seams.md` or `work/seams.md`: open an issue `[seam] <name>` with the label of the team that owns the file, and wait for the teams the seam names. When one of them is silent (section 9), the OK of the other team is enough.
 
 ## 6. State of main
 
-- `broken`: main does not build. Give the sha, the error, and the PR if known. The repair comes first, because nobody else can build either. The team that merged the cause reverts or repairs it at once. In every other case `linux` repairs. No `claim` after 30 minutes: `work` does it, without asking (section 9).
-- `red`: main builds and tests fail. Name the tests. The others keep merging, and `linux` repairs with the team that owns the code. No `claim` after 1 hour: `work` does it (section 9).
-- `good`: the comment starts with `Team: linux | good` and gives the full sha and the counts (passed, skipped, failed). Only `linux` writes it, after its full test run. `linux` also pushes a plain git tag on that commit (`linux/seams.md`, seam 6). Only the desktop app's automatic updates use the tag. People read the comment, and the automatic update looks for its sha too (linux L10).
+**One loop on `linux` builds and tests main**, for all merges since its last pass together: `scripts/main-watch.sh` (linux L6). It builds the newest main whole, then runs the tests of all projects that changed since the last pass. Up to four times a day it runs everything, the format check too. Until the script is on main, `linux` does the same by hand. The loop also finds two pull requests that only break together. Nobody else has to.
+
+- `main-builds` is a branch on the newest commit of main that built. It says nothing about tests. Only the loop moves it, only forward, and never with a forced push.
+- `broken`: main does not build. Give the sha, the error, and the PR if known. It holds nobody: the others start from `main-builds` and go on merging.
+- `red`: main builds and tests fail. Name the tests that did not fail in the last pass. The others go on merging.
+- `good`: all tests passed. The comment starts with `Team: linux | good` and gives the full sha and the counts (passed, skipped, failed). Only `linux` writes it, after its full test run. `linux` also pushes a plain git tag on that commit (`linux/seams.md`, seam 6). Only the desktop app's automatic updates use the tag, and they never use `main-builds`. People read the comment, and the automatic update looks for its sha too (linux L10).
+- **Who repairs.** One helper on `linux` repairs all of it, forward, in as few pull requests as fit. With more than one suspect, the loop splits the batch in halves until one pull request is left. The issue names it, and its team answers questions.
+- **When to revert.** The repair is not merged 60 minutes after the cause is known: the helper reverts that pull request. It reverts at once when data gets lost. A ledger migration is never reverted. A new one repairs it.
+- **When `linux` doesn't repair.** No `claim` after 30 minutes for `broken`, or after 1 hour for `red`: `work` does it, without asking (section 9).
+- **When the loop stands still.** The script needs no agent, so it goes on while `linux` is out of usage. When main is 2 hours ahead of `main-builds` and no `broken` says why, `work` comments `takeover` on State of main. Then it builds main itself and moves the branch: `git push origin <full sha>:refs/heads/main-builds`. Git refuses that push when it would go backwards. When `linux` is back, it comments `claim` there, and `work` stops with `release`.
 - TestFlight waits for neither. The Mac publishes the newest main that builds there and passes the phone tests.
 - When a good version turns out bad, `linux` deletes its tag and says so here. After 24 hours without a new tag it opens `[main] no good version for <n> h`.
 
@@ -129,7 +148,7 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 2. A way around the app is a fault too. Say why the app was not enough.
 3. A PR that a user can notice is done when its author used it for the real task.
 4. After such a merge, the team named in the PR tries it and comments `tried` with what it saw.
-5. Every Monday each team comments `week` on the Main issue, for the seven days before: work items done through Sindri and outside it, rescues by hand, faults found by use, how many of those are fixed, and the median time from found to fixed. Count only work on this repo. Write "not measured" when you don't know. `linux` then copies the numbers of all teams into the table at the end of the Main issue, with "?" for not measured.
+5. Every Monday each team comments `week` on the Main issue, for the seven days before: work items done through Sindri and outside it, rescues by hand, faults found by use, how many of those are fixed, the median time from found to fixed, and paper cuts found with how many of them now have a check. Count only work on this repo. Write "not measured" when you don't know. `linux` then copies the numbers of all teams into the table at the end of the Main issue, with "?" for not measured.
 
 ## 8. Deciding without the owner
 

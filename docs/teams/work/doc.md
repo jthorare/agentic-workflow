@@ -215,7 +215,7 @@ A board says Ask me, which is the default, or Merge alone. One card can differ. 
 
 *Approved by the owner. Made-up data.*
 
-One server step merges, whoever asks. It looks first whether the pull request already merged. Then it checks the permission, the exact version, the review, open questions and Hands-off. It builds the branch together with the newest main. If anything changed in between, it starts over.
+One server step merges, whoever asks. It looks first whether the pull request already merged. Then it checks the permission, the exact version, the review, open questions and Hands-off. It runs the board's build and tests. For a ledger migration, and for code that publishes, merges, spends or deletes, it does that together with the newest main, and starts over if main changed in between.
 
 A drag to Done by the owner is the yes, and no question follows. The checks still apply. Example: you drag a card whose tests are red. Nothing merges, the card stays in In Review and says "The tests are red". It does not merge later by itself, so you drag again. A move by an agent never counts as a yes. (owner decision, answer 10)
 
@@ -481,7 +481,7 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 | Linux L4 is late | W1 to W7 and W13 to W15 go on; red checks are covered by the pushed branch |
 | Two teams change board files at once | linux touches them only for its seams, and we review those PRs |
 | The Mate takes a sentence for an answer | the choice must exist, approvals need the button, and the card keeps the sentence |
-| A merge alone breaks main | the exact version is built with the newest main; after a break the board asks again |
+| A merge alone breaks main | the exact version is reviewed, built and tested; the loop on linux names a break; then the board asks again |
 
 ## No open question for the owner
 

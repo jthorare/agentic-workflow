@@ -8,14 +8,14 @@ After this list the teams run on their own. It takes one sitting per computer, i
 2. Only on a computer that never had the toolkit: run `./setup.sh` in a checkout of this repo.
 3. Turn off sleep, for the lid too.
 4. Do the part for this computer below. It says when something comes after the start.
-5. Start the team. Open a terminal, write `linux`, `mac` or `work` into the first line, and paste the block. Do this only after the merge hook's exception for this repo is on main.
+5. Start the team. Open a terminal and paste the block of this computer, as it is. Do this only after the merge hook's exception for this repo is on main.
+
+**On the linux computer:**
 
 ```bash
-T=linux
-D="$HOME/sindri-$T"
 [ "$(gh api user --jq .login)" = jthorare ] &&
-{ [ -e "$D/.git" ] || git clone https://github.com/jthorare/agentic-workflow "$D"; } &&
-cd "$D" &&
+{ [ -e "$HOME/sindri-linux/.git" ] || git clone https://github.com/jthorare/agentic-workflow "$HOME/sindri-linux"; } &&
+cd "$HOME/sindri-linux" &&
 git config user.name jthorare &&
 git config user.email 60298547+jthorare@users.noreply.github.com &&
 git config commit.gpgsign false &&
@@ -23,11 +23,45 @@ git config tag.gpgsign false &&
 git fetch origin &&
 git checkout --detach origin/main &&
 bash scripts/install-external-write-guard.sh &&
-tmux new -A -s "$T" "claude --permission-mode bypassPermissions 'Read docs/teams/$T/start.md and go.'" ||
+tmux new -A -s linux "claude --permission-mode bypassPermissions 'Read docs/teams/linux/start.md and go.'" ||
 echo "Stopped. The last message above says why."
 ```
 
-What it does, in this order:
+**On the mac computer:**
+
+```bash
+[ "$(gh api user --jq .login)" = jthorare ] &&
+{ [ -e "$HOME/sindri-mac/.git" ] || git clone https://github.com/jthorare/agentic-workflow "$HOME/sindri-mac"; } &&
+cd "$HOME/sindri-mac" &&
+git config user.name jthorare &&
+git config user.email 60298547+jthorare@users.noreply.github.com &&
+git config commit.gpgsign false &&
+git config tag.gpgsign false &&
+git fetch origin &&
+git checkout --detach origin/main &&
+bash scripts/install-external-write-guard.sh &&
+tmux new -A -s mac "claude --permission-mode bypassPermissions 'Read docs/teams/mac/start.md and go.'" ||
+echo "Stopped. The last message above says why."
+```
+
+**On the work computer:**
+
+```bash
+[ "$(gh api user --jq .login)" = jthorare ] &&
+{ [ -e "$HOME/sindri-work/.git" ] || git clone https://github.com/jthorare/agentic-workflow "$HOME/sindri-work"; } &&
+cd "$HOME/sindri-work" &&
+git config user.name jthorare &&
+git config user.email 60298547+jthorare@users.noreply.github.com &&
+git config commit.gpgsign false &&
+git config tag.gpgsign false &&
+git fetch origin &&
+git checkout --detach origin/main &&
+bash scripts/install-external-write-guard.sh &&
+tmux new -A -s work "claude --permission-mode bypassPermissions 'Read docs/teams/work/start.md and go.'" ||
+echo "Stopped. The last message above says why."
+```
+
+What each block does, in this order:
 
 - It stops when `gh` is signed in with another login.
 - It makes the team's own clone, `~/sindri-<team>`, about 1 GB. If the clone is there, it keeps it. Your own checkout stays as it is.

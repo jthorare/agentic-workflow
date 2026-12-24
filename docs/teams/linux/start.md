@@ -7,11 +7,11 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
-- A helper is a named subagent in the background, with its own worktree. In the clone (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main`. Start as many as memory allows. There is no other limit.
+- A helper is a named subagent in the background, with its own worktree. In the clone (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main-builds`, or `<remote>/main` as long as that branch doesn't exist. Start as many as memory allows. There is no other limit.
 - Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
 - [delivery.md](../delivery.md) names the skill for each kind of work. The skill files of your clone count, also when the installed ones are older. A builder pushes after every built piece.
 - **Clawban's polish and experience are the measure for each screen.** Read "How it must look and feel" in [the protocol](../protocol.md#how-it-must-look-and-feel) before you draw or review one, and put it into the brief. A card with a counterpart in Clawban is ported by [the porting rule](../protocol.md#porting-from-clawban).
-- A new helper that wrote none of the code reviews the exact head. For a screen, another one looks at the real app and uses it. The builder repairs what blocks, merges the newest main in and builds.
+- A new helper that wrote none of the code reviews the exact head. For a screen, another one looks at the real app and uses it. The builder repairs what blocks.
 - Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
 - After each of these steps, update your note ([handoff.md](../handoff.md)).
 - Never end a turn waiting for the owner. Ask in your session, and go on with other work.
@@ -25,11 +25,15 @@ Also after a compacted session and after your usage came back. You are one long 
    ```bash
    git fetch origin
    git checkout --detach origin/main
+   git config --local user.name
+   git config --local user.email
    ```
+
+   **Stop if the last two lines are not `jthorare` and an address at `users.noreply.github.com`.** Then commit nothing, and run the block of [owner-once.md](../owner-once.md) up to `git checkout`.
 
    Then read this page again if it changed. The main folder of the clone only follows main, and nobody edits in it. Run the two commands again at each start and after each merge. The merge hook reads its exception from `origin/main` as it was fetched last. `<remote>` on these pages is `origin`. If a push asks for a sign-in, run this in the clone: `git config credential.https://github.com.helper '!gh auth git-credential'`.
 
-   **Every commit here is public, with its author.** The clone has the public name and GitHub's no-reply address, and its worktrees use the same. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
+   **Every commit here is public, with its author.** The worktrees of the clone use its name and address. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
 
    Helpers work in worktrees. `worktree-path.sh` puts them into `~/repos/aw-wt/sindri-linux/`, named after the clone, so they never meet the trees of another clone. A path such as `scripts/…` or `docs/…` starts in the clone, and `prs/…` and `mockups/…` are in its `docs/teams/linux/`.
 
@@ -48,19 +52,19 @@ Also after a compacted session and after your usage came back. You are one long 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
 1. Read, in this order: your handoff note on this computer, [the protocol](../protocol.md), [your design](doc.md) (`tdd.html` is the same text with pictures, for people), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
 2. List your running helpers and jobs before you start new ones. Finish what is started.
-3. Build the newest main and open it as **the team's own Sindri**. Build and start it as [own-sindri.md](../own-sindri.md) says. **Never run plain `sindri`, `scripts/install-cs.sh` without an option or with `--link`, or `./setup.sh` here**: they open or switch the owner's own Sindri. If main does not build, that comes before everything else.
+3. Build the newest main and open it as **the team's own Sindri**. Build and start it as [own-sindri.md](../own-sindri.md) says. **Never run plain `sindri`, `scripts/install-cs.sh` without an option or with `--link`, or `./setup.sh` here**: they open or switch the owner's own Sindri. If main does not build, one helper repairs it ("Main is yours" below), and the rest goes on.
 4. Comment `Team: linux | claim` on the issue of your first card.
 
 ## What to build, in this order
 
-1. **Your first PR is the script of the full test run**, `scripts/main-watch.sh`: the first half of `prs/pr-06.md`. That page says what the half holds and how its timer is installed. The script needs no agent, so its timer goes on when you are out of usage.
+1. **`prs/pr-00.md` goes before everything**, because nearly every pull request changes its two files. Right beside it, with other helpers: your contracts ([contracts-first.md](../contracts-first.md)) and **the script that builds and tests main**, `scripts/main-watch.sh`. It is the first half of `prs/pr-06.md`. That page says what the half holds and how its timer is installed. The script needs no agent, so its timer goes on when you are out of usage.
 
    **When main is red at the start:** if a full run already ended red, post `red` with the list of failed tests at once. That is the first result the other teams wait for. Then the repair of those tests and the script go side by side, each with its own helper and pull request. Neither waits for the other. If nobody ran the tests yet, run them by hand first.
 
    On the same day, go through the old drafts (`gh pr list --draft`). Each one gets a team label and a claim, or a comment with the reason and is closed. Ask first when its branch had a push in the last 4 hours. Keep the branches. The five for the Linear page belong to work (`work/prs/pr-00.md`).
 
    Then what is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early.
-2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint. `prs/pr-17.md` runs beside them with its own helper, because most of its code is on branches already. If only one of the two fits, L1 goes first.
+2. `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint. `prs/pr-17.md` runs beside them with its own helper, because most of its code is on branches already. If only one of the two fits, L1 goes first.
 3. `prs/pr-04.md`: the call that reaches a card's agent, with one agent per card at most. It needs no other PR, and work's next card waits for it.
 4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until its timer runs, start the script by hand.
 5. `prs/pr-13.md`, `prs/pr-15.md`, `prs/pr-16.md` and `prs/pr-53.md` early, because they wait for nothing and daily work needs them. Then `prs/pr-22.md`, `prs/pr-31.md`, `prs/pr-34.md`, `prs/pr-50.md` and `prs/pr-51.md` beside the restart cards, because they wait for nothing. L50 writes a list of stages, and L51 draws our diagrams without tldraw; work's pages wait for L51. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-35.md` beside them. The rest is in your design under "L21 to L37".
@@ -68,14 +72,14 @@ Also after a compacted session and after your usage came back. You are one long 
 
 ## Main is yours
 
-- `broken` beats all other work. The team that merged the cause repairs it at once, and you do in every other case.
-- Fix red tests on main in batches. Never ask the other teams to merge slower.
+- Your loop builds and tests main in batches and moves `main-builds` ([protocol](../protocol.md), section 6). Until `scripts/main-watch.sh` is on main, do it by hand after each build: `git push origin <full sha>:refs/heads/main-builds`.
+- One helper of yours repairs what is `broken` or `red`, whoever merged the cause. The rest of the team goes on. Never ask the other teams to merge slower.
 - Only you write `good`, after the full test run on that exact commit.
 
 ## How you work
 
-- **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review and a build with the newest main.
-- A red main takes the path "Main is `red`" and goes before your cards.
+- **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review. Nobody merges main in first, except in the three cases of [the protocol](../protocol.md), section 5.
+- The repair helper takes the path "Main is `broken`" or "Main is `red`".
 - You build the engine and the workflow `main-red` (`prs/pr-06.md`). Move your own small fixes to the board once work's `prs/pr-03.md` is on main, and big cards after `prs/pr-02.md` and `prs/pr-03.md`.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude. In the team's own Sindri, `workflow.agent.switchOnLimit` is `off` ([own-sindri.md](../own-sindri.md)). Sindri never goes on with another agent here.

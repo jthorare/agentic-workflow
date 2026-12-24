@@ -172,20 +172,21 @@ One thing is left. That PR replaces a live Mate at each start, because its tool 
 
 ![From a merge through the full run to a git tag, or to an issue and a repair](diagrams/good-version.svg)
 
-A merge builds and runs the tests it touches, nothing more. (owner decision 5) The Linux box then runs everything on the newest main, up to four times a day. It starts a run when main moved and the last run ended, so runs never pile up. (agent default)
+A merge builds and tests what it touches, nothing more. The Linux box builds and tests main for all merges of that time together, and faults are repaired forward. (owner decision) Up to four times a day it also runs everything. A pass starts when main moved and the last one ended, so passes never pile up. (agent default)
 
 | When | What runs | Who acts |
 |---|---|---|
-| each merge | whole build, tests of touched projects beside it, a second reviewer | the author |
+| before each merge | the build of the touched projects, their new and changed tests, a second reviewer | the author |
+| each pass of the loop, when main moved | the whole build, then the tests of all projects changed since the last pass; `main-builds` moves to a commit that built | linux, by itself |
 | up to 4 times a day | all C# lanes, all bash suites, the engine replay, the sandbox tests, UI checks (L14) | linux, by itself |
-| a run is red | find the first bad commit, three looks for eight commits | linux |
-| the cause is known | repair within 60 minutes, else revert; at once when main does not build or loses data (agent default) | the team that merged it, else linux; work when nobody claimed it: `broken` after 30 minutes, `red` after 1 hour |
+| something fails | split the batch in halves until one pull request is left | linux, by itself |
+| the cause is known | repair within 60 minutes, else revert; at once when data gets lost (agent default) | one helper on linux; work when nobody claimed it: `broken` after 30 minutes, `red` after 1 hour |
 
 A good version is a plain git tag on the commit. No GitHub check is asked. If a tagged version turns out bad, linux deletes the tag and writes it on State of main. The iPhone app does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests. (owner decisions 5 and 10)
 
 How long does a full run take? On GitHub the jobs add up to about 135 machine minutes, with 9 to 10 for the build and 41 to 51 for the .NET job. On the Linux box one run took about 65 minutes. L6 measures it again. The target is 60 minutes. (agent default)
 
-Three ways to cut it, in this order: build once and share it with every suite; run suites side by side as far as the box's build slots allow; look at the five slowest suites. Skipping tests of untouched projects is for merges, never for a good version.
+How we cut it (L14): build once and share it with every suite; split the run into parts that go side by side as far as memory allows, the bash suites first, because they take 21 of the 65 minutes; give parts that need no Linux to work or mac when linux is busy. Skipping tests of untouched projects is for merges, never for a good version.
 
 ![Health with the good version, main, memory, typing and restarts](mockups/health.png)
 

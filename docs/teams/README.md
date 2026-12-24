@@ -17,4 +17,4 @@ Three computers build Sindri: `linux`, `mac` and `work`. This folder holds the r
 | mac | iPhone app, TestFlight, everything a phone shows | [mac/start.md](mac/start.md) |
 | work | boards, cards, the card's Mate, setup screens, Home, Reviews, Linear | [work/start.md](work/start.md), then [work/seams.md](work/seams.md) |
 
-`tdd.html` in each team folder is the design. GitHub shows it only as code, so `doc.md` holds the same text to read there. Each team folder has one page per planned PR in `prs/`, its issues in `issues.md` and the pictures in `mockups/`. A new picture is posted before it is built. Nobody waits for a yes, and the owner can object at any time.
+`tdd.html` in each team folder is the design. GitHub shows it only as code, so `doc.md` holds the same text to read there. Each team folder has one page per planned card in `prs/`, its issues in `issues.md` and the pictures in `mockups/`. A new picture is posted before it is built. Nobody waits for a yes, and the owner can object at any time.
