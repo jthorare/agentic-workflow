@@ -18,7 +18,7 @@ internal sealed class PauseWorkflowService(IWorkflowStore workflows, WorkflowCha
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Session or CallerClass.Service))
         {
-            return SindriErrors.AuthRefused.With("Turning a workflow off is the owner's to do; a session can't (fix: ask the owner to press Pause)");
+            return SindriErrors.AuthRefused.With("Turning a workflow off is for a person or an agent session");
         }
 
         var listed = await workflows.List(includeArchived: true, cancellationToken).ConfigureAwait(false);

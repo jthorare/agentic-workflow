@@ -11,10 +11,10 @@ Examples use `~/code/my-app` as the work repo and `my-app` as its name in the pr
 
 ## Who runs what
 
-Some commands are best typed by a person at a real terminal (they ask you to confirm or paste a secret). An agent session is
-no longer refused them; `SND-AUTH-002` now means no caller context (see [Troubleshooting](#9-troubleshooting)). Each command below is marked:
+Some commands are easier to type yourself at a real terminal (they ask you to confirm or paste a secret). An agent session is
+not refused them; `SND-AUTH-002` means no caller context (see [Troubleshooting](#9-troubleshooting)). Each command below is marked:
 
-- **Human-only**: you type it in your own terminal (Terminal, iTerm, Warp), not inside Claude Code, Codex or Cursor.
+- **By hand**: it asks for you or changes your setup, so type it in your own terminal (Terminal, iTerm, Warp).
 - **Agent OK**: read-only or harmless; an agent session may run it for you.
 
 ## 0. The pieces
@@ -59,11 +59,11 @@ no longer refused them; `SND-AUTH-002` now means no caller context (see [Trouble
 | `jq`, `git` | any recent | your package manager |
 
 `scripts/install-deps.sh` installs host packages (Homebrew, or `sudo` with your Linux package manager), so run it
-yourself (**Human-only**); `AW_DRY_RUN=1 scripts/install-deps.sh` only prints what it would do (**Agent OK**).
+yourself (**By hand**); `AW_DRY_RUN=1 scripts/install-deps.sh` only prints what it would do (**Agent OK**).
 
 ## 2. Install and publish
 
-From the agentic-workflow checkout (**Human-only**: it publishes the builds, links `~/.local/bin/sindri` and may install the .NET SDK and Temporal):
+From the agentic-workflow checkout (**By hand**: it publishes the builds, links `~/.local/bin/sindri` and may install the .NET SDK and Temporal):
 
 ```bash
 cd ~/code/agentic-workflow
@@ -158,11 +158,11 @@ A repo's name must be letters, digits, `.`, `_` or `-`.
 
 | Command | Who | What it does |
 |---|---|---|
-| `sindri` | Human-only | Starts the control plane if it isn't running (detached, so closing the terminal doesn't stop it), opens the app, prints the startup summary, and prints the command that registers MCP for the repo you are in (step 7; it can't run it for you: no terminal) |
-| `sindri --headless` | Human-only | The same without the app: for a box you reach over SSH or one that stays on |
+| `sindri` | By hand | Starts the control plane if it isn't running (detached, so closing the terminal doesn't stop it), opens the app, prints the startup summary, and prints the command that registers MCP for the repo you are in (step 7; it can't run it for you: no terminal) |
+| `sindri --headless` | By hand | The same without the app: for a box you reach over SSH or one that stays on |
 | `sindri status` | Agent OK | The running control plane's summary; never starts it |
 | `sindri doctor` | Agent OK | One line per check, each `ok`, `warn` or `fail` with a fix; works while the control plane is down |
-| `sindri stop` | Human-only | Stops it: Temporal, then releases the lease |
+| `sindri stop` | By hand | Stops it: Temporal, then releases the lease |
 
 `status` when all is well:
 
@@ -215,7 +215,7 @@ ok    codex:read-only   pending owner probe: provisional markers
 one it says `a control plane from an earlier build is running (pid N); 'sindri stop', then 'sindri', runs this
 one`. `install-cs.sh --link` (so `./setup.sh`) says the same after it switches: ``install-cs: Sindri is still running build
 <old>; run `sindri stop && sindri` to switch to <new>``, and exits 0. It never restarts the control plane for you, because a
-restart can strand open agent runs. Do exactly that (**Human-only**):
+restart can strand open agent runs. Do exactly that (**By hand**):
 
 ```bash
 sindri stop
@@ -241,7 +241,7 @@ context:
 
 `context.index.windowDays` (default 183) is how many days back a first sync reads.
 
-**2. Connect** (**Human-only**: it asks for the token at a terminal, or reads `--token-env`):
+**2. Connect** (**By hand**: it asks for the token at a terminal, or reads `--token-env`):
 
 ```bash
 sindri index connect github
@@ -268,13 +268,13 @@ sindri index status [--json]      # Agent OK: one line per source
 ```
 
 A source's line reads `not started`, `syncing recent window`, `usable, filling older history`, `complete` or `last sync failed: <code>`. Embedding is a separate
-resumable job (Ollama, local only): `sindri index embed pause|resume`. `sindri index purge <source>` (**Human-only**)
+resumable job (Ollama, local only): `sindri index embed pause|resume`. `sindri index purge <source>` (**By hand**)
 deletes one source's records after you type yes.
 
 You should see, in `doctor`, `context:index-store`, `context:index-ollama`, `context:index-github`, `context:index-slack`, `context:index-linear`, `context:index-linear-projects` and `context:index-sync` rows
 all `ok`.
 
-**An old box that once ran `onyx up`.** Run `sindri onyx down --purge` once (**Human-only**). It lists the leftover
+**An old box that once ran `onyx up`.** Run `sindri onyx down --purge` once (**By hand**). It lists the leftover
 Onyx containers and volumes, `$AW_SINDRI_HOME/onyx/` and the keychain entries it recorded, asks for a yes, then
 removes them. Those volumes hold a raw, unscrubbed copy of your Slack and Linear text, so don't leave them. `doctor`'s
 `index:onyx-leftover` row fails while they exist. A box that never ran `onyx up` sees none of this.
@@ -285,7 +285,7 @@ A Step whose runtime is `agent` launches an agent session (Claude Code, Codex or
 Sindri needs two things for that: a launcher file that says how this box opens a terminal, and the agent the profile
 names. Without both, agent Steps fall to your desk too.
 
-1. Write the launcher file (**Human-only** by convention: it writes a file in your home; Sindri doesn't refuse an agent here):
+1. Write the launcher file (**By hand** by convention: it writes a file in your home; Sindri doesn't refuse an agent here):
 
    ```bash
    sindri launch init              # detects the terminal (Warp, or another template) and writes ~/.agentic-workflow/launcher.json (0600)
@@ -320,7 +320,7 @@ never user-wide, so work context never shows up in your personal repos.
 ```bash
 cd ~/code/my-app
 sindri mcp register                            # Agent OK: prints what it would change
-sindri mcp register --apply --providers all    # Human-only: Claude Code (local scope), Cursor and Codex project files
+sindri mcp register --apply --providers all    # By hand: Claude Code (local scope), Cursor and Codex project files
 ```
 
 A bare `sindri` run from the repo prints that `--apply` command (with `--repo` when it applies) once the control plane
@@ -335,7 +335,7 @@ Sessions can read context only while `context.sessions.enabled` is `true`; other
 ## 8. Open the app
 
 ```bash
-sindri            # Human-only: starts the control plane if needed and opens the app
+sindri            # By hand: starts the control plane if needed and opens the app
 ```
 
 The startup summary's `ui` line says what opening the app did: `opened (sindri-ui, pid N)`, or where it looked when it
@@ -364,7 +364,7 @@ Fix: run Sindri first (`sindri`), then run the command.
 
 | Code | What it means | Fix |
 |---|---|---|
-| `SND-API-001` | The control plane isn't running | `sindri` (Human-only) |
+| `SND-API-001` | The control plane isn't running | `sindri` (By hand) |
 | `SND-API-002` | It didn't answer in time | `sindri status`; check `logs/serve.log` |
 | `SND-AUTH-001` | The per-start human token is missing or stale | Rerun the command, or restart the app, after a restart of the control plane |
 | `SND-LEASE-001` | Another live process holds the host lease | One control plane per box: use the running one, or `sindri stop` |

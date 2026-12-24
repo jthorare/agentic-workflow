@@ -134,7 +134,7 @@ public interface IContextMap : IScopeProposals
     /// <summary>
     /// The cleanup agent (owner F1, 2026-10-19): settles every entry of the latest draft's review queue so the draft can be promoted with no human step.
     /// Deterministic entries are accepted, orphaned overrides dropped, model entries at or above <see cref="CleanupPolicy.KeepAt"/> accepted, and the ones
-    /// below it judged by a model (keep: accept, remove: reject); when no model answers they are rejected. Every row is written as the caller. A session is refused.
+    /// below it judged by a model (keep: accept, remove: reject); when no model answers they are rejected. Every row is written as the caller, a session too.
     /// </summary>
     /// <param name="scope">The profile's context section and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the pass; the rows already written stay (each is an ordinary review decision).</param>

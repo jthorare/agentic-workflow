@@ -164,7 +164,7 @@ learns why. Refusals are tool errors
 
 | Code | When |
 |---|---|
-| `SND-CONTEXT-020` | Session reads are off, or a session asked for a human or service job (map import, preview, build, export) |
+| `SND-CONTEXT-020` | Session reads are off, or a session asked for what stays closed to it (map import and its preview, export, structure checks, publish holds) |
 | `SND-CONTEXT-003` | An anchor outside the session's repo, or unknown; also every call whose `X-Sindri-Repo` isn't a repo the profile maps (re-run `sindri mcp register` in the work repo). A header that isn't a valid repo name at all is refused before MCP, with HTTP 400 `SND-API-007`. Over HTTP, a graph call's problem also carries `suggestedAnchors`, an array of at most 5 in-scope node keys; over MCP the error is only `{code, message}`, and the keys are in the message's `try …` text |
 | `SND-CONTEXT-037` | A name matches several nodes the caller may see; the message lists them. Only the HTTP problem carries `candidates` (an array of at most 100 keys); over MCP the error is only `{code, message}` |
 | `SND-CONTEXT-006` | The question is invalid (no words, two shapes, depth out of range, or a window `limit` under 1 or `offset` under 0 or not a whole number) |
@@ -632,7 +632,7 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
 time): it builds a draft, runs the cleanup agent over the review queue (strong and agent-approved proposals are kept, weak ones removed), promotes the
 draft through the engine and records `context.map.built`, `context.map.promoted` and `context.map.refreshed` (repo, version, the heads it mapped, and the
 cleanup's counts). It does not go through `map promote` or its typed confirmation: the owner decided on 2026-10-19 that this job promotes as its caller. A
-terminal, the app or the `context-map-refresh` service may start it; a session may not. A transient error (a store, git or model that is unavailable, a timeout, a rate limit) does not fail it yet: the job runs again after 30 seconds, 2 minutes and 10 minutes
+terminal, the app, an agent session or the `context-map-refresh` service may start it. A transient error (a store, git or model that is unavailable, a timeout, a rate limit) does not fail it yet: the job runs again after 30 seconds, 2 minutes and 10 minutes
 (four attempts), its progress says `retrying (attempt N of 4) in …`, and only the last attempt's error fails it. Any other step error fails the job at once (nothing is promoted; a built draft
 stays). The summary reads `map v<N>: <kept> kept, <removed> removed`, plus `, cleanup unavailable` when no model answered.
 
@@ -640,7 +640,7 @@ stays). The summary reads `map v<N>: <kept> kept, <removed> removed`, plus `, cl
 With no code index composed yet every repo reads as absent, so it publishes at once as before; the only differences are the new events. When a repo's
 code index is still coming, the job stores a hold next to the draft, ends `succeeded` with `held: map v<N> waits for the code index`, records
 `context.map.held` and promotes nothing: the current map keeps answering. The `context-map-refresh` service's tick re-asks while a hold exists and
-starts `PublishContextMap` (a job of its own, key `map-publish`, with no route or verb; a session may not start it) once the decision says publish or
+starts `PublishContextMap` (a job of its own, key `map-publish`, with no route or verb: only that service starts it) once the decision says publish or
 drop. That job cleans up once more, promotes the draft it decided about and records `context.map.promoted` then `context.map.published` (the reason, how
 many repos were stale, how long it waited), or drops the hold with `context.map.hold.dropped`. A rebuild that replaced the draft in between is
 `SND-CONTEXT-190`: the job ends `succeeded` with that code and raises nothing; `SND-CONTEXT-046` fails it, keeps the hold and backs it off 5, 10, 20, 40,
@@ -648,7 +648,7 @@ then 60 minutes. The move check compares the checkouts with the held draft's hea
 and three failed refreshes or publishes in a row raise the one service row.
 
 **Concept scan (q110).** The `context-concept-scan` service (every minute, no profile entry) starts a `ScanContextConcepts` job (key `concept-scan`, no route or
-verb of its own; `sindri services run context-concept-scan` runs the service by hand; a session may not start it) for each map version it has not scanned: the
+verb of its own; `sindri services run context-concept-scan` runs the service by hand) for each map version it has not scanned: the
 latest draft, else the current version, because a refresh promotes its draft within moments. It takes no heavy-job slot and waits 10 minutes after a failed scan.
 The job reads a compact summary of the map (one line per feature with its label and top files; the summary takes the glossary's terms too: the words a build stored on the concepts, each with the features of the concepts that carry it), scrubbed,
 and makes two calls through the engine's model port: the first returns candidate product concepts and 1 to 3 search queries each; the engine runs those queries
@@ -719,16 +719,13 @@ Accept all 31 deterministic proposals at once? [y]es / [n]o, go through them one
 | `review --undo <id>[,<id>…]`, `--history` | Reverse one decision (a reject too); list the log with the ids. A reject or delete of a node the map no longer holds (cut by a deny glob, or no longer found by a build or import) counts as satisfied and isn't listed until the node returns, and it still applies then | desk, query |
 | `review --drop <id>`, `--repoint <id> --to <node>` | An orphaned override (its node vanished): drop it, or point it at another node | desk |
 | `review --export [<path>]` | Write the queue as a review file under `$AW_SINDRI_HOME/context/exports/` | query |
-| `review --apply <file>` | Apply a review file you edited | protected |
-| `review merge <node> --into <node>`, `add <node> <name> [--under <node>]`, `delete <node>` | Edit nodes outside the queue | protected |
-| `context map promote` | Make the draft the current map | protected |
+| `review --apply <file>` | Apply a review file you edited | desk |
+| `review merge <node> --into <node>`, `add <node> <name> [--under <node>]`, `delete <node>` | Edit nodes outside the queue | desk |
+| `context map promote` | Make the draft the current map | desk |
 
-- **Query** rows here are reads with no challenge, and still a person's: the queue, `--history` and `--export` show the
-  draft and its decisions, which a session never reads, so a session (an agent) gets `SND-CONTEXT-020` (`… is a human
-  decision: a session can't`) whether or not `context.sessions.enabled` is on.
+- **Query** rows are reads: a person or an agent session runs them.
 - **Desk** actions run from a terminal or the app: one `map_override` row each, Undo is the recovery, and a session
-  (an agent) may run them too (the ledger records who). **Protected** ones need you at a terminal: the command shows what it will do and a
-  challenge (`review apply-file 3f0c9a`, `promote map v14`), and you type it back. The app never runs them.
+  (an agent) may run them too (the ledger records who). No action asks for a typed challenge.
 - Skip writes nothing: the item stays in the queue, and quitting mid-queue keeps every decision made so far.
 - A review file (`--export`, then edit each entry's `decision`: `accept`, `reject`, `rename` with a label, `move` or `merge` with an `other`) is
   applied to the latest draft: entries whose target still matches are applied, the rest are listed as skipped, and
@@ -1019,11 +1016,11 @@ Off by default. `context.eval.adjudicator: true` lets the run ask the model whet
 
 ### Map quality and housekeeping
 
-`sindri context eval map [--json]` reads your accept and reject decisions: node precision per provenance, link precision, nodes nobody decided (counted apart), and the unmapped rate (files changed in the 90 days before the mapped commit that implement no node), with the bars (precision at least 0.80, unmapped at most 0.20). `sindri context eval purge [--all]` deletes reports and the as-of cache older than 90 days; `--all` also clears the probe reports, so the next `eval probes` has no baseline. A session (an agent) is refused with SND-CONTEXT-020; a human at a terminal and the `context-purge` service are not. Reports are under `$AW_SINDRI_HOME/context/eval/{backtest,map}` and hold refs, versions, shas and numbers, never brief text.
+`sindri context eval map [--json]` reads your accept and reject decisions: node precision per provenance, link precision, nodes nobody decided (counted apart), and the unmapped rate (files changed in the 90 days before the mapped commit that implement no node), with the bars (precision at least 0.80, unmapped at most 0.20). `sindri context eval purge [--all]` deletes reports and the as-of cache older than 90 days; `--all` also clears the probe reports, so the next `eval probes` has no baseline. A person, an agent session and the `context-purge` service may run them. Reports are under `$AW_SINDRI_HOME/context/eval/{backtest,map}` and hold refs, versions, shas and numbers, never brief text.
 
 ### Status
 
-The backtest is a job (it takes a heavy-job slot and runs for minutes); `sindri context eval backtest [--arms a,b|all] [--since D] [--until D] [--limit N] [--detach] [--json]` starts the job and follows it (Ctrl-C cancels it; `--detach` prints the job id; `--json` prints the started body, then the final job). A session cannot start it (SND-AUTH-002); a second start while one runs is SND-JOB-409; an unknown arm is refused at the start (SND-CONTEXT-082). The job's result is small (at most 16 KiB): the sample count, whether it is a small sample, the number left out, one line per arm, the pass line and the report path. The full report, with the samples and scores, stays in the eval file store. The owner's corpus is S-7B.
+The backtest is a job (it takes a heavy-job slot and runs for minutes); `sindri context eval backtest [--arms a,b|all] [--since D] [--until D] [--limit N] [--detach] [--json]` starts the job and follows it (Ctrl-C cancels it; `--detach` prints the job id; `--json` prints the started body, then the final job). An agent session may start it too; a second start while one runs is SND-JOB-409; an unknown arm is refused at the start (SND-CONTEXT-082). The job's result is small (at most 16 KiB): the sample count, whether it is a small sample, the number left out, one line per arm, the pass line and the report path. The full report, with the samples and scores, stays in the eval file store. The owner's corpus is S-7B.
 
 Errors: `SND-CONTEXT-080` no eligible sample, `081` no brief source, `082` unknown arm, `083` adjudication stopped at its cap.
 ## Asking about a change (S-D)

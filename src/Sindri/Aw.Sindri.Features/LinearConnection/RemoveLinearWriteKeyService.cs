@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.LinearConnection;
 
-/// <summary>Removes the Linear write key's pointer from the live profile. Owner only. Removing a key that was never set is not an error.</summary>
+/// <summary>Removes the Linear write key's pointer from the live profile. A person or an agent session. Removing a key that was never set is not an error.</summary>
 /// <param name="store">Keeps the key and its pointer.</param>
 /// <param name="live">The live profile, for its hash.</param>
 /// <param name="callers">The current caller.</param>

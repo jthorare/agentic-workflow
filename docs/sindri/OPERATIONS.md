@@ -3,8 +3,8 @@
 What you do with Sindri once [SETUP.md](SETUP.md) is done: sync context, build and review the product map and run graph workflows. These are CLI chores today; they move into the Sindri app
 as its pages land, and this page shrinks with them.
 
-Every command is `sindri`. **Human-only** commands
-are the owner's decisions. Sindri no longer detects an agent session: a CLI that can read the per-start token (an agent you started included) is a full caller, and one that can't is refused with `SND-AUTH-002`
+Every command is `sindri`. **By hand** commands are yours to choose when to run; an agent session may run them too.
+A CLI that can read the per-start token (an agent you started included) is a full caller, and one that can't is refused with `SND-AUTH-002`
 ([SETUP.md, Troubleshooting](SETUP.md#9-troubleshooting)). Sections marked **to be confirmed by the demo** are written
 from the docs and the code and haven't been run end to end yet.
 
@@ -15,7 +15,7 @@ from the docs and the code and haven't been run end to end yet.
 ### Sync the intent sources
 
 ```bash
-sindri context sources sync      # Human-only: a job; prints 'job JOB-… started' and follows it (Ctrl-C cancels)
+sindri context sources sync      # By hand: a job; prints 'job JOB-… started' and follows it (Ctrl-C cancels)
 sindri context sources status    # Agent OK: each source's last sync, links, decisions and queued records
 ```
 
@@ -26,7 +26,7 @@ named under `services:` it runs on that cadence instead.
 
 ```bash
 cd ~/code/my-app
-sindri context map build         # Human-only, heavy: a job that proposes a draft map from the repo
+sindri context map build         # By hand, heavy: a job that proposes a draft map from the repo
 ```
 
 - It takes a slot of the box-wide heavy-job lock. If every slot stays busy for 60 seconds it stops with
@@ -36,8 +36,7 @@ sindri context map build         # Human-only, heavy: a job that proposes a draf
   `sindri jobs show <JOB>` follows up.
 - It ends with `draft N for my-app · M proposed`, then one `degraded:` line for each part it did without. A typical one
   on a large repo is `degraded: clusters: 1 file over 16 MB left out`: normal, and no limit needs changing.
-- An agent session can't read the review queue (`SND-CONTEXT-020`); it reads the draft with `context query --draft` and
-  `context lenses --draft` instead.
+- `context query --draft` and `context lenses --draft` read the draft without the review queue.
 
 The cluster pass runs graphify in a sandbox. Its limits are in the profile:
 
@@ -63,11 +62,11 @@ build keeps every decision you already made.
 ### Review and promote
 
 ```bash
-sindri context map review --list --limit 200            # Human-only: the draft's queue, read-only (a session gets SND-CONTEXT-020)
+sindri context map review --list --limit 200            # By hand: the draft's queue, read-only
 sindri context query --draft "how a user exports a report"   # Agent OK: check the draft finds the right features
 sindri context lenses --draft feature:reports.export   # Agent OK: one node of the draft and what it reaches
-sindri context map review                               # Human-only: the loop (bulk-accept deterministic, then a/r/n/m/s)
-sindri context map promote                              # Human-only: type 'promote map vN'
+sindri context map review                               # By hand: the loop (bulk-accept deterministic, then a/r/n/m/s)
+sindri context map promote                              # By hand: type 'promote map vN'
 ```
 
 `promote` refuses while anything is undecided (`SND-CONTEXT-046`; skipping doesn't decide). Then prove the map

@@ -54,7 +54,7 @@ internal sealed class TriageAuthority(IWorkflowRunStore runs, IWorkflowStore wor
 
         return activated.Value is { } newest && newest.Revision == found.Value.Revision && (newest.By.StartsWith("human:", StringComparison.Ordinal) || newest.By.StartsWith("session:", StringComparison.Ordinal))
             ? null
-            : Refused(string.Create(CultureInfo.InvariantCulture, $"no record says the owner activated revision {found.Value.Revision} of '{WorkflowSlug}'"));
+            : Refused(string.Create(CultureInfo.InvariantCulture, $"no record says a person or an agent session activated revision {found.Value.Revision} of '{WorkflowSlug}'"));
     }
 
     private static string? RunProblem(WorkflowRun run, WorkflowRecord record)
