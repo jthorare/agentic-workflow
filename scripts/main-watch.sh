@@ -529,7 +529,7 @@ rerun() {
     [ ${#wanted[@]} -gt 0 ] || return 0
     : > "$out/suites-passed"
     # the whole part, as at first; only the search for the cause runs single suites
-    if [ -n "${SEARCH:-}" ]; then script_part "$2" "$out" "${wanted[@]}" > "$out/all"; else script_part "$2" "$out" > "$out/all"; fi
+    if [ -n "${search:-}" ]; then script_part "$2" "$out" "${wanted[@]}" > "$out/all"; else script_part "$2" "$out" > "$out/all"; fi
     grep -xFf "$3" "$out/all" > "$out/failed" || true
     pass_lines "$out/$2.log" | cut -f2 >> "$out/suites-passed"
     for item in "${wanted[@]}"; do
@@ -567,7 +567,7 @@ not_built() { NOTES+=("${1:0:12} did not build $2, so the cause can be older tha
 
 # culprit <part> <items file>: sets CULPRIT to the first commit of the batch where the part fails, by halves.
 culprit() {
-  local lo=-1 hi=$((${#BATCH[@]} - 1)) mid out SEARCH=1
+  local lo=-1 hi=$((${#BATCH[@]} - 1)) mid out search=1
   while [ $((hi - lo)) -gt 1 ]; do
     mid=$(((lo + hi) / 2))
     out=$LOGS/look-${BATCH[$mid]:0:12}-$(basename "$2")
