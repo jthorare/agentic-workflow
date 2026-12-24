@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.ValidateWorkflow;
 using Aw.Sindri.Tests.WorkflowWrites;
@@ -76,6 +77,16 @@ public sealed class CallLoopTests : IDisposable
         var result = await Activate();
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+    }
+
+    [Fact]
+    public void A_graph_file_that_calls_its_own_name_is_warned()
+    {
+        var warned = CallLoops.SameName(Calls("Caller"));
+        var other = CallLoops.SameName(Calls("other-check"));
+
+        Assert.Equal("GRAPH-CALL-002", Assert.Single(warned).Code);
+        Assert.Empty(other);
     }
 
     [Fact]

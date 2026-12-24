@@ -52,9 +52,15 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
 
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);
         var result = validator.Validate(revision.Value.Spec, GraphMode.Activate);
-        if (!result.Passed)
+        var loops = await CallLoops.Find(record.Slug, revision.Value.Spec, workflows, cancellationToken).ConfigureAwait(false);
+        if (loops.IsError)
         {
-            return SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Select(static f => f.ToString())));
+            return loops.Error;
+        }
+
+        if (!result.Passed || loops.Value.Count > 0)
+        {
+            return SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Concat(loops.Value).Select(static f => f.ToString())));
         }
 
         return await ActivateAndRecord(record, revision.Value, request.By, cancellationToken).ConfigureAwait(false);
