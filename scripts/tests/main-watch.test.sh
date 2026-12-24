@@ -18,6 +18,9 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
 mkdir -p "$WORK/bin"
+# stands for the claude that is installed
+# shellcheck disable=SC2016  # it reads its own arguments
+printf '#!/bin/sh\necho "real claude: $* sign-in=${CLAUDE_CONFIG_DIR:-}${ANTHROPIC_API_KEY:-}${ANTHROPIC_AUTH_TOKEN:-}${CLAUDE_CODE_OAUTH_TOKEN:-}"\n' > "$WORK/bin/claude"; chmod +x "$WORK/bin/claude"
 # the stub dotnet. In the tree: BREAKBUILD breaks the solution; <project>/fail lists failing tests; together.a + together.b
 # fail tests/A.Tests only when both are there.
 cat > "$WORK/bin/dotnet" <<'STUB'
@@ -84,6 +87,13 @@ esac
 exit 0
 STUB
 chmod +x "$WORK/bin/dotnet" "$WORK/bin/gh"
+# the watcher's free disk is a fixed number here, so a nearly full computer doesn't fail these tests
+real_df=$(command -v df)
+fixed_disk() { # free KB
+  printf '#!/bin/sh\nif [ "$1" = -Pk ]; then printf "h\\nx 1 1 %s 1%%%% /\\n"; exit 0; fi\nexec %s "$@"\n' "$1" "$real_df" > "$WORK/bin/df"
+  chmod +x "$WORK/bin/df"
+}
+fixed_disk 20971520
 export PATH="$WORK/bin:$PATH"
 
 # new <name>: a scratch origin, clone, state and gh record, with one commit on main and one pass over it
@@ -463,6 +473,14 @@ new quiet
 TMUX=owner AW_SINDRI_HOME=/owner AW_SINDRI_PORT=7410 pass > /dev/null # test-ports: ok: a value the script clears, nothing binds it
 check "tests see no terminal and no Sindri of the owner, and a claude that is off" \
   "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#g")" "tmux= home=S/main-watch/sindri-home port=7499 claude=S/main-watch/stubs/claude" # test-ports: ok: the expected text, nothing binds it
+stub="$AW_STATE_DIR/main-watch/stubs/claude"; mkdir -p "$WORK/other"; ln -s "$HOME" "$WORK/linked"
+check "claude plugin validate and test reach the real claude, with another HOME and without a sign-in" \
+  "$(export CLAUDE_CONFIG_DIR=/owner ANTHROPIC_API_KEY=k ANTHROPIC_AUTH_TOKEN=t CLAUDE_CODE_OAUTH_TOKEN=o HOME="$WORK/other"; "$stub" plugin validate mods 2>&1; "$stub" plugin test mods/x 2>&1)" \
+  "$(printf 'real claude: plugin validate mods sign-in=\nreal claude: plugin test mods/x sign-in=')"
+check "but not with the owner's HOME, a link to it, or none" \
+  "$(for h in "$HOME" "$HOME/" "$WORK/linked" "$WORK/missing" ""; do HOME=$h "$stub" plugin validate mods > /dev/null 2>&1; printf '%s ' $?; done; env -u HOME "$stub" plugin validate mods > /dev/null 2>&1; echo $?)" "97 97 97 97 97 97"
+check "and nothing else of claude does" \
+  "$(for a in "-p hi" "plugin install x" "plugin" "mcp list" ""; do HOME="$WORK/other" "$stub" $a > /dev/null 2>&1; printf '%s ' $?; done)" "97 97 97 97 97 "
 check "heavy tests are left out" "$(grep -c 'test --project .* --filter-not-trait Lane=heavy' "$CALLS")" "1"
 rm -r "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
 check "a deleted worktree folder doesn't stop the next passes" "$rc" "0"
@@ -517,11 +535,11 @@ git -C "$R/clone" rev-parse 'origin/main~2' > "$AW_STATE_DIR/main-watch/tested";
 check "asked again, the pull request is still noted once" "$(asked 'pr comment 42')" "1"
 
 new low-mid-run
-real_df=$(command -v df)
+stub_df=$(command -v df)
 mkdir -p "$R/bin"
 cat > "$R/bin/df" <<STUB
 #!/usr/bin/env bash
-[ -f "$R/gh/low" ] || exec "$real_df" "\$@"
+[ -f "$R/gh/low" ] || exec "$stub_df" "\$@"
 rm "$R/gh/low"; echo header; echo "x 1 1 5000000 1% /"
 STUB
 chmod +x "$R/bin/df"
@@ -531,12 +549,14 @@ check "a note about a low disk is not taken for a failed test" \
   "$(asked 'issue') $(cat "$AW_STATE_DIR/main-watch/flaky.log" 2> /dev/null | grep -c 'low disk')" "0 0"
 
 new full-disk
-printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "x 1 1 5000000 1%% /"\n' > "$WORK/bin/df"; chmod +x "$WORK/bin/df"
+fixed_disk 6291456
 commit "x (#51)" src/Lib/a.cs; : > "$CALLS"
 out=$(pass); rc=$?
-rm "$WORK/bin/df"
-check "under 10 GB free it stops before it builds, with 75" "$rc $(echo "$out" | grep -c 'GB free') $(grep -c '^build' "$CALLS")" "75 1 0"
-check "and the next pass does that batch" "$(pass > /dev/null; ran A)" "1"
+check "under 10 GB free it stops before it builds, with 75" \
+  "$rc $(echo "$out" | grep -c '6 GB free on the disk, 10 needed') $(grep -c '^build' "$CALLS")" "75 1 0"
+fixed_disk 10485760
+check "with 10 GB free the next pass does that batch" "$(pass > /dev/null; ran A)" "1"
+fixed_disk 20971520
 
 new no-slot
 printf '#!/bin/sh\nshift\ncase "$*" in *"dotnet test"*) exit 75 ;; esac\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"

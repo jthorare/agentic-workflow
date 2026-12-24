@@ -23,20 +23,36 @@ internal sealed class PhoneViewModel : ObservableObject
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
         _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed };
+        ports.System.NetworkChanged += (_, _) => Session.NetworkChanged();
         if (LockOn)
         {
             _gate.Lock();
         }
     }
 
-    /// <summary>Gets the screen that shows; while the app is locked or away it is the lock and nothing else.</summary>
-    public ObservableObject Screen => _gate.IsAway ? _cover : _gate.IsLocked ? _lock : _screens.Screen;
+    /// <summary>
+    /// Gets the screen that shows; while the app is locked or away it is the lock and nothing else. It raises no change: the view follows
+    /// <see cref="Page"/> and <see cref="Cover"/>.
+    /// </summary>
+    public ObservableObject Screen => Cover ?? Page;
+
+    /// <summary>
+    /// Gets the screen the view keeps built. An app that is away and not locked keeps its own, under the <see cref="Cover"/>, so that a person
+    /// finds their place again; a locked one has the lock here and nothing else.
+    /// </summary>
+    public ObservableObject Page => _gate.IsLocked ? _lock : _screens.Screen;
+
+    /// <summary>Gets what lies over the <see cref="Page"/> while the app is away, or null. The phone's app switcher shows it.</summary>
+    public ObservableObject? Cover => _gate.IsAway ? _cover : null;
 
     /// <summary>Gets the link the screens follow.</summary>
     internal LinkSession Session { get; }
 
     // A phone without a passcode can't ask anyone, so the lock doesn't hold there.
     private bool LockOn => _book.Data.LockOn && _ports.Lock.IsAvailable;
+
+    // Asked again after a wait: the app may have left, or locked, in the meantime.
+    private bool OnScreenAndOpen => !_gate.IsAway && !_gate.IsLocked;
 
     /// <summary>The app left the screen.</summary>
     /// <returns>Ends when nothing secret is held any more.</returns>
@@ -45,8 +61,9 @@ internal sealed class PhoneViewModel : ObservableObject
         _gate.Leave(_ports.Clock.GetUtcNow());
         Changed();
         Session.Suspend();
-        _left = _screens.Leave();
-        return _left;
+        var left = _screens.Leave();
+        _left = Both(_left, left);   // a close that still runs is waited for too
+        return left;
     }
 
     /// <summary>The app is back on the screen.</summary>
@@ -64,20 +81,30 @@ internal sealed class PhoneViewModel : ObservableObject
         {
             _screens.Returned();
         }
-        await _left.ConfigureAwait(true);
         if (locked)
         {
-            _left = Close();
+            _left = Close(_left);   // set before any wait, so that an unlock waits for this close
             await _left.ConfigureAwait(true);
+            return;
         }
-        else
+
+        await _left.ConfigureAwait(true);
+        if (OnScreenAndOpen)
         {
             Session.Resume();
         }
     }
 
-    private async Task Close()
+    // why: what failed before was thrown to whoever waited for it then; kept, it would fail every later return and unlock
+    private static async Task Both(Task before, Task next)
     {
+        await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await next.ConfigureAwait(false);
+    }
+
+    private async Task Close(Task before)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         await Session.StopAll().ConfigureAwait(true);
         _screens.Locked();
     }
@@ -90,9 +117,12 @@ internal sealed class PhoneViewModel : ObservableObject
         {
             // The links close while the question is up; they come back only after that ended.
             await _left.ConfigureAwait(true);
-            Changed();
-            _screens.Returned();
-            Session.Resume();
+            if (OnScreenAndOpen)
+            {
+                Changed();
+                _screens.Returned();
+                Session.Resume();
+            }
         }
     }
 
@@ -118,5 +148,15 @@ internal sealed class PhoneViewModel : ObservableObject
         return null;
     }
 
-    private void Changed() => OnChanged(nameof(Screen));
+    // why: while the app is away the page isn't told of a new screen, so nothing is built or starts under the cover (a form would ask for its
+    // keyboard where it can't have one). Both changes happen in this one call, so no frame falls between them.
+    private void Changed()
+    {
+        if (!_gate.IsAway)
+        {
+            OnChanged(nameof(Page));
+        }
+
+        OnChanged(nameof(Cover));
+    }
 }

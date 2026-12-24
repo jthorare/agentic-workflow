@@ -52,7 +52,10 @@ internal sealed class PhoneRig
     // why: the forward's port is made up, so no call of a test may go to whatever listens there on this box
     internal CannedSindri Sindri { get; } = new();
 
-    internal PhoneViewModel App => field ??= new PhoneViewModel(Ports(), PhoneTabs.All);
+    internal PhoneViewModel App => field ??= new PhoneViewModel(Ports(), Tabs);
+
+    /// <summary>Gets or sets the tabs of a connected computer; set it before the app is first asked for.</summary>
+    internal IReadOnlyList<PhoneTabKind> Tabs { get; set; } = PhoneTabs.All;
 
     private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
     {
@@ -100,6 +103,15 @@ internal sealed class PhoneRig
     {
         Machine.AuthorizedKeys = $"{Machine.AuthorizedKeys}{Keys.Of(computer.Id).Algorithm} {Keys.Of(computer.Id).Base64} sindri-phone:{computer.Id}\n";
         await Secrets.Save(computer.Id, new StoredLink(new HostKeyPin(Machine.HostKey.Type, Machine.HostKey.Sha256)), CancellationToken.None);
+    }
+
+    /// <summary>The computer knows this phone and the phone is paired with it, as after an earlier run of the app.</summary>
+    internal async Task Paired(Computer computer)
+    {
+        await Known(computer);
+        await using var earlier = new ComputerLink(computer, _link.Ports, new LinkEnvironment(_link.Observer, Clock, "joi-phone"));
+        var connected = await earlier.Connect(CancellationToken.None);
+        Assert.Equal(LinkPhase.Connected, connected.Value.Phase);
     }
 
     /// <summary>Opens the form and fills it in as a person would, with the password the fake computer takes.</summary>

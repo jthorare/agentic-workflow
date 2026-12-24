@@ -212,7 +212,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (form == PolicyForm.ClaudeSettingsFile)
         {
             var from = StepPolicyFile.PathFor(inputs.PolicyDirectory(), plan.Launch);
-            var to = StepPolicyFile.Write(sessionHome, plan.Launch, policy, SandboxPolicyOverlay.From(plan));
+            var to = StepPolicyFile.Write(PolicyFiles.FolderFor(plan, sessionHome), plan.Launch, policy, SandboxPolicyOverlay.From(plan));
             StepPolicyFile.Delete(inputs.PolicyDirectory(), plan.Launch);   // the launcher's copy has no plan in it and the sandbox can't read it
             return Done(new PolicyFiles([], from, to));
         }

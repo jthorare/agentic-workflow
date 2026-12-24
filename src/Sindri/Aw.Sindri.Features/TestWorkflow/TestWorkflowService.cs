@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.TestWorkflow;
 /// <summary>
 /// Starts a test run (Workflows page spec §3.2, §5, §8): the newest saved revision, or the one named, after it passes the activation checks (their findings, SND-GRAPH-002, as activate refuses them).
 /// The workflow may be paused or never activated. The run is a test: its number counts from the test band and its row keeps the options, so it never takes a live run's number or slot.
-/// A session may not turn on the model or agents (owner usage; SND-AUTH-002). Picking a real event and pinning outputs are not built yet (SND-GRAPH-119).
+/// Any caller of the command may turn on the model or agents, which spend the owner's usage. Picking a real event and pinning outputs are not built yet (SND-GRAPH-119).
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The runs; the next test number comes from their test rows.</param>

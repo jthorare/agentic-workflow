@@ -10,7 +10,7 @@ public enum TriageRisk
     [JsonStringEnumMemberName("low")]
     Low,
 
-    /// <summary>A push, merge, deploy, delete or extra-usage decision: only the owner answers.</summary>
+    /// <summary>A push, merge, deploy, delete or extra-usage decision: a person or an agent session answers, never the triage workflow.</summary>
     [JsonStringEnumMemberName("high")]
     High,
 }

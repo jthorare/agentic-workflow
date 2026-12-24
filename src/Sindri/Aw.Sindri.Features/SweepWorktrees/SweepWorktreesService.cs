@@ -35,7 +35,7 @@ internal sealed partial class SweepWorktreesService(
 
         if (caller.Value.Class is not (CallerClass.Human or CallerClass.Session))
         {
-            return SindriErrors.AuthRefused.With("sweeping worktrees is for the person: run 'sindri worktree sweep' in a terminal");
+            return SindriErrors.AuthRefused.With("sweeping worktrees is for a person or an agent session: run 'sindri worktree sweep'");
         }
 
         var repo = request.Repo is null ? null : await access.Repo(request.Repo, caller.Value, cancellationToken).ConfigureAwait(false);

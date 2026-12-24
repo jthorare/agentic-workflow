@@ -1,21 +1,23 @@
-using System.Security.Cryptography;
-
 namespace Aw.RemoteLink.Core;
 
 /// <summary>
 /// Keeps one connected link: probes it every 15 seconds and, when it drops, makes a new one with a growing wait. Before each probe it asks who answers
 /// (the install id must still be the one the link was made for), and only then sends the credential. A reconnect signs in with the key, never pairs and
-/// never uses a password. The wait starts over only after the first good probe of a new link, so a link that drops at once doesn't redial every second.
+/// never uses a password. Right after a return the first try has no wait. The wait starts over only after the first good probe of a new link, so a link that drops at once doesn't redial every second.
 /// </summary>
-internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnvironment environment, LinkStateBox box, LinkDialer dialer)
+internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, LinkEnvironment environment, LinkStateBox box, LinkDialer dialer)
 {
     /// <summary>How many tries in a row the key may be refused with the app on the screen before the person is told: 30 seconds of waiting.</summary>
     private const int RefusedTries = 5;
+
+    private const string NothingAnswered = "nothing answered through the link";
 
     private TaskCompletionSource _kick = NewKick();
     private int _attempt;
     private int _refused;   // tries in a row the key was refused with the app on the screen; a locked phone has it off the screen
     private InstallChange? _change;
+    private int _dialRound;   // the box's round that the last decision to dial looked at
+    private bool _fresh;      // the reconnect's next try follows such an event, so it doesn't count
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
     internal void Wake() => _ = Volatile.Read(ref _kick).TrySetResult();
@@ -46,7 +48,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                     return;
                 }
 
-                var next = await Reconnect(end.Detail, stop).ConfigureAwait(false);
+                var next = end.Next ?? await Reconnect(end, stop).ConfigureAwait(false);
                 if (next is null)
                 {
                     ended = true;
@@ -92,20 +94,33 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
         while (true)
         {
             var woke = await Wait(dropped, stop).ConfigureAwait(false);
+
+            // why: what this look finds is judged as of here. A return or a changed network after it ends the reconnect's next wait.
+            var round = _dialRound = box.Round;
             if (woke == Woke.Dropped)
             {
-                return new WatchEnd(Final: null, await dropped.ConfigureAwait(false));
+                return new WatchEnd(Final: null, await dropped.ConfigureAwait(false), Returned: box.WantsProof);
             }
 
-            var round = box.Round;
-            var returned = box.WantsProof;
+            // In doubt means a return or a changed network: the old link may be long dead, so it is raced.
+            if (box.WantsProof)
+            {
+                if (await Race(live, dropped, stop).ConfigureAwait(false) is { } raced)
+                {
+                    return raced;
+                }
+
+                failures = 0;
+                continue;
+            }
+
             var probe = await Probe(live, stop).ConfigureAwait(false);
             if (probe == ProbeResult.Good)
             {
                 box.Prove(live.LocalPort, round);
             }
 
-            if (Judge(probe, woke == Woke.Kicked && returned, ref failures) is { } end)
+            if (Judge(probe, ref failures) is { } end)
             {
                 return end;
             }
@@ -152,9 +167,9 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
         return first == kick ? Woke.Kicked : Woke.Tick;
     }
 
-    // A good probe starts the failure count and the backoff over. A probe that finds nothing ends the link on the second miss in a row, or at once
-    // when the app just came back (a phone that slept keeps a dead session for a while).
-    private WatchEnd? Judge(ProbeResult probe, bool returned, ref int failures)
+    // A good probe starts the failure count and the backoff over. A probe that finds nothing ends the link on the second miss in a row (a phone that
+    // slept keeps a dead session for a while); right after a return the race decides instead.
+    private WatchEnd? Judge(ProbeResult probe, ref int failures)
     {
         if (probe == ProbeResult.Good)
         {
@@ -162,18 +177,16 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             return null;
         }
 
-        if (probe == ProbeResult.ComputerChanged)
-        {
-            return new WatchEnd(LinkFailure.ComputerChanged, "another Sindri answers", _change);
-        }
-
-        if (probe == ProbeResult.AccessEnded)
-        {
-            return new WatchEnd(LinkFailure.AccessEnded, "the computer no longer knows this phone");
-        }
-
-        return returned || ++failures >= LinkRules.ProbeFailures ? new WatchEnd(Final: null, "nothing answered through the link") : null;
+        return Final(probe) ?? (++failures >= LinkRules.ProbeFailures ? new WatchEnd(Final: null, NothingAnswered) : null);
     }
+
+    private WatchEnd? Final(ProbeResult probe) => probe switch
+    {
+        ProbeResult.ComputerChanged => new WatchEnd(LinkFailure.ComputerChanged, "another Sindri answers", _change),
+        ProbeResult.AccessEnded => new WatchEnd(LinkFailure.AccessEnded, "the computer no longer knows this phone"),
+        ProbeResult.Good or ProbeResult.Bad => null,
+        _ => null,
+    };
 
     // Who answers on the local port must still be the install this link was made for, before the credential is sent: the name may point elsewhere now.
     private async ValueTask<ProbeResult> Probe(LiveLink live, CancellationToken stop)
@@ -199,79 +212,5 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             CheckKind.Other or CheckKind.DataUnreadable => ProbeResult.Bad,
             _ => ProbeResult.Bad,
         };
-    }
-
-    private async ValueTask<LiveLink?> Reconnect(string? why, CancellationToken stop)
-    {
-        while (true)
-        {
-            _attempt++;
-            box.Set(LinkState.Reconnecting(_attempt, why));
-            await Task.Delay(LinkRules.Backoff(_attempt), environment.Clock, stop).ConfigureAwait(false);
-            var outcome = await Redial(stop).ConfigureAwait(false);
-            if (outcome.Live is { } live)
-            {
-                box.Prove(live.LocalPort, live.Round);
-                return live;
-            }
-
-            if (!LinkRules.Retries(outcome.Failure ?? LinkFailure.Other, _attempt))
-            {
-                box.Set(outcome.ToState());
-                return null;
-            }
-
-            // The loop has a bound: after the tries run out, or the key was refused too often, the link is lost, with the last cause. A later Connect or Resume starts again.
-            if (_attempt >= environment.ReconnectTries || _refused >= RefusedTries)
-            {
-                box.Set(LinkState.Failed(LinkFailure.ConnectionLost, outcome.Detail));
-                return null;
-            }
-
-            why = outcome.Detail;
-        }
-    }
-
-    // A locked phone gives no key. With the app off the screen that is no failed try: it waits for the return, tries at once, and the waits start over.
-    // With the app on the screen a refusal is one failed try, and only so many of them in a row are made.
-    private async ValueTask<DialOutcome> Redial(CancellationToken stop)
-    {
-        while (true)
-        {
-            try
-            {
-                var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
-                var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
-                _refused = 0;
-                return await dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true), stored, stop).ConfigureAwait(false);
-            }
-            catch (CryptographicException refused)
-            {
-                if (!box.Suspended)
-                {
-                    _refused++;
-                    return DialOutcome.Stop(LinkFailure.Other, KeyRefused(refused));
-                }
-            }
-
-            await Returned(stop).ConfigureAwait(false);
-            (_attempt, _refused) = (0, 0);
-        }
-    }
-
-    // Resume marks the return first and wakes the keeper after it, so the wake is taken before the mark is read.
-    private async ValueTask Returned(CancellationToken stop)
-    {
-        while (true)
-        {
-            var kick = Volatile.Read(ref _kick);
-            if (!box.Suspended)
-            {
-                return;
-            }
-
-            await kick.Task.WaitAsync(stop).ConfigureAwait(false);
-            _ = Interlocked.Exchange(ref _kick, NewKick());
-        }
     }
 }

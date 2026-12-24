@@ -18,5 +18,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Aw.RemoteLink.Tests" />
     <InternalsVisibleTo Include="Aw.RemoteLink.Testing" />
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests" />
   </ItemGroup>
 </Project>
