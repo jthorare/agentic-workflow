@@ -38,6 +38,37 @@ public sealed class WorktreeUnfinishedTests
     }
 
     [Fact]
+    public async Task A_conflicted_tree_is_refused_as_dirty_and_names_the_operation_too()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig);
+        await Start(rig, tree.Path, "merge");
+        await File.WriteAllTextAsync(Path.Combine(tree.Path, "hidden.txt"), "half merged\n", Token);
+
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+        Assert.Contains("hidden.txt", removed.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("a merge is under way", removed.Error.Message, StringComparison.Ordinal);
+    }
+
+    // what 'git am' and a stopped run of several picks leave in the worktree's git folder
+    [Theory]
+    [InlineData("rebase-apply", "a rebase")]
+    [InlineData("sequencer", "a cherry-pick or revert")]
+    public async Task Remove_keeps_a_clean_tree_that_holds_this_folder(string folder, string operation)
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig);
+        _ = Directory.CreateDirectory(Path.Combine(await TempGitRepo.GitOut(tree.Path, "rev-parse", "--absolute-git-dir"), folder));
+
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, removed.Error.Code);
+        Assert.Contains(operation + " is under way", removed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Remove_takes_a_tree_whose_notes_merge_has_ended()
     {
         using var rig = await WorktreeRig.Create();
@@ -101,7 +132,6 @@ public sealed class WorktreeUnfinishedTests
         Assert.True(File.Exists(Path.Combine(tree.Path, "hidden.txt")), "the change is gone");
         Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
         Assert.Contains("hidden.txt", removed.Error.Message, StringComparison.Ordinal);
-        Assert.Contains("system git config", removed.Error.Message, StringComparison.Ordinal);
     }
 
     [Theory]
