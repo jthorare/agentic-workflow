@@ -227,7 +227,7 @@ public sealed class AwayKeepsPlaceTests
             view.Fit(new Thickness(0, 0, 85, 20), 270);
             Assert.True(box.Focus());
             window.KeyTextInput("secret");
-            new Flyout { Content = new Border { Width = 200, Height = 200, Background = Avalonia.Media.Brushes.Red } }.ShowAt(box);
+            new Flyout { Content = new Border { Width = 200, Height = 200, Background = Brushes.Red } }.ShowAt(box);
         }
 
         Draw(window);
