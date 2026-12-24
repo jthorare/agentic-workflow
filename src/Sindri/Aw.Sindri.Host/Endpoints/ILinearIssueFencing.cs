@@ -19,6 +19,11 @@ internal interface ILinearIssueFencing
     /// <returns>The JSON answer with the title, description, comments and names fenced.</returns>
     public IResult One(GetLinearIssueResponse issue);
 
+    /// <summary>A session's edit with its opened values out of the fence: it read them fenced (<see cref="One"/>), and the conflict check compares them with Linear's plain text.</summary>
+    /// <param name="body">The edit as the session sent it.</param>
+    /// <returns>The edit; an opened value that isn't one whole fence, and every new value, stays as sent.</returns>
+    public ChangeLinearIssueBody Opened(ChangeLinearIssueBody body);
+
     /// <summary>The triage queue as a session reads it (#5249).</summary>
     /// <param name="triage">The triage queue.</param>
     /// <returns>The JSON answer with titles and Linear names fenced.</returns>
@@ -31,7 +36,7 @@ internal interface ILinearIssueFencing
 
     /// <summary>The Linear parts of a conflict as a session reads them.</summary>
     /// <param name="conflict">The conflict: the differing fields and Linear's issue.</param>
-    /// <returns>The two members of the 409: each field with Linear's title or description fenced (an id is no text and stays plain), and the issue fenced as <see cref="One"/> fences it.</returns>
+    /// <returns>The two members of the 409: each field with a title's or a description's values fenced (an id is no text and stays plain), and the issue fenced as <see cref="One"/> fences it.</returns>
     public (JsonElement Fields, JsonElement Issue) Conflict(LinearChangeConflict conflict);
 
     /// <summary>A posted comment as a session reads it.</summary>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Context.Core.Trust;
 using Aw.Kernel.Json;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Host.Endpoints;
@@ -16,6 +17,12 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
 
     public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
+
+    public ChangeLinearIssueBody Opened(ChangeLinearIssueBody body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => Unfenced(f.Value), StringComparer.Ordinal) } : body;
+    }
 
     public IResult Triage(GetLinearTriageResponse triage) => Fenced(triage, FencePlan.LinearTriage);
 
@@ -36,6 +43,9 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         ArgumentNullException.ThrowIfNull(created);
         return new CreatedJson(location, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
     }
+
+    private static JsonElement Unfenced(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && UntrustedFence.Unwrap(FencePlan.LinearIssue.Source, value.GetString() ?? string.Empty) is { } text ? LinearChangeFields.Text(text) : value;
 
     private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK) =>
         TypedResults.Text(Apply(answer, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8, status);
