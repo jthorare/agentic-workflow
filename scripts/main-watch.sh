@@ -1101,7 +1101,7 @@ full_run() {
   no_fault full
   flush_outbox || unsent=2
   checkout "$HEAD_SHA"
-  (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > "$LOGS/clean.log" 2>&1 9>&-)
+  (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > "$LOGS/clean.log" 2>&1 9>&-)
   exit "$unsent"
 }
 
