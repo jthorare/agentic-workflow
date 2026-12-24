@@ -30,6 +30,8 @@ internal sealed class GetBoardsService(
     ILaunchFiles? launchFiles = null,
     CardRunProgressReader? runProgress = null) : IService<GetBoardsRequest, GetBoardsResponse>
 {
+    private const int FinishedPage = 50;
+
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -55,11 +57,12 @@ internal sealed class GetBoardsService(
         var boards = rows.Value.Where(static b => !b.Archived).Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         return request.Board is null
             ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
-            : await One(request.Board, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
+            : await One(request, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<GetBoardsResponse>> One(string board, IReadOnlyList<BoardRow> made, GetBoardsResponse list, CallerContext caller, CancellationToken cancellationToken)
+    private async ValueTask<Result<GetBoardsResponse>> One(GetBoardsRequest request, IReadOnlyList<BoardRow> made, GetBoardsResponse list, CallerContext caller, CancellationToken cancellationToken)
     {
+        var board = request.Board;
         if (!BoardId.TryFrom(board, out var id))
         {
             return SindriErrors.InvalidInput.With($"'{board}' is not a board id");
@@ -86,6 +89,9 @@ internal sealed class GetBoardsService(
         }
 
         var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, runProgress).ConfigureAwait(false);
-        return withRuns.IsError ? withRuns.Error : list with { Board = withRuns.Value };
+        return withRuns.IsError ? withRuns.Error : list with { Board = FirstFinished(withRuns.Value, request.Finished ?? FinishedPage) };
     }
+
+    private static ComposedBoard FirstFinished(ComposedBoard board, int take) =>
+        board.Finished is { } finished && finished.Count > take ? board with { Finished = [.. finished.Take(Math.Max(take, 0))] } : board;
 }

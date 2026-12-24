@@ -89,6 +89,12 @@ internal static class BoardSignature
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"r\t{card.Id}\t{card.Title}\t{card.Version}\n");
         }
+
+        _ = text.Append(CultureInfo.InvariantCulture, $"{board.FinishedCount}\n");
+        foreach (var card in board.Finished ?? [])
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"f\t{card.Id}\t{card.Title}\t{card.IssueKey}\t{card.Version}\n");
+        }
     }
 
     private static void Source(StringBuilder text, BoardSourceView? source) =>

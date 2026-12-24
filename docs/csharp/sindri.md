@@ -942,6 +942,8 @@ These cards stay on the board:
 
 Without a session scan from the last minute, no card is archived in that pass.
 
+The board lists the archived cards, newest first: **Finished (N)** under the Done column, the `Finished` block of `sindri board show`, and `board.finished` in the API (50 at a time, `?finished=<n>` for more). **Reopen** there is `sindri board card restore <card>`: the card comes back in its column, and hands-off goes on when its issue is closed.
+
 Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card restore` brings it back.
 
 The same tick marks old failed runs as seen (`BoardDoneRunsSweep`), so they leave Home and Needs you. It marks only runs that started before the card entered its finished column, and only

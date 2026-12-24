@@ -84,6 +84,12 @@ internal sealed partial class FakeSindriApi
 
     public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken) => Held("get " + board, Boards(api, "get " + board, board));
 
+    public Task<Result<BoardsView>> GetBoard(Uri api, string board, int finished, CancellationToken cancellationToken)
+    {
+        var call = string.Create(CultureInfo.InvariantCulture, $"get {board} finished {finished}");
+        return Held(call, Boards(api, call, board));
+    }
+
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken)
     {
         lock (_gate)

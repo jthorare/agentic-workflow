@@ -133,14 +133,24 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
 
         if (composed.Removed is { } removed)
         {
-            _ = text.AppendLine("Removed (sindri board card restore <card>)");
-            foreach (var card in removed)
-            {
-                _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {card.Id.Value}  {card.Title}{(card.IssueKey is null ? string.Empty : " " + card.IssueKey)}  {card.Column}");
-            }
+            OffBoard(text, "Removed (sindri board card restore <card>)", removed);
+        }
+
+        if (composed.Finished is { } finished)
+        {
+            OffBoard(text, string.Create(CultureInfo.InvariantCulture, $"Finished ({composed.FinishedCount}) (sindri board card restore <card>)"), finished);
         }
 
         return text.Append(CultureInfo.InvariantCulture, $"PRs left behind ({composed.LeftBehind})").ToString();
+    }
+
+    private static void OffBoard(StringBuilder text, string heading, IReadOnlyList<BoardCardRow> cards)
+    {
+        _ = text.AppendLine(heading);
+        foreach (var card in cards)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {card.Id.Value}  {card.Title}{(card.IssueKey is null ? string.Empty : " " + card.IssueKey)}  {card.Column}");
+        }
     }
 
     private static string Pr(BoardPrStatus pr) =>
