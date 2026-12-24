@@ -46,6 +46,16 @@ public sealed class RunDetailAnswerTests
     }
 
     [Fact]
+    public async Task A_long_indent_is_capped_so_it_cannot_push_the_question_off_the_screen()
+    {
+        var (page, _) = await Opened();
+        Serve(8, question: "Plan\n" + new string(' ', 5000) + "- far");
+        await page.OpenRun(RunId, Token);
+
+        Assert.Equal("Plan\n" + new string(' ', 16) + "- far", Row(page).QuestionText);
+    }
+
+    [Fact]
     public async Task A_choice_is_sent_once_and_the_run_is_read_again()
     {
         var (_, node) = await Opened();
