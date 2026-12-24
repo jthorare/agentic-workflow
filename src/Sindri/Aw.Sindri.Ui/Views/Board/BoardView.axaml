@@ -129,7 +129,7 @@
 
               <!-- PRs left behind (N) radar toggle pill -->
               <ToggleButton x:Name="BoardRadarPill" Classes="toggle-chip interactive status-attention board-radar" Classes.muted="{Binding IsRadarMuted}"
-                            IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar" IsVisible="{Binding !ShowsConnect}" Margin="0,2,10,2"
+                            IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" Margin="0,2,10,2"
                             AutomationProperties.Name="{Binding LeftBehindName}">
                 <TextBlock Text="{Binding LeftBehindText}" />
               </ToggleButton>
@@ -393,10 +393,7 @@
                                 <TextBlock Classes="board-card-status" Text="{Binding StopNextStep}" IsVisible="{Binding HasCardStopReason}" TextWrapping="Wrap" />
 
                                 <!-- The status the server made -->
-                                <Border x:Name="BoardCardLine" Classes="status-chip board-card-line" Classes.neutral="{Binding IsLineQuiet}" Classes.running="{Binding IsStatusActive}"
-                                        Classes.waiting="{Binding IsStatusWaiting}" Classes.error="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" IsVisible="{Binding HasServedStatus}">
-                                  <TextBlock Text="{Binding CardLine, StringFormat='● {0}'}" TextWrapping="Wrap" />
-                                </Border>
+                                <boardViews:BoardCardLine x:Name="BoardCardLine" IsVisible="{Binding HasServedStatus}" />
 
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"

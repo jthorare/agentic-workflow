@@ -124,15 +124,21 @@ internal sealed partial class BoardHubViewModel
         Buckets.Clear();
         SidebarAgents.Clear();
         LeftBehind = 0;
+        _radarStale = false;
         HasActiveWorkflowRun = false;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
-            nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale),
+            nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale), nameof(ShowsRadarPill),
             nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents), nameof(RepoPillText), nameof(HasRepoPill));
     }
 
-    /// <summary>True when the "PRs left behind" pill shows.</summary>
-    public bool ShowsRadarPill => !ShowsConnect;
+    /// <summary>True when the "PRs left behind" pill shows: GitHub is connected and its last sync didn't fail.</summary>
+    public bool ShowsRadarPill => !ShowsConnect && !_radarStale;
+
+    // the filter the owner turned on waits while the radar is out of date
+    private bool FiltersLeftBehind => IsRadarOn && !_radarStale;
+
+    private bool _radarStale;
 
     private void Show(ComposedBoardView composed)
     {
@@ -161,15 +167,16 @@ internal sealed partial class BoardHubViewModel
         PruneRemovedCards(cards);
         ShowRemoved(composed.Removed);
         ShowSource(composed.Github);
+        cards.ForEach(c => c.SetRadarStale(_radarStale));
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
-        LeftBehind = composed.LeftBehind;
+        LeftBehind = _radarStale ? 0 : composed.LeftBehind;
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
         HasBoard = true;
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
-        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
     }
 
     // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one). A column already drawn stays, with its scroll position.
@@ -179,7 +186,7 @@ internal sealed partial class BoardHubViewModel
         foreach (var name in named.Concat(cards.Select(static c => c.Column)).Distinct(StringComparer.Ordinal))
         {
             var column = Columns.FirstOrDefault(c => string.Equals(c.Key, name, StringComparison.Ordinal)) ?? new BoardColumnViewModel(name);
-            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), IsRadarOn, FilterQuery);
+            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), FiltersLeftBehind, FilterQuery);
             columns.Add(column);
         }
 
@@ -208,10 +215,12 @@ internal sealed partial class BoardHubViewModel
     // No GitHub source, or one that can't be used: the call to action, with why when there is a source. It takes the place of the pill, the only control that turns the filter off, so the filter goes off.
     private void ShowSource(BoardSourceView? github)
     {
+        var usable = github is { Usable: true };
+
         // why: a source that synced once stays "usable" after a later sync fails (#5972); the time cap is not a failure
-        var fresh = github is { Usable: true } && (github.LastCode is null || string.Equals(github.LastCode, "SND-CONTEXT-059", StringComparison.Ordinal));
-        ShowsConnect = !fresh;
-        SourceText = github is null || fresh ? string.Empty : Labels.BoardGithubStale(github.LastCode);
+        _radarStale = usable && github!.LastCode is not null && !string.Equals(github.LastCode, Labels.ContextCapCode, StringComparison.Ordinal);
+        ShowsConnect = !usable;
+        SourceText = github is null || (usable && !_radarStale) ? string.Empty : Labels.BoardGithubStale(github.LastCode);
         if (ShowsConnect)
         {
             SetRadar(on: false);

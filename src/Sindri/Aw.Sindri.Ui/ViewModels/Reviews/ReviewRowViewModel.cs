@@ -143,7 +143,7 @@ internal sealed class ReviewRowViewModel : ObservableObject
         Title = row.Title;
         HeadSha = row.HeadSha;
         Author = login is not null && string.Equals(row.Author, login, StringComparison.Ordinal) ? Labels.ReviewsYou : row.Author;
-        Age = Labels.ReviewsAge(now - row.OpenedAt);
+        Age = Labels.Age(now - row.OpenedAt);
         (Ci, CiGlyph) = row.Ci switch
         {
             "pass" => (Labels.ReviewsCiPassing, StateGlyph.Ok),

@@ -24,9 +24,10 @@ internal sealed partial class BoardHubViewModel
     {
         foreach (var card in _cards.Values)
         {
-            if (card.HasActiveRun || card.HasServedStatus)
+            if (card.HasActiveRun)
             {
                 card.RefreshRunProgress();
+                card.RefreshLine();
             }
         }
     }

@@ -149,7 +149,7 @@ internal sealed partial class BoardHubViewModel
         var card = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, column.Key, title, Version: 1)), _ports);
         card.SetQuickActionContext(QuickActionContext());
         _cards[(0, id)] = card;
-        column.Show([.. column.All, card], IsRadarOn, FilterQuery);
+        column.Show([.. column.All, card], FiltersLeftBehind, FilterQuery);
         RecomputeStripMetrics();
     }
 
@@ -195,7 +195,7 @@ internal sealed partial class BoardHubViewModel
     {
         foreach (var column in Columns)
         {
-            column.Filter(IsRadarOn, FilterQuery);
+            column.Filter(FiltersLeftBehind, FilterQuery);
         }
     }
 

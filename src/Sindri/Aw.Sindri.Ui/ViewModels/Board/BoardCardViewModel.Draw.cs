@@ -99,7 +99,7 @@ internal sealed partial class BoardCardViewModel
         ForgetMoveOf(Column, column);
         (_pr, Column) = (pr, column);
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
-        Bucket = BoardBucket.Of(pr?.Radar);
+        Bucket = RadarBucket;
         Link = BoardText.HttpsLink(pr?.Url);
         (SessionCount, WorktreeCount) = work;
         RexBlock = FirstBlock(rexBlocks);
@@ -143,7 +143,7 @@ internal sealed partial class BoardCardViewModel
     }
 
     private string BuildStatusLine() =>
-        IsStarting ? "Starting agent…"
+        IsStarting ? Labels.BoardStartingAgent
         : IsFailed ? FailedStatusLine()
         : IsWaiting ? WaitingStatusLine()
         : BuildIdleOrPrStatusLine();
@@ -295,5 +295,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, _status is null ? string.Empty : BoardText.Clean(_status.Line), PrText, ShowsRunChip ? LatestRunText : string.Empty }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, SpokenStatus, PrText, ShowsRunChip ? LatestRunText : string.Empty }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
 }

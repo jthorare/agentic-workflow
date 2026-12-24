@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -10,14 +9,16 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed partial class BoardCardViewModel
 {
     private CardStatusView? _status;
+    private bool _radarStale;
+    private string? _tickedLine;
 
     /// <summary>True when the server said the card's status; the card then draws its one line.</summary>
     public bool HasServedStatus => _status is not null;
 
     /// <summary>The word of the card: in the sidebar and on top of the panel.</summary>
-    public string StatusWord => _status is { } served ? BoardText.Clean(served.Word) : DerivedWord;
+    public string StatusWord => _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
 
-    /// <summary>The one line, with how long it has been so while something runs or waits.</summary>
+    /// <summary>The one line, with how long it has been so while a run runs or waits.</summary>
     public string CardLine
     {
         get
@@ -27,11 +28,21 @@ internal sealed partial class BoardCardViewModel
                 return string.Empty;
             }
 
+            if (IsStarting)
+            {
+                return Labels.BoardStartingAgent;
+            }
+
             var line = BoardText.Clean(served.Line);
-            var age = Says(served.Tone, "active") || Says(served.Tone, "waiting") || Says(served.Word, "Waiting")
-                ? Age(RunClockNow - served.Since)
-                : string.Empty;
-            return age.Length == 0 ? line : $"{line} · {age}";
+
+            // why: only a run has a start. Without one the server's "since" is when the card was last edited.
+            if (!HasActiveRun || !(Says(served.Tone, "active") || Says(served.Tone, "waiting") || Says(served.Word, "Waiting")))
+            {
+                return line;
+            }
+
+            var age = RunClockNow - served.Since;
+            return age.TotalMinutes < 1 ? line : $"{line} · {Labels.Age(age)}";
         }
     }
 
@@ -62,13 +73,6 @@ internal sealed partial class BoardCardViewModel
         IsSessionOnly ? string.Equals(SessionState, "running", StringComparison.OrdinalIgnoreCase)
         : IsAtWork)));
 
-    // whole minutes, hours or days: a line that counts seconds would draw the eye all the time
-    private static string Age(TimeSpan age) =>
-        age.TotalMinutes < 1 ? string.Empty
-        : age.TotalHours < 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalMinutes} min")
-        : age.TotalDays < 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalHours} h")
-        : string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays} d");
-
     private string DerivedWord =>
         IsRunChipWaiting || IsRunChipRunning ? LatestRunText
         : IsFailed ? "Failed"
@@ -76,7 +80,54 @@ internal sealed partial class BoardCardViewModel
         : IsActive ? "Running"
         : "Idle";
 
-    private bool? ToneIs(string tone) => _status is { } served ? Says(served.Tone, tone) : null;
+    // a Start in flight is newer than what the server said last
+    private bool? ToneIs(string tone) => _status is { } served ? Says(IsStarting ? "active" : served.Tone, tone) : null;
+
+    // the word is read out too when the line doesn't begin with it
+    private string SpokenStatus
+    {
+        get
+        {
+            if (_status is not { } served)
+            {
+                return string.Empty;
+            }
+
+            var (word, line) = (BoardText.Clean(served.Word), BoardText.Clean(served.Line));
+            return line.StartsWith(word, StringComparison.OrdinalIgnoreCase) ? line : $"{word}, {line}";
+        }
+    }
+
+    // a failed run under a calm line, and the run of a card that is off the radar
+    private bool LineLeavesTheRunOut =>
+        (IsRunChipFailed && ToneIs("failed") is false) || (HasActiveRun && _status is { } served && Says(served.Word, "Hands-off"));
+
+    /// <summary>Raises the line when the clock changed its text.</summary>
+    internal void RefreshLine()
+    {
+        var line = CardLine;
+        if (!string.Equals(line, _tickedLine, StringComparison.Ordinal))
+        {
+            _tickedLine = line;
+            OnChanged(nameof(CardLine));
+        }
+    }
+
+    /// <summary>Takes the radar's bucket off the card while the radar is out of date, and puts it back after a good sync.</summary>
+    /// <param name="stale">True while the last GitHub sync failed.</param>
+    internal void SetRadarStale(bool stale)
+    {
+        if (_radarStale == stale)
+        {
+            return;
+        }
+
+        _radarStale = stale;
+        Bucket = RadarBucket;
+        RebuildVisualDerived();
+    }
+
+    private BoardBucket? RadarBucket => _radarStale ? null : BoardBucket.Of(_pr?.Radar);
 
     private static bool Says(string value, string word) => string.Equals(value, word, StringComparison.Ordinal);
 }
