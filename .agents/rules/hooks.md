@@ -323,7 +323,7 @@ format, not in a live Codex, Cursor or Antigravity session.
 Installed by `scripts/install-wake-gating.sh`, Claude Code only. `send-gate.sh` (PreToolUse `SendMessage`) asks `judge wake-gate` and queues a held-back message in `judge/outbox/<session id>.jsonl`. `outbox-flush.sh` runs on `Stop` (the lead) and `TeammateIdle` (a teammate) (#6139).
 
 - **A hook can't send a message.** It can only hold the sender for one more round (exit 2, stderr lists recipients and texts). It marks the listed items `held`. A held item never holds again, so there is no loop.
-- **Never judged, so never queued:** `ACTION`, `BLOCKING`, `BLOCKER`, `VERDICT`, `verdict`, `blocking`, `changes requested`, `review: OK at <sha>`, a question, a sentence that starts with `stop`, `do not` or `don't`. Also: the same text a second time, and any send to a recipient with a `held` item.
+- **Never judged, so never queued:** `ACTION`, `BLOCKING`, `BLOCKER`, `VERDICT`, `verdict`, `blocking`, `changes requested`, `review: OK at <sha>` or `blocked at <sha>`, a question, a sentence that starts with `stop`, `do not` or `don't`. Also: the same text a second time, and any send to a recipient with a `held` item.
 - **Attached text names its sender** and travels only with a send of that sender to that recipient. The main session has a null `agentType`. Unnamed subagents of one type differ by `agentId`. Nothing runs for an unnamed subagent when it ends, and the refusal says so.
 - **Nothing is lost on a bad queue** (`config/lib/outbox.sh`). A line that is not a JSON object moves to `<session id>.jsonl.bad`. When the hook can't write the queue, it lets the message through.
 - **The refusal text must be true** for its sender. Change it with the events the installer registers.
