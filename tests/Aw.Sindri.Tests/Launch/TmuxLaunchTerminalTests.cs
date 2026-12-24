@@ -60,6 +60,36 @@ public sealed class TmuxLaunchTerminalTests : IAsyncDisposable
         Assert.DoesNotContain("bbbbbbbbbb", tail, StringComparison.Ordinal);
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(true, 2000)]   // the alternate screen keeps no history of its own, whatever the normal screen has behind it
+    [InlineData(false, 0)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task A_wrapped_secret_whose_start_left_a_screen_with_no_history_never_shows_its_tail(bool alternateScreen, int historyLimit)
+    {
+        using var tmux = new PrivateTmux();
+        Assert.NotNull(tmux.Run("new-session", "-d", "-s", "spare", "sleep", "600"));
+        Assert.NotNull(tmux.Run("set-option", "-g", "history-limit", historyLimit.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var host = new TmuxSessionHost(tmux.Options);
+        var token = "ghp_" + new string('c', 36);
+        var enter = alternateScreen ? "i=0; while [ $i -lt 30 ]; do echo before$i; i=$((i+1)); done; printf '\\033[?1049h\\033[H'; " : string.Empty;
+        // 25 rows on a screen of 24: the first one, with the token's prefix, is gone.
+        var script = $"{enter}printf '%070d{token}\\n' 0; i=0; while [ $i -lt 22 ]; do echo row$i; i=$((i+1)); done; printf END; sleep 30";
+        var started = await host.Start(new HostSession(Name, Path.GetTempPath(), ["sh", "-c", script], new Dictionary<string, string>(StringComparer.Ordinal)) { Size = new HostSize(80, 24) },
+            TimeSpan.FromSeconds(10), Token);
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.Message : null);
+        var terminal = new TmuxLaunchTerminal(host);
+
+        string? tail = null;
+        for (var i = 0; i < 100 && tail?.EndsWith("END", StringComparison.Ordinal) != true; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Token);
+            tail = await terminal.Tail(_launch, Token);
+        }
+
+        Assert.EndsWith("END", tail, StringComparison.Ordinal);
+        Assert.DoesNotContain("cccccccccc", tail, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task A_launch_with_no_session_has_no_tail() => Assert.Null(await new TmuxLaunchTerminal(_host).Tail(_launch, Token));
 }
