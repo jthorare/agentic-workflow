@@ -31,10 +31,10 @@ public sealed class SessionWrapLeaseTests : IDisposable
 
     private string EndFile => LaunchEndFile.PathFor(_home.Path, A.FirstLaunchId);
 
-    private Task<int> Start()
+    private Task<int> Start(TextWriter? errors = null)
     {
         var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = "/usr/bin:/bin", ["AW_SINDRI_LAUNCH_SECRET"] = "wrap-proof" };
-        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, _errors, new FakeIds(), new WrapExtras(SindriHome: _home.Path));
+        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, errors ?? _errors, new FakeIds(), new WrapExtras(SindriHome: _home.Path));
         return command.Run(["--launch", A.FirstLaunchId.Value, "--", "/bin/sh", "-c", "agent"], TestContext.Current.CancellationToken);
     }
 
@@ -69,6 +69,32 @@ public sealed class SessionWrapLeaseTests : IDisposable
         Expect.True(File.Exists(EndFile));
     }
 
+    [Fact]
+    public async Task A_terminal_that_is_gone_does_not_keep_the_agent_alive()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        using var gone = new GoneTerminal();
+        var run = Start(gone);
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.Equal(137, await Ended(run));
+        Expect.True(_children.Child!.Killed && File.Exists(EndFile));
+    }
+
+    [Fact]
+    public async Task A_refused_heartbeat_is_said_once()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(5));
+        _children.Child!.Exit(0);
+        _ = await Ended(run);
+
+        Expect.Equal(2, _errors.ToString().Split("heartbeat refused: ").Length);
+    }
+
     // why: serve counts such a beat (SND-LAUNCH-030 says only that the id pattern timed out), and wrap carries the id on every later one
     [Fact]
     public async Task A_refused_session_id_is_still_an_answer()
@@ -83,5 +109,10 @@ public sealed class SessionWrapLeaseTests : IDisposable
         _children.Child.Exit(0);
         Expect.Equal(0, await Ended(run));
         Expect.True(!File.Exists(EndFile));
+    }
+
+    private sealed class GoneTerminal : StringWriter
+    {
+        public override Task WriteLineAsync(string? value) => Task.FromException(new IOException("the terminal is gone"));
     }
 }

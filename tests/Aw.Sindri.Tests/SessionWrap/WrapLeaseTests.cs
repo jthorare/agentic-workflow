@@ -47,6 +47,25 @@ public sealed class WrapLeaseTests
     }
 
     [Fact]
+    public void A_clock_set_back_does_not_make_the_lease_longer()
+    {
+        var wall = new SetClock { Now = KnownInstants.Epoch };
+        var lease = new WrapLease(wall);
+        _ = lease.Expired(answered: true);
+        wall.Now -= TimeSpan.FromHours(1);
+        _ = lease.Expired(answered: false);
+
+        var expired = false;
+        for (var beat = 0; beat < 60; beat++)
+        {
+            wall.Now += TimeSpan.FromSeconds(30);
+            expired = lease.Expired(answered: false);
+        }
+
+        Expect.True(expired);
+    }
+
+    [Fact]
     public void A_machine_that_slept_does_not_end_the_agent()
     {
         var lease = new WrapLease(_clock);
@@ -55,5 +74,13 @@ public sealed class WrapLeaseTests
         _clock.Advance(TimeSpan.FromHours(8));
 
         Expect.True(!lease.Expired(answered: false));
+    }
+
+    // why: FakeTimeProvider only goes forward, and a wall clock can be set back
+    private sealed class SetClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }
