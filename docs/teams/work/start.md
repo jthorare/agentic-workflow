@@ -25,15 +25,11 @@ Also after a compacted session and after your usage came back. You are one long 
    ```bash
    git fetch origin
    git checkout --detach origin/main
-   git config --local user.name
-   git config --local user.email
    ```
-
-   **Stop if the last two lines are not `jthorare` and an address at `users.noreply.github.com`.** Then commit nothing, and run the block of [owner-once.md](../owner-once.md) up to `git checkout`.
 
    Then read this page again if it changed. The main folder of the clone only follows main, and nobody edits in it. Run the two commands again at each start and after each merge. The merge hook reads its exception from `origin/main` as it was fetched last. `<remote>` on these pages is `origin`. If a push asks for a sign-in, run this in the clone: `git config credential.https://github.com.helper '!gh auth git-credential'`.
 
-   **Every commit here is public, with its author.** The worktrees of the clone use its name and address. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
+   Commit in the worktrees of the clone: they use its public name and address. `bash docs/teams/check-commits.sh` prints a note when a commit has another one. The note stops no push.
 
    Helpers work in worktrees. `worktree-path.sh` puts them into `~/repos/aw-wt/sindri-work/`, named after the clone, so they never meet the trees of another clone. A path such as `scripts/…` or `docs/…` starts in the clone, and `prs/…` and `mockups/…` are in its `docs/teams/work/`.
 
@@ -146,7 +142,6 @@ END
 - **Nothing about the owner's work gets into this repo**, its issues or its pull requests: no name, link, ticket key, path, prompt text or picture. This repo is public, and a push can't be taken back.
 - The first cleaned board is not pushed before the owner has read it, in your session. Tell the owner there when it is ready, and build other cards meanwhile.
 - Until `sindri public check` exists (`prs/pr-01.md`), two checks come before everything that goes out, from the first comment on. Write the commit message, branch name, title, comment and `git diff` to files. Run the check on them as "The list of work names" shows: only exit 0 with 0 hits passes. Then a second agent reads them, because the list can miss something. Only the sign of life needs no second agent, because its text is fixed ([protocol](../protocol.md), section 9). Exit 2 means that the check could not run: push and post nothing until it does.
-- **Before each push you also look at who made the commits.** Neither of the two checks sees that. Run `bash docs/teams/check-commits.sh` in the worktree, on all commits that go out, also those of a helper or a step. Anything but exit 0 stops the push ([protocol](../protocol.md), section 5).
 - **Only you push and post, until W1 is on main and installed here.** A step on a board and a helper of yours only build and commit. They push nothing, open no issue or pull request, comment nothing and merge nothing, also not through a skill, a `gh` command or a connection. Their prompt or brief says so. A step on a board is an agent of its own and doesn't read this page, so `allowPush` stays off too. You run both checks on their commits and texts, then you push and post. "Installed" means: the push hook of W1 is in every clone that a helper or a step uses, and each text goes out through `sindri public gh`.
 - **No branch that Sindri mined from local sessions goes out.** Don't switch on the stock workflow "Weekly prompt convergence" here, and never push a branch that it made. Those sessions are about the owner's work.
 - A fault you first see on a work repo is made to happen again with made-up data before it becomes an issue.

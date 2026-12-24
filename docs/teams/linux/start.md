@@ -25,15 +25,11 @@ Also after a compacted session and after your usage came back. You are one long 
    ```bash
    git fetch origin
    git checkout --detach origin/main
-   git config --local user.name
-   git config --local user.email
    ```
-
-   **Stop if the last two lines are not `jthorare` and an address at `users.noreply.github.com`.** Then commit nothing, and run the block of [owner-once.md](../owner-once.md) up to `git checkout`.
 
    Then read this page again if it changed. The main folder of the clone only follows main, and nobody edits in it. Run the two commands again at each start and after each merge. The merge hook reads its exception from `origin/main` as it was fetched last. `<remote>` on these pages is `origin`. If a push asks for a sign-in, run this in the clone: `git config credential.https://github.com.helper '!gh auth git-credential'`.
 
-   **Every commit here is public, with its author.** The worktrees of the clone use its name and address. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
+   Commit in the worktrees of the clone: they use its public name and address. `bash docs/teams/check-commits.sh` prints a note when a commit has another one. The note stops no push.
 
    Helpers work in worktrees. `worktree-path.sh` puts them into `~/repos/aw-wt/sindri-linux/`, named after the clone, so they never meet the trees of another clone. A path such as `scripts/…` or `docs/…` starts in the clone, and `prs/…` and `mockups/…` are in its `docs/teams/linux/`.
 
