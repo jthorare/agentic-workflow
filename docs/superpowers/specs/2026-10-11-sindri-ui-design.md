@@ -926,7 +926,7 @@ Applied as `Style` classes on `TextBlock` (`Classes="body"` etc.) setting `FontS
 
 | Group | Keys and values |
 |---|---|
-| Spacing (`Thickness` and `Double`) | `Space.XXS` 4 · `XS` 8 · `SM` 12 · `MD` 16 · `LG` 24 · `XL` 32 · `XXL` 48 (DESIGN.md; `section` 96 unused in the app) |
+| Spacing (`Thickness` and `Double`) | `Space.XXS` 4 · `XS` 8 · `XSM` 6 · `SM` 12 · `MD` 16 · `LG` 24 · `XL` 32 · `XXL` 48 (DESIGN.md; `section` 96 unused in the app) |
 | Radius (`CornerRadius`) | `Radius.XS` 4 (chips, `kbd`) · `SM` 6 (tags, the copy block) · `MD` 8 (buttons, inputs) · `LG` 12 (panels, dialogs) · `Pill` 9999 (status pills) |
 | Not used in the app | `section` 96 spacing; `rounded.xl` 16, `xxl` 24, `full`; `brand-secure`; the `inverse-*` colours; the display, headline, subhead, body-lg and body type sizes (marketing scale) |
 | Sizes (`Double`, minimums scaled by the text scale) | `Size.Row` 36 (dense) / 40 (comfortable) · `Size.TopBar` 48 · `Size.Sheet` 520 (420–760) · `Size.AttentionBand` 2 · `Size.PanelGap` 16 · `Size.Control` 30 (desktop) / 44 (touch heads) · `Size.FocusRing` 2 |
