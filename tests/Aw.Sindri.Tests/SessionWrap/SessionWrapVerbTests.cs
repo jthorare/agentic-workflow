@@ -23,6 +23,8 @@ public sealed class SessionWrapVerbTests
             .AddSingleton<IScopeControl>(new FakeScopeControl(TimeProvider.System))
             .AddSingleton<ICgroupStats>(new FakeCgroupStats())
             .AddSingleton<IHeavyLockSweep, NoSweep>()
+            .AddSingleton<IMemoryKills, NoKills>()     // asked for on macOS only
+            .AddSingleton<IScopeRelease, NoRelease>()   // asked for on macOS only
             .BuildServiceProvider();
         using var client = new ControlPlaneClient(FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3)), SliceHarness.Json);
 
@@ -35,5 +37,17 @@ public sealed class SessionWrapVerbTests
     private sealed class NoSweep : IHeavyLockSweep
     {
         public int Sweep(string locksDir) => 0;
+    }
+
+    private sealed class NoKills : IMemoryKills
+    {
+        public Task<bool> Record(string unit, CancellationToken cancellationToken) => Task.FromResult(false);
+    }
+
+    private sealed class NoRelease : IScopeRelease
+    {
+        public void Release(string unit)
+        {
+        }
     }
 }
