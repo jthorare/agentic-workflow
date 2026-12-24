@@ -12,7 +12,7 @@ public static class LinkRules
     /// <summary>How long the old link has to answer after a return or a changed network before a new tunnel is dialled beside it.</summary>
     public static readonly TimeSpan ReturnPatience = TimeSpan.FromSeconds(1.5);
 
-    /// <summary>Dials that a return or a changed network asks for begin at least this far apart, so a network that keeps changing makes at most 30 a minute.</summary>
+    /// <summary>The dials of a lost or raced link begin at least this far apart, so however often returns and network changes come there are at most 30 a minute.</summary>
     public static readonly TimeSpan DialGap = TimeSpan.FromSeconds(2);
 
     /// <summary>How long a new forward has to answer.</summary>

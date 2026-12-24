@@ -80,8 +80,7 @@ internal sealed partial class LinkKeeper
                 box.Set(LinkState.Reconnecting(_attempt, why));
             }
 
-            var paced = _fresh;
-            running = new RaceDial(token => Redial(paced, token).AsTask(), stop);
+            running = new RaceDial(token => Redial(token).AsTask(), stop);
         }
 
         return await Follow(running, stop).ConfigureAwait(false);
@@ -117,20 +116,16 @@ internal sealed partial class LinkKeeper
 
     // A locked phone gives no key. With the app off the screen that is no failed try: the reconnect waits for the return.
     // With the app on the screen a refusal is one failed try, and only so many of them in a row are made.
-    // A paced dial is one a return or a changed network asked for.
-    private async ValueTask<DialOutcome> Redial(bool paced, CancellationToken stop)
+    private async ValueTask<DialOutcome> Redial(CancellationToken stop)
     {
         _dialRound = box.Round;
-        if (paced)
-        {
-            await Gap(stop).ConfigureAwait(false);
-        }
-
+        await Gap(stop).ConfigureAwait(false);
         try
         {
             var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
             var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
             _refused = 0;
+            _dialled = environment.Clock.GetTimestamp();
             return await dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true), stored, stop).ConfigureAwait(false);
         }
         catch (CryptographicException refused)
@@ -161,15 +156,13 @@ internal sealed partial class LinkKeeper
         }
     }
 
-    // However often the network changes, such dials begin no closer together than the gap.
+    // However often returns and changes come, no dial begins sooner than the gap after the last one began. After a quiet time there is no wait.
     private async ValueTask Gap(CancellationToken stop)
     {
-        if (_paced is { } last && LinkRules.DialGap - environment.Clock.GetElapsedTime(last) is var rest && rest > TimeSpan.Zero)
+        if (_dialled is { } last && LinkRules.DialGap - environment.Clock.GetElapsedTime(last) is var rest && rest > TimeSpan.Zero)
         {
             await Task.Delay(rest, environment.Clock, stop).ConfigureAwait(false);
         }
-
-        _paced = environment.Clock.GetTimestamp();
     }
 
     // The wait before a try. True: a return or a changed network ended it.

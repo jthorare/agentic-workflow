@@ -69,7 +69,7 @@ internal sealed partial class LinkKeeper
 
         if (dial)
         {
-            await DialBeside(racers, paced: moved, stop).ConfigureAwait(false);
+            await DialBeside(racers, stop).ConfigureAwait(false);
         }
         else if (moved)
         {
@@ -78,7 +78,7 @@ internal sealed partial class LinkKeeper
     }
 
     // One dial at a time, and never one that starts with the app off the screen: the next return starts it.
-    private async ValueTask DialBeside(Racers racers, bool paced, CancellationToken stop)
+    private async ValueTask DialBeside(Racers racers, CancellationToken stop)
     {
         if (racers.Dial is { } before)
         {
@@ -89,7 +89,7 @@ internal sealed partial class LinkKeeper
         _dialRound = box.Round;
         if (!box.Suspended)
         {
-            racers.Dial = new RaceDial(token => Redial(paced, token).AsTask(), stop);
+            racers.Dial = new RaceDial(token => Redial(token).AsTask(), stop);
         }
     }
 

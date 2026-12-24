@@ -148,6 +148,7 @@ public sealed class ReturnRaceTests
         await f.Until(() => f.Link.State.Attempt == 5);
         await f.Clock.Armed();
         var opens = f.Transport.Opens;
+        f.Clock.Advance(LinkRules.DialGap); // the last dial is not just now
 
         _ = f.Link.Suspend();
         f.Machine.Reachable = true;

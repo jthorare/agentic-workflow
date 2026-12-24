@@ -17,7 +17,7 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
     private int _refused;   // tries in a row the key was refused with the app on the screen; a locked phone has it off the screen
     private InstallChange? _change;
     private int _dialRound;   // the box's round that the last decision to dial looked at
-    private long? _paced;     // when the last dial that a return or a changed network asked for began
+    private long? _dialled;   // when the last dial of a lost or raced link began
     private bool _fresh;      // the reconnect's next try follows such an event, so it doesn't count
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
