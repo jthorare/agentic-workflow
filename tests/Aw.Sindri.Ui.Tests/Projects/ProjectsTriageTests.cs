@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
@@ -156,6 +157,61 @@ public sealed class ProjectsTriageTests
         Assert.Equal(2, page.Triage.Rows.Count);
         Assert.False(page.IsSearchEmpty);
         Assert.Equal(string.Empty, page.SearchCount);
+    }
+
+    [Fact]
+    public async Task A_row_draws_its_title_labels_and_assignee_plain()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, RawNames());
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        var row = page.Triage.Rows[0];
+
+        Assert.Equal(("Pay ment", "Bug", "Sam Lee"), (row.Title, row.LabelsText, row.AssigneeText));
+        Assert.Equal(("SPL-301 Pay ment", true), (row.RowName, row.MetaText.StartsWith("SPL · Sam Lee · ", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("Pay\u202E ment")]
+    [InlineData("B\u202Eug")]
+    [InlineData("Sam\u202E Lee")]
+    public async Task Search_looks_at_the_served_text(string typed)
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, RawNames());
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        page.SearchText = typed;
+
+        Assert.Equal("SPL-301", Assert.Single(page.Triage.Rows).Key);
+    }
+
+    [Fact]
+    public async Task The_on_call_line_draws_the_watched_name_plain()
+    {
+        var f = new ProjectsFixture();
+        var queue = JsonNode.Parse(PopulatedTriageJson)!; // why: the constant is a JSON document
+        queue["onCall"]!["enabled"] = true;
+        queue["onCall"]!["assigneeName"] = "Sam\u202E Lee";
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, queue.ToJsonString());
+
+        var page = await f.Shown(Token);
+
+        Assert.StartsWith("Watching Sam Lee · ", page.Triage.OnCallSummary, StringComparison.Ordinal);
+    }
+
+    // The populated queue with a right-to-left override in the first issue's title, label and assignee.
+    private static string RawNames()
+    {
+        var queue = JsonNode.Parse(PopulatedTriageJson)!; // why: the constant is a JSON document
+        var first = queue["items"]![0]!;
+        first["title"] = "Pay\u202E ment";
+        first["labels"]![0]!["name"] = "B\u202Eug";
+        first["assignee"]!["name"] = "Sam\u202E Lee";
+        return queue.ToJsonString();
     }
 
     [Fact]
