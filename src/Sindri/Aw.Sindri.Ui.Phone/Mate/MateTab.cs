@@ -62,8 +62,8 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets a value indicating whether the terminal shows. A Mate that doesn't run has none.</summary>
     public bool ShowsTerminal => _opened && Mate.IsRunning;
 
-    /// <summary>Gets a value indicating whether the way back to the chat shows: the terminal covers it.</summary>
-    public bool ShowsBack => ShowsTerminal && !IsWide;
+    /// <summary>Gets the words of the button that puts the terminal away: what one tap on it does in this layout.</summary>
+    public string BackLabel => IsWide ? "Hide terminal" : "Chat";
 
     /// <summary>Gets a value indicating whether the message box shows. Without a chat it stays for text that was typed, and while somebody is in it.</summary>
     public bool ShowsBox => !Chat.HasNoChat || Chat.Draft.Length > 0 || IsTyping;
@@ -229,7 +229,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(ShowsBack), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain)])
         {
             OnChanged(name);
         }
