@@ -18,6 +18,9 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
 mkdir -p "$WORK/bin"
+# stands for the claude that is installed
+# shellcheck disable=SC2016  # it reads its own arguments
+printf '#!/bin/sh\necho "real claude: $* sign-in=${CLAUDE_CONFIG_DIR:-}${ANTHROPIC_API_KEY:-}${ANTHROPIC_AUTH_TOKEN:-}"\n' > "$WORK/bin/claude"; chmod +x "$WORK/bin/claude"
 # the stub dotnet. In the tree: BREAKBUILD breaks the solution; <project>/fail lists failing tests; together.a + together.b
 # fail tests/A.Tests only when both are there.
 cat > "$WORK/bin/dotnet" <<'STUB'
@@ -463,6 +466,14 @@ new quiet
 TMUX=owner AW_SINDRI_HOME=/owner AW_SINDRI_PORT=7410 pass > /dev/null # test-ports: ok: a value the script clears, nothing binds it
 check "tests see no terminal and no Sindri of the owner, and a claude that is off" \
   "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#g")" "tmux= home=S/main-watch/sindri-home port=7499 claude=S/main-watch/stubs/claude" # test-ports: ok: the expected text, nothing binds it
+stub="$AW_STATE_DIR/main-watch/stubs/claude"; mkdir -p "$WORK/other"; ln -s "$HOME" "$WORK/linked"
+check "claude plugin validate and test reach the real claude, with another HOME and without a sign-in" \
+  "$(export CLAUDE_CONFIG_DIR=/owner ANTHROPIC_API_KEY=k ANTHROPIC_AUTH_TOKEN=t HOME="$WORK/other"; "$stub" plugin validate mods 2>&1; "$stub" plugin test mods/x 2>&1)" \
+  "$(printf 'real claude: plugin validate mods sign-in=\nreal claude: plugin test mods/x sign-in=')"
+check "but not with the owner's HOME, a link to it, or none" \
+  "$(for h in "$HOME" "$HOME/" "$WORK/linked" "$WORK/missing" ""; do HOME=$h "$stub" plugin validate mods > /dev/null 2>&1; printf '%s ' $?; done; env -u HOME "$stub" plugin validate mods > /dev/null 2>&1; echo $?)" "97 97 97 97 97 97"
+check "and nothing else of claude does" \
+  "$(for a in "-p hi" "plugin install x" "plugin" "mcp list" ""; do HOME="$WORK/other" "$stub" $a > /dev/null 2>&1; printf '%s ' $?; done)" "97 97 97 97 97 "
 check "heavy tests are left out" "$(grep -c 'test --project .* --filter-not-trait Lane=heavy' "$CALLS")" "1"
 rm -r "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
 check "a deleted worktree folder doesn't stop the next passes" "$rc" "0"
