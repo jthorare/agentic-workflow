@@ -1,14 +1,82 @@
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.SweepLostSessions;
 
-/// <summary>Not written yet (issue 6245).</summary>
+/// <summary>
+/// An agent step whose turn ended on a background command of its own gets one line on Needs you after 'workflow.waitingNoticeMinutes' (issue 6245), and loses it when the
+/// agent uses a tool again or ends a turn with nothing running. The wait's start is a file's time, so a restart does not reset it. Nothing is ended, stopped or answered.
+/// </summary>
+/// <param name="liveness">The launches this process tracks.</param>
+/// <param name="files">The hook markers and the note of a written line.</param>
+/// <param name="profiles">The live profile, for the limit.</param>
+/// <param name="clock">The time.</param>
+/// <param name="lines">Writes the line and takes it back.</param>
 internal sealed class WaitingSteps(LaunchLiveness liveness, ILaunchFiles files, IApprovedProfile profiles, TimeProvider clock, WaitingLines lines) : IWaitingSteps
 {
-    public ValueTask<int> Sweep(CancellationToken cancellationToken)
+    private const int DefaultMinutes = 60;
+
+    public async ValueTask<int> Sweep(CancellationToken cancellationToken)
     {
-        _ = (liveness, files, profiles, clock, lines);
-        throw new NotSupportedException();
+        var written = 0;
+        foreach (var launch in liveness.Active())
+        {
+            if (files.WaitingNoted(launch) is { } noted)
+            {
+                await Clear(launch, noted, cancellationToken).ConfigureAwait(false);
+            }
+            else if (await Due(launch, cancellationToken).ConfigureAwait(false) is { } since)
+            {
+                written += await Post(launch, since, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return written;
+    }
+
+    // 1 when the launch's line was written now.
+    private async ValueTask<int> Post(LaunchId launch, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        if (await lines.Post(launch, TimeZoneInfo.ConvertTime(since, clock.LocalTimeZone), cancellationToken).ConfigureAwait(false) is not { } sequence)
+        {
+            return 0;
+        }
+
+        files.MarkWaitingNoted(launch, sequence);
+        return sequence > 0 ? 1 : 0;
+    }
+
+    // why: only a tool call or a turn end with nothing running takes '.background-since' away. A prompt ends the turn-ended mark too, and the 10 minute reminder is a prompt.
+    private async ValueTask Clear(LaunchId launch, long noted, CancellationToken cancellationToken)
+    {
+        if (files.BackgroundSince(launch) is null && (noted == 0 || await lines.Clear(launch, noted, cancellationToken).ConfigureAwait(false)))
+        {
+            files.MarkWaitingNoted(launch, sequence: null);
+        }
+    }
+
+    // Since when the launch has waited, once that is at least the limit; null otherwise.
+    private async ValueTask<DateTimeOffset?> Due(LaunchId launch, CancellationToken cancellationToken)
+    {
+        if (files.BackgroundSince(launch) is not { } since || files.TurnEndedAt(launch) is null || !files.BackgroundRunning(launch) || files.ToolRunning(launch))
+        {
+            return null;
+        }
+
+        return await Limit(cancellationToken).ConfigureAwait(false) is { } limit && clock.GetUtcNow() - since >= limit ? since : null;
+    }
+
+    // The profile's limit; null when it is 0 (off) or the profile can't be read. why: the line is written once, so a profile that says 0 but can't be read now must not be overruled by the default
+    private async ValueTask<TimeSpan?> Limit(CancellationToken cancellationToken)
+    {
+        var live = await profiles.Latest(cancellationToken).ConfigureAwait(false);
+        if (live.IsError)
+        {
+            return null;
+        }
+
+        var minutes = live.Value?.Profile.Workflow?.WaitingNoticeMinutes ?? DefaultMinutes;
+        return minutes > 0 ? TimeSpan.FromMinutes(minutes) : null;
     }
 }
