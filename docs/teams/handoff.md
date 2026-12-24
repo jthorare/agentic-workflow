@@ -2,7 +2,7 @@
 
 Each team is one long session. Sessions get compacted, run out of usage, or end. The note lets a session that remembers nothing go on within five minutes. All three teams use this one format.
 
-**Where:** `~/.agentic-workflow/teams/<linux|mac|work>/handoff.md`. That is outside the repo, and a restart does not delete it. It never goes on GitHub, because it holds paths and may hold private names. On `work` the stricter rule wins: no name from the list of work names goes into the note. Write "a work repo" or "a customer" there.
+**Where:** `~/.agentic-workflow/teams/<linux|mac|work>/handoff.md`. That is outside the repo, and a restart does not delete it. It never goes on GitHub, because it holds paths and may hold private names. On `work` the stricter rule wins: no name from the list of work names goes into the note. Write "a work repo" or "a customer" there. Name each helper's commit that you have not pushed yet, with its worktree.
 
 ## When you write it
 
@@ -65,7 +65,7 @@ Newest answer I have read: <link, date>. Check Questions for the owner for a new
 - Claimed by: <us, or who>. Check: `gh issue view <n> --comments`
 - Branch and worktree: <branch>, <path>. Check: `git -C <path> status -sb`
 - Last pushed: <full sha>. Check: `git ls-remote origin <branch>`
-- Not pushed yet: <files, or none>
+- Not pushed yet: <commits and files, or none>
 - State: <red test | built | in review | reviewed at sha | waits for ...>
 - PR: <number, or none>. Check: `gh pr view <n> --json state,headRefOid`
 - Next: <the exact command>

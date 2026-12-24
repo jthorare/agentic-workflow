@@ -64,7 +64,15 @@ The skills were written for a repo with working GitHub checks and a person who m
 | How does an answer to a comment get posted? | `/addressReview` runs `gh pr comment` with `--body "..."` | **Protocol, section 5.** Write the text to a file: `gh pr comment <number> -R jthorare/agentic-workflow --body-file <file>`, alone in its call. The hook refuses the other form |
 | What about a fix that is only partly proven? | It stays a draft and closes no issue | **The skill** |
 
-On the work computer the public check of protocol section 1 runs before each push and post, whatever the skill does.
+**On the work computer, until W1 is on main and installed, only the lead pushes and posts.** The skills in these tables push and post by themselves, so a helper there stops each one before that point and reports. The lead runs both checks of the public text and does the rest:
+
+| Skill or step | The helper stops with | The lead then |
+|---|---|---|
+| `/specToProvenPR`, `/bugFixOrchestrator`, `/shipRelease` | commits, and the text of the pull request in a file | pushes, and opens the draft |
+| `/review` | the findings in its local file | runs `/postReview` |
+| `/addressReview` | commits, and each answer in a file | pushes, and posts the answers |
+| Merge newest main in, build, `proof` | the merge commit, and the text of the proof in a file | pushes, and comments the proof |
+| The look at a screen | pictures and answers in local files | posts them |
 
 ## Which card takes which path
 

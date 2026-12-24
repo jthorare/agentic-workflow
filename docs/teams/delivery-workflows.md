@@ -71,6 +71,6 @@ L1 alone is not enough here. It keeps agents without a sandbox, and the agent of
 
 **`deliver-card` and `fix-bug` are not switched on before the first part of work W11 is on main:** for their merge only the owner's own yes counts, in the app or on the paired phone. `main-red` merges nothing, so it waits only for L6.
 
-**On the work computer, `deliver-card`, `fix-bug` and `clawban-watch` also wait for work W1.** Their steps push and post by themselves, and the check of the public text comes with W1. Before that, a board step there only builds and commits.
+**On the work computer, `deliver-card`, `fix-bug` and `clawban-watch` also wait for work W1.** Their steps push and post by themselves, and the check of the public text comes with W1. Before that, a board step there only builds and commits, and only the lead pushes and posts.
 
 Before the first run, the team updates the toolkit folder of that computer to a main with #5992. Sindri reads the skills from there, and with older ones `fix-bug` does not validate. Then the owner allows agents to push on that computer (`sandbox.repos.<repo>.allowPush` in the profile). The team activates the workflow itself after that, when the line above allows it. Until the owner did their part, the team goes on by hand. `mac` keeps the path by hand for what needs Xcode, the release or a real phone.
