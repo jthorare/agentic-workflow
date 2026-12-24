@@ -12,7 +12,7 @@ Everything here is an agent default unless it says "owner decision".
 | C | The shared board: file format and settings | work W1, W3 | linux (runs the same board), all (improvements) |
 | D | The result of a stage | work W12 | templates, the card's Mate, linux (run page may show it) |
 | E | The check for public text | work W1 | all three teams may run it; `work` must |
-| F | A mission and its stages | work (types and routes), W26 (the service) | work (board, review page, chat), mac (phone) |
+| F | A mission and its stages | work (types and routes), W26 (the service) | work (board, review page, chat), mac (phone, later) |
 
 ## A. The status line of a card
 
@@ -120,7 +120,7 @@ It prints the file, the line and the rule. It never prints the text it found.
 | `merge`, `suggested` | `me` or `auto` |
 | `mergeSetBy`, `card`, `pull`, `why` | may be absent |
 
-Writes: `POST .../approve`, `pause`, `resume`, `cancel` with `{version}`, `POST .../retry` with `{version, stage}`, and `PUT .../merge` with `{version, merge}` and exactly one of `stage` or `wave`. Approve accepts the first plan or the proposed revision. Resume lets a paused mission go on. Approve, resume and cancel are the owner's, at the computer or on a paired phone: an agent session, the Mate included, gets `SND-MISSION-013`.
+Writes: `POST .../approve`, `pause`, `resume`, `cancel` with `{version}`, `POST .../retry` with `{version, stage}`, and `PUT .../merge` with `{version, merge}` and exactly one of `stage` or `wave`. Approve accepts the first plan or the proposed revision. Resume lets a paused mission go on. Approve, resume and cancel are the owner's: an agent session, the Mate included, gets `SND-MISSION-013`. Missions are closed to a paired phone; opening reads, pause and cancel is a later change with `linux`.
 
 ## Shared files
 

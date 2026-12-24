@@ -8,7 +8,10 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Missions;
 
-/// <summary>Approve, resume and cancel are the owner's, at the computer or on a paired phone. The authorization table lets an agent session run them, so the service refuses.</summary>
+/// <summary>
+/// Approve, resume and cancel are the owner's. The authorization table lets an agent session run them, so the service refuses. The service would let a paired phone through;
+/// no phone reaches it until the remote scope lists a mission route.
+/// </summary>
 [Lane(TestLane.Unit)]
 public sealed class MissionCallerTests
 {

@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Remote;
 
 /// <summary>
 /// What a paired device may do (boards PR 13, D10; issue 5561): two allow lists, so a command or a route added later is closed to a paired device until
-/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar, Linear edits and missions, plus what the shell of
+/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar and Linear edits, plus what the shell of
 /// the app reads (ping, status, events, the catalog). Never on a list: pairing and revoking devices, turning remote access on or off, restart and stop, the
 /// profile, connections and their keys, setup, the ledger route, MCP, the sandbox, toolkits, workflows and their runs, todos and messages.
 /// </summary>
@@ -22,8 +22,6 @@ public static class RemoteScope
         "RestartMate",
         // the owner's messages to the Mate (issue 5668), typed into its terminal
         "MessageMate",
-        // missions: what the phone does with one (missions spec). Importing and retrying stay at the computer
-        "ApproveMission", "PauseMission", "ResumeMission", "CancelMission", "SetMissionMerge",
         // Linear edits
         "ActLinearTriage", "ChangeLinearIssue", "ChangeLinearProject", "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
     };
@@ -43,8 +41,6 @@ public static class RemoteScope
         "/sindri/sessions", "/sindri/sessions/last-start", "/sindri/sessions/{}/{}", "/sindri/sessions/{}/{}/terminal",
         // whether the Mate runs. Its watch (/sindri/mate/events) saves progress when read, so it stays closed
         "/sindri/mate", "/sindri/mate/messages",
-        // missions
-        "/sindri/missions", "/sindri/missions/{}",
         // the open-PR radar
         "/sindri/reviews", "/sindri/reviews/{}/{}/{}",
         // Linear
