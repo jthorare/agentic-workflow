@@ -225,7 +225,8 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         return whole ? text : WithoutFirstLine(text);
     }
 
-    private static string WithoutFirstLine(string text) => text[(text.IndexOf('\n', StringComparison.Ordinal) + 1)..];
+    // trailing blank rows are already trimmed, so a lone first line has no newline behind it
+    private static string WithoutFirstLine(string text) => text.IndexOf('\n', StringComparison.Ordinal) is var end and >= 0 ? text[(end + 1)..] : string.Empty;
 
     private static string Target(HostRef host) => "=" + host.Name;   // '=' : this exact name, never a prefix
 
