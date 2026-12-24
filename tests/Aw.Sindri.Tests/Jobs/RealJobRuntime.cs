@@ -43,7 +43,7 @@ internal sealed class RealJobRuntime : IJobRuntimeSubject
     /// <param name="configure">More registrations, made before the provider is built.</param>
     public RealJobRuntime(ITextScrubber? scrubber = null, IEnumerable<CommandRow>? rows = null, Action<IServiceCollection, SliceHarness>? configure = null)
     {
-        var options = AwJson.CreateOptions(JsonTypeInfoResolver.Combine(SindriJsonContext.Default, EchoJsonContext.Default));
+        var options = AwJson.CreateOptions(JsonTypeInfoResolver.Combine(SindriJson.Resolver, EchoJsonContext.Default));
         CommandRow[] own =
         [
             Rows.Of(ActionClass.Job, "EchoJob", typeof(EchoJobRequest)),

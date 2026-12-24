@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Ids;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
@@ -84,7 +83,7 @@ public sealed class DriftCheckAcceptanceTests : IDisposable
         HostWorkflowTools.Call(tool, services, pairs.ToDictionary(static p => p.Name, static p => JsonSerializer.SerializeToElement(p.Value), StringComparer.Ordinal), Token);
 
     private ServiceProvider Services() => new ServiceCollection()
-        .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+        .AddSingleton(SindriJson.CreateOptions())
         .AddSingleton(_rig.Harness.Callers)
         .AddSingleton<IService<CreateWorkflowRequest, CreateWorkflowResponse>>(new CreateWorkflowService(_rig.Workflows, _rig.Checker, _rig.Harness.Ids, _rig.Log, new FakeCiSourceLookup(), new StartSession.OpenGate()))
         .AddSingleton<IService<ApplyWorkflowOpsRequest, ApplyWorkflowOpsResponse>>(new ApplyWorkflowOpsService(_rig.Workflows, _rig.Checker, _rig.Log, new StartSession.OpenGate()))

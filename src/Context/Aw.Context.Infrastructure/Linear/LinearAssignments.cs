@@ -13,7 +13,7 @@ namespace Aw.Context.Infrastructure.Linear;
 /// <param name="linear">The factory of Linear's parts.</param>
 internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignments
 {
-    private const int PageSize = 50;
+    internal const int PageSize = 50;
     private const int MaxPages = 100;
     private const int MaxRows = 5000;
     private static readonly TimeSpan _totalDeadline = TimeSpan.FromSeconds(30);

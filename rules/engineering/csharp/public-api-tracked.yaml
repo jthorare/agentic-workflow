@@ -21,6 +21,12 @@ checks:
     package: Microsoft.CodeAnalysis.PublicApiAnalyzers
     category: ApiDesign
   - type: analyzer
+    id: "RS0025"
+    status: active
+    via: baseline
+    package: Microsoft.CodeAnalysis.PublicApiAnalyzers
+    category: ApiDesign
+  - type: analyzer
     id: "RS0036"
     status: active
     via: baseline

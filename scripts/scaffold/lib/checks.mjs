@@ -30,8 +30,17 @@ export function withApiLines(text, lines) {
 }
 
 /**
+ * The file a project's new public API lines go into. Sindri's Core and Features hold one file per team beside
+ * PublicAPI.Unshipped.txt (.agents/rules/csharp.md); the generators write linux's.
+ */
+export function unshippedFile(project) {
+  const perTeam = /(^|\/)Aw\.Sindri\.(Core|Features)$/.test(path.dirname(project));
+  return path.join(path.dirname(project), perTeam ? "PublicAPI.Unshipped.Engine.txt" : "PublicAPI.Unshipped.txt");
+}
+
+/**
  * Declares a library project's new public symbols: builds it and appends every RS0016 symbol the build reports for
- * it to its PublicAPI.Unshipped.txt (journalled, so a revert restores the file). The build's diagnostics are the
+ * it to its unshippedFile (journalled, so a revert restores the file). The build's diagnostics are the
  * source because on .NET 10 the RS0016 code fix (`dotnet format analyzers --diagnostics RS0016`) changes nothing,
  * and it never covered source-generated members such as Vogen's (docs/csharp/typed-ids.md). Build a project only
  * after the projects it references have their lines: their RS0016 errors stop it compiling.
@@ -42,7 +51,7 @@ export async function declarePublicApi(journal, project, log) {
   if (r.code !== 0 && symbols.length === 0) {
     throw new ScaffoldError("SCAFFOLD-PUBLICAPI", `\`dotnet build ${project}\` exited ${r.code} with no RS0016 to declare\n${tail(r.out)}`, "fix the build error it prints; the generator reverted its files");
   }
-  if (symbols.length) journal.edit(path.join(path.dirname(project), "PublicAPI.Unshipped.txt"), (text) => withApiLines(text, symbols));
+  if (symbols.length) journal.edit(unshippedFile(project), (text) => withApiLines(text, symbols));
   return symbols;
 }
 
