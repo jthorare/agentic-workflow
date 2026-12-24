@@ -3,8 +3,8 @@ using Aw.Context.Core.Extract;
 using Aw.Context.Core.Models;
 using Aw.Context.Infrastructure.Labeling;
 using Aw.Context.Infrastructure.Scrubbing;
+using Aw.Context.Testing.Engine;
 using Aw.Context.Testing.Extract;
-using Aw.Kernel;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Context.Tests.Labeling;
@@ -15,9 +15,12 @@ public sealed class LabelCapTests
 {
     private const int Cap = 10_000;
 
-    private readonly CostlyModel _model = new(cost: Cap - 100);
+    private readonly FakeModelPort _fake = new() { Responder = static request => Named(Asked(request)) };
+    private readonly CostlyModel _model;
     private readonly RedactionScrubberFactory _scrubbers = new(new FakeTimeProvider());
-    private readonly List<FileCluster> _clusters = [.. Enumerable.Range(0, 60).Select(static i => new FileCluster(ClusterId.From(Id(i)), [string.Create(CultureInfo.InvariantCulture, $"src/f{i}/a.ts")], 0.7))];
+    private readonly List<FileCluster> _clusters = Clusters(60);
+
+    public LabelCapTests() => _model = new(_fake, Cap - 100);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -33,7 +36,7 @@ public sealed class LabelCapTests
         Assert.Null(pass.Value.Unavailable);
         Assert.Equal(Enumerable.Range(0, 50).Select(Id), pass.Value.Labels.Select(static l => l.Id.Value), StringComparer.Ordinal);
         Assert.Equal(Cap - 100, pass.Value.Spent);
-        _ = Assert.Single(_model.Asked);
+        _ = Assert.Single(_fake.Requests);
     }
 
     [Fact]
@@ -47,23 +50,46 @@ public sealed class LabelCapTests
 
         Assert.True(capped.IsSuccess, capped.IsError ? capped.Error.Message : null);
         Assert.False(capped.Value.Complete);
-        Assert.Equal([50, 10], _model.Asked.Select(static ids => ids.Count));
-        Assert.Equal(Enumerable.Range(50, 10).Select(Id), _model.Asked[1], StringComparer.Ordinal);
+        Assert.Equal([50, 10], _fake.Requests.Select(static r => Asked(r).Count));
+        Assert.Equal(Enumerable.Range(50, 10).Select(Id), Asked(_fake.Requests[1]), StringComparer.Ordinal);
         Assert.True(second.Value.Complete);
         Assert.Equal(60, third.Value.Labels.Count);
     }
 
-    // Names every cluster it is shown, at a fixed cost per call.
-    private sealed class CostlyModel(int cost) : IModelPort
+    // Two packs of 50 with the pick on: the second one would fit, but it would leave no room to ask Jev about the labels.
+    [Fact]
+    public async Task A_capped_pass_with_the_pick_on_still_has_Jev_pick_the_labels_it_named()
     {
-        public List<List<string>> Asked { get; } = [];
+        var jev = new FakeChoicePort();
+        var labeler = new ModelLabeler(new CostlyModel(_fake, 14_000), _scrubbers, jev);
 
-        public ValueTask<Result<ModelAnswer>> Ask(ModelRequest request, CancellationToken cancellationToken)
-        {
-            var ids = Enumerable.Range(0, 60).Select(Id).Where(id => request.Prompt.Contains('\n' + id + ": ", StringComparison.Ordinal)).ToList();
-            Asked.Add(ids);
-            var answer = "[" + string.Join(',', ids.Select(static id => $$"""{"id":"{{id}}","label":"Feature {{id}}"}""")) + "]";
-            return ValueTask.FromResult<Result<ModelAnswer>>(new ModelAnswer(answer, InputTokens: cost, OutputTokens: 0));
-        }
+        var pass = await labeler.Label(Clusters(100), [], 20_000, new LabelOptions(Pick: true, Candidates: 3), Ct);
+
+        Assert.True(pass.IsSuccess, pass.IsError ? pass.Error.Message : null);
+        Assert.False(pass.Value.Complete);
+        _ = Assert.Single(_fake.Requests);
+        Assert.Equal(50, jev.Asked.Sum(static a => a.Questions.Count));
+        Assert.Equal(50, pass.Value.Chosen?.Jev);
+        Assert.Null(pass.Value.PickUnavailable);
     }
+
+    [Fact]
+    public async Task A_pass_that_reaches_its_cap_before_it_named_a_cluster_is_042()
+    {
+        _fake.Responder = static _ => "no labels here";
+
+        var pass = await new ModelLabeler(_model, _scrubbers).Label(_clusters, [], Cap, options: null, Ct);
+
+        Assert.True(pass.IsError);
+        Assert.Equal("SND-CONTEXT-042", pass.Error.Code);
+        Assert.DoesNotContain("first pack", pass.Error.Message, StringComparison.Ordinal);
+    }
+
+    private static List<FileCluster> Clusters(int count) =>
+        [.. Enumerable.Range(0, count).Select(static i => new FileCluster(ClusterId.From(Id(i)), [string.Create(CultureInfo.InvariantCulture, $"src/f{i}/a.ts")], 0.7) { FileName = "tabs" })];
+
+    private static List<string> Asked(ModelRequest request) =>
+        [.. Enumerable.Range(0, 100).Select(Id).Where(id => request.Prompt.Contains('\n' + id + ": ", StringComparison.Ordinal))];
+
+    private static string Named(List<string> ids) => "[" + string.Join(',', ids.Select(static id => $$"""{"id":"{{id}}","label":"Feature {{id}}"}""")) + "]";
 }

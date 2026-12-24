@@ -51,16 +51,6 @@ public sealed class DecisionPassTests
     private static async Task Commit(FakeIntentStore store, params PendingRecord[] records) =>
         _ = await store.CommitPage(new IntentPage(_linear, [.. records.Select(r => r.Record)], [.. records.SelectMany(r => r.Links)], Cursor: null, _at), Ct);
 
-    /// <summary>A model that answers like the fake but reports <paramref name="spent"/> input tokens for every call.</summary>
-    private sealed class CostlyModel(FakeModelPort inner, int spent) : IModelPort
-    {
-        public async ValueTask<Result<ModelAnswer>> Ask(ModelRequest request, CancellationToken cancellationToken)
-        {
-            var answer = await inner.Ask(request, cancellationToken);
-            return answer.IsError ? answer : new ModelAnswer(answer.Value.Text, spent, 0);
-        }
-    }
-
     [Fact]
     public async Task A_record_whose_extraction_leaves_no_room_for_its_conflict_checks_gives_up_the_pairs_and_does_not_block_the_records_after_it()
     {
