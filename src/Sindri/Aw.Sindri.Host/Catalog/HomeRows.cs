@@ -5,7 +5,7 @@ using Aw.Sindri.Features.HomeDecisions;
 namespace Aw.Sindri.Host.Catalog;
 
 /// <summary>
-/// The Home writes (home spec §8): the act on a decision (issue 5251). It is the owner's, so no session may run it; a session still answers a question with 'sindri answer', which is the closest CLI form.
+/// The Home writes (home spec §8): the act on a decision (issue 5251). A person, a paired device or an agent session may run it; the closest CLI form is 'sindri answer'.
 /// It reads the views (the versions the owner saw are checked against them), so it waits for them.
 /// </summary>
 internal static class HomeRows

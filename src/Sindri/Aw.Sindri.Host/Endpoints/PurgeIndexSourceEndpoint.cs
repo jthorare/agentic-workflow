@@ -3,7 +3,7 @@ using Aw.Sindri.Features.ContextCalls;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/index/purge: what one record source holds, and with confirm its deletion. A human at a terminal only (the catalog row).</summary>
+/// <summary>POST /sindri/index/purge: what one record source holds, and with confirm its deletion. Any caller may (a desk row); the CLI asks for a typed yes at a terminal before it confirms.</summary>
 internal static class PurgeIndexSourceEndpoint
 {
     internal static RouteGroupBuilder MapPurgeIndexSource(this RouteGroupBuilder group)
