@@ -183,7 +183,7 @@ done
 # only with a HOME that exists and isn't the owner's, also not through a link
 if [ -n "$real_claude" ] && [ "$real_claude" != "$W/stubs/claude" ]; then
   # shellcheck disable=SC2016  # the stub reads its own arguments
-  printf '#!/bin/sh\ncase "$1 $2" in\n  "plugin validate" | "plugin test") [ ! -d "$HOME" ] || [ "$HOME" -ef %s ] || exec env -u CLAUDE_CONFIG_DIR -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN %s "$@" ;;\nesac\necho "main-watch stub: claude is off" >&2\nexit 97\n' \
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "plugin validate" | "plugin test") [ ! -d "$HOME" ] || [ "$HOME" -ef %s ] || exec env -u CLAUDE_CONFIG_DIR -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN %s "$@" ;;\nesac\necho "main-watch stub: claude is off" >&2\nexit 97\n' \
     "$(printf %q "$HOME")" "$(printf %q "$real_claude")" > "$W/stubs/claude"
 fi
 
@@ -397,11 +397,12 @@ run() {
   need_disk
   (cd "$TREE" && PATH="$W/stubs:$PATH" "$@") > "$log" 2>&1 < /dev/null 9>&-
 }
+BUILD_LIMIT=45m # of a build of the whole solution; counted inside heavy, so waiting for a slot doesn't count
 LOCKED=-p:RestoreLockedMode=true # else a stale packages.lock.json is rewritten and the build passes
 # build <log> [more arguments]: 0 built, 1 it did not build (BUILD_RC)
 build() {
   local rc
-  run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
+  run "$1" "$HEAVY" --expensive "${JOB[@]}" timeout "$BUILD_LIMIT" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
   rc=$?
   BUILD_RC=$rc
   ! machine_fault "$rc" "$1" || fault "the build of main ended with $rc"
@@ -463,7 +464,7 @@ name_crashes() { # log of the bash suites
   done
 }
 script_part() {
-  local name=$1 out=$2 rc cmd slot failed s i=0; shift 2
+  local name=$1 out=$2 rc cmd slot limit failed s i=0; shift 2
   mkdir -p "$out"
   cmd=$(part_field "$name" run) slot=$(part_field "$name" slot)
   if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -q '^('; then
@@ -478,8 +479,11 @@ script_part() {
     return
   fi
   [ -n "$cmd" ] || { echo "(no such part in full-run.json)"; return; }
-  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" bash -c "$cmd"
+  limit=$(part_field "$name" minutes)
+  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" timeout "${limit:-45}m" bash -c "$cmd"
   rc=$?
+  # out of time says nothing about main: neither a failure nor a pass
+  [ "$rc" != 124 ] || fault "the part $name ran into its time limit of ${limit:-45} minutes"
   forgot "$name"
   # a format run that printed errors and left with 0 has happened
   if [ "$name" = format ] && [ "$rc" = 0 ] && grep -q ' error ' "$out/$name.log"; then rc=log; fi
