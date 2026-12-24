@@ -325,7 +325,7 @@ start() {
   trap 'rmdir "$DIR/starting" 2> /dev/null' EXIT
   prepare || { say "could not make $DIR" >&2; return 1; }
   : > "$DIR/pids"
-  [ -f "$DIR/s/profile.yaml" ] || "$DIR/bin/sindri" profile init > "$DIR/log/profile.log" 2>&1 || fail "profile init failed"
+  [ -f "$DIR/s/profile/profile.yaml" ] || "$DIR/bin/sindri" profile init > "$DIR/log/profile.log" 2>&1 || fail "profile init failed"
   # The test computer lets the Mac sleep as usual.
   "$DIR/bin/sindri" profile set remote.stayAwake false >> "$DIR/log/profile.log" 2>&1 || fail "profile set failed"
   background serve "$DIR/log/serve.log" "$DIR/bin/sindri" serve
