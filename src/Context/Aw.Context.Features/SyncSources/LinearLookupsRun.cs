@@ -28,12 +28,13 @@ internal sealed class LinearLookupsRun(ILinearLookups lookups, ILinearLookupStor
         }
 
         var fetched = await lookups.Fetch(settings, cancellationToken).ConfigureAwait(false);
-        if (fetched.IsError)
+        // why: the same key would be refused, or rate limited, again (both a rate limit and a Linear that is down read as SND-CONTEXT-010)
+        if (fetched.IsError && (fetched.Error.Code == ContextErrors.LinearKeyRefused.Code || fetched.Error.Code == ContextErrors.SourceUnavailable.Code))
         {
             return row;
         }
 
-        foreach (var team in fetched.Value)
+        foreach (var team in fetched.IsError ? [] : fetched.Value)
         {
             _ = await store.ReplaceTeam(team with { SyncedAt = clock.GetUtcNow() }, cancellationToken).ConfigureAwait(false);
         }

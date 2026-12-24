@@ -174,6 +174,31 @@ public sealed class TickLookupsTests
         Assert.Equal(["In Progress"], world.LookupStore.Team(_eng)?.States.Select(static s => s.Name), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_refused_list_of_teams_still_reads_the_workspace_url_key()
+    {
+        using var world = Rig();
+        world.Lookups.Answer = ContextErrors.LinearUnexpectedReply.With("Query too complex");
+        world.Lookups.UrlKeyAnswer = Results.Success<string?>("acme");
+
+        _ = await Tick(world);
+
+        Assert.Equal("acme", (await world.LookupStore.WorkspaceUrlKey(Ct)).Value);
+    }
+
+    [Theory]
+    [InlineData("SND-CONTEXT-071")]
+    [InlineData("SND-CONTEXT-010")]
+    public async Task A_refused_key_or_a_rate_limit_is_not_asked_again(string code)
+    {
+        using var world = Rig();
+        world.Lookups.Answer = (code == ContextErrors.LinearKeyRefused.Code ? ContextErrors.LinearKeyRefused : ContextErrors.SourceUnavailable).With("no");
+
+        _ = await Tick(world);
+
+        Assert.Equal(0, world.Lookups.UrlKeyCalls);
+    }
+
     /// <summary>A feed whose first page takes longer than a run may.</summary>
     private sealed class SlowFirstPage(RecordFeed inner) : RecordFeed(inner.Source)
     {
