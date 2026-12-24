@@ -7,6 +7,7 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.Jobs;
 using Aw.Sindri.Host;
@@ -46,17 +47,34 @@ internal static class JobHost
     /// <param name="home">An existing home (a restart), or null.</param>
     /// <param name="idScope">The scope of the ids; a restart takes another.</param>
     /// <param name="pump">Whether the views follow the ledger by themselves (the goldens drive the projector step by step instead).</param>
-    /// <returns>The started host.</returns>
     /// <param name="more">More registrations (a test replaces a port with its fake), made after the host's own.</param>
-    public static async Task<GoldenHost> Start(CancellationToken ct, string? home = null, uint idScope = 0, bool pump = true, Action<IServiceCollection>? more = null)
+    /// <param name="whileViewsBuild">Return at once, for a test that looks at the host while the views are still being built. Otherwise a pumped host comes back with its views built.</param>
+    /// <returns>The started host.</returns>
+    public static async Task<GoldenHost> Start(CancellationToken ct, string? home = null, uint idScope = 0, bool pump = true, Action<IServiceCollection>? more = null, bool whileViewsBuild = false)
     {
         var host = await GoldenHost.Start(temporary: true, ct, ProfileYaml, extra: services => { Register(services); more?.Invoke(services); }, map: Map, home: home, idScope: idScope);
         if (pump)
         {
             host.Own(new ViewsPump(host));
+            if (!whileViewsBuild)
+            {
+                await ViewsAreBuilt(host, ct);
+            }
         }
 
         return host;
+    }
+
+    /// <summary>Waits until the views are built, then asserts it.</summary>
+    /// <param name="host">The host.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <returns>A task that completes then.</returns>
+    // why: a fresh views.db is rebuilt on start, and until that ends a command that reads views gets 503 (#5771)
+    public static async Task ViewsAreBuilt(GoldenHost host, CancellationToken ct)
+    {
+        await ViewScenarios.CatchUp(host, ct);
+        var views = host.App.Services.GetRequiredService<IProjectorStatus>().Current;
+        Assert.True(views is { Rebuilding: false, Stalled: false, Starting: false }, $"the views aren't built: {views}");
     }
 
     /// <summary>The human's headers on <paramref name="host"/>.</summary>
