@@ -76,7 +76,7 @@ internal sealed class LinkScreens
             _home?.Drop();
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll));
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll), _taps.HasNetwork);
         }
 
         _home.Follow(state);
@@ -96,5 +96,9 @@ internal sealed class LinkScreens
             : new FingerprintViewModel(computer, key, _taps.Trust, _taps.Stop);
 
     private FailureViewModel Failure(Computer computer, LinkFailure failure, string? detail) =>
-        new(computer.Name, FailureText.For(failure, computer, detail, _taps.AsksForLocalNetwork(), _taps.Sent(computer)), _taps.Act, _taps.Computers);
+        new(computer.Name, Words(computer, failure, detail), _taps.Act, _taps.Computers);
+
+    private FailureCard Words(Computer computer, LinkFailure failure, string? detail) => failure == LinkFailure.Unreachable && !_taps.HasNetwork()
+        ? FailureText.NoNetwork(_session.ConnectsByItself(computer))
+        : FailureText.For(failure, computer, detail, _taps.AsksForLocalNetwork(), _taps.Sent(computer));
 }
