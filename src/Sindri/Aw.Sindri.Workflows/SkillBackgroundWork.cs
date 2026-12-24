@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Skills;
 
-namespace Aw.Sindri.Workflows;
+namespace Aw.Sindri.Infrastructure.Workflows;
 
 /// <summary>What a skill node's turn end means while the session's own background work still runs (issue 6198).</summary>
 internal static class SkillBackgroundWork
