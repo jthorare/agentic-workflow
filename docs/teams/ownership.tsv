@@ -89,19 +89,19 @@ issue	team	wave	size	in_flight	why	blocks_use
 3050	work	2	M	-	one sign-in button per account in setup	-
 3049	work	2	M	-	setup finds repos by scan (CLI scan exists)	-
 3019	work	2	L	-	direction: setup without reading a doc	-
-5696	linux	3	L	feat/gh5696-ph2b	any step on any subscription; phase 2 branch open	-
-5511	linux	3	L	-	control plane hardening; rest of the packet	-
-5510	linux	3	L	-	executor tool layer; merged but off by default	-
-5266	parked	4	L	-	roadmap, parked by the owner; no team builds it	-
-5265	parked	4	L	-	roadmap, parked by the owner; no team builds it	-
-5263	parked	4	L	-	roadmap, parked by the owner; no team builds it	-
-5262	parked	4	L	-	roadmap, parked by the owner; no team builds it	-
-5261	parked	4	L	-	roadmap, parked by the owner; no team builds it	-
+5696	linux	2	L	-	any step on any subscription; cards L21 to L26, L40	-
+5511	linux	3	L	-	control plane hardening; cards L31 and L32	-
+5510	linux	3	L	-	one gateway for all subscriptions; cards L33 to L43	-
+5266	linux	3	L	-	instruction sources and retirement: context and memory	-
+5265	linux	3	L	-	plans to graphs and preview: engine; card view: needs work	-
+5263	linux	3	L	-	verification engine; can start, #5247 is closed	-
+5262	linux	3	L	-	counting in the engine; card view: needs work	-
+5261	linux	3	L	-	roadmap umbrella; projects split between linux and work	-
 5222	linux	3	L	-	PR readiness and self-evolution; owner questions open	-
-4920	linux	3	L	-	usage limits, proxy, shared memory; live wall	-
+4920	linux	3	L	-	usage limits, extra usage, shared memory; cards L26 to L30	-
 5690	work	3	L	-	Linear replacement; needs linux for sync-engine speed	-
-5267	parked	4	L	-	roadmap, parked by the owner; no team builds it	-
-5264	parked	4	L	-	roadmap, parked by the owner; no team builds it	-
+5267	work	3	L	-	release evidence on the card; needs linux ledger events	-
+5264	work	3	L	-	compares project plans on the card; needs linux index facts	-
 5258	work	3	M	-	issues of mine and my projects; part of #5690	-
 5254	work	3	M	-	batch small decisions; needs #5251	-
 5253	work	3	M	-	group cards under their Linear project	-

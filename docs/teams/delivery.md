@@ -1,0 +1,75 @@
+# How a card gets from start to main
+
+Pick the path by the kind of work. The steps are skills that a team's session runs by hand today. The same steps become Sindri workflows, see [delivery-workflows.md](delivery-workflows.md). [protocol.md](protocol.md) holds the rules for claims, merging and the owner. This page says which skill does which step.
+
+**Three roles.** The **lead** is the team's main session: it claims, picks the path, reads the proof and merges. The **builder** is an agent in its own worktree. The **reviewer** is another agent that wrote none of the code.
+
+## The start of each path
+
+| Kind of work | Step | Skill | Who | Leaves behind | Stops when |
+|---|---|---|---|---|---|
+| **New project** | 1. Ask what is needed | `/officeHours` for a rough idea, `/withInterview` when only details are open | lead | requirements | the owner has not answered a product question |
+| | 2. Design it | `/system-design` | lead, with builders | the packet: pages, pictures, one card per PR | a card is too big for one PR |
+| | 3. Challenge it | `/autoplan --revise` | five reviewers | findings, repaired in the packet | a critical or high finding is open after 3 rounds |
+| | 4. Show the pictures | none | lead | the owner's yes, for each new or changed screen | no yes |
+| | 5. File it | none | lead | issues, and rows in `ownership.tsv` | - |
+| **Planned card** (`prs/pr-NN.md`) | Build it and prove it in the running app | `/specToProvenPR <the card's file> --no-champion` | builder | a draft PR, what was tried by hand, the evidence | it does not work in the app, or its screen has no yes |
+| **Bug** | Prove the cause, then fix it | `/bugFixOrchestrator <issue> --no-champion`. It runs `/rootCause` itself | builder | a check that failed before and passes now, and a PR | the bug can't be made to happen, or the fix is `partial` |
+| **Small fix**: one place, cause known, no new behaviour | Failing test, fix, one try in the app | none, then `/shipRelease --no-deploy --skip-docs --no-champion` | builder | a PR | it needs a second place or a decision: take the path of a bug or a card |
+| **Open draft or old branch** | Read the head, merge main in, build | none | builder | the same PR, now current | writing it again is shorter: close it with a link |
+| **Main is `broken`** | Revert the cause, or repair it, whichever is smaller | none | the team that merged the cause, else linux | a PR, and a comment on State of main | - |
+| **Main is `red`** | As a bug, with the failing test as its check | `/bugFixOrchestrator` | linux, with the team that owns the code | a PR; several tests may share one | the test is wrong and not the code: repair the test and say why |
+| **Found while using the app** | Open a `[fault]` issue, then take the path of a bug or a small fix | none | the finder opens it, the owning team fixes it | an issue with five lines | it can't be shown without private data |
+
+A **phone PR** takes the path of its kind. On the Mac the builder also runs `/verify-ios`, and `/design-verify-ios` when the screen has an approved picture. Another team writes "not seen on the Duo" in the PR and opens `[validate] main <sha>` for `mac` after the merge.
+
+## The end of each path
+
+Every PR ends in these steps. A red or broken main goes first in line and skips none of them.
+
+| Step | Skill | Who | Leaves behind | Stops when |
+|---|---|---|---|---|
+| 1. Review the exact head | `/review`, then `/postReview` | reviewer | findings on the PR | - |
+| 2. Repair what blocks | `/addressReview` | builder | commits, and an answer in each thread | a blocking finding is open after 3 rounds: the lead changes the plan |
+| 3. Merge newest main in, build, push, `proof` | none, protocol section 5 | builder | the proof comment with both shas | the build fails |
+| 4. Read a merge that had a conflict | `/review` | reviewer | a verdict | a new blocking finding |
+| 5. Merge that exact head | `gh pr merge --squash --match-head-commit` | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
+| 6. Use it for the real task | none | author, then the team named in the PR | `done`, then `tried` | it doesn't work: a `[fault]` |
+
+**Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner.
+
+## When a skill and our rules disagree
+
+The skills were written for a repo with working GitHub checks and a person who merges. Here [protocol.md](protocol.md) wins on merging, and the skill wins on proof.
+
+| Question | The skill says | Here |
+|---|---|---|
+| Do GitHub's checks hold a PR? | `/specToProvenPR`, `/shipRelease` and `/prChampion` wait until all are green | **Protocol.** They don't. Pass `--no-champion`, and don't run `/prChampion` |
+| Who merges? | A person does. The three skills and `/landAndDeploy` never merge | **Protocol.** The skill stops, and the lead goes on with the end of the path |
+| Do all tests run before the PR? | `/shipRelease` stops at any failing test. `/specToProvenPR` wants the full suite green | **Protocol.** Only the tests of the projects you touched, beside the build. The full run is on main |
+| How does main come into the branch? | `/shipRelease` rebases | **Protocol.** Merge main in, never a forced push. So use `/shipRelease` only before the first push |
+| How many reviews? | `/specToProvenPR` allows two | **This page.** Until nothing blocks, three at most |
+| May the builder's own review count? | `/specToProvenPR` starts the reviewer itself | **Protocol.** Yes, when that agent wrote no code and names the head sha |
+| Is a review after the merge of main needed? | - | **Protocol.** Only when somebody resolved a conflict |
+| Where do questions go? | The skills ask the person in the session, also "pause after each stage?" | **Protocol, section 8.** Owner questions go on the issue. The lead answers the rest: run to the end |
+| What does the PR text start with? | The skills' own template | **Protocol.** First the line `Team: ... \| ...`, then the template |
+| What comes after the merge? | `/landAndDeploy`, then `/canary` | **Neither.** The Mac publishes, and the desktop app updates from the `good/` tag |
+| Must it be seen working before the review? | Yes: `/specToProvenPR` steps 4 to 6 | **The skill.** A green test is no proof |
+| Must a check fail before a bug is fixed? | Yes: `/bugFixOrchestrator` | **The skill**, also for a red main. When main does not build, the failed build is that check |
+| What about a fix that is only partly proven? | It stays a draft and closes no issue | **The skill** |
+
+On the work computer the public check of protocol section 1 runs before each push and post, whatever the skill does.
+
+## Which card takes which path
+
+A card needs no line of its own. A file in `prs/` is a planned card, an issue that names a fault is a bug, and the table above covers the rest. These cards differ:
+
+| Card | Path |
+|---|---|
+| linux `pr-00` | small fix: no behaviour changes, so there is nothing to try in the app |
+| linux `pr-19`, `pr-20`; work `pr-14`, `pr-18` | a bug for each issue, one commit each, one PR for the card |
+| work `pr-00` | open drafts |
+| work `pr-02` | planned card, and the owner reads the texts before the first push |
+| mac `pr-01`, `pr-08` | planned card. The tests hold the merge, because it publishes. Only the owner starts a release |
+| linux `pr-27`, `pr-29`, `pr-30`, `pr-33`, `pr-35`, `pr-38`, `pr-39`, `pr-41`, `pr-43` | planned card. The part "Delivery" in the card says what differs |
+| linux `pr-17`, `pr-18`; work `pr-11` | planned card. The tests hold the merge: secrets, deleting, merging |

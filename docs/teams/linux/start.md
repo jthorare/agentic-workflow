@@ -16,9 +16,10 @@ The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb0
 
 1. What is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early. Then `prs/pr-17.md`: a secret can reach the context map or a commit, and most of its code is on branches already.
 2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
-3. The full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it.
-4. The call that reaches a card's agent. work waits for it.
-5. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+3. `prs/pr-04.md`: the call that reaches a card's agent, with one agent per card at most. It needs no other PR, and work's next card waits for it.
+4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until then run the tests by hand, with the script in your handoff note.
+5. `prs/pr-22.md`, `prs/pr-31.md` and `prs/pr-35.md` beside the restart cards, because they wait for nothing. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-34.md` beside them. The rest is in your design under "L21 to L43".
+6. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
 
 ## Main is yours
 
@@ -28,10 +29,13 @@ The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb0
 
 ## How you work
 
+- **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review and a build with the newest main.
+- A red main takes the path "Main is `red`" and goes before your cards.
+- You build the engine and the workflow `main-red` (`prs/pr-06.md`). Move your own small fixes to the board once work's `prs/pr-03.md` is on main, and big cards after `prs/pr-02.md` and `prs/pr-03.md`.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
+- **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top.
 - Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
-- Before a merge: a second agent reviews the exact head, newest main is merged in, and the solution builds. Full tests run on main afterwards. The exceptions are in section 5 of the protocol.
 - Ask the owner about money, keys, sign-ins, deleting, security rules, product choices and new screens. Decide the rest yourself.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
 - Keep your handoff note current: what runs, what waits, the next command.

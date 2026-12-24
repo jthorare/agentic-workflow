@@ -6,10 +6,10 @@ Every open issue has one row in `ownership.tsv`: 398 issues, read on 2026-12-23 
 
 | Team | Wave 1, daily annoyances | Wave 2, updates and their base | Wave 3, projects and next repairs | Wave 4, later | All |
 |---|---|---|---|---|---|
-| linux | 23 | 30 | 17 | 168 | 238 |
+| linux | 23 | 31 | 21 | 168 | 243 |
 | mac | 9 | 2 | 0 | 7 | 18 |
-| work | 22 | 8 | 9 | 93 | 132 |
-| parked | 0 | 0 | 0 | 10 | 10 |
+| work | 22 | 8 | 11 | 93 | 134 |
+| parked | 0 | 0 | 0 | 3 | 3 |
 
 **Balance:** linux has the most wave 1 work, 23 issues against 22 for work and 9 for mac. On 23 December every open issue was read against main, and 266 left the list: done, outdated, duplicates, or not worth building. Each has its reason in its last comment. The setup screens (#3019, #3049, #3050, #3054, #3115) are work's.
 
@@ -41,14 +41,44 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 5. **#5960 (a working fix leaves no PR) goes to linux.** The fault shows on a card, but the fix is in the bug-fix tool.
 6. **#5843, #3075 (workflow editor) go to linux.** The plan gives work the definitions, and the editor belongs to the engine. Work needs #5843 for its definitions.
 7. **#5668, #4921 (Mate on the phone, phone epic) go to mac.** The phone ships what the user sees last. The Mate chat is on main (#6053, #6072). Of #5668 only the usage questions are left, in M14.
-8. **#6050 (a burst of conflict agents) goes to work.** It is the board's conflict workflow. The limit is on main (#6052).
+8. **#6050 (a burst of conflict agents) goes to work.** It is the board's conflict workflow. The limit of #6052 is on main and is not used: the owner wants no limit on agents. W8 ends the burst.
 9. **#6047 (deleted ignored files) goes to linux.** The code sits beside work's #6021 and #6023, so work reads the PR.
 10. **#4019, #5453 (Home) go to work.** The plan names no owner for Home. I read "everyday use" as Home, Agents, Worktrees and Notes.
 11. **Setup screens go to work, the rest of that area to linux.** Work has #3019, #3049, #3050, #3054 and #3115, because a new Mac is where setup is tried for real. Linux has the System, Connections and Settings screens, the installer scripts, automatic updates, and #3051 and #5991.
 12. **#5690 (replace Linear) goes to work.** Most of it is pages. The local copy of Linear's data is in linux's context code, so its speed part is "needs from linux".
-13. **The roadmap (#5261 to #5267) is parked.** No team builds it until the owner says so.
+13. **Roadmap #5261:** linux gets observability, verification, composition and knowledge (#5262, #5263, #5265, #5266), because the first PRs are engine or context code. Work gets coordination and production feedback (#5264, #5267). When each one starts is in "The order of the roadmap" below.
 14. **#5664, #4050 (files everybody touches) are wave 1 for linux.** Nobody sees them in the app, but each new route or public type of any team runs into them.
 15. **Skills, hooks and the team tool go to linux (about 55 issues, nearly all wave 4).** The plan doesn't name them. Linux already owns test suites and repairs.
+
+## Later decisions of the owner, 23 December
+
+- **No limit on agents.** In the owner's words: "do not provide agent limits for how many can be on either machine". Only low memory makes a new workflow start wait: under 8 GB available.
+- **Parity with Clawban, at all times.** The rule is in [protocol.md](protocol.md), section 3. work looks once a day, and the team that owns the area builds what is missing.
+- **Extra usage** is a timer of one hour (linux L27).
+- **Five pictures are approved:** the model picker, the hour of extra usage, a question with its picture, a review without GitHub, and a step you run again. Only the servers in Settings (linux L42) still need one.
+
+## Folders with two builders
+
+- `templates/workflows/`: work owns the board definitions. linux owns `stock/main-red.yaml`, and work reads it.
+- `.github/`: linux. mac owns `ios-*.yml`. Creating the label `main:red` waits for the owner.
+
+## The order of the roadmap
+
+The order is the one under "Delivery order" in #5261. It starts when the cards for #5696, #5510, #5511 and #4920 are on main. The team in the third column leads and splits the project into PRs when its turn comes. The last column says who builds which part. Both teams agree on one read route per project before either builds.
+
+| Turn | What | Team | Needs from the ones before | Engine (linux) and screen (work) |
+|---|---|---|---|---|
+| 1 | #5262, first PR: the counting contract | linux | nothing | linux: all of it. It also starts to collect, because the numbers need four weeks. work: nothing |
+| 2 | #5263: prove that work is right | linux | the counting contract | linux: the tie of a check to a requirement, the check, the trial. work: the list of requirements on the card |
+| 3 | #5262, the rest: see what a workflow does | linux | from #5263: the shared event registration, the part that fills the card, and the questions | linux: the collecting and one read route. work: the numbers on the card and the board |
+| 4 | #5264: work across projects | work | the same three parts of #5263, nothing from the rest of #5262. Before it may block anything: the evidence of #5263's second PR | linux: the comparison of two plans. work: the claim on the card, the warning, the choice who waits |
+| 5 | #5265: build workflows from parts | linux | the same three parts, and #5264's change to `WorkflowsPage.axaml`, which goes first | linux: the plan and its check. work: the preview on the card and the yes |
+| 6 | #5266: keep knowledge fresh | linux | the same three parts of #5263, nothing from #5265 | linux: all of it. work: nothing |
+| 7 | #5267: learn from production | work | the same three parts of #5263, nothing from #5266 | linux: the counting block, if the ones we have can't do it. work: the workflow, the state after "Shipped", the question |
+
+A project that needs nothing from the one just before it may start early: its team's own wave 3 is done, and what the last column names is on main. That holds for #5264, #5266 and #5267. Later projects change the same files as earlier ones, so the later one merges main first.
+
+The designs are in [`docs/sindri/outcomes` at 3f033099f8](https://github.com/jthorare/agentic-workflow/tree/3f033099f8c020c1810ba574e2ede8abfb86e18c/docs/sindri/outcomes), which is not on main. The first card of #5262 brings that folder onto main, after a new read against the code of that day.
 
 ## Issues that contradict another issue, a decision or the code
 

@@ -13,7 +13,7 @@ We bring the real board here as one shared board with settings per repo. Each ca
 
 **Open decisions**
 
-None. The owner still reads the first cleaned board before it is pushed.
+One, see [the questions](#questions-that-wait-for-the-owner). The owner still reads the first cleaned board before it is pushed.
 
 ## We build this repo with our own board, and that is the return
 
@@ -58,7 +58,7 @@ Example. A card of the work repo says Running for two hours with no agent. We ma
 |---|---|---|
 | 1 | W1, W2 | the real board can be used and repaired here: [#5974](https://github.com/jthorare/agentic-workflow/issues/5974), [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) |
 | beside it | W0 | none: five open drafts for the Linear page. The rest of W0 is on main |
-| 2 | W6, then W8 to W11 | place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)), events ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)), the card's Mate ([#6029](https://github.com/jthorare/agentic-workflow/issues/6029)) |
+| 2 | W8 as soon as linux L4 is on main, W6, then W9 to W11 | place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)), events ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)), the card's Mate ([#6029](https://github.com/jthorare/agentic-workflow/issues/6029)) |
 | 3 | W3, W4, W5, W7, W12 | settings per repo ([#6028](https://github.com/jthorare/agentic-workflow/issues/6028)), one card per issue, Shipped |
 | 4 | W13 to W16 | small faults, numbers, setup |
 
@@ -234,9 +234,9 @@ A board has one definition and one permission, and a card has one permission and
 
 The status of a card is worked out at each read and not saved. All contracts other teams read are in [seams.md](seams.md).
 
-## Issues we own: 132
+## Issues we own: 134
 
-From the shared list, where each open issue has one team. Wave 1 is what annoys every day (22). Wave 2 is setup, one clean-up fault and one fault on Home (8), wave 3 the projects and the next repairs (9), wave 4 later (93). The first six stop our daily use.
+From the shared list, where each open issue has one team. Wave 1 is what annoys every day (22). Wave 2 is setup, one clean-up fault and one fault on Home (8), wave 3 the projects and the next repairs (11), wave 4 later (93). The first six stop our daily use.
 
 | Issue | What | Where it is done |
 |---|---|---|
@@ -247,7 +247,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5741](https://github.com/jthorare/agentic-workflow/issues/5741) | the place in the workflow | W6, W10 |
 | [#5942](https://github.com/jthorare/agentic-workflow/issues/5942) | a reply reaches the wrong agent | W10 |
 | [#6028](https://github.com/jthorare/agentic-workflow/issues/6028) | the real board in this repo | W1 to W5 |
-| [#6050](https://github.com/jthorare/agentic-workflow/issues/6050) | many conflict agents start at once, and the computer runs out of memory | the limit is on main (#6052) and waits for the owner; W8 ends it |
+| [#6050](https://github.com/jthorare/agentic-workflow/issues/6050) | many conflict agents start at once, and the computer runs out of memory | W8: one agent per card. Until then the conflict workflow stays paused. The limit of #6052 is not used: the owner wants none |
 | [#5982](https://github.com/jthorare/agentic-workflow/issues/5982) | the sidebar says Running for idle agents | W6 |
 | [#5972](https://github.com/jthorare/agentic-workflow/issues/5972) | an old list looks new | W6 |
 | [#5983](https://github.com/jthorare/agentic-workflow/issues/5983) | a second card for one issue | W7 |
@@ -276,6 +276,16 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#3054](https://github.com/jthorare/agentic-workflow/issues/3054) | a button for each open step | W16 |
 | [#3115](https://github.com/jthorare/agentic-workflow/issues/3115) | old texts in setup | W16 |
 
+### Project: Look and layout (wave 2)
+
+The owner wants Sindri to look better, with pages in a clearer order. Clawban is the reference for the design, under the rule for new features in [the protocol](../protocol.md). The project has no issue number and no cards yet. The cards follow after the owner's yes to the pictures.
+
+1. **A shared base first.** One type scale, one set of spacings, one kind of chip, and one way to show empty, loading and error. It builds on `docs/sindri/DESIGN.md`.
+2. **Then single pages.** Each page takes the base. No page gets its own sizes or chips.
+3. **Proof for each PR.** Pictures before and after, of the same page at the same size, with sample data.
+
+mac takes the phone's side of the same base.
+
 ### Wave 3, one line per PR
 
 | Issue | PRs in order | Waits for |
@@ -284,7 +294,9 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5254](https://github.com/jthorare/agentic-workflow/issues/5254) small decisions | One queue of open questions of the same kind, answered in a row, each with its proof. | W10 |
 | [#5253](https://github.com/jthorare/agentic-workflow/issues/5253) project groups | Cards stand under their Linear project, with done and open counts. | W7 |
 | [#5690](https://github.com/jthorare/agentic-workflow/issues/5690) Linear inside Sindri | 1: every edit Linear has for an issue. 2: my issues and my projects ([#5258](https://github.com/jthorare/agentic-workflow/issues/5258)). 3: search and keys. Each PR names what still needs Linear. | fast reads from linux |
-| [#3099](https://github.com/jthorare/agentic-workflow/issues/3099) reviews in Sindri | W17: approve, ask for changes and comment without GitHub. | the owner's yes to a picture |
+| [#5264](https://github.com/jthorare/agentic-workflow/issues/5264) work across projects | 1: a plan names the parts it changes. 2: two plans on one part are shown on both cards. 3: one answer settles it. <br>Design exists ([`docs/sindri/outcomes` at 3f033099f8](https://github.com/jthorare/agentic-workflow/tree/3f033099f8c020c1810ba574e2ede8abfb86e18c/docs/sindri/outcomes)), work splits it into PRs when its turn comes, see [the order](../ownership.md#the-order-of-the-roadmap). | index facts from linux |
+| [#5267](https://github.com/jthorare/agentic-workflow/issues/5267) learn from production | 1: record each release. 2: check it after some hours. 3: trace a fault back to its card. <br>Design exists ([`docs/sindri/outcomes` at 3f033099f8](https://github.com/jthorare/agentic-workflow/tree/3f033099f8c020c1810ba574e2ede8abfb86e18c/docs/sindri/outcomes)), work splits it into PRs when its turn comes, see [the order](../ownership.md#the-order-of-the-roadmap). | linux L6, W12 |
+| [#3099](https://github.com/jthorare/agentic-workflow/issues/3099) reviews in Sindri | W17: approve, ask for changes and comment without GitHub. | nothing: the picture is approved |
 | [#5157](https://github.com/jthorare/agentic-workflow/issues/5157) project updates | W18: a failed read is no longer silent. | nothing |
 | [#5027](https://github.com/jthorare/agentic-workflow/issues/5027) worktree clean-up | W18: commits on no branch and ignored files stay. | nothing |
 | [#4162](https://github.com/jthorare/agentic-workflow/issues/4162) narrow Agents list | W18: rows can be told apart with the pane open. | nothing |
@@ -417,9 +429,15 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 | The Mate takes a sentence for an answer | the choice must exist, approvals need the button, and the card keeps the sentence |
 | A merge alone breaks main | the exact version is built with the newest main; after a break the board asks again |
 
-## No open question for the owner
+## Questions that wait for the owner
 
-The owner answered all questions on 2026-12-23. One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
+None of these is decided. A card builds only what the last column allows.
+
+| Question | Our pick, waits for the owner's yes | Card | Until then |
+|---|---|---|---|
+| May a board that merges alone take a pull request out of draft (#5222)? | yes, but only on a board or a card that the owner set to "Merge alone" | W11 | a person takes it out of draft |
+
+The older questions were answered on 2026-12-23. One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
 
 ## Decisions of the owner that we build on
 
@@ -431,7 +449,7 @@ D5 Merge fast, repair after. Plan as if GitHub's checks don't exist.
 
 D6 The real board workflows come into this repo, cleaned. This is our first step.
 
-D7 Order: daily annoyances, automatic updates, then the projects.
+D7 Order: daily annoyances, automatic updates, roadmap.
 
 D8 Linux and work each keep a live board for this repo.
 
@@ -447,7 +465,7 @@ Answer 11 A card's Mate may answer review comments on its own pull request, abou
 
 No keys A good version is a plain git tag of linux. Nobody signs anything.
 
-Pictures 01 to 08 are approved and may be built as drawn.
+Pictures 01 to 08 and [the review without GitHub](mockups/review-pull-request.png)  are approved and may be built as drawn.
 
 Lead Shipped, for this repo, means that a good version of linux holds the commit. The lead decided this, not the owner.
 

@@ -3,6 +3,7 @@
 Three computers build Sindri: `linux`, `mac` and `work`. This folder holds the rules they share and the design of each team.
 
 - **Start here, at every start:** [protocol.md](protocol.md) says how to claim work, ask for a check, merge, and ask the owner.
+- **How to build something:** [delivery.md](delivery.md) has the path for each kind of work, and [delivery-workflows.md](delivery-workflows.md) says when Sindri takes it over.
 - **What to do next:** the [main issue](https://github.com/jthorare/agentic-workflow/issues/6033) has the order of the work and the weekly numbers.
 - **Before you merge or install:** read [State of main](https://github.com/jthorare/agentic-workflow/issues/6031).
 - **Who owns an issue:** [ownership.md](ownership.md) explains [ownership.tsv](ownership.tsv). `python3 -I check-ownership.py` checks it against GitHub.

@@ -15,9 +15,9 @@ The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb0
 ## What to build, in this order
 
 1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.**
-2. Install the newest main and try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then ask the owner about the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, a comment on a closed PR starts nothing, and only two conflict agents run at once (#6050). The owner switches them on. After the last one, an older Sindri can't be installed any more.
+2. Install the newest main and try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then ask the owner about the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. The owner switches them on. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. Ask instead whether `event-pr-conflict` is paused on this computer, and keep it paused until `prs/pr-08.md` is on main (#6050).
 3. `prs/pr-00.md`: five open drafts for the Linear page. Read the head on GitHub first: the owner's Sindri also pushes to them.
-4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it. Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
 
 ## What must never happen here
 
@@ -30,9 +30,12 @@ The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb0
 
 ## How you work
 
+- **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review and a build with the newest main. The public check comes before each push and post.
+- You own the boards' workflows. `prs/pr-02.md` brings in `deliver-card` and `fix-bug`, see [delivery-workflows.md](../delivery-workflows.md).
+- Small fixes run through your board from day one. Big cards wait for linux's `prs/pr-02.md` and `prs/pr-03.md`.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
+- **Once a day, look at Clawban's new merges** (the parity rule in [the protocol](../protocol.md), section 3). Add a row for each new feature to `docs/parity/clawban.md`, and open an issue for the team that owns that area. The list comes with the next docs PR.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top. Small fixes run through the board from day one. Bigger work follows once cards survive a restart.
 - Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
-- Before a merge: a second agent reviews the exact head, newest main is merged in, and the solution builds. Full tests run on main afterwards. The exceptions are in section 5 of the protocol.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
 - Keep a short handoff note of your own: what runs, what waits, the next command. After a restart, read it before anything else.

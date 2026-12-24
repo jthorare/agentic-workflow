@@ -69,7 +69,7 @@ The app has five tabs on main: Boards, Needs You, Wall, Mate and Usage. It conne
 
 ## Eighteen issues, sixteen of them with a PR
 
-Nine are daily annoyances (wave 1), and two are wave 2: the release itself, and the port that is still opening. We own nothing in wave 3. Seven are later (wave 4), and two of those have no PR here yet: [#6039](https://github.com/jthorare/agentic-workflow/issues/6039) and [#6068](https://github.com/jthorare/agentic-workflow/issues/6068). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5620. #5972 is work's, and M6 repairs its phone half.
+Nine are daily annoyances (wave 1), and two are wave 2: the release itself, and the port that is still opening. We own no roadmap epic of wave 3. Seven are later (wave 4), and two of those have no PR here yet: [#6039](https://github.com/jthorare/agentic-workflow/issues/6039) and [#6068](https://github.com/jthorare/agentic-workflow/issues/6068). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5620. #5972 is work's, and M6 repairs its phone half.
 
 | Issue | What | Where it goes |
 |---|---|---|
@@ -94,7 +94,7 @@ Nine are daily annoyances (wave 1), and two are wave 2: the release itself, and 
 
 ### First job: the check [#6073](https://github.com/jthorare/agentic-workflow/issues/6073)
 
-The Mate chat is on main, the server's part (#6053) and the phone's part (#6072). Nobody has seen it on a Mac yet. The check asks for a build of 3b62b73528 and a look at the Mate screens, with sample data only. A fault it finds becomes an issue. Then comes the open draft on top of #6072: it repairs two small flaws of the chat.
+The Mate chat is on main, the server's part (#6053) and the phone's part (#6072). Nobody has seen it on a Mac yet. The check asks for a build of 3b62b73528 and a look at the Mate screens, with sample data only. A fault it finds becomes an issue. Then comes [#6075](https://github.com/jthorare/agentic-workflow/issues/6075), which repairs two small flaws of the chat. It is an open draft or merged, see GitHub. Look on the Duo at three things: the Return key of the iPhone's own keyboard in the chat box, "Show all" at the end of the chat (the page must not jump), and how the longer sentence about a Mate from before a restart wraps.
 
 ### When the phone code changes hands
 
@@ -136,9 +136,13 @@ wave 3
 - [M13 The browser page looks right in Safari on the Duo](prs/pr-13.md): The page at /app uses the Duo's two screens and stays clear of the clock column and the keyboard Rollback: revert the PR; the page keeps its plain layout
 - [M14 Out of usage: decide from the phone](prs/pr-14.md): Switch the model, wait or pause from the phone when an agent runs out of usage Rollback: revert the PR; the phone shows usage and offers no action
 
-### Projects of the other teams
+### Roadmap (#5261)
 
-When linux or work ships something with a new screen, we add one M PR for the phone, after the owner's yes to its picture.
+We own no PR of the roadmap. When linux or work ships one with a screen, we add one M PR for the phone, after the owner's yes to its picture.
+
+### Look and layout, the phone's side
+
+work builds a shared base for the look of Sindri in wave 2: type scale, spacing, chips, and the empty, loading and error states. We take the phone's side of it. The cards follow after the owner's yes to the pictures. Pictures before and after, at the same size, prove each PR.
 
 ## The app is on the owner's phone; the next build should come by itself
 

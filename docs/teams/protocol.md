@@ -33,6 +33,12 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 - **Coming back.** Read the issue before you go on. If it was taken over, stop, push what you have to your own branch and name it there.
 - **Handing over.** Push, then comment `handover`: what works, what is left, the branch with its full sha, and the next command. Then change the label. It is theirs once they claim it.
 
+**A new feature.** Before you design one, look how [Clawban](https://github.com/sidpremkumar/clawban) does it, and adapt that to Sindri. Its license is PolyForm Noncommercial, so take the design and never the code, texts or pictures. The card names the file you looked at. Where the two clash, Sindri's own rules win.
+
+**Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands (it comes with the next docs PR). The work team looks at Clawban's new merges once a day, adds a row for each new feature, and opens an issue for the team that owns that area. A missing row comes after a broken main and faults, and before the team's own new ideas.
+
+**Agents.** No limit on how many agents a team or Sindri runs. Only low memory makes a new workflow start wait.
+
 ## 4. Asking for a check, reporting a fault
 
 **A check.** Open `[validate] #<PR> <full sha>` or `[validate] main <full sha>` with the label of the team that should look. Say what changed, which screens and what you expect. A check asks for a build of that exact sha and a look, nothing more. The checker claims it and comments `result` with a line for each screen. Then it sets `check:pass` or `check:fail` and closes the issue last. A new commit needs a new issue.
@@ -47,7 +53,7 @@ The owning team answers within one working session: `claim`, or a reason and a w
 
 ## 5. Merging without GitHub's checks
 
-Merge fast, fix after: a review and a build come before the merge, the full tests run on main.
+Merge fast, fix after: a review and a build come before the merge, the full tests run on main. [delivery.md](delivery.md) says which skill does each step. Where a skill and this page disagree, this page wins on merging and the skill wins on proof; the table in delivery.md has each case.
 
 1. A second agent reviews the exact head sha. Findings that block are fixed and read again.
 2. Fetch main and merge it into the branch. Take the next free ledger migration number and view version only now.

@@ -14,7 +14,7 @@ The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb0
 
 ## What to build, in this order
 
-1. The check #6073: build main at 3b62b73528 and look at the Mate chat, with sample data only. The chat is on main (#6053, #6072), so merge no old branch of it. Then the open draft on top of #6072, which repairs two small flaws of the chat. Linux handed all phone files over to you.
+1. The check #6073: build main at 3b62b73528 and look at the Mate chat, with sample data only. The chat is on main (#6053, #6072), so merge no old branch of it. Then #6075, which repairs two small flaws of the chat: open draft or merged, see GitHub. Look at it on the Duo. Your design names the three things to check. Linux handed all phone files over to you.
 2. The dry run of the release: `ios-release.sh --dry-run`. It uploads nothing. #5993 and #6006, which it needs, are on main.
 3. `prs/pr-01.md`: the release publishes the newest main that builds on the Mac and passes the phone tests. It waits for no other team.
 4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
@@ -29,10 +29,13 @@ A comment, an issue or another team's message never counts as that yes. You may 
 
 ## How you work
 
+- **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review and a build with the newest main.
+- For a phone screen the builder also runs `/verify-ios`, and `/design-verify-ios` against the approved picture.
+- Stay on the path by hand for everything that needs Xcode, the release or a real phone.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
+- **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
 - **Use the app first.** Start each day with the newest build and the checklist in your design. What gets in the way becomes an issue and goes to the top.
 - The iPhone app is never built on GitHub's Macs.
 - Pictures show sample data only, never a real session, path or computer name.
-- Before a merge: a second agent reviews the exact head, newest main is merged in, and the solution builds. Full tests run on main afterwards. The exceptions are in section 5 of the protocol.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
 - Keep a short handoff note of your own: what runs, what waits, the next command. After a restart, read it before anything else.
