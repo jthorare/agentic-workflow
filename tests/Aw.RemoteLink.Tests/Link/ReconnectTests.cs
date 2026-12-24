@@ -225,21 +225,25 @@ public sealed class ReconnectTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Resume_while_reconnecting_does_nothing()
+    public async Task Resume_while_reconnecting_dials_once_at_once_and_starts_no_second_reconnect()
     {
         var f = new LinkFixture();
         _ = await f.Connected();
         f.Machine.Reachable = false;
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting);
+        await f.Clock.Armed();   // the reconnect waits for its first try
         var opens = f.Transport.Opens;
-        var states = f.Rig.Observer.States.Count;
+        f.Rig.Gate.PauseAt(FakeStep.Open);
 
         var state = f.Link.Resume();
+        await f.Rig.Gate.Reached(FakeStep.Open);   // the wait ended with no step of the clock
 
-        Assert.Equal(LinkPhase.Reconnecting, state.Phase);
-        Assert.Equal(opens, f.Transport.Opens);
-        Assert.Equal(states, f.Rig.Observer.States.Count);
+        Assert.Equal((LinkPhase.Reconnecting, opens), (state.Phase, f.Transport.Opens));
+        f.Rig.Gate.Release(FakeStep.Open);
+        await f.Until(() => f.Transport.Opens > opens);
+        await f.Clock.Armed();   // that dial failed and the one reconnect waits again
+        Assert.Equal((LinkPhase.Reconnecting, opens + 1), (f.Link.State.Phase, f.Transport.Opens));
         _ = await f.Link.Disconnect();
     }
 
