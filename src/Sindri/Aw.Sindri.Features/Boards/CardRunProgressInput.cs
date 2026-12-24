@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
@@ -22,4 +23,13 @@ internal sealed record CardRunProgressInput(
         CardRunProgress.ValidTime(Launch?.OutcomeAt)
         ?? CardRunProgress.ValidTime(Launch?.RequestedAt)
         ?? CardRunProgress.ValidTime(Run.StartedAt);
+    // every step the run is at only waits on a clock or on a pull request
+    internal bool OnlyWaits
+    {
+        get
+        {
+            var at = NodeRuns.Where(static r => r.Status is NodeRunStatus.Running or NodeRunStatus.Waiting).ToList();
+            return at.Count > 0 && at.TrueForAll(r => Spec?.Nodes.FirstOrDefault(n => n.Id == r.NodeId)?.Type is "wait" or PrWaitBlock.TypeName);
+        }
+    }
 }
