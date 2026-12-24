@@ -44,7 +44,7 @@ internal sealed partial class LinearWorkViewModel
     private bool FeedFailing => _list is { } list && string.Equals(list.Feed.State, "failing", StringComparison.Ordinal);
 
     /// <summary>The card's region name: "Since you last looked, 3 items".</summary>
-    public string StripName => Labels.LinearStripName(NewCount);
+    public string StripName => StripFailed && !HasNew ? Labels.LinearStripUnread : Labels.LinearStripName(NewCount);
 
     /// <summary>The full count beside Mark all seen, independent of the expanded group.</summary>
     public string MarkAllScope => Labels.LinearMarkAllScope(NewCount);

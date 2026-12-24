@@ -26,4 +26,7 @@ internal static partial class Labels
 
     /// <summary>The line where the rows go when no list read has answered yet (#5259).</summary>
     internal const string LinearListUnread = "Couldn't load your issues";
+
+    /// <summary>The card's name when the changes could not be read and it holds none: no count, because none is known.</summary>
+    internal const string LinearStripUnread = "Since you last looked";
 }

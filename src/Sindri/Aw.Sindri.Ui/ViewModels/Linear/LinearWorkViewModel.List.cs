@@ -99,8 +99,9 @@ internal sealed partial class LinearWorkViewModel
     }
 
     /// <summary>Loads the next page of the first group that has one, after its rows, and moves focus to the first new row.</summary>
+    /// <param name="mayFocus">Asked when the rows arrive: false when the person has gone elsewhere since the press.</param>
     /// <returns>A task that completes when the rows are added.</returns>
-    internal async Task ShowMore()
+    internal async Task ShowMore(Func<bool>? mayFocus = null)
     {
         if (_url is not { } url || NextPage() is not var (mine, cursor))
         {
@@ -121,14 +122,14 @@ internal sealed partial class LinearWorkViewModel
             return;
         }
 
-        Added(mine, page.Value);
+        Added(mine, page.Value, mayFocus);
     }
 
     // The group whose next page "Show more" loads: Assigned to you first, then Your teams; null when neither has one.
     private (bool Mine, string Cursor)? NextPage() =>
         _mineNext is { } mine ? (true, mine) : _teamsNext is { } teams ? (false, teams) : null;
 
-    private void Added(bool mine, LinearIssueList page)
+    private void Added(bool mine, LinearIssueList page, Func<bool>? mayFocus)
     {
         var added = page.Rows.Select(Row).ToList();
         (mine ? Mine : Teams).Append(added, page.Total);
@@ -141,7 +142,7 @@ internal sealed partial class LinearWorkViewModel
             Notify();
         }
 
-        if (added.Count > 0)
+        if (added.Count > 0 && (mayFocus?.Invoke() ?? true))
         {
             FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false));
         }
@@ -154,11 +155,14 @@ internal sealed partial class LinearWorkViewModel
         Reload();
     }
 
-    // A filter changed: read both groups again from the first page; the rows stay until the answer.
+    // A filter changed: read both groups again from the first page; the rows stay until the answer. Their next pages were the old filter's, so there is no
+    // "Show more" until a read with the new one answers.
     private void Reload()
     {
         if (IsLinear && IsActive && _url is { } url)
         {
+            (_mineNext, _teamsNext) = (null, null);
+            OnChanged(nameof(HasMore));
             Reading = Observed(ReadList(url, _shown?.Token ?? CancellationToken.None, keepLoaded: false));
         }
     }
