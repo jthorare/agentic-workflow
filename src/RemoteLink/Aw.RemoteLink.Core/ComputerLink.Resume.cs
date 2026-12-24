@@ -25,6 +25,9 @@ public sealed partial class ComputerLink
         return _box.Current;
     }
 
+    /// <summary>Gets a value indicating whether the last dial had a stored device credential, so that a return or a changed network can dial again by itself.</summary>
+    public bool HadCredential => _dialer.HadCredential;
+
     /// <summary>
     /// Tells the link that a call through it was refused, so the next probe starts at once. The probe decides what it means: only its own refused check ends the
     /// link with <see cref="LinkFailure.AccessEnded"/>. A probe that finds nothing counts as one miss, as on the timer. With no link up it does nothing.
@@ -51,7 +54,8 @@ public sealed partial class ComputerLink
         if (_box.Moved())
         {
             CheckNow();
-            if (_box.Current is { Failure: LinkFailure.Unreachable } || Calling())
+            // why: the call is read first. One that ends between the two reads has set its state by then
+            if (Calling() || _box.Current is { Failure: LinkFailure.Unreachable })
             {
                 Ask(Redial.Unreachable);
             }
@@ -71,17 +75,25 @@ public sealed partial class ComputerLink
     /// <returns>The state now; the change follows through the observer.</returns>
     public LinkState Resume()
     {
-        _box.Resume();
-        CheckNow();
+        _ = OnScreen();
+        var calling = Calling();   // why: read before the state, as in NetworkChanged
         if (Eligible(Redial.AtRest))
         {
             Ask(Redial.AtRest);
         }
-        else if (Calling())
+        else if (calling)
         {
             Ask(Redial.Unreachable);
         }
 
+        return _box.Current;
+    }
+
+    // The app is back, and nothing is asked to dial.
+    internal LinkState OnScreen()
+    {
+        _box.Resume();
+        CheckNow();
         return _box.Current;
     }
 

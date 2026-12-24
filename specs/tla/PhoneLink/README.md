@@ -1,4 +1,4 @@
-models: src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Calls.cs src/RemoteLink/Aw.RemoteLink.Core/LinkDialer.cs src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.cs src/RemoteLink/Aw.RemoteLink.Core/LinkRules.cs src/RemoteLink/Aw.RemoteLink.Core/SideDispose.cs src/RemoteLink/Aw.RemoteLink.Core/HostKeyRule.cs src/RemoteLink/Aw.RemoteLink.Core/LinkStateBox.cs src/RemoteLink/Aw.RemoteLink.Core/AuthorizedKeysCommands.cs
+models: src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Calls.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Resume.cs src/RemoteLink/Aw.RemoteLink.Core/DialPace.cs src/RemoteLink/Aw.RemoteLink.Core/LinkDialer.cs src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.cs src/RemoteLink/Aw.RemoteLink.Core/LinkRules.cs src/RemoteLink/Aw.RemoteLink.Core/SideDispose.cs src/RemoteLink/Aw.RemoteLink.Core/HostKeyRule.cs src/RemoteLink/Aw.RemoteLink.Core/LinkStateBox.cs src/RemoteLink/Aw.RemoteLink.Core/AuthorizedKeysCommands.cs
 
 # PhoneLink
 

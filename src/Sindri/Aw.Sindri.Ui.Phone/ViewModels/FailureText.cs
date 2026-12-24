@@ -122,7 +122,7 @@ internal static class FailureText
 
     /// <summary>The screen of a computer that can't be reached because the phone itself has no network.</summary>
     /// <returns>The screen.</returns>
-    internal static FailureCard NoNetwork() => Card(PhoneTone.Warning, "This phone has no network", "Connect to Wi-Fi or mobile data. Sindri connects when the network is back.", _again, "z");
+    internal static FailureCard NoNetwork(bool connects) => Card(PhoneTone.Warning, "This phone has no network", connects ? "Connect to Wi-Fi or mobile data. Sindri connects when the network is back." : "Connect to Wi-Fi or mobile data.", _again, "z");
 
     private static FailureCard AtHome(FailureCard card, string host, bool asksForLocalNetwork)
     {

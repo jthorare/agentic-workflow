@@ -24,6 +24,9 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
     /// <summary>Gets when the last dial that no person asked for began.</summary>
     internal DialPace Pace { get; } = pace;
 
+    /// <summary>Gets a value indicating whether the last session was opened with a device credential stored.</summary>
+    internal bool HadCredential { get; private set; }
+
     /// <summary>Runs one try.</summary>
     /// <param name="plan">What the try may do.</param>
     /// <param name="stored">What the phone has stored for this computer.</param>
@@ -61,6 +64,8 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
     /// <returns>The session, or the outcome that stops the dial.</returns>
     internal async ValueTask<OpenedSession> OpenSession(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
     {
+        HadCredential = stored.Credential is not null;
+
         // Every dial comes through here. With no readable fingerprint to compare, nothing is dialed and nothing goes out.
         if (stored.IsUnreadable)
         {

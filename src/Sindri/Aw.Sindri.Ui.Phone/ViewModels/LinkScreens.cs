@@ -99,6 +99,6 @@ internal sealed class LinkScreens
         new(computer.Name, Words(computer, failure, detail), _taps.Act, _taps.Computers);
 
     private FailureCard Words(Computer computer, LinkFailure failure, string? detail) => failure == LinkFailure.Unreachable && !_taps.HasNetwork()
-        ? FailureText.NoNetwork()
+        ? FailureText.NoNetwork(_session.ConnectsByItself(computer))
         : FailureText.For(failure, computer, detail, _taps.AsksForLocalNetwork(), _taps.Sent(computer));
 }

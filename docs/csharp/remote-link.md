@@ -60,7 +60,7 @@ After a return or a changed network the old link is asked first. When it has not
 
 An app that closes the link when it locks calls `Disconnect` at the lock, waits for it to end, and calls `Resume` on unlock.
 
-The phone app passes `Suspend`, `Resume` and `NetworkChanged` to the connected computer. With none connected it passes them to the computer it last tried, when that one failed as `Unreachable`, as after a start with no network.
+The phone app tells `Suspend` to every link (`ComputerLinks.Suspend`), so nothing dials off the screen. At the return (`ComputerLinks.Resume`) every link hears that the app is back, and one computer is dialled: the connected one, else the one that was being dialled or failed as `Unreachable`. It passes `NetworkChanged` to the connected computer, else to the one it last tried. The lock disconnects every link (`ComputerLinks.DisconnectAll`).
 
 ## Failure reasons
 

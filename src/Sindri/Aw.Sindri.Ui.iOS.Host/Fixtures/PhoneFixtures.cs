@@ -67,7 +67,7 @@ internal static class PhoneFixtures
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
         ["5.2-refused"] = () => Failure(LinkFailure.ConnectionRefused),
         ["5.3-unreachable"] = () => Failure(LinkFailure.Unreachable),
-        ["5.3b-no-network"] = () => Told(FailureText.NoNetwork()),
+        ["5.3b-no-network"] = () => Told(FailureText.NoNetwork(connects: true)),
         ["5.4-not-installed"] = () => Failure(LinkFailure.SindriNotInstalled),
         ["5.5-not-running"] = () => Failure(LinkFailure.SindriNotRunning),
         ["5.6-fingerprint-changed"] = () => Failure(LinkFailure.HostKeyChanged),

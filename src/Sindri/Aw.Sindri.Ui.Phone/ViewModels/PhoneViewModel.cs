@@ -39,6 +39,9 @@ internal sealed class PhoneViewModel : ObservableObject
     // A phone without a passcode can't ask anyone, so the lock doesn't hold there.
     private bool LockOn => _book.Data.LockOn && _ports.Lock.IsAvailable;
 
+    // Asked again after a wait: the app may have left, or locked, in the meantime.
+    private bool OnScreenAndOpen => !_gate.IsAway && !_gate.IsLocked;
+
     /// <summary>The app left the screen.</summary>
     /// <returns>Ends when nothing secret is held any more.</returns>
     internal Task Leave()
@@ -71,7 +74,7 @@ internal sealed class PhoneViewModel : ObservableObject
             _left = Close();
             await _left.ConfigureAwait(true);
         }
-        else
+        else if (OnScreenAndOpen)
         {
             Session.Resume();
         }
@@ -91,9 +94,12 @@ internal sealed class PhoneViewModel : ObservableObject
         {
             // The links close while the question is up; they come back only after that ended.
             await _left.ConfigureAwait(true);
-            Changed();
-            _screens.Returned();
-            Session.Resume();
+            if (OnScreenAndOpen)
+            {
+                Changed();
+                _screens.Returned();
+                Session.Resume();
+            }
         }
     }
 

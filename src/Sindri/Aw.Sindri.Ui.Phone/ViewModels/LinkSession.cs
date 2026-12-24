@@ -127,13 +127,13 @@ internal sealed partial class LinkSession
     internal async Task StopAll()
     {
         ForgetPassword();
-        foreach (var computer in (Computer?[])[Current, _up, .. _removals.Select(static r => r.Computer)])
+        _wanted = Reached ?? _wanted;   // read before the links close: one may have connected since the app left
+        foreach (var removal in _removals)
         {
-            if (computer is not null)
-            {
-                await Close(computer.Id).ConfigureAwait(true);
-            }
+            removal.Stopped = true;
         }
+
+        await _links.DisconnectAll().ConfigureAwait(true);
     }
 
     /// <summary>Probes a computer's live link now.</summary>
@@ -148,6 +148,11 @@ internal sealed partial class LinkSession
         if (_up?.Id == computer)
         {
             _up = null;
+        }
+
+        if (_wanted?.Id == computer)
+        {
+            _wanted = null;
         }
 
         await Close(computer).ConfigureAwait(true);

@@ -7,6 +7,35 @@ namespace Aw.RemoteLink.Core;
 public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment) : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<ComputerId, ComputerLink> _links = new();
+    private volatile bool _away;
+
+    /// <summary>The app leaves the screen: every link is told, and so is one made before <see cref="Resume"/>.</summary>
+    public void Suspend()
+    {
+        _away = true;
+        foreach (var link in _links.Values)
+        {
+            _ = link.Suspend();
+        }
+    }
+
+    /// <summary>
+    /// The app is back on the screen: every link is told. Only one of them is dialled when it is at rest, as <see cref="ComputerLink.Resume"/> does; the others
+    /// are only probed when they are up.
+    /// </summary>
+    /// <param name="dial">The computer to dial, or null for none.</param>
+    public void Resume(ComputerId? dial)
+    {
+        _away = false;
+        foreach (var link in _links.Values)
+        {
+            _ = link.Computer.Id == dial ? link.Resume() : link.OnScreen();
+        }
+    }
+
+    /// <summary>Disconnects every link, as <see cref="ComputerLink.Disconnect"/> does.</summary>
+    /// <returns>Completes when nothing is left open.</returns>
+    public Task DisconnectAll() => Task.WhenAll(_links.Values.Select(static link => link.Disconnect().AsTask()));
 
     /// <summary>Gets the link of a computer, making it on first use. A computer the person edited gets a new link when the old one is idle or failed.</summary>
     /// <param name="computer">What the person typed.</param>
@@ -23,7 +52,7 @@ public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment) 
         var link = _links.GetOrAdd(computer.Id, static (_, args) => new ComputerLink(args.Computer, args.Ports, args.Environment), (Computer: computer, Ports: ports, Environment: environment));
         if (link.Computer == computer)
         {
-            return link;
+            return Told(link);
         }
 
         if (link.State.Phase is not (LinkPhase.Idle or LinkPhase.Failed))
@@ -33,7 +62,18 @@ public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment) 
 
         var fresh = new ComputerLink(computer, ports, environment);
         _links[computer.Id] = fresh;
-        return fresh;
+        return Told(fresh);
+    }
+
+    // A link made while the app is away starts off the screen too.
+    private ComputerLink Told(ComputerLink link)
+    {
+        if (_away)
+        {
+            _ = link.Suspend();
+        }
+
+        return link;
     }
 
     /// <summary>Finds the link of a computer.</summary>
