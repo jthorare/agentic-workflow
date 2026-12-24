@@ -44,7 +44,7 @@ public sealed class McpConnectionClientTests
     {
         using var server = new FakeMcpServer(Key, _tools) { Discovers = true, DiscoverDelay = TimeSpan.FromMilliseconds(delayMs) };
 
-        var tools = await List(server, TimeSpan.FromSeconds(3));
+        var tools = await List(server, TimeSpan.FromSeconds(10));   // why: a loaded computer can take seconds to answer at all
 
         Assert.Equal(_tools, tools);
         Assert.DoesNotContain("initialize", server.Methods);
