@@ -1,9 +1,11 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Trust;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Tests.Views;
 
@@ -54,6 +56,20 @@ public sealed class BoardCardIssueTextTests
 
         Assert.Equal(state, Text(fields, "issueBodyState"));
         Assert.Equal(UntrustedFence.Wrap("github:issue", author: null, new string('a', kept)), Text(fields, "issueBody"));
+    }
+
+    [Theory]   // every one of these grows in the fence and again in the stored JSON
+    [InlineData('"')]
+    [InlineData('&')]
+    [InlineData('\u00e9')]
+    public async Task A_text_that_grows_when_escaped_is_cut_so_the_step_output_stays_under_the_store_cap(char character)
+    {
+        var fields = await Read(new Reader(new IssueBodyRead(IssueBodyStatus.Read, new string(character, 8_000))), "GH-34");
+
+        var stored = new JsonObject(fields.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone()))).ToJsonString();
+        Assert.True(Encoding.UTF8.GetByteCount(stored) <= NodeRunLimits.PayloadBytes);
+        var kept = UntrustedFence.Unwrap("github:issue", Text(fields, "issueBody"));
+        Assert.StartsWith(new string(character, 1_000), kept, StringComparison.Ordinal);
     }
 
     [Fact]

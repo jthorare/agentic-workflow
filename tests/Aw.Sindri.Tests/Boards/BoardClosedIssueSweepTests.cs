@@ -309,7 +309,7 @@ public sealed class BoardClosedIssueSweepTests
             + ",\"author\":" + Actor(author) + ",\"editor\":" + Actor(editor) + "}}}}";
         using var handler = new StubHttpHandler(req => req.RequestUri!.AbsolutePath == "/graphql" ? JsonResponse(HttpStatusCode.OK, issue) : Permission(req));
         using var http = new HttpClient(handler);
-        var profile = new SindriProfile(1, "t", Boards: new BoardSettings { TrustedIssueAuthors = ["named", "helper[bot]"] });
+        var profile = new SindriProfile(1, "t", Boards: new BoardSettings { TrustedIssueAuthors = [null!, " ", "named", "helper[bot]"] });
         var profiles = new InMemoryProfiles { Live = new LoadedProfile(profile, ProfileHash.From(new string('a', 64)), "/p.yaml") };
         var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), TimeProvider.System, profiles);
 
