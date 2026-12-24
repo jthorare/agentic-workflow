@@ -250,9 +250,9 @@ public sealed class DriftCheckRunAcceptanceTests
     {
         public List<(string Node, string Title, string? Body)> Posted { get; } = [];
 
-        public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, int? item, string title, string? body, CancellationToken cancellationToken)
+        public ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken)
         {
-            Posted.Add((node.Value, title, body));
+            Posted.Add((source.Node.Value, title, body));
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }
     }

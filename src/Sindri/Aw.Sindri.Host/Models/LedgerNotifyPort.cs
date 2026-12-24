@@ -20,14 +20,16 @@ namespace Aw.Sindri.Host.Models;
 /// <param name="profiles">The live profile, for the notes the owner opted in to quiet.</param>
 internal sealed class LedgerNotifyPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, IApprovedProfile profiles) : INotifyPort
 {
-    public async ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, int? item, string title, string? body, CancellationToken cancellationToken)
+    public async ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(title);
         if (held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
+        var (runId, node, item) = source;
         var by = callers.Current?.Actor ?? "service:workflow";
         var entry = events.Entry(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(runId, node, title, body, by, await IsQuiet(runId, node, cancellationToken).ConfigureAwait(false)) { Item = item }, $"{EventTypes.WorkflowNotify}:{runId.Value}:{node.Value}{(item is null ? string.Empty : ":" + item.Value.ToString(CultureInfo.InvariantCulture))}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);

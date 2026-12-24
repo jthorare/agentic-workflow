@@ -43,7 +43,7 @@ public sealed class NotifyBlock(INotifyPort notify) : IGraphBlock
             return SindriErrors.GraphBlockFailed.With("notify needs a non-empty 'title'");
         }
 
-        var posted = await notify.Post(context.RunId, context.Node, context.Item, title, Text(context.Config["body"]), cancellationToken).ConfigureAwait(false);
+        var posted = await notify.Post(new NotifySource(context.RunId, context.Node, context.Item), title, Text(context.Config["body"]), cancellationToken).ConfigureAwait(false);
         return posted.IsError ? posted.Error : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal));
     }
 

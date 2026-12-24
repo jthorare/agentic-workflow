@@ -47,3 +47,19 @@ Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.get -> string?
 Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.init -> void
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Effect.get -> string?
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Effect.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? Item) -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Equals(Aw.Sindri.Core.Graph.Blocks.NotifySource? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Item.get -> int?
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Item.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Node.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.NotifySource(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? Item) -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Run.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.NotifySource!
+override Aw.Sindri.Core.Graph.Blocks.NotifySource.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.NotifySource.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.NotifySource.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.NotifySource.operator !=(Aw.Sindri.Core.Graph.Blocks.NotifySource? left, Aw.Sindri.Core.Graph.Blocks.NotifySource? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.NotifySource.operator ==(Aw.Sindri.Core.Graph.Blocks.NotifySource? left, Aw.Sindri.Core.Graph.Blocks.NotifySource? right) -> bool

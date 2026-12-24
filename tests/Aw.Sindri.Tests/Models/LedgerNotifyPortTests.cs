@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
@@ -19,6 +20,8 @@ public sealed class LedgerNotifyPortTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private static NotifySource Source(int? item = null) => new(_run, _node, item);
+
     private LedgerNotifyPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, _h.Profiles);
 
     [Fact]
@@ -26,7 +29,7 @@ public sealed class LedgerNotifyPortTests
     {
         _ = await _h.HoldLease();
 
-        var posted = await Port().Post(_run, _node, item: null, "Drifted", "2 contracts changed", Token);
+        var posted = await Port().Post(Source(), "Drifted", "2 contracts changed", Token);
 
         Assert.True(posted.IsSuccess);
         var recorded = Assert.Single(_h.Store.Events);
@@ -43,9 +46,9 @@ public sealed class LedgerNotifyPortTests
     {
         _ = await _h.HoldLease();
         var port = Port();
-        _ = await port.Post(_run, _node, item: null, "Drifted", "2 contracts changed", Token);
+        _ = await port.Post(Source(), "Drifted", "2 contracts changed", Token);
 
-        var again = await port.Post(_run, _node, item: null, "Drifted", "2 contracts changed", Token);
+        var again = await port.Post(Source(), "Drifted", "2 contracts changed", Token);
 
         Assert.True(again.IsSuccess);
         _ = Assert.Single(_h.Store.Events);
@@ -57,9 +60,9 @@ public sealed class LedgerNotifyPortTests
         _ = await _h.HoldLease();
         var port = Port();
 
-        _ = await port.Post(_run, _node, item: 1, "Drifted", body: null, Token);
-        _ = await port.Post(_run, _node, item: 2, "Drifted", body: null, Token);
-        _ = await port.Post(_run, _node, item: 2, "Drifted", body: null, Token);
+        _ = await port.Post(Source(1), "Drifted", body: null, Token);
+        _ = await port.Post(Source(2), "Drifted", body: null, Token);
+        _ = await port.Post(Source(2), "Drifted", body: null, Token);
 
         Assert.Equal([1, 2], _h.Store.Events.Select(static e => JsonNode.Parse(e.Envelope.Payload)!["item"]!.GetValue<int>()));
         Assert.NotEqual(NeedsYouRowIds.WorkflowNotify(_run, _node, 1), NeedsYouRowIds.WorkflowNotify(_run, _node, 2));
@@ -68,7 +71,7 @@ public sealed class LedgerNotifyPortTests
     [Fact]
     public async Task A_post_without_the_lease_is_refused_and_appends_nothing()
     {
-        var posted = await Port().Post(_run, _node, item: null, "Drifted", body: null, Token);
+        var posted = await Port().Post(Source(), "Drifted", body: null, Token);
 
         Assert.True(posted.IsError);
         Assert.Empty(_h.Store.Events);
@@ -80,7 +83,7 @@ public sealed class LedgerNotifyPortTests
         _ = await _h.HoldLease();
         _h.Profiles.Live = With(new DigestSettings(Enabled: true, Quiet: ["nightly/notify"]));
 
-        _ = await Port().Post(_run, _node, item: null, "Nothing drifted", body: null, Token);
+        _ = await Port().Post(Source(), "Nothing drifted", body: null, Token);
 
         Assert.True(Quiet());
     }
@@ -91,7 +94,7 @@ public sealed class LedgerNotifyPortTests
         _ = await _h.HoldLease();
         _h.Profiles.Live = With(new DigestSettings(Enabled: true, Quiet: ["nightly/say_done"]));
 
-        _ = await Port().Post(_run, _node, item: null, "Drifted", body: null, Token);
+        _ = await Port().Post(Source(), "Drifted", body: null, Token);
 
         Assert.False(Quiet());
     }
@@ -102,7 +105,7 @@ public sealed class LedgerNotifyPortTests
         _ = await _h.HoldLease();
         _h.Profiles.Live = With(new DigestSettings(Quiet: ["nightly/notify"]));
 
-        _ = await Port().Post(_run, _node, item: null, "Nothing drifted", body: null, Token);
+        _ = await Port().Post(Source(), "Nothing drifted", body: null, Token);
 
         Assert.False(Quiet());
     }
@@ -113,7 +116,7 @@ public sealed class LedgerNotifyPortTests
         _ = await _h.HoldLease();
         _h.Profiles.Live = Core.SindriErrors.ProfileUnreadable.With("permission denied");
 
-        var posted = await Port().Post(_run, _node, item: null, "Nothing drifted", body: null, Token);
+        var posted = await Port().Post(Source(), "Nothing drifted", body: null, Token);
 
         Assert.True(posted.IsSuccess);
         Assert.False(Quiet());

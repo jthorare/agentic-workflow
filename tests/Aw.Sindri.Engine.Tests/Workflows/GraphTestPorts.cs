@@ -18,7 +18,7 @@ internal sealed class GraphTestPorts : INotifyPort, ICreateItemPort
     /// <summary>The title of each item made, in order.</summary>
     public IReadOnlyList<string> Created => [.. _created];
 
-    public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, int? item, string title, string? body, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken)
     {
         _notified.Enqueue(title);
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
