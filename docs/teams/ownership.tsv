@@ -499,3 +499,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6267	mac	2	S	-	a test fails most full runs on a busy Mac	-
 6268	linux	2	S	#6270	a child outlives the job heavy ended	-
 6272	linux	1	S	-	work waits on the effect field for its workflow files	-
+6275	work	2	S	-	linux waits for work to take the issueBody change	-
