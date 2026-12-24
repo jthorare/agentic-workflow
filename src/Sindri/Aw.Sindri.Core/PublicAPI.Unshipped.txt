@@ -33277,10 +33277,3 @@ Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.get -> Aw.Sindri.Core.Boards.CardSt
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
-const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkSuffix = ".background-work" -> string!
-static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
-Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundRunning(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
-const Aw.Sindri.Core.Launch.LaunchFiles.RemindedSuffix = ".reminded" -> string!
-static Aw.Sindri.Core.Launch.LaunchFiles.RemindedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
-Aw.Sindri.Core.Launches.ILaunchFiles.RemindedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
-Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> void

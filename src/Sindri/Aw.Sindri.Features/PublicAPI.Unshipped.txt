@@ -3202,8 +3202,6 @@ Aw.Sindri.Features.SweepLostSessions.IdleInputs.IdleInputs(System.DateTimeOffset
 Aw.Sindri.Features.SweepLostSessions.IdleInputs
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Now.get -> System.DateTimeOffset
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Now.init -> void
-Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.get -> bool
-Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.init -> void
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Nudged.get -> System.DateTimeOffset?
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Nudged.init -> void
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.SnapshotIdleSince.get -> System.DateTimeOffset?
