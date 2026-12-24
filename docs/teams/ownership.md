@@ -15,12 +15,12 @@ Every open issue has one row in `ownership.tsv`: 454 issues, read on 2026-12-23 
 
 ## What blocks daily use
 
-The last column, `blocks_use`, is `yes` for 17 issues that stop or badly slow a team doing its real work in the app: 10 for linux, 1 for mac, 6 for work. They are all wave 1. It is my judgment from the issue text, not a measurement.
+The last column, `blocks_use`, is `yes` for 19 issues that stop or badly slow a team doing its real work in the app: 11 for linux, 2 for mac, 6 for work. They are all wave 1. It is my judgment from the issue text, not a measurement.
 
 | Team | Issues |
 |---|---|
-| linux | #6025 (steps end at a restart), #6030 (reach a card's agent), #5994 (Rex Mate), #5960 (bug-fix tool), #5852, #5981 (memory, index), #5742 (typing), #6004, #6005 (slow pages), #6167 (Claude steps on a Mac) |
-| mac | #4921 (no TestFlight build yet) |
+| linux | #6025 (steps end at a restart), #6030 (reach a card's agent), #5994 (Rex Mate), #5960 (bug-fix tool), #5852, #5981 (memory, index), #5742 (typing), #6004, #6005 (slow pages), #6167 (Claude steps on a Mac), #6198 (a waiting step fails its run) |
+| mac | #4921 (no TestFlight build yet), #6230 (no command runs in a Claude step on a Mac) |
 | work | #6029 (the card's Mate), #5741, #5942 (the card's agent), #6003, #5974, #5849 (board workflows) |
 
 The code for #5960 is on main. It stays open until somebody tried it. #5742 has draft PR #5750, which holds only tests. #5981 has the branch `perf/5981-graph-scope`.

@@ -225,6 +225,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
         => services
             .AddScoped<IDoctorChecks, TokenFileDoctorChecks>()
             .AddScoped<IDoctorChecks, CloudSyncHomeDoctorChecks>()   // #3951: `home:cloud-sync`
+            .AddScoped<IDoctorChecks, ServePriorityDoctorChecks>()   // #6171: `serve:priority`
             .AddScoped<IDoctorChecks, DeployDoctorChecks>()
             .AddScoped<IDoctorChecks>(_ => new UiEvidenceDoctorChecks(environment, Environment.ProcessPath, new ProcessToolRunner()))   // cutover §3.1: `setup:ui-evidence`
             .AddScoped<IDoctorChecks>(static sp => new ResourceDoctorChecks(sp.GetRequiredService<IResourceFiles>(), sp.GetRequiredService<ResourceProvisioner>()))   // agent-first PR 14: the `resources` row
