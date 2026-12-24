@@ -1,15 +1,17 @@
 using System.Globalization;
+using System.Text.Json;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
+using Aw.Context.Core.Overrides;
 using Aw.Context.Core.Trust;
 using Aw.Kernel;
 
 namespace Aw.Context.Core.Map;
 
 /// <summary>
-/// The scrub check of a map file's keys (#4840). A key is stored raw and every answer sends it raw, so a key the scrubber
-/// would redact or block never enters the map: import and its preview refuse the file (SND-CONTEXT-262), naming the key
-/// path and the rule, never the key text.
+/// The scrub check of a map file's text (#4840). Keys, labels, attributes and evidence are stored raw and answers send them raw,
+/// so a value the scrubber would redact or block never enters the map: import and its preview refuse the file (SND-CONTEXT-262),
+/// naming the field and the rule, never the text.
 /// </summary>
 // why: internal so only Features can call it; Features sees it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 #pragma warning disable MA0182
@@ -17,87 +19,119 @@ internal static class MapKeyScreen
 {
     private const int Shown = 10;
 
-    /// <summary>The first problems found in <paramref name="map"/>'s keys: nodes, edge ends, aliases, decision records, override targets.</summary>
-    /// <param name="map">The checked map, keys as they would be stored.</param>
+    /// <summary>The first problems in the file's text. It reads the document before the validator, whose messages quote keys, and so counts entries as the file does.</summary>
+    /// <param name="document">The parsed file.</param>
     /// <param name="egress">The egress scrubber.</param>
-    /// <returns>SND-CONTEXT-262 naming each key path (the first ten) and the rule, or null when every key is clean.</returns>
-    public static Error? Check(MapImport map, IEgressScrubber egress)
+    /// <returns>SND-CONTEXT-262 naming each field (the first ten) and the rule, or null when every field is clean.</returns>
+    public static Error? Check(MapDocument document, IEgressScrubber egress)
     {
-        var hits = new List<string>();
-        var graph = map.Graph;
-        var impliedRecords = graph.Decisions.Select(d => $"record:{d.Record.Value}").ToHashSet(StringComparer.Ordinal);
-        for (var i = 0; i < graph.Decisions.Count; i++)
-        {
-            Screen(egress, graph.Decisions[i].Record.Value, KeyPath($"decisions[{i}].record"), hits);
-        }
-
-        for (var i = 0; i < graph.Nodes.Count; i++)
-        {
-            if (!impliedRecords.Contains(graph.Nodes[i].Key.Value))
-            {
-                Screen(egress, graph.Nodes[i].Key.Value, KeyPath($"nodes[{i}].key"), hits);
-            }
-        }
-
-        Edges(graph, egress, hits);
-        for (var i = 0; i < graph.Aliases.Count; i++)
-        {
-            Screen(egress, graph.Aliases[i].Alias.Value, KeyPath($"aliases[{i}].alias"), hits);
-            Screen(egress, graph.Aliases[i].Target.Value, KeyPath($"aliases[{i}].target"), hits);
-        }
-
-        for (var i = 0; i < map.Overrides.Count; i++)
-        {
-            Screen(egress, map.Overrides[i].Target.Value, KeyPath($"overrides[{i}].target"), hits);
-            Screen(egress, map.Overrides[i].Other?.Value, KeyPath($"overrides[{i}].other"), hits);
-        }
-
-        return hits.Count == 0 ? null : Refused(hits);
+        var hits = new Hits(egress);
+        Graph(document, hits);
+        Others(document, hits);
+        return hits.Found.Count == 0 ? null : Refused(hits.Found);
     }
 
-    /// <summary>Builds the scrubber from the scope's settings and runs <see cref="Check(MapImport, IEgressScrubber)"/>.</summary>
-    /// <param name="map">The checked map.</param>
+    /// <summary>Builds the scrubber from the scope's settings and runs <see cref="Check(MapDocument, IEgressScrubber)"/>.</summary>
+    /// <param name="document">The parsed file.</param>
     /// <param name="scope">The caller's scope (its settings hold the extra patterns).</param>
     /// <param name="scrubbers">The scrubber factory.</param>
-    /// <returns>The refusal, the settings or pattern error, or null when every key is clean.</returns>
-    public static Error? Refusal(MapImport map, ContextScope scope, IScrubberFactory scrubbers)
+    /// <returns>The refusal, the settings or pattern error, or null when every field is clean.</returns>
+    public static Error? Refusal(MapDocument document, ContextScope scope, IScrubberFactory scrubbers)
     {
         var built = SettingsReader.Read(scope.Settings).Bind(s => scrubbers.For(s.ExtraPatterns));
-        return built.IsError ? built.Error : Check(map, built.Value.Egress);
+        return built.IsError ? built.Error : Check(document, built.Value.Egress);
     }
 
-    // The implied 'quotes' edges of decisions start at the decision's hash and end at a record key already screened under decisions[].
-    private static void Edges(GraphSnapshot graph, IEgressScrubber egress, List<string> hits)
-    {
-        for (var i = 0; i < graph.Edges.Count; i++)
-        {
-            if (graph.Edges[i].From.Kind == NodeKind.Decision)
-            {
-                continue;
-            }
+    /// <summary>Every field of a node, outside its evidence, that holds a key, a path or free text.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns>Each field's name in the file and its text.</returns>
+    public static IEnumerable<(string Field, string? Text)> Fields(GraphNode node) =>
+        [("key", node.Key.Value), ("label", node.Label), .. Strings(node.Attributes).Select(static text => ("attributes", (string?)text))];
 
-            Screen(egress, graph.Edges[i].From.Value, KeyPath($"edges[{i}].from"), hits);
-            Screen(egress, graph.Edges[i].To.Value, KeyPath($"edges[{i}].to"), hits);
+    /// <summary>Every field of an edge, outside its evidence, that holds a key.</summary>
+    /// <param name="edge">The edge.</param>
+    /// <returns>Each field's name in the file and its text.</returns>
+    public static IEnumerable<(string Field, string? Text)> Fields(GraphEdge edge) => [("from", edge.From.Value), ("to", edge.To.Value)];
+
+    /// <summary>Every field of one piece of evidence.</summary>
+    /// <param name="evidence">The record and span.</param>
+    /// <returns>Each field's name in the file and its text.</returns>
+    public static IEnumerable<(string Field, string? Text)> Fields(EvidenceRef evidence) => [("record", evidence.Key.Value), ("span", evidence.Span)];
+
+    // why: the validator reports a null entry, so this screen only has to step over one
+    private static void Graph(MapDocument document, Hits hits)
+    {
+        for (var i = 0; i < (document.Nodes?.Count ?? 0); i++)
+        {
+            if (document.Nodes![i] is { } node)
+            {
+                var at = Name($"nodes[{i}]");
+                hits.Screen(at, Fields(node));
+                hits.Screen(at, node.Evidence);
+            }
+        }
+
+        for (var i = 0; i < (document.Edges?.Count ?? 0); i++)
+        {
+            if (document.Edges![i] is { } edge)
+            {
+                var at = Name($"edges[{i}]");
+                hits.Screen(at, Fields(edge));
+                hits.Screen(at, edge.Evidence);
+            }
         }
     }
 
-    private static void Screen(IEgressScrubber egress, string? key, string path, List<string> hits)
+    private static void Others(MapDocument document, Hits hits)
     {
-        if (key is null)
+        for (var i = 0; i < (document.Aliases?.Count ?? 0); i++)
+        {
+            var a = document.Aliases![i];
+            hits.Screen(Name($"aliases[{i}]"), [("alias", a?.Alias.Value), ("target", a?.Target.Value)]);
+        }
+
+        for (var i = 0; i < (document.Decisions?.Count ?? 0); i++)
+        {
+            var d = document.Decisions![i];
+            hits.Screen(Name($"decisions[{i}]"), [("record", d?.Record.Value), ("quote", d?.Quote), ("wording", d?.Wording)]);
+        }
+
+        for (var i = 0; i < (document.Overrides?.Count ?? 0); i++)
+        {
+            Override(document.Overrides![i], Name($"overrides[{i}]"), hits);
+        }
+
+        for (var i = 0; i < (document.Orphaned?.Count ?? 0); i++)
+        {
+            hits.Screen("orphaned", [(Name($"[{i}]"), document.Orphaned![i]?.Value)], separator: string.Empty);
+        }
+    }
+
+    private static void Override(MapOverride? row, string at, Hits hits)
+    {
+        if (row is null)
         {
             return;
         }
 
-        var field = egress.Scrub(key);
-        if (field.Blocked)
+        hits.Screen(at, [("target", row.Target.Value), ("other", row.Other?.Value), ("label", row.Label), ("rejection", row.Rejection), ("who", row.Who)]);
+        if (row.Proposal is { } proposal)
         {
-            hits.Add($"{path} matches a scrub rule (blocked)");
-        }
-        else if (field.Redacted)
-        {
-            hits.Add($"{path} matches a scrub rule ({RuleId(field.Text)})");
+            hits.Screen($"{at}.proposal", [("run", proposal.Run), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)]);
+            hits.Screen($"{at}.proposal", proposal.Evidence);
         }
     }
+
+    // why: a property name is as much stored text as a value is; neither is named in a message
+    private static IEnumerable<string> Strings(JsonElement? element) => element is not { } value
+        ? []
+        : value.ValueKind switch
+        {
+            JsonValueKind.String => [value.GetString()!],
+            JsonValueKind.Array => value.EnumerateArray().SelectMany(static item => Strings(item)),
+            JsonValueKind.Object => value.EnumerateObject().SelectMany(static p => Strings(p.Value).Prepend(p.Name)),
+            _ => [],
+        };
 
     // The rule id is in the first '[REDACTED:<id>]' of the scrubbed text; the key itself is never repeated.
     private static string RuleId(string scrubbed)
@@ -108,11 +142,44 @@ internal static class MapKeyScreen
         return end < 0 ? "redacted" : scrubbed[(start + Marker.Length)..end];
     }
 
-    private static string KeyPath(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+    private static string Name(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     private static Error Refused(List<string> hits)
     {
         var more = hits.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $"; and {hits.Count - Shown} more") : string.Empty;
-        return ContextErrors.MapKeySecret.With($"{string.Join("; ", hits.Take(Shown))}{more}; nothing was written (fix: rename the key, or take the secret out of the path)");
+        return ContextErrors.MapKeySecret.With($"{string.Join("; ", hits.Take(Shown))}{more}; nothing was written (fix: rename it, or take the secret out of the field)");
+    }
+
+    private sealed class Hits(IEgressScrubber egress)
+    {
+        public List<string> Found { get; } = [];
+
+        public void Screen(string at, IReadOnlyList<EvidenceRef>? evidence)
+        {
+            for (var i = 0; i < (evidence?.Count ?? 0); i++)
+            {
+                if (evidence![i] is { } item)
+                {
+                    Screen(Name($"{at}.evidence[{i}]"), Fields(item));
+                }
+            }
+        }
+
+        public void Screen(string at, IEnumerable<(string Field, string? Text)> fields, string separator = ".")
+        {
+            foreach (var (field, text) in fields)
+            {
+                if (text is null)
+                {
+                    continue;
+                }
+
+                var scrubbed = egress.Scrub(text);
+                if (scrubbed.Blocked || scrubbed.Redacted)
+                {
+                    Found.Add($"{at}{separator}{field} matches a scrub rule ({(scrubbed.Blocked ? "blocked" : RuleId(scrubbed.Text))})");
+                }
+            }
+        }
     }
 }

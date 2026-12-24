@@ -29,13 +29,19 @@ internal sealed class ImportMapService(IMapFileReader reader, IGraphStore store,
             return file.Error;
         }
 
+        // why: before the validator, whose messages quote keys
+        if (MapKeyScreen.Refusal(file.Value.Document, request.Scope, scrubbers) is { } secret)
+        {
+            return secret;
+        }
+
         var map = MapDocumentValidator.Check(file.Value.Document, KeyMigrations.Shipped);
         if (map.IsError)
         {
             return map.Error;
         }
 
-        if ((MapAccess.Maps(map.Value.Repo, request.Scope) ?? MapKeyScreen.Refusal(map.Value, request.Scope, scrubbers)) is { } refused)
+        if (MapAccess.Maps(map.Value.Repo, request.Scope) is { } refused)
         {
             return refused;
         }
