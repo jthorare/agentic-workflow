@@ -101,7 +101,7 @@ public sealed class TerminalSocketSessionTests
 
         await session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("warp")), channel, Cancel);
 
-        Assert.Equal((closeCode, code), channel.Closed);
+        Assert.Equal((closeCode, closeCode == 4017 ? code + ": fake" : code), channel.Closed);
     }
 
     [Fact]

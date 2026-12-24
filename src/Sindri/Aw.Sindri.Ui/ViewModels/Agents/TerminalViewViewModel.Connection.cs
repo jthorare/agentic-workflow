@@ -86,7 +86,8 @@ internal sealed partial class TerminalViewViewModel
 
     /// <summary>The server closed the socket with a code.</summary>
     /// <param name="code">4001 replaced, 4015 no pane, 4016 gone, 4017 Sindri can't tell yet; any other code retries like a drop.</param>
-    public void SocketClosed(int code)
+    /// <param name="reason">The close reason: the error code, and for 4017 what could not be asked.</param>
+    public void SocketClosed(int code, string? reason = null)
     {
         _refused = false;
         switch (code)
