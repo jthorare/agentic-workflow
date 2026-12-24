@@ -136,36 +136,9 @@ internal sealed partial class LinkSession
         }
     }
 
-    /// <summary>The app left the screen: the connected computer doesn't count as live until <see cref="Resume"/> proved it again.</summary>
-    internal void Suspend()
-    {
-        if (_up is { } computer)
-        {
-            _ = _links.Find(computer.Id)?.Suspend();
-        }
-    }
-
     /// <summary>Probes a computer's live link now.</summary>
     /// <param name="computer">Which computer.</param>
     internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();
-
-    /// <summary>The phone has another network: the connected computer's link is raced against a new one. Under the lock there is no link to tell.</summary>
-    internal void NetworkChanged()
-    {
-        if (_up is { } computer)
-        {
-            _ = _links.Find(computer.Id)?.NetworkChanged();
-        }
-    }
-
-    /// <summary>The app is back: the connected computer is probed, or dialled again when the lock closed it. It never pairs and never asks for a password.</summary>
-    internal void Resume()
-    {
-        if (_up is { } computer)
-        {
-            _ = _links.Find(computer.Id)?.Resume();
-        }
-    }
 
     /// <summary>Closes a computer's link, whatever it does.</summary>
     /// <param name="computer">Which computer.</param>

@@ -17,7 +17,7 @@ The race after a return or a changed network (a second dial beside the old link)
 1. The person: Connect, PairAgain, InstallKey(password), TrustHostKey, TrustComputerChange, RemoveKeyFromComputer, Disconnect. A second call while one runs is refused (the busy flag, AW-LINK-002).
 2. The keeper loop (`LinkKeeper.Run`).
 3. The environment: a session drops, the host key flips, the far end of the forward becomes another install or another program, the computer is swapped, the host revokes the device (401), sshd stops accepting the key, a dial step fails, the forward is refused.
-4. iOS: Suspend (a connected link reads Checking from here), Background (the freeze: no step runs; sessions may die silently), Return, then Resume (makes every proof that began before it old, wakes the keeper of a link, and from Idle or after ConnectionLost dials once with the stored credential).
+4. iOS: Suspend (a connected link reads Checking from here), Background (the freeze: no step runs; sessions may die silently), Return, then Resume (makes every proof that began before it old, wakes the keeper of a link, and from Idle, after ConnectionLost or after Unreachable dials once with the stored credential; a changed network dials after Unreachable).
 5. A dispose that never returns.
 
 ## Invariants
@@ -47,6 +47,7 @@ The race after a return or a changed network (a second dial beside the old link)
 | `PhoneLinkPassword.cfg` | InstallKey from an unpinned computer, then trust |
 | `PhoneLinkKeys.cfg` | InstallKey and RemoveKeyFromComputer on the scripts, 1 kill, 1 drop |
 | `PhoneLinkLoop.cfg` | Connect, drops, Background and Return, Resume, Disconnect at any point, up to 2 tries |
+| `PhoneLinkUnreachable.cfg` | The loop configuration with one step that fails, so a dial ends unreachable and Resume or a changed network dials it again |
 | `PhoneLinkDisconnect.cfg` | Connect with Disconnect at any point and a disposable that may hang |
 | `PhoneLinkLiveDrop.cfg`, `PhoneLinkLiveDisconnect.cfg` | the two liveness properties (weak fairness on every step, foreground) |
 

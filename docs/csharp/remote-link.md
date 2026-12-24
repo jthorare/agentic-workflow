@@ -47,8 +47,8 @@ A dispose of a session or forward must return within a short limit even after th
 | `RemoveKeyFromComputer` | Removes the phone's line from `authorized_keys` and ends idle. |
 | `Disconnect` | Ends the link from any state with nothing left undisposed. |
 | `Suspend` | The app calls it when it leaves the screen. A connected link turns into `CheckingLink`. Nothing closes, and nothing is probed until `Resume`. |
-| `Resume` | The app calls it when it is back on the screen. A connected link reads `CheckingLink` until a new probe ends, and the probe starts at once. Idle, or failed with `ConnectionLost`: dials in the background with the stored credential, never pairing and never using a password. With no credential stored, idle stays idle. Any other failure: does nothing. |
-| `NetworkChanged` | The app calls it when the phone has another network. A connected link reads `CheckingLink` and is raced as after a return. A link that waits to try again tries at once, but no sooner than 2 s after the last dial. Off the screen, and with no link up, it dials nothing. |
+| `Resume` | The app calls it when it is back on the screen. A connected link reads `CheckingLink` until a new probe ends, and the probe starts at once. Idle, or failed with `ConnectionLost` or `Unreachable`: dials in the background with the stored credential, never pairing and never using a password. With no credential stored, the link stays as it is. Any other failure: does nothing. |
+| `NetworkChanged` | The app calls it when the phone has another network. A connected link reads `CheckingLink` and is raced as after a return. A link that waits to try again tries at once, but no sooner than 2 s after the last dial. A link that failed as `Unreachable` dials again as after `Resume`, also when the change came while the failing call still ran. Off the screen, and in every other state with no link up, it dials nothing. |
 
 ## States
 
@@ -59,6 +59,8 @@ A view shows data as live in `Connected` only. iOS freezes the app when it leave
 After a return or a changed network the old link is asked first. When it has not answered within 1.5 seconds (`LinkRules.ReturnPatience`), a reconnect's dial starts beside it. The first that answers stays and the other is closed. A return or another changed network during the race, or during a reconnect's dial, gives that dial up and starts another: what runs over the old network may never answer. The dials of a lost or raced link begin at least 2 seconds apart (`LinkRules.DialGap`), so there are at most 30 a minute however often such events come. The phone counts another network when the names or types of the interfaces in use change; a new address or name server is left to the probe. A switch from one Wi-Fi straight to another keeps the names and types, so it is not told either: in a simulated run the link was seen as lost after about 50 seconds ([#6205](https://github.com/jthorare/agentic-workflow/issues/6205)). The new dial never pairs, and it checks the host key and the install id as every reconnect does.
 
 An app that closes the link when it locks calls `Disconnect` at the lock, waits for it to end, and calls `Resume` on unlock.
+
+The phone app passes `Suspend`, `Resume` and `NetworkChanged` to the connected computer. With none connected it passes them to the computer it last tried, when that one failed as `Unreachable`, as after a start with no network.
 
 ## Failure reasons
 
@@ -97,7 +99,7 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 9. The phone reports a removed key only for `removed`. It signed in with that key, so `none` means that the computer takes the key from somewhere else, and that is a failure.
 10. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
 11. The remote port comes from `remotePort` in the status on every dial. No constant is used.
-12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait, but starts no sooner than 2 s after the last dial, and is not counted, and either one ends a wait that runs.
+12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait, but starts no sooner than 2 s after the last dial, and is not counted, and either one ends a wait that runs. A dial after `Unreachable` has the same 2 s gap and no timer of its own: only a return or a changed network makes one. The gap is waited out before the dial takes the link, so a tap in the meantime is not refused. `Suspend` and `Disconnect` end what waits.
 13. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
 14. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
 15. A failed `ComputerChanged` carries the old and the new install id in `LinkState.InstallChange`, and the detail names them.

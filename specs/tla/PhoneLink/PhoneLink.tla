@@ -261,7 +261,7 @@ DEnd(d, hang) ==
           ELSE /\ dpc' = Set(dpc, d, "idle")
                /\ IF d \in Calls
                      THEN /\ st' = (IF fl[d] = "cancel" THEN "Idle" ELSE "Failed") /\ busy' = FALSE /\ pwHeld' = FALSE /\ pend' = "none"
-                          /\ cancelC' = Set(cancelC, d, FALSE) /\ lastFail' = (IF fl[d] = "cc" THEN "cc" ELSE IF fl[d] = "cancel" THEN lastFail ELSE "fail")
+                          /\ cancelC' = Set(cancelC, d, FALSE) /\ lastFail' = (IF fl[d] = "cc" THEN "cc" ELSE IF fl[d] = "cancel" THEN lastFail ELSE IF fl[d] = "retry" THEN "unreach" ELSE "fail")
                           /\ UNCHANGED <<kpc, kat, kcancel, gh>>
                      ELSE IF (fl[d] = "retry" /\ kat < MaxTries) \/ (fl[d] = "refused" /\ RetryRefused)
                              THEN /\ kpc' = "backoff" /\ st' = "Reconnecting" /\ kat' = kat + 1 /\ kcancel' = kcancel
@@ -412,12 +412,12 @@ Return ==
 
     /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, sus, old, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
 \* ComputerLink.Resume: what was proven before this moment is old; it wakes the keeper of a link, or dials in the background with the stored
-\* credential from Idle and after ConnectionLost (ResumeDial: one call, no pairing, no password).
+\* credential from Idle, after ConnectionLost and after Unreachable (RedialNow: one call, no pairing, no password).
 ResumeCall ==
     /\ sus /\ ~bg /\ sus' = FALSE
     /\ old' = [d \in Ds |-> old[d] \/ dpc[d] \in DialPcs \/ (d = "k" /\ kpc \in {"probeRead", "probeCheck", "judgeBad"})]
     /\ IF kpc # "none" /\ st \in {"Connected", "Checking"} THEN kick' = TRUE /\ UNCHANGED <<st, dpc, dkind, pMay, pForce, pPw, pAfter, busy>>
-       ELSE IF (st = "Idle" \/ (st = "Failed" /\ lastFail = "lost") \/ (ResumePairs /\ st = "Failed")) /\ ~busy /\ (cred = "valid" \/ ResumePairs)
+       ELSE IF (st = "Idle" \/ (st = "Failed" /\ lastFail \in {"lost", "unreach"}) \/ (ResumePairs /\ st = "Failed")) /\ ~busy /\ (cred = "valid" \/ ResumePairs)
                /\ kpc = "none" /\ dpc["k"] = "idle" /\ dpc["c1"] = "idle" /\ dcs \in {"idle", "done"}
             THEN /\ dpc' = Set(dpc, "c1", "open") /\ dkind' = Set(dkind, "c1", "resume") /\ pMay' = Set(pMay, "c1", ResumePairs)
                  /\ pForce' = Set(pForce, "c1", FALSE) /\ pPw' = Set(pPw, "c1", FALSE) /\ pAfter' = Set(pAfter, "c1", FALSE)
@@ -425,6 +425,16 @@ ResumeCall ==
             ELSE UNCHANGED <<kick, st, dpc, dkind, pMay, pForce, pPw, pAfter, busy>>
 
     /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, hkChg, pend, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kpc, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+
+
+\* ComputerLink.NetworkChanged with no keeper and the app on the screen: only a link that failed as unreachable dials, as after a return.
+NetworkCall ==
+    /\ ~sus /\ ~bg /\ st = "Failed" /\ lastFail = "unreach" /\ ~busy /\ cred = "valid"
+    /\ kpc = "none" /\ dpc["k"] = "idle" /\ dpc["c1"] = "idle" /\ dcs \in {"idle", "done"}
+    /\ dpc' = Set(dpc, "c1", "open") /\ dkind' = Set(dkind, "c1", "resume") /\ pMay' = Set(pMay, "c1", FALSE)
+    /\ pForce' = Set(pForce, "c1", FALSE) /\ pPw' = Set(pPw, "c1", FALSE) /\ pAfter' = Set(pAfter, "c1", FALSE)
+    /\ busy' = TRUE /\ st' = "Reaching"
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, hkChg, pend, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kpc, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh, sus, old, kick>>
 
 \* ===================== Disconnect =====================
 DisStart == /\ DisconnectAllowed /\ ~bg /\ dcs = "idle" /\ dcs' = "cancel"
@@ -479,7 +489,7 @@ DriverNext == \E d \in Ds : DCancel(d) \/ DFault(d) \/ DOpen(d) \/ DStatus(d) \/
 CallNext == \E c \in Calls : CallConnect(c) \/ CallPairAgain(c) \/ CallInstall(c) \/ CallRemove(c) \/ CallTrust(c) \/ CallTrustComputer(c)
 KeeperNext == KWaitDropped \/ KWaitTick \/ KWaitKick \/ KStop \/ KProbeRead \/ KProbeCheck \/ KJudgeBad \/ KBackoff
 HostNext == \E i \in 1..2 : HostStep(i) \/ HostKill(i) \/ HostReap(i)
-AppNext == Suspend \/ Background(TRUE) \/ Background(FALSE) \/ Return \/ ResumeCall
+AppNext == Suspend \/ Background(TRUE) \/ Background(FALSE) \/ Return \/ ResumeCall \/ NetworkCall
 DisNext == DisStart \/ DisCancel \/ DisWait \/ DisTake \/ DisStop \/ DisClose
 EnvNext == (\E d \in Ds : Drop(d)) \/ KeyFlip \/ (\E v \in {"i1", "i2", "x"} : FarSet(v)) \/ Swap \/ Revoke \/ SshdReject
 
