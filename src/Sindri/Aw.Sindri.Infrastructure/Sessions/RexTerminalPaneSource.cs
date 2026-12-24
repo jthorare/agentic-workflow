@@ -12,12 +12,13 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// The Rex <see cref="ITerminalPaneSource"/> (boards spec PR 4, F6): shows one Rex block by polling `rex capture &lt;block&gt;` at the rate <see cref="TerminalPoll"/> gives, and types with
 /// `rex send` and `rex send-key` (<see cref="RexArgv"/>). The session's id is the Rex block id. Before it attaches it reads the block with `rex block inspect`
 /// (<see cref="RexBlockFacts"/>): only a live agent block takes keys; any other block opens as a read-only preview (<see cref="IOpenTerminalPane.ReadOnly"/>), and the view offers Open in Rex.
-/// It never starts a Rex server and logs no frame or key.
+/// It never starts a Rex server and logs no frame or key. A test gives a long tick in place of the poll rate's wait, so only a key can make the next capture.
 /// </summary>
 /// <param name="runner">Runs `rex`.</param>
 /// <param name="environment">Reads an environment variable (PATH).</param>
 /// <param name="systemFolders">The folders after the inherited PATH; null: <see cref="RexCli.SystemFolders"/> (a test passes none).</param>
-internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null) : ITerminalPaneSource
+/// <param name="tick">The wait between two captures in place of the poll rate's; null outside tests.</param>
+internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, TimeSpan? tick = null) : ITerminalPaneSource
 {
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 
@@ -46,10 +47,10 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             return SindriErrors.AgentPaneGone.With("Rex did not answer, or it does not know that block");
         }
 
-        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40) { StartedBySindri = startedBySindri };
+        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40, tick) { StartedBySindri = startedBySindri };
     }
 
-    private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows) : IOpenTerminalPane
+    private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows, TimeSpan? tick) : IOpenTerminalPane
     {
         private readonly SemaphoreSlim _kick = new(0);
         private int _attention = (int)PaneAttention.Focused;
@@ -94,7 +95,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 }
 
                 // Cap subprocess-based Rex polling (350ms focused, 1500ms visible) so a multi-pane wall doesn't fork 45+ rex processes/sec.
-                var wait = RexWait(attention, step.Wait);
+                var wait = RexWait(attention, step.Wait) is { } rate ? tick ?? rate : (TimeSpan?)null;
                 _ = await _kick.WaitAsync(wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
             }
         }

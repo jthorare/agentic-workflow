@@ -24,7 +24,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         case "$1" in
           version) echo "rex 1.0.2-preview.2" ;;
           block) /bin/cat "$dir/inspect.json" ;;
-          capture) /bin/cat "$dir/screen" ;;
+          capture) /bin/cat "$dir/screen"; [ ! -f "$dir/late" ] || /bin/mv "$dir/late" "$dir/screen" ;;
           send) /bin/cat > "$dir/typed" ;;
           send-key) printf '%s\n' "$6" >> "$dir/keys" ;;
           *) exit 64 ;;
@@ -88,6 +88,23 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         Assert.Equal(["enter"], await File.ReadAllLinesAsync(Path.Combine(_bin, "keys"), Token));
         Assert.Equal(2, Calls.Count(static c => c == "send -s sess-9 -b blk_1"));   // the text is never an argument
         Assert.Contains("send-key -s sess-9 -b blk_1 enter", Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_echo_the_first_capture_after_a_key_missed_is_captured_without_waiting_for_the_next_tick()
+    {
+        var source = new RexTerminalPaneSource(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: [], tick: TimeSpan.FromHours(1));
+        await using var pane = (await source.Open(Ref(), size: null, Token)).Value;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        stop.CancelAfter(TimeSpan.FromSeconds(20));
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+
+        await File.WriteAllTextAsync(Path.Combine(_bin, "late"), "claude> echoed\n", Token);   // the program draws the echo only after one capture
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+
+        Assert.True(await frames.MoveNextAsync());
+        Assert.Equal(["claude> echoed"], frames.Current.Rows);
     }
 
     [Fact]
