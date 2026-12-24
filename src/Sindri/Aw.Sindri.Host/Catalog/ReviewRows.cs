@@ -7,7 +7,7 @@ using Aw.Sindri.Features.SetReviewLogin;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The PR review page's writes (spec §6.1, §9). Desk class like the item writes; the service itself refuses a session, because the login is the owner's.</summary>
+/// <summary>The PR review page's writes (spec §6.1, §9). Desk class like the item writes: a person or an agent session.</summary>
 internal static class ReviewRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

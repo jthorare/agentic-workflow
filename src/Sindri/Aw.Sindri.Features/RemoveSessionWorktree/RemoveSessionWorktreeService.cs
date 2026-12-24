@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.RemoveSessionWorktree;
 /// </summary>
 /// <param name="book">The stored starts.</param>
 /// <param name="worktrees">Removes the worktree.</param>
-/// <param name="callers">The caller: only the person may remove it.</param>
+/// <param name="callers">The caller: a person or an agent session may remove it.</param>
 /// <param name="panes">Whether the session still runs: a running agent keeps its worktree (#3466).</param>
 /// <param name="gate">Its stop token, which ends the wait for git and never git; the gate itself is not taken.</param>
 /// <param name="removals">The trees a remove is working on.</param>
@@ -28,7 +28,7 @@ internal sealed class RemoveSessionWorktreeService(IStartedSessions book, IOneOf
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session })
         {
-            return SindriErrors.AuthRefused.With("removing a worktree is for the person: use the app or 'sindri agents worktree remove' in a terminal");
+            return SindriErrors.AuthRefused.With("removing a worktree is for a person or an agent session: use the app or 'sindri agents worktree remove'");
         }
 
         var stored = await book.Find(request.ActId, cancellationToken).ConfigureAwait(false);

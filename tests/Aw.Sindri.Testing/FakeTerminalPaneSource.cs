@@ -64,6 +64,9 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
     /// <summary>When true, the streams are read-only previews: keys, text and paste are refused and nothing is recorded in <see cref="Sent"/>.</summary>
     public bool ReadOnly { get; set; }
 
+    /// <summary>What the streams say in <see cref="IOpenTerminalPane.StartedBySindri"/>.</summary>
+    public bool StartedBySindri { get; set; }
+
     /// <summary>What the streams were sent, in order: 'key:Enter', 'text:hi', 'paste:…', 'size:120x36', 'scroll:5' (the offset after the clamp), 'attention:Visible'.</summary>
     public IList<string> Sent { get; } = [];
 
@@ -133,6 +136,8 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
         public TerminalHost Host => _owner.Host;
 
         public bool ReadOnly => _owner.ReadOnly;
+
+        public bool StartedBySindri => _owner.StartedBySindri;
 
         public void Attend(PaneAttention attention) => _owner.Sent.Add("attention:" + attention.ToString());
 
