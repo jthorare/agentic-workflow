@@ -37,7 +37,8 @@
   <DockPanel Margin="16,0,16,8">
     <!-- First in line for the room that a keyboard leaves. Send stands beside the box, so the keyboard never covers it while the box shows. -->
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0">
-      <TextBox x:Name="Message" Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap"
+      <!-- ReturnKeyType: with any other key iOS closes the keyboard after it, the box keeps its focus and no tap opens it again. -->
+      <TextBox x:Name="Message" Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
                Text="{Binding Draft}" PlaceholderText="Message Mate" AutomationProperties.Name="Message Mate" />
       <Button Grid.Column="1" Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Send}" IsEnabled="{Binding CanSend}" Click="OnSend" />
     </Grid>

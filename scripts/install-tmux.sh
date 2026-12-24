@@ -61,6 +61,8 @@ else
     cp -p "$CONF" "$bak" || { echo "  tmux: WARN: could not back up $CONF to $bak; left it as it is (non-fatal)"; exit 0; }
     echo "  tmux: backed up $CONF to $bak"
   fi
-  cp "$SRC" "$CONF" || { echo "  tmux: WARN: could not write $CONF (non-fatal)"; exit 0; }
+  # shellcheck source=../config/lib/merge-hook.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../config/lib/merge-hook.sh"
+  aw_write_config "$CONF" "$SRC" || { echo "  tmux: WARN: could not write $CONF (non-fatal)"; exit 0; }
   echo "  tmux: installed $CONF (in a running tmux: prefix + r reloads it)"
 fi
