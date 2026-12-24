@@ -34,4 +34,14 @@ public sealed class NetworkShapeTests
         Assert.False(_shape.Changed(usable: false, []));
         Assert.True(_shape.Changed(usable: true, ["en0/Wifi"]));
     }
+
+    [Fact]
+    public void It_has_a_network_until_an_update_says_nothing_is_usable()
+    {
+        Assert.True(_shape.HasNetwork);
+        _ = _shape.Changed(usable: false, []);
+        Assert.False(_shape.HasNetwork);
+        _ = _shape.Changed(usable: true, ["en0/Wifi"]);
+        Assert.True(_shape.HasNetwork);
+    }
 }

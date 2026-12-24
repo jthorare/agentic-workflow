@@ -70,6 +70,17 @@ public sealed class TerminalSocketMessagesTests
         Assert.Equal((TerminalServerKind.Ready, TerminalServerKind.Ping, TerminalServerKind.Unknown, TerminalServerKind.Unknown), (ready.Kind, ping.Kind, other.Kind, broken.Kind));
     }
 
+    [Theory]
+    [InlineData(",\"startedBySindri\":true", true)]
+    [InlineData(",\"startedBySindri\":false", false)]
+    [InlineData("", null)]   // a Sindri from before the field: unknown
+    public void Parse_reads_who_started_the_session_from_ready(string field, bool? expected)
+    {
+        var ready = TerminalSocketMessages.Parse("{\"t\":\"ready\",\"v\":1,\"host\":{\"socket\":\"s\",\"session\":\"fx\",\"pane\":\"%0\"}" + field + "}");
+
+        Assert.Equal((TerminalServerKind.Ready, expected), (ready.Kind, ready.StartedBySindri));
+    }
+
     [Fact]
     public void Parse_reads_every_frame_of_the_fixture_with_its_size_cursor_and_flags()
     {

@@ -4,8 +4,8 @@ namespace Aw.Sindri.Core;
 
 public static partial class SindriErrors
 {
-    /// <summary>SND-TRIAGE-001: a high-risk question (a push, merge, deploy, delete or extra usage) is the owner's alone; the triage workflow holds it and nothing else answers it (Boards PR 7, REQ-11).</summary>
-    public static readonly ErrorDefinition TriageHighRisk = new("SND-TRIAGE-001", ErrorKind.Forbidden, "That question is high-risk and only the owner answers it");
+    /// <summary>SND-TRIAGE-001: a high-risk question (a push, merge, deploy, delete or extra usage) is for a person or an agent session to answer; the triage workflow holds it and neither it nor a service answers it (Boards PR 7, REQ-11).</summary>
+    public static readonly ErrorDefinition TriageHighRisk = new("SND-TRIAGE-001", ErrorKind.Forbidden, "That question is high-risk: only a person or an agent session answers it");
 
     /// <summary>SND-TRIAGE-002: the question was answered already, so it can't be reopened for triage (Boards PR 7).</summary>
     public static readonly ErrorDefinition TriageSettled = new("SND-TRIAGE-002", ErrorKind.Conflict, "That question was answered, so triage can't reopen it");

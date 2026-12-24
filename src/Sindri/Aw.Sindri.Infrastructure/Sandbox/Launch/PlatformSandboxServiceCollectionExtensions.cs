@@ -123,7 +123,7 @@ public static class PlatformSandboxServiceCollectionExtensions
             });
     }
 
-    // The human-only verbs' ports: 'sandbox exec' and 'sandbox login'.
+    // The verbs' ports: 'sandbox exec' and 'sandbox login'.
     private static IServiceCollection AddSandboxVerbs(this IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton<ISandboxExec>(sp => ExecFor(sp, environment))
         .AddSingleton<ISandboxLogin>(sp => new SandboxLoginRunner(sp.GetRequiredService<SindriSettings>().Home, environment));

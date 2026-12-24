@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="record">Writes the event and the remembered choice.</param>
 /// <param name="panes">The socket of the started session.</param>
 /// <param name="book">The stored starts.</param>
-/// <param name="callers">The caller: only the person may start an agent (agents spec §15.2).</param>
+/// <param name="callers">The caller: a person or an agent session may start an agent.</param>
 internal sealed partial class StartSessionService(StartPreflight preflight, StartLaunch launch, StartRecord record, ISessionPanes panes, IStartedSessions book, ICallerContextAccessor callers)
     : IService<StartSessionRequest, StartedSession>
 {
@@ -29,7 +29,7 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Star
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session })
         {
-            return SindriErrors.AuthRefused.With("starting an agent is for the person: use the app or 'sindri agents start' in a terminal");
+            return SindriErrors.AuthRefused.With("starting an agent is for a person or an agent session: use the app or 'sindri agents start'");
         }
 
         if (!request.ActId.IsInitialized() || request.ActId.Value is not { } actId || !ActIdShape.IsMatch(actId))

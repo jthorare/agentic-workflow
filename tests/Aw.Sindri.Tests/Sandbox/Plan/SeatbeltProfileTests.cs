@@ -288,6 +288,24 @@ public sealed class SeatbeltProfileTests
         }
     }
 
+    // Issue 6167: Claude Code examines every folder above its --settings file, so the file sits where each of those folders is already open to a look.
+    [Fact, Trait("Lane", "unit")]
+    public void The_agents_files_folder_is_read_only_and_every_folder_above_it_is_open_to_a_look()
+    {
+        const string Area = "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1";
+        const string Files = Area + "/agent-files";
+        var lines = Lines(Render(Plan(MacShaped()), runArea: Area));
+
+        Assert.Equal([$"(allow file-read* (subpath \"{Files}\"))"], lines.Where(l => l.Contains(Files, StringComparison.Ordinal)), StringComparer.Ordinal);
+        for (var folder = Area; folder.Length > "/Users".Length; folder = folder[..folder.LastIndexOf('/')])
+        {
+            Assert.Contains($"(allow file-read-metadata (literal \"{folder}\"))", lines, StringComparer.Ordinal);
+            Assert.DoesNotContain(lines, l => l.StartsWith("(allow file-write*", StringComparison.Ordinal) && l.Contains($"\"{folder}\"", StringComparison.Ordinal));
+        }
+
+        Assert.DoesNotContain(lines, l => l.StartsWith("(allow file-read-metadata", StringComparison.Ordinal) && l.Contains("-sessions", StringComparison.Ordinal));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Xcrun_db_allow_rule_comes_after_per_user_tmpdir_deny()
     {

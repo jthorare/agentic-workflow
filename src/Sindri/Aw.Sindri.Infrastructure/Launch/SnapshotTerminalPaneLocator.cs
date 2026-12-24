@@ -35,8 +35,16 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
             return SindriErrors.AgentPaneGone.With("no live session has that ref");
         }
 
-        return Discovered(found);
+        var discovered = Discovered(found);
+        return discovered.IsSuccess ? await MatesOwn(discovered.Value, cancellationToken).ConfigureAwait(false) : discovered;
     }
+
+    // The Mate's Rex block is also listed under its agent's own session ref, which carries no launch id: one block, one answer.
+    private async ValueTask<TerminalTarget> MatesOwn(TerminalTarget target, CancellationToken cancellationToken) =>
+        target is { IsRex: true, StartedBySindri: false } && mateRex is not null && await mateRex.Find(cancellationToken).ConfigureAwait(false) is { } mate
+            && string.Equals(mate.Block, target.Pane, StringComparison.Ordinal)
+            ? new TerminalTarget(target.Socket, target.SocketIsPath, target.Session, target.Pane, target.Foreign) { IsRex = true, StartedBySindri = true }
+            : target;
 
     // A session this Sindri did not start: its tmux facts, else its Rex block, else it has no pane.
     private Result<TerminalTarget> Discovered(ObservedSession found)
@@ -45,7 +53,7 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
         {
             if (found.Host.RexBlock is { Length: > 0 } block && RexBlockId.IsValid(block))
             {
-                return new TerminalTarget("rex", SocketIsPath: false, block, block, Foreign: true) { IsRex = true };
+                return new TerminalTarget("rex", SocketIsPath: false, block, block, Foreign: true) { IsRex = true, StartedBySindri = found.LaunchId is not null };
             }
 
             return SindriErrors.AgentNoPane.With($"the session runs in {found.Host.Label} ({found.Host.Kind}), not in a tmux pane");
