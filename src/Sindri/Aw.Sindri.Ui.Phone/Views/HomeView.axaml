@@ -24,8 +24,14 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="{DynamicResource Edge.Banner.Inset}">
-        <TextBlock VerticalAlignment="Center" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
-        <Button Grid.Column="1" Classes="phone small" Content="Retry" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" />
+        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
+        <Button Grid.Column="1" Classes="phone small" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
+          <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
+          <Panel>
+            <TextBlock Text="Try again" Opacity="0" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
+          </Panel>
+        </Button>
       </Grid>
     </Border>
     <Panel DockPanel.Dock="Bottom" Classes="tabs">

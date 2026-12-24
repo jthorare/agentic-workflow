@@ -218,6 +218,11 @@
   <Style Selector="Border.banner.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
   <Style Selector="Border.banner.error > Grid > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
   <Style Selector="DockPanel.content:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
+  <!-- A tab's card about a failed read. While the link is being made again the banner says it, and the card would be a second alarm.
+       The order counts: the last one that fits wins. -->
+  <Style Selector="Border.alarm"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="Border.alarm.shown"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="DockPanel.content:disabled Border.alarm.shown"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="Border.tab-bar">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />

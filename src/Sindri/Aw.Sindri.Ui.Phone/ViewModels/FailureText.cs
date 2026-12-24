@@ -1,9 +1,12 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using Aw.RemoteLink.Core;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The words of every failure: what happened, what to do, one next step.</summary>
-internal static class FailureText
+internal static partial class FailureText
 {
     private const string Stop = "!";
     private const string LocalNetwork = "If it is awake, iPhone may be keeping Sindri off your network. Turn on Sindri in Settings › Privacy & Security › Local Network.";
@@ -95,7 +98,7 @@ internal static class FailureText
     /// <summary>Gives the screen of a failure.</summary>
     /// <param name="failure">Why the link failed.</param>
     /// <param name="computer">Which computer.</param>
-    /// <param name="detail">The link's own line, or null. Shown only where the failure has no words of its own.</param>
+    /// <param name="detail">The link's own line, or null. Shown only where the failure has no words of its own, and never when it names an address.</param>
     /// <param name="asksForLocalNetwork">True when the phone lets an app on the local network only after the person said yes.</param>
     /// <param name="sent">What is known about a password that went to the computer that answers.</param>
     /// <returns>The screen.</returns>
@@ -103,7 +106,10 @@ internal static class FailureText
     {
         if (!_cards.TryGetValue(failure, out var make))
         {
-            return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again." : detail, _again);
+            var why = string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again."
+                : NamesAddress(detail, computer.Host) ? "It met an error that this phone can't explain. Try again."
+                : detail;
+            return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", why, _again);
         }
 
         var card = make(computer);
@@ -115,11 +121,24 @@ internal static class FailureText
         return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host) ? AtHome(card, computer.Host, asksForLocalNetwork) : card;
     }
 
-    /// <summary>Not decided yet.</summary>
+    /// <summary>Says whether a line of the link names an address: it may be the ssh library's own sentence, and no screen shows one of those.</summary>
     /// <param name="line">The line.</param>
-    /// <param name="host">The host.</param>
-    /// <returns>False.</returns>
-    internal static bool NamesAddress(string line, string host) => false;
+    /// <param name="host">The computer's own host.</param>
+    /// <returns>True when the line holds the host, an IP address, or a port after a name or a bracket. A time of day is none of them.</returns>
+    internal static bool NamesAddress(string line, string host) =>
+        line.Contains(host, StringComparison.OrdinalIgnoreCase)
+        || Ipv4OrPort.IsMatch(line)
+        || Colons.Matches(line).Any(static m => IsIpv6(m.Value.TrimEnd('.')) || IsIpv6(m.Value.TrimEnd('.', ':')));
+
+    private static bool IsIpv6(string word) => IPAddress.TryParse(word, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6;
+
+    // why: a port counts only behind a word that starts with a letter, or behind a bracket, so that 12:30 doesn't
+    [GeneratedRegex(@"\b\d{1,3}(\.\d{1,3}){3}\b|(?<=\b\p{L}[\p{L}\d\-]*|\]):\d{1,5}\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Ipv4OrPort { get; }
+
+    // Words with two colons or more: what an IPv6 address can be.
+    [GeneratedRegex(@"[0-9A-Fa-f.]*(:[0-9A-Fa-f.]*){2,}", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Colons { get; }
 
     /// <summary>The screen of a key this phone couldn't read or make.</summary>
     /// <param name="why">The phone's own words.</param>

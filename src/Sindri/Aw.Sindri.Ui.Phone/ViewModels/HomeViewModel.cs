@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class HomeViewModel : ObservableObject
 {
     private readonly LiveReads? _live;
-    private readonly Func<bool>? _hasNetwork;
+    private readonly AwayBanner _banner;
     private LinkState _state = LinkState.Idle;
     private bool _away;
 
@@ -17,10 +17,11 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="computers">Goes to the computers.</param>
     /// <param name="pages">Makes the tabs, from what puts a sheet over them. Null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
-    /// <param name="banner">Whether the phone has a network now, for the banner's words. Null: it has.</param>
+    /// <param name="banner">What the line over the tabs says while the link is away. Null: one with a network, the system's clock and no try of its own.</param>
     internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null, AwayBanner? banner = null)
     {
-        _hasNetwork = banner?.HasNetwork;
+        _banner = banner ?? new AwayBanner();
+        _banner.Long = Redraw;
         Pages = pages?.Invoke(Open) ?? [];
         _live = live?.Invoke(ReadAll);
         foreach (var page in Pages)
@@ -36,7 +37,18 @@ internal sealed class HomeViewModel : ObservableObject
         }
 
         Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
-        (Computer, Retry, OpenComputers, CloseSheet) = (computer, new PhoneCommand(retry), new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
+        (Computer, OpenComputers, CloseSheet) = (computer, new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
+        Retry = new PhoneCommand(() =>
+        {
+            // why: a link that is being made again has its own loop; a second call beside it would be refused, so it is told to try now
+            if (CanRetry)
+            {
+                return retry();
+            }
+
+            return _banner.TryNow();
+        });
+        Retry.CanExecuteChanged += (_, _) => Redraw();
     }
 
     // One of the tabs comes up as the tab it is; any other page lies over them.
@@ -120,15 +132,7 @@ internal sealed class HomeViewModel : ObservableObject
     public bool IsLive => _state.Phase == LinkPhase.Connected;
 
     /// <summary>Gets the banner, or null while the link is up.</summary>
-    public string? Banner => _state switch
-    {
-        { Phase: LinkPhase.Connected } => null,
-        { Phase: LinkPhase.Idle } => PhoneLabels.NotConnected,
-        { Phase: LinkPhase.Failed, Failure: LinkFailure.Unreachable } when _hasNetwork?.Invoke() == false => PhoneLabels.NoNetwork,
-        { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost } => PhoneLabels.Lost(_state.Detail),
-        { Phase: LinkPhase.Failed, Failure: { } failure } => PhoneLabels.Lost(FailureText.Short(failure)),
-        _ => PhoneLabels.Reconnecting(Name),
-    };
+    public string? Banner => _banner.Words(Name);
 
     /// <summary>Gets the banner's colour.</summary>
     public PhoneTone BannerTone => CanRetry ? PhoneTone.Error : PhoneTone.Warning;
@@ -136,17 +140,18 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Gets a value indicating whether nothing tries by itself any more.</summary>
     public bool CanRetry => _state.Phase is LinkPhase.Failed or LinkPhase.Idle;
 
-    /// <summary>Gets what Retry does.</summary>
-    public PhoneCommand Retry { get; }
-
-    /// <summary>Gets a value indicating whether the banner has a button.</summary>
-    public bool OffersRetry => CanRetry;
+    /// <summary>Gets a value indicating whether the banner has a button: nothing tries by itself, or the tries have gone on for long.</summary>
+    public bool OffersRetry => CanRetry || (_banner.Late && !IsLive);
 
     /// <summary>Gets the button's words.</summary>
-    public string RetryLabel => "Retry";
+    public string RetryLabel => IsTrying ? PhoneLabels.Trying : CanRetry ? "Retry" : "Try again";
 
-    /// <summary>Gets a value indicating whether a try runs.</summary>
-    public bool IsTrying => false;
+    /// <summary>Gets a value indicating whether a tap's try, or a call of the link, is running: the button waits for it.</summary>
+    public bool IsTrying => !Retry.CanExecute(parameter: null)
+        || _state.Phase is LinkPhase.Reaching or LinkPhase.SigningIn or LinkPhase.InstallingKey or LinkPhase.CheckingSindri or LinkPhase.Pairing or LinkPhase.OpeningPort;
+
+    /// <summary>Gets what the button does.</summary>
+    public PhoneCommand Retry { get; }
 
     /// <summary>Gets what the computer's pill does.</summary>
     public PhoneCommand OpenComputers { get; }
@@ -157,10 +162,8 @@ internal sealed class HomeViewModel : ObservableObject
     {
         var was = IsLive;
         _state = state;
-        foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(BannerTone), nameof(CanRetry)])
-        {
-            OnChanged(name);
-        }
+        _banner.Follow(state);
+        Redraw();
 
         if (IsLive != was)
         {
@@ -181,8 +184,18 @@ internal sealed class HomeViewModel : ObservableObject
     internal void Away(bool away)
     {
         _away = away;
+        _banner.Away(away);
+        Redraw();
         Listen();
         Tell();
+    }
+
+    private void Redraw()
+    {
+        foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(BannerTone), nameof(CanRetry), nameof(OffersRetry), nameof(RetryLabel), nameof(IsTrying)])
+        {
+            OnChanged(name);
+        }
     }
 
     // A sheet covers the tabs, so the tab under it is not seen.

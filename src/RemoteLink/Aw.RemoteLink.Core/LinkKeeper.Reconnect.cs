@@ -11,7 +11,8 @@ internal sealed partial class LinkKeeper
     private async ValueTask<LiveLink?> Reconnect(WatchEnd end, CancellationToken stop)
     {
         var (why, dial, atOnce) = (end.Detail, end.Dial, end.Returned);
-        _fresh = false;
+        (_fresh, _lastTry) = (false, null);
+        TryBegins();
         while (true)
         {
             var outcome = await Try(why, dial, atOnce, stop).ConfigureAwait(false);
@@ -26,19 +27,23 @@ internal sealed partial class LinkKeeper
             if (outcome.Live is { } live)
             {
                 box.Prove(live.LocalPort, live.Round);
+                TryEnded(another: false);
                 return live;
             }
 
             if (Over(outcome) is { } last)
             {
                 box.Set(last);
+                TryEnded(another: false);
                 return null;
             }
 
-            why = outcome.Detail;
+            // why: a refused key is the phone's own trouble, and its sentence in the detail says it better than a kind of failure
+            (why, _lastTry) = (outcome.Detail, _refused > 0 ? null : outcome.Failure);
 
             // The try right after a return or a changed network doesn't count: the waits start over behind it.
             (_attempt, _fresh) = (_fresh ? 0 : _attempt, false);
+            TryEnded(another: true);
         }
     }
 
@@ -47,11 +52,12 @@ internal sealed partial class LinkKeeper
     {
         if (locked is not null)
         {
+            TryEnded(another: true);
             await Returned(stop).ConfigureAwait(false);
             _refused = 0;
         }
 
-        (_attempt, _fresh) = (0, true);
+        (_attempt, _fresh, _lastTry) = (0, true, null);
     }
 
     // The loop has a bound: after the tries run out, or the key was refused too often, the link is lost, with the last cause. A later Connect or Resume starts again.
@@ -62,28 +68,34 @@ internal sealed partial class LinkKeeper
             return failed.ToState();
         }
 
-        return _attempt >= environment.ReconnectTries || _refused >= RefusedTries ? LinkState.Failed(LinkFailure.ConnectionLost, failed.Detail) : null;
+        return _attempt >= environment.ReconnectTries || _refused >= RefusedTries
+            ? LinkState.Failed(LinkFailure.ConnectionLost, failed.Detail) with { LastTry = _refused > 0 ? null : failed.Failure, KeyUnusable = _refused > 0 }
+            : null;
     }
 
     // One try: the wait, unless there is none, then the dial. Null: the dial was given up for a new one.
     private async ValueTask<DialOutcome?> Try(string? why, RaceDial? running, bool atOnce, CancellationToken stop)
     {
         _attempt++;
-        box.Set(LinkState.Reconnecting(_attempt, why));
+        Announce(why);
         if (running is null)
         {
             // A return or a changed network ends the wait: what failed before it says nothing about now.
             if (!atOnce && await Pause(LinkRules.Backoff(_attempt), stop).ConfigureAwait(false))
             {
-                (_attempt, _fresh) = (1, true);
-                box.Set(LinkState.Reconnecting(_attempt, why));
+                // why: what a try met before a return, a changed network or the person's ask says nothing about now
+                (_attempt, _fresh, _lastTry) = (1, true, null);
+                Announce(why);
             }
 
             running = new RaceDial(token => Redial(token).AsTask(), stop);
         }
 
+        Volatile.Write(ref _asked, value: null);
         return await Follow(running, stop).ConfigureAwait(false);
     }
+
+    private void Announce(string? why) => box.Set(LinkState.Reconnecting(_attempt, why, _lastTry) with { KeyUnusable = _refused > 0 });
 
     // Null: the network changed, or the app came back, while the dial ran, so it was given up.
     private async ValueTask<DialOutcome?> Follow(RaceDial dial, CancellationToken stop)
@@ -155,13 +167,15 @@ internal sealed partial class LinkKeeper
         }
     }
 
-    // The wait before a try. True: a return or a changed network ended it.
+    // The wait before a try. True: a return, a changed network or the person ended it, so the waits start over.
     private async ValueTask<bool> Pause(TimeSpan wait, CancellationToken stop)
     {
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var asked = Volatile.Read(ref _asked) ?? NewKick();
+        Volatile.Write(ref _asked, asked);
         var delay = Task.Delay(wait, environment.Clock, waiting.Token);
-        var moved = await MovedBefore(_dialRound, stop, delay).ConfigureAwait(false);
+        var moved = await MovedBefore(_dialRound, stop, delay, asked.Task).ConfigureAwait(false);
         await waiting.CancelAsync().ConfigureAwait(false);
-        return moved;
+        return moved || asked.Task.IsCompleted;
     }
 }
