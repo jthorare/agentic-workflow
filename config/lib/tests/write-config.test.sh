@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Every writer of a person's config file: a file it can't read as one JSON object keeps its bytes and the writer fails
 # (#6133); a symlink stays a symlink and its target gets the change, a link whose target is missing or not writable is
-# refused (#6134); the new file is written beside the target and renamed, keeping the mode.
+# refused (#6134); the new file is written beside the target and renamed, keeping the mode. No writer leaves a temp file,
+# also when a rename fails.
 # Run: bash config/lib/tests/write-config.test.sh
 set -uo pipefail
 
@@ -11,6 +12,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 export HOME="$WORK/home" AW_STATE_DIR="$WORK/state" AW_DRY_RUN=0 ROOT WORK
 mkdir -p "$HOME"
 unset AW_NO_CLAUDE_BYPASS CLAUDE_DIR CURSOR_DIR ANTIGRAVITY_CONFIG_DIR ANTIGRAVITY_RULES_FILE CODEX_HOME AW_PACKS
+# macOS `mktemp` without a template ignores TMPDIR, so give it one: the leftover check below needs every temp file there.
+mkdir -p "$WORK/shim"
+printf '#!/bin/sh\ncase "$*" in ""|-d) exec "%s" "$@" "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX" ;; esac\nexec "%s" "$@"\n' \
+  "$(command -v mktemp)" "$(command -v mktemp)" > "$WORK/shim/mktemp"
+chmod +x "$WORK/shim/mktemp"; export PATH="$WORK/shim:$PATH"
 fail=0
 ok() { echo "ok - $1"; }
 bad() { echo "not ok - $1"; fail=1; }
@@ -27,9 +33,15 @@ source "$ROOT/providers/antigravity/install.sh"
 AW_MCP_SERVERS="[{\"name\":\"serena\",\"command\":\"s\"}]" AW_MCP_RETIRED=""
 ENTRY="{\"hooks\":[{\"type\":\"command\",\"command\":\"x.sh # aw:x\"}]}"
 done_() { [ "${config_refused:-0}" = 0 ]; }'
-writer() { bash -c "$PRELUDE
+writer() { # a TMPDIR of its own, which has to be empty afterwards
+  local t rc=0
+  t="$(mktemp -d "$WORK/t.XXXXXX")"
+  TMPDIR="$t" bash -c "$PRELUDE
 $2
-done_" _ "$1" > "$WORK/out" 2>&1; }
+done_" _ "$1" > "$WORK/out" 2>&1 || rc=$?
+  [ -z "$(ls -A "$t")" ] || bad "${n:-writer}: temp files left: $(ls -A "$t" | tr '\n' ' ')"
+  return "$rc"
+}
 
 names="merge merge-flat named-set named-unset prism bypass profile cursor-mcp antigravity-mcp claude-mcp-json block prism-block"
 code_for() {
@@ -107,9 +119,31 @@ for n in $names; do
   d="$WORK/$n-stop"; mkdir -p "$d/bin"; f="$d/$base"
   printf '#!/bin/sh\nexit 1\n' > "$d/bin/mv"; chmod +x "$d/bin/mv"
   seed_for "$n" > "$f"; cp "$f" "$d/before"
-  PATH="$d/bin:$PATH" writer "$f" "$code"
-  if cmp -s "$f" "$d/before" && [ -z "$(find "$d" -name '*.aw-tmp.*')" ]; then ok "$n: a failed rename keeps the old file"
-  else bad "$n: failed rename: $(cat "$f")"; fi
+  if ! PATH="$d/bin:$PATH" writer "$f" "$code" && cmp -s "$f" "$d/before" && [ -z "$(find "$d" -name '*.aw-tmp.*')" ] \
+    && grep -q "$base" "$WORK/out"; then ok "$n: a failed rename keeps the old file and is refused"
+  else bad "$n: failed rename: $(cat "$f") $(cat "$WORK/out")"; fi
+done
+
+# The toolkit's own files are renamed from a temp file too.
+AGENTS='source "$ROOT/config/lib/install-agents.sh"'
+for n in agents-install agents-uninstall registry shell-integration; do
+  d="$WORK/$n-stop"; mkdir -p "$d/bin" "$d/dest" "$d/state"
+  printf '#!/bin/sh\nexit 1\n' > "$d/bin/mv"; chmod +x "$d/bin/mv"
+  case "$n" in
+    agents-install) f="$d/manifest.json"; echo '{}' > "$f"
+      code="$AGENTS; install_agents \"$ROOT/config/agents\" \"$d/dest\" \"\$1\"" ;;
+    agents-uninstall) f="$d/manifest.json"
+      writer "$f" "$AGENTS; install_agents \"$ROOT/config/agents\" \"$d/dest\" \"\$1\"" || bad "$n: setup: $(cat "$WORK/out")"
+      code="$AGENTS; uninstall_agents \"$d/dest\" \"\$1\"" ;;
+    registry) f="$d/state/providers"; echo "old $d" > "$f"
+      code="AW_STATE_ROOT=\"$d/state\"; aw_write_provider_registry \"codex $d\"" ;;
+    shell-integration) f="$d/shell-integration.sh"; echo mine > "$f"
+      code="CLAUDE_DIR=\"$d\"; claude_install_shell_integration" ;;
+  esac
+  cp "$f" "$d/before"
+  if ! PATH="$d/bin:$PATH" writer "$f" "$code" && cmp -s "$f" "$d/before" && grep -q "WARN: .*$(basename "$f")" "$WORK/out"; then
+    ok "$n: a failed rename keeps the old file and is refused"
+  else bad "$n: failed rename: $(cat "$WORK/out")"; fi
 done
 
 # Nothing to change behind a read-only link is no failure: a rerun on managed dotfiles stays green.
