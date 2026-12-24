@@ -18,7 +18,7 @@ internal static class MateFixtures
     private static readonly MateMessageView[] _talk =
     [
         new(1, "you", _morning, "what is blocked right now?"),
-        new(2, "mate", _morning.AddMinutes(1), "Two things wait on you:\n\n1. the push approval for acme/shop\n2. Claude usage (3 sessions)\n\nThe pull request is https://example.com/acme/shop/pull/88."),
+        new(2, "mate", _morning.AddMinutes(1), "Two things wait on you:\n\n1. the push approval for acme/shop\n2. Claude usage (3 sessions)\n\nThe pull request is https://github.com/acme/shop/pull/88."),
         new(3, "you", _morning.AddMinutes(4), "approve the push once the checks pass, and tell me when it is out"),
         new(4, "mate", _morning.AddMinutes(5), "Will do. I'm watching the checks."),
     ];
@@ -44,14 +44,20 @@ internal static class MateFixtures
         ["9k-mate-long-message"] = () => home("long"),
         ["9l-mate-older-messages"] = () => home("older"),
         ["9m-mate-start"] = () => Tapped(home("stopped"), static tab => tab.Mate.Act),
+        ["9n-mate-stopped-after-messages"] = () => Tapped(home("stops"), static tab => tab.Reload),
+        ["9p-mate-unread"] = () => home("unread"),
+        ["9o-mate-starting"] = () => Tapped(home("starting"), static tab =>
+        {
+            tab.Mate.Act.Execute(parameter: null);
+            return tab.Mate.Confirm;
+        }),
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'none', 'long' or 'older'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'none', 'long' or 'older'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
-        var status = Task.FromResult<Result<MateStatusView>>(new MateStatusView(Is(sample, "stopped") ? "stopped" : "running", "snd-mate"));
         var talk = new MateMessagesView("a", Is(sample, "working") || Is(sample, "asking") ? sample : "idle", _talk);
         var reads = new Queue<MateMessagesView>(sample switch
         {
@@ -61,7 +67,7 @@ internal static class MateFixtures
             "older" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: few enough that the line above them shows
             _ => [talk],
         });
-        var mate = new PhoneMateViewModel(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        var mate = Mate(sample);
         try
         {
             var tab = new MateTab(mate, new MateChat(
@@ -76,6 +82,19 @@ internal static class MateFixtures
             mate?.Dispose();
         }
     }
+
+    // Where the Mate stands in a sample: 'stops' runs at the first read, so that its messages show, and is stopped from then on.
+    private static PhoneMateViewModel Mate(string sample)
+    {
+        var first = Stands(Is(sample, "stopped") || Is(sample, "starting") ? "stopped" : "running");
+        var later = Is(sample, "stops") ? Stands("stopped") : first;
+        var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
+        var unread = Is(sample, "unread") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
+        var read = 0;
+        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+    }
+
+    private static Task<Result<MateStatusView>> Stands(string state) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(state, "snd-mate"));
 
     private static HomeViewModel Tapped(HomeViewModel home, Func<MateTab, PhoneCommand> tap)
     {

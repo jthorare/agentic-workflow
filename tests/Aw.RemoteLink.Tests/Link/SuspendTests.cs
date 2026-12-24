@@ -53,7 +53,7 @@ public sealed class SuspendTests
         Assert.Equal(LinkPhase.CheckingLink, resumed.Phase);
         Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
         f.Rig.Gate.Release(FakeStep.HttpCheck);
-        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);
         Assert.Equal(first.LocalPort, f.Link.State.LocalPort);
         Assert.Equal(1, f.Transport.SessionsOpened);
         _ = await f.Link.Disconnect();
@@ -113,7 +113,7 @@ public sealed class SuspendTests
 
         Assert.Equal(LinkPhase.CheckingLink, state.Phase);
         _ = f.Link.Resume();
-        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);
         Assert.Equal(1, f.Transport.SessionsOpened);
         _ = await f.Link.Disconnect();
     }

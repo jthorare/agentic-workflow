@@ -7,6 +7,8 @@ __aw_tmp_reg="$(command mktemp)"
 mktemp() { local p; p="$(command mktemp "$@")" || return; printf '%s\n' "$p" >>"$__aw_tmp_reg"; printf '%s\n' "$p"; }
 __aw_tmp_clean() { local rc=$? p; while IFS= read -r p; do [ -z "$p" ] || { chmod -R u+rwX "$p" 2>/dev/null || true; rm -rf "$p" || true; }; done <"$__aw_tmp_reg"; rm -f "$__aw_tmp_reg"; exit "$rc"; }
 trap __aw_tmp_clean EXIT
+# Its own HOME and no caller's state dir, so a run by hand writes nothing into the real ones (#6143).
+HOME="$(mktemp -d)"; export HOME; unset AW_STATE_DIR
 
 STACK="$(cd "$(dirname "$0")" && pwd)/stack.sh"
 FAILURES=0

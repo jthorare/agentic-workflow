@@ -26,6 +26,8 @@ issue	team	wave	size	in_flight	why	blocks_use
 2862	linux	1	S	bugfix/gh-2862-queue-if-none-match clean	queue is downloaded whole at every refresh	-
 2776	linux	2	M	perf/gh-2776-queue-virtual clean +3 more	long lists build every row; partly done (#3929)	-
 2775	linux	2	M	-	each event re-reads about 10 views; parent of #5996	-
+6148	mac	1	S	-	phone terminal keyboard has no easy way to close	-
+6138	mac	1	S	-	phone Mate chat design notes; none blocks	-
 6045	mac	1	S	-	phone tab bar colour stops short of the edge; part of #5883	-
 6035	mac	1	?	-	design findings of the check at 4e27e631	-
 6008	mac	1	S	-	Fit to phone looks on for foreign sessions; needs a linux flag	-
@@ -84,6 +86,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6055	mac	2	S	-	phone says the port is still opening; server code included	-
 6027	mac	2	S	-	TestFlight publishes the newest main that builds on the Mac	-
 6021	work	2	S	-	settle can remove a tree somebody else uses; follow-up to #5849	-
+6131	work	2	S	-	remove deletes a tree in a rebase or with hidden changes	-
 3115	work	2	S	fix/gh-3115-setup-copy rebase	setup text names things that no longer exist	-
 3054	work	2	M	-	setup steps without a fix button	-
 3050	work	2	M	-	one sign-in button per account in setup	-
@@ -436,3 +439,17 @@ issue	team	wave	size	in_flight	why	blocks_use
 6112	work	4	?	-	app is dark only	-
 6113	work	4	?	-	one start window; warn of a similar session	-
 6114	work	4	?	-	not public yet; look again each day	-
+6120	linux	1	S	linux/fix-6120-empty-hook-config	hook installers report success and write nothing	-
+6124	linux	1	S	linux/pr-description-team-line	every team PR has a red description check	-
+6143	linux	1	S	linux/test-suites-real-home	a suite run alone writes into the real home	-
+6133	linux	1	S	linux/fix-6133-config-writers	setup rewrites a config file with two JSON objects	-
+6134	linux	1	S	linux/fix-6133-config-writers	setup replaces a symlinked config file	-
+6158	mac	1	S	-	phone stays disconnected after an unlock without network	-
+6159	mac	1	S	-	flaky phone link test; first card run by our board	-
+6172	mac	1	S	-	first Hide keyboard tap after unfolding sometimes does nothing	-
+6192	mac	1	S	-	a bash suite waits for ever instead of failing	-
+6205	mac	1	S	-	a Wi-Fi switch goes unnoticed for about 50 s	-
+6167	linux	1	S	#6210	every Claude step fails at its start on a Mac	yes
+6168	linux	1	S	-	a failed run doesn't say why its agent died	-
+6169	linux	1	S	#6197	wf create refuses a YAML file that validate reads	-
+6170	linux	1	S	-	sandbox exec on a Mac can't enter the worktree	-

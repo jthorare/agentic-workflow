@@ -94,5 +94,11 @@ grep -Eq '^    no suite was running when it was made \([0-9T:Z-]+\); the last to
 run -- bash -c ': > "$TMPDIR/tmp.plain12"'
 if grep -q 'was made' "$W/err"; then fail "suites named with no rows: $(cat "$W/err")"; else ok "a command that writes no rows gets no suite line"; fi
 
+# 13. A temp dir that is itself a link is still listed (#6212): /tmp is one on a Mac.
+L="$W/linked-tmp"; ln -s "$T" "$L"
+TMPDIR="$L" bash "$CHECK" -- bash -c 'mkdir "$TMPDIR/aw-leaked-13"' 2>"$W/err" >"$W/out"; rc=$?
+if [ "$rc" = 1 ] && grep -qF "$L/aw-leaked-13" "$W/err"; then ok "a leak in a linked temp dir is named, exit 1"; else fail "linked temp dir: rc=$rc $(cat "$W/err")"; fi
+if grep -q 'leaked: .*aw-leak-' "$W/err"; then fail "its own files were reported in a linked temp dir"; else ok "its own files are not reported in a linked temp dir"; fi
+
 if [ "$fails" = 0 ]; then echo "all passed"; exit 0; fi
 echo "$fails failed"; exit 1

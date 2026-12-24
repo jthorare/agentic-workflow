@@ -36,13 +36,40 @@ bash "$CHECK" "$TMP" >/dev/null 2>&1 && ok "naming worktree-path.sh in the file 
 printf '# planted\n\n```bash\nWT=$(worktree-path.sh x)\ngit worktree add -b x "$WT" main\n```\n' > "$SK/SKILL.md"
 bash "$CHECK" "$TMP" >/dev/null 2>&1 && ok "using the helper in a SKILL.md passes" || bad "helper did not fix the md"
 
-printf '# planted\n\nNo `git worktree add`: use `git checkout -b`. Teardown runs `git worktree remove`.\n' > "$SK/SKILL.md"
+printf '# planted\n\nNo `git worktree add`: use `git checkout -b`. Teardown runs `git worktree remove --force`.\n' > "$SK/SKILL.md"
 out="$(bash "$CHECK" "$TMP" 2>&1)"; rc=$?
 [ "$rc" = 0 ] && ok "prose that says no \`git worktree add\` passes" || bad "prose rc=$rc out=$out"
 
 printf '# b\n\n```\ngit worktree add x y\n```\n' > "$TMP/bootstrap/SKILL.md"
 out="$(bash "$CHECK" "$TMP" 2>&1)"; rc=$?
 { [ "$rc" = 1 ] && grep -q "bootstrap/SKILL.md:4" <<<"$out"; } && ok "bootstrap/ is scanned" || bad "bootstrap rc=$rc out=$out"
+
+# remove (#5770): with status.showUntrackedFiles=no a plain remove deletes untracked files.
+mkdir -p "$TMP/scripts/tests"
+printf '# planted\n' > "$SK/SKILL.md"
+printf '# b\n' > "$TMP/bootstrap/SKILL.md"
+for where in skills/planted/SKILL.md skills/planted/make.sh bootstrap/SKILL.md scripts/tool.sh; do
+  for cmd in 'git worktree remove ../wt' 'git -C "$(main dir)" worktree remove "$wt"' 'git -c core.x=1 worktree remove ../wt'; do
+    printf 'x\nRun `%s`, then `rm --force y`.\n' "$cmd" > "$TMP/$where"
+    out="$(bash "$CHECK" "$TMP" 2>&1)"; rc=$?
+    { [ "$rc" = 1 ] && grep -q "$where:2" <<<"$out"; } && ok "$where fails on: $cmd" || bad "$where $cmd rc=$rc out=$out"
+  done
+  : > "$TMP/$where"
+done
+
+for cmd in 'git -c status.showUntrackedFiles=all worktree remove ../wt' 'git -C "$m" -c status.showUntrackedFiles=all worktree remove ../wt' \
+  'git worktree remove --force ../wt' 'git -C "$m" worktree remove -f "$wt"' 'sindri worktree remove wt_1'; do
+  printf 'Run `%s`.\n' "$cmd" > "$SK/SKILL.md"
+  out="$(bash "$CHECK" "$TMP" 2>&1)"; rc=$?
+  [ "$rc" = 0 ] && ok "passes: $cmd" || bad "$cmd rc=$rc out=$out"
+done
+
+printf 'a: `git -c status.showUntrackedFiles=all worktree remove x` or `git worktree remove y`\n' > "$SK/SKILL.md"
+bash "$CHECK" "$TMP" >/dev/null 2>&1; [ $? = 1 ] && ok "a plain remove next to a safe one fails" || bad "second remove on a line missed"
+: > "$SK/SKILL.md"
+
+printf 'git worktree remove x\n' > "$TMP/scripts/tests/fixture.test.sh"
+bash "$CHECK" "$TMP" >/dev/null 2>&1; [ $? = 0 ] && ok "scripts/tests/ fixtures are not scanned" || bad "scripts/tests was scanned"
 
 bash "$CHECK" "$TMP/missing" >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && ok "a missing dir exits 2" || bad "missing dir rc=$rc"

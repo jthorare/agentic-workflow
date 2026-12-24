@@ -131,6 +131,22 @@ internal sealed class BoardSettleRig : IDisposable
         return (path, address.WorkBranch);
     }
 
+    /// <summary>Ignores <paramref name="rules"/> in every tree of the repo, as a '.gitignore' on main would.</summary>
+    internal async Task Ignore(params string[] rules)
+    {
+        var info = Path.Combine(Trees.Repo.Path, ".git", "info");
+        _ = Directory.CreateDirectory(info);
+        await File.AppendAllLinesAsync(Path.Combine(info, "exclude"), rules, Token);
+    }
+
+    /// <summary>Writes a file into a tree.</summary>
+    internal static async Task Write(string tree, string file)
+    {
+        var path = Path.Combine(tree, file);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);   // why: a path in a tree has a folder
+        await File.WriteAllTextAsync(path, "work", Token);
+    }
+
     /// <summary>Turns a revision of the workflow on, as the activate slice does: the store first, then the event with who asked.</summary>
     internal async Task Activate(string by = "human:cli", int revision = 1)
     {

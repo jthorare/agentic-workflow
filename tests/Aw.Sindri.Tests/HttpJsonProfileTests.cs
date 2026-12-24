@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization.Metadata;
-using Aw.Kernel.Json;
 using Aw.Sindri.Host;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -16,12 +15,11 @@ public sealed class HttpJsonProfileTests
     {
         await using var app = LoopbackBinding.Build([], _ => null, new FakeTimeProvider());
         var http = app.Services.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;
-        var profile = AwJson.CreateOptions(SindriJsonContext.Default);
+        var profile = SindriJson.CreateOptions();
 
-        // Exactly ASP.NET's ProblemDetails context, then ours: no reflection resolver, so a missing [JsonSerializable]
+        // Exactly ASP.NET's ProblemDetails context, then ours in SindriJson's order: no reflection resolver, so a missing [JsonSerializable]
         // fails here as it would in the NativeAOT host.
-        Assert.Equal(2, http.TypeInfoResolverChain.Count);
-        Assert.Same(SindriJsonContext.Default, http.TypeInfoResolverChain[1]);
+        Assert.Equal(SindriJson.Contexts, http.TypeInfoResolverChain.Skip(1));
         Assert.DoesNotContain(http.TypeInfoResolverChain, r => r is DefaultJsonTypeInfoResolver);
         Assert.NotNull(http.TypeInfoResolver?.GetTypeInfo(typeof(ProblemDetails), http));   // error results serialize
         Assert.Equal(profile.PropertyNamingPolicy, http.PropertyNamingPolicy);

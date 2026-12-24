@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -23,7 +24,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 [Trait("Lane", "unit")]
 public sealed partial class PhoneTerminalTypingTests
 {
-    private static readonly string[] _actions = ["Type", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
+    private static readonly string[] _actions = ["Hide keyboard", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
     private readonly FakeTerminals _terminals = new();
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
@@ -287,6 +288,9 @@ public sealed partial class PhoneTerminalTypingTests
         var middle = scroll.TranslatePoint(new Point(scroll.Bounds.Width / 2, scroll.Bounds.Height / 2), window)!.Value;
         _ = window.FocusManager!.Focus(element: null);
 
+        // why: the same as in the Mate chat (issue 6137): after Done the box would keep its focus and no tap would open the keyboard
+        Assert.Equal(TextInputReturnKeyType.Return, TextInputOptions.FromStyledElement(box).ReturnKeyType);
+
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
@@ -323,7 +327,7 @@ public sealed partial class PhoneTerminalTypingTests
     private static bool Marked(PhoneTerminal terminal)
     {
         var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
-        Assert.Equal(pane.HasPaneFocus, Named<Button>(terminal, "Type").Classes.Contains("primary"));
+        Assert.Equal(pane.HasPaneFocus, Opener(terminal).Classes.Contains("primary"));
         return pane.HasPaneFocus;
     }
 
