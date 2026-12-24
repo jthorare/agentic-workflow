@@ -58,7 +58,7 @@ internal static partial class BoardPipeline
         Step("tell", "notify", "Report to the owner", Report(kind));
         if (kind == Plan)
         {
-            Step("finished", "condition", "Built and reviewed without a block?", new JsonObject { ["when"] = "build.blocked == false and review.blocked == false" });
+            Step("finished", "condition", "Did the build finish?", new JsonObject { ["when"] = "build.blocked == false" });
             AddRevision(nodes, edges);
             AddTimeout(nodes, edges);
             AddNothingToDo(nodes, edges);
@@ -192,8 +192,11 @@ internal static partial class BoardPipeline
             edges.Add((JsonNode)edge);
         }
 
-        After("finished", "done", "Record that it was built", Outcome("done", "Built on {{build.branch}} and reviewed."), "true");
-        After("finished", "blocked_outcome", "Record that the build is blocked", Outcome("stopped", "The build or its review reported that it is blocked. Read the report."), "false");
+        nodes.Add((JsonNode)new JsonObject { ["id"] = "reviewed", ["type"] = "condition", ["title"] = "Did the review finish?", ["config"] = new JsonObject { ["when"] = "review.blocked == false" } });
+        edges.Add((JsonNode)new JsonObject { ["from"] = "finished", ["output"] = "true", ["to"] = "reviewed" });
+        After("finished", "build_stopped", "Record that the build stopped", Outcome("stopped", "The build step stopped: {{build.summary}}"), "false");
+        After("reviewed", "done", "Record that it was built", Outcome("done", "Built on {{build.branch}} and reviewed."), "true");
+        After("reviewed", "review_stopped", "Record that the review stopped", Outcome("stopped", "The review step stopped: {{review.summary}}"), "false");
         After("idle", "idle_outcome", "Record that there was nothing to do", Outcome("nothing", "{{route.result.reason}}"));
         After("expired", "expired_outcome", "Record that nobody answered", Outcome("stopped", "Nobody answered the plan in one day. Nothing was built."));
         After("continue_plan", "stopped_outcome", "Record the stop", Outcome("stopped", "Stopped at Review the plan. Nothing was built.", Decider), "false");
