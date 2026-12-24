@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Kernel;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -19,10 +20,10 @@ internal interface ILinearIssueFencing
     /// <returns>The JSON answer with the title, description, comments and names fenced.</returns>
     public IResult One(GetLinearIssueResponse issue);
 
-    /// <summary>A session's edit with its opened values out of the fence: it read them fenced (<see cref="One"/>), and the conflict check compares them with Linear's plain text.</summary>
+    /// <summary>A session's edit as it goes on: its opened values out of the fence (it read them fenced, <see cref="One"/>, and the conflict check compares them with Linear's plain text), and a new value that holds the fence refused.</summary>
     /// <param name="body">The edit as the session sent it.</param>
-    /// <returns>The edit; an opened value that isn't one whole fence, and every new value, stays as sent.</returns>
-    public ChangeLinearIssueBody Opened(ChangeLinearIssueBody body);
+    /// <returns>The edit (an opened value that isn't one whole fence stays as sent), or SND-CLI-003 for a new title or description with the fence in it.</returns>
+    public Result<ChangeLinearIssueBody> Sent(ChangeLinearIssueBody body);
 
     /// <summary>The triage queue as a session reads it (#5249).</summary>
     /// <param name="triage">The triage queue.</param>
