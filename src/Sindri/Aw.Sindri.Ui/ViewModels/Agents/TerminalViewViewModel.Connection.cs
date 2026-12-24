@@ -123,20 +123,26 @@ internal sealed partial class TerminalViewViewModel
                 Refresh();
                 break;
             case 4017:
-                var since = _cantTellSince ?? Clock.GetUtcNow();
-                var onCard = Side == TerminalSide.Card;   // a retry's answer must not take the focus off a button
-                _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
-                SocketDropped();
-                _cantTellSince = since;
-                _notReached = reason?.IndexOf(": ", StringComparison.Ordinal) is { } at and >= 0 ? reason[(at + 2)..] : string.Empty;
-                State = TerminalState.CantTell;
-                Side = onCard ? TerminalSide.Card : TerminalSide.List;
-                Refresh();
+                CantTellYet(reason);
                 break;
             default:
                 SocketDropped();
                 break;
         }
+    }
+
+    // 4017: the server answered but couldn't ask what holds the session
+    private void CantTellYet(string? reason)
+    {
+        var since = _cantTellSince ?? Clock.GetUtcNow();
+        var onCard = Side == TerminalSide.Card;   // a retry's answer must not take the focus off a button
+        _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
+        SocketDropped();
+        _cantTellSince = since;
+        _notReached = reason?.IndexOf(": ", StringComparison.Ordinal) is { } at and >= 0 ? reason[(at + 2)..] : string.Empty;
+        State = TerminalState.CantTell;
+        Side = onCard ? TerminalSide.Card : TerminalSide.List;
+        Refresh();
     }
 
     /// <summary>A key the person typed with focus in the pane.</summary>
