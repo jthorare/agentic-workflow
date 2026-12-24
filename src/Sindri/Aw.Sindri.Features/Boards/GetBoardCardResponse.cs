@@ -23,4 +23,8 @@ public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnl
     /// <summary>The card's status line (seam A), the same as on the board; null, and left out, until W6 fills it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardStatus? Status { get; init; }
+
+    /// <summary>The card's own merge permission (seam B); null, and left out, until W11 stores it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardMergeRule? Merge { get; init; }
 }
