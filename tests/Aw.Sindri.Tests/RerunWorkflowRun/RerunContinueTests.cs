@@ -15,7 +15,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.RerunWorkflowRun;
 
-/// <summary>'continue' on re-run from here: only an interrupted or lost agent step whose session is gone, once.</summary>
+/// <summary>'continue' on re-run from here: only an interrupted, lost or idle agent step whose session is gone, once.</summary>
 [Lane(TestLane.Unit)]
 public sealed class RerunContinueTests
 {
@@ -74,6 +74,33 @@ public sealed class RerunContinueTests
         await EndedRun("lost: stopped heartbeating");
 
         Assert.Equal(SindriErrors.GraphContinueRefused.Code, (await Continue(guard: null)).Error.Code);
+    }
+
+    [Theory]
+    [InlineData("idle: the agent sat idle at its prompt with no report")]
+    [InlineData("idle: the agent sat idle at its prompt with no finished result")]
+    public async Task A_step_that_ended_idle_may_be_continued(string error)
+    {
+        await EndedRun(error);
+
+        var result = await Continue(_guard);
+
+        Assert.True(result.IsSuccess);
+        var saved = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["continue"]!;
+        Assert.Equal(error, saved["previous"]!.ToString());
+    }
+
+    [Fact]
+    public async Task An_idle_step_whose_session_may_still_run_is_refused()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        _guard.Reason = "the session host can't say whether the earlier session is gone";
+
+        var result = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Contains("can't say", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_starter.Requests);
     }
 
     [Fact]
