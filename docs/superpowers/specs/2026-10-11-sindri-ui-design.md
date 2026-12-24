@@ -927,7 +927,7 @@ Applied as `Style` classes on `TextBlock` (`Classes="body"` etc.) setting `FontS
 | Group | Keys and values |
 |---|---|
 | Spacing (`Thickness` and `Double`) | `Space.XXS` 4 · `XS` 8 · `XSM` 6 · `SM` 12 · `MD` 16 · `LG` 24 · `XL` 32 · `XXL` 48 (DESIGN.md; `section` 96 unused in the app) |
-| Radius (`CornerRadius`) | `Radius.XS` 4 (chips, `kbd`) · `SM` 6 (tags, the copy block) · `MD` 8 (buttons, inputs) · `LG` 12 (panels, dialogs) · `Pill` 9999 (status pills) |
+| Radius (`CornerRadius`) | `Radius.XS` 4 (chips, `kbd`) · `SM` 6 (tags, the copy block) · `MD` 8 (stock buttons, inputs; the `main`, `plain` and `icon` buttons use `SM`) · `LG` 12 (panels, dialogs) · `Pill` 9999 (status pills) |
 | Not used in the app | `section` 96 spacing; `rounded.xl` 16, `xxl` 24, `full`; `brand-secure`; the `inverse-*` colours; the display, headline, subhead, body-lg and body type sizes (marketing scale) |
 | Sizes (`Double`, minimums scaled by the text scale) | `Size.Row` 36 (dense) / 40 (comfortable) · `Size.TopBar` 48 · `Size.Sheet` 520 (420–760) · `Size.AttentionBand` 2 · `Size.PanelGap` 16 · `Size.Control` 30 (desktop) / 44 (touch heads) · `Size.FocusRing` 2 |
 | Motion (`TimeSpan`) | `Motion.Instant` 0 · `Motion.Fast` 120 ms (hover, press) · `Motion.Base` 180 ms (slide-in, panel) · `Motion.Pulse` 1600 ms (needs-you bar) · `Easing.Standard` cubic-bezier(0.2, 0, 0, 1). All become 0 under reduced motion (§11.4) |
@@ -950,8 +950,12 @@ ComboBox, menus, scroll bars) match without restyling each one:
 | `ErrorText` | `Error` |
 
 Plus control-level overrides: `ButtonBackground*` (secondary = `Surface1` + `Hairline`), corner radius `Radius.MD` on
-buttons and inputs, `FocusAdornerTemplate` drawing the §11.1 ring, `ScrollBar` thin overlay style, and `ToolTip` on
+stock buttons and inputs, `FocusAdornerTemplate` drawing the §11.1 ring, `ScrollBar` thin overlay style, and `ToolTip` on
 `Surface3`. No shadows anywhere (`BoxShadow` unset); lifted panels may carry a 1 px top highlight (`#ffffff` at 4 %).
+
+The app's own buttons come in three kinds (`Views/Controls/ButtonStyles.axaml`): `main` (filled, one per card, form or
+bar; `main danger` removes something), `plain` and `icon`, each 28 high at least with `Radius.SM`. `BusyButton` keeps its
+words and width while it works. A key hint inside a button is a `kbd` in the button's own ink, not a chip.
 
 ## 15. The existing shell (PR #168): what stays, what changes
 

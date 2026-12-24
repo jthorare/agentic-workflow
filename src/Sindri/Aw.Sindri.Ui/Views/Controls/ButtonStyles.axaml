@@ -2,11 +2,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
         xmlns:icons="using:Aw.Sindri.Ui.Views.Icons">
-  <!-- The template's parts have their own names: the theme's button styles fill PART_ContentPresenter, which here would box the words. -->
+  <!-- The presenter keeps the name PART_ContentPresenter, or a screen reader can't read authored content. The theme paints a
+       presenter of that name in every state, so the rule below takes its fill, border and ink away again: the face draws them. -->
   <!-- The three kinds of button (#6076): main (filled, one per card, form or bar), plain (a hairline border) and icon (a bare mark,
        which needs AutomationProperties.Name and a ToolTip). Add .danger to a main button that removes something. 28 high at least,
        10 to the sides, Radius.SM. A press moves the words 1 px; the border stays where it is (#3190). A BusyButton at work keeps
-       its width: the spinner sits in the left padding and the words give way 3 px. -->
+       its width: the spinner sits in the left padding and the words give way 3 px. Text is never dimmed (4.5:1). -->
   <Style Selector=":is(Button).main, :is(Button).plain, :is(Button).icon">
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="10,2" />
@@ -23,10 +24,10 @@
             <StackPanel Name="PART_Words" Orientation="Horizontal" Spacing="{StaticResource Space.XSM}"
                         HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-              <ContentPresenter Name="PART_Content" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                 RecognizesAccessKey="True" VerticalAlignment="Center" />
-              <TextBlock Name="PART_Keys" Text="{TemplateBinding (controls:BusyButton.KeyHint)}" VerticalAlignment="Center"
-                         IsVisible="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"
+              <TextBlock Name="PART_Keys" Classes="kbd" Text="{TemplateBinding (controls:BusyButton.KeyHint)}" VerticalAlignment="Center"
+                         IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                          AutomationProperties.AccessibilityView="Raw" />
             </StackPanel>
             <icons:StateIcon Name="PART_Spinner" Icon="Spinner" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Center" />
@@ -40,9 +41,12 @@
     <Setter Property="IsVisible" Value="False" />
     <Setter Property="Margin" Value="-10,0,0,0" />
   </Style>
-  <Style Selector=":is(Button).main /template/ TextBlock#PART_Keys, :is(Button).plain /template/ TextBlock#PART_Keys">
-    <Setter Property="FontSize" Value="{DynamicResource Type.Kbd.Size}" />
-    <Setter Property="Opacity" Value="0.75" />
+  <Style Selector=":is(Button).main /template/ ContentPresenter#PART_ContentPresenter, :is(Button).plain /template/ ContentPresenter#PART_ContentPresenter, :is(Button).icon /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{x:Null}" />
+    <Setter Property="BorderBrush" Value="{x:Null}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
   </Style>
   <Style Selector=":is(Button).main:pressed /template/ StackPanel#PART_Words, :is(Button).plain:pressed /template/ StackPanel#PART_Words, :is(Button).icon:pressed /template/ StackPanel#PART_Words">
     <Setter Property="RenderTransform" Value="translateY(1px)" />
@@ -149,9 +153,6 @@
   </Style>
 
   <!-- busy -->
-  <Style Selector=":is(Button).main:busy, :is(Button).plain:busy, :is(Button).icon:busy">
-    <Setter Property="Opacity" Value="0.75" />
-  </Style>
   <!-- The same 20 to the sides, shared so the spinner fits before the words: the width stays. -->
   <Style Selector=":is(Button).main:busy, :is(Button).plain:busy">
     <Setter Property="Padding" Value="13,2,7,2" />

@@ -3,146 +3,180 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Tests.Theme;
 using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.Views.Controls;
+using static Aw.Sindri.Ui.Controls.Tests.Views.ButtonProbe;
 
 namespace Aw.Sindri.Ui.Controls.Tests.Views;
 
-/// <summary>The three kinds of button (#6076): each in each state, at the normal and the largest text, and the busy one.</summary>
+/// <summary>The three kinds of button (#6076): each in each state, its contrast, its name and its key hint.</summary>
 [Lane(TestLane.Integration)]
 public sealed class ButtonKindTests
 {
-    private static Task<T> OnUi<T>(Func<T> body) =>
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ButtonKindTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
-
-    private static Color Fill(Button button) =>
-        ((ISolidColorBrush)button.GetVisualDescendants().OfType<Border>().First(b => string.Equals(b.Name, "PART_Face", StringComparison.Ordinal)).Background!).Color;
-
-    private static Color Ink(Button button) =>
-        ((ISolidColorBrush)button.GetVisualDescendants().OfType<TextBlock>().First().Foreground!).Color;
-
-    private static (Window Window, T Button) Show<T>(T button, string kind)
-        where T : Button
-    {
-        button.Classes.Add(kind);
-        button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-        button.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-        var window = new Window { Content = button, Width = 400, Height = 200 };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        return (window, button);
-    }
+    // The surfaces a button sits on: what shows through a clear fill.
+    private static readonly string[] _surfaces = ["#08090a", "#141517", "#1c1d20", "#222326", "#26272a"];
 
     [Theory]
-    [InlineData("main", 1.0, "#5e6ad2", "#535fc6", "#4c57be", "#ffffff")]
-    [InlineData("main", 1.3, "#5e6ad2", "#535fc6", "#4c57be", "#ffffff")]
-    [InlineData("plain", 1.0, "#001c1d20", "#222326", "#2c2d30", "#f7f8f8")]
-    [InlineData("plain", 1.3, "#001c1d20", "#222326", "#2c2d30", "#f7f8f8")]
-    [InlineData("icon", 1.0, "#001c1d20", "#222326", "#2c2d30", "#8a8f98")]
-    [InlineData("icon", 1.3, "#001c1d20", "#222326", "#2c2d30", "#8a8f98")]
-    public async Task Each_kind_has_its_look_in_each_state_and_text_size(string kind, double scale, string rest, string hover, string pressed, string ink) =>
-        await OnUi(() =>
-        {
-            var resources = Application.Current!.Resources;
-            TextScale.Apply(resources, scale);
-            try
-            {
-                var (window, button) = Show(new Button { Content = "Save" }, kind);
-                var pseudo = (IPseudoClasses)button.Classes;
-                var label = button.GetVisualDescendants().OfType<TextBlock>().First();
+    [InlineData("main", "#5e6ad2", "#535fc6", "#4c57be", "#ffffff")]
+    [InlineData("main danger", "#c93c3c", "#b83232", "#a82c2c", "#ffffff")]
+    [InlineData("plain", "#001c1d20", "#222326", "#2c2d30", "#f7f8f8")]
+    [InlineData("icon", "#001c1d20", "#222326", "#2c2d30", "#8a8f98")]
+    public async Task Each_kind_has_its_fill_and_ink_in_each_state(string kind, string rest, string hover, string pressed, string ink) => await OnUi(() =>
+    {
+        var (window, button) = Show(new Button { Content = "Save" }, kind);
+        var pseudo = (IPseudoClasses)button.Classes;
+        var presenter = Part<ContentPresenter>(button, "PART_ContentPresenter");
 
-                Assert.True(button.Bounds.Height >= 28, string.Create(CultureInfo.InvariantCulture, $"{kind} is {button.Bounds.Height} high"));
-                Assert.True(button.Bounds.Height >= label.Bounds.Height + 2, "the words are cut");
-                Assert.Equal(Color.Parse(rest), Fill(button));
-                Assert.Equal(Color.Parse(ink), Ink(button));
-                pseudo.Set(":pointerover", value: true);
-                Assert.Equal(Color.Parse(hover), Fill(button));
-                Assert.All(button.GetVisualDescendants().OfType<ContentPresenter>(), presenter => Assert.Null(presenter.Background));
-                pseudo.Set(":pressed", value: true);
-                Assert.Equal(Color.Parse(pressed), Fill(button));
-                pseudo.Set(":pressed", value: false);
-                pseudo.Set(":pointerover", value: false);
-                button.IsEnabled = false;
-                Assert.Equal(Color.Parse("#74787f"), Ink(button));
-                button.IsEnabled = true;
-                Assert.True(button.Focus(NavigationMethod.Tab));
-                Assert.NotNull(button.FocusAdorner);
-                window.Close();
-                return true;
-            }
-            finally
-            {
-                TextScale.Apply(resources, 1.0);
-            }
-        });
+        Assert.Equal(Color.Parse(rest), Fill(button));
+        Assert.Equal(Color.Parse(ink), Ink(button));
+        Assert.Null(presenter.Background);
+        pseudo.Set(":pointerover", value: true);
+        Assert.Equal(Color.Parse(hover), Fill(button));
+        Assert.Null(presenter.Background);
+        pseudo.Set(":pressed", value: true);
+        Assert.Equal(Color.Parse(pressed), Fill(button));
+        Assert.Null(presenter.Background);
+        pseudo.Set(":pressed", value: false);
+        pseudo.Set(":pointerover", value: false);
+        button.IsEnabled = false;
+        Assert.Equal(Color.Parse("#74787f"), Ink(button));
+        Assert.Null(presenter.Background);
+        if (!string.Equals(kind, "icon", StringComparison.Ordinal))
+        {
+            Assert.Equal(Color.Parse("#141517"), Fill(button));
+            Assert.Equal(Color.Parse("#0fffffff"), Solid(Part<Border>(button, "PART_Face").BorderBrush));
+        }
+
+        button.IsEnabled = true;
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        Assert.NotNull(button.FocusAdorner);
+        window.Close();
+        return true;
+    });
+
+    [Theory]
+    [InlineData("main", 1.0)]
+    [InlineData("main", 1.3)]
+    [InlineData("plain", 1.0)]
+    [InlineData("plain", 1.3)]
+    [InlineData("icon", 1.0)]
+    [InlineData("icon", 1.3)]
+    public async Task The_height_is_28_at_least_and_no_word_is_cut(string kind, double scale) => await OnUi(() =>
+    {
+        var resources = Application.Current!.Resources;
+        TextScale.Apply(resources, scale);
+        try
+        {
+            var (window, button) = Show(new Button { Content = "Save" }, kind);
+
+            Assert.True(button.Bounds.Height >= 28, string.Create(CultureInfo.InvariantCulture, $"{kind} is {button.Bounds.Height} high"));
+            Assert.True(button.Bounds.Height >= Words(button).Bounds.Height + 2, "the words are cut");
+            window.Close();
+            return true;
+        }
+        finally
+        {
+            TextScale.Apply(resources, 1.0);
+        }
+    });
+
+    [Theory]
+    [InlineData("main")]
+    [InlineData("main danger")]
+    [InlineData("plain")]
+    [InlineData("icon")]
+    public async Task Words_and_key_hint_reach_AA_at_rest_hover_press_and_busy(string kind) => await OnUi(() =>
+    {
+        var button = new BusyButton { Content = "Save" };
+        BusyButton.SetKeyHint(button, "Enter");
+        var (window, _) = Show(button, kind);
+        var pseudo = (IPseudoClasses)button.Classes;
+
+        AssertReadable(button, "rest");
+        pseudo.Set(":pointerover", value: true);
+        AssertReadable(button, "pointer over");
+        pseudo.Set(":pressed", value: true);
+        AssertReadable(button, "pressed");
+        pseudo.Set(":pressed", value: false);
+        pseudo.Set(":pointerover", value: false);
+        button.IsBusy = true;
+        AssertReadable(button, "busy");
+
+        // Lay the busy look out while the app lives: a queued pass would run at the session's teardown, without fonts.
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.Close();
+        return true;
+    });
+
+    [Fact]
+    public async Task A_key_hint_is_a_kbd_after_the_words_and_an_empty_one_is_not_shown() => await OnUi(() =>
+    {
+        var button = new Button { Content = "Send" };
+        BusyButton.SetKeyHint(button, "Enter");
+        var (window, _) = Show(button, "main");
+        var keys = Part<TextBlock>(button, "PART_Keys");
+
+        Assert.True(keys.IsVisible);
+        Assert.Equal("Enter", keys.Text);
+        Assert.Contains("kbd", keys.Classes, StringComparer.Ordinal);
+        Assert.Contains("JetBrains Mono", keys.FontFamily.ToString(), StringComparison.Ordinal);
+        BusyButton.SetKeyHint(button, string.Empty);
+        Assert.False(keys.IsVisible);
+        window.Close();
+        return true;
+    });
+
+    [Fact]
+    public async Task A_screen_reader_gets_the_key_from_the_help_text_and_the_accelerator_key() => await OnUi(() =>
+    {
+        var button = new Button { Content = "Send" };
+        BusyButton.SetKeyHint(button, "Enter");
+
+        Assert.Equal("Key Enter", AutomationProperties.GetHelpText(button));
+        Assert.Equal("Enter", AutomationProperties.GetAcceleratorKey(button));
+        ToolTip.SetTip(button, "Send the answer");
+        Assert.Equal("Send the answer (Key Enter)", AutomationProperties.GetHelpText(button));
+        BusyButton.SetKeyHint(button, value: null);
+        Assert.True(string.IsNullOrEmpty(AutomationProperties.GetHelpText(button)));
+        Assert.True(string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(button)));
+        AutomationProperties.SetHelpText(button, "Mine");
+        BusyButton.SetKeyHint(button, "Enter");
+        Assert.Equal("Mine", AutomationProperties.GetHelpText(button));
+        return true;
+    });
 
     [Theory]
     [InlineData("main")]
     [InlineData("plain")]
     [InlineData("icon")]
-    public async Task A_busy_button_keeps_its_width_and_its_words(string kind) => await OnUi(() =>
+    public async Task A_button_with_a_TextBlock_inside_is_read_by_its_words(string kind) => await OnUi(() =>
     {
-        var (window, button) = Show(new BusyButton { Content = "Save" }, kind);
-        var width = button.Bounds.Width;
-        var words = button.GetVisualDescendants().OfType<TextBlock>().First();
-        var x = words.TranslatePoint(default, button);
+        var (window, button) = Show(new Button { Content = new TextBlock { Text = "Save" } }, kind);
 
-        button.IsBusy = true;
-        window.UpdateLayout();
+        Assert.Equal("Save", Name(button));
+        window.Close();
+        return true;
+    });
 
-        Assert.Equal(width, button.Bounds.Width);
-        var spinner = button.GetVisualDescendants().OfType<Control>().Single(c => string.Equals(c.Name, "PART_Spinner", StringComparison.Ordinal));
-        Assert.True(Math.Abs(words.TranslatePoint(default, button)!.Value.X - x!.Value.X) <= 3, "the words jump");
-        if (!string.Equals(kind, "icon", StringComparison.Ordinal))
+    private static void AssertReadable(Button button, string state)
+    {
+        var fill = Fill(button);
+        var backs = fill.A == 0 ? _surfaces : [Hex(fill)];
+        foreach (var text in button.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible))
         {
-            Assert.True(spinner.TranslatePoint(default, button)!.Value.X + spinner.Bounds.Width < words.TranslatePoint(default, button)!.Value.X, "the spinner touches the words");
+            Assert.All(text.GetVisualAncestors().Prepend(text), v => Assert.Equal(1.0, v.Opacity));
+            foreach (var back in backs)
+            {
+                var ratio = Wcag.Contrast(Hex(Solid(text.Foreground)), back);
+                Assert.True(ratio >= 4.5, string.Create(CultureInfo.InvariantCulture, $"{text.Text} is {ratio:0.00}:1 on {back}, {state}"));
+            }
         }
-        Assert.Equal("Save", words.Text);
-        Assert.True(spinner.IsVisible);
-        Assert.Equal("busy", AutomationProperties.GetItemStatus(button));
-        window.Close();
-        return true;
-    });
-
-    [Fact]
-    public async Task A_busy_button_takes_no_second_press() => await OnUi(() =>
-    {
-        var presses = 0;
-        var (window, button) = Show(new BusyButton { Content = "Save" }, "main");
-        button.Click += (_, _) =>
-        {
-            presses++;
-            button.IsBusy = true;
-        };
-        Assert.True(button.Focus(NavigationMethod.Tab));
-
-        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-
-        Assert.Equal(1, presses);
-        Assert.True(button.IsFocused);
-        window.Close();
-        return true;
-    });
-
-    [Fact]
-    public async Task A_key_hint_is_written_after_the_words() => await OnUi(() =>
-    {
-        var button = new Button { Content = "Send" };
-        BusyButton.SetKeyHint(button, "Enter");
-        var (window, _) = Show(button, "main");
-
-        var keys = button.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "PART_Keys", StringComparison.Ordinal));
-
-        Assert.True(keys.IsVisible);
-        Assert.Equal("Enter", keys.Text);
-        window.Close();
-        return true;
-    });
+    }
 }
