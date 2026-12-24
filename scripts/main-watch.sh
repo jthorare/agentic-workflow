@@ -124,7 +124,7 @@ scrub() {
 # queue <title or empty> <body file>: with a title it is an issue (or a comment on the open one) and a comment on State of
 # main, without one only the comment.
 queue() {
-  local entry=$W/outbox.new name
+  local entry=$W/outbox.new.$$ name
   name=$(date -u +%Y%m%dT%H%M%S%N)
   mkdir -p "$entry" || die "can't make $entry"
   scrub < "$2" > "$entry/body"
@@ -134,6 +134,10 @@ queue() {
 
 send() { # entry folder
   local issue
+  if [ -f "$1/pr" ]; then
+    gh pr comment "$(cat "$1/pr")" -R "$GITHUB" --body-file "$1/body" > /dev/null
+    return
+  fi
   if [ -f "$1/title" ] && [ ! -f "$1/issue.done" ]; then
     issue=$(gh issue list -R "$GITHUB" --label main:red --state open --json number --jq '.[0].number // empty') || return 1
     if [ -n "$issue" ]; then
@@ -154,11 +158,28 @@ flush_outbox() { # oldest first; stops at the first that doesn't go through. One
     for entry in "$W/outbox"/*; do
       [ -d "$entry" ] || continue
       send "$entry" || { say "could not post to GitHub: it waits for the next pass" >&2; exit 1; }
-      rm -f -- "$entry/body" "$entry/title" "$entry/issue.done"
+      rm -f -- "$entry/body" "$entry/title" "$entry/issue.done" "$entry/pr"
       rmdir -- "$entry"
     done
   ) 6> "$W/outbox.lock"
 }
+
+# A note on a pull request, once. The check can be wrong for a stacked one, so it is a question: nothing is red.
+note_view_version() { # pr, sha, what the check said
+  local entry=$W/outbox.new.$$ name
+  [ ! -f "$W/noted/$1" ] || return 0
+  name=$(date -u +%Y%m%dT%H%M%S%N)
+  mkdir -p "$entry" "$W/noted" || die "can't make $entry"
+  {
+    printf 'Team: linux | news\n\nA note from the loop on main, about the view version after the merge of this pull request (%s):\n\n' "${2:0:12}"
+    echo "$3" | block
+    printf '\nDo you change view rows? Then this needs a number of its own. A stacked pull request can show this wrongly: then nothing is to do.\n'
+  } | scrub > "$entry/body"
+  echo "$1" > "$entry/pr"
+  mv "$entry" "$W/outbox/$name" || die "can't queue the note"
+  : > "$W/noted/$1"
+}
+
 
 # a fault of the computer: no result, try again, and say so once when it keeps happening. Passes and full runs count apart.
 fault() {
@@ -187,7 +208,7 @@ machine_fault() { # exit code, log
 free_gb() { df -Pk "$W" | awk 'NR == 2 { print int($4 / 1048576) }'; }
 need_disk() {
   [ "$(free_gb)" -ge "$MIN_FREE_GB" ] && return 0
-  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build"; (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > /dev/null 2>&1 9>&-); }
+  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > /dev/null 2>&1 9>&-); }
   local free; free=$(free_gb)
   [ "$free" -ge "$MIN_FREE_GB" ] || fault "$free GB free on the disk, $MIN_FREE_GB needed"
 }
@@ -577,8 +598,7 @@ pass() {
       1) ;;
       *) say "view version of #$pr not checked: $said" >&2; continue ;;
     esac
-    [ -n "$FIRST" ] || FIRST="view version taken twice by #$pr"
-    { echo "**view version**, #$pr (${sha:0:12}):"; echo "$said" | block; } >> "$LOGS/body.md"
+    note_view_version "$pr" "$sha" "$said"
   done < <([ -z "$viewed" ] || git -C "$REPO" rev-list --reverse --first-parent "$viewed..$HEAD_SHA")
 
   report_new "$kind"

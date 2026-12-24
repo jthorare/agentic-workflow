@@ -28,6 +28,7 @@ echo "tmux=${TMUX:-} home=${AW_SINDRI_HOME:-} claude=$(command -v claude)" >> "$
 case "$1" in
   clean) exit 0 ;;
   build)
+    if [ -f "$GH/low-after-build" ]; then mv "$GH/low-after-build" "$GH/low"; fi
     if [ -f "$GH/nuget" ]; then echo "error NU1301: Unable to load the service index"; exit 1; fi
     if [ -f "$GH/build-once" ]; then mv "$GH/build-once" "$GH/build-did"; echo "x.cs(1,1): error CS1: once"; exit 1; fi
     if [ -f BREAKBUILD ] && [ "$2" = AgenticWorkflow.slnx ]; then echo "$PWD/x.cs(1,1): error CS1: broken"; exit 1; fi
@@ -305,8 +306,27 @@ git -C "$R/clone" switch -qC merged origin/main
 git -C "$R/clone" checkout -q one -- "$file"; git -C "$R/clone" commit -qm "one (#41)"
 git -C "$R/clone" commit -q --allow-empty -m "two (#42)"; git -C "$R/clone" push -q origin HEAD:main
 pass > /dev/null
-check "a merged pull request whose view version was taken is reported" "$(grep -c 'view version\*\*, #42 ' "$GH/body.3")" "1"
-check "and the one that was first is not" "$(grep -c '#41 ' "$GH/body.3")" "0"
+check "a merge whose view version looks taken gets one note on its pull request" "$(asked 'pr comment 42')" "1"
+check "that asks, and names the number to take" "$(cat "$GH"/body.* | grep -c -e 'change view rows' -e 'Take 58')" "2"
+check "it is no red main: no issue and no comment on State of main" "$(asked 'issue')" "0"
+check "the one that was first gets no note" "$(asked 'pr comment 41')" "0"
+rm "$AW_STATE_DIR/main-watch/viewed" "$AW_STATE_DIR/main-watch/seen"
+git -C "$R/clone" rev-parse 'origin/main~2' > "$AW_STATE_DIR/main-watch/tested"; pass > /dev/null
+check "asked again, the pull request is still noted once" "$(asked 'pr comment 42')" "1"
+
+new low-mid-run
+real_df=$(command -v df)
+mkdir -p "$R/bin"
+cat > "$R/bin/df" <<STUB
+#!/usr/bin/env bash
+[ -f "$R/gh/low" ] || exec "$real_df" "\$@"
+rm "$R/gh/low"; echo header; echo "x 1 1 5000000 1% /"
+STUB
+chmod +x "$R/bin/df"
+touch "$GH/low-after-build"; commit "x (#53)" src/Lib/a.cs
+PATH="$R/bin:$PATH" pass > /dev/null
+check "a note about a low disk is not taken for a failed test" \
+  "$(asked 'issue') $(cat "$AW_STATE_DIR/main-watch/flaky.log" 2> /dev/null | grep -c 'low disk')" "0 0"
 
 new full-disk
 printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "x 1 1 5000000 1%% /"\n' > "$WORK/bin/df"; chmod +x "$WORK/bin/df"
