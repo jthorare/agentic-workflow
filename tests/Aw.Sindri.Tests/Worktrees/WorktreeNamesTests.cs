@@ -129,6 +129,22 @@ public sealed class WorktreeNamesTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("ENG-12")]
+    public void Two_names_that_differ_past_the_cut_get_two_folders(string? issue)
+    {
+        var first = WorktreeNames.Slug(new string('a', 120) + "-one", issue);
+        var second = WorktreeNames.Slug(new string('a', 120) + "-two", issue);
+
+        Assert.NotEqual(first, second);
+        Assert.Equal(100, first.Length);
+        Assert.Equal(first, WorktreeNames.Slug(new string('a', 120) + "-one", issue));
+    }
+
+    [Fact]
+    public void A_name_of_100_characters_is_not_cut() => Assert.Equal(new string('a', 100), WorktreeNames.Slug(new string('a', 100)));
+
+    [Theory]
     [InlineData("/home/me/aw-wt/x", true)]
     [InlineData("../x", true)]
     [InlineData("wt_0123456789ab", false)]
