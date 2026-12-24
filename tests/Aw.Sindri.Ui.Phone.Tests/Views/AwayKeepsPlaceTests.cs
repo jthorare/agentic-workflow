@@ -13,6 +13,7 @@ using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -37,6 +38,7 @@ public sealed class AwayKeepsPlaceTests
 
     private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true));
     private readonly Spy _spy = new();
+    private readonly List<FakeWall> _terminals = [];
 
     [Theory]
     [InlineData(Closed, "Boards")]
@@ -257,6 +259,21 @@ public sealed class AwayKeepsPlaceTests
         await _rig.Until(() => _spy.Told.Count == 3, clock: true);
     });
 
+    [Fact]
+    public Task A_terminal_closes_when_the_app_leaves_and_opens_again() => OnUi(Closed, async window =>
+    {
+        Pick(window, "Terminal");
+        var first = Assert.Single(_terminals);
+        Assert.NotNull(TopLevel.GetTopLevel(first.View));
+
+        await _rig.App.Leave();
+
+        Assert.True(first.Closed);
+        Assert.Null(TopLevel.GetTopLevel(first.View));
+        await _rig.App.Return();
+        await _rig.Until(() => _terminals.Count == 2, clock: true);
+    });
+
     // why: a finger may never be told it lifted, and the list would then stay as it was for good
     [Fact]
     public Task A_finger_that_was_down_on_the_questions_no_longer_holds_them() => OnUi(Closed, async window =>
@@ -430,7 +447,24 @@ public sealed class AwayKeepsPlaceTests
             .. PhoneTabs.All.Where(static t => string.Equals(t.Label, "Boards", StringComparison.Ordinal) || string.Equals(t.Label, "Needs You", StringComparison.Ordinal)),
             new("Chat", _ => new Spy(), () => new Border { Child = new MateChatView { DataContext = chat } }, PhoneIcons.Mate),
             new("Spy", _ => _spy, static () => new Border(), PhoneIcons.Usage),
+            new("Terminal", _ => new TerminalSheet(Opened), static () => new TerminalSheetView(), PhoneIcons.Usage),
         ];
+    }
+
+    private FakeWall Opened()
+    {
+        var terminal = new FakeWall();
+        _terminals.Add(terminal);
+        return terminal;
+    }
+
+    private sealed class FakeWall : IWallTerminal
+    {
+        internal bool Closed { get; private set; }
+
+        public Control View { get; } = new Border();
+
+        public void Dispose() => Closed = true;
     }
 
     private sealed class Spy : ObservableObject, IPhoneTab
