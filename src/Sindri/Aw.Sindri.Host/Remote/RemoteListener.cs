@@ -29,6 +29,8 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     // why: a person who lost a phone waits for this, and an 'on' that holds the command gate may wait behind it
     private static readonly TimeSpan _grace = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(25);
+    // why: Kestrel binds a config change in milliseconds and tells nobody when the bind is refused (#6234); after this long an unlisted, held port is another program's
+    private static readonly TimeSpan _refused = TimeSpan.FromMilliseconds(500);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile int _port = options.Port;
@@ -147,7 +149,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     private async ValueTask<bool> Bind(CancellationToken cancellationToken)
     {
         source.Set(Url);
-        if (!Started() || await Until(listening: true, _wait, cancellationToken).ConfigureAwait(false))
+        if (!Started() || await Appears(cancellationToken).ConfigureAwait(false))
         {
             Record(_port);
             return true;   // before the server starts, Kestrel binds the endpoint with its own listener
@@ -155,6 +157,23 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
         source.Set(url: null);
         return false;
+    }
+
+    // Waits for Kestrel to list the address: only that says the listener is ours, since any program that holds the port answers a connection too.
+    // A port that is still unlisted and held after a moment was refused, so the rest of the wait is not spent on it. It is looked at once: the look binds the port for an instant.
+    private async ValueTask<bool> Appears(CancellationToken cancellationToken)
+    {
+        if (await Until(listening: true, _refused, cancellationToken).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        if (Taken(_port) && !Listening)
+        {
+            return false;
+        }
+
+        return await Until(listening: true, _wait - _refused, cancellationToken).ConfigureAwait(false);
     }
 
     // why: 'sindri doctor' runs in another process and probes the port that is open, which may not be the default one

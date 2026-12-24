@@ -13,7 +13,7 @@ public sealed class CardStatusRulesTests
 
     private static readonly string[] _over = ["succeeded", "failed", "cancelled"];
 
-    private static readonly CardFacts _quiet = new(HandsOff: false, Asking: false, AtWork: false, Run: null, Finished: false, Shipped: false, Merged: false, _changed);
+    private static readonly CardFacts _quiet = new(HandsOff: false, Asking: false, AtWork: false, Run: null, Finished: false, Shipped: false, Merged: false);
 
     private static BoardCardRunSummary Run(string status, string? current = "Build") =>
         new(WorkflowRunId.From("idea-to-shipped@1:1"), "idea-to-shipped", status, Error: null, _started, _over.Contains(status, StringComparer.Ordinal) ? _ended : null)
@@ -80,7 +80,7 @@ public sealed class CardStatusRulesTests
     {
         var status = CardStatusRules.Of(_quiet with { AtWork = true, Run = Run("running") });
 
-        Assert.Equal((CardStatusWord.Running, CardStatusTone.Active, "Build · step 3 of 4", _stepStarted), (status.Word, status.Tone, status.Line, status.Since));
+        Assert.Equal((CardStatusWord.Running, CardStatusTone.Active, "Build · step 3 of 4", (DateTimeOffset?)_stepStarted), (status.Word, status.Tone, status.Line, status.Since));
         Assert.Equal(("Build", 3, 4), (status.Stage, status.Step, status.Steps));
     }
 
@@ -93,9 +93,9 @@ public sealed class CardStatusRulesTests
     [Fact, Trait("Lane", "unit")]
     public void An_agent_at_work_with_no_live_run_is_running_and_names_no_old_step()
     {
-        var status = CardStatusRules.Of(_quiet with { AtWork = true, Run = Run("failed") });
+        var status = CardStatusRules.Of(_quiet with { AtWork = true, Run = Run("failed"), WorkingSince = _changed });
 
-        Assert.Equal((CardStatusWord.Running, "Running", _changed), (status.Word, status.Line, status.Since));
+        Assert.Equal((CardStatusWord.Running, "Running", (DateTimeOffset?)_changed), (status.Word, status.Line, status.Since));
         Assert.Null(status.Stage);
     }
 
@@ -122,7 +122,7 @@ public sealed class CardStatusRulesTests
     {
         var status = CardStatusRules.Of(_quiet with { Run = Run("failed") });
 
-        Assert.Equal((CardStatusWord.Stopped, CardStatusTone.Failed, "Stopped · Build failed", _ended), (status.Word, status.Tone, status.Line, status.Since));
+        Assert.Equal((CardStatusWord.Stopped, CardStatusTone.Failed, "Stopped · Build failed", (DateTimeOffset?)_ended), (status.Word, status.Tone, status.Line, status.Since));
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -132,10 +132,10 @@ public sealed class CardStatusRulesTests
         Assert.Equal($"Idle|Quiet|{line}|False", Told(_quiet with { Run = Run(run, current: null) }));
 
     [Fact, Trait("Lane", "unit")]
-    public void A_card_nothing_ever_ran_on_is_idle_since_its_last_change()
+    public void A_card_nothing_ever_ran_on_is_idle_and_says_no_time()
     {
         var status = CardStatusRules.Of(_quiet);
 
-        Assert.Equal((CardStatusWord.Idle, "Idle", _changed), (status.Word, status.Line, status.Since));
+        Assert.Equal((CardStatusWord.Idle, "Idle", (DateTimeOffset?)null), (status.Word, status.Line, status.Since));
     }
 }

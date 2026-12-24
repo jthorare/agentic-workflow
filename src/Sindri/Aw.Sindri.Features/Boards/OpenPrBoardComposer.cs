@@ -104,23 +104,24 @@ internal sealed class OpenPrBoardComposer(
         var now = clock.GetUtcNow();
         var open = OpenPulls(board, inputs.Snapshot);
         var stored = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
-        var boardCards = stored.Where(c => board.Shows(c.Id)).ToList();
-        var unbound = Unbound(asked, open, local, inputs.Mine);
+        // why: a card read asks for one card, so an assigned board composes it even when its assignment no longer shows it
+        var boardCards = stored.Where(c => board.Shows(c.Id) || (c.Id == only && !c.Removed)).ToList();
+        var unbound = Unbound(board, open, local, inputs.Mine);
         var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
         var running = BoardWorkingSessions.Running(collector.Current, now);
 
         var bound = Bound(boardCards, only, open);
         var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
-        var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
+        var prOnly = await PrOnly(only is null ? unbound : [], local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var composed = new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
         return WithTheRest(composed, local, stored);
     }
 
-    // the open PRs no card is bound to: none on an assigned-to-me board, and none for a one-card read
-    private static List<KeyValuePair<string, ReviewPull>> Unbound((BoardRow Board, BoardCardId? Only) asked, Dictionary<string, ReviewPull> open, LocalWork local, Mine mine) =>
-        asked.Only is null && asked.Board.Assignee is null ? [.. open.Where(o => !local.BoundByCard.Contains(o.Key) && mine.Shows(o.Value, o.Key))] : [];
+    // the open PRs no card is bound to, none on an assigned-to-me board. A one-card read composes none of them, but their sessions are still theirs, not the card's
+    private static List<KeyValuePair<string, ReviewPull>> Unbound(BoardRow board, Dictionary<string, ReviewPull> open, LocalWork local, Mine mine) =>
+        board.Assignee is null ? [.. open.Where(o => !local.BoundByCard.Contains(o.Key) && mine.Shows(o.Value, o.Key))] : [];
 
     // the cards to compose, each with its open PR if it has one
     private static List<(BoardCardRow Card, ReviewPull? Pull)> Bound(List<BoardCardRow> shown, BoardCardId? only, Dictionary<string, ReviewPull> open) =>

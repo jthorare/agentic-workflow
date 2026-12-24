@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.LinearConnection;
 
-/// <summary>Reads where the Linear connection stands. The owner only, at the keyboard or on a paired device: a session is refused SND-AUTH-002 before anything is read.</summary>
+/// <summary>Reads where the Linear connection stands. A person, also on a paired device, or an agent session; a call with no caller is SND-AUTH-002 before anything is read.</summary>
 /// <param name="facts">The connection's facts.</param>
 /// <param name="callers">The current caller.</param>
 internal sealed class GetLinearConnectionService(ILinearConnectionFacts facts, ICallerContextAccessor callers) : IService<GetLinearConnectionRequest, LinearConnectionView>

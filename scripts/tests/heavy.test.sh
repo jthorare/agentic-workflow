@@ -413,6 +413,23 @@ has "...with the reason and the command" "$out" "heavy: session $DEAD ended, kil
 check "...within seconds" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
 check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
 
+# #6268: the job's own pid ends on TERM, a child of it ignores TERM: the watchdog's KILL must still reach the child
+reset
+cat > "$WORK/deaf-job.sh" <<'EOF'
+bash -c 'trap "" TERM; echo $$ > "$1"; exec sleep 90' _ "$1" &
+sleep 90
+EOF
+sleep 600 & sp=$!; bgpids+=("$sp")
+AW_HEAVY_SESSION_PID="$sp" bash "$HEAVY" --light bash "$WORK/deaf-job.sh" "$WORK/deaf.pid" > /dev/null 2>&1 &
+hp=$!; bgpids+=("$hp")
+wait_file "$WORK/deaf.pid" || echo "  (job did not start)"
+jp="$(cat "$WORK/deaf.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
+kill "$sp"; wait "$sp" 2> /dev/null
+wait "$hp"; rc=$?
+check "a child that ignores TERM: exit 124" "$rc" "124"
+check "...it is gone when the wrapper gives the slot back" "$(kill -0 "${jp:-0}" 2> /dev/null && echo alive || echo gone)" "gone"
+check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
+
 # --- INT and TERM: the job's group is stopped, locks released, exit 130 ---
 cat > "$WORK/job.sh" <<'EOF'
 echo $$ > "$1"; exec sleep 60

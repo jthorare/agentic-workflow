@@ -82,6 +82,7 @@ public sealed class FakeLinearServer : IAsyncDisposable
             ? q.GetValue<string>()
             : throw FakeRequestException.Invalid("The request has no string 'query'.");
         var fields = GraphQlReader.RootFields(query, document["variables"] as JsonObject);
+        LinearComplexity.Refuse(fields);
         var data = new JsonObject();
         var errors = new JsonArray();
         foreach (var field in fields)

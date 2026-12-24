@@ -8,5 +8,6 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Finished">Whether the card is in a finished column.</param>
 /// <param name="Shipped">Whether it shipped.</param>
 /// <param name="Merged">Whether its pull request merged.</param>
-/// <param name="ChangedAt">When the card itself last changed: the time used when no run says one.</param>
-public sealed record CardFacts(bool HandsOff, bool Asking, bool AtWork, BoardCardRunSummary? Run, bool Finished, bool Shipped, bool Merged, DateTimeOffset ChangedAt);
+/// <param name="AskingSince">When the asking agent or the open decision began to wait; null when unknown. A run's own question counts from its step.</param>
+/// <param name="WorkingSince">When an agent of the card began to work; null when none does or it is unknown.</param>
+public sealed record CardFacts(bool HandsOff, bool Asking, bool AtWork, BoardCardRunSummary? Run, bool Finished, bool Shipped, bool Merged, DateTimeOffset? AskingSince = null, DateTimeOffset? WorkingSince = null);

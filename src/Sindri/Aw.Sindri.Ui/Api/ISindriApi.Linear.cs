@@ -71,7 +71,7 @@ internal partial interface ISindriApi
     /// <summary>GET /sindri/linear/connection (Linear hub 1b contract §4a): the keys and teams, for Settings.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The connection, SND-AUTH-002 (a session), or SND-UI-002/003.</returns>
+    /// <returns>The connection, SND-AUTH-002, or SND-UI-002/003.</returns>
     public Task<Result<LinearConnection>> LinearConnection(Uri api, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/linear/connection/teams (Linear hub 1b contract §4b): the teams a read key can see.</summary>

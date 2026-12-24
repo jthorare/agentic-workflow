@@ -14,6 +14,10 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<HomeRowId>? Decisions { get; init; }
 
+    /// <summary>When the oldest of <see cref="Decisions"/> began to wait; the card's status counts from it.</summary>
+    [JsonIgnore]
+    public DateTimeOffset? DecisionsSince { get; init; }
+
     /// <summary>The Rex blocks the card's live linked sessions run in (their aw:fleet REX_BLOCK), distinct and sorted; empty when none runs in Rex.</summary>
     public IReadOnlyList<string> RexBlocks { get; init; } = [];
 

@@ -14,7 +14,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>
 /// 'sindri request', 'requests', 'decide' and 'needs-you' (API P4 unit H): clients of the request, decision and needs-you routes. Human
 /// verbs start the control plane unless --no-start; inside an agent session they never do (API spec §7). 'request' is a session's verb; 'decide'
-/// is the human's (the API refuses a session, SND-AUTH-002). 'requests', 'decisions' and 'needs-you' exit 1 while the views rebuild or stall, so a script
+/// takes a person or an agent session. 'requests', 'decisions' and 'needs-you' exit 1 while the views rebuild or stall, so a script
 /// doesn't read a partial list as the truth (API spec §3.6); --json prints the route's body as received.
 /// </summary>
 /// <param name="client">The API client.</param>
