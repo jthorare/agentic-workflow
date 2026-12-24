@@ -13,6 +13,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     private readonly List<string> _credentialsSeen = [];
     private readonly HashSet<string> _valid = [];
     private int _issued;
+    private readonly Dictionary<int, FakeHang> _hung = [];
 
     /// <summary>Gets or sets a value indicating whether anything answers through the forward.</summary>
     public bool Up { get; set; } = true;
@@ -71,6 +72,20 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
         }
     }
 
+    /// <summary>Gets or sets a value indicating whether a check ends with its answer also after its caller cancelled, as a call that already has its answer does.</summary>
+    public bool IgnoresCancellation { get; set; }
+
+    /// <summary>Makes the tunnel on a port stand still: its ready call waits until the test says whether something answers.</summary>
+    /// <param name="localPort">The port of the forward.</param>
+    /// <returns>The hold.</returns>
+    public FakeHang Hang(int localPort)
+    {
+        lock (_lock)
+        {
+            return _hung[localPort] = new FakeHang();
+        }
+    }
+
     /// <summary>Makes the computer forget every credential it issued: the next check answers 401.</summary>
     public void RevokeAll()
     {
@@ -85,6 +100,17 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     {
         await gate.Pass(FakeStep.HttpReached, cancellationToken).ConfigureAwait(false);
         Log(string.Create(CultureInfo.InvariantCulture, $"ready:{localPort}"));
+        FakeHang? hang;
+        lock (_lock)
+        {
+            _ = _hung.Remove(localPort, out hang);
+        }
+
+        if (hang is not null && !await hang.Wait(cancellationToken).ConfigureAwait(false))
+        {
+            return ReachedAnswer.NoAnswer;
+        }
+
         if (ThrowsOnTimeout)
         {
             throw new TaskCanceledException("the request timed out");
@@ -127,7 +153,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     {
         ArgumentNullException.ThrowIfNull(credential);
         await gate.Pass(FakeStep.HttpCheckInFlight, CancellationToken.None).ConfigureAwait(false);
-        await gate.Pass(FakeStep.HttpCheck, cancellationToken).ConfigureAwait(false);
+        await gate.Pass(FakeStep.HttpCheck, IgnoresCancellation ? CancellationToken.None : cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
             _calls.Add(string.Create(CultureInfo.InvariantCulture, $"check:{localPort}"));

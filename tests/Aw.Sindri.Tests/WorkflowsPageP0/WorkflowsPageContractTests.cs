@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -23,7 +22,7 @@ namespace Aw.Sindri.Tests.WorkflowsPageP0;
 [Lane(TestLane.Unit)]
 public sealed class WorkflowsPageContractTests
 {
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
     private static readonly WorkflowRunId _run = WorkflowRunId.From("nightly@3:12");
 
     [Fact]
