@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Workflows.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -208,7 +209,7 @@ public sealed class ListWorktreeFieldsTests
         {
             var repo = await TempGitRepo.Create();
             made.Add(repo);
-            rig.MoreRepos.Add(new RepoEntry($"more{i}", repo.Path));
+            rig.MoreRepos.Add(new RepoEntry(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"more{i}"), repo.Path));
             _ = await repo.Git("worktree", "add", "-q", "-b", "wf/x", Path.Combine(repo.Path, ".claude", "worktrees", "wf-x"));
         }
 

@@ -577,7 +577,7 @@ public sealed class WorktreeManagerFlowTests
         using var rig = await WorktreeRig.Create();
         for (var i = 1; i <= 64; i++)
         {
-            _ = await rig.Repo.Git("worktree", "add", "-q", "-b", $"wf/demo/1-{i}-build/work", Path.Combine(rig.Repo.Path, ".claude", "worktrees", $"wf-demo-1-{i}-build"));
+            _ = await rig.Repo.Git("worktree", "add", "-q", "-b", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wf/demo/1-{i}-build/work"), Path.Combine(rig.Repo.Path, ".claude", "worktrees", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wf-demo-1-{i}-build")));
         }
 
         var made = await rig.Create(WorktreeRig.Session(), "feat/own");
