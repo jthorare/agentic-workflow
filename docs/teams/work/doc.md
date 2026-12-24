@@ -501,7 +501,7 @@ D7 Order: daily annoyances, automatic updates, roadmap.
 
 D8 Linux and work each keep a live board for this repo.
 
-D9 The owner sees each new or changed screen before it is built.
+D9 A picture of each new or changed screen is posted before it is built. Nobody waits for a yes, and the owner can object at any time (replaced on 2026-12-23).
 
 Answer 5 The owner reads the first cleaned board before it is pushed.
 

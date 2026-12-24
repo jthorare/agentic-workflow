@@ -346,7 +346,7 @@ Read at main `fef41f835f`, 23 December, and brought up to `28c8e1a168`. Every ot
 
 ![Order of the pull requests from the open ones to automatic updates](diagrams/pr-dag.svg)
 
-*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L37 came later and are not on it. L44 to L52 are in the second picture.*
+*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L37 came later and are not on it. L44 to L52 are in the second picture. L53 and L54 are in none.*
 
 ![Order of the later cards, L44 to L52](diagrams/pr-dag-later.svg)
 
@@ -367,6 +367,8 @@ L0
 - [L16 · A key shows on screen at once](prs/pr-16.md): Typing in an embedded terminal feels like a real one: 95 of 100 keys show within 50 ms. Rollback: the old way stays as the fallback when the connection is lost
 - [L44 · Three failed tries, then a person](prs/pr-44.md): After three different failed tries on one card, failed checks stop waking its agent and one question asks you. Rollback: revert the PR; each red commit wakes the agent again
 - [L47 · The Mate hears events also when its watch stopped](prs/pr-47.md): Events reach the Mate even when it forgot to listen. Rollback: revert the PR; the Mate hears only what its own watch brings
+- [L53 · A compacted team session finds its note](prs/pr-53.md): After a compaction or a new start, a team session is told where its handoff note is, before it does anything. Rollback: revert the PR; the line in the start page and the repeating prompt still point to the note
+- [L54 · A team goes on after its usage limit](prs/pr-54.md): When the usage comes back, a team's session goes on without a person. Rollback: revert the PR; the owner types 'go on' after a reset
 
 ### B · Main stays good
 
@@ -472,6 +474,7 @@ The design of each is in [clawban.md](../clawban.md), with the changes to L4, L5
 5. L48 starts the missions after L1 to L4. Then work's W26, then L49.
 6. L51 waits for nothing. work's W39 needs it. L52 is last: it takes tldraw away after L51 drew two real packets.
 7. The keys L38 to L43 are not used. They belonged to gateway cards that the executor.sh product replaced.
+8. L53 waits for nothing and goes in wave 1: a compacted session finds its handoff note by itself. L54 is built only when a real limit shows that a team doesn't go on by itself.
 
 ### One owner per piece
 
@@ -559,7 +562,7 @@ The owner answered on 23 December. No card waits for a yes.
 
 Four pictures are approved: [the model picker](mockups/model-picker.png) (L25), [the hour of extra usage](mockups/extra-usage.png) (L27), [a question with its picture](mockups/question-preview.png) (L32) and [a step you run again](mockups/run-step-again.png) (L19). The one of extra usage was corrected the same day to match the automatic switch.
 
-The team decides the small things itself: a step goes to each agent once, then it counts as out (L26). One account per provider. The notes index of L33 is made by a command that shows the difference first. L28 waits until the picker was used for a week.
+The team decides the small things itself: a step goes to each agent once, then it counts as out (L26). One account per provider: work has every supported provider, linux and mac have Claude only. The notes index of L33 is made by a command that shows the difference first. L28 waits until the picker was used for a week.
 
 ## Decisions
 
@@ -579,7 +582,7 @@ D7 Order: daily annoyances, automatic updates, roadmap.
 
 D8 Linux and work each keep a live board for this repo.
 
-D9 The owner is asked about money, keys, sign-ins, deleting, security rules and product choices, and sees each screen before it is built.
+D9 The owner is asked about money, keys, sign-ins, signing, deleting and security rules. A team decides product choices and screens itself and posts them, and the owner can object at any time (replaced on 2026-12-23).
 
 D10 A good version is a plain git tag, with no signing key. The Mac publishes the iPhone app without waiting for it.
 

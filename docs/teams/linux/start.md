@@ -4,6 +4,15 @@ You lead the **linux** team on the owner's Linux computer. You build the engine,
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## At every start
+
+Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
+
+1. Read `~/.agentic-workflow/teams/linux/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
+2. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh linux`, in the background. Start it again each time it ends.
+3. Set one repeating prompt in this session, if there is none, every 30 minutes: "Read your handoff note if you don't remember your work. Is the watcher running? Then go on." It is meant to start you again after a limit too, but nobody has tried that. It ends with the session and after 30 days.
+4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
+
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
@@ -14,12 +23,16 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 
 ## What to build, in this order
 
-1. What is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early. Then `prs/pr-17.md`: a secret can reach the context map or a commit, and most of its code is on branches already.
+1. **Your first PR is the script of the full test run**, `scripts/main-watch.sh`: the first half of `prs/pr-06.md`. Run it on the newest main and post the first `good` or `red` on State of main. The other teams install nothing before that.
+
+   On the same day, go through the old drafts (`gh pr list --draft`). Each one gets a team label and a claim, or a comment with the reason and is closed. Ask first when its branch had a push in the last 4 hours. Keep the branches. The five for the Linear page belong to work (`work/prs/pr-00.md`).
+
+   Then what is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early. Then `prs/pr-17.md`: a secret can reach the context map or a commit, and most of its code is on branches already.
 2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
 3. `prs/pr-04.md`: the call that reaches a card's agent, with one agent per card at most. It needs no other PR, and work's next card waits for it. Beside it, take the part of `prs/pr-17.md` for #1099 as its own pull request.
-4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until then run the tests by hand, with the script in your handoff note.
+4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until its timer runs, start the script by hand.
 5. `prs/pr-22.md`, `prs/pr-31.md`, `prs/pr-34.md`, `prs/pr-50.md` and `prs/pr-51.md` beside the restart cards, because they wait for nothing. L50 writes a list of stages, and L51 draws our diagrams without tldraw; work's pages wait for L51. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-35.md` beside them. The rest is in your design under "L21 to L37".
-6. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+6. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one before you build it. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8).
 
 ## Main is yours
 
@@ -33,10 +46,11 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 - A red main takes the path "Main is `red`" and goes before your cards.
 - You build the engine and the workflow `main-red` (`prs/pr-06.md`). Move your own small fixes to the board once work's `prs/pr-03.md` is on main, and big cards after `prs/pr-02.md` and `prs/pr-03.md`.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
-- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude. After L21 is merged, run `sindri profile set workflow.agent.use claude-code` once on this computer. Until then a Codex that is signed in counts too.
+- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude. The owner sets that in the profile ([owner-once.md](../owner-once.md)). Sindri never goes on with another agent here.
 - **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top.
 - Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
-- Ask the owner about money, keys, sign-ins, deleting, security rules, product choices and new screens. Decide the rest yourself.
+- Only what section 1 of the protocol names waits for the owner: money, keys, sign-ins, signing, security rules, and deleting what you did not make. You decide the rest, product choices and new screens too, as section 8 says.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
-- Keep your handoff note current: what runs, what waits, the next command.
+- Keep your handoff note current, in the one format of [handoff.md](../handoff.md).
+- You share one Claude account and its limit with mac. When it gets low: repair main first, then finish and push, then new cards ([protocol](../protocol.md), section 9).

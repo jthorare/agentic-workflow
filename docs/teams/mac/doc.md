@@ -139,7 +139,7 @@ wave 3
 
 ### Roadmap (#5261)
 
-We own no PR of the roadmap. When linux or work ships one with a screen, we add one M PR for the phone, after the owner's yes to its picture.
+We own no PR of the roadmap. When linux or work ships one with a screen, we add one M PR for the phone, after its picture is posted. Nobody waits for a yes.
 
 ### Look and layout, the phone's side
 
@@ -216,7 +216,7 @@ The key from Apple is a file only the owner's user can read, in Sindri's home on
 
 ## A routine with fifteen lines, not a list to forget
 
-Some things a simulator can't show: Touch ID, a sleeping app, a real network, the fold and a finger. The owner does five checks on each build in about 3 minutes, and ten more once a week or after an iOS update. All counts are agent defaults.
+Some things a simulator can't show: Touch ID, a sleeping app, a real network, the fold and a finger. The owner does five checks in about 3 minutes on the build that they install, at most once a day, and ten more once a week or after an iOS update. All counts are agent defaults.
 
 ![Who checks what: each build, each day, each week, after an iOS update](diagrams/routine.svg)
 
@@ -253,7 +253,7 @@ They stay in `docs/ios/setup.md`. Run them after a macOS update and after each c
 
 ## The owner approved all pictures
 
-A screen that is built differently needs a new yes. The rest of the pictures are on the product page.
+A screen that is built differently gets a new picture, posted first. Nobody waits for a yes. The rest of the pictures are on the product page.
 
 ![Terminal, larger text](mockups/B1-terminal.png)
 
@@ -359,7 +359,7 @@ D3 The Mac just publishes: the newest main that builds there and passes the phon
 
 D4 A card's chat goes to the step's agent while it runs, otherwise to the card's own Mate, which is always there.
 
-D5 The owner sees a picture of every new or changed screen before it is built.
+D5 Every new or changed screen gets a picture that is posted before it is built. Nobody waits for a yes, and the owner can object at any time (replaced on 2026-12-23).
 
 D6 Signing, uploading, keys and settings need the owner in that machine's session.
 

@@ -1,0 +1,55 @@
+# What the owner does once, before the start
+
+After this list the teams run on their own. It takes one sitting per computer, in this order.
+
+## On each of the three computers
+
+1. Sign in: `gh auth login` with the login that owns this repo, and Claude Code with this computer's account.
+2. In the checkout, on the newest main, run `./setup.sh` if this computer never had it. Then run `bash scripts/install-external-write-guard.sh`. It brings the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
+3. Turn off sleep, for the lid too.
+4. Do the part for this computer below. It names what comes after step 5.
+5. In a terminal, in the checkout, start the team. `tmux` keeps it alive when the window closes:
+
+```bash
+tmux new -s linux
+claude "You lead the linux team. Read docs/teams/linux/start.md and do 'At every start'."
+```
+
+On the other two, write `mac` or `work` in place of `linux`. Ctrl-B, then D, leaves the screen, and `tmux attach -t linux` brings it back.
+
+**Why Claude Code for the lead, on all three:** a team sleeps until a command in the background ends, and only of Claude Code do we know that this wakes the session. The order Gemini Neon, Claude Opus, Codex Astra holds for the steps and helpers that work's session starts.
+
+**After a restart of the computer, or when the session is gone:** step 5 again. The handoff note brings the work back. Nothing else starts a team again.
+
+**After a usage limit:** nobody has tried whether a team goes on by itself. Look once after the first reset. If the session stands still, choose "wait" if a menu is open, and type `go on`.
+
+## linux
+
+Turn off the change to another agent at a limit, because this computer has only Claude: `sindri profile set workflow.agent.switchOnLimit off`.
+
+## mac
+
+1. The same command as on linux, if Sindri is installed there.
+2. Sign in to Xcode and to App Store Connect, and unlock the signing key for the release.
+3. Answer Apple's encryption question in App Store Connect.
+4. At Apple, turn on Push Notifications for the app's id (M8 needs it).
+
+## work
+
+1. Sign in the other agents of this computer: Gemini and Codex.
+2. Write the list of names that must never reach this repo: one per line, such as the company, products, customers, people, ticket prefixes and the chat workspace. Save it outside every repo with `chmod 600`, and put `export AW_DENYLIST=file:/<full path of the list>` into your shell's profile. Without it the team pushes nothing.
+3. After step 5, say in the session, yes or no: may the team switch on the changed workflows of `docs/sindri/workflows/pr-event-filters/` on your board?
+4. Say there whether `event-pr-conflict` is paused. It stays paused until W8 is on main.
+5. **On the first day:** read the first cleaned board and its texts. The team makes them first, so this can't be done before the start. Nothing of it is pushed before your yes, and the team builds other cards meanwhile.
+
+**OPEN, the owner is asked:** may the work account build this repo? And may agents of this public repo use every service that you connected on this computer, once the gateway (L35) is there?
+
+The team runs its own Sindri here, with its own home and port. Yours, with your daily board, stays on the build that you pick.
+
+## Later, when the team says it is ready
+
+- On the Mac, after M1 is on main: start the first release and install its hourly run. From then on, new versions go to TestFlight by themselves. Until then nothing is uploaded, and the team goes on.
+- On linux and mac, after L21 is on main: `sindri profile set workflow.agent.use claude-code`.
+- For notifications (M10): make the key at Apple and put it on each computer that should send.
+- For each computer whose Sindri takes over cards: allow its agents to push (`sandbox.repos.<repo>.allowPush` in the profile).
+- For each board: may it merge alone (work W11)? **OPEN, the owner is asked.** Until then the board asks you for each merge, and the lead merges by hand what was built outside the board.

@@ -2,7 +2,7 @@
 
 Three computers build Sindri: `linux`, `mac` and `work`. This folder holds the rules they share and the design of each team.
 
-- **Start here, at every start:** [protocol.md](protocol.md) says how to claim work, ask for a check, merge, and ask the owner.
+- **Start here, at every start:** [protocol.md](protocol.md) says how to claim work, ask for a check, merge, and decide without the owner. Before the first start, the owner does [this list](owner-once.md) once. Which cards come first: protocol, section 3.
 - **How to build something:** [delivery.md](delivery.md) has the path for each kind of work, and [delivery-workflows.md](delivery-workflows.md) says when Sindri takes it over.
 - **What to do next:** the [main issue](https://github.com/jthorare/agentic-workflow/issues/6033) has the order of the work and the weekly numbers.
 - **Before you merge or install:** read [State of main](https://github.com/jthorare/agentic-workflow/issues/6031).
@@ -15,4 +15,4 @@ Three computers build Sindri: `linux`, `mac` and `work`. This folder holds the r
 | mac | iPhone app, TestFlight, everything a phone shows | [mac/start.md](mac/start.md) |
 | work | boards, cards, the card's Mate, setup screens, Home, Reviews, Linear | [work/start.md](work/start.md), then [work/seams.md](work/seams.md) |
 
-`tdd.html` in each team folder is the design. GitHub shows it only as code, so `doc.md` holds the same text to read there. Each team folder has one page per planned PR in `prs/`, its issues in `issues.md` and the pictures in `mockups/`. A picture is a proposal until the owner says yes to it.
+`tdd.html` in each team folder is the design. GitHub shows it only as code, so `doc.md` holds the same text to read there. Each team folder has one page per planned PR in `prs/`, its issues in `issues.md` and the pictures in `mockups/`. A new picture is posted before it is built. Nobody waits for a yes, and the owner can object at any time.

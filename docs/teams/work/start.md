@@ -4,29 +4,39 @@ You lead the **work** team on the owner's work computer. You build boards, cards
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## At every start
+
+Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
+
+1. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
+2. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh work`, in the background. Start it again each time it ends.
+3. Set one repeating prompt in this session, if there is none, every 30 minutes: "Read your handoff note if you don't remember your work. Is the watcher running? Then go on." It is meant to start you again after a limit too, but nobody has tried that. It ends with the session and after 30 days.
+4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
+
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
 1. Read, in this order: [the protocol](../protocol.md), [your design](tdd.html), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
 2. Look for claims on issues with the label `team:work`.
-3. Build the newest main and open the app. If it does not build, write `broken` on State of main.
+3. Build the newest main and open it as **the team's own Sindri**, with its own home, port and checkout. The owner's Sindri, with the daily work board, stays on the build that the owner picks. Put both variables before every `sindri` command of the team: `AW_SINDRI_HOME=~/.agentic-workflow/sindri-team AW_SINDRI_PORT=7491`. That lasts until L1 and L2 are on main and a week of `good` versions passed. Install nothing before linux posted the first `good` or `red`. If it does not build, write `broken` on State of main.
 4. Comment `Team: work | claim` on [the shared board issue](https://github.com/jthorare/agentic-workflow/issues/6028).
 
 ## What to build, in this order
 
 1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.**
-2. Install the newest main and try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then ask the owner about the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. The owner switches them on. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. Ask instead whether `event-pr-conflict` is paused on this computer, and keep it paused until `prs/pr-08.md` is on main (#6050).
+2. In the team's own Sindri, try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then look at the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. Switch them on only with the owner's yes from [owner-once.md](../owner-once.md). Without it, go on with step 3. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. Look whether `event-pr-conflict` is paused on this computer, and keep it paused until `prs/pr-08.md` is on main (#6050).
 3. `prs/pr-00.md`: five open drafts for the Linear page. Read the head on GitHub first: the owner's Sindri also pushes to them.
-4. The other cards in the order of your design. `prs/pr-15.md` comes first, because it counts the first two weekly numbers. `prs/pr-21.md` and `prs/pr-30.md` wait for nothing. The first part of `prs/pr-11.md` waits for nothing either, and comes before you switch on a workflow that merges. The look of the app is approved too (#6076). The owner approved every picture in `mockups/` on 2026-12-23. Where two differ, the plain columns of 17 win. `prs/pr-28.md`, `prs/pr-36.md`, `prs/pr-39.md` and `prs/pr-40.md` still need a picture and a yes. The row of a waiting message in `prs/pr-10.md` does too. So does any other new screen without a picture there. Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
+4. The other cards in the order of your design. `prs/pr-15.md` comes first, because it counts the first two weekly numbers. `prs/pr-21.md` and `prs/pr-30.md` wait for nothing. The first part of `prs/pr-11.md` waits for nothing either, and comes before you switch on a workflow that merges. The look of the app is approved too (#6076). The owner approved every picture in `mockups/` on 2026-12-23. Where two differ, the plain columns of 17 win. `prs/pr-28.md`, `prs/pr-36.md`, `prs/pr-39.md` and `prs/pr-40.md` still need a picture. The row of a waiting message in `prs/pr-10.md` does too. So does any other new screen without a picture there. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8). Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
 
 ## What must never happen here
 
 - **Nothing about the owner's work gets into this repo**, its issues or its pull requests: no name, link, ticket key, path, prompt text or picture. This repo is public, and a push can't be taken back.
-- The first cleaned board is not pushed before the owner has read it, in your session.
-- Until `sindri public check` exists (`prs/pr-01.md`), a second agent reads every commit, branch name, title and comment before it goes out.
+- The first cleaned board is not pushed before the owner has read it, in your session. Tell the owner there when it is ready, and build other cards meanwhile.
+- Until `sindri public check` exists (`prs/pr-01.md`), two checks come before everything that goes out, from the first hour. Write the commit message, branch name, title, comment and `git diff` to files and run `scripts/denylist-check.sh <files>`: only exit 0 passes. Then a second agent reads them. The owner gives the list through `AW_DENYLIST`. Exit 2 means that it is missing: push and post nothing, and tell the owner. Never open the list.
+- **No branch that Sindri mined from local sessions goes out.** Don't switch on the stock workflow "Weekly prompt convergence" here, and never push a branch that it made. Those sessions are about the owner's work.
 - A fault you first see on a work repo is made to happen again with made-up data before it becomes an issue.
 - Never copy code from the work repo. Never write about this repo in the work repo's issues.
-- When you are not sure whether something is private, it is. Ask the owner in your session, not on GitHub.
+- When you are not sure whether something is private, it is. Leave it out and go on. If it can't be left out, ask the owner in your session, not on GitHub.
 
 ## How you work
 
@@ -40,4 +50,5 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top. Small fixes run through the board from day one. Bigger work follows once cards survive a restart.
 - Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
-- Keep a short handoff note of your own: what runs, what waits, the next command. After a restart, read it before anything else.
+- Keep your handoff note current, in the one format of [handoff.md](../handoff.md).
+- linux and mac share one Claude account and can stop at the same moment. Then you repair main, without asking, and give the job back when linux returns ([protocol](../protocol.md), section 9).

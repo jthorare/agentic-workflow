@@ -26,12 +26,12 @@
 | | `deliver-card` | `fix-bug` | `main-red` |
 |---|---|---|---|
 | Starts | the card enters In Progress, with `spec` | the card enters In Progress, with `bug` | linux's full run opens an issue with the label `main:red` |
-| Steps | card free? · build and prove · put the PR on the card · review, three rounds · merge main in and build · read the head from GitHub · your yes · merge | the same, with the bug skill in place of the build | look at the newest main again · revert or repair · review, two rounds · then the same end |
+| Steps | card free? · build and prove · put the PR on the card · review, three rounds · merge main in and build · read the head from GitHub · your yes · merge | the same, with the bug skill in place of the build | look at the newest main again · revert or repair · review, two rounds · merge main in and build · read the head from GitHub · a note to the lead |
 | Agents on one card | 1 | 1 | no card: 1 for each issue |
 | Cards side by side | no limit | no limit | no limit |
 | Spend, for each run | 6 million tokens | 4 million | 4 million |
 | Longest step | build 24 h | fix 8 h | repair 4 h |
-| Asks the owner | before the merge. A note when it is stuck | the same, and a note when the fix is `partial` or not found | before the merge |
+| Asks the owner | before the merge. A note when it is stuck | the same, and a note when the fix is `partial` or not found | nothing. The lead merges the repair by hand |
 | Never | starts on a hands-off card, or on one that has a PR | the same | deletes or loosens a test, or merges by itself |
 | Built by | work, W2 | work, W2 | linux, L6; `work` reads the file |
 
@@ -63,10 +63,10 @@ L1 alone is not enough here. It keeps agents without a sandbox, and the agent of
 |---|---|---|
 | Now | by hand, as in `delivery.md`. The work team's board already takes small fixes | - |
 | W2 is on main; for linux W3 too | `fix-bug` for small fixes and bugs. A cut run is started again by hand | ten real fixes, none of the last five rescued by hand |
-| L6 is on main | `main-red` on the linux computer | it repairs one real red main with a yes |
+| L6 is on main | `main-red` on the linux computer | it brings one repair of a real red main to the point where the lead merges it |
 | L2 and L3 are on main, and the ten fixes are done | `deliver-card` for planned cards | ten real cards, none of the last five rescued by hand |
 | W11 is on main | merging alone, on the boards where the owner switches it on | the owner decides for each board |
 
-**None of the three is switched on before the first part of work W11 is on main:** for a merge only the owner's own yes counts, in the app or on the paired phone.
+**`deliver-card` and `fix-bug` are not switched on before the first part of work W11 is on main:** for their merge only the owner's own yes counts, in the app or on the paired phone. `main-red` merges nothing, so it waits only for L6.
 
-Before the first run, the team updates the toolkit folder of that computer to a main with #5992. Sindri reads the skills from there, and with older ones `fix-bug` does not validate. Then the owner does two things on that computer: allow agents to push (`sandbox.repos.<repo>.allowPush` in the profile), and activate the workflow. `mac` keeps the path by hand for what needs Xcode, the release or a real phone.
+Before the first run, the team updates the toolkit folder of that computer to a main with #5992. Sindri reads the skills from there, and with older ones `fix-bug` does not validate. Then the owner allows agents to push on that computer (`sandbox.repos.<repo>.allowPush` in the profile). The team activates the workflow itself. Until the owner did that, the team goes on by hand. `mac` keeps the path by hand for what needs Xcode, the release or a real phone.
