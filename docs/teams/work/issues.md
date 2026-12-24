@@ -1,6 +1,6 @@
 # Issues the work team owns
 
-One line for each wave. `../ownership.tsv` has all 134 issues with size, open PR and reason. An issue of wave 4 is named here only when this design covers it.
+One line for each wave. `../ownership.tsv` has all 135 issues with size, open PR and reason. An issue of wave 4 is named here only when this design covers it.
 
 ## Wave 1
 
@@ -8,7 +8,7 @@ Owns: #6050, #6029, #6028, #6003, #5999, #5983, #5982, #5974, #5972, #5942, #584
 
 ## Wave 2
 
-Owns: #4019, #6021, #3115, #3054, #3050, #3049, #3019, #6070
+Owns: #4019, #6021, #3115, #3054, #3050, #3049, #3019, #6070, #6076
 
 ## Wave 3
 

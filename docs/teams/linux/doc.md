@@ -346,7 +346,9 @@ Read at main `fef41f835f`, 23 December, and brought up to `28c8e1a168`. Every ot
 
 ![Order of the pull requests from the open ones to automatic updates](diagrams/pr-dag.svg)
 
-*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L52 came later and are not on it.*
+*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L37 came later and are not on it. L44 to L52 are in the second picture.*
+
+![Order of the later cards, L44 to L52](diagrams/pr-dag-later.svg)
 
 ### A · Use it daily
 
@@ -466,7 +468,7 @@ The design of each is in [clawban.md](../clawban.md), with the changes to L4, L5
 1. L50 waits for nothing.
 2. L4 with `when`, L5 and L22 with the effort come first, because they start first.
 3. L44 comes right behind work's W8. L47 comes after L5.
-4. L46 comes after L4. L45 comes after L23 and L24, and waits for a picture.
+4. L46 comes after L4. L45 comes after L23 and L24. [Its picture](mockups/context-ring.png) is approved.
 5. L48 starts the missions after L1 to L4. Then work's W26, then L49.
 6. L51 waits for nothing. work's W39 needs it. L52 is last: it takes tldraw away after L51 drew two real packets.
 7. The keys L38 to L43 are not used. They belonged to gateway cards that the executor.sh product replaced.
@@ -585,7 +587,7 @@ D11 Agents may work on for 30 minutes while Sindri is away.
 
 D12 Automatic updates are on by default only after one quiet week on our own board.
 
-D13 The seven pictures on the product page are approved. Four more were approved later that day: [the model picker](mockups/model-picker.png)  (L25), [the hour of extra usage](mockups/extra-usage.png)  (L27), [a question with its picture](mockups/question-preview.png)  (L32) and [a step you run again](mockups/run-step-again.png)  (L19).
+D13 The seven pictures on the product page are approved. Four more were approved later that day: [the model picker](mockups/model-picker.png)  (L25), [the hour of extra usage](mockups/extra-usage.png)  (L27), [a question with its picture](mockups/question-preview.png)  (L32) and [a step you run again](mockups/run-step-again.png)  (L19). [The ring](mockups/context-ring.png) (L45) came in the evening.
 
 All thirteen are the owner's, shortened. D1 to D9 come from the confirmed plan, D10 to D13 from the answers of 23 December. Everything else on this page is an agent default.
 

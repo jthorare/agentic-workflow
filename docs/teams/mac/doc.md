@@ -100,9 +100,9 @@ The Mate chat is on main, the server's part (#6053) and the phone's part (#6072)
 
 That moment has come: linux's phone PRs are on main. Every phone file is ours now, and so are `scripts/ios-*` and `scripts/mac/`.
 
-![Order of the PRs: M1, then M8 to M10; the check #6073 first, then M6, M7 and M13; M6 also waits for linux's routes](diagrams/pr-dag.svg)
+![Order of the PRs: M1, then M8 to M10; the check #6073 first, then M6, M7 and M13; M6 also waits for linux's routes; M14 waits for linux L26 and M15 for work W39](diagrams/pr-dag.svg)
 
-*M2, M3, M5 and M12 wait for nobody. M11 waits for linux L10, and M14 for linux L26. M15 waits for work W39 and isn't on the picture.*
+*M2, M3, M5 and M12 wait for nobody. M11 waits for linux L10, and M14 for linux L26. M15 waits for work W39.*
 
 ### Fourteen new PRs
 
@@ -143,7 +143,7 @@ We own no PR of the roadmap. When linux or work ships one with a screen, we add 
 
 ### Look and layout, the phone's side
 
-work builds a shared base for the look of Sindri in wave 2: type scale, spacing, chips, and the empty, loading and error states. We take the phone's side of it. The cards follow after the owner's yes to the pictures. Pictures before and after, at the same size, prove each PR.
+work builds a shared base for the look of Sindri in wave 2: type scale, spacing, chips, and the empty, loading and error states. We take the phone's side of it. The owner approved the look (#6076). Our cards follow when work's W30 and W31 are on main. Pictures before and after, at the same size, prove each PR.
 
 ## The app is on the owner's phone; the next build should come by itself
 
@@ -251,7 +251,7 @@ We open one issue per build with these lines. A line that fails becomes a `[faul
 
 They stay in `docs/ios/setup.md`. Run them after a macOS update and after each change of `scripts/mac/` or `scripts/ios-*`.
 
-## The owner approved all thirteen pictures
+## The owner approved all pictures
 
 A screen that is built differently needs a new yes. The rest of the pictures are on the product page.
 
@@ -371,7 +371,7 @@ D9 Notifications may go through Apple, only from computers the owner chooses. Th
 
 D10 The browser page is for laptops. Nothing is added for the iPhone. M13 therefore changes only its style, as in picture E1.
 
-D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'.
+D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'. In the evening a new picture of "Out of usage" replaced F1, also approved. A second one shows the same page while one agent has room.
 
 ## New work finds its place without a meeting
 

@@ -4,7 +4,7 @@ The board that works lives on one computer, and this repo holds 14 older templat
 
 We bring the real board here as one shared board with settings per repo. Each card gets one agent, one status and its own Mate, and the owner says yes twice: to the design and to the merge.
 
-- **30** issues of waves 1 and 2 are ours
+- **31** issues of waves 1 and 2 are ours
 - **40** new PRs, after 5 open drafts
 - **14** older templates: 8 go into the shared board, 6 stay as extras
 - **0** cards rescued by hand
@@ -13,7 +13,7 @@ We bring the real board here as one shared board with settings per repo. Each ca
 
 **Open decisions**
 
-None. The owner still reads the first cleaned board before it is pushed.
+One, about the pages that agents draw: see [the question](#one-open-question-for-the-owner). The owner still reads the first cleaned board before it is pushed.
 
 ## We build this repo with our own board, and that is the return
 
@@ -234,7 +234,7 @@ A board has one definition and one permission, and a card has one permission and
 
 The status of a card is worked out at each read and not saved. All contracts other teams read are in [seams.md](seams.md).
 
-## Issues we own: 134
+## Issues we own: 135
 
 From the shared list, where each open issue has one team. Wave 1 is what annoys every day (22). Wave 2 is setup, one clean-up fault and one fault on Home (8), wave 3 the projects and the next repairs (11), wave 4 later (93). The first six stop our daily use.
 
@@ -278,7 +278,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 
 ### Project: Look and layout (wave 2)
 
-The owner wants Sindri to look better, with pages in a clearer order. Clawban is the reference for the design, under the rule for new features in [the protocol](../protocol.md). The project has no issue number and no cards yet. The cards follow after the owner's yes to the pictures.
+The owner wants Sindri to look better, with pages in a clearer order. Clawban is the reference for the design, under the rule for new features in [the protocol](../protocol.md). The issue is [#6076](https://github.com/jthorare/agentic-workflow/issues/6076), and the cards are W30 to W38. The owner approved the look on 2026-12-23: [a calm card](mockups/14-calm-card.png), [the top line](mockups/15-board-top-line.png), [the question form](mockups/16-question-form.png), [plain columns](mockups/17-plain-columns.png) and [the waiting list on every page](mockups/09-waiting-list.png). Only W36, the review page, still needs its own picture.
 
 1. **A shared base first.** One type scale, one set of spacings, one kind of chip, and one way to show empty, loading and error. It builds on `docs/sindri/DESIGN.md`.
 2. **Then single pages.** Each page takes the base. No page gets its own sizes or chips.
@@ -305,9 +305,11 @@ Wave 4 is 93 issues in the shared list: [all open issues of the work team](https
 
 ## Forty-one cards; the real board comes first, then what stops daily use
 
-The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W17 to W41 are not in the picture below. Keys: card 1 is W1, and so on.
+The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W19 to W41 are in the second picture, without W21, W24 and W25. W17 and W18 are in none. Keys: card 1 is W1, and so on.
 
 ![The order of the PRs and what waits for the linux team](diagrams/pr-dag.svg)
+
+![The order of the later cards, W19 to W41](diagrams/pr-dag-later.svg)
 
 ### Start · Finish what is open
 
@@ -360,7 +362,7 @@ after linux L4
 
 ### Daily · Easy to read
 
-the owner hasn't approved these pictures yet
+#6076; only W36 still needs a picture
 
 - [One set of buttons and one chip](prs/pr-30.md): Every button is a main, plain or icon button, and every small label is the same chip Rollback: revert; each page has its own styles again
 - [Waiting, empty and broken look the same](prs/pr-31.md): Each page shows one kind of loading, empty and failed state, and failed always has a button Rollback: revert; the pages show their old text
@@ -419,7 +421,7 @@ The design of each is in [clawban.md](../clawban.md), with the changes to W7, W1
 2. W26, W27, W28 and W29 are the missions, in that order. They start after linux L48.
 3. How it looks: first the shared buttons, chips and states (W30, W31). After W6 the calm card and the board's top line (W32, W33). Then W34, W36, W37 and W38. There is no W35.
 4. Pages that an agent draws: W39 after linux L51, then W40 and W41.
-5. **The owner hasn't approved these pictures yet:** W10's form, W20, W22 to W25, W30 to W34, W36 to W40. [The proposal](proposals/look.html) has drawings for W10, W20 and W32 to W34. Build no screen of them before the yes. The server parts may start.
+5. **Pictures:** all are approved, except those of W36, W39 and W40. Build no screen of those three before the owner's yes. W30, W31, W37 and W38 follow the approved look and need none first.
 
 ### Two sweeps at the end
 
@@ -481,9 +483,11 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 | The Mate takes a sentence for an answer | the choice must exist, approvals need the button, and the card keeps the sentence |
 | A merge alone breaks main | the exact version is built with the newest main; after a break the board asks again |
 
-## No open question for the owner
+## One open question for the owner
 
-The owner answered all questions on 2026-12-23, also the one of #5222: a board that is set to merge alone may take its pull requests out of draft itself (W11). One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
+**Pages that an agent draws: only blocks, or also small programs?** (W39) The team's pick: only blocks, such as text, tables, checklists and diagrams. Then nothing in a page can run, call out, or reach Sindri's key. The app also needs no built-in browser. The price: an agent can't show you a small program as a page, such as a form that calculates. Clawban allows such pages and keeps them in a closed browser window. W39 starts after linux L51, so nothing waits for the answer today.
+
+The owner answered all other questions on 2026-12-23, also the one of #5222: a board that is set to merge alone may take its pull requests out of draft itself (W11). One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
 
 ## Decisions of the owner that we build on
 
@@ -513,7 +517,11 @@ No keys A good version is a plain git tag of linux. Nobody signs anything.
 
 Merge alone A board or card set to merge alone takes its pull request out of draft itself, after all checks passed (#5222).
 
-Pictures 01 to 08 and [the review without GitHub](mockups/review-pull-request.png)  are approved and may be built as drawn.
+Pictures 01 to 17 and [the review without GitHub](mockups/review-pull-request.png) are approved and may be built as drawn. The tops of the columns are plain, as in [17](mockups/17-plain-columns.png), also where an earlier picture has colours.
+
+Merge yes For a merge only the owner's own yes counts, in the app or on the paired phone. The answer of an agent session never does (W11).
+
+Home opens as the list of what waits, for everybody (W20).
 
 Lead Shipped, for this repo, means that a good version of linux holds the commit. The lead decided this, not the owner.
 

@@ -1,4 +1,5 @@
 # DRAFT. Checked only with `sindri wf validate`. Never created, activated or run.
+# Don't activate it before the first part of work W11 is on main: until then an agent session can say yes to the merge.
 # `app` and `/path/to/checkout` are placeholders. The shared board fills in its settings `repo` and `gate.command` (work W3).
 # Runs on the linux computer only. The label `main:red` exists. The full run that sets it on an issue comes with linux L6.
 # OWNER/REPO, OWNER_LOGIN and the connection github:work are placeholders.
@@ -189,7 +190,7 @@ nodes:
     title: Not merged
     config:
       title: "Not merged"
-      body: "{{repair.pr}} stays open. The run page shows which step stopped, and why."
+      body: "{{repair.pr}} stays open, and may be out of draft now. The run page shows which step stopped, and why."
 edges:
   - from: opened
     to: look
