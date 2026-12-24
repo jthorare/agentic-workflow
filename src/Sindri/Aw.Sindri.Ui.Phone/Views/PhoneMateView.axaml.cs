@@ -15,6 +15,7 @@ internal sealed partial class PhoneMateView : UserControl
     private const double Wide = 700;
 
     private bool _held;
+    private (Button Button, double Top)? _tapped;
     private TopLevel? _window;
 
     public PhoneMateView()
@@ -25,6 +26,9 @@ internal sealed partial class PhoneMateView : UserControl
         AddHandler(LostFocusEvent, (_, _) => Typing());
         SizeChanged += (_, _) => Measured();
         DataContextChanged += (_, _) => Measured();
+        Head.AddHandler(Button.ClickEvent, OnHeadClick);
+        Head.AddHandler(PointerPressedEvent, (_, _) => _tapped = null, RoutingStrategies.Tunnel);
+        Head.LayoutUpdated += (_, _) => KeepPlace();
     }
 
     /// <inheritdoc />
@@ -72,8 +76,40 @@ internal sealed partial class PhoneMateView : UserControl
         Dispatcher.UIThread.Post(Typing);
     }
 
+    // why: only a page that scrolls has a place to lose; the click comes before the command changes the page
+    private void OnHeadClick(object? sender, RoutedEventArgs e) =>
+        _tapped = e.Source is Button button && Head.Extent.Height > Head.Viewport.Height && button.TranslatePoint(default, Head) is { } at ? (button, at.Y) : null;
+
+    // why: "Checking…" is shorter than what it replaces, so the page would jump to its top, and the answer would leave it there. The button
+    // that was tapped stays where the finger found it, until the look ends or a person moves the page.
+    private void KeepPlace()
+    {
+        if (_tapped is not { } tapped)
+        {
+            return;
+        }
+
+        if (DataContext is not MateTab tab || !tapped.Button.IsEffectivelyVisible || tapped.Button.TranslatePoint(default, Head) is not { } now)
+        {
+            _tapped = null;
+            return;
+        }
+
+        var top = Math.Clamp(Head.Offset.Y + now.Y - tapped.Top, 0, Math.Max(0, Head.Extent.Height - Head.Viewport.Height));
+        if (Math.Abs(top - Head.Offset.Y) > 0.5)
+        {
+            Head.Offset = new Vector(Head.Offset.X, top);
+        }
+        else if (!tab.Mate.IsChecking)
+        {
+            _tapped = null;
+        }
+    }
+
     private void Measured()
     {
+        // why: the grid's row asks the head how tall it wants to be, and only a limit makes it scroll there
+        Head.MaxHeight = Bounds.Height > 0 ? Bounds.Height : double.PositiveInfinity;
         if (Bounds.Width > 0 && DataContext is MateTab tab)
         {
             tab.IsWide = Bounds.Width >= Wide;

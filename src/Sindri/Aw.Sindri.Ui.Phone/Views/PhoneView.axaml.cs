@@ -19,6 +19,8 @@ internal sealed partial class PhoneView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnReturn);
+        AddHandler(GotFocusEvent, (_, _) => Composing());
+        AddHandler(LostFocusEvent, (_, _) => Composing());
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
@@ -116,9 +118,19 @@ internal sealed partial class PhoneView : UserControl
 
         // HomeView hides its tab bar under this class, so it follows the keyboard alone and no touch.
         Classes.Set("typing", keyboard > 0);
+        Composing();
 
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
         KeepInView();
+    }
+
+    // HomeView shows "Hide keyboard" under this class: the keyboard is up for a box marked "compose", where Return makes a new line.
+    // Where Send stands under the box, as at the largest text, the keyboard leaves no line to type in unless the computer's row goes too.
+    private void Composing()
+    {
+        var composing = Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && box.Classes.Contains("compose");
+        Classes.Set("composing", composing);
+        Classes.Set("cramped", composing && this.GetVisualDescendants().OfType<BoxRow>().Any(static r => r.IsUnder));
     }
 
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.

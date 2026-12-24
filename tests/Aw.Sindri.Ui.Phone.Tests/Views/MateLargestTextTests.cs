@@ -49,6 +49,8 @@ public sealed class MateLargestTextTests
             var button = Named(window, words);
             button.BringIntoView();
             Dispatcher.UIThread.RunJobs();
+            // why: a hit test reads the last frame drawn
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             var area = Area(button, window);
             var hit = window.InputHitTest(area.Center) as Visual;
             Assert.True(hit is not null && (hit == button || button.IsVisualAncestorOf(hit)), $"{words} is at {area}, and a finger there finds {hit}");
@@ -86,11 +88,10 @@ public sealed class MateLargestTextTests
 
         Assert.Equal("Check again", button.Content as string);
         AssertInReach(button, shown.Window);
-        if (text > 1)
-        {
-            // why: only a page that scrolls has a place to lose; at the default size nothing is held still
-            Assert.InRange(Area(button, shown.Window).Top, before - 1, before + 1);
-        }
+        // why: only a page that scrolls has a place to lose; at the default size nothing is held still. An answer shorter than what it replaces
+        // leaves less to scroll, and then the page stays at its end.
+        var top = Area(button, shown.Window).Top;
+        Assert.True(text <= 1 || Math.Abs(top - before) <= 1 || side.Offset.Y >= side.Extent.Height - side.Viewport.Height - 0.5, string.Create(CultureInfo.InvariantCulture, $"the button was at {before} and is at {top}, the page at {side.Offset.Y} of {side.Extent.Height - side.Viewport.Height}"));
     });
 
     [Theory]
@@ -124,6 +125,28 @@ public sealed class MateLargestTextTests
 
         var send = Named(window, "Send");
         Assert.True(Area(send, window).Bottom <= (678 * (1 - Keyboard)) + 0.5 && send.Bounds.Height >= 44, $"Send is at {Area(send, window)}");
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Poses))]
+    public Task The_empty_box_shows_its_whole_hint_above_the_keyboard(bool open, double text) => OnUi(text, () =>
+    {
+        var (window, view) = Open("9-mate", open);
+        var box = Box(window);
+        Assert.True(box.Focus());
+        Keys(view, open: true);
+
+        AssertHint(window, open, text);
+        Assert.True(Area(Named(window, "Send"), window).Bottom <= (window.Height * (1 - Keyboard)) + 0.5, "Send is under the keyboard");
+        if (text <= 1)
+        {
+            // why: at the default size the computer and the Mate's buttons stay while somebody types
+            _ = Named(window, "Terminal");
+        }
+
+        Keys(view, open: false);
+        _ = Named(window, "Terminal");
         window.Close();
     });
 
@@ -202,7 +225,7 @@ public sealed class MateLargestTextTests
         else if (!open)
         {
             Assert.True(button.Top >= within.Bottom, $"Send is at {button}, the box at {within}");
-            Assert.Equal(window.Width - 32, within.Width, 0.5);
+            Assert.Equal(box.FindAncestorOfType<MateChatView>()!.Bounds.Width - 32, within.Width, 0.5);
         }
     }
 
