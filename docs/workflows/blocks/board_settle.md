@@ -36,7 +36,7 @@ The step never forces a removal. A worktree stays in these cases, and the card s
 - Somebody locked it with `git worktree lock`.
 - A workflow run made it, and it is on a branch that run did not make. Somebody uses it for other work.
 - A workflow run made it, and its folder name fits more than one run while its branch fits none.
-- A workflow run made it, and it holds a file that git ignores, such as a `.env` or an agent's report. Files in build folders (`bin`, `obj`, `artifacts`, `node_modules`, `dist`, `build`, `coverage` and a few more) don't count, and neither do links.
+- It holds a file that git ignores, such as a `.env` or an agent's report. Files in build folders (`bin`, `obj`, `artifacts`, `node_modules`, `dist`, `build`, `coverage` and a few more) don't count, and neither do links.
 
 The step leaves out the worktrees of the run it belongs to. It does not follow a link in `.claude/worktrees` to a folder elsewhere.
 

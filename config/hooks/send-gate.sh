@@ -128,53 +128,84 @@ if [ -n "${AW_META_LANE:-}" ] && [ -n "$TO" ]; then
   case "$TO" in main|team-lead|"$META_LANE") allow ;; esac
 fi
 
-JUDGE_INPUT="$(jq -nc --rawfile text <(printf '%s' "$MESSAGE") --arg sk "$SENDER_KIND" '{text: $text, senderKind: $sk}')"
-JUDGE_INPUT="$(aw_images_attach "$JUDGE_INPUT" "$(aw_image_paths "$MESSAGE" send-gate)")"
-JUDGE_OUT="$(printf '%s' "$JUDGE_INPUT" | AW_SESSION_ID="$SESSION_ID" judge wake-gate 2>/dev/null)" || { failopen "judge-exit-$?"; allow; }
-DECISION="$(printf '%s' "$JUDGE_OUT" | jq -r '.decision // empty' 2>/dev/null)" || { failopen judge-output-unparsable; allow; }
-[ -n "$DECISION" ] || { failopen judge-decision-missing; allow; }
+# What is queued stays its sender's (#6139): the main session has a null agentType. An unnamed subagent is told apart by
+# its agent_id too, because several share one type. A teammate's name is unique, so its id doesn't matter.
+SENDER_ID=""
+[ "$SENDER_KIND" = "subagent" ] && SENDER_ID="$(printf '%s' "$input" | jq -r '.agent_id // empty' 2>/dev/null)"
+# The jq test for "queued by this sender for this recipient" (items from before recipients were recorded have no `to`).
+MINE='(.agentType == (if $me == "" then null else $me end)) and (.to == null or .to == $to) and ($id == "" or .agentId == null or .agentId == $id)'
+
+# Two kinds of message are never judged (#6139), so they are never queued:
+# - one that asks for something: ACTION, a verdict, a blocking finding, a question, or "stop" / "do not" / "don't" at the
+#   start of a sentence. The judge and the debounce below held such messages back.
+# - one the sender insists on: the same text is already queued, or outbox-flush.sh has asked for this queue (`held`).
+FORCE=""
+if grep -qE '(^|[^A-Za-z])(ACTION|BLOCKING|BLOCKER|VERDICT)([^A-Za-z]|$)|\?["'"'"')]?([[:space:]]|$)' <<< "$MESSAGE" \
+  || grep -qiE '(^|[^A-Za-z])(verdict|blocking|changes requested|request changes)([^A-Za-z]|$)|(^[[:space:]]*|[.!:][[:space:]]+)(stop|do not|don'"'"'t)[[:space:]]' <<< "$MESSAGE"; then
+  FORCE=1
+elif [ -s "$OUTBOX_FILE" ] && [ -n "$(jq -r --arg to "$TO" --arg me "$AGENT_TYPE" --arg id "$SENDER_ID" --rawfile m <(printf '%s' "$MESSAGE") \
+    "select($MINE and (.held == true or .text == \$m)) | \"y\"" "$OUTBOX_FILE" 2>/dev/null)" ]; then
+  FORCE=1
+fi
+
+if [ -n "$FORCE" ]; then
+  JUDGE_OUT='{"reason_code":"pre-rule"}'
+  DECISION=send
+else
+  JUDGE_INPUT="$(jq -nc --rawfile text <(printf '%s' "$MESSAGE") --arg sk "$SENDER_KIND" '{text: $text, senderKind: $sk}')"
+  JUDGE_INPUT="$(aw_images_attach "$JUDGE_INPUT" "$(aw_image_paths "$MESSAGE" send-gate)")"
+  JUDGE_OUT="$(printf '%s' "$JUDGE_INPUT" | AW_SESSION_ID="$SESSION_ID" judge wake-gate 2>/dev/null)" || { failopen "judge-exit-$?"; allow; }
+  DECISION="$(printf '%s' "$JUDGE_OUT" | jq -r '.decision // empty' 2>/dev/null)" || { failopen judge-output-unparsable; allow; }
+  [ -n "$DECISION" ] || { failopen judge-decision-missing; allow; }
+fi
 
 # Burst debounce (packet judge-gate-calibration PR 2): a model-classified send to the same recipient within
-# AW_SEND_GATE_DEBOUNCE_SEC (default 90; 0 turns it off) of the last allowed send is queued like a batch item and rides along
-# on the next real send. A pre-rule send (an explicit blocker or decision request) never waits. Per session and recipient.
+# AW_SEND_GATE_DEBOUNCE_SEC (default 90; 0 turns it off) of this sender's last allowed send to it is queued like a batch item and rides along
+# on the next real send. A pre-rule send (an explicit blocker or decision request) never waits. Per session, sender and recipient (#6139).
 DEBOUNCE_SEC="${AW_SEND_GATE_DEBOUNCE_SEC:-90}"
 case "$DEBOUNCE_SEC" in '' | *[!0-9]*) DEBOUNCE_SEC=90 ;; esac
 DEBOUNCE_FILE="$OUTBOX_DIR/$SESSION_ID.debounce.json"
 NOW_EPOCH="$(date +%s)"
+DEBOUNCE_KEY="$AGENT_TYPE/$SENDER_ID>$TO"
 if [ "$DECISION" = "send" ] && [ "$DEBOUNCE_SEC" -gt 0 ]; then
   REASON_CODE="$(printf '%s' "$JUDGE_OUT" | jq -r '.reason_code // .reasonCode // empty' 2>/dev/null || true)"
   if [ "$REASON_CODE" != "pre-rule" ] && [ -s "$DEBOUNCE_FILE" ]; then
-    LAST_SEND="$(jq -r --arg to "$TO" '.[$to] // empty' "$DEBOUNCE_FILE" 2>/dev/null || true)"
+    LAST_SEND="$(jq -r --arg k "$DEBOUNCE_KEY" '.[$k] // empty' "$DEBOUNCE_FILE" 2>/dev/null || true)"
     case "$LAST_SEND" in '' | *[!0-9]*) ;; *) [ "${#LAST_SEND}" -le 12 ] && [ "$((10#$LAST_SEND))" -le "$NOW_EPOCH" ] && [ $((NOW_EPOCH - 10#$LAST_SEND)) -lt "$DEBOUNCE_SEC" ] && DECISION=batch ;; esac
   fi
 fi
 
 case "$DECISION" in
   send)
-    # Record when this recipient last got a send, for the debounce above. Under the outbox lock (RF-4, taken on its own here); a lock we
+    # Record when this sender last sent to this recipient, for the debounce above. Under the outbox lock (RF-4, taken on its own here); a lock we
     # can't take skips the record, which only means the next send isn't debounced.
     if [ "$DEBOUNCE_SEC" -gt 0 ] && acquire_lock "$LOCK_DIR" 5; then
-      { jq -c --arg to "$TO" --argjson ts "$NOW_EPOCH" '(if type == "object" then . else {} end) | .[$to] = $ts' "$DEBOUNCE_FILE" 2>/dev/null || jq -nc --arg to "$TO" --argjson ts "$NOW_EPOCH" '{($to): $ts}'; } > "$DEBOUNCE_FILE.tmp" 2>/dev/null && mv "$DEBOUNCE_FILE.tmp" "$DEBOUNCE_FILE" 2>/dev/null
+      { jq -c --arg k "$DEBOUNCE_KEY" --argjson ts "$NOW_EPOCH" '(if type == "object" then . else {} end) | .[$k] = $ts' "$DEBOUNCE_FILE" 2>/dev/null || jq -nc --arg k "$DEBOUNCE_KEY" --argjson ts "$NOW_EPOCH" '{($k): $ts}'; } > "$DEBOUNCE_FILE.tmp" 2>/dev/null && mv "$DEBOUNCE_FILE.tmp" "$DEBOUNCE_FILE" 2>/dev/null
       release_lock "$LOCK_DIR"
     fi
     # RF-4: mkdir-based lock around the read-then-rewrite (no flock on macOS).
     if acquire_lock "$LOCK_DIR" 5; then
       if [ -s "$OUTBOX_FILE" ]; then
-        # Classify every queued item: mine (queued for this recipient, or from before items recorded one), other
-        # (queued for a different recipient: kept for its own send, never merged here). Nothing expires (q93 JG-10).
+        # Classify every queued item: mine (queued by this sender for this recipient), other (another sender's or
+        # recipient's: kept for its own send, never merged here). Nothing expires (q93 JG-10).
         # A queue that doesn't parse leaves the file untouched and the original send goes through (fail open).
-        if CLASSIFIED="$(jq -c --arg to "$TO" \
-            'if (.to == null or .to == $to) then {k:"mine",e:.} else {k:"other",e:.} end' \
+        if CLASSIFIED="$(jq -c --arg to "$TO" --arg me "$AGENT_TYPE" --arg id "$SENDER_ID" \
+            "if $MINE then {k:\"mine\",e:.} else {k:\"other\",e:.} end" \
             "$OUTBOX_FILE" 2>/dev/null)"; then
           OTHERS="$(printf '%s\n' "$CLASSIFIED" | jq -c 'select(.k == "other") | .e' 2>/dev/null)"
           FRESH="$(printf '%s\n' "$CLASSIFIED" | jq -c 'select(.k == "mine") | .e' 2>/dev/null)"
           if [ -n "$OTHERS" ]; then printf '%s\n' "$OTHERS" > "$OUTBOX_FILE"; else : > "$OUTBOX_FILE"; fi
           release_lock "$LOCK_DIR"
           if [ -n "$FRESH" ]; then
-            DIGEST="$(printf '%s\n' "$FRESH" | jq -r '.text' | paste -sd'; ' -)"
-            allow "$MESSAGE
+            # A queued text that this message already carries is not repeated.
+            DIGEST="$(printf '%s\n' "$FRESH" | jq -rs --rawfile m <(printf '%s' "$MESSAGE") \
+              '[.[].text | . as $t | select($t != $m and (($t | length) < 40 or ($m | contains($t) | not)))] | unique_by(.) | map("- " + .) | join("\n")')"
+            SENDER_NAME="$AGENT_TYPE"
+            [ -n "$SENDER_NAME" ] || SENDER_NAME="the main session"
+            [ -z "$DIGEST" ] || allow "$MESSAGE
 
-[queued progress, now attached]: $DIGEST"
+[queued progress, now attached] from $SENDER_NAME:
+$DIGEST"
           fi
         else
           failopen outbox-unreadable
@@ -191,14 +222,24 @@ case "$DECISION" in
     ;;
   batch|*)
     if acquire_lock "$LOCK_DIR" 5; then
-      jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg agent "$AGENT_TYPE" --arg to "$TO" --rawfile text <(printf '%s' "$MESSAGE") \
-        '{ts: $ts, agentType: (if $agent == "" then null else $agent end), to: (if $to == "" then null else $to end), text: $text}' >> "$OUTBOX_FILE"
+      jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg agent "$AGENT_TYPE" --arg id "$SENDER_ID" --arg to "$TO" --rawfile text <(printf '%s' "$MESSAGE") \
+        '{ts: $ts, agentType: (if $agent == "" then null else $agent end), to: (if $to == "" then null else $to end), text: $text}
+         + (if $id == "" then {} else {agentId: $id} end)' >> "$OUTBOX_FILE"
       release_lock "$LOCK_DIR"
     else
       # Could not take the lock, so the item was not queued: deny-as-queued would lose it. Send it instead.
       failopen outbox-lock-timeout
       allow
     fi
-    deny "Queued: this reads as progress with nothing to act on yet. It'll ride along on your next real send, or flush automatically before you go idle."
+    # Only what is true for this sender: outbox-flush.sh runs when the main session's turn ends and when a teammate goes
+    # idle. Nothing runs it for an unnamed subagent.
+    RECIPIENT="$TO"
+    [ -n "$RECIPIENT" ] || RECIPIENT="that recipient"
+    case "$SENDER_KIND" in
+      main) LATER=", and you're asked once to send it when your turn ends" ;;
+      teammate) LATER=", and you're asked once to send it before you go idle" ;;
+      *) LATER="; nothing else sends it" ;;
+    esac
+    deny "Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to $RECIPIENT$LATER."
     ;;
 esac
