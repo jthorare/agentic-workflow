@@ -14,14 +14,17 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 [Trait("Lane", "integration")]
 public sealed class ReturnOnOneLineTests
 {
-    [Fact]
-    public Task Return_lets_a_one_line_box_go_keeps_its_text_and_a_tap_takes_it_again() => OnUi(() =>
+    // The Duo closed, and open.
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(866, 669)]
+    public Task Return_lets_a_one_line_box_go_keeps_its_text_and_a_tap_takes_it_again(double width, double height) => OnUi(() =>
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var wrong = new List<string>();
         foreach (var fixture in PhoneFixtures.Names)
         {
-            var (window, boxes) = Open(fixture);
+            var (window, boxes) = Open(fixture, width, height);
             foreach (var box in boxes.Where(static b => !b.AcceptsReturn && !IsTerminal(b)))
             {
                 var name = AutomationProperties.GetName(box) ?? string.Empty;
@@ -47,7 +50,11 @@ public sealed class ReturnOnOneLineTests
 
         // why: the loop is only worth something while the sample screens still show these boxes
         Assert.Superset(new HashSet<string>(["Name", "Host", "User", "Port", "The computer's password", "Reply to the agent"], StringComparer.Ordinal), seen);
-        Assert.Contains(seen, static name => name.StartsWith("Your answer", StringComparison.Ordinal));
+        // why: open, only the chosen card stands beside the list, and it takes no typed answer
+        if (width < 700)
+        {
+            Assert.Contains(seen, static name => name.StartsWith("Your answer", StringComparison.Ordinal));
+        }
     });
 
     // The Mate's box sends and stays, and the terminal's box takes Return for the terminal.
@@ -81,11 +88,11 @@ public sealed class ReturnOnOneLineTests
 
     private static bool IsTerminal(TextBox box) => string.Equals(AutomationProperties.GetName(box), "Terminal input", StringComparison.Ordinal);
 
-    private static (Window Window, List<TextBox> Boxes) Open(string fixture)
+    private static (Window Window, List<TextBox> Boxes) Open(string fixture, double width = 381, double height = 678)
     {
         var view = new PhoneView();
         view.Slot.Content = PhoneFixtures.Make(fixture);
-        var window = new Window { Width = 381, Height = 678, Content = view };
+        var window = new Window { Width = width, Height = height, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (window, [.. window.GetVisualDescendants().OfType<TextBox>().Where(static b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled)]);

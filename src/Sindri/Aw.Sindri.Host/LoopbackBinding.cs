@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
-using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Host.Remote;
@@ -87,9 +86,13 @@ internal static class LoopbackBinding
     /// <summary>Copies the Kernel JSON profile into ASP.NET's options (AwJson's options are read-only and can't be assigned).</summary>
     private static void CopyProfile(JsonSerializerOptions target)
     {
-        var profile = AwJson.CreateOptions(SindriJsonContext.Default);
+        var profile = SindriJson.CreateOptions();
         target.TypeInfoResolverChain.Clear();   // AddProblemDetails' post-configure step adds ProblemDetails' context after this runs
-        target.TypeInfoResolverChain.Add(SindriJsonContext.Default);
+        foreach (var context in SindriJson.Contexts)
+        {
+            target.TypeInfoResolverChain.Add(context);
+        }
+
         target.PropertyNamingPolicy = profile.PropertyNamingPolicy;
         target.PropertyNameCaseInsensitive = profile.PropertyNameCaseInsensitive;   // the Web defaults are case-insensitive
         target.NumberHandling = profile.NumberHandling;                             // and read numbers from strings

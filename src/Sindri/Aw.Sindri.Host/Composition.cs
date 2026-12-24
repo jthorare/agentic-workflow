@@ -6,7 +6,6 @@ using Aw.Context.Core;
 using Aw.Context.Core.Models;
 using Aw.Context.Features;
 using Aw.Context.Infrastructure;
-using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
@@ -58,7 +57,7 @@ internal static partial class Composition
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
             .AddSingleton<Endpoints.HandoffRateLimit>().AddSingleton<Endpoints.IHandoffPeer, Endpoints.ConnectionHandoffPeer>()   // where POST /sindri/handoff came from (#2258 PR 12)
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
@@ -116,7 +115,7 @@ internal static partial class Composition
         => services
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddDeferredKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
             .AddSindriClientInfrastructure(environment);
 

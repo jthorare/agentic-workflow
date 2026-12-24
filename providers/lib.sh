@@ -570,7 +570,10 @@ aw_write_provider_registry() {
     rm -f "$tmp"
   else
     mkdir -p "$AW_STATE_ROOT"
-    mv "$tmp" "$registry"
+    if ! mv "$tmp" "$registry"; then
+      echo "  WARN: could not write $registry — leaving it alone" >&2
+      rm -f "$tmp"; config_refused=1; return 0
+    fi
     echo "  provider registry: $registry"
     sed 's/^/    /' "$registry"
   fi

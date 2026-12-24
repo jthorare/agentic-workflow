@@ -49,7 +49,7 @@ internal sealed partial class PhoneView : UserControl
     // changes. A box where Return does something (the Mate's, the terminal's) has marked the key as handled or accepts it.
     private void OnReturn(object? sender, KeyEventArgs e)
     {
-        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Handled: false, Source: TextBox { AcceptsReturn: false } })
+        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Source: TextBox { AcceptsReturn: false } })
         {
             _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
         }
