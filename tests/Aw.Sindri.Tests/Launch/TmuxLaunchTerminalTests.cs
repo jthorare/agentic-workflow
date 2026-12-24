@@ -91,5 +91,29 @@ public sealed class TmuxLaunchTerminalTests : IAsyncDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task A_cut_tail_with_only_blank_rows_below_it_is_not_shown()
+    {
+        var token = "ghp_" + new string('d', 36);
+        var printed = Path.Combine(Path.GetTempPath(), "aw-tail-" + RealTime.NewGuid().ToString("N"));
+        // One row scrolls off the alternate screen: what is left is the rest of the token's line, and nothing under it.
+        var script = $"printf '\\033[?1049h\\033[H%070d{token}\\n' 0; i=0; while [ $i -lt 22 ]; do echo; i=$((i+1)); done; : > '{printed}'; sleep 30";
+        var started = await _host.Start(new HostSession(Name, Path.GetTempPath(), ["sh", "-c", script], new Dictionary<string, string>(StringComparer.Ordinal)) { Size = new HostSize(80, 24) },
+            TimeSpan.FromSeconds(10), Token);
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.Message : null);
+        for (var i = 0; i < 100 && !File.Exists(printed); i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Token);
+        }
+
+        Assert.True(File.Exists(printed));
+        File.Delete(printed);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), Token);   // tmux reads the pane after the script wrote it
+
+        var tail = await new TmuxLaunchTerminal(_host).Tail(_launch, Token);
+
+        Assert.DoesNotContain("dddddddddd", tail ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_launch_with_no_session_has_no_tail() => Assert.Null(await new TmuxLaunchTerminal(_host).Tail(_launch, Token));
 }
