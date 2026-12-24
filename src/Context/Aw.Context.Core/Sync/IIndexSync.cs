@@ -49,7 +49,7 @@ public interface IIndexSync
     public async ValueTask<Result<SourceProgress?>> LinearProgress(ContextScope scope, CancellationToken cancellationToken)
     {
         var rows = await Progress(scope, cancellationToken).ConfigureAwait(false);
-        return rows.IsError ? rows.Error : Results.Success(rows.Value.FirstOrDefault(static p => p.Source == LinearSourceIds.Issues));
+        return rows.IsError ? rows.Error : Kernel.Results.Success(rows.Value.FirstOrDefault(static p => p.Source == LinearSourceIds.Issues));
     }
 
     /// <summary>Where concept synthesis stands, read live from the concept and record stores at call time (nothing is kept between calls).</summary>

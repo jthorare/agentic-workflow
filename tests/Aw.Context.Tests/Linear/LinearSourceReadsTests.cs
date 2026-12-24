@@ -86,7 +86,7 @@ public sealed class LinearSourceReadsTests : IAsyncLifetime
         var projects = await Ask(e => e.Projects(new([]), _world.Scope, Ct));
 
         Assert.Null(before);
-        Assert.NotNull(after);
+        _ = Assert.NotNull(after);
         Assert.Equal(projects.Owner, after);
     }
 
