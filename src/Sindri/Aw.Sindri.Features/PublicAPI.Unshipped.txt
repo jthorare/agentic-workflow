@@ -7034,12 +7034,16 @@ Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Deconstruct(out string! Card, 
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.ReleaseCardReplyRequest(string! Card, string! Reply) -> void
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Reply.get -> string!
 Aw.Sindri.Features.Boards.ReleaseCardReplyRequest.Reply.init -> void
-Aw.Sindri.Features.Boards.ReplyToCardRequest.Deconstruct(out string! Card, out string! Reply, out string! Text, out long ExpectedVersion, out string! ExpectedTarget) -> void
-Aw.Sindri.Features.Boards.ReplyToCardRequest.ReplyToCardRequest(string! Card, string! Reply, string! Text, long ExpectedVersion, string! ExpectedTarget) -> void
+Aw.Sindri.Features.Boards.ReplyToCardRequest.Deconstruct(out string! Card, out string! Reply, out string! Text, out long ExpectedVersion, out string! ExpectedTarget, out System.Collections.Generic.IReadOnlyList<string!>? Accepts) -> void
+Aw.Sindri.Features.Boards.ReplyToCardRequest.ReplyToCardRequest(string! Card, string! Reply, string! Text, long ExpectedVersion, string! ExpectedTarget, System.Collections.Generic.IReadOnlyList<string!>? Accepts = null) -> void
+Aw.Sindri.Features.Boards.ReplyToCardRequest.Accepts.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.Boards.ReplyToCardRequest.Accepts.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.get -> string!
 Aw.Sindri.Features.Boards.ReplyToCardRequest.Reply.init -> void
-Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Outcome) -> void
-Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Outcome) -> void
+Aw.Sindri.Features.Boards.ReplyToCardResponse.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Outcome, out string? Note) -> void
+Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyToCardResponse(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Outcome, string? Note = null) -> void
+Aw.Sindri.Features.Boards.ReplyToCardResponse.Note.get -> string?
+Aw.Sindri.Features.Boards.ReplyToCardResponse.Note.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest!
