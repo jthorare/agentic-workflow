@@ -265,7 +265,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
     private void ApplyOnCall(LinearTriageOnCall onCall)
     {
         OnCallEnabled = onCall.Enabled;
-        var who = string.IsNullOrWhiteSpace(onCall.AssigneeName) ? "you" : onCall.AssigneeName;
+        var who = string.IsNullOrWhiteSpace(onCall.AssigneeName) ? "you" : UntrustedText.Line(onCall.AssigneeName);
         var dest = string.IsNullOrWhiteSpace(onCall.DestinationSummary) ? "profile repo" : onCall.DestinationSummary;
         OnCallSummary = onCall.Enabled
             ? $"Watching {who} · auto-starts {onCall.WorkflowSlug} -> {dest} · never auto-merges or auto-closes"

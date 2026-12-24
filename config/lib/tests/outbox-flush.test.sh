@@ -128,6 +128,16 @@ test_an_idle_teammate_is_held_once_for_its_own_message() {
   echo "PASS: test_an_idle_teammate_is_held_once_for_its_own_message"
 }
 
+test_a_broken_line_does_not_hide_the_good_ones() {
+  local outbox; outbox="$(mktemp -d)"
+  { printf 'not json\n'; item "" build-l4 "merge main first"; } > "$outbox/s1.jsonl"
+  flush "$outbox" "$(stop_input false)"
+  [ "$RC" -eq 2 ] || { echo "FAIL: the good item must still hold the lead, got $RC"; exit 1; }
+  case "$ERR" in *"to build-l4: merge main first"*) ;; *) echo "FAIL: expected the good item, got: $ERR"; exit 1 ;; esac
+  [ "$(cat "$outbox/s1.jsonl.bad")" = "not json" ] || { echo "FAIL: the broken line must be set aside"; exit 1; }
+  echo "PASS: test_a_broken_line_does_not_hide_the_good_ones"
+}
+
 test_a_broken_queue_or_missing_lock_lib_lets_the_lead_stop() {
   local outbox d err; outbox="$(mktemp -d)"
   printf 'not json\n' > "$outbox/s1.jsonl"
@@ -143,6 +153,7 @@ test_a_broken_queue_or_missing_lock_lib_lets_the_lead_stop() {
 }
 
 test_the_leads_queued_message_holds_the_turn_once_and_names_the_recipient
+test_a_broken_line_does_not_hide_the_good_ones
 test_a_message_queued_during_the_held_round_holds_once_more
 test_an_idle_teammate_is_held_once_for_its_own_message
 test_a_broken_queue_or_missing_lock_lib_lets_the_lead_stop

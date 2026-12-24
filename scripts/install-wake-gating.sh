@@ -37,7 +37,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     # queued items — an item still in outbox/*.jsonl means an orchestrator is
     # relying on it to be flushed; deleting it out from under that would lose
     # real progress, not just tear down a hook.
-    QUEUED_FILES="$(find "$OUTBOX_DIR" -maxdepth 1 -name '*.jsonl' ! -name 'expired.jsonl' ! -empty 2>/dev/null)"
+    QUEUED_FILES="$(find "$OUTBOX_DIR" -maxdepth 1 \( -name '*.jsonl' -o -name '*.jsonl.bad' \) ! -name 'expired.jsonl' ! -empty 2>/dev/null)"
     if [ -n "$QUEUED_FILES" ]; then
       echo "  wake-gating: WARN: $OUTBOX_DIR has queued items, leaving it in place:"
       printf '    %s\n' $QUEUED_FILES
@@ -53,7 +53,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     echo "  wake-gating: removed $TEAMMATE_NAMES_FILE"
   fi
 
-  for lib in locks.sh heavy-config.sh; do
+  for lib in locks.sh heavy-config.sh outbox.sh; do
     if [ -f "$HOOKS_DIR/lib/$lib" ]; then
       rm "$HOOKS_DIR/lib/$lib"
       echo "  wake-gating: removed $HOOKS_DIR/lib/$lib"
@@ -84,6 +84,7 @@ mkdir -p "$HOOKS_DIR"
 mkdir -p "$HOOKS_DIR/lib"
 cp "$ROOT/config/lib/locks.sh" "$HOOKS_DIR/lib/locks.sh"
 cp "$ROOT/config/lib/heavy-config.sh" "$HOOKS_DIR/lib/heavy-config.sh"   # locks.sh sources it from its own folder
+cp "$ROOT/config/lib/outbox.sh" "$HOOKS_DIR/lib/outbox.sh"
 aw_install_failopen_lib "$HOOKS_DIR"
 
 cp "$ROOT/config/hooks/send-gate.sh" "$HOOKS_DIR/send-gate.sh"
