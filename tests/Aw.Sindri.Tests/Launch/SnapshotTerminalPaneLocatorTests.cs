@@ -65,6 +65,22 @@ public sealed class SnapshotTerminalPaneLocatorTests
         Assert.Equal(expected, found.Match(static _ => string.Empty, static error => error.Code));
     }
 
+    [Theory]
+    [InlineData(true, "SND-AGENT-020")]
+    [InlineData(false, "SND-AGENT-015")]
+    public async Task A_listed_tmux_session_with_no_pane_after_a_slow_scan_is_not_said_to_have_none(bool tmuxFailed, string expected)
+    {
+        var snapshot = new InMemorySessionSnapshot();
+        snapshot.Publish(new SessionSnapshot(
+            [Observed("owners", new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/tmux-1000/default", "default", Session: null, Pane: null) })],
+            [], tmuxFailed ? [new SessionProblem("tmux", "SND-SESSION-003", "it was late")] : [], KnownInstants.Epoch));
+        var locator = new SnapshotTerminalPaneLocator(snapshot, new TmuxHostOptions());
+
+        var found = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From("owners")), Token);
+
+        Assert.Equal(expected, found.Match(static _ => string.Empty, static error => error.Code));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_launch_is_started_by_Sindri_and_a_session_the_owner_opened_is_not()
     {
