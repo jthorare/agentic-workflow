@@ -52,6 +52,30 @@ internal static class BoardText
         return visible ? kept.ToString() : string.Empty;
     }
 
+    /// <summary>
+    /// <see cref="Clean"/> for text of several lines, such as a question that holds a whole plan: each line is cleaned on its own and keeps its leading spaces, and empty lines in a row become one.
+    /// </summary>
+    /// <param name="text">The text as served.</param>
+    /// <returns>The text to draw; empty for null and for text with nothing visible in it.</returns>
+    internal static string CleanLines(string? text)
+    {
+        var lines = new List<string>();
+        foreach (var line in (text ?? string.Empty).ReplaceLineEndings("\n").Split('\n'))
+        {
+            var clean = Clean(line);
+            if (clean.Length > 0)
+            {
+                lines.Add(new string(' ', line.Length - line.TrimStart(' ').Length) + clean);
+            }
+            else if (lines is [.., { Length: > 0 }])
+            {
+                lines.Add(string.Empty);
+            }
+        }
+
+        return string.Join('\n', lines).TrimEnd('\n');
+    }
+
     /// <summary>The link as one the app may open: absolute and https.</summary>
     /// <param name="url">The link as served.</param>
     /// <returns>The link, or null when it is missing, relative or of any other scheme (http, file, javascript, a custom app scheme).</returns>
