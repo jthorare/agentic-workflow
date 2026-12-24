@@ -34,7 +34,8 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
             return stopped.Error;
         }
 
-        var launches = await Launches(source.Id, from, cancellationToken).ConfigureAwait(false);
+        var origin = WorkflowRunId.From(RerunTrigger.OriginOf(source, fromNode));
+        var launches = await Launches(source, origin, from, cancellationToken).ConfigureAwait(false);
         if (launches.IsError)
         {
             return launches.Error;
@@ -45,10 +46,9 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
             return SindriErrors.GraphContinueRefused.With(unended);
         }
 
-        var origin = WorkflowRunId.From(RerunTrigger.OriginOf(source, fromNode));
         return await Occupied(source.WorkflowId, origin, fromNode, launches.Value, cancellationToken).ConfigureAwait(false) is { } refused
             ? refused
-            : new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value };
+            : new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value, ["sessions"] = new JsonArray([.. launches.Value.Select(static l => (JsonNode?)JsonValue.Create(l.Value))]) };
     }
 
     // why: another run that continues the step, or the earlier session itself, may still hold the worktree
@@ -82,23 +82,35 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         return null;
     }
 
-    // why: a step may have finished under another session than its first: after a switch to another agent, or after a timer fired
-    private async ValueTask<Result<IReadOnlyList<LaunchId>>> Launches(WorkflowRunId run, NodeId node, CancellationToken cancellationToken)
+    // why: each run that had the step, the source, the origin and every earlier continuation, had sessions on the same worktree; a step may
+    // also have finished under another session than its first, after a switch to another agent or after a timer fired
+    private async ValueTask<Result<IReadOnlyList<LaunchId>>> Launches(WorkflowRun source, WorkflowRunId origin, NodeId node, CancellationToken cancellationToken)
     {
-        var address = NodeRunAddress.Of(run, node);
-        List<LaunchId> launches = [address.Launch(), address.PivotLaunch()];
-        if (timers is null)
+        var all = await runs.Recent(source.WorkflowId, 0, int.MaxValue, cancellationToken).ConfigureAwait(false);
+        if (all.IsError)
         {
-            return launches;
+            return all.Error;
         }
 
-        var armed = await timers.OfRun(run, cancellationToken).ConfigureAwait(false);
-        if (armed.IsError)
+        List<LaunchId> launches = [];
+        foreach (var run in all.Value.Where(r => RerunTrigger.Continues(r, origin, node.Value)).Select(static r => r.Id).Append(origin).Append(source.Id).Distinct())
         {
-            return armed.Error;
+            var address = NodeRunAddress.Of(run, node);
+            launches.AddRange([address.Launch(), address.PivotLaunch()]);
+            if (timers is null)
+            {
+                continue;
+            }
+
+            var armed = await timers.OfRun(run, cancellationToken).ConfigureAwait(false);
+            if (armed.IsError)
+            {
+                return armed.Error;
+            }
+
+            launches.AddRange(armed.Value.Where(t => t.Node == node && t.ItemIndex == 0).Select(t => address.FollowUp(t.Id)));
         }
 
-        launches.AddRange(armed.Value.Where(t => t.Node == node && t.ItemIndex == 0).Select(t => address.FollowUp(t.Id)));
         return launches;
     }
 
@@ -129,6 +141,11 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         }
 
         var row = rows.Value.FirstOrDefault(r => r.NodeId == from && r.ItemIndex == 0);
+        if (row is { Status: NodeRunStatus.Failed, Error: { } asked } && asked.StartsWith("waiting:", StringComparison.Ordinal))
+        {
+            return SindriErrors.GraphContinueRefused.With($"'{fromNode}' ended waiting on you, which a continue can't carry: answer what it asks, then run the step again");
+        }
+
         return row is { Status: NodeRunStatus.Failed, Error: { } error } && Array.Exists(_continuable, prefix => error.StartsWith(prefix, StringComparison.Ordinal))
             ? error
             : SindriErrors.GraphContinueRefused.With($"'{fromNode}' was not interrupted, lost or idle in '{source.Id.Value}'");

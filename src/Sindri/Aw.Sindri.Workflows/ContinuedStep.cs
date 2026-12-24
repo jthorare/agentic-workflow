@@ -11,6 +11,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="Previous">What the earlier step ended with, including a saved question.</param>
 internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
 {
+    /// <summary>Every session the step had, as the rerun found them; empty reads as the origin's first and switched sessions.</summary>
+    public IReadOnlyList<LaunchId> Sessions { get; init; } = [];
+
     /// <summary>Reads it from the run's trigger: set only for the step the continuing re-run started from.</summary>
     /// <param name="trigger">The run's trigger.</param>
     /// <param name="node">The node about to launch.</param>
@@ -32,8 +35,13 @@ internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
         trigger["continue"] is JsonObject saved
         && string.Equals(trigger["fromNode"]?.ToString(), node.Value, StringComparison.Ordinal)
         && WorkflowRunId.TryFrom(saved["origin"]?.ToString() ?? string.Empty, out var origin)
-            ? new ContinuedStep(NodeRunAddress.Of(origin, node), saved["previous"]?.ToString() ?? string.Empty)
+            ? new ContinuedStep(NodeRunAddress.Of(origin, node), saved["previous"]?.ToString() ?? string.Empty) { Sessions = SessionsOf(saved) }
             : null;
+
+    private static List<LaunchId> SessionsOf(JsonObject saved) =>
+        saved["sessions"] is JsonArray ids
+            ? [.. ids.Select(static id => LaunchId.TryFrom(id?.ToString() ?? string.Empty, out var launch) ? launch : (LaunchId?)null).OfType<LaunchId>()]
+            : [];
 
     /// <summary>The same launch on the earlier worktree and branch, told to finish and not to start over.</summary>
     /// <param name="request">The launch a fresh run of the step would make.</param>
@@ -55,6 +63,7 @@ internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
         return request with
         {
             Continues = Origin,
+            EarlierSessions = Sessions.Count > 0 ? Sessions : [Origin.Launch(), Origin.PivotLaunch()],
             Worktree = worktree,
             Step = step is null ? null : step with { Brief = step.Brief + note, Policy = step.Policy is { } policy ? policy with { WritablePath = worktree } : null },
             Task = request.Task is { } task ? task with { Brief = task.Brief + note } : null,
