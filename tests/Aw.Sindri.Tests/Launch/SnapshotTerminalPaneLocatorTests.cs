@@ -29,12 +29,40 @@ public sealed class SnapshotTerminalPaneLocatorTests
     [Fact, Trait("Lane", "unit")]
     public async Task Invalid_snd_prefix_does_not_bypass_snapshot_lookup()
     {
-        var locator = new SnapshotTerminalPaneLocator(new InMemorySessionSnapshot(), new TmuxHostOptions());
+        var snapshot = new InMemorySessionSnapshot();
+        snapshot.Publish(new SessionSnapshot([], [], [], KnownInstants.Epoch));
+        var locator = new SnapshotTerminalPaneLocator(snapshot, new TmuxHostOptions());
 
         var found = await locator.Find(new SessionRef(AgentId.From("antigravity"), SessionId.From("snd-not-a-launch-id")), Token);
 
         Assert.True(found.IsError);
         Assert.Equal("SND-AGENT-016", found.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Before_the_first_scan_has_finished_a_session_is_not_said_to_be_gone()
+    {
+        var locator = new SnapshotTerminalPaneLocator(new InMemorySessionSnapshot(), new TmuxHostOptions());
+
+        var found = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From("owners")), Token);
+
+        Assert.Equal("SND-AGENT-020", found.Match(static _ => string.Empty, static error => error.Code));
+    }
+
+    [Theory]
+    [InlineData("tmux", "SND-SESSION-003", "SND-AGENT-020")]
+    [InlineData("processes", "SND-SESSION-003", "SND-AGENT-020")]
+    [InlineData("collector", "SND-SESSION-002", "SND-AGENT-020")]
+    [InlineData("fleet-states", "SND-SESSION-003", "SND-AGENT-016")]
+    public async Task A_scan_that_could_not_look_does_not_prove_a_session_gone(string source, string problem, string expected)
+    {
+        var snapshot = new InMemorySessionSnapshot();
+        snapshot.Publish(new SessionSnapshot([], [], [new SessionProblem(source, problem, "it failed")], KnownInstants.Epoch));
+        var locator = new SnapshotTerminalPaneLocator(snapshot, new TmuxHostOptions());
+
+        var found = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From("owners")), Token);
+
+        Assert.Equal(expected, found.Match(static _ => string.Empty, static error => error.Code));
     }
 
     [Fact, Trait("Lane", "unit")]
