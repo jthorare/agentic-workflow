@@ -81,7 +81,7 @@ public sealed class WorktreeUnfinishedEdgeTests
         await TempGitRepo.GitIn(tree.Path, "bisect", "start");
         var warnings = new List<string>();
 
-        await LaunchWorktree.Remove(rig.Repo.Path, tree.Path, warnings.Add);
+        await LaunchWorktree.Remove(tree.Path, warnings.Add);
 
         Assert.True(Directory.Exists(tree.Path), "the tree is gone");
         Assert.Contains("a bisect is under way", Assert.Single(warnings), StringComparison.Ordinal);

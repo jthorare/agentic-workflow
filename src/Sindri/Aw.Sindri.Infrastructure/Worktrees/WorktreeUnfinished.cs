@@ -68,6 +68,15 @@ internal static class WorktreeUnfinished
             : dirty;
     }
 
+    /// <summary>The operation under way, as a further line for a refusal that speaks of something else.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="cancellationToken">Cancels the git calls.</param>
+    /// <returns>A line break and the sentence, or empty when no operation is under way.</returns>
+    internal static async ValueTask<string> Line(string path, CancellationToken cancellationToken) =>
+        await Why(path, cancellationToken).ConfigureAwait(false) is { } why && string.Equals(why.Code, SindriErrors.WorktreeInUse.Code, StringComparison.Ordinal)
+            ? "\n" + why.Message
+            : string.Empty;
+
     private static async ValueTask<Error?> UnderWay(string path, CancellationToken cancellationToken)
     {
         var folder = await GitProcess.RunKeepingSystemConfig(path, ["rev-parse", "--path-format=absolute", "--git-dir"], cancellationToken).ConfigureAwait(false);
@@ -125,12 +134,17 @@ internal static class WorktreeUnfinished
                 return Unknown(path, $"the name of a marked file is not UTF-8: {file.Name}");
             }
 
-            var differs = await Changed(path, file, cancellationToken).ConfigureAwait(false);
-            if (differs is null)
+            var state = await Look(path, file, cancellationToken).ConfigureAwait(false);
+            if (state == Marked.Unreadable)
+            {
+                return Unknown(path, $"git cat-file failed for the marked link {file.Name}");
+            }
+
+            if (state == Marked.ToHash)
             {
                 files.Add(file);
             }
-            else if (differs.Value)
+            else if (state == Marked.Changed)
             {
                 changed.Add(file.Name);
             }
@@ -141,32 +155,36 @@ internal static class WorktreeUnfinished
             ?? Changes(path, changed);
     }
 
-    // null: a file on disk, whose content has to be hashed
-    private static async ValueTask<bool?> Changed(string path, MarkedFile file, CancellationToken cancellationToken)
+    private static async ValueTask<Marked> Look(string path, MarkedFile file, CancellationToken cancellationToken)
     {
         var onDisk = Path.Combine(path, file.Name);
         if (Attributes(onDisk) is not { } attributes)
         {
-            return !file.SkipWorktree;   // why: a sparse checkout leaves its skip-worktree files out, so nothing of them is lost
+            return file.SkipWorktree ? Marked.Same : Marked.Changed;   // why: a sparse checkout leaves its skip-worktree files out, so nothing of them is lost
         }
 
         if (new FileInfo(onDisk).LinkTarget is { } target)
         {
-            return !await PointsAt(path, file, target, cancellationToken).ConfigureAwait(false);
+            return await PointsAt(path, file, target, cancellationToken).ConfigureAwait(false);
         }
 
-        return attributes.HasFlag(FileAttributes.Directory) ? true : null;
+        return attributes.HasFlag(FileAttributes.Directory) ? Marked.Changed : Marked.ToHash;
     }
 
-    private static async ValueTask<bool> PointsAt(string path, MarkedFile file, string target, CancellationToken cancellationToken)
+    private static async ValueTask<Marked> PointsAt(string path, MarkedFile file, string target, CancellationToken cancellationToken)
     {
         if (!file.IsLink)
         {
-            return false;
+            return Marked.Changed;
         }
 
         var stored = await GitProcess.RunKeepingSystemConfig(path, ["cat-file", "blob", file.ObjectId], cancellationToken).ConfigureAwait(false);
-        return stored.Exit == 0 && string.Equals(stored.Output, target.Trim(), StringComparison.Ordinal);
+        if (stored.Exit != 0)
+        {
+            return Marked.Unreadable;
+        }
+
+        return string.Equals(stored.Output, target.Trim(), StringComparison.Ordinal) ? Marked.Same : Marked.Changed;
     }
 
     // why hash-object with the path: git then applies the same content filters and line endings as when it added the file
@@ -240,5 +258,14 @@ internal static class WorktreeUnfinished
         {
             return null;   // boundary: absent is the expected answer for most of these names
         }
+    }
+
+    // what a marked file is on disk: ToHash is a plain file, whose content git has to hash
+    private enum Marked
+    {
+        Same,
+        Changed,
+        ToHash,
+        Unreadable,
     }
 }

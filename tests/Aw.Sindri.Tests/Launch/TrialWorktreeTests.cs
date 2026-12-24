@@ -66,7 +66,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
         var request = Request("skill-trial-review", "trial");
         _ = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token);
 
-        await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
+        await LaunchWorktree.Remove(request.Worktree!, _warnings.Add);
 
         Assert.False(Directory.Exists(request.Worktree));
         Assert.Empty(_warnings);
@@ -79,7 +79,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
         _ = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token);
         await File.WriteAllTextAsync(Path.Combine(request.Worktree!, "agent-work.txt"), "unsaved", Token);
 
-        await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
+        await LaunchWorktree.Remove(request.Worktree!, _warnings.Add);
 
         Assert.True(File.Exists(Path.Combine(request.Worktree!, "agent-work.txt")));
         var warning = Assert.Single(_warnings);
@@ -94,7 +94,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
         _ = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token);
         _ = await TempGitRepo.GitOut(request.Worktree!, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "agent work");
 
-        await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
+        await LaunchWorktree.Remove(request.Worktree!, _warnings.Add);
 
         Assert.True(Directory.Exists(request.Worktree));
         var warning = Assert.Single(_warnings);
@@ -109,7 +109,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
         var notARepo = Directory.CreateTempSubdirectory("trial-not-a-repo-").FullName;
         try
         {
-            await LaunchWorktree.Remove(_repo.Path, notARepo, _warnings.Add);
+            await LaunchWorktree.Remove(notARepo, _warnings.Add);
 
             Assert.True(Directory.Exists(notARepo));
             var warning = Assert.Single(_warnings);
@@ -130,7 +130,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
         _ = await _repo.Git("config", "status.showUntrackedFiles", "no");
         await File.WriteAllTextAsync(Path.Combine(request.Worktree!, "agent-work.txt"), "unsaved", Token);
 
-        await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
+        await LaunchWorktree.Remove(request.Worktree!, _warnings.Add);
 
         Assert.True(File.Exists(Path.Combine(request.Worktree!, "agent-work.txt")), "the untracked file is gone");
         Assert.Contains(request.Worktree!, Assert.Single(_warnings), StringComparison.Ordinal);

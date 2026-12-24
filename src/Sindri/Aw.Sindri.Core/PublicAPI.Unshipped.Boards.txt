@@ -134,3 +134,4 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Branch = "branch" -> st
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Command = "command" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
+static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!

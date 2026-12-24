@@ -121,7 +121,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         }
 
         var where = upstream.Exit == 0 ? "its upstream branch does not hold" : "no remote branch and no main branch holds";
-        return string.Create(CultureInfo.InvariantCulture, $"it has {commits} commit{(commits == 1 ? string.Empty : "s")} {where}; push them first");
+        return string.Create(CultureInfo.InvariantCulture, $"it has {commits} commit{(commits == 1 ? string.Empty : "s")} {where}; push them first") + await WorktreeUnfinished.Line(worktree.Path, cancellationToken).ConfigureAwait(false);
     }
 
     // what the repo still knows of a leftover's branch; a fact git can't give is said as unknown, never as zero
