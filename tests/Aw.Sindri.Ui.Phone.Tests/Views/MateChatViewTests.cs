@@ -4,6 +4,8 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -217,6 +219,26 @@ public sealed class MateChatViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(("one two", "one two"), (box.Text, chat.Draft));
+        window.Close();
+    });
+
+    // why: iOS closes the keyboard after Done, Go, Send and Search, while the box keeps its focus, so the next tap opens nothing (issue 6137)
+    [Fact]
+    public Task Return_sends_and_asks_the_keyboard_to_stay() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, Long(1));
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single();
+        Assert.True(box.Focus());
+        window.KeyTextInput("one");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((string.Empty, string.Empty, true), (box.Text ?? string.Empty, chat.Draft, box.IsFocused));
+
+        window.KeyTextInput("two");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(("two", "two"), (box.Text, chat.Draft));
+        Assert.Equal(TextInputReturnKeyType.Return, TextInputOptions.FromStyledElement(box).ReturnKeyType);
         window.Close();
     });
 
