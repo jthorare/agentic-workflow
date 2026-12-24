@@ -81,6 +81,17 @@ public sealed class PhoneMateSlowStartTests
         Assert.Equal((string.Empty, "Restart"), (mate.Message, mate.ActionLabel));
     });
 
+    [Fact]
+    public void A_given_up_restart_that_gets_no_answer_says_so() => UiPump.Run(async () =>
+    {
+        using var mate = await GivenUp();
+
+        _answer.SetResult(SindriUiErrors.Unreachable.With("the link dropped"));
+        await _first!;
+
+        Assert.Equal("No answer from your computer. This is what runs now.", mate.Message);
+    });
+
     [Theory]
     [InlineData("unread")]
     [InlineData("stopped")]
