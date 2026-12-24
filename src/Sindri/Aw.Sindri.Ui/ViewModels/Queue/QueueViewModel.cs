@@ -15,6 +15,8 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
     internal const int PanelCap = 5;
 
     private QueueView? _view;
+    private CommandList? _shownCatalog;   // the catalog the shown rows took their actions from
+    private QueueView? _answered;   // the last answer read: a read that answers the same instance (a 304) changes nothing
     private QueueScope _scope;   // the rows' page: the one the shell shows (PageShown), else where the selection was last made (Select, J / K)
     private string? _reveal;   // a just-created item to select as soon as a refresh draws it (Reveal)
     private bool _onPage = true;   // false while the shell shows a page without rows
@@ -128,6 +130,25 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
 
         (IsStale, ProblemCode, ProblemDetail) = (answer.Value.AsOf.Stalled, string.Empty, string.Empty);   // stalled views: the rows are the last the projector made
         Rest();
+        if (ReferenceEquals(answer.Value, _answered))
+        {
+            // The same view as the last read: the rows stand as they are and only their ages move on. What is missing is still made
+            // good: a catalog that came late gives the rows their actions, and a closed read that failed is asked for again.
+            if (ReferenceEquals(catalog.Listed, _shownCatalog))
+            {
+                Reage();
+            }
+            else
+            {
+                Show();
+            }
+
+            IsLoading = false;
+            await LearnClosed(url, cancellationToken).ConfigureAwait(true);
+            return;
+        }
+
+        _answered = answer.Value;
         Apply(Hold(answer.Value));
         IsLoading = false;   // after the rows are there: a waiter on the end of loading finds them
         await LearnClosed(url, cancellationToken).ConfigureAwait(true);
@@ -157,6 +178,16 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         }
     }
 
+    // A row's age counts to now, so it moves on although the view didn't; a row raises a change only when its words change.
+    private void Reage()
+    {
+        var now = clock.GetUtcNow();
+        foreach (var row in _rows.Values)
+        {
+            row.Reage(now);
+        }
+    }
+
     private IEnumerable<ItemRowViewModel> Visible() => Groups.Where(g => g.IsVisible).SelectMany(g => g.Rows);
 
     private void Show()
@@ -166,6 +197,7 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
             return;
         }
 
+        _shownCatalog = catalog.Listed;
         var now = clock.GetUtcNow();
         var fresh = new Dictionary<string, ItemRowViewModel>(StringComparer.Ordinal);
         var all = view.Groups.ToDictionary(g => g.Group, g => g.Items.Select(i => Row(i, g.Group, now, fresh)).ToList(), StringComparer.Ordinal);
