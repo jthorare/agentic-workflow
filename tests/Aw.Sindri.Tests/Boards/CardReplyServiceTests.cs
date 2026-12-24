@@ -218,6 +218,28 @@ public sealed class CardReplyServiceTests : IDisposable
         Assert.All(events, e => Assert.Equal(session.Actor, e.Envelope.Actor));
     }
 
+    [Fact]
+    public async Task A_session_link_written_with_a_colon_reaches_the_agent()
+    {
+        var w = await World.Start(_home.Path);
+        var card = new OneCard("claude-code:" + LaunchSessionName.For(_launch));
+
+        var resolved = await w.Targets.Resolve((await card.Get(_card, Token)).Value!, Token);
+
+        Assert.True(resolved.IsSuccess, resolved.IsError ? resolved.Error.Message : null);
+    }
+
+    [Fact]
+    public async Task A_linked_session_that_sindri_cannot_reach_is_named_in_the_refusal()
+    {
+        var w = await World.Start(_home.Path);
+        var card = new OneCard("claude-code:11111111-1111-4111-8111-111111111111");
+
+        var resolved = await w.Targets.Resolve((await card.Get(_card, Token)).Value!, Token);
+
+        Assert.Contains("write in its terminal", resolved.Error.Message, StringComparison.Ordinal);
+    }
+
     private sealed record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases)
     {
         public static async Task<World> Start(string home)
@@ -256,12 +278,12 @@ public sealed class CardReplyServiceTests : IDisposable
         public async Task<int> Count(string type) => (await Ledger.ReadAfter(0, 1000, Token)).Value.Count(e => string.Equals(e.Envelope.Type, type, StringComparison.Ordinal));
     }
 
-    private sealed class OneCard : IBoardCards
+    private sealed class OneCard(string? session = null) : IBoardCards
     {
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
         {
             var row = new BoardCardRow(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch);
-            var link = new BoardCardLinkView("session", "claude-code/" + LaunchSessionName.For(_launch), KnownInstants.Epoch, From: null, Primary: false);
+            var link = new BoardCardLinkView("session", session ?? "claude-code/" + LaunchSessionName.For(_launch), KnownInstants.Epoch, From: null, Primary: false);
             return ValueTask.FromResult(Results.Success<BoardCardDetail?>(new BoardCardDetail(row, [link], [])));
         }
 
