@@ -20,7 +20,7 @@ internal static class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -59,9 +59,6 @@ internal static class PhoneFixtures
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
-        ["9-mate"] = () => Home(LinkState.Connected(7415), "Mate"),
-        ["9b-mate-restart"] = () => MateAsking(stopped: false),
-        ["9c-mate-start"] = () => MateAsking(stopped: true),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), sample: new Sample(Empty: true)),
@@ -126,13 +123,6 @@ internal static class PhoneFixtures
         return view;
     }
 
-    private static HomeViewModel MateAsking(bool stopped)
-    {
-        var home = Home(LinkState.Connected(7415), "Mate", new Sample(MateStopped: stopped));
-        ((Phone.Mate.PhoneMateViewModel)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Act.Execute(parameter: null);
-        return home;
-    }
-
     // The page of one card, with what its agent said and did.
     private static HomeViewModel Opened(string replies, string card = "card_1", Action<CardTalk>? then = null)
     {
@@ -148,7 +138,7 @@ internal static class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, bool MateStopped = false);
+    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk");
 
     private static HomeViewModel Home(LinkState state, string tab = "Boards", Sample? sample = null)
     {
@@ -172,7 +162,7 @@ internal static class PhoneFixtures
     private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
         "Wall" => CannedWall(context, sample.Older),
-        "Mate" => MateFixtures.Make(sample.MateStopped),
+        "Mate" => MateFixtures.Tab(sample.Mate),
         _ => null,
     };
 

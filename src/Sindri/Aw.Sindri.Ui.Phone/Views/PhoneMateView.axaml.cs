@@ -1,12 +1,27 @@
 using Avalonia.Controls;
+using Aw.Sindri.Ui.Phone.Mate;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
-/// <summary>The Mate tab.</summary>
+/// <summary>The Mate tab. It tells the tab whether the chat and the terminal fit side by side.</summary>
 internal sealed partial class PhoneMateView : UserControl
 {
+    // The width from which two panes sit side by side (.agents/rules/iphone-duo.md).
+    private const double Wide = 700;
+
     public PhoneMateView()
     {
         InitializeComponent();
+        Chat.Content = new MateChatView();
+        SizeChanged += (_, _) => Measured();
+        DataContextChanged += (_, _) => Measured();
+    }
+
+    private void Measured()
+    {
+        if (Bounds.Width > 0 && DataContext is MateTab tab)
+        {
+            tab.IsWide = Bounds.Width >= Wide;
+        }
     }
 }

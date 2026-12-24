@@ -1,21 +1,95 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
-/// <summary>The Mate tab with a made-up session: the real terminal view over one made-up frame. Nothing is dialled.</summary>
+/// <summary>The Mate tab with a made-up session: sample chats, and the real terminal view over one made-up frame. Nothing is dialled.</summary>
 internal static class MateFixtures
 {
     private const string Frame = """{"t":"frame","seq":1,"rows":["> what is blocked right now?","","Two things wait on you:","  1. the push approval for acme/shop","  2. Claude usage (3 sessions)","",">"],"cursor":{"x":2,"y":6},"w":40,"h":7,"inMode":0,"alt":0,"dead":0}""";
 
-    internal static PhoneMateViewModel Make(bool stopped)
+    private static readonly DateTimeOffset _morning = new(2026, 1, 1, 9, 12, 0, TimeSpan.Zero);
+
+    private static readonly MateMessageView[] _talk =
+    [
+        new(1, "you", _morning, "what is blocked right now?"),
+        new(2, "mate", _morning.AddMinutes(1), "Two things wait on you:\n\n1. the push approval for acme/shop\n2. Claude usage (3 sessions)\n\nThe pull request is https://example.com/acme/shop/pull/88."),
+        new(3, "you", _morning.AddMinutes(4), "approve the push once the checks pass, and tell me when it is out"),
+        new(4, "mate", _morning.AddMinutes(5), "Will do. I'm watching the checks."),
+    ];
+
+    // longer than the phone shows at once
+    private static readonly MateMessageView _report = new(5, "mate", _morning.AddMinutes(9), string.Join("\n\n", Enumerable.Repeat("The checks passed on the push for acme/shop. The cart total now adds the tax once, and the test that failed before passes.", 20)));
+
+    /// <summary>The Mate tab's sample screens by name.</summary>
+    /// <param name="home">The home screen on the Mate tab, with one of the sample chats.</param>
+    /// <returns>The screens.</returns>
+    internal static Dictionary<string, Func<object>> Screens(Func<string, HomeViewModel> home) => new(StringComparer.Ordinal)
     {
-        var status = Task.FromResult<Result<MateStatusView>>(new MateStatusView(stopped ? "stopped" : "running", "snd-mate"));
-        return new(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        ["9-mate"] = () => home("talk"),
+        ["9b-mate-restart"] = () => Tapped(home("talk"), static tab => tab.Mate.Act),
+        ["9c-mate-terminal"] = () => Tapped(home("talk"), static tab => tab.OpenTerminal),
+        ["9d-mate-working"] = () => home("working"),
+        ["9e-mate-asks"] = () => home("asking"),
+        ["9f-mate-not-arrived"] = () => Tapped(home("lost"), static tab => Say(tab, "and close the old branch")),
+        ["9g-mate-new-conversation"] = () => home("new"),
+        ["9h-mate-stopped"] = () => home("stopped"),
+        ["9i-mate-no-chat"] = () => home("none"),
+        ["9j-mate-command"] = () => Tapped(home("command"), static tab => Say(tab, "/clear")),
+        ["9k-mate-long-message"] = () => home("long"),
+        ["9l-mate-older-messages"] = () => home("older"),
+        ["9m-mate-start"] = () => Tapped(home("stopped"), static tab => tab.Mate.Act),
+    };
+
+    /// <summary>The tab with one of the sample chats.</summary>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'none', 'long' or 'older'.</param>
+    /// <returns>The tab.</returns>
+    internal static MateTab Tab(string sample)
+    {
+        var status = Task.FromResult<Result<MateStatusView>>(new MateStatusView(Is(sample, "stopped") ? "stopped" : "running", "snd-mate"));
+        var talk = new MateMessagesView("a", Is(sample, "working") || Is(sample, "asking") ? sample : "idle", _talk);
+        var reads = new Queue<MateMessagesView>(sample switch
+        {
+            "none" => [new MateMessagesView(Conversation: null, "unknown", [])],
+            "new" => [talk with { More = true }, new MateMessagesView("b", "idle", [new(1, "mate", _morning.AddMinutes(9), "I'm new here. What do you need?")])],
+            "long" => [talk with { Messages = [.. _talk, _report] }],
+            "older" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: few enough that the line above them shows
+            _ => [talk],
+        });
+        var mate = new PhoneMateViewModel(_ => status, _ => status, _ => status, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        try
+        {
+            var tab = new MateTab(mate, new MateChat(
+                (_, _, _) => Task.FromResult<Result<MateMessagesView>>(reads.Count > 1 ? reads.Dequeue() : reads.Peek()),
+                static (_, _) => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped")),
+                new StillClock(Is(sample, "none") ? TimeSpan.FromSeconds(30) : default)));
+            mate = null; // why: the tab disposes it from here on
+            return tab;
+        }
+        finally
+        {
+            mate?.Dispose();
+        }
     }
+
+    private static HomeViewModel Tapped(HomeViewModel home, Func<MateTab, PhoneCommand> tap)
+    {
+        tap((MateTab)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model).Execute(parameter: null);
+        return home;
+    }
+
+    private static PhoneCommand Say(MateTab tab, string text)
+    {
+        tab.Chat.Draft = text;
+        return tab.Chat.Send;
+    }
+
+    private static bool Is(string sample, string name) => string.Equals(sample, name, StringComparison.Ordinal);
 
     private sealed class OneFrame : ITerminalConnector, ITerminalLink
     {

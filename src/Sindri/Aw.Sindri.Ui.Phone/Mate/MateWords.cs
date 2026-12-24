@@ -1,0 +1,27 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
+
+namespace Aw.Sindri.Ui.Phone.Mate;
+
+/// <summary>The words about a Mate that doesn't run or didn't start.</summary>
+internal static class MateWords
+{
+    internal const string Stopped = "The Mate isn't running.";
+    internal const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools. Restart it.";
+    private const string NoAnswer = "No answer from your computer. This is what runs now.";
+
+    /// <summary>Why a start failed.</summary>
+    /// <param name="error">The error.</param>
+    /// <param name="cantTell">Whether Sindri could not tell what runs, so it did nothing.</param>
+    /// <returns>The words.</returns>
+    internal static string NotStarted(Error error, bool cantTell)
+    {
+        // why: a lost answer doesn't say the computer did nothing
+        if (string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
+        {
+            return NoAnswer;
+        }
+
+        return cantTell ? error.Message : "Couldn't start the Mate: " + error.Message;
+    }
+}
