@@ -21,4 +21,8 @@ public sealed record BoardPrOnlyCard(BoardPrStatus Pr, string Column, IReadOnlyL
     /// <summary>How many of <see cref="Sessions"/> the session collector sees running now; 0 when its data is old or missing.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int WorkingSessions { get; init; }
+
+    /// <summary>The card's status line (seam A); null, and left out, until W6 fills it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardStatus? Status { get; init; }
 }

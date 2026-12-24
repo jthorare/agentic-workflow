@@ -26,6 +26,8 @@ issue	team	wave	size	in_flight	why	blocks_use
 2862	linux	1	S	bugfix/gh-2862-queue-if-none-match clean	queue is downloaded whole at every refresh	-
 2776	linux	2	M	perf/gh-2776-queue-virtual clean +3 more	long lists build every row; partly done (#3929)	-
 2775	linux	2	M	-	each event re-reads about 10 views; parent of #5996	-
+6148	mac	1	S	-	phone terminal keyboard has no easy way to close	-
+6138	mac	1	S	-	phone Mate chat design notes; none blocks	-
 6045	mac	1	S	-	phone tab bar colour stops short of the edge; part of #5883	-
 6035	mac	1	?	-	design findings of the check at 4e27e631	-
 6008	mac	1	S	-	Fit to phone looks on for foreign sessions; needs a linux flag	-
@@ -439,3 +441,6 @@ issue	team	wave	size	in_flight	why	blocks_use
 6114	work	4	?	-	not public yet; look again each day	-
 6120	linux	1	S	linux/fix-6120-empty-hook-config	hook installers report success and write nothing	-
 6124	linux	1	S	linux/pr-description-team-line	every team PR has a red description check	-
+6143	linux	1	S	linux/test-suites-real-home	a suite run alone writes into the real home	-
+6133	linux	1	S	linux/fix-6133-config-writers	setup rewrites a config file with two JSON objects	-
+6134	linux	1	S	linux/fix-6133-config-writers	setup replaces a symlinked config file	-

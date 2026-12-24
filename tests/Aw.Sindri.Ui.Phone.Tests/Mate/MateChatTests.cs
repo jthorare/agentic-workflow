@@ -246,7 +246,7 @@ public sealed class MateChatTests
     {
         var links = MateChatWords.LinksIn("See https://example.com/a?b=1. Not http://example.com, javascript:alert(1), https://you@example.com/x or file:///etc");
 
-        Assert.Equal(["https://example.com/a?b=1"], links.Select(static l => l.Label), StringComparer.Ordinal);
+        Assert.Equal(["https://example.com/a?b=1"], links.Select(static l => l.Address.AbsoluteUri), StringComparer.Ordinal);
     }
 
     private static MateMessagesView View(string conversation, params MateMessageView[] messages) => new(conversation, "idle", messages);

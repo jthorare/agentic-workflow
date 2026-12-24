@@ -82,31 +82,27 @@ if [ -d "$ANTIGRAVITY_CONFIG_DIR" ] || [ -f "$ANTIGRAVITY_RULES_FILE" ] || comma
 
   CLOVE_BLOCK=$'<!-- clove:begin -->\n## clove\nIn repos clove manages (`clove repos` lists them) that are not in the Sindri profile, make worktrees with `clove new <branch> --json` (ready in ~1s with dependencies installed; prints the path), never `git worktree add`. In a Sindri-profiled repo (`sindri repo status` exits 0), the aw:worktree rule wins: `sindri worktree create <branch> --json`, not `clove new`. With `AW_SINDRI_DISABLE=1`, clove new applies everywhere. Run `clove guide` before using clove: it covers running commands in a clone, removing only your own clones, and finding clones the service pruned after their PR merged (`clove log`). Working on a clone'\''s PR, `clove prs --json` says if checks fail, review asks for changes or it conflicts.\n<!-- clove:end -->'
 
-  mkdir -p "$(dirname "$ANTIGRAVITY_RULES_FILE")"
+  # shellcheck source=../config/lib/merge-hook.sh
+  source "$SCRIPT_DIR/config/lib/merge-hook.sh"
+  tmp="$(mktemp)"
   if [ ! -f "$ANTIGRAVITY_RULES_FILE" ]; then
-    printf '%s\n' "$CLOVE_BLOCK" > "$ANTIGRAVITY_RULES_FILE"
+    printf '%s\n' "$CLOVE_BLOCK" > "$tmp"
   elif grep -q '<!-- clove:begin -->' "$ANTIGRAVITY_RULES_FILE"; then
-    tmp="$(mktemp)"
     CLOVE_BLOCK="$CLOVE_BLOCK" awk '
       /<!-- clove:begin -->/ { print ENVIRON["CLOVE_BLOCK"]; skip = 1; next }
       /<!-- clove:end -->/   { skip = 0; next }
       !skip { print }
     ' "$ANTIGRAVITY_RULES_FILE" > "$tmp"
-    if ! cmp -s "$tmp" "$ANTIGRAVITY_RULES_FILE"; then
-      mv "$tmp" "$ANTIGRAVITY_RULES_FILE"
-    else
-      rm -f "$tmp"
-    fi
   elif grep -q '<!-- aw:memory:start -->' "$ANTIGRAVITY_RULES_FILE"; then
     # Place before aw:memory:start so tail truncation of large memory indices never drops clove instructions.
-    tmp="$(mktemp)"
     CLOVE_BLOCK="$CLOVE_BLOCK" awk '
       !done && /<!-- aw:memory:start -->/ { print ENVIRON["CLOVE_BLOCK"]; print ""; done = 1 }
       { print }
     ' "$ANTIGRAVITY_RULES_FILE" > "$tmp"
-    mv "$tmp" "$ANTIGRAVITY_RULES_FILE"
   else
-    printf '\n%s\n' "$CLOVE_BLOCK" >> "$ANTIGRAVITY_RULES_FILE"
+    { cat "$ANTIGRAVITY_RULES_FILE"; printf '\n%s\n' "$CLOVE_BLOCK"; } > "$tmp"
   fi
+  aw_write_config "$ANTIGRAVITY_RULES_FILE" "$tmp" || { rm -f "$tmp"; echo "  WARN: clove: $ANTIGRAVITY_RULES_FILE not written"; exit 1; }
+  rm -f "$tmp"
   echo "  clove: Antigravity skills and instructions wired ($ANTIGRAVITY_RULES_FILE)"
 fi

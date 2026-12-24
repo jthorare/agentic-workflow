@@ -72,14 +72,21 @@ internal sealed partial class MateChat : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(NeedsTerminal));
+            OnChanged(nameof(IsRefused));
         }
     }
+
+    /// <summary>Gets a value indicating whether the note says that Sindri refused the text.</summary>
+    public bool IsRefused => Note?.StartsWith(MateChatWords.NotSent, StringComparison.Ordinal) == true;
 
     /// <summary>Gets a value indicating whether the last text is one that only the terminal takes.</summary>
     public bool NeedsTerminal => Is(Note, MateChatWords.OnlyThere) || Is(Note, MateChatWords.HelpOnlyThere);
 
     /// <summary>Gets why no message shows or the read failed, or null.</summary>
     public string? Status { get; private set => Set(ref field, value); } = MateChatWords.Waiting;
+
+    /// <summary>Gets a value indicating whether this Mate turned out to have no chat. A failed read says nothing about that.</summary>
+    public bool HasNoChat { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether the Mate has a chat.</summary>
     public bool HasChat { get; private set => Tell(ref field, value); }
@@ -102,10 +109,8 @@ internal sealed partial class MateChat : ObservableObject
             }
 
             Tell(ref field, value);
-            _missingSince = null;
             (IsWorking, IsAsking) = (false, false);
-            // why: the tab says that the Mate doesn't run, so "waiting" would contradict it
-            Status = Lines.Count > 0 || value ? null : MateChatWords.Waiting;
+            WaitAgain();
         }
     }
 
@@ -114,6 +119,14 @@ internal sealed partial class MateChat : ObservableObject
 
     /// <summary>Gets what sends the text once.</summary>
     public PhoneCommand Send { get; }
+
+    /// <summary>Gives a chat that is missing its full time again.</summary>
+    internal void WaitAgain()
+    {
+        (_missingSince, HasNoChat) = (null, false);
+        // why: the tab says that the Mate doesn't run, so "waiting" would contradict it
+        Status = Lines.Count > 0 || IsOff ? null : MateChatWords.Waiting;
+    }
 
     /// <summary>Whether the chat is on the screen with the link up and the Mate running. Only then it reads.</summary>
     /// <param name="on">True while it is.</param>

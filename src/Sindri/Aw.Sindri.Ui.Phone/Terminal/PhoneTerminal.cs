@@ -22,7 +22,6 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
-    private readonly Button _type = new() { Content = "Type", Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
     private (int Cols, int Rows) _fitted;
@@ -35,6 +34,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TimeProvider _clock;
     private readonly TerminalTyping _typing;
     private readonly TerminalHistory _history;
+    private readonly Button _type;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
@@ -42,8 +42,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
         _typing = new TerminalTyping(Say, GoLive, _closed.Token);
         AutomationProperties.SetName(_fit, "Fit to phone");
-        AutomationProperties.SetName(_type, "Type");
-        _type.Click += (_, _) => _typing.Input.Box.Focus();
+        Keyboard = new TerminalKeyboard(_typing.Input.Box);
+        _type = Keyboard.Button;
         _fit.Click += (_, _) => FitTapped();
         var bar = new DockPanel { Margin = new(0, 8, 0, 0) };   // as far from the top as a pane's session name
         foreach (var button in new Control[] { _fit, _type, _retry })
@@ -67,7 +67,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, SayOfHistory, () => _follow = true);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         layout.Children.Add(new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } });
-        _scroll.Tapped += (_, _) => _typing.Input.Box.Focus();
+        _scroll.Tapped += (_, _) => Keyboard.Open();
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
         _retry.Click += (_, _) => Streaming = Stream();
@@ -75,6 +75,9 @@ internal sealed class PhoneTerminal : IWallTerminal
     }
 
     public Control View { get; }
+
+    /// <summary>Gets what knows whether the keyboard is up.</summary>
+    internal TerminalKeyboard Keyboard { get; }
 
     /// <summary>Gets the running stream; a test waits on it.</summary>
     internal Task Streaming { get; private set; }
@@ -146,6 +149,7 @@ internal sealed class PhoneTerminal : IWallTerminal
 
         _typing.Use(link);
         _type.IsEnabled = _fit.IsEnabled = link is not null;
+        _type.IsVisible = link is not null;   // view only: there is no keyboard to open, and the words need the width
         Say(link is null ? "View only. Type into this one on the computer." : null);
     }
 
