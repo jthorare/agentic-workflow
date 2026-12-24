@@ -95,7 +95,7 @@ internal static class WfReadText
         foreach (var node in answer.Nodes)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
-            if (node.Raw is { } raw && raw.StartsWith(AgentTerminalText.Heading, StringComparison.Ordinal))
+            if (node.Raw is { } raw && raw.Contains(AgentTerminalText.Heading, StringComparison.Ordinal))
             {
                 _ = text.Append("  | ").Append(raw.Replace("\n", "\n  | ", StringComparison.Ordinal)).Append('\n');
             }

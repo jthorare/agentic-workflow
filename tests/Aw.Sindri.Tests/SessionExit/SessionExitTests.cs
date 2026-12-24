@@ -1,6 +1,9 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Testing;
@@ -27,7 +30,7 @@ public sealed class SessionExitTests
     private readonly Terminal _terminal = new();
     private readonly FakeGraphLaunchRuns _runs = new();
 
-    private SessionExitService Service() => new(_s.Events(), _sampler, _terminal);
+    private SessionExitService Service() => new(_s.Events(), _sampler, _terminal, _runs, TimeProvider.System);
 
     [Theory]
     [InlineData(1, true, "boom")]
@@ -36,12 +39,33 @@ public sealed class SessionExitTests
     public async Task Only_a_failed_workflow_step_leaves_its_terminal_lines_on_session_ended(int code, bool step, string? expected)
     {
         await _s.Started();
-        _runs.Record(A.SessionExitRequest().Build().LaunchId, step ? Core.Graph.Ids.WorkflowRunId.From("nightly@3:12") : null);
+        _runs.Record(A.SessionExitRequest().Build().LaunchId, step ? WorkflowRunId.From("nightly@3:12") : null);
 
         _ = await Service().Handle(A.SessionExitRequest().WithExitCode(code).Build(), Token);
 
         var recorded = Assert.Single(_s.Views.Slice.Store.Events);
         Assert.Equal(expected, _s.Views.Slice.Events.Payload<SessionEnded>(recorded).Value.Terminal);
+    }
+
+    [Fact]
+    public async Task A_step_that_exits_before_its_run_is_recorded_still_keeps_its_terminal()
+    {
+        await _s.Started();
+        var late = new LateRuns();
+        var service = new SessionExitService(_s.Events(), _sampler, _terminal, late, TimeProvider.System);
+
+        _ = await service.Handle(A.SessionExitRequest().WithExitCode(1).Build(), Token);
+
+        var recorded = Assert.Single(_s.Views.Slice.Store.Events);
+        Assert.Equal("boom", _s.Views.Slice.Events.Payload<SessionEnded>(recorded).Value.Terminal);
+    }
+
+    private sealed class LateRuns : IGraphLaunchRuns
+    {
+        private int _asked;
+
+        public ValueTask<Result<WorkflowRunId?>> RunOf(Core.Launch.LaunchId launch, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<WorkflowRunId?>>(_asked++ == 0 ? SindriErrors.LaunchNotFound.With("not yet") : WorkflowRunId.From("nightly@3:12"));
     }
 
     private sealed class Terminal : ILaunchTerminal
