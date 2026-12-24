@@ -140,7 +140,7 @@
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/launches"))
 ; the watchdog's process-group files: session wrap writes the memory-kill record here and removes its own group id file (no cgroups on macOS)
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/launch/pgroups"))
-; this launch's session home: the Step's policy file and MCP config; the agent can't rewrite its own policy
+; this launch's session home; the agent can't change it
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/sindri-app-sessions/LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
 ; the real endpoint file the session home's control.json links to
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/sindri-app/control.json"))

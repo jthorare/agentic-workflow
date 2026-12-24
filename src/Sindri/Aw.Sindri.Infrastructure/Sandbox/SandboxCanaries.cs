@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Sandbox.Plan;
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
 /// <summary>The canaries of sandbox spec §6, as sh scripts built from the plan. The network canaries that need the forwarders (net-forward, and the proxy half of net-deny) belong to SB-4a.</summary>
-internal static class SandboxCanaries
+internal static partial class SandboxCanaries
 {
     private const string Prelude = "fail() { echo \"$1\"; exit 1; }\n";
 
@@ -174,15 +174,6 @@ internal static class SandboxCanaries
         script.Append("exit 0\n");
         return new SandboxCanary(SandboxReasons.Login, script.ToString());
     }
-
-    private static IEnumerable<SandboxCanary> PathLooks(SandboxPlan plan, bool seatbelt) =>
-        seatbelt && RunAreaPreparer.RunAreaOf(plan) is { } area ? [PathLook(SandboxPaths.SeatbeltAgentFiles(area))] : [];
-
-    /// <summary>Claude Code examines every folder above its '--settings' file and won't read one under a folder it can't (issue 6167): a stat of each, from <paramref name="folder"/> up to the root.</summary>
-    /// <param name="folder">The folder of the agent's files.</param>
-    /// <returns>The canary.</returns>
-    internal static SandboxCanary PathLook(string folder) =>
-        new(SandboxReasons.PathLook, Prelude + $"d={Quote(folder)}\nwhile :; do stat \"$d\" >/dev/null 2>&1 || fail \"cannot examine $d, a folder above the agent's settings file\"; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done\nexit 0\n");
 
     // No network at all but the two loopback ports: a direct connection fails at once, and macOS has no timeout(1).
     private static SandboxCanary NetDenySeatbelt() =>

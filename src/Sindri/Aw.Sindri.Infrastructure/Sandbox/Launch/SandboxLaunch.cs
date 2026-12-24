@@ -87,13 +87,14 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
             return staged.Error;
         }
 
-        var checkedPlan = await sandbox.SelfCheck(plan, cancellationToken).ConfigureAwait(false);
+        var inside = staged.Value.Policy.Apply(staged.Value.Argv);   // the policy file now sits where the sandbox shows it; a Codex Step's -c overrides go after the launcher's own
+        var checkedPlan = await sandbox.SelfCheck(plan with { AgentFiles = AgentFilesIn(inside) }, cancellationToken).ConfigureAwait(false);
         if (checkedPlan.IsError)
         {
             return checkedPlan.Error;
         }
 
-        var wrapped = Wrap(plan, staged.Value.Policy.Apply(staged.Value.Argv));   // the policy file now sits where the sandbox shows it; a Codex Step's -c overrides go after the launcher's own
+        var wrapped = Wrap(plan, inside);
         if (wrapped.IsError)
         {
             return wrapped.Error;
@@ -109,6 +110,9 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
         var scoped = options.Scope is { } scope ? scope(plan.Launch, limits, wrapped.Value) : SystemdScopeArgv.Start(options.SystemdRun, plan.Launch, limits, wrapped.Value);
         return new PreparedSandbox(plan.ToSummary(), scoped, staged.Value.Home, plan.RunDirectory);
     }
+
+    private static string[] AgentFilesIn(IReadOnlyList<string> argv) =>
+        [.. argv.Zip(argv.Skip(1)).Where(p => (string.Equals(p.First, "--settings", StringComparison.Ordinal) || string.Equals(p.First, "--mcp-config", StringComparison.Ordinal)) && Path.IsPathRooted(p.Second)).Select(p => p.Second)];
 
     // #2151: a path on the agent's command line that the sandbox hides would start the agent on a missing file, so the launch is refused before it starts.
     private Result<IReadOnlyList<string>> Wrap(SandboxPlan plan, IReadOnlyList<string> inside) =>

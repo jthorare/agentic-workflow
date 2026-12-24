@@ -3,10 +3,10 @@ using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 
-/// <summary>What the Step's policy step gave the launch: the extra arguments its form takes under a sandbox, and the policy file's move into the session home.</summary>
+/// <summary>What the Step's policy step gave the launch: the extra arguments its form takes under a sandbox, and the policy file's move to where the sandbox shows it.</summary>
 /// <param name="Args">The arguments to add right after the program (a sandboxed Codex Step's '-c' overrides, which the CLI takes before its prompt and subcommand); empty for most forms.</param>
 /// <param name="From">The policy file's path in the argv the launcher built, or null when no file moved.</param>
-/// <param name="To">Where the file is now, inside the session home: every <paramref name="From"/> in the argv becomes this.</param>
+/// <param name="To">Where the file is now (<see cref="FolderFor"/>): every <paramref name="From"/> in the argv becomes this.</param>
 internal sealed record PolicyFiles(IReadOnlyList<string> Args, string? From = null, string? To = null)
 {
     /// <summary>No extra arguments and no file.</summary>

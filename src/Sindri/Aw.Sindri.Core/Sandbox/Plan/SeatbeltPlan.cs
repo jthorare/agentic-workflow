@@ -66,6 +66,8 @@ internal static class SeatbeltPlan
                 Add(body[i], i);
             }
 
+            var session = _out.FindIndex(m => m.Kind == PlanMountKind.ReadOnly && string.Equals(m.Path, c.SessionHome, StringComparison.Ordinal));
+            _out[session] = _out[session] with { Reason = "this launch's session home; the agent can't change it" };   // the shared reason names files a Mac keeps elsewhere
             _out.Add(new PlanMount(SandboxPaths.SeatbeltAgentFiles(c.RunArea), PlanMountKind.ReadOnly, Reason: "the Step's settings file and MCP config; the agent can't change them", Optional: true) { ResolveRealPath = true });
             _out.AddRange(all.Skip(all.Count - ownerCount));   // the owner's denies stay the last word
             return _out;
