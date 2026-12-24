@@ -8,8 +8,8 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// <summary>Give agy a fresh .gemini directory with an isolated copy of the owner's OAuth login. Never bind the owner's home, hooks or settings.</summary>
 internal static class AntigravityLogin
 {
-    private const string TokenFile = "/antigravity-cli/antigravity-oauth-token";
-    private const string McpConfigFile = "/config/mcp_config.json";
+    internal const string TokenFile = "/antigravity-cli/antigravity-oauth-token";
+    internal const string McpConfigFile = "/config/mcp_config.json";
     private const int MaxMcpConfigBytes = 1_048_576;
 
     internal static LoginStatus Probe(string home, TimeProvider clock)

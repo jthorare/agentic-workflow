@@ -241,6 +241,13 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             await DenialCollector.Collect(new DenialSources(started.Plan, SessionHomePaths.For(inputs.Host().SindriHome, launch), transcript, kind, failOpen), counter, cancellationToken).ConfigureAwait(false);   // before the egress stops and before session.ended
         }
 
+        // why: the path, not the prepared login, so a launch stopped after a restart loses its copy too; after the denials, which read the transcript
+        var copy = new LoginHandle($"{inputs.Host().SindriHome}/launches/{launch.Value}/login");
+        foreach (var login in logins)
+        {
+            login.Release(copy);
+        }
+
         agentTokens.Release(launch);
         _ = await egress.Release(launch).ConfigureAwait(false);
     }

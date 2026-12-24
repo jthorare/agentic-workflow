@@ -11,6 +11,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// The owner-copy credential source (sandbox spec SB18, §3.1, §3.4; spike item 2): the session gets the owner's own login as a per-launch 0600 copy in a directory
 /// bound at '~/.claude-run' or '~/.codex-run', and the CLI is pointed at it. The copy is never synced back, and the original stays read-only with its login file masked.
 /// Each copy directory also holds the session's hook file ('settings.json', Codex's 'hooks.json'): the owner's file without the hooks the plan drops (<see cref="SessionHookFiles"/>, #4650, #4712).
+/// The copy goes when the launch is released; what the session wrote beside it (its transcript) stays.
 /// A refresh may rotate the token and kill the owner's login, so a session never refreshes: a login that expires within the run's planned time is -017 'expired'.
 /// </summary>
 internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
@@ -113,51 +114,6 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         }
     }
 
-    /// <inheritdoc />
-    public void Release(LoginHandle handle)
-    {
-        ArgumentNullException.ThrowIfNull(handle);
-        if (!handle.Value.StartsWith(_launches + "/", StringComparison.Ordinal) || !handle.Value.EndsWith("/login", StringComparison.Ordinal) || handle.Value.Contains("..", StringComparison.Ordinal))
-        {
-            return;   // not a copy this source made
-        }
-
-        TryDelete(handle.Value);
-        var parent = Path.GetDirectoryName(handle.Value);
-        if (parent is not null && Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any())
-        {
-            TryDelete(parent);
-        }
-    }
-
-    /// <summary>
-    /// Removes the copies of launches that no longer have a live scope: the crash sweep at serve start and on Check again. A launch is live from <see cref="Prepare"/> until
-    /// <see cref="Release"/>, so a copy younger than <see cref="OwnerCopyOptions.SweepGrace"/> is left alone even when no scope exists yet.
-    /// </summary>
-    /// <param name="isLive">Whether the launch with this id (the directory name) still has a live scope.</param>
-    /// <returns>How many copies were removed.</returns>
-    public int SweepStale(Func<LaunchId, bool> isLive)
-    {
-        ArgumentNullException.ThrowIfNull(isLive);
-        if (!Directory.Exists(_launches))
-        {
-            return 0;
-        }
-
-        var removed = 0;
-        foreach (var launch in Directory.EnumerateDirectories(_launches))
-        {
-            var login = launch + "/login";
-            if (Directory.Exists(login) && LaunchId.TryParse(Path.GetFileName(launch), provider: null, out var id) && !isLive(id) && _clock.GetUtcNow() - PreparedAt(login) >= OwnerCopyOptions.SweepGrace)
-            {
-                Release(new LoginHandle(login));
-                removed++;
-            }
-        }
-
-        return removed;
-    }
-
     private static AgentKind Kind(AgentId target) =>
         target.Value switch
         {
@@ -206,22 +162,6 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         var mark = directory + "/" + StaleMark;
         File.WriteAllText(mark, string.Empty);
         File.SetLastWriteTimeUtc(mark, _clock.GetUtcNow().UtcDateTime);
-    }
-
-    private static void TryDelete(string directory)
-    {
-        try
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-        catch (IOException)
-        {
-            // already gone, or in use: the crash sweep tries again
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // the sweep tries again
-        }
     }
 
     private static Result<PreparedLogin> Unavailable(string reason, string? detail) =>

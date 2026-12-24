@@ -1,1 +1,5 @@
 #nullable enable
+Aw.Sindri.Core.Launches.ILoginCopySweep
+Aw.Sindri.Core.Launches.ILoginCopySweep.Sweep(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Aw.Sindri.Core.Sandbox.Credentials.IModelCredentialSource.Copies() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>!
+Aw.Sindri.Core.Sandbox.Credentials.IModelCredentialSource.SweepStale(System.Func<Aw.Sindri.Core.Launch.LaunchId, bool>! isLive) -> int
