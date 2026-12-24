@@ -269,8 +269,8 @@ Spec Phase 2 and §7 (D14: one scrubber). The profile's `context.scrub.extraPatt
 **Sindri's side** (`Aw.Sindri.Features.ContextCalls`): the queries `GetContextMapRequest` → `MapStatusView`
 (`GET /sindri/context/map`) and `ExportContextMapRequest` → `MapExported` (`GET /sindri/context/map/export?path=`);
 the command `ImportContextMapRequest(Path, Hash?, Answer: ChallengeAnswer?)` → `ImportContextMapResponse(Preview, Imported?, Sequence?, Challenge: MapImportChallenge?)`
-(`POST /sindri/context/map/import`; catalog row `ImportContextMap`: `protected`, terminal only,
-`cli-only:typed-confirmation`), which appends `context.map.imported` (`ContextMapImported`: version, repo, hash,
+(`POST /sindri/context/map/import`; catalog row `ImportContextMap`: `desk`, no terminal needed,
+`ready`; the engine refuses a session with SND-CONTEXT-020; `Answer` and `Challenge` are not used), which appends `context.map.imported` (`ContextMapImported`: version, repo, hash,
 counts); the scheduled service `ContextPurgeService` (`context-purge`); doctor rows `context:map` and
 `context:retention` in the `RunDoctor` slice's `ContextEngineChecks`, which `ProfileFacts.Context` runs (so
 `RunDoctorService` stays within AW1007's dependency limit). CLI: `Host/Commands/ContextMapVerbs` and `ContextMapText`. The map JSON

@@ -164,7 +164,7 @@ learns why. Refusals are tool errors
 
 | Code | When |
 |---|---|
-| `SND-CONTEXT-020` | Session reads are off, or a session asked for what stays closed to it (map import and its preview, export, structure checks, publish holds) |
+| `SND-CONTEXT-020` | Session reads are off, or a session asked for what stays closed to it (map import (its preview is open to a session), export, structure checks, publish holds) |
 | `SND-CONTEXT-003` | An anchor outside the session's repo, or unknown; also every call whose `X-Sindri-Repo` isn't a repo the profile maps (re-run `sindri mcp register` in the work repo). A header that isn't a valid repo name at all is refused before MCP, with HTTP 400 `SND-API-007`. Over HTTP, a graph call's problem also carries `suggestedAnchors`, an array of at most 5 in-scope node keys; over MCP the error is only `{code, message}`, and the keys are in the message's `try …` text |
 | `SND-CONTEXT-037` | A name matches several nodes the caller may see; the message lists them. Only the HTTP problem carries `candidates` (an array of at most 100 keys); over MCP the error is only `{code, message}` |
 | `SND-CONTEXT-006` | The question is invalid (no words, two shapes, depth out of range, or a window `limit` under 1 or `offset` under 0 or not a whole number) |
@@ -373,7 +373,7 @@ overrides:                                  # human decisions that outlive rebui
 - The file is all or nothing: `SND-CONTEXT-031` names each shape problem by key path (`edges[3].type: 'reads' doesn't
   go from a feature to a thing`), `SND-CONTEXT-032` each reference to a node the file doesn't define. Nothing is written.
 
-### Importing (a protected command)
+### Importing
 
 ```bash
 $SINDRI context map import ~/maps/product-map.yaml
@@ -384,7 +384,7 @@ $SINDRI context map import ~/maps/product-map.yaml
 ```
 
 The CLI shows the file and its hash, then sends the hash back. No typed phrase and no terminal are needed. An agent session
-can't import (`SND-CONTEXT-020`). A file changed after you saw its hash is `SND-CONTEXT-034`, and nothing is written. The new
+may preview, but it can't import (`SND-CONTEXT-020`). A file changed after you saw its hash is `SND-CONTEXT-034`, and nothing is written. The new
 version becomes `current`, the previous one `retained`, and the ledger records `context.map.imported`. HTTP:
 `POST /sindri/context/map/import` with `{"path"}` previews; `{"path", "hash"}` imports.
 
@@ -626,7 +626,7 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
 `sindri context map refresh [--detach] [--json]` is a job (catalog row `RefreshContextMap`, `POST /sindri/context/map/refresh`, key `refresh`, so one at a
 time): it builds a draft, runs the cleanup agent over the review queue (strong and agent-approved proposals are kept, weak ones removed), promotes the
 draft through the engine and records `context.map.built`, `context.map.promoted` and `context.map.refreshed` (repo, version, the heads it mapped, and the
-cleanup's counts). It does not go through `map promote` or its typed confirmation: the owner decided on 2026-10-19 that this job promotes as its caller. A
+cleanup's counts). It does not go through `map promote`: the owner decided on 2026-10-19 that this job promotes as its caller. A
 terminal, the app, an agent session or the `context-map-refresh` service may start it. A transient error (a store, git or model that is unavailable, a timeout, a rate limit) does not fail it yet: the job runs again after 30 seconds, 2 minutes and 10 minutes
 (four attempts), its progress says `retrying (attempt N of 4) in …`, and only the last attempt's error fails it. Any other step error fails the job at once (nothing is promoted; a built draft
 stays). The summary reads `map v<N>: <kept> kept, <removed> removed`, plus `, cleanup unavailable` when no model answered.

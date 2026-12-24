@@ -355,9 +355,11 @@ SND-AUTH-002 …
 ```
 
 An agent session may run most commands. A few refuse it and say so, for example `sindri mate say` (the chat with the Mate is
-yours) and `sindri remote pair` from a sandbox. The API also answers this code for a call with no caller, and for a command
-that never goes through the API. A CLI that can't read Sindri's per-start token is not refused for that: it calls as an agent
-session. The ledger records who ran each command.
+yours). The API also answers this code for a call with no caller, and for a command that never goes through the API.
+
+A CLI that can't read Sindri's per-start token calls as an agent session. That alone refuses nothing, with three exceptions:
+`sindri remote status`, `sindri remote on` and `sindri remote pair`. A sandboxed session can't read the token, so it can't run
+them. The ledger records who ran each command.
 
 Fix: read the message. It names what was refused. A command that refuses a session is run by you.
 

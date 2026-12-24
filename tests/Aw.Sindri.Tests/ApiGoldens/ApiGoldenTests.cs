@@ -125,16 +125,7 @@ public sealed class ApiGoldenTests
     }
 
     // why: the profile and settings writes stay the owner's until the settings PR (#2374) removes that refusal; PR 5765 opened the rest to sessions
-    private static readonly HashSet<string> _ownerOnlySlugs = new(StringComparer.Ordinal)
-    {
-        "workflows-slug-pause",   // a session is refused (#3199)
-        "setup-accounts",   // why: connecting and disconnecting an account are the owner's (first-run spec decisions 13 and 14): a session gets SND-AUTH-002
-        "remote-pair-codes",   // why: minting a pair code is the owner's (issue 5561): a session gets SND-AUTH-002
-        "remote",   // why: who may connect is the owner's to read (issue 5561): a session gets SND-AUTH-002
-    };
-
-    private static bool IsStillOwnerOnly(string slug) =>
-        slug.StartsWith("profile", StringComparison.Ordinal) || _ownerOnlySlugs.Contains(slug);
+    private static bool IsStillOwnerOnly(string slug) => slug.StartsWith("profile", StringComparison.Ordinal);
 
     private static string HumanGolden((string Slug, string Scenario) row) =>
         File.ReadAllText(Golden.SourcePath(typeof(ApiGoldenTests).Assembly, ApiGolden.PathOf(row.Slug, row.Scenario)));

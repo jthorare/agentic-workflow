@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Commands;
 namespace Aw.Sindri.Features.ContextCalls;
 
 /// <summary>
-/// Import a map file as the current map (context spec §8.7), a protected command (engine spec §4.2, README X30). Without a
+/// Import a map file as the current map (context spec §8.7). Without a
 /// hash it checks the file and shows its content hash. With one it imports the file when the hash still matches. No typed
 /// challenge (owner q93); the engine refuses an agent session's import (SND-CONTEXT-020).
 /// </summary>

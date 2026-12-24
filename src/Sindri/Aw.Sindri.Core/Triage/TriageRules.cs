@@ -64,7 +64,7 @@ public static class TriageRules
         {
             // why: triage never answers a high-risk question, so reopening it would hand it to automation; it stays in the NeedsYou queue
             return row.Risk == TriageRisk.High
-                ? SindriErrors.TriageHighRisk.With("a high-risk question stays with the owner and triage never answers it (fix: answer it from your NeedsYou queue)")
+                ? SindriErrors.TriageHighRisk.With("triage never answers a high-risk question (fix: answer it from your NeedsYou queue)")
                 : null;
         }
 
