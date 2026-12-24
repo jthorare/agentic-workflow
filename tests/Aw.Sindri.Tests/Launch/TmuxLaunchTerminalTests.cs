@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 
@@ -6,7 +7,7 @@ namespace Aw.Sindri.Tests.Launch;
 /// <summary>The terminal of a failed launch on a real tmux server of its own: what it shows comes back as plain, scrubbed lines (issue 6168).</summary>
 public sealed class TmuxLaunchTerminalTests : IAsyncDisposable
 {
-    private readonly TmuxSessionHost _host = new(new TmuxHostOptions(Socket: "aw-test-tail-" + Aw.Kernel.Testing.RealTime.NewGuid().ToString("N")[..8]));
+    private readonly TmuxSessionHost _host = new(new TmuxHostOptions(Socket: "aw-test-tail-" + RealTime.NewGuid().ToString("N")[..8]));
     private readonly LaunchId _launch = LaunchId.From("LCH-" + new string('a', 32));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
