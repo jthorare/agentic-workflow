@@ -58,15 +58,43 @@ public sealed class ControlPlaneWrapCallsTests
         Expect.Equal(Route, serve.Last);   // a ping that failed leaves the control plane the client had
     }
 
+    // why: inside a sandbox the record is a copy from the start, so after a restart of serve no ping confirms anything again
+    [Fact]
+    public async Task A_sandboxed_wrap_still_reports_after_a_restart_and_one_slow_beat()
+    {
+        var record = new InMemoryEndpointFile();
+        var serve = new PingAnswer { Ping = new Ping(42, 3) };
+        using var probe = new HttpControlPlaneProbe(record, SliceHarness.Json, handler: serve);
+        using var client = new ControlPlaneClient(probe, SliceHarness.Json, handler: serve) { KeepLast = true };
+        var calls = new ControlPlaneWrapCalls(client);
+        _ = await record.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), Token);
+        _ = await calls.Heartbeat(A.FirstLaunchId, _proof, session: null, Token);
+
+        serve.Ping = new Ping(43, 4);   // serve restarted; the copy still says 42
+        serve.FailNext = true;
+        _ = await calls.Heartbeat(A.FirstLaunchId, _proof, session: null, Token);
+        _ = await calls.Heartbeat(A.FirstLaunchId, _proof, session: null, Token);
+
+        Expect.Equal($"/sindri/sessions/{A.FirstLaunchId.Value}/heartbeat", serve.Last);
+    }
+
     private sealed class PingAnswer : HttpMessageHandler
     {
         public Ping Ping { get; set; } = new(0, 0);
 
         public string? Last { get; private set; }
 
+        public bool FailNext { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Last = request.RequestUri?.AbsolutePath;
+            if (FailNext)
+            {
+                FailNext = false;
+                return Task.FromException<HttpResponseMessage>(new HttpRequestException("slow"));
+            }
+
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(AwJson.Serialize(Ping, SliceHarness.Json)) });
         }
     }
