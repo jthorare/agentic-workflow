@@ -73,6 +73,17 @@ internal sealed class BoardSettleRig : IDisposable
         return rig;
     }
 
+    /// <summary>The cleanup of ended runs' worktrees, with the inspector a test puts in front of the real one.</summary>
+    internal EndedRunTrees EndedRunTrees(Func<IWorktreeInspector, IWorktreeInspector> inspect, EndedRunKept kept)
+    {
+        var slice = Cards.H.Boards.Slice;
+        var views = Cards.H.Boards.Views.Views;
+        var folders = new FileRepoScanTree(Trees.Repo.Path);
+        var repos = new BoardRepos(slice.Profiles, folders, slice.Clock, new DefaultBoardsSeen());
+        var runTrees = new CardRunWorktrees(views, repos, Trees.Inspector, Trees.Launch, folders);
+        return new EndedRunTrees(views, repos, runTrees, Trees.Registry, inspect(Trees.Inspector), Trees.Removal, new WorktreeAgents(Sessions, folders, slice.Clock), Trees.Launch, kept, folders, slice.Clock);
+    }
+
     /// <summary>The settler of one process.</summary>
     internal BoardSettler Settler()
     {
@@ -115,13 +126,13 @@ internal sealed class BoardSettleRig : IDisposable
     /// <summary>
     /// The worktree a workflow run made for one node, as a launch leaves it (issue 5849): under the checkout's '.claude/worktrees', on the node's branch at main, and in no registry. The run is recorded and folded into the views.
     /// </summary>
-    internal async Task<(string Path, string Branch)> RunTree(string trigger, string node = "build", bool ended = true, WorkflowRunId? madeBy = null)
+    internal async Task<(string Path, string Branch)> RunTree(string trigger, string node = "build", bool ended = true, WorkflowRunId? madeBy = null, string status = "succeeded")
     {
         var run = madeBy ?? CardGateRig.Run(++_runs);
         await Cards.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "human:cli", WorkflowRunMode.Live), "test.run-started:" + run.Value);
         if (ended)
         {
-            await Cards.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "succeeded", Error: null, "human:cli", WorkflowRunMode.Live), "test.run-finished:" + run.Value);
+            await Cards.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, status, Error: null, "human:cli", WorkflowRunMode.Live), "test.run-finished:" + run.Value);
         }
 
         await Cards.H.Boards.CatchUp();

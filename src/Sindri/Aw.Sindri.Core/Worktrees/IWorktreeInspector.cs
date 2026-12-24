@@ -82,4 +82,7 @@ public interface IWorktreeInspector
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>The short branch name, or null.</returns>
     public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+
+    /// <summary>Whether <see cref="HeldBy"/> can see the processes here. When it can't, its null does not mean that nobody works in a folder.</summary>
+    public bool SeesHolders => true;
 }
