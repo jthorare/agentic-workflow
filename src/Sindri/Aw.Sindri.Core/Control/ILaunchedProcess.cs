@@ -13,7 +13,7 @@ public interface ILaunchedProcess : IDisposable
     public bool HasExited { get; }
 
     /// <summary>
-    /// The last 'SND-' line in its log, or a note that there is none. Only lines written since this start count, not an
+    /// The last 'SND-' line in its log (or the line of a program that could not spawn it), or a note that there is none. Only lines written since this start count, not an
     /// earlier run's (a concurrent start writing to the same log would count too).
     /// </summary>
     /// <returns>The line.</returns>

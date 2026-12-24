@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Todos;
 /// <summary>The todo ledger events (todo spec §4.1): each record round-trips through the package's JSON context, and the wire names are the spec's camelCase fields.</summary>
 public sealed class TodoEventsTests
 {
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
     private static readonly TodoId _id = TodoId.From("td_01jc5a8xq0n4w7ms2t9r3vbk6e");
     private static readonly string[] _links = ["sindri://reviews/acme/api/12", "sindri://linear/ENG-12"];
 

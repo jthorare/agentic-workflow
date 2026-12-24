@@ -37,6 +37,7 @@ internal static class PhoneFixtures
             _studio, _first with { IsChanged = true, OldType = "ssh-ed25519", OldSha256 = "Qx7kUpJWGl7E1IGOnThbg6kXCspRomTxdCARLviKw6E" }, Wait, Wait),
         ["4-connecting"] = Connecting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
+        ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["6b-boards-left-behind"] = () => PhoneCardFixtures.LeftBehind(Home(LinkState.Connected(7415))),
@@ -66,6 +67,7 @@ internal static class PhoneFixtures
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
         ["5.2-refused"] = () => Failure(LinkFailure.ConnectionRefused),
         ["5.3-unreachable"] = () => Failure(LinkFailure.Unreachable),
+        ["5.3b-no-network"] = () => Told(FailureText.NoNetwork(connects: true)),
         ["5.4-not-installed"] = () => Failure(LinkFailure.SindriNotInstalled),
         ["5.5-not-running"] = () => Failure(LinkFailure.SindriNotRunning),
         ["5.6-fingerprint-changed"] = () => Failure(LinkFailure.HostKeyChanged),
@@ -140,14 +142,14 @@ internal static class PhoneFixtures
     // What the made-up computer answers.
     private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk");
 
-    private static HomeViewModel Home(LinkState state, string tab = "Boards", Sample? sample = null)
+    private static HomeViewModel Home(LinkState state, string tab = "Boards", Sample? sample = null, bool hasNetwork = true)
     {
         sample ??= new Sample();
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
-        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), null!, null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no owner check and no secret is read
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon })]);
+        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon, Beside = k.Beside })], hasNetwork: () => hasNetwork);
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);

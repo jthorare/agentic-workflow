@@ -18,7 +18,7 @@ public sealed class OutcomeCohortContractTests
 {
     private const string Prs = "pr-correction-rate";
     private const string Intakes = "intake-completion";
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
     private static readonly DateTimeOffset _from = new(2026, 11, 2, 0, 0, 0, TimeSpan.Zero);
 
     // The window is one week; the horizon is one week; the default cutoff time is 30 days in, past every unit's horizon.

@@ -8,7 +8,7 @@ Each team is one long session. Sessions get compacted, run out of usage, or end.
 
 - At once after each change that would hurt to lose: a claim, a push, a review result, a merge, a word of the owner, a helper started or ended, something tried that failed.
 - Before a planned stop, and before you start anything that runs longer than 30 minutes.
-- Well before the context is full. The context guard speaks at 200,000 tokens. Its message names another folder: write this note instead. Then bring the whole note up to date.
+- Well before the context is full. The context guard speaks at 200,000 tokens. Its message also names this note: write it, not the digest it names first. Then bring the whole note up to date.
 
 Change the lines that changed, and set the time at the top. **At most 150 lines.** Cut what is done: a merged PR leaves the note, because git and GitHub hold it. Two things are never cut to save room: the owner's words that still hold, and what must not be touched. Write to `handoff.new` beside it, then rename it, so that a crash never leaves half a note.
 
@@ -29,7 +29,7 @@ Push before you post. What is not pushed is lost to the others.
 
 ## How you read it
 
-At every start, after a compaction, and whenever you are not sure what you were doing:
+At every start, after a compaction, and whenever you are not sure what you were doing (the SessionStart hook names the note):
 
 1. Read the whole note. It is a memory, not a fact: **check each line before you act on it**, with the command beside it.
 2. What git or GitHub says wins over the note. Correct the note at once.

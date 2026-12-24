@@ -96,7 +96,7 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
             }
         }
 
-        return text + (registration.Applied ? string.Empty : "A human at a terminal can write them with: sindri mcp register --apply\n");
+        return text + (registration.Applied ? string.Empty : "To write them, run: sindri mcp register --apply\n");
     }
 
     private static List<ProviderFile>? ParseProviders(string value)

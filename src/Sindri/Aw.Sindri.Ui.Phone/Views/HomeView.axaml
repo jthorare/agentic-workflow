@@ -4,6 +4,23 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel">
+  <UserControl.Styles>
+    <!-- The keyboard leaves little room, and the tabs can wait until it closes. -->
+    <Style Selector="v|PhoneView.typing Panel.tabs">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- Return makes a new line in such a box, and a screen reader finds no other way out of it. -->
+    <Style Selector="Button.hide-keyboard">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="v|PhoneView.composing Button.hide-keyboard">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <!-- At the largest text the row is as tall as what the keyboard leaves to type in, and it can wait until the keyboard closes. -->
+    <Style Selector="v|PhoneView.cramped v|NameRow">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="{DynamicResource Edge.Banner.Inset}">
@@ -11,7 +28,8 @@
         <Button Grid.Column="1" Classes="phone small" Content="Retry" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" />
       </Grid>
     </Border>
-    <Border DockPanel.Dock="Bottom" Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
+    <Panel DockPanel.Dock="Bottom" Classes="tabs">
+    <Border Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
       <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
       <ItemsControl ItemsSource="{Binding Tabs}" UseLayoutRounding="False" Margin="{DynamicResource Edge.Tabs.Inset}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -32,12 +50,29 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
+    </Panel>
     <Panel>
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <Border DockPanel.Dock="Top" MinHeight="44"><TextBlock Classes="phone-title" Text="{Binding Title}" /></Border>
-      <Button DockPanel.Dock="Top" Classes="phone pill" Margin="16,0,16,12" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
-        <StackPanel Orientation="Horizontal" Spacing="6"><Border Classes="dot" Classes.ok="{Binding IsLive}" /><TextBlock Text="{Binding Name}" /></StackPanel>
-      </Button>
+      <!-- The computer on the left; on the right, or under a long name, what the tab that shows puts beside it. -->
+      <v:NameRow DockPanel.Dock="Top" Margin="16,0,16,12">
+        <Button Classes="phone pill" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <Border Classes="dot" Classes.ok="{Binding IsLive}" />
+            <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </Button>
+        <ItemsControl ItemsSource="{Binding Pages}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhonePage">
+              <ContentControl IsVisible="{Binding IsShown}" Content="{Binding}">
+                <ContentControl.ContentTemplate><v:PhonePageTemplate IsBeside="True" /></ContentControl.ContentTemplate>
+              </ContentControl>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </v:NameRow>
       <Panel>
         <ItemsControl ItemsSource="{Binding Pages}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -60,6 +95,11 @@
         <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
       </ContentControl>
     </DockPanel>
+    <!-- In the title's row, which is free on the right, so it takes no room. Not focusable: the focus would leave the box before the click. -->
+    <Button Classes="phone nav hide-keyboard" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,8,0" Focusable="False" Click="OnHideKeyboard" AutomationProperties.Name="Hide keyboard">
+      <Path Width="24" Height="20" Stretch="Uniform" Stroke="{DynamicResource Brush.Link}" StrokeThickness="1.8" StrokeJoin="Round" StrokeLineCap="Round"
+            Data="M2,3 H22 V15 H2 Z M6,7 H7 M11,7 H13 M17,7 H18 M8,11 H16 M9,19 L12,22 L15,19" />
+    </Button>
     </Panel>
   </DockPanel>
 </UserControl>

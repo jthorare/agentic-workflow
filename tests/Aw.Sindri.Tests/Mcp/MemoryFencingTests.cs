@@ -1,5 +1,4 @@
 using System.Text;
-using Aw.Kernel.Json;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Memory;
 using Aw.Sindri.Features.SearchMemory;
@@ -40,7 +39,7 @@ public sealed class MemoryFencingTests
     [Fact, Trait("Lane", "unit")]
     public async Task A_session_read_of_a_recall_comes_back_fenced()
     {
-        var fencing = new MemoryFencing(AwJson.CreateOptions(SindriJsonContext.Default));
+        var fencing = new MemoryFencing(SindriJson.CreateOptions());
 
         var body = await Body(fencing.Facts(_recall));
 

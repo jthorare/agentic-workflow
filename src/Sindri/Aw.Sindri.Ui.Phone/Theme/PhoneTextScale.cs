@@ -7,6 +7,12 @@ internal static class PhoneTextScale
 {
     private const string Prefix = "Phone.Size.";
 
+    // why: five tabs share the closed phone's width, and past this "Needs You" takes two lines; iOS's own tab bar doesn't grow at all
+    private const double TabMost = 1.3;
+
+    // why: a large title has no use for more of the closed phone; TitleText fits a long word to the room, down to the smaller text's size
+    private const double LargeMost = 2.4;
+
     private static readonly Dictionary<string, double> _sizes =
         new(StringComparer.Ordinal) { ["Large"] = 28, ["Heading"] = 22, ["Body"] = 17, ["Text"] = 16, ["Caption"] = 13.5, ["Tab"] = 11 };
 
@@ -17,7 +23,8 @@ internal static class PhoneTextScale
     {
         foreach (var (name, size) in _sizes)
         {
-            resources[Prefix + name] = size * Math.Max(1, scale);
+            var most = name switch { "Tab" => TabMost, "Large" => LargeMost, _ => double.MaxValue };
+            resources[Prefix + name] = size * Math.Clamp(scale, 1, most);
         }
     }
 }

@@ -40,6 +40,7 @@ fi
 # --- 2. claude validate and test ---
 if command -v claude >/dev/null 2>&1; then
   mkdir -p "$TMPROOT/home"
+  unset CLAUDE_CONFIG_DIR   # it would win over HOME
   for target in mods mods/pr-line mods/my-prs; do
     if (cd "$REPO" && HOME="$TMPROOT/home" TMPDIR="$TMPROOT" claude plugin validate "$target" >"$TMPROOT/validate.log" 2>&1); then
       ok "claude plugin validate $target"

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Endpoints;
@@ -12,7 +11,7 @@ namespace Aw.Sindri.Tests.RerunWorkflowRun;
 public sealed class RerunBodyTests
 {
     // The route binds with the profile of AwJson (camelCase, case-insensitive; LoopbackBinding.CopyProfile), not the context's bare defaults.
-    private static readonly JsonSerializerOptions _options = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _options = SindriJson.CreateOptions();
 
     private static RerunWorkflowRunBody Read(string json) => JsonSerializer.Deserialize<RerunWorkflowRunBody>(json, _options)!;
 

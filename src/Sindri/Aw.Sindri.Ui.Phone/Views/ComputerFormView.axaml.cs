@@ -20,7 +20,12 @@ internal sealed partial class ComputerFormView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        AskForPassword();
+    }
 
+    /// <summary>Puts the keyboard up for the password, when the form is the one that only asks for it.</summary>
+    internal void AskForPassword()
+    {
         // why: on the Duo a keyboard that opens by itself hides the form's main button, with nothing that shows there is one
         if (DataContext is ComputerFormViewModel { Mode: FormMode.Password })
         {

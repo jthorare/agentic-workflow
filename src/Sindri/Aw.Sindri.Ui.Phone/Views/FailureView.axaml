@@ -12,7 +12,7 @@
     <ScrollViewer>
       <StackPanel Classes="centered">
         <Border Classes="glyph" Classes.primary="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Primary}}" Classes.warning="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Warning}}" Classes.error="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Error}}"><TextBlock Text="{Binding Mark}" /></Border>
-        <TextBlock Classes="phone-heading" Text="{Binding Title}" />
+        <v:TitleText Classes="phone-heading" Text="{Binding Title}" />
         <ItemsControl ItemsSource="{Binding Lines}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:String"><TextBlock Classes="phone-text" Margin="0,0,0,8" Text="{Binding}" /></DataTemplate>

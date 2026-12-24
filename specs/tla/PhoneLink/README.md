@@ -1,4 +1,4 @@
-models: src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Calls.cs src/RemoteLink/Aw.RemoteLink.Core/LinkDialer.cs src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.cs src/RemoteLink/Aw.RemoteLink.Core/LinkRules.cs src/RemoteLink/Aw.RemoteLink.Core/SideDispose.cs src/RemoteLink/Aw.RemoteLink.Core/HostKeyRule.cs src/RemoteLink/Aw.RemoteLink.Core/LinkStateBox.cs src/RemoteLink/Aw.RemoteLink.Core/AuthorizedKeysCommands.cs
+models: src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Calls.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Resume.cs src/RemoteLink/Aw.RemoteLink.Core/DialPace.cs src/RemoteLink/Aw.RemoteLink.Core/LinkDialer.cs src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.cs src/RemoteLink/Aw.RemoteLink.Core/LinkRules.cs src/RemoteLink/Aw.RemoteLink.Core/SideDispose.cs src/RemoteLink/Aw.RemoteLink.Core/HostKeyRule.cs src/RemoteLink/Aw.RemoteLink.Core/LinkStateBox.cs src/RemoteLink/Aw.RemoteLink.Core/AuthorizedKeysCommands.cs
 
 # PhoneLink
 
@@ -6,8 +6,10 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 
 ## Models
 
+The race after a return or a changed network (a second dial beside the old link) is not here: see `specs/tla/ReturnRace`. This model keeps the older return, where the old link is judged first and the dial follows.
+
 - `PhoneLink.tla`: one dial machine per driver (`c1`, `c2` are call slots, `k` is the keeper's own dial). Steps: open session (pin decides), status (install id), forward, ready read, sign-in or pair, credential check, hand-over to the keeper, `SideDispose` (fire and forget; a dispose may hang and is then counted as abandoned).
-- The keeper: wait (dropped / 15 s tick / kick), probe (read the install id, then check the credential), judge (second miss or a kick ends the link), backoff, reconnect dial with `MayPair` false.
+- The keeper: wait (dropped / 15 s tick / kick), probe (read the install id, then check the credential), judge (second miss or a kick ends the link), backoff, reconnect dial with `MayPair` false. A return after the keeper's last look at the link ends the next wait before a try; `moved` is what the code reads for that (`LinkKeeper._dialRound` against the box's round) and `owed` is the return itself.
 - The host: the two scripts of `AuthorizedKeysCommands` as steps (install: grep, then append; remove: grep -v to a temp file, then mv over the target), a script kill.
 
 ## Actors
@@ -15,7 +17,7 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 1. The person: Connect, PairAgain, InstallKey(password), TrustHostKey, TrustComputerChange, RemoveKeyFromComputer, Disconnect. A second call while one runs is refused (the busy flag, AW-LINK-002).
 2. The keeper loop (`LinkKeeper.Run`).
 3. The environment: a session drops, the host key flips, the far end of the forward becomes another install or another program, the computer is swapped, the host revokes the device (401), sshd stops accepting the key, a dial step fails, the forward is refused.
-4. iOS: Suspend (a connected link reads Checking from here), Background (the freeze: no step runs; sessions may die silently), Return, then Resume (makes every proof that began before it old, wakes the keeper of a link, and from Idle or after ConnectionLost dials once with the stored credential).
+4. iOS: Suspend (a connected link reads Checking from here), Background (the freeze: no step runs; sessions may die silently), Return, then Resume (makes every proof that began before it old, wakes the keeper of a link, and from Idle, after ConnectionLost or after Unreachable dials once with the stored credential; a changed network dials after Unreachable).
 5. A dispose that never returns.
 
 ## Invariants
@@ -27,6 +29,7 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 - `PasswordOnce`: the password is used in at most one session and is not held after the call returns.
 - `NoStaleLive`: while Connected over a session known dropped, in the foreground, the keeper is in a loop step that will end it (wait, probe, judge); never idle.
 - `NeverLiveUnproven`: a session that died while the app slept is never shown as Connected, before the freeze, after the return or after Resume.
+- `NoReturnWaitedOut`: a return after the keeper's last look at the link is never followed by a waited-out backoff.
 - `NothingLeftOpen`: after Disconnect, no session is open; only abandoned disposes remain, counted and at most `MaxAband`.
 - `OneDialAtATime`, `OneCallAtATime`: at most one dial in flight; at most one call running.
 - `OldCredentialNeverToNewComputer`: a credential minted for install A is never sent to install B; trusting a changed key or computer forgets the credential and the paired install in one step.
@@ -45,12 +48,13 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 | `PhoneLinkPassword.cfg` | InstallKey from an unpinned computer, then trust |
 | `PhoneLinkKeys.cfg` | InstallKey and RemoveKeyFromComputer on the scripts, 1 kill, 1 drop |
 | `PhoneLinkLoop.cfg` | Connect, drops, Background and Return, Resume, Disconnect at any point, up to 2 tries |
+| `PhoneLinkUnreachable.cfg` | The loop configuration with one step that fails, so a dial ends unreachable and Resume or a changed network dials it again |
 | `PhoneLinkDisconnect.cfg` | Connect with Disconnect at any point and a disposable that may hang |
 | `PhoneLinkLiveDrop.cfg`, `PhoneLinkLiveDisconnect.cfg` | the two liveness properties (weak fairness on every step, foreground) |
 
 ## Gaps
 
-Each `gaps/*.cfg` flips one constant and must fail on the invariant named on its first line: `ReconnectPairs`, `ResumePairs`, `PasswordBeforeHostKeyCheck`, `SignInAfterChange`, `InlineDispose` (liveness), `SkipIdCheck`, `NoBusyFlag`, `KeepCredentialOnTrust`, `RetryRefused`, `StaleAfterReturn` (no Suspend mark: Connected over a session that died in the freeze), `RemoveKilledMidWrite` (a remove that writes over the file in place) and `RemoveOneCopy` (a remove that takes one copy only). One witness shows a limit the code has: `InstallTwoRuns` (two overlapping install scripts both pass the grep and both append). Remove takes every copy, so the limit leaves no access behind.
+Each `gaps/*.cfg` flips one constant and must fail on the invariant named on its first line: `ReconnectPairs`, `ResumePairs`, `PasswordBeforeHostKeyCheck`, `SignInAfterChange`, `InlineDispose` (liveness), `SkipIdCheck`, `NoBusyFlag`, `KeepCredentialOnTrust`, `RetryRefused`, `StaleAfterReturn` (no Suspend mark: Connected over a session that died in the freeze), `LookAfterTheDrop` (the reconnect reads the round only as it starts, so a return just as the drop is found is waited out, `NoReturnWaitedOut`), `RemoveKilledMidWrite` (a remove that writes over the file in place) and `RemoveOneCopy` (a remove that takes one copy only). One witness shows a limit the code has: `InstallTwoRuns` (two overlapping install scripts both pass the grep and both append). Remove takes every copy, so the limit leaves no access behind.
 
 ## Not modelled
 

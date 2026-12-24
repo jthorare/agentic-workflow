@@ -444,3 +444,101 @@ issue	team	wave	size	in_flight	why	blocks_use
 6143	linux	1	S	linux/test-suites-real-home	a suite run alone writes into the real home	-
 6133	linux	1	S	linux/fix-6133-config-writers	setup rewrites a config file with two JSON objects	-
 6134	linux	1	S	linux/fix-6133-config-writers	setup replaces a symlinked config file	-
+6158	mac	1	S	-	phone stays disconnected after an unlock without network	-
+6159	mac	1	S	-	flaky phone link test; first card run by our board	-
+6172	mac	1	S	-	first Hide keyboard tap after unfolding sometimes does nothing	-
+6192	mac	1	S	-	a bash suite waits for ever instead of failing	-
+6205	mac	1	S	-	a Wi-Fi switch goes unnoticed for about 50 s	-
+6167	linux	1	S	#6210	every Claude step fails at its start on a Mac	yes
+6168	linux	1	S	-	a failed run doesn't say why its agent died	-
+6169	linux	1	S	#6197	wf create refuses a YAML file that validate reads	-
+6170	linux	1	S	-	sandbox exec on a Mac can't enter the worktree	-
+6139	linux	1	M	-	queued messages stall or arrive under another helper's name	-
+6140	linux	1	M	#6196	a session's sweep deletes ignored files such as .env	-
+6145	work	3	S	-	session can't read Linear pickers or changes; tests say otherwise	-
+6149	linux	1	M	#6207	old 1.8 GB code index files pile up	-
+6160	linux	3	S	#6241	write attribution sweep fails on a busy computer	-
+6161	work	1	S	#6216	Linear refuses the lookup query; pickers stay empty	-
+6162	work	1	M	-	map refresh at its cap loses labels and pays again	-
+6171	work	1	S	#6222	Sindri started by a background job stays slow	-
+6175	work	1	M	-	a Linear description with a link can't be edited	-
+6178	linux	1	S	#6236	workflow plan shows as one paragraph, can't be reviewed	-
+6179	linux	1	M	-	Needs you can't show or answer a plan question	-
+6180	linux	1	S	-	Home says nothing runs while a workflow agent works	-
+6181	linux	2	M	-	starter needs a hand-made payload to run from a card	-
+6182	linux	2	M	-	Step agents run the user's personal hooks	-
+6183	linux	3	S	-	two layout faults in Workflows and on a card	-
+6185	linux	2	M	-	an agent's command is recorded as a person's	-
+6186	linux	3	S	-	idea: the starter names who may decide a plan	-
+6187	linux	2	S	-	key scan refuses good code and misses a replaced key	-
+6191	linux	1	S	-	secret hook refuses ordinary C# code	-
+6198	linux	1	M	#6244	an agent waiting for its command fails the run	yes
+6199	linux	1	M	-	workflow worktrees stay, about 3 GB each, unlisted	-
+6206	work	3	S	-	sweep question doesn't name the worktrees it keeps	-
+6209	linux	3	S	-	an odd YAML file crashes or hangs wf validate	-
+6218	linux	2	S	-	merged PRs go on testing and use up the Macs	-
+6224	work	2	S	-	run error and question reach agents unmarked	-
+6226	mac	3	S	-	phone shows an internal address when the computer is away	-
+6230	mac	1	S	#6239	a Claude step on a Mac can't run any command	yes
+6231	mac	1	S	-	a finished step leaves a copy of the sign-in	-
+6232	mac	1	S	-	phone lists jump to the top on return	-
+6233	mac	2	S	-	phone terminal dials the old port after reconnecting	-
+6234	linux	1	S	-	refused remote port noticed only after 6 s	-
+6240	mac	3	S	-	Mate text box at largest text: hint cut off	-
+6242	work	2	S	-	Linear project writes miss the untrusted-text fence	-
+6245	linux	2	M	-	a step waiting on an endless command tells nobody	-
+6247	mac	3	S	-	test computer's Mate stays on Working; address shown	-
+6249	linux	1	S	-	the watcher never calls a main good: mods suite	-
+6254	linux	1	S	#6264	code style check holds the slot for big builds	yes
+6255	work	3	S	-	two removes skip the unfinished-work check	-
+6259	work	1	S	#6274	the hook denies harmless commands on macOS	yes
+6260	work	4	S	-	dead typed-confirmation code and words	-
+6261	linux	1	S	-	a live terminal reads as ended	yes
+6262	linux	3	S	-	a small YAML file keeps Sindri busy 16 s	-
+6266	linux	1	M	-	no card gets to its end alone: push is by hand	yes
+6267	mac	2	S	-	a test fails most full runs on a busy Mac	-
+6272	linux	1	S	-	work waits on the effect field for its workflow files	-
+6275	work	2	S	-	linux waits for work to take the issueBody change	-
+6268	linux	1	S	-	heavy's time limit can leave a child running	-
+6280	linux	2	S	-	heavy: full disk or a child left behind can outlive the slot	-
+6285	linux	1	S	-	stopping a unit that runs heavy leaves the build running	-
+6282	work	2	S	-	a timed-out agent start leaves its worktree and branch	-
+6283	linux	3	S	-	mcp register --help ends in an error	-
+6284	work	3	S	-	the Linear list reads sign-ins and records twice	-
+6286	work	1	S	-	a hand-linked pull request is not on the card	yes
+6287	work	1	S	-	board and Reviews read no pull request	yes
+6288	linux	2	S	-	sindri doctor takes 25 s	-
+6289	work	2	S	-	a cancelled run leaves its builds running	-
+6293	linux	2	S	-	run-show does not say what a running node does	-
+6294	linux	1	S	-	a workflow run is not linked on its card	yes
+6295	linux	3	S	-	an MCP test fails on a busy computer	-
+6297	mac	2	S	-	the phone waits 20 s on a hanging connection check	-
+6301	work	3	S	-	context groups all records every 15 minutes	-
+6304	linux	3	S	-	build output holds native libraries of all platforms	-
+6306	linux	3	S	-	a small trait file keeps judge busy or crashes it	-
+6321	linux	2	S	-	a waiting job holds up sindri restart --wait	-
+6322	linux	2	S	-	an interrupted code index build reads as failed	-
+6323	linux	1	S	-	a step's time limit counts the build queue	-
+6324	linux	2	S	-	the board-plan-build starter omits the repo's build rules	-
+6325	linux	3	S	-	new-slice.md names the closed JSON file for Sindri	-
+6308	work	2	S	-	"Show more" in Linear work does nothing after a re-read	-
+6309	mac	3	S	-	phone at largest text cuts the Mate's message box	-
+6310	mac	2	S	-	phone stays on "refused the connection" after the computer returns	-
+6315	linux	2	S	-	whole-map scale test fails on a busy computer	-
+6316	work	2	S	-	the app can't link a pull request to a card	-
+6326	linux	3	M	-	scaffold e2e.sh takes over 2 hours under load	-
+6327	work	2	S	-	board card details refuses notes, priority, due and labels	-
+6332	linux	2	S	-	slow MCP server refused with a protocol version error	-
+6334	linux	2	S	-	review step passed a change that could hide a red CI	-
+6335	work	2	M	-	each embedding batch copies the whole index file	-
+6339	mac	2	S	-	the app switcher shows the phone page despite the lock	-
+6340	work	2	S	-	Advance to Done draws an unmerged card as Merged	-
+6341	linux	2	S	-	connection test fails on a slow MCP server's probe	-
+6342	linux	2	M	-	a new agent starts even when memory is low	-
+6343	linux	2	S	-	item with sandbox off works in the main checkout	-
+6344	linux	3	S	-	missing bubblewrap gets the wrong advice	-
+6345	linux	3	S	-	doctor misses a pre-push hook without Sindri's check	-
+6346	linux	2	S	-	a run on a card with a PR silently does nothing	-
+6350	linux	3	S	-	no test catches a lower free-disk limit in main-watch	-
+6351	work	2	S	-	a card with a question offers Advance as main button	-
+6354	linux	2	S	-	worktree create can take over a running step's worktree	-

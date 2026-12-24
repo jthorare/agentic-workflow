@@ -4,7 +4,9 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Testing.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
+using Aw.Sindri.Tests.Sandbox.Plan;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Sandbox.Seatbelt;
@@ -188,5 +190,16 @@ public sealed class SeatbeltSandboxTests
         Assert.Contains("cat ", deny.Script, StringComparison.Ordinal);
         var net = Assert.Single(canaries, c => c.Reason == SandboxReasons.NetDeny);
         Assert.DoesNotContain("timeout", net.Script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Only_the_seatbelt_canaries_look_at_every_folder_above_the_agents_files()
+    {
+        var plan = SandboxPlanner.Build(SandboxMechanism.Seatbelt, SandboxRequests.WriteScope).Value;
+
+        var look = Assert.Single(SandboxCanaries.For(plan, seatbelt: true), c => c.Reason == "path-look");
+
+        Assert.Contains($"d='{SandboxRequests.RunArea}/agent-files'", look.Script, StringComparison.Ordinal);
+        Assert.DoesNotContain(SandboxCanaries.For(SandboxPlannerTests.Build(SandboxRequests.WriteScope)), c => c.Reason == "path-look");
     }
 }
