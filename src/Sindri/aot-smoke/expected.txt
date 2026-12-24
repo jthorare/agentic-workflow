@@ -128,7 +128,7 @@ queued
   ITM-ID  Hello from Sindri  [smoke]  new  since TIME
   ITM-ID  Filed by a session  new  since TIME
 ## sindri request note Smoke request (session)
-REQ-ID filed; DEC-ID waits for a human (sequence SEQ)
+REQ-ID filed; DEC-ID waits for a decision (sequence SEQ)
 ## sindri needs-you
 workflow · note  hello-sindri  since TIME
   Hello from Sindri
