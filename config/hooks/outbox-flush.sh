@@ -46,12 +46,18 @@ for _aw_f in "$HOOK_DIR/lib/locks.sh" "$HOOK_DIR/../lib/locks.sh"; do
   # shellcheck source=../lib/locks.sh
   if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
 done
+for _aw_f in "$HOOK_DIR/lib/outbox.sh" "$HOOK_DIR/../lib/outbox.sh"; do
+  if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
+done
+type aw_queue_repair > /dev/null 2>&1 || aw_queue_repair() { AW_QUEUE_BROKEN=""; }
 command -v acquire_lock > /dev/null 2>&1 || { failopen locks-lib-missing; exit 0; }
 
 # The lead's items have a null agentType; a teammate's carry its name.
 PENDING='(.agentType == (if $n == "" then null else $n end)) and .held != true'
 LOCK_DIR="$OUTBOX_FILE.lock"
 acquire_lock "$LOCK_DIR" 5 || { failopen outbox-lock-timeout; exit 0; }
+aw_queue_repair "$OUTBOX_FILE" || failopen outbox-unwritable
+[ -z "$AW_QUEUE_BROKEN" ] || failopen outbox-broken-line
 LIST="" MARKED=""
 if LIST="$(jq -rs --arg n "$TEAMMATE_NAME" "map(select($PENDING)) | group_by(.to) | .[] | \"- to \\(.[0].to // \"the recipient you meant\"): \\(map(.text) | join(\" | \") | .[0:300])\"" "$OUTBOX_FILE" 2> /dev/null)"; then
   if [ -n "$LIST" ]; then
