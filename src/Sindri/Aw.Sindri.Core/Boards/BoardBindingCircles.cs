@@ -27,6 +27,19 @@ public static class BoardBindingCircles
         return Round(step, [step, .. Steps(bindings.Where(b => b.Id != self))])?.Columns;
     }
 
+    /// <summary>A circle among moves that are not saved yet (a shared board's file): the same walk as <see cref="Find"/>.</summary>
+    /// <param name="moves">Each move's name, column, event and outcome column.</param>
+    /// <returns>The names of the moves that form a circle; null when there is none.</returns>
+    internal static IReadOnlyList<string>? Among(IEnumerable<(string Name, string Column, string EventKind, string Destination)> moves)
+    {
+        List<Step> steps = [.. moves
+            .Where(static m => !string.Equals(m.EventKind, BoardBindingRules.EventAction, StringComparison.Ordinal))
+            .Select(static m => new Step(m.Name, string.Empty, m.Column, IsExit(m.EventKind), m.Destination))];
+        return steps.Select(s => Round(s, steps)).FirstOrDefault(static c => c is not null) is { } circle
+            ? [.. circle.Steps.Select(static s => s.Id).Distinct(StringComparer.Ordinal)]
+            : null;
+    }
+
     /// <summary>One sentence for each circle that the board's active bindings already form. A save refuses a new one, so these were saved before the check existed.</summary>
     /// <param name="bindings">The board's bindings.</param>
     /// <returns>The sentences; empty when there is no circle.</returns>

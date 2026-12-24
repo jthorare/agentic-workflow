@@ -497,6 +497,8 @@ issue	team	wave	size	in_flight	why	blocks_use
 6262	linux	3	S	-	a small YAML file keeps Sindri busy 16 s	-
 6266	linux	1	M	-	no card gets to its end alone: push is by hand	yes
 6267	mac	2	S	-	a test fails most full runs on a busy Mac	-
-6268	linux	2	S	#6270	a child outlives the job heavy ended	-
 6272	linux	1	S	-	work waits on the effect field for its workflow files	-
 6275	work	2	S	-	linux waits for work to take the issueBody change	-
+6268	linux	1	S	-	heavy's time limit can leave a child running	-
+6280	linux	2	S	-	heavy: full disk or a child left behind can outlive the slot	-
+6285	linux	1	S	-	stopping a unit that runs heavy leaves the build running	-
