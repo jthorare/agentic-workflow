@@ -223,6 +223,8 @@ for (['user', $you], ['assistant', [{ type => 'text', text => $answer }]]) {
 }
 close $out or die "$file: $!\n";
 PERL
+  local home state
+  home="$(quoted <<< "$DIR/user")" state="$(quoted <<< "$DIR/state/fleet")"
   for p in $STANDINS; do
     cat > "$DIR/bin/$p" <<STUB
 #!/bin/bash
@@ -231,7 +233,9 @@ case "\${1:-}" in --version | -v) echo "0.0.0 (stand-in)"; exit 0 ;; esac
 # In a terminal it takes the agent's process name and reports through the toolkit's hook, so the phone's Wall lists it.
 if [ -t 0 ]; then
   [ "\${AW_STAND_IN:-}" = 1 ] || AW_STAND_IN=1 exec -a $p /bin/bash "\$0" "\$@"
-  id="stand-in-\$\$" transcript="\${TMPDIR:-\$HOME}/stand-in-\$\$.jsonl"
+  # The test folder by name, never the caller's HOME: started by hand, it writes nothing into that person's files.
+  home=${home# }
+  id="stand-in-\$\$" transcript="\$home/stand-in-\$\$.jsonl"
   if [ $p = claude ]; then
     # The Mate names its conversation. Sindri finds the transcript by that name under .claude/projects.
     flag=""
@@ -239,19 +243,19 @@ if [ -t 0 ]; then
       case "\$flag" in --session-id | --resume) case "\$arg" in "" | *[!A-Za-z0-9-]*) ;; *) id="\$arg" ;; esac ;; esac
       flag="\$arg"
     done
-    mkdir -p "\$HOME/.claude/projects/stand-in"
-    transcript="\$HOME/.claude/projects/stand-in/\$id.jsonl"
+    mkdir -p "\$home/.claude/projects/stand-in"
+    transcript="\$home/.claude/projects/stand-in/\$id.jsonl"
   fi
   : >> "\$transcript"
   for event in SessionStart UserPromptSubmit; do
     printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$event" "\$PWD" "\$transcript" |
-      AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
+      HOME="\$home" AW_FLEET_DIR=${state# } AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
   done
 fi
 echo "stand-in $p: type a line"
-# In a terminal read -e takes key by key: else macOS cuts a line at 1024 bytes. It needs the locale for more than ASCII.
+# For claude in a terminal, read -e takes key by key: else macOS cuts a line at 1024 bytes. It needs the locale for more than ASCII.
 edit=""
-[ ! -t 0 ] || { edit=-e; export LC_ALL=en_US.UTF-8; }
+[ $p != claude ] || [ ! -t 0 ] || { edit=-e; export LC_ALL=en_US.UTF-8; }
 while IFS= read -r \$edit line; do
   [ $p != claude ] || [ ! -t 0 ] || [ -z "\$line" ] ||
     $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" "I got your message. I am a stand-in, so I do nothing with it."
