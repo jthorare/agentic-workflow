@@ -41,7 +41,7 @@ case "$1" in
     [ ! -f WRITES ] || : > written-by-the-build
     exit 0 ;;
 esac
-dir="" out=""
+dir="" out="" args="$*"
 while [ $# -gt 0 ]; do
   case "$1" in --project) dir=$2 ;; --results-directory) out=$2 ;; esac
   shift
@@ -57,6 +57,8 @@ if [ "$dir" = tests/A.Tests ] && [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flak
 if [ "$dir" = tests/A.Tests ] && [ -f together.a ] && [ -f together.b ]; then failed="N.A.Together"; fi
 # a real report lists every test it ran: a name that failed once is there as passed afterwards. <project>/new-test names a
 # test that only the tree with that file has.
+# <project>/whole names a test that fails only when the whole project runs
+[ ! -f "$dir/whole" ] || case "$args" in *--filter-method*) ;; *) failed=$(cat "$dir/whole") ;; esac
 known=$GH/known-${dir#tests/}
 printf '%s\n' "$failed" >> "$known"
 passed=$(printf 'N.A.Ok\n'; grep -vxF -f <(cat "$GH/new" 2> /dev/null; echo //none//) "$known")
@@ -178,7 +180,8 @@ check "and its commit is not called red" "$(echo "$out" | grep -c ': reported')"
 new old
 commit "B fails, untested (#72)" tests/B.Tests/fail N.B.Old
 rm "$AW_STATE_DIR/main-watch/tested" "$AW_STATE_DIR/main-watch/failed.tsv"; git -C "$R/clone" rev-parse HEAD > "$AW_STATE_DIR/main-watch/tested"
-commit "lib and B (#73)" tests/B.Tests/b.cs; pass > /dev/null; rc=$?
+commit "lib and B (#73)" tests/B.Tests/b.cs; out=$(pass); rc=$?
+check "the log says why it is not posted" "$(grep -c 'N.B.Old (no pass of it at the base' <<< "$out")" "1"
 check "a test that fails at the base too is not posted: it may be the computer" "$rc $(asked 'issue')" "75 0"
 pass > /dev/null; pass > /dev/null; rc=$?
 check "at the third pass it is taken as known, said once, and nobody is named" \
@@ -234,7 +237,7 @@ check "a killed build in a look blames nobody" "$rc $(asked 'issue')" "75 0"
 new heavy-145
 # only the two builds of main fail, then heavy works again
 # shellcheck disable=SC2016
-printf '#!/bin/sh\nshift\nif [ "$2 $3" = "build AgenticWorkflow.slnx" ]; then n=$(($(cat "$GH/n" 2>/dev/null || echo 0) + 1)); echo $n > "$GH/n"; [ $n -gt 2 ] || exit 145; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build AgenticWorkflow.slnx"* ]]; then n=$(($(cat "$GH/n" 2>/dev/null || echo 0) + 1)); echo $n > "$GH/n"; [ $n -gt 2 ] || exit 145; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
 commit "x (#14)" src/Lib/a.cs; pass > /dev/null; rc=$?
 check "a heavy that fails twice and then works: no broken, no issue, no name" "$rc $(asked 'issue create')" "75 0"
 
@@ -258,7 +261,7 @@ new unsure-search
 commit "a (#24)" src/Lib/a.cs; commit "bad (#25)" tests/A.Tests/fail N.A.Bad; commit "c (#26)" src/Lib/a.cs
 # the builds of the project before the newest commit fail, so the search can't prove who did it
 # shellcheck disable=SC2016
-printf '#!/bin/sh\nshift\nif [ "$2 $3" = "build tests/A.Tests" ] && [ "$(git log -1 --format=%%s)" != "c (#26)" ] && [ "$(git log -1 --format=%%s)" != base ]; then exit 1; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build tests/A.Tests"* ]] && [ "$(git log -1 --format=%%s)" != "c (#26)" ] && [ "$(git log -1 --format=%%s)" != base ]; then exit 1; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
 pass > /dev/null
 check "a head proven red with an inconclusive search is posted without a name" \
   "$(head -1 "$GH/body.3") $(grep -c 'cause not found yet' "$GH/body.3") $(grep -c 'since #' "$GH/body.3")" "Team: linux | red 1 0"
@@ -342,6 +345,8 @@ check "but a note says that this computer can't build it" \
   "$(head -1 "$GH/body.1") $(grep -c "can't build $(remote main)" "$GH/body.1") $(awk '/^```/ { i = !i; next } /@someone/ && !i' "$GH/body.1" | wc -l | tr -d ' ')" "Team: linux | news 1 0"
 pass > /dev/null
 check "once per commit" "$(asked 'issue comment 6031')" "1"
+commit "more (#53)" src/Lib/a.cs; pass > /dev/null
+check "and once for each cause, not once for each head" "$(asked 'issue comment 6031')" "1"
 
 new missing-tool
 say_error "a.csproj : error MSB3073: The command node exited with code 127." 1
@@ -358,6 +363,23 @@ new analyzer
 say_error "a.csproj : error NU1605: downgrade [/x/a.csproj]" 1
 commit "x (#48)" src/Lib/a.cs; pass > /dev/null
 check "the same error twice is broken, whatever it is called" "$(grep -c '^issue create .*broken:' "$GH/log")" "1"
+
+new netsdk-change
+say_error "a.csproj : error NETSDK1022: Duplicate 'Compile' items were included. The .NET SDK includes them by default." 1
+commit "x (#54)" src/Lib/a.cs; pass > /dev/null
+check "a NETSDK error that names the SDK but is the change's fault is broken" "$(grep -c '^issue create .*broken:' "$GH/log")" "1"
+
+new other-order
+# the same two errors, the other way round in the second build
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build AgenticWorkflow"* ]] && [ "$(git log -1 --format=%%s)" != base ]; then a="a.cs(1,1): error CS1: one"; b="b.cs(1,1): error CS2: two"; if [ -f "$GH/turn" ]; then printf "%%s\\n" "$b" "$a"; else printf "%%s\\n" "$a" "$b"; : > "$GH/turn"; fi; exit 1; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+commit "x (#55)" src/Lib/a.cs; pass > /dev/null
+check "the same errors in another order are the same errors" "$(grep -c '^issue create .*broken:' "$GH/log")" "1"
+
+new whole-only
+commit "only in the whole project (#56)" tests/A.Tests/whole N.A.Whole; pass > /dev/null
+check "a test that fails only when the whole project runs is red, not flaky" \
+  "$(grep -c '^issue create .*red:.*N.A.Whole since #56' "$GH/log") $(cat "$AW_STATE_DIR/main-watch/flaky.log" 2> /dev/null | grep -c N.A.Whole)" "1 0"
 
 new stale-lock
 commit "stale (#49)" STALELOCK; was=$(remote main-builds); pass > /dev/null
