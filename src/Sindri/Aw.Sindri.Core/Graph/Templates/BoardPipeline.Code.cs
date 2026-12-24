@@ -62,7 +62,10 @@ internal static partial class BoardPipeline
         "if (string.IsNullOrWhiteSpace(card[\"issueKey\"]?.GetValue<string>()))\n" +
         "    throw new InvalidOperationException(\"Bind a tracker issue before planning\");\n" +
         "var draft = card[\"primaryPr\"]?.GetValue<string>();\n" +
-        "if (!string.IsNullOrWhiteSpace(draft)) return new JsonObject { [\"act\"] = false, [\"draft\"] = draft };\n" +
+        "var state = card[\"primaryPrState\"]?.GetValue<string>();\n" +
+        "if (!string.IsNullOrWhiteSpace(draft) && state != \"merged\")\n" +
+        "    return new JsonObject { [\"act\"] = false, [\"draft\"] = draft, [\"reason\"] = \"Nothing was built. The card's pull request \" + draft\n" +
+        "        + (state == \"closed\" ? \" was closed without being merged.\" : \" is not known to be merged.\") };\n" +
         "task = \"plan\";";
 
     private const string Feedback =
