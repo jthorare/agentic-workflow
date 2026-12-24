@@ -20,7 +20,9 @@ claude_install_settings() {
   echo ""
   echo "Installing Claude Code settings..."
   local settings="$CLAUDE_DIR/settings.json"
-  if [ -f "$settings" ]; then
+  # shellcheck source=../../config/lib/merge-hook.sh
+  source "$TOOLKIT_DIR/config/lib/merge-hook.sh"
+  if [ -f "$settings" ] && ! aw_json_blank "$settings"; then
     echo "  settings.json already exists."
     echo "  Current file will NOT be overwritten."
     echo "  Compare manually: diff $settings $TOOLKIT_DIR/config/settings.json"
@@ -36,13 +38,15 @@ claude_install_settings() {
   aw_run chmod +x "$CLAUDE_DIR/statusline.sh"
   echo "  statusline script installed"
 
-  [ -f "$settings" ] || return 0
+  { [ -f "$settings" ] && ! aw_json_blank "$settings"; } || return 0
+  if ! aw_dry && ! aw_json_object "$settings"; then
+    echo "  settings.json: $settings is not a JSON object; left it alone" >&2
+    return 1
+  fi
   # Resize hooks are owned, tagged entries ("# aw:winch"): installed no matter what other
   # Stop/PreToolUse hooks exist, replaced in place on re-run, never touching other hooks.
   # Migration: the old untagged form read the global $HOME/.claude/shell_pid file, which the
   # shell integration no longer writes; those commands (and only those) are removed.
-  # shellcheck source=../../config/lib/merge-hook.sh
-  source "$TOOLKIT_DIR/config/lib/merge-hook.sh"
   # Per-window: walks up to this session's own tty and signals only the shell that wrote
   # ~/.claude/shell_pid.d/<tty>. No pid file is shared between windows.
   local WINCH_CMD='p=$PPID; for i in 1 2 3 4 5 6 7 8; do o=$(ps -o ppid=,tty= -p $p 2>/dev/null); set -- $o; t=$2; case $t in ""|"??"|-) p=$1;; *) f="$HOME/.claude/shell_pid.d/$t"; [ -f "$f" ] && kill -WINCH "$(cat "$f")" 2>/dev/null; break;; esac; done; '
