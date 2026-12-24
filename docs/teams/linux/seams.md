@@ -1,0 +1,272 @@
+# Seams of the linux team
+
+Version 5, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
+Words: a **seat** is the one place on a card where an agent may work. A **step agent** is the agent a workflow step started. A **card's Mate** is the agent that takes typing when no step agent runs. A **launch** is one started agent session, with an id `LCH-...`.
+Everything here is an agent default unless it says "owner decision".
+
+| # | Seam | Built by | Used by |
+|---|---|---|---|
+| 1 | Wake the agent of a card | linux L4 | work (card panel, card's Mate, event workflows), mac (phone card page) |
+| 2 | Read the seat of a card | linux L4 | work, mac |
+| 3 | The card's Mate: who fills in what | linux gives the seat, work gives the Mate | work |
+| 4 | What a step shows after a restart | linux L2 | work (card), mac (phone), linux (run page) |
+| 5 | A step that must not run twice | linux L3 | work (blocks in templates) |
+| 6 | A good version of main | linux L6 | linux (automatic updates), work (the "Shipped" setting of a board) |
+| 7 | The Mate drawer's server routes, and who started a terminal's session | linux L5, L16 | mac |
+| 8 | Shared files | rule table | all |
+| 9 | The five numbers of each week | work gives the command, linux an event | all |
+
+## 1. Wake the agent of a card
+
+`POST /sindri/agents/wake` (`WakeCardAgent`, class `desk`). CLI `sindri board card wake <card> | --pr <owner/name#N> [--text T | --stdin] [--request-id UUID] [--json]`. MCP `card_agent_wake`. Workflow block: `board_card_wake`, see "The block" below.
+
+Request:
+
+| Field | Type | Rule |
+|---|---|---|
+| `requestId` | lower-case UUID | Required. The same request again gives the first answer again and sends nothing. "The same" means the same `text`, `provider`, `model` and `expectSeat`. This is looked at before `expectSeat`. A field that is left out and a field that is null count as the same value. |
+| `card` | card id | Exactly one of `card` and `pull` |
+| `pull` | `owner/name#N` | The server finds the card. No card, or more than one, is a refusal, never a guess. |
+| `text` | 1 to 4,000 characters | Required. May be empty when `provider` or `model` is sent (L24). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
+| `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. |
+| `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
+| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider` or `model`. |
+| `provider`, `model` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only `owner` and `phone` may send them. |
+
+Answer `200` (repeated requests too) or `202` while the agent starts:
+
+| Field | Values |
+|---|---|
+| `requestId`, `card` | as sent or found |
+| `outcome` | `delivered` (typed into the live agent), `queued` (kept in order; goes in at the end of the turn, or when the agent is back), `resumed` (the old conversation goes on in a new session), `started` (a new agent began), `answered` (the text answered the question the agent waits on), `uncertain` (sent, arrival not proven; nothing else is sent until someone looks) |
+| `occupant` | `step` or `mate` |
+| `launch`, `run`, `node` | the launch; run and node only for a step |
+| `conversation` | `same` or `new` |
+| `note` | why the conversation is new, else null |
+| `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory and says so here |
+| `generation` | the seat's number after this call; it grows with each new session |
+
+What the server does, in this order, under the card's lock (`CardAutomationGate`):
+
+1. The card is hands-off or removed: refuse.
+2. The request id or the event key is known: give the first answer again.
+3. The step agent lives and waits on a question, and `source` is `owner` or `phone`: the text answers it (`answered`). Any other source: `queued`.
+4. The step agent lives: type the text at the end of its turn (`delivered` or `queued`).
+5. The step is being continued after a restart: `queued`. The text goes in with the continuation.
+6. The run waits with no agent (an `ask_owner` question, a PR wait): the card's Mate gets it. The question stays open. For `pr-event`, a PR wait that waits on this same event keeps it, and the answer is `queued` with the run's id.
+7. Nothing runs: the card's Mate takes it. It resumes the Mate's own conversation (`resumed`); without one, the last step agent's conversation on the card's saved branch (`resumed`); without that, it starts new with the branch, the PR and the last step's end (`started`).
+
+**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds two refusals, `SND-WAKE-009` and `SND-WAKE-010`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
+
+Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
+
+| Code | HTTP | When |
+|---|---|---|
+| `SND-WAKE-001` | 409 | The card already has an agent that Sindri can't type into (scroll mode, or its state is unknown). Nothing starts beside it. Holds `launch`. |
+| `SND-WAKE-002` | 404 | No card holds that pull request. |
+| `SND-WAKE-003` | 409 | More than one card holds it. Holds `cards`. |
+| `SND-WAKE-004` | 409 | `expectSeat` is old. Holds the new `generation`. |
+| `SND-WAKE-005` | 409 | The request id was used for another request. |
+| `SND-WAKE-006` | 409 | The queue of the card is full: 32 messages or 1 MiB (the limits of `card_stage_turn`). |
+| `SND-WAKE-007` | 403 | An agent session asks for a card that is not its own. |
+| `SND-WAKE-008` | 409 | An earlier message to this card is `uncertain`. Look at the terminal, then release it. |
+| `SND-WAKE-009` | 409 | From L24 on: the agent is not installed or not signed in. |
+| `SND-WAKE-010` | 409 | From L24 on: the agent is out of usage. Holds the reset time when Sindri knows it. |
+| `SND-BOARD-003` | 409 | Hands-off or removed (exists today). |
+| `SND-LAUNCH-020` | 503 | Not enough memory (L31). The message is kept and the agent starts by itself when there is enough memory. The answer has `Retry-After`. |
+| `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
+
+### The block `board_card_wake`
+
+It is on main (#6037). It takes `pr` and `headSha`, and leaves by `told`, `start` or `skip`. There is no second block: this is the only name. `wake_card_agent` of the first version of this file is dropped. If another branch brings a block for the same job, it is not merged; what it does better goes into this one. `event-pr-conflict` and `event-pr-review-comment` (#6003) use this block too and start no agent of their own.
+
+L4 then adds to it. A graph written for the first form keeps its meaning:
+
+| Addition | Meaning |
+|---|---|
+| config `event` | `checks` (default), `conflict` or `comment`. It picks the sentence the agent reads (#6003). |
+| config `eventKey` | Default `<event>:<headSha>`. For a comment, use the comment id, so that two comments on one commit are two events (#6003). |
+| config `whenNone` | `leave` (default): leave by `start`, and the workflow starts the agent, as today. `wake`: the server resumes or starts the card's Mate itself and the block leaves by `told`. |
+| output `launch`, `conversation` | as in the answer above |
+
+The block turns three refusals into the branch `skip` with a reason: no card, more than one card, hands-off. The HTTP route refuses instead, because a person asked. While a step is being continued (seam 4), the block leaves by `told`, because the text is queued. The same holds for `SND-LAUNCH-020`: the workflow neither fails nor asks again, and one event key still means one wake.
+`linux` changes the block, `work` changes the workflows that use it.
+
+Promises:
+
+- At most one agent per card is starting, live or stopping. A database constraint holds this, not only the lock: a partial unique index on `card_stage_session(card_id)` for the states `starting`, `live` and `stopping`. A card's Mate uses the reserved stage `@mate` in the same table. No new table.
+- The parts of a run that work on one card at the same time (a `for_each` body, a reviewer beside a builder) belong to the run, not to the seat. Only the run's newest writing step holds the seat. Reviewers are never woken.
+- One event key wakes at most one agent, also when two workflows see the same event and across a restart.
+- `POST /sindri/boards/cards/{card}/reply` stays as it is for a question and a live terminal. It never starts an agent. The card panel uses `reply` while `GET .../agent` says `route: reply`, and `wake` when it says `route: wake`.
+
+## 2. Read the seat of a card
+
+`GET /sindri/boards/cards/{card}/agent` (MCP `card_agent_get`, `sindri board card agent <card> --json`). A read: it starts nothing. The same object is the field `agent` of `GET /sindri/board-cards/{card}`, so the panel needs no second call.
+
+| Field | Values |
+|---|---|
+| `generation` | integer, 0 when the card never had an agent |
+| `occupant` | `step`, `mate` or `none` |
+| `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
+| `route` | `reply`, `wake` or `none`: where typed text goes now |
+| `refusal` | `{code, detail, fix}` when `route` is `none` |
+| `provider` | `claude-code`, `codex`, `cursor`, `antigravity` or null |
+| `model` | the model, from L24 on; null when nobody sits there or Sindri does not know |
+| `launch`, `run`, `node` | as in seam 1 |
+| `terminal` | the path of the live terminal route, or null |
+| `lastTerminal` | the last output of an ended session, or null |
+| `resumable` | true when the old conversation can go on |
+| `question` | `{id, choices}` while a question is open, else null |
+| `ownerPrompt` | `{id, at}` of the owner's last own prompt in this session, or null |
+| `recovery` | the object of seam 4, or null |
+| `queued` | how many messages wait |
+
+A question is open and no agent runs (an `ask_owner` step): `route` is `wake` and `question` is set. The buttons call `reply` with the question's id. Typed text goes to `wake`, so the card's Mate gets it and the question stays open.
+
+`ownerPrompt` comes from the prompt hook of #5998, which writes `.owner-prompted` only for the owner's own prompt. L4 writes it for a Mate's launch too, with an id and a time. The card's Mate may pass on an answer only when `ownerPrompt.at` is later than the question. The file stops honest mistakes. It is no proof against an agent that wants to cheat, so it never allows a merge or spend by itself.
+
+Event: `card.agent.changed` (public: `card`, `generation`, `occupant`, `state`). It invalidates the `card` view. Text is never in it.
+
+The paired phone may call both routes. `linux` adds them to `RemoteScope` and to the golden file `allowed-routes.txt` in the same PR.
+
+## 3. The card's Mate
+
+Owner decisions: the panel shows the step agent's terminal while it runs; otherwise the same place takes typing and goes to the card's own Mate. It merges alone only where the owner allowed it for that board or card. It asks before deploying, deleting, extra spend or writing to people outside.
+
+| Part | Who | Where |
+|---|---|---|
+| Seat, start, resume, stop, message queue, restart | linux | `Infrastructure/Launch/CardStageLaunches.cs`, `Features/WakeCardAgent/` |
+| What the Mate is told, its tools, which repo folder it gets | work | port `ICardMateBrief` in `Core/Boards`, implementation in `Features/Boards` |
+| The setting "may merge", per board and card, and its check | work | board settings; read at each merge, never cached in a prompt |
+| Panel, words, pictures | work (desktop), mac (phone) | - |
+
+`ICardMateBrief.For(card, cause)` returns `{ Instructions, FirstLine, Tools, Worktree, AllowPush, Provider, Model }` or a refusal. `linux` ships a plain default (reads the card and its PR, writes nothing), so L4 works before the work team's PR. The card's Mate runs in the same sandbox as a step on the card's saved branch. It is not the home's Mate (`snd-mate`) and shares no conversation with it.
+
+A new step agent has priority: when a workflow step starts on the card, the card's Mate is asked to stop at the end of its turn (60 s at most, then it is stopped). Its conversation is kept. The step starts only after the Mate's end is proven.
+
+## 4. What a step shows after a restart
+
+`recovery` on a node run (`GET /sindri/workflow-runs/{run}`), on the seat (seam 2) and on the card's run summary:
+
+| Field | Values |
+|---|---|
+| `state` | `reconnecting`, `continuing`, `waiting-owner`, `needs-check`, `failed` |
+| `try` | 0, 1 or 2 |
+| `tries` | 2 (owner decision: red only after two failed tries) |
+| `conversation` | `same`, `new` or null while not known |
+| `since` | when Sindri lost the session |
+| `nextAt` | when the next try starts, or null |
+| `reason` | one line in plain words |
+| `check` | for `needs-check`: `{what, found, question}` |
+
+Words to show. All screens use these words:
+
+| `state` | Text |
+|---|---|
+| `reconnecting` | Reconnecting to the agent |
+| `continuing`, `same` | Continuing where it stopped |
+| `continuing`, `new` | Continuing with a new agent. The old conversation could not be opened. |
+| `waiting-owner` | Waiting for your answer. The agent starts again when you answer. |
+| `needs-check` | Sindri stopped in the middle of this step. Did it happen? |
+| `failed` | Tried twice. Needs you. |
+
+The status of the node stays `running` in the first three states, so no list turns red. `needs-check` and `failed` are Needs You rows. Red is only for `failed`.
+`continuing` on a card is not a stop: what #5989 (Continue button) and #5998 (terminal only) brought to main keeps its behaviour. The button shows only for `failed`.
+
+## 5. A step that must not run twice
+
+A block declares its `effect` in its manifest:
+
+| `effect` | Meaning | After a cut |
+|---|---|---|
+| `read` | changes nothing outside | runs again by itself |
+| `keyed` | the target takes a key, so a second call does nothing | runs again with the same key |
+| `checked` | the block can look whether it already happened | looks first, then goes on or runs |
+| `once` | nobody can tell | asks the owner: `needs-check` |
+
+Default for a block without the field: `once`. A shell command (`command_gate`) is `once`, unless the node sets `effect: read`. Merge, push, open a PR, comment and Linear writes are `checked`. A model call is `read` with a cost: it counts against the run's budget again.
+
+Every block in the code and every step that needs it in a shipped template gets its `effect` in L3, the same PR that adds the field. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
+
+A node may set `effect` too, beside `type` and `config`, not inside `config`. Before L3 no workflow file may hold the field: a node with an unknown field is refused today (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So `work` may merge its W2 before L3 and names each effect in the PR text. A small second PR adds the field right after L3. A build from before L3 can't read such a workflow, so going back past L3 needs the field taken out first.
+
+How many steps would still ask, if they are cut in the middle? Counted by reading the 14 templates on main, 107 steps:
+
+| | Steps that ask |
+|---|---|
+| The field exists and nobody fills it in | 50 |
+| After L3 | 2: `terraform apply` in `infra-gated-apply-v1`, and "save the document" in `linear-triage-to-spec-v1` |
+
+The 7 board templates have none of the two. The other 57 steps are triggers, questions, conditions, loops and agent steps, which seam 4 covers. `terraform plan` is a command that sets `effect: read`. `notify` is `keyed`, with the run and node as its key. Not counted: the owner's own board workflows, because they are not in the repo yet. `work` counts them when it brings them in.
+
+## 6. A good version of main
+
+A good version is a commit of `main` that passed the full run on the Linux box. `linux` pushes a plain git tag on it: `good/<yyyymmdd>T<hhmm>Z`, for example `good/20261224T1140Z`. The time is UTC.
+
+- **Newest good version:** the last name in `git ls-remote --tags origin 'good/*'`. Always ask the remote, because a tag can be deleted.
+- **Does a good version hold my merge?** `git fetch --prune origin '+refs/tags/good/*:refs/tags/good/*'`, then `git tag --list 'good/*' --contains <merge commit>`. No output means not yet.
+- **A version turns out bad:** `linux` deletes the tag and says so on State of main. A Sindri that already runs it stays there until the next good version. An update never goes to an older one.
+- **On State of main**, `linux` writes `good` with the full sha and the counts (passed, skipped, failed). That is for people. No program reads it.
+
+The desktop app's automatic update (L10) takes the newest tag. The TestFlight release does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests (owner decision).
+How often: up to 4 times a day. After 24 hours without a new tag, `linux` opens an issue `[main] no good version for <n> h`.
+
+## 7. The Mate drawer's server routes, and the terminal's first message
+
+Routes: `GET /sindri/mate`, `POST /sindri/mate/restart?onlyIfStopped=&fresh=`, and the terminal route. `GET` and `POST /sindri/mate/messages` read the chat and send a message. All of it is on main: #5873, #5874, #6001 and #6053. The phone's chat is on main too (#6072).
+
+All phone files are `mac`'s now.
+
+These rules hold for every change of the Mate's routes:
+
+1. The request takes both words by name, `OnlyIfStopped` and `Fresh`. Both were the first yes/no value, so a call could change its meaning without an error.
+2. `onlyIfStopped` is checked inside the one start lock. A Mate whose agent ended counts as stopped.
+3. "Can't tell" (`SND-MATE-008`) is never read as "no Mate". Otherwise a second Mate starts.
+4. A restart runs to its end when the phone hangs up.
+5. A paired phone gets `state` and `session` only. `note` never reaches it.
+6. The Rex session is looked up with the label of its own home, or the build breaks.
+
+New later, additive: `POST /sindri/mate/stop` (L5). A stopped Mate stays stopped.
+The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown.
+
+## 8. Shared files
+
+The same table is in all three packets. This is the original.
+
+| File | Owner | Rule |
+|---|---|---|
+| `Infrastructure/Ledger/Migrations/00NN_*.sql` | the merger | Work with the name `00NN_<topic>.sql` in the PR text. Take the next free number only in the last commit before the merge. After the merge the file never changes, comments included. |
+| `Core/Views/ViewSchema.cs`, `ViewRowShapeTests.cs` | the merger | Take main's number plus 1 at the merge. Never two version steps in one PR. |
+| `*/PublicAPI.Unshipped.txt` | nobody | Merged by union. After a merge of main, build and fix what the analyzer names. |
+| `Host/SindriJsonContext.cs` | linux | Closed for new types from L0 on. New types go in the context of your area: `SindriJsonContext.Boards.cs` (work), `.Remote.cs` (mac), `.Engine.cs` (linux). Until L0 is merged: linux only. |
+| `Core/Events/EventCatalog.cs`, `Core/SindriErrors.cs`, `Host/Mcp/FencePlan.cs`, `Ui/ViewModels/Labels.Actions.cs`, `Host/Commands/Usage.cs` | linux | Add your lines in a partial file of your area. If the class has none, make one. Touch the main file only with one line. |
+| `SindriApiContract.cs` | the merger | Take main's version plus 1 at the merge. |
+| Goldens (`commands/catalog.json`, `workflows-blocks/listed.json`, `tools-list/default.json`, `allowed-routes.txt`) | the merger | Never merge by hand. Take main's file, run with `AW_GOLDEN_UPDATE=1`, read the diff. |
+| `src/Sindri/aot-smoke/expected.txt` | linux | Others change only the line their PR causes, and say so in the PR. |
+| `docs/csharp/sindri.md`, `sindri-graph.md`, `sindri-launcher.md` | linux | Others put new text in their own page and add one link. |
+| `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5 and for `stock/main-red.yaml`, in a PR that work has seen. |
+| `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
+| `Features/PhonePush/**`, `Infrastructure/PhonePush/**` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
+| `BoardSignature.cs` | work | A new card field must be added here, with a test. A field that is missing here stays old on the screen. |
+| `docs/ios/**`, `Ui.Phone/**`, `Ui.iOS.Host/**`, `scripts/ios-*`, `scripts/mac/**` | mac | - |
+| `Ui/**/Mate/**`, `Ui/**/Terminal/**`, `Workflows/**`, `Features/Launching/**`, `Infrastructure/Launch/**` | linux | - |
+| `AGENTS.md`, `docs/testing/bash-suites.md`, `.env.example` | nobody | One new line beside its neighbours. Never reflow. |
+| Service registration files | nobody | One new line at the end of your area's block. |
+| `deps.yaml`, `packages.lock.json` | the merger | Take main's file and generate again. |
+| `global.json`, `Directory.Packages.props`, `.editorconfig` | linux | Ask first. |
+| `scripts/install-cs.sh`, `setup.sh`, `.github/workflows/**` | linux | Ask first. `ios-*.yml` is mac's. |
+
+When two PRs meet in a file of this table, the one that is merged second does the work.
+
+`sindri remote status --json` gets `updating` (yes or no) and `since` from L10. The command reads `<home>/update.json` itself, so it answers while Sindri is down. An entry older than 15 minutes reads as not updating. Until L10 the fields are missing, and a client treats that as unknown.
+
+## 9. The five numbers of each week
+
+| Question | Answer |
+|---|---|
+| Who records | Each team, for its own board. The session that picks the team's next work does it each Monday. |
+| Where | The comment `week` on the Main issue (protocol, section 7). Numbers only, no titles. `linux` then copies the numbers of all teams into the table at the end of that issue, with "?" for not measured. |
+| With what | `sindri board numbers <board> --since 7d --public` (work, its PR 15). Until that is on main: `sindri wf runs`, `sindri ledger` and `gh issue list`, by hand. |
+| What linux adds | The event `workflow.run.continued` with `by: person` or `by: sindri` (L2). A step that Sindri continued by itself is not a rescue. |
+| Not known | Write "not measured". Never a guess. |

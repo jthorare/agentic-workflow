@@ -245,6 +245,8 @@ Before merging any PR:
 
 ## Mac and Linux handoff
 
+Three teams on three computers build Sindri. Before you claim, merge or report anything for a team, read `docs/teams/protocol.md`. It wins where `docs/ios/mac-handoff.md` differs.
+
 The iPhone app is built on the owner's Mac, never on GitHub. A Claude session there checks it. Before you ask it for
 anything, or act on what it says, read `docs/ios/mac-handoff.md`: `[validate]` and `[fix]` issues, the labels `for:mac`,
 `for:dev`, `mac:pass` and `mac:fail`, `scripts/issue-watch.sh`, and direct messages. The repo is public, so issue and
