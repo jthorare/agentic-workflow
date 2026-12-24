@@ -19,6 +19,5 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 internal sealed record NodeRunView(string Node, int ItemIndex, string Status, JsonElement? Input, JsonElement? Output, bool Truncated, string? Error, string? Agent = null, string? Raw = null, double? Seconds = null, StepFailureView? Failure = null, bool Restored = false, StepQuestionView? Question = null)
 {
     /// <summary>The step's recovery, or null when there is none or the Sindri is older than the field.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
     public StepRecoveryView? Recovery { get; init; }
 }

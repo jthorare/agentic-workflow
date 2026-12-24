@@ -42,6 +42,5 @@ internal sealed record BoardCardRunSummaryView(
     bool BeforeDone = false)
 {
     /// <summary>The current step's recovery, or null when there is none or the Sindri is older than the field.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
     public StepRecoveryView? Recovery { get; init; }
 }
