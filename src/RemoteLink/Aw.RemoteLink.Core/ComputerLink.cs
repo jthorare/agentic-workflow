@@ -22,8 +22,8 @@ public sealed partial class ComputerLink : IAsyncDisposable
     private LinkKeeper? _keeper;
     private CancellationTokenSource? _keeperStop;
     private Task _keeperTask = Task.CompletedTask;
-    private Task _resumed = Task.CompletedTask;
-    private int _resumedAt;
+    private bool _redialing;
+    private Redial _wanted;
     private int _closes;
     private PendingCall _pending;
 
@@ -38,7 +38,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(environment);
         (Computer, _ports, _environment) = (computer, ports, environment);
         _box = new LinkStateBox(computer.Id, environment.Observer);
-        _dialer = new LinkDialer(computer, ports, environment, _box);
+        _dialer = new LinkDialer(computer, ports, environment, _box, new DialPace(environment.Clock));
     }
 
     /// <summary>Gets the computer this link goes to.</summary>
@@ -54,6 +54,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
         lock (_lock)
         {
             _closes++;
+            _wanted = Redial.None;
         }
 
         while (true)

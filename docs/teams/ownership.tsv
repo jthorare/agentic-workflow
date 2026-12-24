@@ -489,3 +489,5 @@ issue	team	wave	size	in_flight	why	blocks_use
 6245	linux	2	M	-	a step waiting on an endless command tells nobody	-
 6247	mac	3	S	-	test computer's Mate stays on Working; address shown	-
 6268	linux	1	S	-	heavy's time limit can leave a child running	-
+6280	linux	2	S	-	heavy: full disk or a child left behind can outlive the slot	-
+6285	linux	1	S	-	stopping a unit that runs heavy leaves the build running	-

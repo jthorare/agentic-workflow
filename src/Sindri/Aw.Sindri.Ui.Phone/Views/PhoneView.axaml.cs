@@ -12,13 +12,18 @@ namespace Aw.Sindri.Ui.Phone.Views;
 internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
+    private readonly Finger _finger;
     private IInputPane? _keyboard;
     private bool _closed;
 
     public PhoneView()
     {
         InitializeComponent();
+        _finger = new Finger(Composing);
+        AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
         AddHandler(KeyDownEvent, OnReturn);
+        AddHandler(GotFocusEvent, (_, _) => Composing());
+        AddHandler(LostFocusEvent, (_, _) => Composing());
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
@@ -32,6 +37,7 @@ internal sealed partial class PhoneView : UserControl
         (_insets, _keyboard) = (TopLevel.GetTopLevel(this)?.InsetsManager, TopLevel.GetTopLevel(this)?.InputPane);
         _insets?.SafeAreaChanged += OnEdges;
         _keyboard?.StateChanged += OnKeyboard;
+        _finger.Watch(TopLevel.GetTopLevel(this));
         Fit();
     }
 
@@ -40,6 +46,7 @@ internal sealed partial class PhoneView : UserControl
     {
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
+        _finger.Stop();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -116,9 +123,20 @@ internal sealed partial class PhoneView : UserControl
 
         // HomeView hides its tab bar under this class, so it follows the keyboard alone and no touch.
         Classes.Set("typing", keyboard > 0);
+        Composing();
 
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
         KeepInView();
+    }
+
+    // HomeView shows "Hide keyboard" under this class: the keyboard is up for a box marked "compose", where Return makes a new line.
+    // Where Send stands under the box, as at the largest text, the keyboard leaves no line to type in unless the computer's row goes too.
+    private void Composing()
+    {
+        var composing = Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && box.Classes.Contains("compose");
+        Classes.Set("composing", composing);
+        // why: the row must not come back under a finger that is tapping a button in the chat, which has just taken the focus
+        Classes.Set("cramped", (composing && this.GetVisualDescendants().OfType<BoxRow>().Any(static r => r.IsUnder)) || (Classes.Contains("cramped") && _finger.IsDown));
     }
 
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
