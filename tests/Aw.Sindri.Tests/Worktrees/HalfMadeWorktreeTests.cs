@@ -106,7 +106,7 @@ public sealed class HalfMadeWorktreeTests
         Assert.NotNull(why);
         Assert.DoesNotContain("--force", why, StringComparison.Ordinal);
         Assert.DoesNotContain("worktree remove", why, StringComparison.Ordinal);
-        var steps = new[] { "try again in a minute", "ps -ax -o pid,args", "wait until it has ended", "look into the folder", "worktree unlock", "move the folder aside", "git worktree prune" };
+        var steps = new[] { "try again in a minute", "ps -axww -o pid,args", "wait until it has ended", "look into the folder", "worktree unlock", "move the folder aside", "git worktree prune" };
         var places = steps.Select(step => why.IndexOf(step, StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, places);
         Assert.Equal(places.Order(), places);
