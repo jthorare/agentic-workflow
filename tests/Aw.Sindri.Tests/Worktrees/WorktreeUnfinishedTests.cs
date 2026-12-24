@@ -101,6 +101,7 @@ public sealed class WorktreeUnfinishedTests
         Assert.True(File.Exists(Path.Combine(tree.Path, "hidden.txt")), "the change is gone");
         Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
         Assert.Contains("hidden.txt", removed.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("system git config", removed.Error.Message, StringComparison.Ordinal);
     }
 
     [Theory]
