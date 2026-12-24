@@ -172,6 +172,12 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
             return invalid;
         }
 
+        // why: a step's tree is in no record, so an ask that matched its folder and head would record it as the caller's, and they could remove it under the running step (issue 6354)
+        if (request.Branch.StartsWith("wf/", StringComparison.OrdinalIgnoreCase))
+        {
+            return SindriErrors.WorktreeInvalid.With($"'{request.Branch}' is a workflow run's branch: Sindri makes that worktree for the run, and it stays the run's (fix: to work from it, pick another branch name and pass --base {request.Branch})");
+        }
+
         if (!await inspector.IsBranchName(repo.Root, request.Branch, cancellationToken).ConfigureAwait(false))
         {
             return SindriErrors.WorktreeInvalid.With($"git does not accept '{request.Branch}' as a branch name");

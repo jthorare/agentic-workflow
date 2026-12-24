@@ -521,3 +521,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6323	linux	1	S	-	a step's time limit counts the build queue	-
 6324	linux	2	S	-	the board-plan-build starter omits the repo's build rules	-
 6325	linux	3	S	-	new-slice.md names the closed JSON file for Sindri	-
+6354	linux	2	S	linux/fix-6140-sweep-ignored	worktree create can take over a step's tree	-
