@@ -231,7 +231,8 @@ public sealed class ReconnectTests
         _ = await f.Connected();
         f.Machine.Reachable = false;
         f.Transport.Drop();
-        await f.UntilPhase(LinkPhase.Reconnecting);
+        // why: no step of the clock here. One too many runs a first try, and the dial after the return then waits out the gap between two dials
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Reconnecting);
         await f.Clock.Armed();   // the reconnect waits for its first try
         var opens = f.Transport.Opens;
         f.Rig.Gate.PauseAt(FakeStep.Open);
