@@ -186,6 +186,32 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         Assert.Equal(0, OwnerWaitingRows());
     }
 
+    [Fact]
+    public async Task A_question_the_owner_answered_stops_waiting_even_when_that_turn_leaves_background_work()   // issue 6198
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        _s.Liveness.Beat(Launch, _s.Now);
+        Question();
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
+        using var limit = new CancellationTokenSource(_limit, TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
+        var settled = _s.Now - SkillStepWatching.Settle;
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-3));   // the turn that asked
+        var watched = Watching().Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        await TwoMorePolls(stop.Token);
+
+        _s.Files.StartTurn(Launch);
+        _s.Files.Prompt(Launch, settled.AddSeconds(-2));
+        _s.Files.SetBackgroundRunning(Launch, running: true);
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-1));
+        await TwoMorePolls(stop.Token);
+        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+        _ = await watched;
+
+        Assert.False(_s.Files.OwnerWaiting(Launch));
+        Assert.Equal(1, OwnerWaitingRows());
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Idle)]
     [InlineData(SessionEndReason.Exit)]
