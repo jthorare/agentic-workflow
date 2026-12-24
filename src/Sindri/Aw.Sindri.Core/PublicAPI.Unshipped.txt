@@ -12260,6 +12260,7 @@ static Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.operator ==(Aw.Sindri.Core.Sandbo
 static Aw.Sindri.Core.Sandbox.Plan.SandboxPlanRenderer.Explain(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan, string! query) -> string!
 static Aw.Sindri.Core.Sandbox.Plan.SandboxPlanRenderer.Show(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> string!
 static Aw.Sindri.Core.Sandbox.Plan.SandboxPlanner.Build(Aw.Sindri.Core.Sandbox.SandboxMechanism mechanism, Aw.Sindri.Core.Sandbox.Plan.SandboxRequest! request) -> Aw.Kernel.Result<Aw.Sindri.Core.Sandbox.Plan.SandboxPlan!>!
+static Aw.Sindri.Core.Sandbox.Plan.SandboxPlanner.Build(Aw.Sindri.Core.Sandbox.SandboxMechanism mechanism, Aw.Sindri.Core.Sandbox.Plan.SandboxRequest! request, System.Func<string!, string?>! realPlace) -> Aw.Kernel.Result<Aw.Sindri.Core.Sandbox.Plan.SandboxPlan!>!
 static Aw.Sindri.Core.Sandbox.Plan.SandboxPlanner.FromStored(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan? stored) -> Aw.Kernel.Result<Aw.Sindri.Core.Sandbox.Plan.SandboxPlan!>!
 static Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.operator !=(Aw.Sindri.Core.Sandbox.Plan.SandboxRequest? left, Aw.Sindri.Core.Sandbox.Plan.SandboxRequest? right) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.operator ==(Aw.Sindri.Core.Sandbox.Plan.SandboxRequest? left, Aw.Sindri.Core.Sandbox.Plan.SandboxRequest? right) -> bool

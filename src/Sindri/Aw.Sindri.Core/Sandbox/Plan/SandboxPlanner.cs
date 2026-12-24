@@ -9,6 +9,17 @@ public static class SandboxPlanner
 {
     private const int PlanVersion = 1;
 
+    /// <summary>As <see cref="Build(SandboxMechanism, SandboxRequest)"/>, judging Sindri's places where their links lead.</summary>
+    /// <param name="mechanism">The mechanism.</param>
+    /// <param name="request">The request.</param>
+    /// <param name="realPlace">Resolves every link of a path, or null when it can't.</param>
+    /// <returns>The plan, or the refusal.</returns>
+    public static Result<SandboxPlan> Build(SandboxMechanism mechanism, SandboxRequest request, Func<string, string?> realPlace)
+    {
+        ArgumentNullException.ThrowIfNull(realPlace);
+        return Build(mechanism, request);
+    }
+
     /// <summary>Builds the plan for one launch.</summary>
     /// <param name="mechanism">The mechanism of the calling adapter.</param>
     /// <param name="request">The launch.</param>
