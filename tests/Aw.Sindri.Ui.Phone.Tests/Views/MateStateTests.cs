@@ -414,7 +414,10 @@ public sealed class MateStateTests
                 (_, _, _) => Task.FromResult(_readFails is { } failed ? failed : (Result<MateMessagesView>)new MateMessagesView(_conversation, "idle", _messages)),
                 (body, _) => Task.FromResult(_sendFails is { } refused ? refused : (Result<MateMessageResult>)new MateMessageResult(body.Id, "delivered")),
                 _clock));
-        var window = new Window { Width = 381, Height = 678, Content = new PhoneMateView { DataContext = tab } };
+        // as HomeView has them: the computer's row, then the tab
+        var row = new MateRowView { DataContext = tab };
+        DockPanel.SetDock(row, Dock.Top);
+        var window = new Window { Width = 381, Height = 678, Content = new DockPanel { Children = { row, new PhoneMateView { DataContext = tab } } } };
         window.Show();
         tab.Shown(on: true);
         _ = tab.Reload.Run();

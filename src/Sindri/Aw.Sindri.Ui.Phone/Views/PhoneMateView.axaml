@@ -6,7 +6,7 @@
              x:DataType="m:MateTab">
   <!-- The Mate tab (mobile mockup 9): what the Mate is doing, the chat, and its terminal one tap away. -->
   <UserControl.Styles>
-    <Style Selector="StackPanel.head > WrapPanel">
+    <Style Selector="StackPanel.head > v|MateButtonsView">
       <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
     <!-- Stopped, unread or without a chat, with nothing to read: the head is the whole page, in the middle of it. -->
@@ -17,7 +17,7 @@
     <Style Selector="StackPanel.head.empty > TextBlock">
       <Setter Property="TextAlignment" Value="Center" />
     </Style>
-    <Style Selector="StackPanel.head.empty > WrapPanel">
+    <Style Selector="StackPanel.head.empty > v|MateButtonsView">
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
@@ -26,11 +26,8 @@
       <TextBlock Classes="phone-large" Text="{Binding Title}" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" AutomationProperties.LiveSetting="Polite" />
       <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding Line, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <WrapPanel ItemSpacing="8" LineSpacing="8">
-        <Button Classes="phone small" Classes.primary="{Binding TerminalIsMain}" Content="Terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding OffersTerminal}" />
-        <Button Classes="phone small" Content="Back to the chat" Command="{Binding Back}" IsVisible="{Binding ShowsTerminal}" />
-        <Button Classes="phone small" Classes.primary="{Binding ActionIsMain}" Content="{Binding Mate.ActionLabel}" Command="{Binding Mate.Act}" IsVisible="{Binding Mate.ShowsAction}" />
-      </WrapPanel>
+      <ProgressBar IsIndeterminate="True" Width="160" MinWidth="0" Foreground="{DynamicResource Brush.Link}" HorizontalAlignment="Center" IsVisible="{Binding Mate.IsStarting}" AutomationProperties.Name="Starting" />
+      <v:MateButtonsView IsVisible="{Binding IsEmpty}" />
       <Border Classes="phone-card" Padding="12" MaxWidth="480" IsVisible="{Binding Mate.IsAsking}">
         <StackPanel Spacing="6">
           <TextBlock Classes="phone-strong" Text="{Binding Mate.Question}" TextWrapping="Wrap" />

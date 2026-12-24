@@ -109,12 +109,12 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         get
         {
             var words = _status is null || IsStopped ? "Start the Mate" : "Restart";
-            return _unread || _cantTell ? "Try again" : words;
+            return _unread || _cantTell || IsSlow ? "Try again" : words;
         }
     }
 
-    /// <summary>Gets a value indicating whether the button shows: the Mate's state was read or failed to read, and no start or question is up.</summary>
-    public bool ShowsAction => (_status is not null || _unread) && !IsStarting && !IsAsking;
+    /// <summary>Gets a value indicating whether the button shows: the Mate's state was read or failed to read, and no question or fresh start is up.</summary>
+    public bool ShowsAction => (_status is not null || _unread) && (!IsStarting || IsSlow) && !IsAsking;
 
     /// <summary>Gets a value indicating whether "are you sure" shows.</summary>
     public bool IsAsking
@@ -203,6 +203,11 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
 
     private Task Ask()
     {
+        if (IsSlow)
+        {
+            return GiveUp();
+        }
+
         if (_unread)
         {
             return Refresh(CancellationToken.None);

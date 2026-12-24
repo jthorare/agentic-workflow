@@ -45,11 +45,14 @@ public sealed class MateRoomTests
         foreach (var (width, height) in new[] { (866.0, 669.0), (381.0, 678.0) })
         {
             (window.Width, window.Height) = (width, height);
+            Dispatcher.UIThread.RunJobs();
+            // why: iOS says where its keyboard is again after a fold
             Keys(view, height, open: true);
             Assert.Empty(Tabs(window));
         }
 
         (window.Width, window.Height) = (866, 669);
+        Dispatcher.UIThread.RunJobs();
         Keys(view, 669, open: false);
         Assert.Equal(5, Tabs(window).Count);
         window.Close();
@@ -99,8 +102,8 @@ public sealed class MateRoomTests
     });
 
     [Theory]
-    [InlineData("7-needs-you", 1)]
-    [InlineData("7-needs-you", 1.5)]
+    [InlineData("7d-needs-you-refused", 1)]
+    [InlineData("7d-needs-you-refused", 1.5)]
     [InlineData("7b-needs-you-choices", 1)]
     [InlineData("7b-needs-you-choices", 1.5)]
     public Task Send_answer_stays_above_the_keyboard_on_the_closed_phone(string fixture, double text) => OnUi(text, () =>

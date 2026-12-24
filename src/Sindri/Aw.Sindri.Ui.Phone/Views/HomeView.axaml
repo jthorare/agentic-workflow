@@ -4,6 +4,12 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel">
+  <UserControl.Styles>
+    <!-- The keyboard leaves little room, and the tabs can wait until it closes. -->
+    <Style Selector="v|PhoneView.typing Panel.tabs">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="{DynamicResource Edge.Banner.Inset}">
@@ -11,7 +17,8 @@
         <Button Grid.Column="1" Classes="phone small" Content="Retry" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" />
       </Grid>
     </Border>
-    <Border DockPanel.Dock="Bottom" Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
+    <Panel DockPanel.Dock="Bottom" Classes="tabs">
+    <Border Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
       <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
       <ItemsControl ItemsSource="{Binding Tabs}" UseLayoutRounding="False" Margin="{DynamicResource Edge.Tabs.Inset}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -32,12 +39,29 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
+    </Panel>
     <Panel>
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <Border DockPanel.Dock="Top" MinHeight="44"><TextBlock Classes="phone-title" Text="{Binding Title}" /></Border>
-      <Button DockPanel.Dock="Top" Classes="phone pill" Margin="16,0,16,12" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
-        <StackPanel Orientation="Horizontal" Spacing="6"><Border Classes="dot" Classes.ok="{Binding IsLive}" /><TextBlock Text="{Binding Name}" /></StackPanel>
-      </Button>
+      <!-- The computer on the left; on the right what the tab that shows puts beside it. -->
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="16,0,16,12">
+        <Button Classes="phone pill" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <Border Classes="dot" Classes.ok="{Binding IsLive}" />
+            <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </Button>
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Pages}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhonePage">
+              <ContentControl IsVisible="{Binding IsShown}" Content="{Binding}">
+                <ContentControl.ContentTemplate><v:PhonePageTemplate IsBeside="True" /></ContentControl.ContentTemplate>
+              </ContentControl>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
       <Panel>
         <ItemsControl ItemsSource="{Binding Pages}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -16,6 +17,8 @@ internal sealed partial class PhoneView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnReturn);
+        // why: a box grows with its text, which pushes the button under it down behind the keyboard
+        AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
     }
 
     /// <inheritdoc />
@@ -81,11 +84,26 @@ internal sealed partial class PhoneView : UserControl
         Resources["Edge.Tabs.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, -below);
         Resources["Edge.Tabs.Inset"] = new Thickness(edges.Left, 0, edges.Right, below);
 
+        // HomeView hides its tab bar under this class, so it follows the keyboard alone and no touch.
+        Classes.Set("typing", keyboard > 0);
+
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
-        if (keyboard > 0 && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
+        KeepInView();
+    }
+
+    // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
+    private void KeepInView()
+    {
+        if (Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
         {
             // why: the screen has its new height only after the next layout
-            Dispatcher.UIThread.Post(focused.BringIntoView, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"))?.BringIntoView();
+                    focused.BringIntoView();
+                },
+                DispatcherPriority.Background);
         }
     }
 

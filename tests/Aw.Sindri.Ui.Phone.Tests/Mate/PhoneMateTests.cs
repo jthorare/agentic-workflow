@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Time.Testing;
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
@@ -7,6 +6,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
 
