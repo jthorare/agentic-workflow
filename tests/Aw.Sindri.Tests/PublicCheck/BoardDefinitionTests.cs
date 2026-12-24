@@ -44,6 +44,26 @@ public sealed class BoardDefinitionTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void Parse_refuses_a_null_in_a_list_without_throwing()
+    {
+        var parsed = BoardDefinition.Parse("""{"definition":1,"id":"b","version":1,"columns":["A"],"stages":[null]}""");
+
+        Assert.Equal("SND-BOARD-011", parsed.Error.Code);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("version: 1", "version: 1\nzz-planted-name: 1")]
+    [InlineData("  repo: { type: repo, required: true }", "  zz-planted-name: { type: repo, unknown: 1 }")]
+    [InlineData("events:", "bindings:\n  - { column: To Do, on: enter, workflow: w, inputs: { zz-planted-name: 5 } }\nevents:")]
+    public void Parse_error_repeats_nothing_of_the_file(string from, string to)
+    {
+        var parsed = BoardDefinition.Parse(Json(Yaml.Replace(from, to, StringComparison.Ordinal)));
+
+        Assert.Equal("SND-BOARD-011", parsed.Error.Code);
+        Assert.DoesNotContain("zz-planted-name", parsed.Error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void The_schema_names_the_fields_the_reader_reads()
     {
         var path = Path.Combine(RepoRoot(), "schemas", "board-definition.schema.json");
