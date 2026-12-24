@@ -42,9 +42,9 @@
     {"name": "Aw.UiDriver.Avalonia.Tests", "project": "tests/Aw.UiDriver.Avalonia.Tests", "seconds": 4, "needs_linux": false},
     {"name": "Aw.UiDriver.Tests", "project": "tests/Aw.UiDriver.Tests", "seconds": 2, "needs_linux": false},
     {"name": "npm-ci", "run": "npm ci --prefix scripts", "seconds": 0, "needs_linux": false},
-    {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh", "seconds": null, "needs_linux": false},
-    {"name": "hook-contract-judge", "run": "bash src/Judge/aot-smoke/run.sh && AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh", "slot": "expensive", "seconds": null, "needs_linux": false},
-    {"name": "hook-contract-sindri", "run": "bash config/lib/tests/sindri-cs-hook-surface.test.sh", "seconds": null, "needs_linux": false},
+    {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh", "seconds": 1479, "needs_linux": false},
+    {"name": "hook-contract-judge", "run": "bash src/Judge/aot-smoke/run.sh && AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh", "slot": "expensive", "seconds": 102, "needs_linux": false},
+    {"name": "hook-contract-sindri", "run": "bash config/lib/tests/sindri-cs-hook-surface.test.sh", "seconds": 293, "needs_linux": false},
     {"name": "format", "run": "dotnet format AgenticWorkflow.slnx --verify-no-changes -v q", "slot": "expensive", "seconds": null, "needs_linux": false}
   ]
 }
