@@ -249,6 +249,14 @@ export AW_PROVIDERS="$PROVIDERS"
 LEVER_PROVIDERS="$(echo $(for _p in $PROVIDERS; do [ "$_p" = antigravity ] || echo "$_p"; done))"
 aw_lever_skip_note() { case " $PROVIDERS " in *" antigravity "*) echo "  $1: skipped for antigravity (not mapped yet)" ;; esac; }
 
+# A writer that left a config file alone set config_refused. Says so and fails, at every end of a run that writes.
+aw_report_refused() {
+  [ "${config_refused:-0}" = 0 ] && return 0
+  echo ""
+  echo "A config file was left alone (see the lines above that name it). Fix it, then run setup again."
+  return 1
+}
+
 # --- --install-agents ---
 # Installs config/agents/*.md (lean pinned-model agent types) for each provider:
 #   claude → ~/.claude/agents/*.md (verbatim)
@@ -261,6 +269,7 @@ if [ "$MODE" = "agents" ]; then
   for _p in $PROVIDERS; do
     "${_p}_install_agents"
   done
+  aw_report_refused || exit 1
   exit 0
 fi
 
@@ -812,10 +821,7 @@ echo "Custom agents:      run ./setup.sh --install-agents to install lean agent 
 # Every skill this run unlinked because its pack is off, with the flag that links it again. A box upgraded from the
 # 39-skill core loses planning, scaffolds, extra and two design skills on its first plain run; this says so last.
 aw_print_unlinked_skills
-if [ "${config_refused:-0}" != 0 ]; then
-  echo ""
-  echo "A config file was left alone (see the lines above that name it). Fix it, then run setup again."
-fi
+aw_report_refused || true
 # The meta step's failure (if any) comes last, after everything else has been installed.
 if [ "$WITH_META" = "1" ]; then aw_setup_meta_finish "$META_RC" || exit "$?"; fi
 [ "${config_refused:-0}" = 0 ] || exit 1

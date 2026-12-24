@@ -185,6 +185,22 @@ for p in claude claude-settings codex cursor antigravity; do
   esac
 done
 
+# setup.sh --install-agents returns early, before its last check: a refused write has to fail it too.
+h="$WORK/setup-agents"; mkdir -p "$h/bin"
+printf '#!/bin/sh\nfor a; do last="$a"; done\ncase "$last" in */agents*.json) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v mv)" > "$h/bin/mv"
+chmod +x "$h/bin/mv"
+if HOME="$h" AW_STATE_DIR="$h/state" PATH="$h/bin:$PATH" bash "$ROOT/setup.sh" --install-agents --providers claude,cursor > "$WORK/out" 2>&1; then
+  bad "setup.sh --install-agents: exit 0 after a refused write: $(cat "$WORK/out")"
+else
+  case "$(tail -n 1 "$WORK/out")" in
+    *"run setup again"*) ok "setup.sh --install-agents fails after a refused write and says so last" ;;
+    *) bad "setup.sh --install-agents: last line: $(tail -n 1 "$WORK/out")" ;;
+  esac
+fi
+if HOME="$h" AW_STATE_DIR="$h/state" bash "$ROOT/setup.sh" --install-agents --providers claude,cursor > "$WORK/out" 2>&1; then
+  ok "setup.sh --install-agents exits 0 when every write works"
+else bad "setup.sh --install-agents: $(cat "$WORK/out")"; fi
+
 # Antigravity's global instructions, written by install-clove.sh.
 i=0
 for seed in 'mine' $'<!-- clove:begin -->\nold\n<!-- clove:end -->' $'<!-- aw:memory:start -->\nm'; do

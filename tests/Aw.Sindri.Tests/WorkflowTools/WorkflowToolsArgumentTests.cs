@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -28,7 +27,7 @@ public sealed class WorkflowToolsArgumentTests
 
     private static ServiceProvider Services(Action<IServiceCollection>? add = null)
     {
-        var collection = new ServiceCollection().AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default));
+        var collection = new ServiceCollection().AddSingleton(SindriJson.CreateOptions());
         add?.Invoke(collection);
         return collection.BuildServiceProvider();
     }

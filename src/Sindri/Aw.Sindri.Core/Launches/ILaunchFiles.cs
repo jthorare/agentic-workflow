@@ -76,6 +76,11 @@ public interface ILaunchFiles
     /// <returns>True while the marker exists.</returns>
     public bool ToolRunning(LaunchId launch);
 
+    /// <summary>Whether the session's last turn ended with background work of its own still running (a command, a subagent): it waits for that work and is not idle.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while the Stop hook's marker is there.</returns>
+    public bool BackgroundRunning(LaunchId launch);
+
     /// <summary>Whether a person holds the launch's session (PR 7): the engine marks a graph node's launch from its takeover until its handback, and the idle sweep leaves it alone.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>
@@ -114,6 +119,16 @@ public interface ILaunchFiles
     /// <param name="launch">The launch.</param>
     /// <param name="at">When it was sent.</param>
     public void MarkNudged(LaunchId launch, DateTimeOffset at);
+
+    /// <summary>When the idle sweep reminded the session that waits for background work, or null.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time.</returns>
+    public DateTimeOffset? RemindedAt(LaunchId launch);
+
+    /// <summary>Records that reminder.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When.</param>
+    public void MarkReminded(LaunchId launch, DateTimeOffset at);
 
     /// <summary>Deletes the launch's hash, capture rule and reported-id files; whatever is already gone is fine.</summary>
     /// <param name="launch">The launch.</param>

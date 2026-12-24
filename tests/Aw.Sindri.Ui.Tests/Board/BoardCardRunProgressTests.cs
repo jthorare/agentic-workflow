@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
@@ -139,6 +140,9 @@ public sealed class BoardCardRunProgressTests
         var boardA = BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Live") with { LatestRun = running }], [], leftBehind: 0, BoardSamples.Github);
         var boardB = BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Live") with { LatestRun = running with { LastActivityAt = t0.AddMinutes(16) } }], [], leftBehind: 0, BoardSamples.Github);
         Assert.NotEqual(BoardSignature.Of(boardA), BoardSignature.Of(boardB), StringComparer.Ordinal);
+        var recovering = running with { Recovery = new StepRecoveryView("reconnecting", 1, 2, t0, "lost") };
+        var boardC = BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Live") with { LatestRun = recovering }], [], leftBehind: 0, BoardSamples.Github);
+        Assert.NotEqual(BoardSignature.Of(boardA), BoardSignature.Of(boardC), StringComparer.Ordinal);
     }
 
     [Fact]
