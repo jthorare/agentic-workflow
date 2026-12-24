@@ -103,7 +103,7 @@ public sealed class RunAreaPreparerTests
         Assert.Null(RunAreaPreparer.Prepare(area.Plan));
 
         var bytes = await File.ReadAllBytesAsync(area.Root + "/area/sandbox-plan.json", TestContext.Current.CancellationToken);
-        var read = AwJson.Deserialize<SandboxPlan>(bytes, AwJson.CreateOptions(SindriJsonContext.Default));
+        var read = AwJson.Deserialize<SandboxPlan>(bytes, SindriJson.CreateOptions());
         Assert.True(read.IsSuccess);
         Assert.Equal(area.Plan.PlanHash, read.Value.PlanHash);
         Assert.Equal(area.Plan.Launch, read.Value.Launch);
