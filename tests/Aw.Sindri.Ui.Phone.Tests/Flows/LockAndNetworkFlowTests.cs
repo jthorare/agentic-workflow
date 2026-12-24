@@ -118,6 +118,66 @@ public sealed class LockAndNetworkFlowTests
         Assert.Equal((opens, LinkPhase.Idle), (_rig.Transport.Opens, _rig.LinkPhaseOf(0)));
     });
 
+    [Fact]
+    public void A_computer_whose_link_ended_does_not_keep_the_next_one_from_being_told() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Tap();
+        _ = await _rig.Until<HomeViewModel>();
+        _rig.Http.RevokeAll();
+        _rig.System.ChangeNetwork();
+        await (await _rig.Until<FailureViewModel>(clock: true)).Back.Run();
+        await _rig.Paired(PhoneRig.Work);
+        _rig.Machine.Reachable = false;
+        await _rig.Tap(1);
+        _ = await _rig.Until<FailureViewModel>();
+
+        _rig.Machine.Reachable = true;
+        _rig.System.ChangeNetwork();
+
+        await _rig.Until(() => _rig.LinkPhaseOf(1) == LinkPhase.Connected, clock: true);
+    });
+
+    [Fact]
+    public void A_first_dial_that_fails_after_the_app_left_is_not_made_again_off_the_screen() => _rig.Run(async () =>
+    {
+        await _rig.Paired(PhoneRig.Studio);
+        _rig.Machine.Reachable = false;
+        _rig.Gate.PauseAt(FakeStep.Open);
+        var tap = _rig.Tap();
+        await _rig.Gate.Reached(FakeStep.Open);
+        await _rig.App.Leave();
+        _rig.Gate.Release(FakeStep.Open);
+        await tap;
+        var opens = _rig.Transport.Opens;
+
+        _rig.Machine.Reachable = true;
+        _rig.System.ChangeNetwork();
+        _rig.Clock.Advance(TimeSpan.FromSeconds(20));
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        Assert.Equal(opens, _rig.Transport.Opens);
+    });
+
+    [Fact]
+    public void After_a_return_to_one_computer_a_tap_on_the_other_connects() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Known(PhoneRig.Work);
+        await _rig.Tap(1);
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        await _rig.Tap();
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Connected && _rig.LinkPhaseOf(1) == LinkPhase.Idle);
+        await _rig.App.Leave();
+        await _rig.App.Return();
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Connected, clock: true);
+
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        await _rig.Tap(1);
+
+        await _rig.Until(() => _rig.LinkPhaseOf(1) == LinkPhase.Connected, clock: true);
+    });
+
     // Studio couldn't be reached, the network changed, and the dial that followed stands at the open.
     private async Task DialRunsAfterAChangedNetwork()
     {
