@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using Aw.Kernel.Events;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -228,6 +229,23 @@ public sealed class WriteAttributionTests
         Assert.Equal("things/refused (item.created)", sweep.Covered["POST /sindri/other"]);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void An_uncovered_route_says_what_each_scenario_got_back()
+    {
+        var sweep = new Sweep([new Template("POST", "/sindri/things/{id}"), new Template("POST", "/sindri/other")]);
+        Callers.CallerRequests.SentRequest busy = new("POST", "/sindri/things/a", Task.FromResult(0L)) { Status = HttpStatusCode.ServiceUnavailable };
+
+        Cover(sweep, ("things", "busy"), [busy], [0L], []);
+
+        Assert.Equal("POST /sindri/things/{id}: things/busy answered 503", Uncovered(sweep, "POST /sindri/things/{id}"));
+        Assert.Equal("POST /sindri/other: no scenario sent it", Uncovered(sweep, "POST /sindri/other"));
+    }
+
+    private static string Uncovered(Sweep sweep, string key) => key + ": " + (
+        sweep.Answers.TryGetValue(key, out var got) ? string.Join(", ", Sorted(got))
+        : sweep.Sent.ContainsKey(key) ? "sent only by scenarios that threw"
+        : "no scenario sent it");
+
     private static LedgerEvent Event(long sequence, string type)
     {
         var envelope = new EventEnvelope<string>(
@@ -258,8 +276,8 @@ public sealed class WriteAttributionTests
     /// <summary>What needs the result of every scenario: which routes some scenario sent, and which it covered.</summary>
     private static List<string> CoverageProblems(Sweep sweep, HashSet<string> catalog) => Sections(
     [
-        ("UNCOVERED: these catalog write routes appended no event by the launched session in any scenario that sent them (no event, no scenario, or another actor; a route that writes no event goes in _notSwept with its reason, one no golden sends goes in _noGolden with #2434):",
-            Sorted(catalog.Where(k => !_notSwept.ContainsKey(k) && !_noGolden.ContainsKey(k) && !_otherProof.ContainsKey(k) && !_onlyRefusals.ContainsKey(k) && !sweep.Covered.ContainsKey(k)))),
+        ("UNCOVERED: these catalog write routes appended no event by the launched session in any scenario that sent them (no event, no scenario, or another actor; a route that writes no event goes in _notSwept with its reason, one no golden sends goes in _noGolden with #2434). Only a run of all shards checks this, so repeat it with --filter-class '*WriteAttribution*': one shard alone always passes it:",
+            [.. Sorted(catalog.Where(k => !_notSwept.ContainsKey(k) && !_noGolden.ContainsKey(k) && !_otherProof.ContainsKey(k) && !_onlyRefusals.ContainsKey(k) && !sweep.Covered.ContainsKey(k))).Select(k => Uncovered(sweep, k))]),
         ("_noGolden guard: a scenario now sends these entries; move them into the sweep (delete the entry):",
             Sorted(_noGolden.Keys.Where(sweep.Sent.ContainsKey))),
         ("_onlyRefusals guard: no scenario sends these entries, or a scenario now covers them; move them into the sweep or _noGolden:",
@@ -325,7 +343,14 @@ public sealed class WriteAttributionTests
         for (var i = 0; i < sent.Count; i++)
         {
             var (start, end) = (marks[i], i + 1 < marks.Length ? marks[i + 1] : long.MaxValue);
-            if (MatchTemplate(sweep.Templates, sent[i].Method, sent[i].Path) is { } key && events.Find(e => e.Sequence > start && e.Sequence <= end && IsByLaunch(e.Envelope.Actor) && !IsAuditRow(e)) is { } by)
+            if (MatchTemplate(sweep.Templates, sent[i].Method, sent[i].Path) is not { } key)
+            {
+                continue;
+            }
+
+            var status = sent[i].Status is { } code ? ((int)code).ToString(CultureInfo.InvariantCulture) : "(status not read)";
+            sweep.Answers.GetOrAdd(key, static _ => []).Add($"{row.Slug}/{row.Scenario} answered {status}");
+            if (events.Find(e => e.Sequence > start && e.Sequence <= end && IsByLaunch(e.Envelope.Actor) && !IsAuditRow(e)) is { } by)
             {
                 sweep.Covered[key] = $"{row.Slug}/{row.Scenario} ({by.Envelope.Type})";
             }
@@ -385,6 +410,8 @@ public sealed class WriteAttributionTests
         /// <summary>Catalog write keys sent by a scenario whose calls appended an event by the launch; the value names one such scenario and the event type.</summary>
         public ConcurrentDictionary<string, string> Covered { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>What each scenario that sent a route got back.</summary>
+        public ConcurrentDictionary<string, ConcurrentBag<string>> Answers { get; } = new(StringComparer.Ordinal);
     }
 
     /// <summary>What one shard's own rows did wrong; each shard asserts its own, never another's.</summary>
