@@ -20,6 +20,7 @@ public sealed class WorktreeReadSettingsTests
     [InlineData("one-off summary")]
     [InlineData("run diff")]
     [InlineData("changed paths")]
+    [InlineData("unpublished")]
     public async Task A_read_uses_the_settings(string read)
     {
         using var rig = await WorktreeRig.Create();
@@ -39,26 +40,16 @@ public sealed class WorktreeReadSettingsTests
     private static async Task Read(string read, ManagedWorktree tree, string head)
     {
         var inspector = new GitWorktreeInspector();
-        switch (read)
+        object? answer = read switch
         {
-            case "inspect":
-                _ = await inspector.Inspect(tree, Token);
-                break;
-            case "summary":
-                _ = await inspector.StatusSummary(tree.Path, Token);
-                break;
-            case "ignored":
-                _ = await inspector.Ignored(tree.Path, Token);
-                break;
-            case "one-off summary":
-                _ = await new OneOffWorktrees(new GitWorktrees(), static _ => null).StatusSummary(tree.Path, Token);
-                break;
-            case "run diff":
-                _ = await new GitRunDiff().IsEmpty(tree.Path, head, Token);
-                break;
-            default:
-                _ = await new GitRunDiff().ChangedPaths(tree.Path, head, Token);
-                break;
-        }
+            "inspect" => await inspector.Inspect(tree, Token),
+            "summary" => await inspector.StatusSummary(tree.Path, Token),
+            "ignored" => await inspector.Ignored(tree.Path, Token),
+            "one-off summary" => await new OneOffWorktrees(new GitWorktrees(), static _ => null).StatusSummary(tree.Path, Token),
+            "run diff" => await new GitRunDiff().IsEmpty(tree.Path, head, Token),
+            "unpublished" => await new GitRunDiff().IsUnpublished(tree.Path, head, Token),
+            _ => await new GitRunDiff().ChangedPaths(tree.Path, head, Token),
+        };
+        _ = answer;
     }
 }
