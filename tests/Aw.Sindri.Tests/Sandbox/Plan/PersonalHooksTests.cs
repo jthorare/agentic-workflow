@@ -80,6 +80,10 @@ public sealed class PersonalHooksTests
     [InlineData("PreToolUse", "A=b guard")]
     [InlineData("PreToolUse", "guard\nlog")]
     [InlineData("PreToolUse", "exit 2")]
+    [InlineData("PreToolUse", "export A=b")]
+    [InlineData("PreToolUse", "set -e")]
+    [InlineData("PreToolUse", "kill 1")]
+    [InlineData("PreToolUse", "wait")]
     [InlineData("WorktreeCreate", "clove hook worktree-create")]
     public void A_command_we_must_not_rewrite_stays_as_written(string eventName, string command) =>
         Assert.Equal(command, CommandAfterFiltering(command, eventName));
@@ -90,6 +94,16 @@ public sealed class PersonalHooksTests
         var once = DroppedHooks.WithoutDroppedHooks(Settings("PostToolUse", "clove hook attention"))!;
 
         Assert.Same(once, DroppedHooks.WithoutDroppedHooks(once));
+    }
+
+    // why: the note goes into the stored plan, so it takes one program word from a hook entry and nothing else from the file
+    [Fact, Trait("Lane", "unit")]
+    public void The_launch_note_reads_hook_entries_only_and_one_word()
+    {
+        var settings = JsonNode.Parse(Settings("PostToolUse", "command -v tool --token=abc >/dev/null 2>&1 || exit 0; tool"))!;
+        settings["env"] = new JsonObject { ["NOTE"] = "command -v elsewhere >/dev/null 2>&1 || exit 0; elsewhere" };
+
+        Assert.Empty(PersonalHooks.Notes(settings.ToJsonString(), [], "/usr/bin", "/home/o", static _ => null));
     }
 
     // why: with 'args' there is no shell to run the check, and 'onFailure' can make a missing program block: rewriting either would switch a guard off
