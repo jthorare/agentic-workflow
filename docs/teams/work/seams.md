@@ -110,7 +110,7 @@ It prints the file, the line and the rule. It never prints the text it found.
 | `merged`, `total`, `needsYou` | counts of stages merged, stages, and rows that wait for the owner |
 | `board` | may be absent until the approval |
 | `proposedRevision` | may be absent; set while `replanning` |
-| `cap` | may be absent; set at import, only lowers the box's cap |
+| `cap` | may be absent. The mission's own limit on stages that run at once, set at import; null means no limit. |
 | `redMain` | may be absent; `pull` and `check` while the base is red |
 
 | Stage field | Meaning |

@@ -25,7 +25,7 @@ public sealed record MissionRow(MissionId Id, string Repo, string Goal, MissionS
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? ProposedRevision { get; init; }
 
-    /// <summary>The mission's own cap on stages that run at once, set at import ('import --cap'). It only lowers the box's cap of 2. Null when none was set.</summary>
+    /// <summary>The mission's own limit on stages that run at once, set at import; null means no limit.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Cap { get; init; }
 
