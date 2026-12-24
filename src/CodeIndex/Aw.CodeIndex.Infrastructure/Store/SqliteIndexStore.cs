@@ -20,6 +20,9 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
     internal Func<ValueTask> PointerRead { set => _files.PointerRead = value; }
 
+    /// <summary>For tests: see <see cref="IndexFiles.LiveRead"/>.</summary>
+    internal Action? LiveRead { set => _files.LiveRead = value; }
+
     public async ValueTask<Result<IndexHeader?>> ReadHeader(RepoName repo, CancellationToken cancellationToken)
     {
         var opened = await Open(repo, "Reading the index header", cancellationToken).ConfigureAwait(false);

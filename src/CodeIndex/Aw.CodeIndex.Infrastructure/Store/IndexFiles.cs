@@ -22,6 +22,9 @@ internal sealed class IndexFiles(string directory)
 
     internal string Root { get; } = directory;
 
+    /// <summary>For tests: runs after the sweep read the pointer, where a publish can fall.</summary>
+    internal Action? LiveRead { get; set; }
+
     /// <summary>For tests: runs between reading the pointer and taking the lease, where a publish and a sweep can fall.</summary>
     internal Func<ValueTask> PointerRead { get; set; } = static () => ValueTask.CompletedTask;
 
@@ -123,6 +126,7 @@ internal sealed class IndexFiles(string directory)
         DropExpired(now);
         var pattern = IndexFilePattern(repo);
         var live = LiveUlid(repo);
+        LiveRead?.Invoke();
         var interrupted = InterruptedBuild(repo);
         var files = new DirectoryInfo(Root).GetFiles($"{repo.Value}.*")
             .Select(f => (Match: pattern.Match(f.Name), Written: WrittenAt(f)))
