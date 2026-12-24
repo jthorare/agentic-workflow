@@ -19,6 +19,10 @@ namespace Aw.Context.Infrastructure.Labeling;
 internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, PromptBudget budget, int candidates, bool scrubLabels)
 {
     private const int AnswerTokensPerLabel = 24;
+
+    // A Jev question beside its paths: its fixed text, and each candidate name.
+    private const int PickTextChars = 160;
+    private const int PickOptionChars = 25;
     private static readonly TimeSpan _callBudget = TimeSpan.FromMinutes(2);
 
     internal async ValueTask<Result<Generated>> Generate(IReadOnlyList<FileCluster> clusters, int maxTokens, CancellationToken cancellationToken)
@@ -27,16 +31,20 @@ internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, P
         var lines = clusters.OrderBy(static c => c.Id.Value, StringComparer.Ordinal).Select(c => (Cluster: c, Line: LabelPrompt.Line(c, egress)));
         var plan = LabelPacks.First(lines, static l => l.Line.Length, budget.Chars, budget.MaxItems, header.Length);
         var named = new List<(FileCluster, List<string>)>();
-        var spent = 0;
+        var (spent, pickTokens) = (0, 0);
         foreach (var pack in plan.Packs)
         {
             var prompt = header + string.Concat(pack.Select(static l => l.Line));
             var answerCap = (pack.Count * candidates * AnswerTokensPerLabel) + 16;
-            if (spent + Tokens(prompt) + answerCap > maxTokens)
+            // With the pick on, a later pack also leaves room to ask Jev about everything named so far: the labels are remembered, so a later pass would never ask.
+            var withPick = pickTokens + pack.Sum(l => PickTokens(l.Line));
+            if (spent + Tokens(prompt) + answerCap + (spent > 0 ? withPick : 0) > maxTokens)
             {
-                return Partial(named, spent) is { } kept ? kept : ContextErrors.LabelingUnavailable.With(string.Create(CultureInfo.InvariantCulture,
-                    $"the labeling pass would pass its {maxTokens} token cap with its first pack (fix: raise 'context.labeling.maxTokens' or label fewer clusters)"));
+                return named.Count > 0 ? new Generated(named, Complete: false, Unavailable: null, spent) { Capped = true } : ContextErrors.LabelingUnavailable.With(string.Create(CultureInfo.InvariantCulture,
+                    $"the labeling pass would pass its {maxTokens} token cap before it named a cluster (fix: raise 'context.labeling.maxTokens' or label fewer clusters)"));
             }
+
+            pickTokens = withPick;
 
             var request = new ModelRequest(ModelPurpose.Labeling, prompt, answerCap, _callBudget) { MaxPromptChars = budget.Chars };
             var answer = await model.Ask(request, cancellationToken).ConfigureAwait(false);
@@ -53,6 +61,10 @@ internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, P
     }
 
     internal static int Tokens(string text) => (text.Length + 3) / 4;
+
+    // What asking Jev about one cluster is expected to cost; nothing when the pass asks for one label and so has no pick.
+    private int PickTokens(string line) =>
+        candidates <= 1 ? 0 : ((line.Length + PickTextChars + ((candidates + 1) * PickOptionChars)) / 4) + LabelPickLimits.AnswerTokens;
 
     // The packs already answered are kept (and paid for): the pass is incomplete, the build says 'degraded: labels', and the label cache leaves only the rest to the next pass. Null when no pack answered.
     private static Generated? Partial(List<(FileCluster, List<string>)> named, int spent) =>

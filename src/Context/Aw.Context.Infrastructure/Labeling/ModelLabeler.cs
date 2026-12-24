@@ -33,10 +33,14 @@ internal sealed class ModelLabeler(IModelPort model, IScrubberFactory scrubbers,
             return generated.Error;
         }
 
-        // A pass that stopped early (a failed call, no model) has nothing to pick from; the pick step runs only on a whole generate step.
-        return candidates > 1 && choice is not null && generated.Value is { Complete: true, Unavailable: null }
-            ? await new LabelPicker(choice, built.Value.Egress).Pick(clusters, generated.Value.Named, (generated.Value.Spent, maxTokens), cancellationToken).ConfigureAwait(false)
-            : Named(generated.Value, quiet: skipped && generated.Value is { Complete: true, Unavailable: null }, clusters.Count);
+        // The pick runs on a whole generate step and on one the token cap stopped; after a failed call or with no model there is none.
+        if (candidates > 1 && choice is not null && (generated.Value.Capped || generated.Value is { Complete: true, Unavailable: null }))
+        {
+            var picked = await new LabelPicker(choice, built.Value.Egress).Pick(clusters, generated.Value.Named, (generated.Value.Spent, maxTokens), cancellationToken).ConfigureAwait(false);
+            return picked with { Complete = generated.Value.Complete };
+        }
+
+        return Named(generated.Value, quiet: skipped && generated.Value is { Complete: true, Unavailable: null }, clusters.Count);
     }
 
     // The port is asked once a pass. With the pick on but no call able to go out (no key), candidates nobody can pick from would cost the model several times the tokens, so it names one label per cluster.
