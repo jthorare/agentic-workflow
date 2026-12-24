@@ -102,15 +102,15 @@ internal static partial class Labels
     /// <summary>The Open in Rex action.</summary>
     internal static string BoardOpenInRex => Action("FocusRexSession");
 
-    /// <summary>The radar pill: "PRs left behind (3)".</summary>
-    /// <param name="count">How many PRs are left behind.</param>
-    /// <returns>The words.</returns>
     /// <summary>The line of a card while its Start is in flight.</summary>
     internal const string BoardStartingAgent = "Starting agent…";
 
     /// <summary>The word of a card while its Start is in flight.</summary>
     internal const string BoardStarting = "Starting";
 
+    /// <summary>The radar pill: "PRs left behind (3)".</summary>
+    /// <param name="count">How many PRs are left behind.</param>
+    /// <returns>The words.</returns>
     internal static string BoardLeftBehind(int count) => string.Create(CultureInfo.InvariantCulture, $"PRs left behind ({count})");
 
     /// <summary>The radar pill's accessible name: "PRs left behind (3), filter on".</summary>

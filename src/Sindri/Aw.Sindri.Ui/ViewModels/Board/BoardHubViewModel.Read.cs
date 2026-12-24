@@ -218,7 +218,7 @@ internal sealed partial class BoardHubViewModel
         var usable = github is { Usable: true };
 
         // why: a source that synced once stays "usable" after a later sync fails (#5972); the time cap is not a failure
-        _radarStale = usable && github!.LastCode is not null && !string.Equals(github.LastCode, Labels.ContextCapCode, StringComparison.Ordinal);
+        _radarStale = github is { Usable: true, LastCode: { } code } && !string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
         ShowsConnect = !usable;
         SourceText = github is null || (usable && !_radarStale) ? string.Empty : Labels.BoardGithubStale(github.LastCode);
         if (ShowsConnect)
