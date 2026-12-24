@@ -91,6 +91,8 @@ new() {
   {"name": "A.Tests", "project": "tests/A.Tests"},
   {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh"},
   {"name": "hook-contract-judge", "run": "true"},
+  {"name": "binaries", "run": "true"}, {"name": "gate-checks", "run": "true"}, {"name": "phone-stand-in", "run": "true"}, {"name": "lane-cap", "run": "true"},
+  {"name": "aot-smokes", "run": "true"}, {"name": "cutover-prove", "run": "true"}, {"name": "scaffold-e2e", "run": "true"}, {"name": "tla", "run": "true"},
   {"name": "hook-contract-sindri", "run": "true"},
   {"name": "format", "run": "cat \"$GH/format\" 2> /dev/null; true"}
 ]}
@@ -191,9 +193,11 @@ why() { cat "$AW_STATE_DIR"/main-watch/logs/full/*/verdict 2> /dev/null; }
 
 # the check decides from the result file alone
 new verdict
+CI_PARTS="binaries gate-checks phone-stand-in lane-cap aot-smokes cutover-prove scaffold-e2e tla"
 full() { # a complete file of a green run
   printf 'run\tabc\tr1\n'
   printf 'expect\t%s\t%s\n' build build packages run tests/A tests bash-suites run hook-contract-judge run hook-contract-sindri run format run
+  for p in $CI_PARTS; do printf 'expect\t%s\trun\ndone\t%s\t0\t-\tr1\n' "$p" "$p"; done
   printf 'suite\ts/a\npass\ts/a\nran\t1\n'
   printf 'done\t%s\t%s\t%s\tr1\n' build 0 - packages 0 - tests/A 0 3 bash-suites 0 - hook-contract-judge 0 - hook-contract-sindri 0 - format 0 -
   printf 'end\tr1\n'
@@ -205,6 +209,7 @@ way() { # name, sed program, expected line
 }
 way "another commit's file" '1s/abc/def/' 'not of this run'
 way "no run line" '1d' 'not of this run'
+way "a CI check that the list drops" '/lane-cap/d' 'part lane-cap is not in the list'
 way "a fixed part that isn't listed" '/format/d' 'part format is not in the list'
 way "a part with no result" '/^done\tpackages/d' 'packages has no result'
 way "a part with two results" 's/^done\tpackages.*/&\n&/' 'two result lines'
@@ -288,7 +293,9 @@ new tmpdir
 mkdir -p "$R/other"; echo "$R/other" > "$GH/beside"
 watch --full > /dev/null
 check "what another one leaves in another temp folder is not the run's leak" "$(tags)" "1"
-check "the run has a TMPDIR of its own in the state folder" "$(sort -u "$GH/tmpdir" | tail -1)" "$AW_STATE_DIR/main-watch/tf"
+t=$(sort -u "$GH/tmpdir" | grep -v '^/dev/shm' | tail -1)
+check "the run has a short TMPDIR of its own" "$([[ $t =~ ^/tmp/mw\.[A-Za-z0-9]{4}$ ]] && echo short)" "short"
+check "which is gone after it" "$([ -e "$t" ] || echo gone)" "gone"
 
 new leak
 commit "a suite leaks (#2)" LEAK
@@ -339,6 +346,20 @@ watch --full > /dev/null; watch --full > /dev/null
 : > "$GH/job"; watch --full > /dev/null
 check "a tag the remote refuses three times doesn't block later full runs" \
   "$([ -s "$GH/job" ] && echo ran)" "ran"
+
+new full-no-sdk
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build AgenticWorkflow"* ]]; then echo "error : A compatible .NET SDK was not found."; exit 1; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+watch --full > /dev/null; rc=$?
+check "a full run on a computer that can't build posts a note, not broken" \
+  "$rc $(tags) $(asked_issue) $(cat "$GH"/body.* | grep -c "can't build")" "75 0 0 1"
+
+new full-stale-lock
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\necho "$*" >> "$GH/heavy"\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+watch --full > /dev/null
+check "every build and test run of a full run restores in locked mode" \
+  "$(grep -E 'dotnet (build|test)' "$GH/heavy" | grep -vc -- '-p:RestoreLockedMode=true')" "0"
 
 new tick
 watch --tick > /dev/null

@@ -33,6 +33,12 @@ case "$1" in
     if [ -f "$GH/build-once" ]; then mv "$GH/build-once" "$GH/build-did"; echo "x.cs(1,1): error CS1: once"; exit 1; fi
     if [ -f BREAKBUILD ] && [ "$2" = AgenticWorkflow.slnx ]; then echo "$PWD/x.cs(1,1): error CS1: broken"; exit 1; fi
     [ ! -f "$2/nobuild" ] || exit 1
+    # a stale lock file: locked restore refuses it, else the restore rewrites it
+    if [ -f STALELOCK ]; then
+      case "$*" in *-p:RestoreLockedMode=true*) echo "a.csproj : error NU1004: the lock file is stale"; exit 1 ;; esac
+      echo rewritten >> STALELOCK
+    fi
+    [ ! -f WRITES ] || : > written-by-the-build
     exit 0 ;;
 esac
 dir="" out=""
@@ -230,7 +236,7 @@ new heavy-145
 # shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build AgenticWorkflow.slnx"* ]]; then n=$(($(cat "$GH/n" 2>/dev/null || echo 0) + 1)); echo $n > "$GH/n"; [ $n -gt 2 ] || exit 145; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
 commit "x (#14)" src/Lib/a.cs; pass > /dev/null; rc=$?
-check "a heavy that fails twice and then works: no broken, no issue, no name" "$rc $(asked 'issue')" "75 0"
+check "a heavy that fails twice and then works: no broken, no issue, no name" "$rc $(asked 'issue create')" "75 0"
 
 new heavy-always
 printf '#!/bin/sh\nshift\ncase "$*" in *"dotnet build"*) exit 145 ;; esac\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
@@ -296,6 +302,88 @@ check "a note that fails doesn't hold up the other posts" "$(asked 'issue commen
 pass > /dev/null; out=$(pass); pass > /dev/null
 check "and is put aside after 3 tries, with a line in the log" \
   "$(asked 'pr comment 9') $(find "$AW_STATE_DIR/main-watch/aside" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') $(echo "$out" | grep -c 'put aside')" "3 1 1"
+
+new new-project
+mkdir -p "$R/clone/tests/C.Tests"; echo '<Project />' > "$R/clone/tests/C.Tests/C.Tests.csproj"
+commit "adds C with a failing test (#40)" tests/C.Tests/fail N.C.Bad
+printf '%s\n' N.C.Bad > "$GH/new"; pass > /dev/null; rc=$?
+check "a failing test in a new test project turns main red, with nobody named" \
+  "$rc $(head -1 "$GH/body.3") $(grep -c 'cause not found yet' "$GH/body.3")" "0 Team: linux | red 1"
+
+new count-per-item
+echo 2 > "$AW_STATE_DIR/main-watch/faults"; echo 2 > "$AW_STATE_DIR/main-watch/faults.pass"
+commit "B fails, untested (#41)" tests/B.Tests/fail N.B.Old
+git -C "$R/clone" rev-parse HEAD > "$AW_STATE_DIR/main-watch/tested"
+commit "lib and B (#42)" tests/B.Tests/b.cs; pass > /dev/null; rc=$?
+check "two earlier faults don't make a new failure known at first sight" \
+  "$rc $(cat "$AW_STATE_DIR/main-watch/failed.tsv" | grep -c N.B.Old)" "75 0"
+
+new build-never-known
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build"* ]]; then echo "x.cs(1,1): error CS1: everywhere"; exit 1; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+commit "x (#43)" src/Lib/a.cs
+for _ in 1 2 3 4; do pass > /dev/null; done; rc=$?
+check "a build that fails at the base too is never taken as known" "$rc $(cat "$GH"/body.* | grep -c 'taken as known')" "75 0"
+
+new base-turns
+commit "bad test (#44)" tests/A.Tests/fail N.A.Bad
+# the base passes at the first look, and fails at every look after the search
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet test"* ]] && [ "$(git log -1 --format=%%s)" = base ]; then n=$(($(cat "$GH/n" 2> /dev/null || echo 0) + 1)); echo $n > "$GH/n"; [ $n = 1 ] || echo N.A.Bad > tests/A.Tests/fail; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+pass > /dev/null; rc=$?
+check "a base that fails after the search proves nothing" "$rc $(asked 'issue')" "75 0"
+
+# shellcheck disable=SC2016
+say_error() { printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build AgenticWorkflow"* ]] && [ "$(git log -1 --format=%%s)" != base ]; then echo "%s"; exit %s; fi\nexec "$@"\n' "$1" "$2" > "$AW_STATE_DIR/bin-r1b/heavy"; }
+new no-sdk
+say_error "error : A compatible .NET SDK was not found. @someone" 1
+commit "needs an SDK (#45)" global.json; pass > /dev/null; rc=$?
+check "a head that needs what this computer lacks is no broken main" "$rc $(asked 'issue create')" "75 0"
+check "but a note says that this computer can't build it" \
+  "$(head -1 "$GH/body.1") $(grep -c "can't build $(remote main)" "$GH/body.1") $(awk '/^```/ { i = !i; next } /@someone/ && !i' "$GH/body.1" | wc -l | tr -d ' ')" "Team: linux | news 1 0"
+pass > /dev/null
+check "once per commit" "$(asked 'issue comment 6031')" "1"
+
+new missing-tool
+say_error "a.csproj : error MSB3073: The command node exited with code 127." 1
+commit "x (#46)" src/Lib/a.cs; pass > /dev/null
+check "a missing tool is no broken main" "$(asked 'issue create')" "0"
+
+new two-errors
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build AgenticWorkflow"* ]] && [ "$(git log -1 --format=%%s)" != base ]; then echo "x.cs(1,1): error CS$RANDOM$RANDOM: by chance"; exit 1; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+commit "x (#47)" src/Lib/a.cs; pass > /dev/null
+check "two builds with different errors are no broken main" "$(asked 'issue create')" "0"
+
+new analyzer
+say_error "a.csproj : error NU1605: downgrade [/x/a.csproj]" 1
+commit "x (#48)" src/Lib/a.cs; pass > /dev/null
+check "the same error twice is broken, whatever it is called" "$(grep -c '^issue create .*broken:' "$GH/log")" "1"
+
+new stale-lock
+commit "stale (#49)" STALELOCK; was=$(remote main-builds); pass > /dev/null
+check "a stale lock file is broken" "$(remote main-builds) $(grep -c '^issue create .*broken:' "$GH/log")" "$was 1"
+
+new writes
+commit "writes (#50)" WRITES; was=$(remote main-builds); pass > /dev/null
+check "a build that changes files doesn't move main-builds" "$(remote main-builds)" "$was"
+check "and says so" "$(grep -c 'changed files' "$GH/body.1")" "1"
+
+new tmpdir
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\necho "$TMPDIR" >> "$GH/tmp"\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+commit "x (#51)" src/Lib/a.cs; pass > /dev/null
+t=$(sort -u "$GH/tmp")
+check "the tests have a short TMPDIR of their own, not one that other leak checks watch" \
+  "$([[ $t =~ ^/tmp/mw\.[A-Za-z0-9]{4}$ ]] && echo short)" "short"
+check "which is removed at the end" "$([ -e "$t" ] || echo gone)" "gone"
+long=$R/a-rather-long-folder-name; mkdir -p "$long"
+check "a TMPDIR that would be too long is refused" \
+  "$(AW_MAIN_WATCH_TMP=$long pass | grep -c 'longer than 20') $(find "$long" -mindepth 1 | wc -l | tr -d ' ')" "1 0"
+
+new fenced
+touch "$GH/nuget"; commit "x (#52)" src/Lib/a.cs
+pass > /dev/null; pass > /dev/null; pass > /dev/null
+check "the can't-run note has the reason in a code block" "$(grep -c '^```' "$GH/body.1")" "2"
 
 # --- nothing is posted twice ---
 new refused
