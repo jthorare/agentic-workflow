@@ -28,8 +28,8 @@ internal sealed class LinearLookupsRun(ILinearLookups lookups, ILinearLookupStor
         }
 
         var fetched = await lookups.Fetch(settings, cancellationToken).ConfigureAwait(false);
-        // why: the same key would be refused, or rate limited, again (both a rate limit and a Linear that is down read as SND-CONTEXT-010)
-        if (fetched.IsError && (fetched.Error.Code == ContextErrors.LinearKeyRefused.Code || fetched.Error.Code == ContextErrors.SourceUnavailable.Code))
+        // why: the same key would be unusable, refused or rate limited again (both a rate limit and a Linear that is down read as SND-CONTEXT-010)
+        if (fetched.IsError && (fetched.Error.Code == ContextErrors.SourceNotConfigured.Code || fetched.Error.Code == ContextErrors.LinearKeyRefused.Code || fetched.Error.Code == ContextErrors.SourceUnavailable.Code))
         {
             return row;
         }
