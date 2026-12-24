@@ -2,3 +2,4 @@
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Launch.IOpenTerminalPane.Resizable.get -> bool
