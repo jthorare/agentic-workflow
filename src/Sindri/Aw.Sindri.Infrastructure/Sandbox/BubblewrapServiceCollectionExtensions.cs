@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
@@ -35,7 +36,7 @@ public static class BubblewrapServiceCollectionExtensions
             .AddSingleton<ILaunchSecrets>(static sp => sp.GetRequiredService<LaunchSecretRegistry>())
             .AddSingleton<IKeychainLogin>(sp => new SecurityCliKeychainLogin(sp.GetRequiredService<ISandboxProcesses>(), OperatingSystem.IsMacOS()))
             .AddSingleton<IModelCredentialSource>(sp => new OwnerCopyCredentialSource(
-                new OwnerCopyOptions(home, sp.GetRequiredService<SindriSettings>().Home, sp.GetRequiredService<IKeychainLogin>()), sp.GetRequiredService<TimeProvider>()))
+                new OwnerCopyOptions(home, sp.GetRequiredService<SindriSettings>().Home, sp.GetRequiredService<IKeychainLogin>()), sp.GetRequiredService<TimeProvider>(), sp.GetService<ILogger<OwnerCopyCredentialSource>>()))
             .AddSingleton<IModelCredentialSource>(sp => new SeparateLoginCredentialSource(sp.GetRequiredService<SindriSettings>().Home, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IKeychainLogin>()));
     }
 }

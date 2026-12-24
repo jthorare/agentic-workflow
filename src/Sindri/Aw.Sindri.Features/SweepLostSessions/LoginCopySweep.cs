@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox.Credentials;
@@ -5,7 +6,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.SweepLostSessions;
 
-/// <summary>Removes the sign-in copies of launches the 'launches' view no longer counts as live.</summary>
+/// <summary>Removes the sign-in copies of launches the 'launches' view knows as over.</summary>
 /// <param name="logins">The sources that copy a sign-in; none where there is no sandbox.</param>
 /// <param name="views">Which launches have a live session.</param>
 /// <param name="status">How fresh the views are.</param>
@@ -26,7 +27,7 @@ internal sealed class LoginCopySweep(IEnumerable<IModelCredentialSource> logins,
             foreach (var launch in login.Copies())
             {
                 var row = await views.Get(launch, cancellationToken).ConfigureAwait(false);
-                if (row.IsError || row.Value is { Live: true })   // a read that failed says nothing: the copy stays
+                if (Keeps(row))
                 {
                     _ = live.Add(launch);
                 }
@@ -37,4 +38,7 @@ internal sealed class LoginCopySweep(IEnumerable<IModelCredentialSource> logins,
 
         return removed;
     }
+
+    // why: only a launch Sindri knows as over loses its copy; one still being prepared, one it doesn't know and a failed read keep it
+    private static bool Keeps(Result<LaunchRow?> row) => row.IsError || row.Value is not { } known || known.Live || known.State == LaunchState.Requested;
 }

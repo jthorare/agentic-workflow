@@ -4,6 +4,8 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
@@ -37,8 +39,10 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
     /// <summary>Creates the source.</summary>
     /// <param name="options">Where the logins are and where the copies go.</param>
     /// <param name="clock">The clock the expiry is read against.</param>
-    internal OwnerCopyCredentialSource(OwnerCopyOptions options, TimeProvider clock)
+    /// <param name="log">Where a failed cleanup is logged.</param>
+    internal OwnerCopyCredentialSource(OwnerCopyOptions options, TimeProvider clock, ILogger<OwnerCopyCredentialSource>? log = null)
     {
+        Log = log ?? NullLogger<OwnerCopyCredentialSource>.Instance;
         _options = options;
         _clock = clock;
         _claudeHome = options.Home + "/.claude";
@@ -53,6 +57,9 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         Codex,
         Antigravity,
     }
+
+    /// <summary>Gets where a failed cleanup is logged.</summary>
+    internal ILogger Log { get; }
 
     /// <summary>Gets the names the Claude Code session writes in its own config directory (the owner's copies are not bound).</summary>
     internal static IReadOnlyList<string> ClaudeScratch => _claudeScratch;
@@ -124,9 +131,6 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         };
 
     private static LoginStatus Status(LoginState state, string? detail = null) => new(state, ModelLoginSource.OwnerCopy, detail);
-
-    // The copy directory's last write is stamped when Prepare finishes, with the source's own clock.
-    private static DateTimeOffset PreparedAt(string login) => new(File.GetLastWriteTimeUtc(login + "/" + StaleMark), TimeSpan.Zero);
 
     private static LoginStatus Corrupt(string what) => Status(LoginState.Missing, what + " could not be read");
 
