@@ -49,14 +49,7 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
             return scope.IsError && scope.Error.Code != SindriErrors.ProfileMissing.Code ? scope.Error : ScheduledResult.Quiet;
         }
 
-        // here, and not only after a publish: a file a reader held then, or one a crash or a restart left, goes on a later tick (issue 6149)
-        var removed = await index.SweepFiles(scope.Value, cancellationToken).ConfigureAwait(false);
-        if (removed.IsError)
-        {
-            return removed.Error;
-        }
-
-        var status = await index.Status(scope.Value, cancellationToken).ConfigureAwait(false);
+        var status = await SweptStatus(scope.Value, cancellationToken).ConfigureAwait(false);
         var embeds = await jobs.List(state: null, IndexJobs.EmbedKind, cancellationToken).ConfigureAwait(false);
         if (status.IsError || embeds.IsError)
         {
@@ -65,6 +58,13 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
 
         var swept = await Sweep(status.Value, embeds.Value, cancellationToken).ConfigureAwait(false);
         return swept.IsError ? swept.Error : new ScheduledResult(swept.Value.Started.Count == 0 && swept.Value.Failing.Count == 0, Summary(swept.Value.Started, swept.Value.Failing));
+    }
+
+    // the files go here, and not only after a publish: a file a reader held then, or one a crash or a restart left, goes on a later tick (issue 6149)
+    private async ValueTask<Result<StatusAnswer>> SweptStatus(CodeIndexScope scope, CancellationToken cancellationToken)
+    {
+        var removed = await index.SweepFiles(scope, cancellationToken).ConfigureAwait(false);
+        return removed.IsError ? removed.Error : await index.Status(scope, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Sweeps>> Sweep(StatusAnswer status, IReadOnlyList<JobRow> embeds, CancellationToken cancellationToken)
