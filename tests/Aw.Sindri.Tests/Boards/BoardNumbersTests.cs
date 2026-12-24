@@ -147,6 +147,90 @@ public sealed class BoardNumbersTests
     }
 
     [Fact]
+    public async Task A_done_card_that_was_archived_with_nothing_merged_is_not_finished()
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Move(1, Done);
+        await w.Archive(1, Done);
+
+        Assert.Equal(0, (await w.Read()).Numbers.Finished);
+    }
+
+    [Theory]
+    [InlineData("remote:dev_01", 1)]
+    [InlineData("human:mate", 0)]
+    [InlineData("session:mcp", 0)]
+    public async Task A_person_is_one_at_the_computer_or_on_a_paired_device_and_never_the_mate(string by, int rescued)
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Run(1, "build", occurrence: "1");
+        await w.Run(1, "build", occurrence: "2", kind: "rerun", by: by);
+
+        Assert.Equal(rescued, (await w.Read()).Numbers.Rescues.StartedAgain);
+    }
+
+    [Fact]
+    public async Task A_queued_cancel_uses_up_its_own_command()
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Add(2);
+        await w.Run(1, "build", occurrence: "1");
+        await w.Run(2, "build", occurrence: "2");
+        await w.Cancelled("1", by: "human:cli");
+        await w.CancelCommand("human:cli");
+        w.Wait(TimeSpan.FromSeconds(30));
+        await w.Cancelled("2");
+
+        var rescues = (await w.Read()).Numbers.Rescues;
+
+        Assert.Equal("Card 1", Assert.Single(rescues.Named).Title);
+    }
+
+    [Fact]
+    public async Task A_repeated_cancel_command_takes_no_second_run()
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Add(2);
+        await w.Run(1, "build", occurrence: "1");
+        await w.Run(2, "build", occurrence: "2");
+        await w.CancelCommand("human:cli");
+        w.Wait(TimeSpan.FromSeconds(5));
+        await w.CancelCommand("human:cli");
+        w.Wait(TimeSpan.FromSeconds(5));
+        await w.Cancelled("1");
+        w.Wait(TimeSpan.FromSeconds(30));
+        await w.Cancelled("2");
+
+        var rescues = (await w.Read()).Numbers.Rescues;
+
+        Assert.Equal("Card 1", Assert.Single(rescues.Named).Title);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_wait_that_reaches_into_the_period_counts_its_card(bool answered)
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Run(1, "build", occurrence: "1");
+        await w.Question(1, "1", "ask");
+        w.Wait(TimeSpan.FromDays(8));
+        if (answered)
+        {
+            await w.Answer(1, "1", "ask");
+        }
+
+        var read = await w.Read();
+
+        Assert.Equal((1, 1), (read.Numbers.Cards, read.Numbers.WaitForPerson.Count));
+    }
+
+    [Fact]
     public async Task A_step_a_person_took_over_is_a_rescue()
     {
         var w = await Week.Start();
@@ -321,6 +405,8 @@ public sealed class BoardNumbersTests
 
         public Task Move(int card, string column) => Record(EventTypes.BoardCardMoved, new BoardCardMoved(Card(card), column, 3));
 
+        public Task Archive(int card, string column) => Record(EventTypes.BoardCardMoved, new BoardCardMoved(Card(card), column, 4) { Archived = true });
+
         public Task HandsOff(int card) => Record(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(Card(card), HandsOff: true, 4));
 
         public Task Merged(int card) => Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/app", card, "merged", Inv($"d{card}"), "merged"));
@@ -345,8 +431,8 @@ public sealed class BoardNumbersTests
         public Task CancelCommand(string caller) => Record(EventTypes.CommandHandled,
             new CommandHandled(_h.Boards.Slice.Events.CurrentCommandId() ?? CommandId.From(new Guid(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), ActionId.From("CancelWorkflowRun"), ActionClass.Desk, caller, CommandOutcome.Accepted, Code: null));
 
-        public Task Cancelled(string occurrence) =>
-            Record(EventTypes.WorkflowRunCancelled, new WorkflowRunCancelledPayload(Id(occurrence), Reason: null, "service:workflow", WorkflowRunMode.Live));
+        public Task Cancelled(string occurrence, string by = "service:workflow") =>
+            Record(EventTypes.WorkflowRunCancelled, new WorkflowRunCancelledPayload(Id(occurrence), Reason: null, by, WorkflowRunMode.Live));
 
         public Task TakenOver(string occurrence, string node, string by) =>
             Record(EventTypes.WorkflowNodeTakenOver, new WorkflowNodeTakenOverPayload(Id(occurrence), NodeId.From(node), 0, by));
