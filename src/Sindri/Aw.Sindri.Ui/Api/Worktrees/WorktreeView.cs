@@ -33,4 +33,6 @@ internal sealed record WorktreeView(
     string? PrState = null,
     string? Session = null,
     bool NotRead = false,
-    DateTimeOffset? RemovingSince = null);
+    DateTimeOffset? RemovingSince = null,
+    DateTimeOffset? ReadAt = null,
+    bool Pending = false);

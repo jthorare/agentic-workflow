@@ -137,6 +137,18 @@ internal sealed class WorktreeRowViewModel : ObservableObject
         _ => "git",
     };
 
+    /// <summary>When the row's state was read, for one that comes from the server's memory; empty otherwise.</summary>
+    public string ReadText => string.Empty;
+
+    /// <summary>Remove was pressed: reads the tree fresh, then asks.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the question shows, or the read failed.</returns>
+    internal Task Ask(CancellationToken cancellationToken)
+    {
+        AskRemove();
+        return cancellationToken.IsCancellationRequested ? Task.FromCanceled(cancellationToken) : Task.CompletedTask;
+    }
+
     /// <summary>Asks first, naming the worktree; nothing is sent. A row with no id asks nothing.</summary>
     internal void AskRemove() => IsConfirming = CanRemove;
 

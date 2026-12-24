@@ -23,6 +23,16 @@ public interface IWorktreeStates
     /// <returns>The trees; null when no listing ended yet.</returns>
     public IReadOnlyList<UntrackedWorktree>? Untracked(string repoRoot, IReadOnlySet<string> tracked);
 
+    /// <summary>Remembers a state that was just read fresh, so a later cached list does not fall back behind it.</summary>
+    /// <param name="worktree">The record.</param>
+    /// <param name="state">What git said.</param>
+    public void Store(ManagedWorktree worktree, WorktreeState state);
+
+    /// <summary>Throws away what is remembered of a tree and of its repo's listing; a read on its way is not kept either. Called for every write.</summary>
+    /// <param name="repoRoot">The repo's main checkout.</param>
+    /// <param name="path">The tree's folder.</param>
+    public void Forget(string repoRoot, string path);
+
     /// <summary>Waits for the next tree or repo that was asked for and reads it.</summary>
     /// <param name="cancellationToken">Cancels the wait and the read.</param>
     /// <returns>A task that ends after one read.</returns>

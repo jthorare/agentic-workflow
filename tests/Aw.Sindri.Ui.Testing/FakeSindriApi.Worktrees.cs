@@ -76,6 +76,22 @@ internal sealed partial class FakeSindriApi
         }
     }
 
+    /// <summary>What a fresh read of a repo answers instead of the listed rows; null answers the listed rows.</summary>
+    public IReadOnlyList<WorktreeView>? FreshWorktrees { get; set; }
+
+    /// <summary>When set, ReadWorktrees answers this error.</summary>
+    public Error? ReadWorktreesError { get; set; }
+
+    public Task<Result<WorktreeList>> ReadWorktrees(Uri api, string repo, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _worktreeCalls.Add("read " + repo);
+            Result<WorktreeList> answer = ReadWorktreesError is { } failed ? failed : new WorktreeList([.. FreshWorktrees ?? _worktrees], WorktreeCap);
+            return Task.FromResult(answer);
+        }
+    }
+
     public async Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, CancellationToken cancellationToken)
     {
         lock (_gate)

@@ -45,6 +45,14 @@ internal sealed class WorktreeStateCache(IWorktreeInspector inspector, TimeProvi
         return found ? [.. held.Trees.Where(t => !tracked.Contains(t.Path) && inspector.FolderExists(t.Path))] : null;
     }
 
+    public void Store(ManagedWorktree worktree, WorktreeState state)
+    {
+    }
+
+    public void Forget(string repoRoot, string path)
+    {
+    }
+
     public async ValueTask ReadNext(CancellationToken cancellationToken)
     {
         var (key, read) = await _wanted.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);

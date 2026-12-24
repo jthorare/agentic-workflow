@@ -1,5 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Worktrees;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -21,7 +23,9 @@ public sealed class ListWorktreeCachedTests
 
         Assert.Equal(0, git.Reads);
         Assert.All(listed.Value.Worktrees.Where(static w => w.Tracked), static w => Assert.True(w is { NotRead: true, Dirty: true, Reclaimable: false, ReadAt: null }));
-        Assert.Equal(["demo"], listed.Value.UnreadRepos!);
+        Assert.Equal(["demo"], listed.Value.PendingRepos!);
+        Assert.Null(listed.Value.UnreadRepos);
+        Assert.All(listed.Value.Worktrees.Where(static w => w.Tracked), static w => Assert.True(w.Pending));
     }
 
     [Fact]
@@ -42,7 +46,36 @@ public sealed class ListWorktreeCachedTests
 
         Assert.Equal(reads, git.Reads);
         Assert.All(listed.Value.Worktrees.Where(static w => w.Tracked), static w => Assert.True(w is { NotRead: false, ReadAt: not null }));
-        Assert.Null(listed.Value.UnreadRepos);
+        Assert.Null(listed.Value.PendingRepos);
+    }
+
+    [Fact]
+    public async Task A_fresh_list_is_remembered_for_the_next_cached_one()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(1);
+        _ = await rig.List(WorktreeRig.Human());
+
+        var listed = await rig.List(WorktreeRig.Human(), cached: true);
+
+        Assert.All(listed.Value.Worktrees.Where(static w => w.Tracked), static w => Assert.True(w is { Pending: false, NotRead: false, ReadAt: not null }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_write_to_the_registry_throws_the_remembered_tree_and_listing_away(bool adding)
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(1);
+        _ = await rig.List(WorktreeRig.Human());
+        var tree = (await rig.Tracked()).Single();
+        var registry = new ForgettingWorktreeRegistry(new FakeWorktreeRegistry(), rig.States);
+
+        _ = adding ? await registry.Add(tree, Token) : await registry.Remove(tree, Token);
+
+        Assert.Null(rig.States.Read(tree, mergedHead: null));
+        Assert.Null(rig.States.Untracked(tree.RepoRoot, new HashSet<string>(StringComparer.Ordinal)));
     }
 
     [Fact]

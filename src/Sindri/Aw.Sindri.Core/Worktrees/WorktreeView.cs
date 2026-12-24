@@ -21,10 +21,12 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="Session">The ref ('&lt;provider&gt;/&lt;id&gt;') of the live agent session that works in it; null when none does.</param>
 /// <param name="RemovingSince">When a remove of it began that still runs (git is deleting it); null when none runs. Until that remove ends, another remove and a create in its folder are SND-WT-007.</param>
 /// <param name="ReadAt">When the state was read, in a cached list only (issue 6005); null otherwise and for a tree nobody read yet.</param>
+/// <param name="Pending">A cached list has not read it yet (issue 6005): NotRead is true too, and a later list will have it.</param>
 /// <param name="NotRead">The list could not read it within its time limit (issue 5497): Dirty is true and Reclaimable false, because nobody knows what it holds. False from a server that predates it.</param>
 public sealed record WorktreeView(
     WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner,
     string? BaseCommit = null, long? DiskBytes = null, string? PrState = null, string? Session = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NotRead = false,
     DateTimeOffset? RemovingSince = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ReadAt = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ReadAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Pending = false);

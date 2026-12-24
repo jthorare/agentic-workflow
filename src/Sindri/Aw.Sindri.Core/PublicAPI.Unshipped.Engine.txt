@@ -23,3 +23,7 @@ Aw.Sindri.Core.Worktrees.WorktreeStateRead.State.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeStateRead.WorktreeStateRead(Aw.Sindri.Core.Worktrees.WorktreeState! State, System.DateTimeOffset At) -> void
 Aw.Sindri.Core.Worktrees.WorktreeView.ReadAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Worktrees.WorktreeView.ReadAt.init -> void
+Aw.Sindri.Core.Worktrees.IWorktreeStates.Forget(string! repoRoot, string! path) -> void
+Aw.Sindri.Core.Worktrees.IWorktreeStates.Store(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Worktrees.WorktreeState! state) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Pending.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Pending.init -> void
