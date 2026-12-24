@@ -504,7 +504,10 @@
   </Style>
 
   <!-- The "Finished (N)" fold's header: a toggle that looks like a heading, open or closed -->
-  <Style Selector="ToggleButton.finished-fold, ToggleButton.finished-fold:checked /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ToggleButton.finished-fold">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.finished-fold:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
 </Styles>
