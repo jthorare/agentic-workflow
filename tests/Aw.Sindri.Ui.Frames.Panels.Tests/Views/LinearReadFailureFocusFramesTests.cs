@@ -1,12 +1,16 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
@@ -48,4 +52,96 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
 
         await Until(window, () => !shell.Linear.ShowsReadProblem && Named<Button>(window, "LinearRowTitle").IsFocused, "focus was dropped after Retry");
     });
+
+    private static Control Elsewhere(Window window) => Named<Control>(window, "LinearFilterBar").GetVisualDescendants().OfType<ComboBox>().First();
+
+    // A list of 60 with three rows loaded; the returned action says whether the next list reads fail.
+    private async Task<(ShellWindow, ShellViewModel, Action<bool>)> OpenPaged()
+    {
+        var first = JsonNode.Parse(GoldenFiles.Api("linear-issues", "mine"))!; // why: the golden is a JSON document
+        (first["next"], first["total"]) = ("cursor-1", 60);
+        var page = new RouteAnswer(HttpStatusCode.OK, first.ToJsonString());
+        var teams = RouteAnswer.Api("linear-issues", "teams-page2");
+        var down = false;
+        Server.LinearIssuesFor = query => down ? _failed : string.Equals(query.Group, "teams", StringComparison.Ordinal) ? teams : page;
+        var (window, shell) = await Connected(width: 1280, height: 500);
+        shell.GoTo(PageId.Work);
+        shell.Linear.Choose(linear: true);
+        await Until(window, () => shell.Linear.HasMore && Visible(window, "LinearShowMore"), "no Show more");
+        return (window, shell, fail => down = fail);
+    }
+
+    // Presses the button while the list read waits, moves focus elsewhere as somebody would, then lets the answer in.
+    private async Task PressThenLeave(Window window, ShellViewModel shell, string button)
+    {
+        var gate = Server.LinearIssuesGate = new TaskCompletionSource();
+        Press(window, button);
+        var elsewhere = Elsewhere(window);
+        _ = elsewhere.Focus(NavigationMethod.Tab);
+        Server.LinearIssuesGate = null;
+        gate.SetResult();
+        await shell.Linear.Reading;
+        Settle(window);
+        Assert.True(elsewhere.IsKeyboardFocusWithin, "the late answer took the focus");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_slow_Show_more_leaves_the_focus_where_the_person_went(bool fails) => OnUi(async () =>
+    {
+        var (window, shell, down) = await OpenPaged();
+        down(fails);
+
+        await PressThenLeave(window, shell, "LinearShowMore");
+    });
+
+    [Fact]
+    public Task A_slow_Retry_leaves_the_focus_where_the_person_went() => OnUi(async () =>
+    {
+        var (window, shell, down) = await OpenPaged();
+        down(true);
+        Press(window, "LinearShowMore");
+        await Until(window, () => Named<Button>(window, "LinearReadRetry").IsFocused, "the line's Retry never got focus");
+        down(false);
+
+        await PressThenLeave(window, shell, "LinearReadRetry");
+
+        await Until(window, () => !shell.Linear.ShowsReadProblem, "Retry did not work");
+    });
+
+    [Fact]
+    public Task A_Retry_that_a_newer_read_overtakes_still_ends_on_the_first_row() => OnUi(async () =>
+    {
+        var (window, shell, down) = await OpenPaged();
+        down(true);
+        Press(window, "LinearShowMore");
+        await Until(window, () => Named<Button>(window, "LinearReadRetry").IsFocused, "the line's Retry never got focus");
+        down(false);
+        var older = Server.LinearIssuesGate = new TaskCompletionSource();
+        Press(window, "LinearReadRetry");
+        var newer = Server.LinearIssuesGate = new TaskCompletionSource();
+        var refresh = shell.Linear.RetryStrip();
+        Server.LinearIssuesGate = null;
+        older.SetResult();
+        Settle(window);
+
+        newer.SetResult();
+        await refresh;
+
+        await Until(window, () => !shell.Linear.ShowsReadProblem && Named<Button>(window, "LinearRowTitle").IsFocused, "focus was dropped after an overtaken Retry");
+    });
+
+    [Fact]
+    public Task The_lines_Retry_says_the_reason_to_a_screen_reader() => OnUi(async () =>
+    {
+        var (window, shell, down) = await OpenPaged();
+        down(true);
+
+        Press(window, "LinearShowMore");
+
+        await Until(window, () => shell.Linear.ShowsReadProblem, "no line");
+        Assert.Equal(shell.Linear.ReadProblemText, AutomationProperties.GetHelpText(Named<Button>(window, "LinearReadRetry")), StringComparer.Ordinal);
+    });
 }
+
