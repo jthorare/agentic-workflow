@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Features.GetWorkflowRun;
 
@@ -29,4 +30,8 @@ internal sealed record NodeRunView(NodeId Node, int ItemIndex, string Status, Js
     /// <summary>The question this step waits on the owner for; left out when it asks none (issue 5813).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StepQuestion? Question { get; init; }
+
+    /// <summary>How Sindri is bringing the step back after it lost its session (teams seam 4); left out when there is no recovery.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StepRecovery? Recovery { get; init; }
 }
