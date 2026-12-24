@@ -1,6 +1,7 @@
 {
   "about": "What scripts/main-watch.sh --full runs, in order. seconds: measured on the linux computer at a90b88a0cd, null where not measured yet. needs_linux: some of the part's checks run on Linux only. A test project that is missing here still runs; scripts/tests/main-watch-full.test.sh fails until it is listed.",
   "parts": [
+    {"name": "binaries", "run": "bash scripts/binaries-lock.sh fetch temporal && bash scripts/binaries-lock.sh fetch temporal-test-server", "seconds": null, "needs_linux": false},
     {"name": "packages", "run": "bash scripts/dotnet-verify-packages.sh", "seconds": 14, "needs_linux": false},
     {"name": "build", "seconds": 564, "needs_linux": false},
     {"name": "Aw.Analyzers.Tests", "project": "tests/Aw.Analyzers.Tests", "seconds": 1, "needs_linux": false},
@@ -45,6 +46,13 @@
     {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh", "seconds": 1474, "note": "measured at a90b88a0cd; ci-runner-parity.test.sh is 538 s of it", "needs_linux": false},
     {"name": "hook-contract-judge", "run": "bash src/Judge/aot-smoke/run.sh && AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh", "slot": "expensive", "seconds": 102, "needs_linux": false},
     {"name": "hook-contract-sindri", "run": "bash config/lib/tests/sindri-cs-hook-surface.test.sh", "slot": "expensive", "seconds": 293, "needs_linux": false},
-    {"name": "format", "run": "dotnet format AgenticWorkflow.slnx --verify-no-changes -v q", "slot": "expensive", "seconds": null, "needs_linux": false}
+    {"name": "format", "run": "dotnet format AgenticWorkflow.slnx --verify-no-changes -v q", "slot": "expensive", "seconds": 775, "needs_linux": false},
+    {"name": "gate-checks", "run": "bash scripts/sync-rules.sh --check && bash scripts/check-env-example.sh && node scripts/check-deps.mjs && node scripts/check-rules.mjs && node scripts/check-tool-examples.mjs && ./setup.sh --providers claude,codex,cursor --dry-run && ./setup.sh --providers claude,codex,cursor --dry-run --with-all", "seconds": null, "needs_linux": false},
+    {"name": "phone-stand-in", "run": "dotnet build tests/ui-checks/phone-host --configuration Release", "slot": "expensive", "seconds": null, "needs_linux": false},
+    {"name": "lane-cap", "run": "d=$(mktemp -d) && cp \"$AW_FULL_RESULTS\"/tests.*/ctrf/*.ctrf \"$d\"/ && dotnet run --project tests/Aw.LaneCap.Testing --configuration Release -- \"$d\"; rc=$?; find \"$d\" -delete; exit $rc", "seconds": null, "needs_linux": false},
+    {"name": "aot-smokes", "run": "shopt -s nullglob; n=0; for s in src/*.AotSmoke/run.sh src/*/*.AotSmoke/run.sh src/*/aot-smoke/run.sh; do bash \"$s\" || { echo \"  failed: $s\"; n=1; }; done; exit $n", "slot": "expensive", "seconds": null, "needs_linux": true},
+    {"name": "cutover-prove", "run": "bash scripts/cutover-prove.sh", "slot": "expensive", "seconds": null, "needs_linux": false},
+    {"name": "scaffold-e2e", "run": "bash scripts/scaffold/e2e.sh", "slot": "expensive", "seconds": null, "needs_linux": false},
+    {"name": "tla", "run": "bash skills/formal-verify/scripts/tlc.sh fetch && bash scripts/tlc-check.sh --witnesses", "seconds": null, "needs_linux": false}
   ]
 }

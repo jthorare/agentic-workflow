@@ -23,7 +23,7 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/dotnet" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$CALLS"
-echo "tmux=${TMUX:-} home=${AW_SINDRI_HOME:-} claude=$(command -v claude)" >> "$GH/env"
+echo "tmux=${TMUX:-} home=${AW_SINDRI_HOME:-} port=${AW_SINDRI_PORT:-} claude=$(command -v claude)" >> "$GH/env"
 # $GH/nuget: restore can't reach the feed. $GH/kill: the test run is killed. $GH/crash: it dies without naming a test.
 case "$1" in
   clean) exit 0 ;;
@@ -41,16 +41,21 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ ! -f "$GH/kill" ] || exit 137
-[ ! -f "$GH/crash" ] || exit 134
+[ ! -f "$dir/crash" ] || exit 134
+[ ! -f "$GH/test-145" ] || exit 145
+[ ! -f "$dir/hang" ] || exit 124
+[ ! -f "$GH/forget" ] || { mkdir -p "$AW_SINDRI_HOME" && : > "$AW_SINDRI_HOME/ledger.db"; }
 failed=$(cat "$dir/fail" 2> /dev/null)
 # $GH/flaky names a test that fails once
 if [ "$dir" = tests/A.Tests ] && [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flaky"); mv "$GH/flaky" "$GH/flaked"; fi
 if [ "$dir" = tests/A.Tests ] && [ -f together.a ] && [ -f together.b ]; then failed="N.A.Together"; fi
-# a test that failed once is in the next report as passed, as a real one lists every test it ran
-passed=N.A.Ok
-[ "$dir" != tests/A.Tests ] || passed=$(printf '%s\n%s' "$passed" "$(cat "$GH/flaked" 2> /dev/null)")
+# a real report lists every test it ran: a name that failed once is there as passed afterwards. <project>/new-test names a
+# test that only the tree with that file has.
+known=$GH/known-${dir#tests/}
+printf '%s\n' "$failed" >> "$known"
+passed=$(printf 'N.A.Ok\n'; grep -vxF -f <(cat "$GH/new" 2> /dev/null; echo //none//) "$known")
 jq -n --arg f "$failed" --arg p "$passed" '($f | split("\n") | map(select(. != ""))) as $f |
-  ($p | split("\n") | map(select(. != "" and ([.] - $f != [])))) as $p |
+  ($p | split("\n") | map(select(. != "" and ([.] - $f != []))) | unique) as $p |
   {results: {summary: {tests: (($f | length) + 1), passed: 1, failed: ($f | length)},
     tests: (($p | map({name: ., status: "passed"})) + ($f | map({name: ., status: "failed"})))}}' \
   > "$out/r.ctrf"
@@ -167,9 +172,12 @@ check "and its commit is not called red" "$(echo "$out" | grep -c ': reported')"
 new old
 commit "B fails, untested (#72)" tests/B.Tests/fail N.B.Old
 rm "$AW_STATE_DIR/main-watch/tested" "$AW_STATE_DIR/main-watch/failed.tsv"; git -C "$R/clone" rev-parse HEAD > "$AW_STATE_DIR/main-watch/tested"
-commit "lib and B (#73)" tests/B.Tests/b.cs; pass > /dev/null
-check "a test that already failed at the last base names nobody" \
-  "$(grep -c 'older than' "$GH/body.3") $(grep -c 'since #73' "$GH/body.3")" "1 0"
+commit "lib and B (#73)" tests/B.Tests/b.cs; pass > /dev/null; rc=$?
+check "a test that fails at the base too is not posted: it may be the computer" "$rc $(asked 'issue')" "75 0"
+pass > /dev/null; pass > /dev/null; rc=$?
+check "at the third pass it is taken as known, said once, and nobody is named" \
+  "$rc $(asked 'issue create') $(cat "$GH"/body.* | grep -c -e 'taken as known') $(cat "$GH"/body.* | grep -c 'since #')" "0 0 1 0"
+check "and the loop has moved on" "$(cat "$AW_STATE_DIR/main-watch/tested")" "$(remote main)"
 
 new mention
 commit "at (#74)" tests/A.Tests/fail 'N.A.T(who: "@someone")'; pass > /dev/null
@@ -202,13 +210,92 @@ pass > /dev/null; rc=$?
 check "a test run that is killed is no red main" "$rc $(asked 'issue')" "75 0"
 
 new crash
-touch "$GH/crash"; commit "x (#77)" src/Lib/a.cs; pass > /dev/null
+commit "x (#77)" tests/A.Tests/crash; pass > /dev/null
 check "a run that dies without a test name, twice, is reported" "$(grep -c 'the run ended with 134' "$GH/body.3")" "1"
 
 new once
 touch "$GH/build-once"; commit "x (#78)" src/Lib/a.cs; : > "$CALLS"; pass > /dev/null
 check "a build that fails once is built again before it is called broken" \
   "$(asked 'issue') $(remote main-builds)" "0 $(remote main)"
+
+# --- a post needs proof ---
+new killed-build
+commit "bad test (#11)" tests/A.Tests/fail N.A.Bad; commit "innocent (#12)" src/Lib/a.cs; commit "innocent (#13)" src/Lib/a.cs
+printf '#!/bin/sh\nshift\ncase "$*" in *"dotnet build tests/A.Tests"*) exit 137 ;; esac\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+pass > /dev/null; rc=$?
+check "a killed build in a look blames nobody" "$rc $(asked 'issue')" "75 0"
+
+new heavy-145
+# only the two builds of main fail, then heavy works again
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build AgenticWorkflow.slnx"* ]]; then n=$(($(cat "$GH/n" 2>/dev/null || echo 0) + 1)); echo $n > "$GH/n"; [ $n -gt 2 ] || exit 145; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+commit "x (#14)" src/Lib/a.cs; pass > /dev/null; rc=$?
+check "a heavy that fails twice and then works: no broken, no issue, no name" "$rc $(asked 'issue')" "75 0"
+
+new heavy-always
+printf '#!/bin/sh\nshift\ncase "$*" in *"dotnet build"*) exit 145 ;; esac\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+commit "x (#15)" src/Lib/a.cs
+for _ in 1 2 3 4; do pass > /dev/null; done
+check "a base that built before and doesn't now is the computer, however often" "$(asked 'issue create') $(cat "$GH"/body.* | grep -c 'broken')" "0 0"
+
+new no-base
+rm "$AW_STATE_DIR/main-watch/tested"; git -C "$R/origin.git" update-ref -d refs/heads/main-builds
+commit "break (#16)" BREAKBUILD; pass > /dev/null; rc=$?
+check "with no base at all nothing is posted" "$rc $(asked 'issue')" "75 0"
+
+new from-builds
+rm "$AW_STATE_DIR/main-watch/tested"
+commit "break (#17)" BREAKBUILD; pass > /dev/null
+check "without a tested commit main-builds is the base" "$(grep -c 'since #17 ' "$GH/body.3")" "1"
+
+new unsure-search
+commit "a (#24)" src/Lib/a.cs; commit "bad (#25)" tests/A.Tests/fail N.A.Bad; commit "c (#26)" src/Lib/a.cs
+# the builds of the project before the newest commit fail, so the search can't prove who did it
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet build tests/A.Tests"* ]] && [ "$(git log -1 --format=%%s)" != "c (#26)" ] && [ "$(git log -1 --format=%%s)" != base ]; then exit 1; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+pass > /dev/null
+check "a head proven red with an inconclusive search is posted without a name" \
+  "$(head -1 "$GH/body.3") $(grep -c 'cause not found yet' "$GH/body.3") $(grep -c 'since #' "$GH/body.3")" "Team: linux | red 1 0"
+
+new chance
+for i in 1 2 3 4 5 6 7; do
+  if [ "$i" = 6 ]; then commit "c6 (#36)" tests/A.Tests/fail N.A.Bad; else commit "c$i (#3$i)" src/Lib/a.cs; fi
+done
+# once, in the middle of the search, the test fails by chance
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nshift\nif [[ "$*" == *"dotnet test"* ]]; then case "$(git log -1 --format=%%s)" in "c3 (#33)") [ -f "$GH/once" ] || { : > "$GH/once"; echo N.A.Bad > tests/A.Tests/fail; } ;; esac; fi\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+pass > /dev/null
+check "the chance failure happened" "$([ -f "$GH/once" ] && echo yes)" "yes"
+check "a test that fails once by chance in the search names no wrong pull request" \
+  "$(grep -c "since #3[1-5]" "$GH/body.3") $(grep -c 'N.A.Bad' "$GH/body.3")" "0 1"
+
+new new-test
+echo N.A.New > "$GH/new"
+commit "adds a failing test (#37)" tests/A.Tests/fail N.A.New; pass > /dev/null
+check "a failing test that the base doesn't have still turns main red, with nobody named" \
+  "$(head -1 "$GH/body.3") $(grep -c 'cause not found yet' "$GH/body.3")" "Team: linux | red 1"
+
+new hang
+commit "hangs (#38)" tests/A.Tests/hang; out=$(pass); rc=$?
+check "a test run at its time limit is a failed test, and the loop goes on" \
+  "$rc $(grep -c 'ran into the time limit' "$GH/body.3") $(grep -c 'since #38' "$GH/body.3")" "0 1 1"
+check "and the commit counts as tested" "$(cat "$AW_STATE_DIR/main-watch/tested")" "$(remote main)"
+
+new forgot
+touch "$GH/forget"; commit "x (#39)" src/Lib/a.cs; out=$(pass)
+check "a test that writes into the scratch Sindri home is logged" \
+  "$(grep -c 'tests/A.Tests ledger.db' "$AW_STATE_DIR/main-watch/forgot.log") $(echo "$out" | grep -c 'scratch Sindri home')" "1 1"
+check "and the scratch home is empty again" "$(ls -A "$AW_STATE_DIR/main-watch/sindri-home")" ""
+
+new locked-note
+mkdir -p "$AW_STATE_DIR/main-watch/outbox/0-note" "$AW_STATE_DIR/main-watch/outbox/1-post"
+echo 9 > "$AW_STATE_DIR/main-watch/outbox/0-note/pr"; echo note > "$AW_STATE_DIR/main-watch/outbox/0-note/body"
+echo post > "$AW_STATE_DIR/main-watch/outbox/1-post/body"
+touch "$GH/no-comment-9"; pass > /dev/null
+check "a note that fails doesn't hold up the other posts" "$(asked 'issue comment 6031')" "1"
+pass > /dev/null; out=$(pass); pass > /dev/null
+check "and is put aside after 3 tries, with a line in the log" \
+  "$(asked 'pr comment 9') $(find "$AW_STATE_DIR/main-watch/aside" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') $(echo "$out" | grep -c 'put aside')" "3 1 1"
 
 # --- nothing is posted twice ---
 new refused
@@ -263,9 +350,9 @@ check "a push that would overwrite is refused: never forced" "$rc $(remote main-
 # --- what the tests run with, and the worktree ---
 new quiet
 : > "$GH/env"; commit "x (#86)" src/Lib/a.cs
-TMUX=owner AW_SINDRI_HOME=/owner pass > /dev/null
+TMUX=owner AW_SINDRI_HOME=/owner AW_SINDRI_PORT=7410 pass > /dev/null
 check "tests see no terminal and no Sindri of the owner, and a claude that is off" \
-  "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#")" "tmux= home= claude=S/main-watch/stubs/claude"
+  "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#g")" "tmux= home=S/main-watch/sindri-home port=7499 claude=S/main-watch/stubs/claude"
 check "heavy tests are left out" "$(grep -c 'test --project .* --filter-not-trait Lane=heavy' "$CALLS")" "1"
 rm -r "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
 check "a deleted worktree folder doesn't stop the next passes" "$rc" "0"

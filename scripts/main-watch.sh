@@ -30,6 +30,12 @@
 # The full run reruns and searches the same way, with the newest good version as the base. A test that fails and then passes
 # doesn't stop a good version: the `good` comment names it as flaky.
 #
+# A post needs proof taken after the search. Main is broken or red only when the head fails again with the same item and the
+# base, run now, passes it (or ran all its tests and doesn't have it). A commit is named only when it fails again and its
+# parent passes. Otherwise the post says the cause is not found yet. Without such proof nothing is posted: a base that
+# built before and doesn't now is a fault of the computer. A test that fails at the base too stays unposted for two passes
+# and is then taken as known. A test run that hits its time limit is a failed test.
+#
 # Nothing is blamed on one look. A build that fails is built again. A test that fails now and did not in the last pass is run
 # again: passing then, it is flaky, goes to flaky.log and is not reported. A test that fails at the last tested commit too is
 # older than the batch and names nobody. Only what is left is searched for by halves and reported: one open issue with the
@@ -65,19 +71,25 @@ UNIT=sindri-main-watch
 say() { echo "main-watch: $*"; }
 die() { say "$1" >&2; exit "${2:-2}"; }
 usage() { echo "usage: scripts/main-watch.sh [--full|--tick|--install-timer|--uninstall-timer|--verdict FILE SHA] [--repo DIR] [--github OWNER/REPO] [--state-issue N]" >&2; exit 2; }
-# verdict <result file> <sha>: 0 only when the file proves that commit good. Else it prints why, one reason a line. It reads
-# nothing but the file.
+# verdict <result file> <sha> [run id]: 0 only when the file proves that commit good. Else it prints why, one reason a
+# line. It reads nothing but the file. Its first line names the commit and the run, its last line ends the run.
 verdict() {
   [ -r "$1" ] || { echo "no result file"; return 1; }
-  awk -F'\t' -v sha="$2" '
+  awk -F'\t' -v sha="$2" -v id="${3:-}" '
     function no(why) { print why; bad = 1 }
-    NR == 1 { if ($1 != "run" || $2 != sha) no("the file is not of this run of " sha); next }
+    NR == 1 { if ($1 != "run" || NF != 3 || $2 != sha || (id != "" && $3 != id)) no("the file is not of this run of " sha); id = $3; next }
+    ends { no("a line after the end of the run") }
     $1 == "expect" && NF == 3 && ($3 == "build" || $3 == "tests" || $3 == "run") { kind[$2] = $3; next }
     $1 == "suite" && NF == 2 && $2 != "" { suite[$2] = 1; next }
-    $1 == "done" && NF == 4 { if ($2 in rc) no($2 " has two result lines"); rc[$2] = $3; tests[$2] = $4; next }
+    $1 == "done" && NF == 5 {
+      if ($5 != id) no($2 " has a result of another run")
+      if ($2 in rc) no($2 " has two result lines")
+      rc[$2] = $3; tests[$2] = $4; next }
     $1 == "pass" && NF == 2 { passed[$2] = 1; next }
+    $1 == "ran" && NF == 2 { counts++; ran = $2; next }
     $1 == "fail" && NF == 3 { failed[$2 FS $3] = 1; failures[$2]++; next }
     $1 == "again" && NF == 3 { proven[$2 FS $3] = 1; next }
+    $1 == "end" && NF == 2 && $2 == id { ends++; next }
     { no("a line that is not understood: " $0) }
     END {
       n = split("build packages bash-suites hook-contract-judge hook-contract-sindri format", fixed, " ")
@@ -86,13 +98,15 @@ verdict() {
         if (kind[p] == "tests") projects++
         if (!(p in rc)) { no(p " has no result"); continue }
         if (rc[p] != "0" && !(p in failures)) no(p " ended with " rc[p])
-        if (kind[p] == "tests" && tests[p] !~ /^[1-9][0-9]*$/) no(p " ran no test that can be counted")
+        if (kind[p] == "tests" && tests[p] !~ /^[1-9][0-9]*$/) no(p " passed no test that can be counted")
       }
       for (p in rc) if (!(p in kind)) no(p " was not expected")
       if (!projects) no("no test project is in the list")
       for (s in suite) { suites++; if (!(s in passed) && !(("bash-suites" FS s) in proven)) no("no pass of the suite " s) }
       if (!suites) no("no bash suite is in the list")
+      else if (counts != 1 || ran != suites) no("the bash suites did not say that they ran all " suites)
       for (k in failed) if (!(k in proven)) { w = k; sub(FS, " ", w); no("failed: " w) }
+      if (ends != 1) no("the run has no end line")
       exit bad
     }' "$1"
 }
@@ -141,6 +155,15 @@ HEAVY=$STATE_DIR/bin-r1b/heavy
 unset TMUX TMUX_PANE TMUX_TMPDIR DISPLAY WAYLAND_DISPLAY REX_BLOCK AW_SINDRI_HOME AW_SINDRI_PORT AW_SINDRI_CHILD \
   AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG
 for v in $(env | sed -n 's/^\(AW_META[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
+# A test that forgets its own Sindri home or port must not reach the real one: an empty scratch home, and a port where
+# nothing listens.
+export AW_SINDRI_HOME=$W/sindri-home
+[ "$MODE" != full ] || AW_SINDRI_HOME=$W/sindri-home-full
+# nothing of the caller narrows the bash suites
+unset BASH_TESTS_ROOT BASH_TESTS_EXCLUDED BASH_TESTS_SERIAL
+port=7499
+while (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; do port=$((port - 1)); done
+export AW_SINDRI_PORT=$port
 
 mkdir -p "$W/stubs" "$W/outbox" || die "can't make $W"
 # the clone's main folder, also when --repo is a worktree of it: only git's own commands run there, never a checkout
@@ -191,16 +214,28 @@ send() { # entry folder
   gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$1/body" > /dev/null
 }
 
-flush_outbox() { # oldest first; stops at the first that doesn't go through. One sender at a time.
-  local entry
+flush_outbox() { # oldest first. A post about main that doesn't go through stops the rest; a note doesn't. One sender at a time.
   (
     flock 6
+    local entry tries bad=0
     for entry in "$W/outbox"/*; do
       [ -d "$entry" ] || continue
-      send "$entry" || { say "could not post to GitHub: it waits for the next pass" >&2; exit 1; }
-      rm -f -- "$entry/body" "$entry/title" "$entry/issue.done" "$entry/pr"
+      if ! send "$entry"; then
+        say "could not post to GitHub: it waits for the next pass" >&2
+        [ -f "$entry/pr" ] || exit 1
+        # a locked or deleted pull request never takes its note
+        tries=$(($(cat "$entry/tries" 2> /dev/null || echo 0) + 1))
+        echo "$tries" > "$entry/tries"
+        if [ "$tries" -ge 3 ]; then
+          { mkdir -p "$W/aside" && mv "$entry" "$W/aside/"; } || die "can't put a note aside"
+          say "the note on #$(cat "$W/aside/${entry##*/}/pr") failed 3 times: put aside in $W/aside" >&2
+        else bad=1; fi
+        continue
+      fi
+      rm -f -- "$entry/body" "$entry/title" "$entry/issue.done" "$entry/pr" "$entry/tries"
       rmdir -- "$entry"
     done
+    exit "$bad"
   ) 6> "$W/outbox.lock"
 }
 
@@ -223,6 +258,11 @@ note_view_version() { # pr, sha, what the check said
 
 # a fault of the computer: no result, try again, and say so once when it keeps happening. Passes and full runs count apart.
 fault() {
+  note_fault "$1"
+  exit 75
+}
+note_fault() {
+  local n
   local n kind=pass
   [ "$MODE" != full ] || kind=full
   say "can't run: $1" >&2
@@ -237,7 +277,6 @@ fault() {
   fi
   # a full run that faulted is due again at once, the first two times
   [ "$kind" != full ] || [ "$n" -ge 3 ] || rm -f "$W/full.started"
-  exit 75
 }
 no_fault() { rm -f "$W/faults.$1" "$W/faults.$1.told"; }
 machine_fault() { # exit code, log
@@ -259,6 +298,10 @@ own_tmp() { # t|tf
   mkdir -p "$dir" && [ ! -L "$dir" ] || die "can't use $dir as TMPDIR"
   find "$dir" -mindepth 1 -delete 2> /dev/null
   export TMPDIR=$dir
+}
+scratch_home() {
+  mkdir -p "$AW_SINDRI_HOME" && [ ! -L "$AW_SINDRI_HOME" ] || die "can't use $AW_SINDRI_HOME"
+  find "$AW_SINDRI_HOME" -mindepth 1 -delete
 }
 own_worktree() { # dir sha: a worktree of the script's own, clean at that commit
   if [ ! -e "$1/.git" ]; then
@@ -308,14 +351,28 @@ run() {
   (cd "$TREE" && PATH="$W/stubs:$PATH" "$@") > "$log" 2>&1 < /dev/null 9>&-
 }
 # build <log>: 0 built, 1 the code doesn't build
-build() {
+build() { # log [more arguments]
   local rc
-  run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror && return 0
+  run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "${@:2}" && return 0
   rc=$?
   ! machine_fault "$rc" "$1" || fault "the build of main ended with $rc"
   return 1
 }
 
+# the scratch Sindri home stays empty: a file in it names a test that forgot its own
+forgot() { # what ran
+  local left
+  left=$(ls -A "$AW_SINDRI_HOME") || return 0
+  [ -n "$left" ] || return 0
+  say "a test wrote into the scratch Sindri home ($1): ${left//$'\n'/ }" >&2
+  printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$1" "${left//$'\n'/ }" >> "$W/forgot.log"
+  find "$AW_SINDRI_HOME" -mindepth 1 -delete
+}
+ran_tests() { # dir of a test run: how many tests passed or failed in it, or "unknown"
+  local files=("$1"/ctrf/*.ctrf)
+  [ -f "${files[0]}" ] || { echo 0; return; }
+  jq -es 'map(.results.summary | .passed + .failed) | add' "${files[@]}" 2> /dev/null || echo unknown
+}
 # test_project <tests/dir> <outdir> [method...]: prints the names that failed, one a line. Nothing printed means green.
 # Call it with a redirect, never in a pipe: a fault has to end the pass.
 test_project() {
@@ -329,15 +386,19 @@ test_project() {
     --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   echo "$rc" > "$out/rc"
+  forgot "$dir"
   local names
   names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.ctrf 2> /dev/null)
+  # a test that hangs is a failed test like any other; the "(" makes a rerun run the whole project
+  [ "$rc" != 124 ] || names="${names:+$names$'\n'}(ran into the time limit)"
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
   fi
   [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.ctrf 2> /dev/null)" != 0 ] \
     || { find "$out/ctrf" -delete; test_project "$dir" "$out"; return; } # the filter matched nothing: run the whole project
   # 1 and 2 are failed tests; anything else with a failed test may have left tests unrun
-  [ -z "$names" ] || case "$rc" in 0 | 1 | 2) ;; *) names="$names"$'\n'"(the run ended with $rc)" ;; esac
+  [ -z "$names" ] || case "$rc" in 0 | 1 | 2 | 124) ;; *) names="$names"$'\n'"(crashed with $rc)" ;; esac
+  [ "$rc" = 0 ] || ! grep -q '^tmp-leak-check:' "$out/test.log" || names="${names:+$names$'\n'}(left temp files)"
   if [ -n "$names" ]; then printf '%s\n' "$names"; elif [ "$rc" != 0 ]; then echo "(the run ended with $rc)"; fi
 }
 
@@ -349,12 +410,12 @@ script_part() {
   local name=$1 out=$2 rc cmd slot failed s i=0; shift 2
   mkdir -p "$out"
   cmd=$(part_field "$name" run) slot=$(part_field "$name" slot)
-  if [ "$name" = bash-suites ] && [ $# -gt 0 ] && [ "${1:0:1}" != "(" ]; then
+  if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -q '^('; then
     for s in "$@"; do # only the suites that failed, each in the runner's own sandbox
       i=$((i + 1))
       run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
       rc=$(cat "$out/$i.rc" 2> /dev/null)
-      [ "$rc" != 0 ] || { echo "$s" >> "$out/passed"; continue; }
+      [ "$rc" != 0 ] || { echo "$s" >> "$out/suites-passed"; continue; }
       ! machine_fault "${rc:-137}" "$out/$i.log" || fault "the suite $s ended with ${rc:-no result}"
       echo "$s"
     done
@@ -363,15 +424,17 @@ script_part() {
   [ -n "$cmd" ] || { echo "(no such part in full-run.json)"; return; }
   run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" bash -c "$cmd"
   rc=$?
+  forgot "$name"
   # a format run that printed errors and left with 0 has happened
   if [ "$name" = format ] && [ "$rc" = 0 ] && grep -q ' error ' "$out/$name.log"; then rc=log; fi
   echo "$rc" > "$out/rc"
   [ "$rc" != 0 ] || return 0
   failed=$(sed -n 's/^  failed: //p' "$out/$name.log")
   [ -n "$failed" ] || ! machine_fault "$rc" "$out/$name.log" || fault "the part $name ended with $rc"
+  [ -n "$failed" ] || ! grep -q '^tmp-leak-check:' "$out/$name.log" || return 0
   echo "${failed:-(the run ended with $rc)}"
   # the leak check only prints its finding when a suite failed too: it must not pass with that suite's second run
-  [ -z "$failed" ] || ! grep -q '^tmp-leak-check:' "$out/$name.log" || echo "(the run left temp files)"
+  ! grep -q '^tmp-leak-check:' "$out/$name.log" || echo "(left temp files)"
 }
 
 # The test projects that the changes between two commits can reach, one directory a line. The tree stands at the newer one.
@@ -411,23 +474,37 @@ reaches() { # project dir, " changed dirs ": it, or one it references, changed
   return 1
 }
 
-# rerun <sha> <part> <items file> <outdir>: which of the items fail there, into <outdir>/failed. Runs only that part.
-# 1: the part doesn't build there, so nothing is known.
+# rerun <sha> <part> <items file> <outdir>: runs only that part at that commit, and sorts the items into <outdir>/failed,
+# /passed (it really ran and passed) and /absent (all tests ran and it is none of them). An item in no list was not run.
+# 1: the part doesn't build there.
 rerun() {
-  local out=$4
+  local out=$4 item rc=0
   mkdir -p "$out"
-  : > "$out/failed"
+  : > "$out/failed"; : > "$out/passed"; : > "$out/absent"
   checkout "$1"
-  if [ "$2" = build ]; then build "$out/build.log" || cp "$3" "$out/failed"; return 0; fi
-  if [[ $2 != tests/* ]]; then
-    local wanted
-    mapfile -t wanted < "$3"
-    script_part "$2" "$out" "${wanted[@]}" > "$out/all"
-    grep -xFf "$3" "$out/all" > "$out/failed" || true
+  if [ "$2" = build ]; then
+    if build "$out/build.log"; then cp "$3" "$out/passed"; else cp "$3" "$out/failed"; fi
     return 0
   fi
-  [ -d "$TREE/$2" ] || return 0
-  local rc=0
+  if [[ $2 != tests/* ]]; then
+    local wanted=()
+    while IFS= read -r item; do
+      # a suite that this commit doesn't have
+      if [ "$2" = bash-suites ] && [ "${item:0:1}" != "(" ] && [ ! -e "$TREE/$item" ]; then echo "$item" >> "$out/absent"
+      else wanted+=("$item"); fi
+    done < "$3"
+    [ ${#wanted[@]} -gt 0 ] || return 0
+    : > "$out/suites-passed"
+    script_part "$2" "$out" "${wanted[@]}" > "$out/all"
+    grep -xFf "$3" "$out/all" > "$out/failed" || true
+    pass_lines "$out/$2.log" | cut -f2 >> "$out/suites-passed"
+    for item in "${wanted[@]}"; do
+      ! grep -qxF -- "$item" "$out/failed" || continue
+      if grep -qxF -- "$item" "$out/suites-passed" || [ "$(cat "$out/rc" 2> /dev/null)" = 0 ]; then echo "$item" >> "$out/passed"; fi
+    done
+    return 0
+  fi
+  [ -d "$TREE/$2" ] || { cp "$3" "$out/absent"; return 0; }
   run "$out/build.log" "$HEAVY" --light "${JOB[@]}" dotnet build "$2" -c Release -warnaserror || rc=$?
   if [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/build.log" || fault "the build of $2 ended with $rc"
@@ -439,6 +516,20 @@ rerun() {
   fi
   test_project "$2" "$out" "${methods[@]}" > "$out/all"
   grep -xFf "$3" "$out/all" > "$out/failed" || true
+  local whole=0
+  rc=$(cat "$out/rc")
+  case "$rc" in 0 | 1 | 2) [[ $(ran_tests "$out") =~ ^[1-9][0-9]*$ ]] && whole=1 ;; esac
+  while IFS= read -r item; do
+    ! grep -qxF -- "$item" "$out/failed" || continue
+    if [ "${item:0:1}" = "(" ]; then
+      [ "$rc" != 0 ] || [ "$whole" != 1 ] || echo "$item" >> "$out/passed"
+    elif jq -es --arg n "$item" '[.[].results.tests[] | select(.name == $n) | .status] | length > 0 and all(. == "passed")' \
+      "$out"/ctrf/*.ctrf > /dev/null 2>&1; then
+      echo "$item" >> "$out/passed"
+    elif [ "$whole" = 1 ] && jq -es --arg n "$item" 'any(.[].results.tests[]; .name == $n) | not' "$out"/ctrf/*.ctrf > /dev/null 2>&1; then
+      echo "$item" >> "$out/absent"
+    fi
+  done < "$3"
 }
 not_built() { NOTES+=("${1:0:12} did not build $2, so the cause can be older than what is named here"); }
 
@@ -453,6 +544,35 @@ culprit() {
     if [ -s "$out/failed" ]; then hi=$mid; else lo=$mid; fi
   done
   CULPRIT=${BATCH[$hi]}
+}
+
+# prove <part> <items file>: the proof, taken after the search. Sets RED to a file of the items that main is proven to fail,
+# and WHO to the words for who did it.
+prove() {
+  local part=$1 items=$2 tag parent
+  tag=$(basename "$part")
+  RED=$LOGS/red-$tag WHO="with the cause not found yet" CULPRIT=""
+  [ ${#BATCH[@]} -eq 0 ] || culprit "$part" "$items"
+  rerun "$HEAD_SHA" "$part" "$items" "$LOGS/proof-head-$tag" || return
+  rerun "$BASE" "$part" "$items" "$LOGS/proof-base-$tag" || return
+  grep -xFf "$LOGS/proof-head-$tag/failed" "$items" | grep -xFf <(cat "$LOGS/proof-base-$tag/passed" "$LOGS/proof-base-$tag/absent") > "$RED" || true
+  [ -n "$CULPRIT" ] && [ -s "$RED" ] || return 0
+  parent=$(git -C "$REPO" rev-parse "$CULPRIT^") || return 0
+  rerun "$CULPRIT" "$part" "$RED" "$LOGS/proof-at-$tag" || return 0
+  rerun "$parent" "$part" "$RED" "$LOGS/proof-before-$tag" || return 0
+  # named only when every line that is posted holds: it fails there and passed one commit before
+  if grep -qvxFf "$LOGS/proof-at-$tag/failed" "$RED" || grep -qvxFf "$LOGS/proof-before-$tag/passed" "$RED"; then return 0; fi
+  WHO="since $(name_of "$CULPRIT")"
+}
+# no post for these: they leave this pass's failures
+unproven() { # part, file of items
+  local item
+  while IFS= read -r item; do
+    printf '%s\t%s\n' "$1" "$item" >> "$LOGS/unproven"
+    grep -vxF "$1"$'\t'"$item" "$LOGS/failed.now" > "$LOGS/kept" || true
+    cp "$LOGS/kept" "$LOGS/failed.now"
+    say "not proven, so not posted: $1 $item" >&2
+  done < "$2"
 }
 
 name_of() { # sha: "#12 (abc123def456)", or the sha alone
@@ -507,76 +627,102 @@ start_run() {
   touch "$W/failed.tsv"
   cp "$W/failed.tsv" "$LOGS/failed.before"
   FIRST="" LOOKS=0 NOTES=()
-  : > "$LOGS/body.md"; : > "$LOGS/failed.now"; : > "$LOGS/flaky"; printf 'run\t%s\n' "$HEAD_SHA" > "$LOGS/result.tsv"
+  : > "$LOGS/body.md"; : > "$LOGS/failed.now"; : > "$LOGS/flaky"; : > "$LOGS/unproven"
+  RUN_ID=${LOGS##*/}.$$
+  printf 'run\t%s\t%s\n' "$HEAD_SHA" "$RUN_ID" > "$LOGS/result.tsv"
 }
 
-ran_tests() { # dir of a test run: how many tests passed or failed in it, or "unknown"
+passed_tests() { # dir of a test run: how many passed, or "unknown"
   local files=("$1"/ctrf/*.ctrf)
   [ -f "${files[0]}" ] || { echo 0; return; }
-  jq -es 'map(.results.summary | .passed + .failed) | add' "${files[@]}" 2> /dev/null || echo unknown
+  jq -es 'map(.results.summary.passed) | add' "${files[@]}" 2> /dev/null || echo unknown
 }
 pass_lines() { sed -nE 's/^PASS  (par|ser)  ([^ ]+)  .*/pass\t\2/p' "$1" 2> /dev/null; } # log of the bash suites
-# proven <part> <item> <dir of the second run>: it shows that very item as passed
-proven() {
-  if [ "$1" = bash-suites ] && [ "${2:0:1}" != "(" ]; then grep -qxF -- "$2" "$3/passed" 2> /dev/null; return; fi
-  [ "$(cat "$3/rc" 2> /dev/null)" = 0 ] || return 1
-  [[ $1 == tests/* ]] || return 0
-  if [ "${2:0:1}" = "(" ]; then [[ $(ran_tests "$3") =~ ^[1-9][0-9]*$ ]]; return; fi
-  jq -es --arg n "$2" '[.[].results.tests[] | select(.name == $n) | .status] | length > 0 and all(. == "passed")' \
-    "$3"/ctrf/*.ctrf > /dev/null 2>&1
+# excused <part> <item> <dir of the second run>: a failure that passed there is flaky. A leak or a crash beside a test is not,
+# and a test run must have ended with 0.
+excused() {
+  [ "$2" != "(left temp files)" ] && [[ $2 != "(crashed with "* ]] || return 1
+  [[ $1 != tests/* ]] || [ "$(cat "$3/rc" 2> /dev/null)" = 0 ]
 }
 
-# confirm <lines of part and name>: run them once more at the newest commit. What passes now is flaky and leaves failed.now.
-# The build was already built twice, and files left in the tree can't be run again.
+# confirm <lines of part and item>: run them once more at the newest commit. What passes now is flaky and leaves failed.now,
+# what was not run is not posted. The build was already built twice, and files left in the tree can't be run again.
 confirm() {
-  local part items again who
+  local part tag items again item
   # shellcheck disable=SC2013  # a part is one word
   for part in $(cut -f1 "$1" | sort -u); do
     [ "$part" != build ] && [ "$part" != tree ] || continue
-    items=$LOGS/items-$(basename "$part") again=$LOGS/again-$(basename "$part")
+    tag=$(basename "$part")
+    items=$LOGS/items-$tag again=$LOGS/again-$tag
     awk -F'\t' -v p="$part" '$1 == p { print $2 }' "$1" > "$items"
-    rerun "$HEAD_SHA" "$part" "$items" "$again" || continue
-    while IFS= read -r who; do
-      proven "$part" "$who" "$again" || continue
-      printf 'again\t%s\t%s\n' "$part" "$who" >> "$LOGS/result.tsv"
-      [ "$part" != bash-suites ] || pass_lines "$again/bash-suites.log" >> "$LOGS/result.tsv"
-      say "flaky: $part $who"
-      printf '%s\t%s\n' "$part" "$who" >> "$LOGS/flaky"
-      printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$HEAD_SHA" "$part" "$who" >> "$W/flaky.log"
-      grep -vxF "$part"$'\t'"$who" "$LOGS/failed.now" > "$LOGS/kept" || true
+    rerun "$HEAD_SHA" "$part" "$items" "$again" || true
+    : > "$LOGS/flaky-$tag"
+    while IFS= read -r item; do
+      excused "$part" "$item" "$again" || continue
+      echo "$item" >> "$LOGS/flaky-$tag"
+      printf 'again\t%s\t%s\n' "$part" "$item" >> "$LOGS/result.tsv"
+      say "flaky: $part $item"
+      printf '%s\t%s\n' "$part" "$item" >> "$LOGS/flaky"
+      printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$HEAD_SHA" "$part" "$item" >> "$W/flaky.log"
+      grep -vxF "$part"$'\t'"$item" "$LOGS/failed.now" > "$LOGS/kept" || true
       cp "$LOGS/kept" "$LOGS/failed.now"
-    done < <(grep -vxFf "$again/failed" "$items")
+    done < "$again/passed"
+    grep -vxFf <(cat "$LOGS/flaky-$tag" "$again/failed") "$items" > "$LOGS/notrun-$tag" || true
+    unproven "$part" "$LOGS/notrun-$tag"
   done
 }
 
-# what is new and still fails: older than the batch, or searched for in it. Written into body.md.
+# what is new and still fails is searched for in the batch, proven and written into body.md
 blame() {
-  local part items new old who body=$LOGS/body.md
+  local part tag items new old body=$LOGS/body.md
   grep -vxFf "$LOGS/failed.before" "$LOGS/failed.now" > "$LOGS/failed.new" || true
   # shellcheck disable=SC2013
   for part in $(cut -f1 "$LOGS/failed.new" | sort -u); do
-    items=$LOGS/items-$(basename "$part")
+    tag=$(basename "$part")
+    items=$LOGS/items-$tag
     awk -F'\t' -v p="$part" '$1 == p { print $2 }' "$LOGS/failed.new" > "$items"
-    new=$items old=$LOGS/base-$(basename "$part")/failed
-    if [ -n "$BASE" ] && [ "$part" != tree ] && [ "$part" != proof ]; then
-      rerun "$BASE" "$part" "$items" "$LOGS/base-$(basename "$part")" || not_built "$BASE" "$part"
-      if [ -s "$old" ]; then
-        [ -n "$FIRST" ] || FIRST="$(head -1 "$old"), older than the batch"
-        { echo "**$part** already fails at ${BASE:0:12}, so it is older than the batch and names nobody:"; head -30 "$old" | sed 's/^/- /' | block; } >> "$body"
-        new=$LOGS/new-$(basename "$part")
-        grep -vxFf "$old" "$items" > "$new" || true
-      fi
-    fi
+    [ -s "$items" ] || continue
+    if [ -z "$BASE" ] || [ "$part" = tree ]; then unproven "$part" "$items"; continue; fi
+
+    # what fails at the base already is older than the batch, or the computer: neither is a post
+    old=$LOGS/base-$tag new=$LOGS/new-$tag
+    rerun "$BASE" "$part" "$items" "$old" || not_built "$BASE" "$part"
+    grep -xFf <(cat "$old/passed" "$old/absent" 2> /dev/null) "$items" > "$new" || true
+    grep -vxFf "$new" "$items" > "$LOGS/old-$tag" || true
+    unproven "$part" "$LOGS/old-$tag"
     [ -s "$new" ] || continue
-    who="at ${HEAD_SHA:0:12}, with no earlier commit to compare with"
-    if [ ${#BATCH[@]} -gt 0 ] && [ "$part" != tree ] && [ "$part" != proof ]; then culprit "$part" "$new"; who="since $(name_of "$CULPRIT")"; fi
-    [ -n "$FIRST" ] || FIRST="$(head -1 "$new") $who"
+
+    prove "$part" "$new"
+    grep -vxFf "$RED" "$new" > "$LOGS/late-$tag" 2> /dev/null || true
+    unproven "$part" "$LOGS/late-$tag"
+    [ -s "$RED" ] || continue
+    [ -n "$FIRST" ] || FIRST="$(head -1 "$RED") $WHO"
     {
-      echo "**$part** fails $who:"
-      head -30 "$new" | sed 's/^/- /' | block
+      echo "**$part** fails $WHO:"
+      head -30 "$RED" | sed 's/^/- /' | block
       if [ "$part" = build ]; then grep -E ': error ' "$LOGS/build.log" | sort -u | head -10 | block; fi
     } >> "$body"
   done
+}
+
+# A pass only. Nothing proven and something failed: a fault of the computer. A test that stays so is taken as known at the
+# third pass, so it doesn't stop the loop for good. A build never is.
+settle_unproven() {
+  [ -s "$LOGS/unproven" ] && [ ! -s "$LOGS/body.md" ] || return 0
+  local why
+  why="no proof that main fails: $(head -1 "$LOGS/unproven" | tr '\t' ' ') (base ${BASE:0:12})"
+  if grep -q '^build	' "$LOGS/unproven" || [ -z "$BASE" ] || [ "$(cat "$W/faults.pass" 2> /dev/null || echo 0)" -lt 2 ]; then
+    fault "$why"
+  fi
+  note_fault "$why, taken as known"
+  cat "$LOGS/unproven" >> "$LOGS/failed.now"
+}
+
+builds_base() { # main-builds, when it is behind the head
+  local sha
+  git -C "$REPO" fetch -q origin main-builds 2> /dev/null || return 0
+  sha=$(git -C "$REPO" rev-parse FETCH_HEAD)
+  [ "$sha" = "$HEAD_SHA" ] || echo "$sha"
 }
 
 report_new() { # broken|red
@@ -615,7 +761,18 @@ publish_tag() {
   [ -f "$W/untagged" ] || return 0
   read -r tag sha < "$W/untagged"
   git -C "$REPO" tag -f "$tag" "$sha" > /dev/null || return 1
-  git -C "$REPO" push -q origin "refs/tags/$tag" || { say "could not push $tag" >&2; return 1; }
+  if ! git -C "$REPO" push -q origin "refs/tags/$tag"; then
+    say "could not push $tag" >&2
+    local tries=$(($(cat "$W/untagged.tries" 2> /dev/null || echo 0) + 1))
+    echo "$tries" > "$W/untagged.tries"
+    [ "$tries" -ge 3 ] || return 1
+    # refused for good, such as a taken name: the next full run makes a tag of its own
+    say "gave up on $tag after $tries tries" >&2
+    git -C "$REPO" tag -d "$tag" > /dev/null
+    rm -f "$W/untagged" "$W/untagged.tries"
+    return 0
+  fi
+  rm -f "$W/untagged.tries"
   queue "" "$W/good.md"
   rm -f "$W/untagged"
   say "good: $tag on ${sha:0:12}"
@@ -627,6 +784,7 @@ pass() {
   exec 9> "$W/loop.lock"
   flock -n 9 || { say "a pass is running"; exit 0; }
   own_tmp t
+  scratch_home
   publish_tag || unsent=2
   flush_outbox || unsent=2
   newest_main
@@ -638,11 +796,12 @@ pass() {
   # BASE is the last tested commit; without one (or after a rewritten main) there is no batch and nobody to name
   BASE=$(cat "$W/tested" 2> /dev/null)
   [ -n "$BASE" ] || BASE=$(newest_good)
+  [ -n "$BASE" ] || BASE=$(builds_base)
   start_run loop
   local kind=red ran=() dir sha pr said viewed
   checkout "$HEAD_SHA"
 
-  if build "$LOGS/build.log" || build "$LOGS/build-again.log"; then
+  if build "$LOGS/build.log" || build "$LOGS/build-again.log" --no-incremental; then
     [ ! -f "$LOGS/build-again.log" ] || echo "$(date -u +%FT%TZ) $HEAD_SHA build the whole solution" >> "$W/flaky.log"
     publish "$HEAD_SHA" || unsent=2
     [ -z "$BASE" ] || mapfile -t ran < <(affected "$BASE" "$HEAD_SHA")
@@ -660,6 +819,7 @@ pass() {
   grep -vxFf "$LOGS/failed.before" "$LOGS/failed.now" > "$LOGS/failed.new" || true
   confirm "$LOGS/failed.new"
   blame
+  settle_unproven
 
   # a raised view version must have been free on main before its merge; each merge is asked once
   viewed=$(cat "$W/viewed" 2> /dev/null)
@@ -712,26 +872,28 @@ good() { # one tag on HEAD_SHA, then `good` on State of main
 # what a full run of this commit has to show, into result.tsv: every part of full-run.json, every test project, every suite
 expect_parts() {
   local json=$TREE/scripts/ci/full-run.json part dir t listed suites
-  listed=$(jq -er '.parts[] | [.name, .project // ""] | @tsv' "$json") || { echo "unreadable"$'\t'"full-run.json"; listed=""; }
+  unreadable() { printf 'unreadable\t%s\n' "$1"; }
+  listed=$(jq -er '.parts[] | [.name, .project // ""] | @tsv' "$json") || { unreadable full-run.json; listed=""; }
   PARTS=()
   while IFS=$'\t' read -r part dir; do
     [ -n "$part" ] || continue
     PARTS+=("${dir:-$part}")
   done <<< "$listed"
-  # a test project that nobody listed still runs
-  for t in "$TREE"/tests/*.Tests; do
-    [ -d "$t" ] || continue
-    dir=${t#"$TREE"/}
-    printf '%s\n' "${PARTS[@]}" | grep -qxF -- "$dir" || PARTS+=("$dir")
-  done
+  # a test project that nobody listed still runs, and the commit is not good until it is listed
+  while IFS= read -r t; do
+    dir=$(dirname "${t#"$TREE"/}")
+    printf '%s\n' "${PARTS[@]}" | grep -qxF -- "$dir" || { PARTS+=("$dir"); unreadable "$dir is not in full-run.json"; }
+  done < <(find "$TREE/tests" -name '*.Tests.csproj' 2> /dev/null | sort)
   for part in "${PARTS[@]}"; do
     case "$part" in build) t=build ;; tests/*) t=tests ;; *) t=run ;; esac
     printf 'expect\t%s\t%s\n' "$part" "$t"
   done
-  suites=$(cd "$TREE" && bash scripts/ci/bash-tests.sh --list) || { echo "unreadable"$'\t'"the list of bash suites"; return; }
+  [[ $(part_field bash-suites run) == *scripts/ci/bash-tests.sh* ]] || unreadable "the part bash-suites does not run bash-tests.sh"
+  suites=$(cd "$TREE" && bash scripts/ci/bash-tests.sh --list) || { unreadable "the list of bash suites"; return; }
   while IFS= read -r t; do [ -z "$t" ] || printf 'suite\t%s\n' "$t"; done <<< "$suites"
 }
-done_line() { printf 'done\t%s\t%s\t%s\n' "$1" "$2" "$3" >> "$LOGS/result.tsv"; } # part, exit code, tests
+# part, exit code, passed tests
+done_line() { printf 'done\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$RUN_ID" >> "$LOGS/result.tsv"; }
 
 full_run() {
   local unsent=0 part out kind=red why
@@ -739,13 +901,16 @@ full_run() {
   exec 9> "$W/full.lock"
   flock -n 9 || { say "a full run is running"; exit 0; }
   own_tmp tf
+  scratch_home
   publish_tag || exit 2
   flush_outbox || unsent=2
   newest_main
   if [ -n "$(good_here)" ]; then say "${HEAD_SHA:0:12} is good already"; exit "$unsent"; fi
   date +%s > "$W/full.started"
   BASE=$(newest_good)
+  [ -n "$BASE" ] || BASE=$(builds_base)
   start_run full
+  export AW_FULL_RESULTS=$LOGS # for a part that reads the reports of the test parts
   checkout "$HEAD_SHA"
   [ -f "$TREE/scripts/ci/full-run.json" ] || die "no scripts/ci/full-run.json at ${HEAD_SHA:0:12}"
   expect_parts >> "$LOGS/result.tsv" # not in a subshell: it sets PARTS
@@ -753,7 +918,7 @@ full_run() {
     say "full run: $part"
     if [ "$part" = build ]; then
       if ! build "$LOGS/build.log"; then
-        if ! build "$LOGS/build-again.log"; then
+        if ! build "$LOGS/build-again.log" --no-incremental; then
           kind=broken
           printf 'build\tAgenticWorkflow.slnx does not build\n' > "$LOGS/failed.now"
           done_line build 1 -
@@ -766,30 +931,33 @@ full_run() {
       out=$LOGS/tests.$(basename "$part")
       test_project "$part" "$out" > "$LOGS/one"
       sed "s#^#$part\t#" "$LOGS/one" >> "$LOGS/failed.now"
-      done_line "$part" "$(cat "$out/rc" 2> /dev/null || echo missing)" "$(ran_tests "$out")"
+      done_line "$part" "$(cat "$out/rc" 2> /dev/null || echo missing)" "$(passed_tests "$out")"
     else
       out=$LOGS/$part
       script_part "$part" "$out" > "$LOGS/one"
       sed "s#^#$part\t#" "$LOGS/one" >> "$LOGS/failed.now"
-      [ "$part" != bash-suites ] || pass_lines "$out/$part.log" >> "$LOGS/result.tsv"
+      if [ "$part" = bash-suites ]; then
+        pass_lines "$out/$part.log" >> "$LOGS/result.tsv"
+        sed -nE 's/^bash suites: ([0-9]+) run,.*/ran\t\1/p' "$out/$part.log" >> "$LOGS/result.tsv" 2> /dev/null
+      fi
       done_line "$part" "$(cat "$out/rc" 2> /dev/null || echo missing)" -
     fi
   done
   [ -z "$(git -C "$TREE" status --porcelain || echo unknown)" ] || printf 'tree\tthe run left files in the tree\n' >> "$LOGS/failed.now"
+  [ "$(git -C "$TREE" rev-parse HEAD)" = "$HEAD_SHA" ] || printf 'tree\tthe tested tree is no longer at the commit\n' >> "$LOGS/failed.now"
   sed 's/^/fail\t/' "$LOGS/failed.now" >> "$LOGS/result.tsv"
 
   # everything that failed is run again, known or new: a good version must not hang on a flaky test
   cp "$LOGS/failed.now" "$LOGS/failed.all"
   confirm "$LOGS/failed.all"
+  printf 'end\t%s\n' "$RUN_ID" >> "$LOGS/result.tsv"
   # the tag hangs on the proof alone
-  if why=$(verdict "$LOGS/result.tsv" "$HEAD_SHA"); then
+  if why=$(verdict "$LOGS/result.tsv" "$HEAD_SHA" "$RUN_ID"); then
     save_failed all
     good || unsent=2
   else
     echo "$why" > "$LOGS/verdict"
-    say "not good: $(head -1 "$LOGS/verdict")" >&2
-    # nothing failed and still no proof: that is reported too
-    [ -s "$LOGS/failed.now" ] || sed 's/^/proof\t/' "$LOGS/verdict" > "$LOGS/failed.now"
+    say "not good: $(head -1 "$LOGS/verdict") (all reasons in $LOGS/verdict)" >&2
     blame
     report_new "$kind"
     if [ "$kind" = broken ]; then save_failed broken; else save_failed all; fi
